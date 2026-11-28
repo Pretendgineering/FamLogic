@@ -11,7 +11,7 @@ import (
 
 var webTile = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,40}:[1-6]x[1-4]$`)
 
-const maxWebTiles = 40
+const maxWebTiles = 500
 
 func (s *Store) WebHome(sess Session) []string {
 	s.mu.RLock()

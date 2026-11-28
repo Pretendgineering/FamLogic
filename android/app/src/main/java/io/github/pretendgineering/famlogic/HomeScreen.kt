@@ -323,13 +323,9 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            val tile: @Composable (HomeTile, Dp) -> Unit = { t, h ->
-                // One-button tiles: just the icon at one column, its name too at two. Others
-                // turn into a plain shortcut only when they're too narrow to show anything.
-                val tiny = (if (isButtonTile(t.id)) t.w(cols) == 1 else LocalTileWidth.current < ICON_ONLY_WIDTH) && t.id != "map" &&
-                    (t.id !in GLANCE_TILES || isButtonTile(t.id)) // a glance tile has its own small view
-                if (tiny && t.id != "sos" && !t.id.startsWith("convo.")) IconTile(t.id, h) {
-                    when (t.id) {
+            // What tapping a tile in its small forms does (its icon, or its icon and name).
+            val openTile: (String) -> Unit = { id ->
+                    when (id) {
                         "chat" -> onOpen(Tab.Chat)
                         "checkin" -> confirmCheckIn = true
                         "chores" -> onOpen(Tab.Chores)
@@ -353,15 +349,32 @@ fun HomeScreen(
                         "whoshome" -> onOpen(Tab.Map)
                         "countdown", "clock", "weather", "note" -> {}
                         in SOON_TILES -> if (Steward.available(prefs)) Steward.sheetOpen = true
-                        else -> if (t.id.startsWith("convo.")) onOpenChat(t.id.removePrefix("convo."))
+                        else -> if (id.startsWith("convo.")) onOpenChat(id.removePrefix("convo."))
                     }
-                } else when (t.id) {
+            }
+            val tile: @Composable (HomeTile, Dp) -> Unit = { t, h ->
+                val w = t.w(cols)
+                val hh = t.h()
+                // The same rules for every tile:
+                //  - 1 x 1: a single button with its icon;
+                //  - wide and one row (2 x 1 and up): its icon and its name, never cut off;
+                //  - one column and taller: what fits a column (chats as faces, chores and lists as single items);
+                //  - 2 x 2 and up: the tile's full view.
+                // The map, the picture frame and SOS are always themselves.
+                val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.")
+                val glance1 = t.id in setOf("clock", "weather", "countdown") // a time, a temperature, a count: their 1 x 1 is a fact
+                val columnViews = setOf("chores", "todos", "calendar", "routines", "meals", "today", "feed", "whoshome", "countdown", "clock", "weather", "note")
+                if (!own && w == 1 && hh == 1 && !glance1) IconTile(t.id, h) { openTile(t.id) }
+                else if (!own && hh == 1 && w >= 2 && t.id !in setOf("clock", "weather")) LabelTile(t.id, h, big) { openTile(t.id) }
+                else if (!own && w == 1 && hh >= 2 && t.id == "chat") ChatColumnTile(chats, members, prefs.memberId, h, onOpen = { onOpen(Tab.Chat) }, onOpenChat = onOpenChat)
+                else if (!own && w == 1 && hh >= 2 && t.id !in columnViews) TallLabelTile(t.id, h, big) { openTile(t.id) }
+                else when (t.id) {
                     "map" -> MapTile(prefs, members, tileUrl, tileUrlDark, attribution, cameraSeq, big, h, onClick = { onOpen(Tab.Map) }, compact = t.w(cols) == 1 || t.h() == 1)
                     "chat" -> ChatTile(chats, members, prefs.memberId, big, h, t.w(cols), t.h(), prefs.lastChat, onOpen = { onOpen(Tab.Chat) }, onOpenChat = onOpenChat)
                     // One-button tiles: the tile is the button.
                     "sos" -> HoldForSosBar(
                         onTriggered = { Sos.send(context, scope, end = false); sosActive = true },
-                        modifier = Modifier.fillMaxWidth().height(h), tall = big, tile = true, iconOnly = tiny,
+                        modifier = Modifier.fillMaxWidth().height(h), tall = big, tile = true, iconOnly = w == 1,
                     )
                     "checkin" -> ButtonTile(if (Access.pictures) "I'm here!" else "Check in", h, big,
                         picture = { Pictures.HereIAm(it) }, icon = Icons.Filled.CheckCircle) { confirmCheckIn = true }
@@ -436,6 +449,8 @@ fun HomeScreen(
                     },
                     modifier = Modifier.fillMaxSize(),
                     tile = tile,
+                    // Holding a tile starts arranging (grown-ups and older children; a parent arranges a younger child's).
+                    onStartEdit = if (draft == null && !Access.younger && !Access.isDisplay) ({ draft = saved.filter { usable(it.id) } }) else null,
                 )
             }
             }
@@ -742,7 +757,11 @@ private fun TileDrawer(ids: List<String>, modifier: Modifier, onBounds: (Rect) -
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TileBoard(tiles: List<HomeTile>, unit: Dp, cols: Int, edit: TileEdit?, modifier: Modifier, tile: @Composable (HomeTile, Dp) -> Unit) {
+private fun TileBoard(
+    tiles: List<HomeTile>, unit: Dp, cols: Int, edit: TileEdit?, modifier: Modifier, tile: @Composable (HomeTile, Dp) -> Unit,
+    /** Holding a tile outside arranging: starts arranging, with that tile picked up. */
+    onStartEdit: (() -> Unit)? = null,
+) {
     // Arranging: tiles become separate squares with gaps. Otherwise they sit edge to
     // edge, divided by hairlines, so the home screen reads as one surface.
     // Going in and out of arranging eases between the two looks instead of jumping.
@@ -772,6 +791,7 @@ private fun TileBoard(tiles: List<HomeTile>, unit: Dp, cols: Int, edit: TileEdit
     val current by rememberUpdatedState(tiles)
     val editing by rememberUpdatedState(edit)
     var skip by remember { mutableStateOf<String?>(null) }
+    var pickedByHold by remember { mutableStateOf<String?>(null) }
     var lastCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val drawerItems = remember { mutableStateMapOf<String, Rect>() }
     var drawerRect by remember { mutableStateOf(Rect.Zero) }
@@ -890,14 +910,38 @@ private fun TileBoard(tiles: List<HomeTile>, unit: Dp, cols: Int, edit: TileEdit
         }
     }
 
-    val gestures = if (edit == null) Modifier else Modifier.pointerInput(Unit) {
+    val startEdit by rememberUpdatedState(onStartEdit)
+    val gestures = if (edit == null && onStartEdit == null) Modifier else Modifier.pointerInput(Unit) {
         val slop = viewConfiguration.touchSlop
         val hold = viewConfiguration.longPressTimeoutMillis
         val zone = 72.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val at = boardAt + down.position
-            if (closes.values.any { it.contains(at) }) return@awaitEachGesture // ✕ handles itself
+            // Not arranging: holding a tile still starts arranging, with it picked up.
+            if (editing == null) {
+                val begin = startEdit ?: return@awaitEachGesture
+                val id = bounds.entries.firstOrNull { it.value.contains(at) }?.key ?: return@awaitEachGesture
+                var still = true
+                val waited = withTimeoutOrNull(hold) {
+                    while (true) {
+                        val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (c == null || !c.pressed || (c.position - down.position).getDistance() > slop) { still = false; break }
+                    }
+                }
+                if (waited != null || !still) return@awaitEachGesture
+                begin()
+                selected = id
+                // Wait (still holding) until the board is in arranging mode, then carry the tile.
+                var tries = 0
+                while (editing == null && tries++ < 40) {
+                    val c = withTimeoutOrNull(25) { awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } }
+                    if (c != null) { c.consume(); if (!c.pressed) return@awaitEachGesture }
+                }
+                if (editing == null) return@awaitEachGesture
+                pickedByHold = id
+            }
+            if (pickedByHold == null && closes.values.any { it.contains(at) }) return@awaitEachGesture // ✕ handles itself
             // Carrying a tile under the finger until it's let go; over the drawer, it comes off.
             suspend fun AwaitPointerEventScope.carry(id: String) {
                 dragging = id
@@ -929,6 +973,14 @@ private fun TileBoard(tiles: List<HomeTile>, unit: Dp, cols: Int, edit: TileEdit
                     editing?.onPickChat?.invoke()
                 }
             }
+            // Picked up by holding it before arranging started: carry it now.
+            pickedByHold?.let { id ->
+                pickedByHold = null
+                finger = at
+                grab = at - (bounds[id]?.topLeft ?: at)
+                carry(id)
+                return@awaitEachGesture
+            }
             val fromDrawer = drawerItems.entries.firstOrNull { it.value.contains(at) }?.key
             if (fromDrawer != null) {
                 // Up and out of the drawer carries the tile onto the board; sideways scrolls
@@ -957,7 +1009,34 @@ private fun TileBoard(tiles: List<HomeTile>, unit: Dp, cols: Int, edit: TileEdit
             val grabbed = if (sel != null) edges.entries.filter { it.value.inflate(reach(it.value)).contains(at) }
                 .minByOrNull { (it.value.center - at).getDistance() }?.key else null
             if (sel != null && grabbed != null) {
+                // Holding still (rather than dragging an edge) picks the whole tile up.
+                var movedEarly = false
+                var released = false
+                val stillHeld = withTimeoutOrNull(hold) {
+                    while (true) {
+                        val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (c == null || !c.pressed) { released = true; break }
+                        if ((c.position - down.position).getDistance() > slop / 2) { movedEarly = true; break }
+                    }
+                }
+                if (released) {
+                    val tappedId = bounds.entries.firstOrNull { it.value.contains(at) }?.key
+                    selected = if (tappedId == null || tappedId == selected) null else tappedId
+                    return@awaitEachGesture
+                }
+                if (stillHeld == null && !movedEarly && bounds[sel]?.contains(at) == true) {
+                    finger = at
+                    grab = at - (bounds[sel]?.topLeft ?: at)
+                    carry(sel)
+                    return@awaitEachGesture
+                }
                 var moved = false
+                if (movedEarly) {
+                    moved = true
+                    resizeStart = bounds[sel] ?: Rect.Zero
+                    resizeEdge = grabbed
+                    resizing = sel
+                }
                 while (true) {
                     val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                     if (!c.pressed) { c.consume(); break }
@@ -1328,7 +1407,63 @@ private fun ConvoTile(c: ChatConversation?, members: List<Member>, me: String, b
     }
 }
 
-/** A narrow tile: just its picture or icon, as a shortcut (its name is read out by TalkBack). */
+/** Wide and one row: its icon and its name. */
+@Composable
+private fun LabelTile(id: String, height: Dp, big: Boolean, onClick: () -> Unit) {
+    // Wide and one row: the icon, then the name on one line, shrinking rather than cutting off.
+    Row(
+        Modifier.fillMaxWidth().height(height).clickable(onClickLabel = Access.name(id), onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val s = (height * .42f).coerceAtMost(if (big) 52.dp else 44.dp)
+        val pic = if (Access.pictures) Pictures.forModule(id) else null
+        if (pic != null) pic(s * 1.15f)
+        else Box(Modifier.size(s + 10.dp).clip(CircleShape).background(Accent2.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+            Icon(tileIcon(id), contentDescription = null, tint = Accent2, modifier = Modifier.size(s * .7f))
+        }
+        val style = (if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(color = MaterialTheme.colorScheme.onSurface)
+        androidx.compose.foundation.text.BasicText(
+            Access.name(id), Modifier.weight(1f).padding(start = 12.dp), style = style, maxLines = 1,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
+        )
+    }
+}
+
+/** One column, taller: the icon above the name. */
+@Composable
+private fun TallLabelTile(id: String, height: Dp, big: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().height(height).clickable(onClickLabel = Access.name(id), onClick = onClick).padding(8.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val s = (LocalTileWidth.current.takeIf { it != Dp.Unspecified } ?: 64.dp) * .45f
+        val pic = if (Access.pictures) Pictures.forModule(id) else null
+        if (pic != null) pic(s * 1.2f) else Icon(tileIcon(id), contentDescription = null, tint = Accent2, modifier = Modifier.size(s))
+        val style = (if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge).copy(color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        androidx.compose.foundation.text.BasicText(
+            Access.name(id), Modifier.fillMaxWidth().padding(top = 8.dp), style = style, maxLines = 1,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
+        )
+    }
+}
+
+/** Chat, one column wide: the latest chats as faces, each one tap away. */
+@Composable
+private fun ChatColumnTile(chats: List<ChatConversation>, members: List<Member>, me: String, height: Dp, onOpen: () -> Unit, onOpenChat: (String) -> Unit) {
+    val face = ((LocalTileWidth.current.takeIf { it != Dp.Unspecified } ?: 72.dp) * .62f).value.toInt()
+    Column(Modifier.fillMaxWidth().height(height).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top), horizontalAlignment = Alignment.CenterHorizontally) {
+        val fits = maxOf(1, ((height.value - 16) / (face + 8)).toInt())
+        val shown = chats.sortedByDescending { it.last?.time ?: 0L }.take(fits)
+        if (shown.isEmpty()) Box(Modifier.weight(1f).clickable(onClick = onOpen), contentAlignment = Alignment.Center) { Icon(tileIcon("chat"), contentDescription = Access.name("chat"), tint = Accent2) }
+        shown.forEach { c ->
+            Box(Modifier.clip(CircleShape).clickable(onClickLabel = c.title) { onOpenChat(c.id) }) {
+                ConvoFace(c, members, me, face)
+                if (c.unread > 0) Box(Modifier.align(Alignment.TopEnd).size(12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+            }
+        }
+    }
+}
+
 @Composable
 private fun IconTile(id: String, height: Dp, onClick: () -> Unit) {
     Box(

@@ -987,7 +987,7 @@ func (s *Server) handlePatchMe(w http.ResponseWriter, r *http.Request, me *Membe
 	if req.Home != nil {
 		home, ok := cleanHome(req.Home)
 		if !ok {
-			writeError(w, http.StatusBadRequest, "unknown home tile, or too many")
+			writeError(w, http.StatusBadRequest, "too many home tiles")
 			return
 		}
 		if me.role() == RoleChild {

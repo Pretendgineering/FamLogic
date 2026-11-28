@@ -175,6 +175,11 @@ In this order (each is finished before the next starts):
 - **Buttons down the right** for the map, the feed, Steward (by the remote's microphone), Datebook and Pantry; choose which in Customize.
 - **The launcher** shows 1 to 6 big picture tiles; parents can upload a picture for any app on the console's TV page.
 
+### ✅ 0.54.1: Tiles that follow the same rules
+- **Every tile, the same rules:** 1 x 1 is a button with its icon; wide and one row (2 x 1 and up) is its icon and its name, never cut off; one column and taller shows what fits a column (Chitchat as faces of your latest chats, chores and lists as single items); 2 x 2 and up is the full view. One-button tiles stay at 1 x 1 or 2 x 1.
+- **Arranging:** hold any tile to start arranging, with that tile picked up and ready to drag (the Edit button is still there). A highlighted tile can be held and dragged too, not just resized.
+- **No limit on tiles:** the home screen takes every tile there is (it stopped at 24 before). A tile the server doesn't know yet (a newer app on an older server) is left out instead of the whole layout being refused.
+
 ### ✅ 0.54.0: A cleaner chat, a meeting builder, the TV's sky, and a picture frame
 - **Chat, cleaner:** times and dates stay out of the way: swipe a message sideways to see when it was sent, and a time marker shows after a quiet spell of an hour or more. Grown-ups get no microphones or speakers (they're part of Easy viewing now, with children's). Reading aloud is calmer and slower for everyone.
 - **Talking, for children:** hold the talk button and let go, or tap it once to start and tap again to stop; either way the message sends when they're done.

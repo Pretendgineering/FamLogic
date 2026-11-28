@@ -66,13 +66,14 @@ func TestKidSettings(t *testing.T) {
 	if st, _ := e.status("GET", "/api/chat", f.kid, nil); st != 403 {
 		t.Fatalf("chat should be off for the kid: %d", st)
 	}
-	if st, _ := e.status("PUT", path, f.mom, map[string]any{"home": []string{"casino"}}); st != 400 {
-		t.Fatalf("unknown tile: %d", st)
+	// A tile the server doesn't know (from a newer app) is left out, not refused.
+	if st, got := e.status("PUT", path, f.mom, map[string]any{"home": []string{"casino", "sos"}}); st != 200 || len(got["home"].([]any)) != 1 {
+		t.Fatalf("unknown tile: %d %v", st, got)
 	}
 	if st, _ := e.status("PUT", path, f.mom, map[string]any{"home": []string{"map:half", "convo.abc123:half", "routines"}}); st != 200 {
 		t.Fatalf("a half-width map, a chat shortcut and a placeholder: %d", st)
 	}
-	if st, _ := e.status("PUT", path, f.mom, map[string]any{"home": []string{"convo.../etc"}}); st != 400 {
+	if st, got := e.status("PUT", path, f.mom, map[string]any{"home": []string{"convo.../etc"}}); st != 200 || len(got["home"].([]any)) != 0 {
 		t.Fatalf("a bad chat shortcut: %d", st)
 	}
 	if st, _ := e.status("PUT", path, f.mom, map[string]any{"modules": map[string]string{"meals": "maybe"}}); st != 400 {

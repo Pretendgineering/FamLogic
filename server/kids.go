@@ -114,7 +114,8 @@ var convoTile = regexp.MustCompile(`^convo\.[A-Za-z0-9_-]{1,64}$`)
 // Tile sizes: "WxH" (1-3 columns wide, 1-2 rows tall), and the older half/wide/big.
 var tileSizes = []string{"1x1", "2x1", "3x1", "1x2", "2x2", "3x2", "half", "wide", "big"}
 
-const maxHomeTiles = 24
+// maxHomeTiles only guards against nonsense: every tile there is, many times over.
+const maxHomeTiles = 500
 
 func presetFor(m *Member) string {
 	if m.Kid != nil && (m.Kid.Preset == "younger" || m.Kid.Preset == "older") {
@@ -216,8 +217,12 @@ func cleanHome(tiles []string) ([]string, bool) {
 	seen := []string{}
 	for _, t := range tiles {
 		id, size, sized := strings.Cut(t, ":")
-		if !(slices.Contains(homeTiles, id) || convoTile.MatchString(id)) || (sized && !slices.Contains(tileSizes, size) && !gridSize.MatchString(size)) {
-			return nil, false
+		// A tile this server doesn't know (a newer app) is left out, not refused.
+		if !(slices.Contains(homeTiles, id) || convoTile.MatchString(id)) {
+			continue
+		}
+		if sized && !slices.Contains(tileSizes, size) && !gridSize.MatchString(size) {
+			t = id // an odd size: the tile at its usual size
 		}
 		if !slices.Contains(seen, id) {
 			seen = append(seen, id)
@@ -502,7 +507,7 @@ func (s *Server) kidSettingsHTTP(w http.ResponseWriter, r *http.Request) {
 	if body.Home != nil {
 		var ok bool
 		if home, ok = cleanHome(body.Home); !ok {
-			writeError(w, http.StatusBadRequest, "unknown home tile or size, or too many")
+			writeError(w, http.StatusBadRequest, "too many home tiles")
 			return
 		}
 	}
