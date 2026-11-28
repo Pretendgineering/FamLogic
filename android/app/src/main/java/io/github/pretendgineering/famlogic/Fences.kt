@@ -48,7 +48,7 @@ sealed class PlaceEdit {
     data class Add(
         val lat: Double? = null, val lon: Double? = null,
         /** Already chosen on the map, when "More…" was opened from the map editor. */
-        val name: String = "", val radius: Double? = null, val circleId: String? = null,
+        val name: String = "", val radius: Double? = null, val circleId: String? = null, val kind: String = "",
     ) : PlaceEdit()
     data class Edit(val place: Place) : PlaceEdit()
 }
@@ -76,6 +76,7 @@ fun PlaceDialog(
     val adding = edit as? PlaceEdit.Add
     var name by remember { mutableStateOf(existing?.name ?: adding?.name ?: "") }
     var radius by remember { mutableDoubleStateOf(existing?.radius ?: adding?.radius ?: 150.0) }
+    var kind by remember { mutableStateOf(existing?.kind ?: adding?.kind ?: "") }
     var circleId by remember { mutableStateOf(existing?.circleId ?: adding?.circleId ?: defaultCircle.ifEmpty { circles.firstOrNull()?.id ?: "" }) }
     // Where the fence goes.
     val start = when (edit) {
@@ -235,6 +236,14 @@ fun PlaceDialog(
                         )
                     }
                 }
+                Text("What it is", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    FENCE_KINDS.forEach { (k, label) -> FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(label) }) }
+                }
+                if (kind.isNotEmpty()) Text(
+                    if (kind == "fuel") "After you leave, it asks if you filled up." else "After you leave, it asks what you bought.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (canSchedule) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
@@ -294,8 +303,8 @@ fun PlaceDialog(
                 run {
                     val api = Api(prefs.serverUrl, prefs.token)
                     when (edit) {
-                        is PlaceEdit.Add -> api.createPlace(circleId, name.trim(), lat, lon, radius, schedule, canSchedule)
-                        is PlaceEdit.Edit -> api.updatePlace(edit.place.id, name.trim(), radius, lat, lon, schedule, canSchedule)
+                        is PlaceEdit.Add -> api.createPlace(circleId, name.trim(), lat, lon, radius, schedule, canSchedule, kind)
+                        is PlaceEdit.Edit -> api.updatePlace(edit.place.id, name.trim(), radius, lat, lon, schedule, canSchedule, kind)
                     }
                 }
             }) { Text("Save") }

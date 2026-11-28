@@ -114,6 +114,8 @@ data class Place(
     val radius: Double,
     /** When it announces arrivals and departures; null = always. */
     val schedule: FenceSchedule? = null,
+    /** "grocery" or "fuel": asks a question after you leave. */
+    val kind: String = "",
 )
 
 /** Alert hours for a fence, e.g. weekdays 07:00-17:00. Days: 0 = Sunday ... 6 = Saturday. */
@@ -441,17 +443,19 @@ class Api(private val baseUrl: String, private val token: String = "") {
         lon = p.getDouble("lon"),
         radius = p.optDouble("radius", 150.0),
         schedule = FenceSchedule.parse(p.optJSONObject("schedule")),
+        kind = p.optString("kind"),
     )
 
     /** [withSchedule]: false for servers without fence schedules (the field is left out). */
-    suspend fun createPlace(circleId: String, name: String, lat: Double, lon: Double, radius: Double, schedule: FenceSchedule?, withSchedule: Boolean): Place {
-        val body = JSONObject().put("circleId", circleId).put("name", name).put("lat", lat).put("lon", lon).put("radius", radius)
+    suspend fun createPlace(circleId: String, name: String, lat: Double, lon: Double, radius: Double, schedule: FenceSchedule?, withSchedule: Boolean, kind: String = ""): Place {
+        val body = JSONObject().put("circleId", circleId).put("name", name).put("lat", lat).put("lon", lon).put("radius", radius).put("kind", kind)
         if (withSchedule && schedule != null) body.put("schedule", schedule.toJson())
         return parsePlace(request("POST", "/api/places", body))
     }
 
-    suspend fun updatePlace(id: String, name: String, radius: Double, lat: Double, lon: Double, schedule: FenceSchedule?, withSchedule: Boolean): Place {
+    suspend fun updatePlace(id: String, name: String, radius: Double, lat: Double, lon: Double, schedule: FenceSchedule?, withSchedule: Boolean, kind: String? = null): Place {
         val body = JSONObject().put("name", name).put("radius", radius).put("lat", lat).put("lon", lon)
+        if (kind != null) body.put("kind", kind)
         if (withSchedule) body.put("schedule", schedule?.toJson() ?: JSONObject.NULL)
         return parsePlace(request("POST", "/api/places/" + enc(id), body))
     }

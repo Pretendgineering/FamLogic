@@ -56,6 +56,8 @@ import org.json.JSONObject
 
 object Driveway {
     var open by mutableStateOf(false)
+    /** Open straight onto a fill-up (after leaving a fuel station). */
+    var fillNow by mutableStateOf(false)
 }
 
 data class Fill(val date: String, val odometer: Double, val amount: Double, val cost: Double, val full: Boolean, val economy: Double)
@@ -99,6 +101,7 @@ fun DrivewayScreen(prefs: Prefs, onBack: () -> Unit) {
     var data by remember { mutableStateOf<Vehicles?>(null) }
     var pick by rememberSaveable { mutableStateOf("") }
     var filling by remember { mutableStateOf(false) }
+    LaunchedEffect(Driveway.fillNow, data) { if (Driveway.fillNow && data?.list?.isNotEmpty() == true) { Driveway.fillNow = false; filling = true } }
     val api = { Api(prefs.serverUrl, prefs.token) }
     suspend fun load() { runCatching { data = api().vehicles(localUnits()) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
     LaunchedEffect(Unit) { load() }

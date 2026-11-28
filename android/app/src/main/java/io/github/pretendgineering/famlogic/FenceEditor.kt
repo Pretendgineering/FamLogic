@@ -40,6 +40,9 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
 import java.io.IOException
 
+/** What a fence is: an ordinary place, or one that asks after you leave. */
+val FENCE_KINDS = listOf("" to "Ordinary", "grocery" to "Shop", "fuel" to "Fuel station")
+
 /** A fence being placed or changed on the map. [id] is null for a new one. */
 data class FenceDraft(
     val id: String?,
@@ -49,11 +52,12 @@ data class FenceDraft(
     val radius: Double,
     val circleId: String,
     val schedule: FenceSchedule? = null,
+    val kind: String = "",
 ) {
-    fun asPlace() = Place(id ?: "", circleId, name, lat, lon, radius, schedule)
+    fun asPlace() = Place(id ?: "", circleId, name, lat, lon, radius, schedule, kind)
 
     companion object {
-        fun of(p: Place) = FenceDraft(p.id, p.name, p.lat, p.lon, p.radius, p.circleId, p.schedule)
+        fun of(p: Place) = FenceDraft(p.id, p.name, p.lat, p.lon, p.radius, p.circleId, p.schedule, p.kind)
         const val MIN_RADIUS = 30.0
         const val MAX_RADIUS = 5_000.0
     }
@@ -212,6 +216,10 @@ fun FenceEditBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
+            // A shop or a fuel station asks a question after you leave it.
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FENCE_KINDS.forEach { (k, label) -> FilterChip(selected = draft.kind == k, onClick = { onChange(draft.copy(kind = k)) }, label = { Text(label) }) }
+            }
             // Arrive/leave alerts for this fence, right here, with a test.
             if (draft.id != null) {
                 var alerts by remember(draft.id) { mutableStateOf(draft.id !in prefs.mutedPlaces) }
@@ -248,9 +256,9 @@ fun FenceEditBar(
                             try {
                                 val api = Api(prefs.serverUrl, prefs.token)
                                 if (draft.id == null) {
-                                    api.createPlace(draft.circleId, draft.name.trim(), draft.lat, draft.lon, draft.radius, draft.schedule, canSchedule)
+                                    api.createPlace(draft.circleId, draft.name.trim(), draft.lat, draft.lon, draft.radius, draft.schedule, canSchedule, draft.kind)
                                 } else {
-                                    api.updatePlace(draft.id, draft.name.trim(), draft.radius, draft.lat, draft.lon, draft.schedule, canSchedule)
+                                    api.updatePlace(draft.id, draft.name.trim(), draft.radius, draft.lat, draft.lon, draft.schedule, canSchedule, draft.kind)
                                 }
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onDone(true)

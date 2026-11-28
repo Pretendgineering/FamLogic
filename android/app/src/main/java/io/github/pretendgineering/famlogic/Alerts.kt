@@ -30,6 +30,8 @@ object Alerts {
     /** Intent extra: open the map centred on this member. */
     const val EXTRA_FOCUS_MEMBER = "focus_member"
     const val EXTRA_OPEN_UPKEEP = "open_upkeep"
+    /** "pantry" or "fillup": what a shop or fuel-station question opens. */
+    const val EXTRA_OPEN_SCREEN = "open_screen"
 
     /** Bumped whenever alerts arrive, so an open map refreshes straight away. */
     @Volatile
@@ -113,6 +115,13 @@ object Alerts {
                 val at = if (e.kind == "leave") "Leaving ${e.place}" else "At ${e.place}"
                 notify(context, CHANNEL_ALERTS, eventId(e), e.note, "Reminder · $at", "")
             }
+            // Just left a shop or a fuel station (only to the one who left).
+            "place_prompt" -> if (e.kind == "fuel")
+                notify(context, CHANNEL_ALERTS, eventId(e), "Did you just fill up?", "Tap to log it for ${e.place.ifEmpty { "the car" }}.", "", open = "fillup")
+            else
+                notify(context, CHANNEL_ALERTS, eventId(e), "Just been shopping?", "Tap to tick off what you got and add it to the pantry.", "", open = "pantry")
+            // The end-of-day note for grown-ups.
+            "wrap_up" -> notify(context, CHANNEL_ALERTS, eventId(e), e.title.ifEmpty { "How today went" }, e.note, "")
             "notice" -> notify(context, CHANNEL_ALERTS, eventId(e), e.name, e.note, "")
             "sos_end" -> {
                 // Replaces (and silences) that person's SOS notification.
@@ -248,12 +257,12 @@ object Alerts {
     /** Opens the map centred on [memberId]. */
     fun clearChat(context: Context, conv: String) = ChatNotify.clear(context, conv)
 
-    fun openMapIntent(context: Context, memberId: String?, requestCode: Int, upkeep: Boolean = false): PendingIntent =
+    fun openMapIntent(context: Context, memberId: String?, requestCode: Int, upkeep: Boolean = false, open: String = ""): PendingIntent =
         PendingIntent.getActivity(
             context, requestCode,
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .apply { if (upkeep) putExtra(EXTRA_OPEN_UPKEEP, true) else putExtra(EXTRA_FOCUS_MEMBER, memberId) },
+                .apply { if (open.isNotEmpty()) putExtra(EXTRA_OPEN_SCREEN, open) else if (upkeep) putExtra(EXTRA_OPEN_UPKEEP, true) else putExtra(EXTRA_FOCUS_MEMBER, memberId) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -279,6 +288,8 @@ object Alerts {
         callFor: String = "",
         /** Opens full screen, even over the lock screen (an SOS). */
         fullScreen: Intent? = null,
+        /** Opens a screen: "pantry" or "fillup". */
+        open: String = "",
     ) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -289,7 +300,7 @@ object Alerts {
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openMapIntent(context, memberId, id, upkeep))
+            .setContentIntent(openMapIntent(context, memberId, id, upkeep, open))
             .setAutoCancel(true)
             .setWhen(System.currentTimeMillis())
         if (sos) {

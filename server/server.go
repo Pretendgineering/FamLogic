@@ -191,6 +191,13 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/vehicles/{id}/fuel", s.choreAuth(s.handleAddFuel))
 	mux.HandleFunc("POST /api/vehicles/{id}/service", s.choreAuth(s.handleAddService))
 	mux.HandleFunc("DELETE /api/vehicles/{id}/{kind}/{i}", s.choreAuth(s.handleDeleteVehicleEntry))
+	mux.HandleFunc("GET /api/pantry", s.choreAuth(s.handlePantry))
+	mux.HandleFunc("POST /api/pantry", s.choreAuth(s.handleAddPantry))
+	mux.HandleFunc("GET /api/pantry/lookup", s.choreAuth(s.handlePantryLookup))
+	mux.HandleFunc("PUT /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
+	mux.HandleFunc("DELETE /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
+	mux.HandleFunc("GET /api/wrapup", s.choreAuth(s.handleWrapUp))
+	mux.HandleFunc("PUT /api/wrapup", s.choreAuth(s.handleWrapUp))
 	mux.HandleFunc("GET /api/barters", s.choreAuth(s.handleBarters))
 	mux.HandleFunc("POST /api/barters", s.choreAuth(s.handleOfferBarter))
 	mux.HandleFunc("POST /api/barters/{id}/{action}", s.choreAuth(s.handleBarterAction))
@@ -1678,6 +1685,7 @@ type placeRequest struct {
 	Radius   *float64 `json:"radius"`
 	// Absent: unchanged. null: always alert. Object: alert only at those times.
 	Schedule json.RawMessage `json:"schedule"`
+	Kind     *string         `json:"kind"` // grocery, fuel or ""
 }
 
 // schedule reads the schedule field: whether it was sent, and what it says.
@@ -1718,7 +1726,11 @@ func (s *Server) createPlace(w http.ResponseWriter, r *http.Request, byMember st
 		writeError(w, http.StatusBadRequest, capitalize(ErrBadSchedule.Error()))
 		return
 	}
-	p, err := s.store.CreatePlace(byMember, Place{CircleID: req.CircleID, Name: *req.Name, Lat: *req.Lat, Lon: *req.Lon, Radius: *req.Radius, Schedule: sc})
+	kind := ""
+	if req.Kind != nil {
+		kind = cleanPlaceKind(*req.Kind)
+	}
+	p, err := s.store.CreatePlace(byMember, Place{CircleID: req.CircleID, Name: *req.Name, Lat: *req.Lat, Lon: *req.Lon, Radius: *req.Radius, Schedule: sc, Kind: kind})
 	s.writePlaceResult(w, p, err)
 }
 
@@ -1736,7 +1748,7 @@ func (s *Server) updatePlace(w http.ResponseWriter, r *http.Request, byMember st
 		writeError(w, http.StatusBadRequest, capitalize(ErrBadSchedule.Error()))
 		return
 	}
-	p, err := s.store.UpdatePlace(byMember, r.PathValue("id"), PlaceUpdate{Name: req.Name, Lat: req.Lat, Lon: req.Lon, Radius: req.Radius, SetSchedule: set, Schedule: sc})
+	p, err := s.store.UpdatePlace(byMember, r.PathValue("id"), PlaceUpdate{Name: req.Name, Lat: req.Lat, Lon: req.Lon, Radius: req.Radius, SetSchedule: set, Schedule: sc, Kind: req.Kind})
 	s.writePlaceResult(w, p, err)
 }
 

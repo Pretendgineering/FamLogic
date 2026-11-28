@@ -1248,3 +1248,7 @@ button.link.danger, .link.danger { background: none; color: var(--danger); box-s
 .vote-choice .vote-bar { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); background: color-mix(in srgb, var(--accent) 18%, transparent); z-index: 0; }
 .vote-choice > * { position: relative; z-index: 1; }
 .meeting-slide-edit .row input { flex: 1; }
+
+.nutri { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: #fff; font-weight: 700; font-size: .85rem; margin-right: 10px; flex: none; }
+.stock-img { width: 56px; height: 56px; object-fit: contain; border-radius: 10px; background: #fff; margin-right: 10px; }
+#module-soon:has(.two-pane) .acc-head { width: 100%; }

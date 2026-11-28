@@ -82,6 +82,11 @@
           <ul id="invites" class="list"></ul>
         </div>
       </div>
+      <div class="panel wide-panel admin-only" id="wrapup-block">
+        <h2>End-of-day wrap-up</h2>
+        <p class="muted small">A short note for grown-ups each evening: chores done and still to do, tomorrow's first events, and whether tomorrow's dinner is planned.</p>
+        <label class="switch-label"><input type="checkbox" class="switch" role="switch" id="wrapup-on"> Send it at <input type="time" id="wrapup-time" value="20:30" style="width:auto"></label>
+      </div>
       <div class="panel wide-panel" id="displays-block" hidden>
         <h2>Paired displays</h2>
         <p class="muted small">TVs and wall tablets showing the family's day. They aren't people: no location, and they can't post. Pair a new one under Devices.</p>
@@ -300,6 +305,7 @@
       <label>Name <input id="place-name" maxlength="40" required placeholder="e.g. Home, Co-op, Work"></label>
       <label>Size (radius in metres) <input id="place-radius" type="number" min="30" max="5000" step="10" value="150" required></label>
       <label id="place-circle-label">Group <select id="place-circle"></select></label>
+      <label>What it is <select id="place-kind"><option value="">An ordinary place</option><option value="grocery">A shop (after leaving: "just been shopping?")</option><option value="fuel">A fuel station (after leaving: "did you just fill up?")</option></select></label>
       <div class="schedule" id="place-schedule-box">
         <label class="check"><input type="checkbox" id="place-sched-on"> Only alert at certain times</label>
         <div id="place-sched" hidden>

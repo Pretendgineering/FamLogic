@@ -222,6 +222,20 @@ var stewardTools = []stewardTool{
 			s.store.ChoreEvents(to, Event{Type: EventAskParent, MemberID: me.ID, Name: me.Name, Title: text})
 			return map[string]any{"ok": true, "sentTo": len(to)}
 		}},
+	{"list_pantry", "What's in the house (Pantry's inventory): items by category with how many and recent prices.", obj(map[string]any{}),
+		func(s *Server, me *Member, a map[string]any) any {
+			return s.callAs(me, s.handlePantry, "GET", "/api/pantry", nil, nil)
+		}},
+	{"add_pantry", "Add something bought to the inventory (or top it up), with what it cost.", obj(map[string]any{
+		"name":     str("e.g. Oat milk"),
+		"category": str("Fridge, Freezer, Cupboard, Fruit and veg, Bread and bakery, Drinks, Snacks, Household or Other"),
+		"qty":      map[string]any{"type": "number", "description": "How many (default 1)"},
+		"cost":     map[string]any{"type": "number", "description": "What it cost, if said"},
+		"store":    str("Where it was bought, if said"),
+	}, "name"),
+		func(s *Server, me *Member, a map[string]any) any {
+			return s.callAs(me, s.handleAddPantry, "POST", "/api/pantry", nil, a)
+		}},
 	{"list_routines", "Every routine (id, title, steps, when it comes round, paused) and which are on for whom now.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleRoutines, "GET", "/api/routines", nil, nil)

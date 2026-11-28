@@ -209,3 +209,33 @@ func TestPlacesOverHTTP(t *testing.T) {
 		t.Fatalf("admin delete: %d", st)
 	}
 }
+
+func TestShopPrompt(t *testing.T) {
+	s, ms := newStoreWithMembers(t, "Sam", "Mom")
+	sam, mom := ms[0].ID, ms[1].ID
+	family := s.Circles()[0].ID
+	at(t, s, sam, 2000, 20)
+	if _, err := s.CreatePlace(mom, Place{CircleID: family, Name: "Corner shop", Lat: homeLat, Lon: homeLon, Radius: 100, Kind: "grocery"}); err != nil {
+		t.Fatal(err)
+	}
+	_, cur := s.EventsFor(sam, -1)
+	at(t, s, sam, 30, 15)
+	at(t, s, sam, 3000, 20) // clearly gone
+	evs, _ := s.EventsFor(sam, cur)
+	found := false
+	for _, e := range evs {
+		if e.Type == EventPlacePrompt && e.Kind == "grocery" && e.Place == "Corner shop" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no shopping question after leaving the shop: %+v", evs)
+	}
+	// Only to the one who left.
+	evs, _ = s.EventsFor(mom, cur)
+	for _, e := range evs {
+		if e.Type == EventPlacePrompt {
+			t.Fatal("the question went to someone else")
+		}
+	}
+}

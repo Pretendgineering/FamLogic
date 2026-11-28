@@ -175,6 +175,11 @@ In this order (each is finished before the next starts):
 - **Buttons down the right** for the map, the feed, Steward (by the remote's microphone), Datebook and Pantry; choose which in Customize.
 - **The launcher** shows 1 to 6 big picture tiles; parents can upload a picture for any app on the console's TV page.
 
+### ✅ 0.55.0: What's in the pantry, and reminders that follow you
+- **What's in:** Pantry keeps the family's stock by category (Fridge, Freezer, Cupboard, Fruit and veg and more), with when each thing came in and how many are left; − and + as you use and buy. Type a barcode number and **Look up** fills in the name, brand and health facts from Open Food Facts (a free, open database; only the number is sent): the Nutri-Score, how processed it is, and calories, sugar, salt, fat and protein. Each thing keeps what it cost and where, so you can see prices change. In the console and the app, and Steward can check or add to it ("do we have rice?").
+- **Fences that ask:** mark a fence as a shop or a fuel station. When you leave a shop, your phone asks "Just been shopping?" and opens what's in; leaving a fuel station asks "Did you just fill up?" and opens a fill-up in Driveway. Only the person who left is asked.
+- **The day's wrap-up:** an evening note for parents and grandparents at a time a parent picks (Family page): the chores done and still to do, tomorrow's first events, and whether tomorrow's dinner is planned.
+
 ### ✅ 0.54.1: Tiles that follow the same rules
 - **Every tile, the same rules:** 1 x 1 is a button with its icon; wide and one row (2 x 1 and up) is its icon and its name, never cut off; one column and taller shows what fits a column (Chitchat as faces of your latest chats, chores and lists as single items); 2 x 2 and up is the full view. One-button tiles stay at 1 x 1 or 2 x 1.
 - **Arranging:** hold any tile to start arranging, with that tile picked up and ready to drag (the Edit button is still there). A highlighted tile can be held and dragged too, not just resized.

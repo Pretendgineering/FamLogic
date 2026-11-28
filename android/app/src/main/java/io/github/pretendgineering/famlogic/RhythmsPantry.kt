@@ -317,6 +317,8 @@ suspend fun Api.meals(week: String = ""): MealsData {
 
 object Pantry {
     var data by mutableStateOf<MealsData?>(null)
+    /** Which Meals tab to open on (2: what's in, after a shop). */
+    var openTab by mutableStateOf(-1)
     suspend fun refresh(prefs: Prefs, week: String = "") { data = runCatching { Api(prefs.serverUrl, prefs.token).meals(week) }.getOrDefault(data) }
 }
 
@@ -334,6 +336,7 @@ fun MealsScreen(prefs: Prefs) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Pantry.openTab) { if (Pantry.openTab >= 0) { tab = Pantry.openTab; Pantry.openTab = -1 } }
     var week by remember { mutableStateOf("") }
     var setting by remember { mutableStateOf<Pair<String, String>?>(null) }
     var addingRecipe by remember { mutableStateOf(false) }
@@ -344,7 +347,9 @@ fun MealsScreen(prefs: Prefs) {
             TabRow(tab) {
                 Tab(tab == 0, { tab = 0 }, text = { Text("This week") })
                 Tab(tab == 1, { tab = 1 }, text = { Text("Recipes") })
+                Tab(tab == 2, { tab = 2 }, text = { Text("What's in") })
             }
+            if (tab == 2) { PantryStockList(prefs); return@Column }
             if (data == null) { Text("Loading…", Modifier.padding(16.dp)); return@Column }
             if (tab == 0) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

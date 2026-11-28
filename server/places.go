@@ -21,8 +21,11 @@ type Place struct {
 	Radius    float64 `json:"radius"` // metres
 	CreatedBy string  `json:"createdBy,omitempty"`
 	// When alerts are on (nil = always). See schedule.go.
-	Schedule  *Schedule `json:"schedule,omitempty"`
-	CreatedAt int64     `json:"createdAt"`
+	Schedule *Schedule `json:"schedule,omitempty"`
+	// Kind: "grocery" (a shop: leaving it asks "just been shopping?") or "fuel" (a
+	// station: "did you just fill up?"); "" for an ordinary place.
+	Kind      string `json:"kind,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
 }
 
 // Presence is whether a member is inside a place, as last decided.
@@ -138,6 +141,7 @@ type PlaceUpdate struct {
 	// SetSchedule changes the schedule to Schedule (nil = always alert).
 	SetSchedule bool
 	Schedule    *Schedule
+	Kind        *string
 }
 
 // UpdatePlace renames, moves, resizes or reschedules a place. byMember must be in its circle.
@@ -158,6 +162,9 @@ func (s *Store) UpdatePlace(byMember, id string, u PlaceUpdate) (*Place, error) 
 	}
 	if radius != nil {
 		next.Radius = *radius
+	}
+	if u.Kind != nil {
+		next.Kind = cleanPlaceKind(*u.Kind)
 	}
 	if u.SetSchedule {
 		if u.Schedule != nil && !u.Schedule.valid() {
@@ -239,7 +246,19 @@ func (s *Store) checkPlacesLocked(m *Member, loc Location) {
 	}
 }
 
+func cleanPlaceKind(k string) string {
+	if k == "grocery" || k == "fuel" {
+		return k
+	}
+	return ""
+}
+
 func (s *Store) placeEventLocked(kind string, m *Member, p *Place) {
+	// Leaving a shop or a fuel station: a gentle question for whoever was there (even
+	// if they don't share arrivals; it's only to them).
+	if kind == EventLeft && p.Kind != "" && !m.Display {
+		s.addEventLocked(Event{Type: EventPlacePrompt, Kind: p.Kind, To: m.ID, MemberID: m.ID, Name: m.Name, PlaceID: p.ID, Place: p.Name})
+	}
 	if !m.SharesArrivals() {
 		return
 	}

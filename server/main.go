@@ -152,6 +152,7 @@ func main() {
 		go app.vault.Keep(bg, store)
 	}
 	go app.KeepChoreReminders(bg)
+	go app.KeepWrapUp(bg)
 	go app.KeepCheckPlans(bg)
 	go app.KeepFeeds(bg)
 	app.startBrainIfChosen() // Steward's built-in model, if it uses one

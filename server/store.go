@@ -168,6 +168,10 @@ type data struct {
 	DrivewayUnits string `json:"drivewayUnits,omitempty"`
 	// MealSlots: which meal slots the Pantry week shows (nil: Breakfast, Lunch, Dinner).
 	MealSlots []string `json:"mealSlots,omitempty"`
+	// Pantry: what the family has in, with prices over time.
+	Pantry []*PantryItem `json:"pantry,omitempty"`
+	// WrapUp: the end-of-day summary for grown-ups ("" = off; "20:30" = when).
+	WrapUp string `json:"wrapUp,omitempty"`
 	// RoutineStarts: routines started by hand today (Rhythms), on top of the timed ones.
 	RoutineStarts []RoutineStart `json:"routineStarts,omitempty"`
 	// Barters: children trading chores for points (Upkeep).

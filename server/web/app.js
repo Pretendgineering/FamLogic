@@ -624,6 +624,7 @@ function openPlaceDialog(draft) {
   sel.replaceChildren(...circles.map((c) => el("option", { value: c.id }, c.name)));
   sel.value = draft.circleId || circleFilter || (circles[0] && circles[0].id) || "";
   sel.disabled = editing; // a fence stays in its group
+  $("#place-kind").value = draft.kind || "";
   $("#place-circle-label").hidden = circles.length < 2;
   setWhere(draft.where || (draft.lat != null ? (editing ? "Where it is now (search or pick to move it)" : "The spot you picked") : "Not chosen yet"));
   $("#place-search").value = "";
@@ -674,7 +675,7 @@ $("#place-form").addEventListener("submit", async (e) => {
     alert("Choose where the fence goes: search for an address or pick a spot on the map.");
     return;
   }
-  const body = { name: $("#place-name").value, radius: Number($("#place-radius").value), lat: placeDraft.lat, lon: placeDraft.lon };
+  const body = { name: $("#place-name").value, radius: Number($("#place-radius").value), lat: placeDraft.lat, lon: placeDraft.lon, kind: $("#place-kind").value };
   if (serverFeatures.includes("schedules")) {
     body.schedule = scheduleFromFields();
     if (body.schedule && !body.schedule.days.length) {
@@ -1435,6 +1436,11 @@ function renderFamily() {
     return el("li", { class: "acc" }, head, body);
   }));
   if (!people.length) $("#family-list").append(el("li", { class: "muted" }, "Nobody yet. Invite the first person."));
+  // The end-of-day wrap-up (parents).
+  if (isAdmin() && !renderFamily.wrapLoaded) {
+    renderFamily.wrapLoaded = true;
+    api("GET", "/api/wrapup").then((w) => { $("#wrapup-on").checked = !!w.time; if (w.time) $("#wrapup-time").value = w.time; }).catch(() => { $("#wrapup-block").hidden = true; });
+  }
   // Paired displays, apart from the people.
   const displays = lastMembers.filter((m) => m.access === "display");
   $("#displays-block").hidden = !displays.length;
@@ -1459,6 +1465,12 @@ async function loadPIN() {
     $("#pin-clear").hidden = !set;
   } catch (_) { $("#pin-row").hidden = true; }
 }
+const saveWrapUp = async () => {
+  try { await api("PUT", "/api/wrapup", { time: $("#wrapup-on").checked ? $("#wrapup-time").value : "" }); toast($("#wrapup-on").checked ? "The wrap-up comes at " + $("#wrapup-time").value : "No wrap-up"); }
+  catch (err) { alert(err.message); }
+};
+$("#wrapup-on").addEventListener("change", saveWrapUp);
+$("#wrapup-time").addEventListener("change", () => { if ($("#wrapup-on").checked) saveWrapUp(); });
 $("#pin-set").addEventListener("click", async () => {
   const pin = prompt("New parent PIN (4 to 8 digits). Every parent uses the same one:");
   if (pin === null) return;
@@ -3257,14 +3269,16 @@ function mdLite(text) {
   return html;
 }
 async function renderMeals(box, force = false) {
+  if (!force && pantryTab === "stock" && box.childElementCount) return; // the inventory redraws itself when changed
   let d;
   try { d = await api("GET", "/api/meals" + (mealsWeek ? "?week=" + mealsWeek : "")); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "meals") return; // the page changed while loading
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
   mealsWeek = d.week;
   const redraw = () => renderMeals(box, true);
-  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...[["week", "The week"], ["recipes", "Recipes"]].map(([id, t]) =>
+  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...[["week", "The week"], ["recipes", "Recipes"], ["stock", "What's in"]].map(([id, t]) =>
     el("button", { role: "tab", "aria-selected": String(pantryTab === id), onclick: () => { pantryTab = id; redraw(); } }, t)));
+  if (pantryTab === "stock") { box.replaceChildren(tabs, await pantryStock(redraw)); return; }
   box.replaceChildren(tabs, pantryTab === "recipes" ? recipeBook(d, redraw) : mealWeek(d, redraw));
 }
 
@@ -3364,6 +3378,86 @@ function recipeBook(d, redraw) {
       el("h3", {}, "Method"), method);
   } else right = el("div", { class: "panel recipe-right muted" }, "Pick a recipe on the left.");
   return el("div", { class: "two-pane recipe-panes" }, left, right);
+}
+
+// Pantry's inventory: categories that open up, each item with when it was added, what's
+// in it (Open Food Facts, by barcode) and its price over time.
+const stockOpen = new Set(["Fridge"]);
+let stockPicked = "";
+async function pantryStock(redraw) {
+  let d;
+  try { d = await api("GET", "/api/pantry"); } catch (err) { return el("p", { class: "muted" }, err.message); }
+  const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
+  const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
+  const NUTRI = { a: "#1e8f4e", b: "#7ac547", c: "#f5c300", d: "#ef7d00", e: "#e63e11" };
+  const byCat = {};
+  for (const it of d.items) (byCat[it.category] = byCat[it.category] || []).push(it);
+  const cats = [...new Set([...d.categories, ...Object.keys(byCat)])].filter((c) => byCat[c]);
+  const sections = cats.map((c) => {
+    const open = stockOpen.has(c);
+    const head = el("button", { type: "button", class: "acc-head opens", "aria-expanded": String(open), onclick: () => { open ? stockOpen.delete(c) : stockOpen.add(c); redraw(); } },
+      el("div", { class: "grow" }, el("div", { class: "title" }, c), el("div", { class: "sub" }, `${byCat[c].length} ${byCat[c].length === 1 ? "thing" : "things"}`)));
+    head.insertAdjacentHTML("beforeend", caret);
+    const rows = open ? el("ul", { class: "list" }, ...byCat[c].map((it) => {
+      const last = it.prices[it.prices.length - 1];
+      return el("li", { class: "clickable" + (stockPicked === it.id ? " selected" : ""), onclick: () => { stockPicked = stockPicked === it.id ? "" : it.id; redraw(); } },
+        it.health && it.health.nutriScore ? el("span", { class: "nutri", style: `background:${NUTRI[it.health.nutriScore] || "#888"}`, title: "Nutri-Score" }, it.health.nutriScore.toUpperCase()) : null,
+        el("div", { class: "grow" }, el("div", { class: "title" }, it.name, it.brand ? el("span", { class: "muted small" }, " · " + it.brand) : null),
+          el("div", { class: "sub" }, [`${it.qty}${it.unit ? " " + it.unit : ""}`, "added " + it.added, last ? `${money(last.cost)}${last.store ? " at " + last.store : ""}` : ""].filter(Boolean).join(" · "))),
+        d.canEdit ? el("button", { type: "button", class: "link", title: "One used up", onclick: (e) => { e.stopPropagation(); act("PUT", `/api/pantry/${it.id}`, { qty: Math.max(0, it.qty - 1) }); } }, "−1") : null,
+        d.canEdit ? el("button", { type: "button", class: "link", title: "Bought another", onclick: (e) => { e.stopPropagation(); act("PUT", `/api/pantry/${it.id}`, { qty: it.qty + 1 }); } }, "+1") : null);
+    })) : null;
+    return el("div", { class: "acc" }, head, rows);
+  });
+  // The one picked: its health facts and price history.
+  const it = d.items.find((x) => x.id === stockPicked);
+  let detail = el("p", { class: "muted" }, "Pick something to see what's in it and how its price has changed.");
+  if (it) {
+    const h = it.health || {};
+    const facts = [["Calories", h.kcal, "kcal"], ["Sugar", h.sugar, "g"], ["Salt", h.salt, "g"], ["Fat", h.fat, "g"], ["Protein", h.protein, "g"]].filter(([, v]) => v);
+    let chart = el("p", { class: "muted small" }, it.prices.length ? "One price so far." : "No prices yet.");
+    if (it.prices.length >= 2) {
+      const W = 360, H = 120, ys = it.prices.map((p) => p.cost), lo = Math.min(...ys), hi = Math.max(...ys), span = (hi - lo) || 1;
+      const pts = it.prices.map((p, i) => [10 + i * (W - 20) / (it.prices.length - 1), H - 14 - (p.cost - lo) / span * (H - 28)]);
+      chart = el("div", { class: "econ-chart" });
+      chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Price over time"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p) => p.join(",")).join(" ")}"/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--secondary)"/>`).join("")}</svg><div class="muted small">${money(lo)} to ${money(hi)} · ${it.prices[0].date} to ${it.prices[it.prices.length - 1].date}</div>`;
+    }
+    const cost = el("input", { type: "number", min: "0", step: "0.01", placeholder: "Cost", style: "max-width:7em" });
+    const store = el("input", { placeholder: "Where (optional)", maxlength: "40" });
+    const buy = el("form", { class: "row" }, cost, store, el("button", { type: "submit", class: "secondary" }, "Bought again"));
+    buy.addEventListener("submit", (ev) => { ev.preventDefault(); if (cost.value) act("PUT", `/api/pantry/${it.id}`, { cost: Number(cost.value), store: store.value, qty: it.qty + 1 }); });
+    detail = el("div", {}, el("div", { class: "profile-head" }, h.image ? el("img", { src: h.image, alt: "", class: "stock-img" }) : null, el("div", { class: "name grow" }, it.name),
+        d.canEdit ? el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Take ${it.name} off the list?`)) { stockPicked = ""; act("DELETE", `/api/pantry/${it.id}`); } } }, "Remove") : null),
+      el("div", { class: "muted small" }, [it.brand, it.barcode && "barcode " + it.barcode, "added " + it.added].filter(Boolean).join(" · ")),
+      h.nutriScore || h.nova ? el("p", {}, h.nutriScore ? `Nutri-Score ${h.nutriScore.toUpperCase()}` : "", h.nova ? ` · processing ${h.nova} of 4` : "") : null,
+      facts.length ? el("dl", { class: "profile" }, ...facts.flatMap(([k, v, u]) => [el("dt", {}, k), el("dd", {}, `${v} ${u} per 100 g`)])) : null,
+      el("h3", {}, "Price over time"), chart, d.canEdit ? buy : null);
+  }
+  // Adding: type it, or look it up by barcode.
+  const name = el("input", { placeholder: "e.g. Oat milk", maxlength: "80" });
+  const code = el("input", { placeholder: "Barcode (optional)", inputmode: "numeric", maxlength: "14", style: "max-width:11em" });
+  const cat = el("select", {}, ...d.categories.map((c) => el("option", { value: c }, c)));
+  const qty = el("input", { type: "number", min: "0", step: "1", value: "1", style: "max-width:5em" });
+  const cost = el("input", { type: "number", min: "0", step: "0.01", placeholder: "Cost", style: "max-width:7em" });
+  const status = el("span", { class: "muted small" });
+  let health = null, brand = "";
+  const look = el("button", { type: "button", class: "secondary", onclick: async () => {
+    if (!/^\d{6,14}$/.test(code.value.trim())) { status.textContent = "A barcode is 6 to 14 digits."; return; }
+    status.textContent = "Looking it up…";
+    try { const r = await api("GET", "/api/pantry/lookup?barcode=" + code.value.trim()); name.value = r.name || name.value; cat.value = r.category || cat.value; health = r.health; brand = r.brand || ""; status.textContent = "Found: " + [r.name, r.brand].filter(Boolean).join(", "); }
+    catch (err) { status.textContent = err.message; }
+  } }, "Look up");
+  const form = el("form", { class: "upkeep-add" }, el("div", { class: "row" }, el("label", { class: "grow" }, "What", name), el("label", {}, "Barcode", code), look),
+    status, el("div", { class: "row" }, el("label", {}, "Where it goes", cat), el("label", {}, "How many", qty), el("label", {}, "Cost", cost), el("button", { type: "submit" }, "Add")));
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (!name.value.trim()) return;
+    act("POST", "/api/pantry", { name: name.value.trim(), barcode: code.value.trim() || undefined, category: cat.value, qty: Number(qty.value) || 1, cost: cost.value ? Number(cost.value) : undefined, health, brand });
+  });
+  return el("div", { class: "two-pane" },
+    el("div", {}, d.canEdit ? el("div", { class: "panel" }, el("h2", {}, "Add something"), form, el("p", { class: "muted small" }, "Barcodes are looked up on Open Food Facts, a free and open food database (only the barcode is sent).")) : null,
+      el("div", { class: "panel" }, sections.length ? el("ul", { class: "acc-list" }, ...sections) : el("p", { class: "muted" }, "Nothing in yet."))),
+    el("div", { class: "panel" }, detail));
 }
 
 // Recipes to paper: each on its own page.

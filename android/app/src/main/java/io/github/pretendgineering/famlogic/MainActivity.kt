@@ -181,6 +181,10 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra(Alerts.EXTRA_FOCUS_MEMBER)?.let { focusMember = it; tab = if (Access.can("map")) Tab.Map else Tab.Home }
         if (intent?.getBooleanExtra(Alerts.EXTRA_OPEN_UPKEEP, false) == true) tab = Tab.Chores
         intent?.getStringExtra(ChatNotify.EXTRA_OPEN_CHAT)?.let { openChat = it; tab = Tab.Chat }
+        when (intent?.getStringExtra(Alerts.EXTRA_OPEN_SCREEN)) {
+            "pantry" -> { Pantry.openTab = 2; tab = Tab.Meals }
+            "fillup" -> { Driveway.fillNow = true; Driveway.open = true; tab = Tab.Home }
+        }
         val data: Uri = intent?.data ?: return
         if (data.scheme != "famlogic" || data.host != "join") return
         val server = data.getQueryParameter("server").orEmpty()
