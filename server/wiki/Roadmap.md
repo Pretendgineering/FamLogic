@@ -175,6 +175,23 @@ In this order (each is finished before the next starts):
 - **Buttons down the right** for the map, the feed, Steward (by the remote's microphone), Datebook and Pantry; choose which in Customize.
 - **The launcher** shows 1 to 6 big picture tiles; parents can upload a picture for any app on the console's TV page.
 
+### 🔨 Up next, in this order
+1. **Fixes and small things**
+   - The picture frame tile can't be resized (it was treated as a one-button tile).
+   - **Report a problem:** from the app or the console, sent to the main admin as a notification, and by email if one is set up. The app's version and device go with it.
+   - **Feed filters:** show only some modules or some people, to cut the clutter.
+   - **Steward's own picture** in place of the plain orb.
+2. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).
+3. **Steward, per module**
+   - Choose a model for each module: local only, cloud only, or one with the other as a fallback, in an order you set. For example, keep Dossier and Chitchat on the home computer only.
+   - **Web search:** Steward can look things up online and use what it finds. It's off for local-only modules unless you allow it, and only the search words are sent.
+4. **Trip planner:** plan a trip with Steward and web search (where to stay, what to do, the drive), saved to Datebook with packing lists in Docket, and the jobs at home handed out while you're away.
+5. **Ledger (budget):** see Future modules.
+6. **Vitals (health and activity):** see Future modules, plus a private **cycle tracker** and **faster location updates during a walk, run or ride** for an accurate route.
+7. **A kids' launcher as its own app:** a separate APK that becomes a child's home screen, so a child's phone or tablet opens straight into FamLogic, with only the apps a parent allows.
+8. **Cameras (RTSP):** see Further out.
+9. **More than one household:** for families that live across homes (shared custody, a grandparent's house). Each home gets its own fences, chores, TV and routines, while people and chats stay shared. Homestead already looks after the upkeep of more than one place.
+
 ### ✅ 0.55.0: What's in the pantry, and reminders that follow you
 - **What's in:** Pantry keeps the family's stock by category (Fridge, Freezer, Cupboard, Fruit and veg and more), with when each thing came in and how many are left; − and + as you use and buy. Type a barcode number and **Look up** fills in the name, brand and health facts from Open Food Facts (a free, open database; only the number is sent): the Nutri-Score, how processed it is, and calories, sugar, salt, fat and protein. Each thing keeps what it cost and where, so you can see prices change. In the console and the app, and Steward can check or add to it ("do we have rice?").
 - **Fences that ask:** mark a fence as a shop or a fuel station. When you leave a shop, your phone asks "Just been shopping?" and opens what's in; leaving a fuel station asks "Did you just fill up?" and opens a fill-up in Driveway. Only the person who left is asked.
