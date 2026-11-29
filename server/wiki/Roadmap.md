@@ -190,7 +190,6 @@ In this order (each is finished before the next starts):
 6. **Vitals (health and activity):** see Future modules, plus a private **cycle tracker** and **faster location updates during a walk, run or ride** for an accurate route.
 7. **A kids' launcher as its own app:** a separate APK that becomes a child's home screen, so a child's phone or tablet opens straight into FamLogic, with only the apps a parent allows.
 8. **Cameras (RTSP):** see Further out.
-9. **More than one household:** for families that live across homes (shared custody, a grandparent's house). Each home gets its own fences, chores, TV and routines, while people and chats stay shared. Homestead already looks after the upkeep of more than one place.
 
 ### ✅ 0.55.0: What's in the pantry, and reminders that follow you
 - **What's in:** Pantry keeps the family's stock by category (Fridge, Freezer, Cupboard, Fruit and veg and more), with when each thing came in and how many are left; − and + as you use and buy. Type a barcode number and **Look up** fills in the name, brand and health facts from Open Food Facts (a free, open database; only the number is sent): the Nutri-Score, how processed it is, and calories, sugar, salt, fat and protein. Each thing keeps what it cost and where, so you can see prices change. In the console and the app, and Steward can check or add to it ("do we have rice?").
@@ -310,7 +309,6 @@ Every one is a module the family can switch off, like the rest, and keeps its da
 - **Home Assistant** integration (presence, chores done, a dashboard).
 
 ### 🧊 Tabled (bottom of the list until further notice)
-- **Google Find Hub trackers:** no official API. Alternative: family phones listening for the family's own cheap Bluetooth tags.
 - **iPhone app:** notes below.
 
 #### iPhone: how feasible?
