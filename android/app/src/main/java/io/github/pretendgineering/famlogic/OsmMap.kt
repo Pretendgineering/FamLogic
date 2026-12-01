@@ -76,6 +76,10 @@ private class MapState {
     var dim: Boolean? = null
     var appliedSeq = -1
     val markers = mutableMapOf<String, Marker>()
+    /** Pins glide from one fix to the next instead of jumping (see [glidePins]). */
+    val glides = mutableMapOf<String, Glide>()
+    val lastFixAt = mutableMapOf<String, Long>()
+    var gliding = false
     val places = mutableMapOf<String, Pair<Polygon, Marker>>()
     var drawnPlaces: List<Place>? = null
     var trailLine: Polyline? = null
@@ -96,6 +100,35 @@ private class MapState {
 }
 
 const val STALE_MS = 30 * 60 * 1000L
+
+/** A pin moving from [from] to [to] over [ms], starting at [start] (uptime). */
+private class Glide(val from: GeoPoint, val to: GeoPoint, val start: Long, val ms: Long)
+
+private fun metresBetween(a: GeoPoint, b: GeoPoint): Double {
+    val dLat = (b.latitude - a.latitude) * 111_320.0
+    val dLon = (b.longitude - a.longitude) * 111_320.0 * Math.cos(Math.toRadians(a.latitude))
+    return Math.sqrt(dLat * dLat + dLon * dLon)
+}
+
+/**
+ * Moves each gliding pin along its line a little every frame. A pin is always shown a
+ * fix behind where the person is (it takes the time between their last two fixes to get
+ * there), which is what makes a car look like it's driving rather than hopping.
+ */
+private fun glidePins(map: MapView, state: MapState) {
+    val now = android.os.SystemClock.uptimeMillis()
+    val done = mutableListOf<String>()
+    for ((id, g) in state.glides) {
+        val marker = state.markers[id]
+        if (marker == null) { done += id; continue }
+        val f = ((now - g.start).toDouble() / g.ms).coerceIn(0.0, 1.0)
+        marker.position = GeoPoint(g.from.latitude + (g.to.latitude - g.from.latitude) * f, g.from.longitude + (g.to.longitude - g.from.longitude) * f)
+        if (f >= 1.0) done += id
+    }
+    done.forEach { state.glides.remove(it) }
+    map.invalidate()
+    if (state.glides.isNotEmpty()) map.postOnAnimation { glidePins(map, state) } else state.gliding = false
+}
 
 @Composable
 fun OsmMap(
@@ -559,6 +592,7 @@ private fun drawPeople(map: MapView, state: MapState) {
     val now = System.currentTimeMillis()
     for (m in singles) {
         val loc = m.loc!!
+        val fresh = m.id !in state.markers
         val marker = state.markers.getOrPut(m.id) {
             Marker(map).also { map.overlays.add(it) }
         }
@@ -567,7 +601,23 @@ private fun drawPeople(map: MapView, state: MapState) {
             driving = isDriving(m), heading = if (now - loc.time < 10 * 60_000) loc.heading else 0, age = shortAgo(loc.time, now))
         marker.icon = BitmapDrawable(context.resources, pin.bitmap)
         marker.setAnchor(Marker.ANCHOR_CENTER, pin.anchorY)
-        marker.position = GeoPoint(loc.lat, loc.lon)
+        // Glide to the new fix over the time since the last one (a car then looks like it's driving),
+        // unless this is the first sight of them or they've gone a long way (a jump is honest).
+        val target = GeoPoint(loc.lat, loc.lon)
+        val before = state.glides[m.id]
+        val shownAt = marker.position
+        if (fresh || shownAt == null || (shownAt.latitude == 0.0 && shownAt.longitude == 0.0)) {
+            marker.position = target
+        } else if (before == null || metresBetween(before.to, target) > 0.5) {
+            val gap = state.lastFixAt[m.id]?.let { loc.time - it } ?: 4_000L
+            val ms = gap.coerceIn(1_500L, 8_000L)
+            if (metresBetween(shownAt, target) in 0.5..3_000.0) {
+                state.glides[m.id] = Glide(GeoPoint(shownAt.latitude, shownAt.longitude), target, android.os.SystemClock.uptimeMillis(), ms)
+            } else if (metresBetween(shownAt, target) > 3_000.0) {
+                state.glides.remove(m.id); marker.position = target
+            }
+        }
+        state.lastFixAt[m.id] = loc.time
         marker.setInfoWindow(null) // the app shows its own card for the person
         val id = m.id
         marker.setOnMarkerClickListener { _, _ -> state.onMemberClick(id); true }
@@ -606,6 +656,7 @@ private fun drawPeople(map: MapView, state: MapState) {
     val at = map.overlays.indexOfFirst { it in people }
     if (at >= 0) map.overlays.add(at, pulse) else map.overlays.add(pulse)
     map.invalidate()
+    if (state.glides.isNotEmpty() && !state.gliding) { state.gliding = true; map.postOnAnimation { glidePins(map, state) } }
 }
 
 /** "now", "5m", "2h", "3d": short enough to sit under a pin. */

@@ -119,6 +119,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -425,11 +427,18 @@ private fun ConversationRow(c: ChatConversation, people: List<Member>, me: Strin
     // Children who can't read yet find chats by faces: bigger pictures, and a group shows who's in it.
     val big = Access.big || Access.isChild
     val size = if (Access.younger) 84 else if (big) 68 else 44
+    val selectedBar = MaterialTheme.colorScheme.primary
+    val lineColour = MaterialTheme.colorScheme.outlineVariant
     Row(
         Modifier.fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .background(if (selected && big) MaterialTheme.colorScheme.primaryContainer else if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = if (big) 14.dp else 10.dp),
+            // Easy viewing: the open chat gets a thick bar down its edge, and every row a line under it.
+            .then(if (big) Modifier.drawBehind {
+                if (selected) drawRect(color = selectedBar, size = androidx.compose.ui.geometry.Size(8.dp.toPx(), this.size.height))
+                drawLine(color = lineColour, start = Offset(0f, this.size.height), end = Offset(this.size.width, this.size.height), strokeWidth = 1.dp.toPx())
+            } else Modifier)
+            .padding(start = if (big) 24.dp else 16.dp, end = 16.dp, top = if (big) 14.dp else 10.dp, bottom = if (big) 14.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
@@ -462,7 +471,7 @@ private fun ConversationRow(c: ChatConversation, people: List<Member>, me: Strin
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.title, style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(c.title, style = (if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(fontWeight = if (selected && big) androidx.compose.ui.text.font.FontWeight.ExtraBold else null), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (c.oversight) SuggestionChip(onClick = {}, label = { Text("Watching") }, modifier = Modifier.padding(start = 6.dp).heightIn(max = 26.dp))
                 STATUS_LABELS[c.status]?.let { SuggestionChip(onClick = {}, label = { Text(it) }, modifier = Modifier.padding(start = 6.dp).heightIn(max = 26.dp)) }
             }
@@ -806,6 +815,11 @@ private fun ConversationView(
                         }
                     }
                 },
+                // Easy viewing: a strong bar in the theme colour, so it's plain which chat you're in.
+                colors = if (voiceUi) androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary, titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary, actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                ) else androidx.compose.material3.TopAppBarDefaults.topAppBarColors(),
             )
         },
     ) { padding ->
@@ -833,7 +847,7 @@ private fun ConversationView(
                     val older = reversed.getOrNull(i + 1)
                     val newer = reversed.getOrNull(i - 1)
                     Bubble(
-                        prefs, m, people, mine = m.sender == prefs.memberId, showName = conv?.kind != "direct" || conv.oversight,
+                        prefs, m, people, mine = m.sender == prefs.memberId, showName = conv?.kind != "direct" || conv.oversight, easy = voiceUi,
                         seenBy = if (m.id == myLast?.id) seenBy else emptyList(),
                         showAvatar = newer == null || newer.sender != m.sender || !sameDay(newer.time, m.time),
                         onLongPress = if (canPost || moderator) ({ acting = m }) else null,
@@ -1127,8 +1141,9 @@ private val STATUS_LABELS = mapOf("pending" to "Needs OK", "paused" to "Paused",
 private fun Bubble(
     prefs: Prefs, m: ChatMessage, people: List<Member>, mine: Boolean, showName: Boolean, seenBy: List<String>,
     showAvatar: Boolean = true, onLongPress: (() -> Unit)? = null, onSpeak: (() -> Unit)? = null,
-    onReact: (String) -> Unit = {}, onOpenPhoto: (Bitmap) -> Unit = {},
+    onReact: (String) -> Unit = {}, onOpenPhoto: (Bitmap) -> Unit = {}, easy: Boolean = false,
 ) {
+    if (easy) { EasyBubble(prefs, m, people, mine, showName, seenBy, showAvatar, onLongPress, onSpeak, onReact, onOpenPhoto); return }
     val sender = people.find { it.id == m.sender }
     // Swipe a message sideways to see when it was sent (it hides again after a few seconds).
     var reveal by remember { mutableStateOf(false) }
@@ -1211,6 +1226,80 @@ private fun Bubble(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
         )
     }
+    }
+}
+
+/** A chat colour ("#rrggbb"), or null. */
+private fun chatColour(hex: String?): Color? = hex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+
+/** Black or white, whichever reads better on [bg]. */
+private fun readableOn(bg: Color): Color = if (bg.luminance() > 0.45f) Color(0xFF111111) else Color.White
+
+/**
+ * A message in Easy viewing: your own on the right in the theme colour, everyone else's
+ * on the left in their own colour, with their picture and name, so who said what is
+ * plain from across the room. The bubble stays inside its lane (never the whole width)
+ * so the words wrap before they reach the other side, and the read-aloud button sits in
+ * its own column at the outer edge instead of between the bubbles.
+ */
+@Composable
+private fun EasyBubble(
+    prefs: Prefs, m: ChatMessage, people: List<Member>, mine: Boolean, showName: Boolean, seenBy: List<String>,
+    showAvatar: Boolean, onLongPress: (() -> Unit)?, onSpeak: (() -> Unit)?, onReact: (String) -> Unit, onOpenPhoto: (Bitmap) -> Unit,
+) {
+    val sender = people.find { it.id == m.sender }
+    var reveal by remember { mutableStateOf(false) }
+    var dragged by remember { mutableStateOf(0f) }
+    LaunchedEffect(reveal) { if (reveal) { delay(4_000); reveal = false } }
+    val slide by androidx.compose.animation.core.animateFloatAsState(if (reveal) (if (mine) -24f else 24f) else 0f, label = "slide")
+    val own = chatColour(sender?.color)
+    val bg = if (mine) MaterialTheme.colorScheme.primary else own ?: MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (mine) MaterialTheme.colorScheme.onPrimary else readableOn(bg)
+    val face = if (Access.younger) 52 else 44
+    val speakerColumn: @Composable () -> Unit = {
+        Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
+            if (onSpeak != null) PressButton(onClick = onSpeak, size = 44.dp) {
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Read aloud", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            }
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .graphicsLayer { translationX = slide * density }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = { if (kotlin.math.abs(dragged) > 40.dp.toPx()) reveal = true }) { _, dx -> dragged += dx }
+            },
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        if (mine) speakerColumn()
+        else Box(Modifier.padding(end = 8.dp).size(face.dp)) { if (showAvatar) Avatar(sender?.name ?: "?", sender?.emoji.orEmpty(), sender?.color ?: "#888888", face) }
+        Column(Modifier.weight(1f).padding(start = if (mine) 20.dp else 0.dp, end = if (mine) 0.dp else 20.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            if (!mine && showName && showAvatar) {
+                Text(sender?.name ?: "Someone", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+            }
+            Column(
+                Modifier.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 4.dp, bottomEnd = if (mine) 4.dp else 20.dp))
+                    .background(bg)
+                    .then(if (onLongPress != null) Modifier.combinedClickable(onClick = {}, onLongClickLabel = "More", onLongClick = onLongPress) else Modifier)
+                    .padding(if (m.photo.isNotEmpty()) 4.dp else 0.dp),
+            ) {
+                if (m.replyTo > 0) {
+                    val who = people.find { it.id == m.replySender }
+                    ReplyQuote(if (m.replySender == prefs.memberId) "You" else who?.name ?: "Someone", m.replyText, fg)
+                }
+                if (m.photo.isNotEmpty()) ChatPhoto(prefs, m.photo, onOpen = onOpenPhoto)
+                if (m.audio.isNotEmpty()) VoiceBubble(prefs, m.audio, m.audioMs, fg)
+                if (m.text.isNotEmpty()) Text(m.text, color = fg, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp), modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
+            ReactionChips(m.reactions, prefs.memberId, onReact)
+            val times = Access.can("chat_times") && reveal
+            if (times || seenBy.isNotEmpty()) Text(
+                (if (times) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.time)) else "") +
+                    if (seenBy.isNotEmpty()) (if (times) " · " else "") + "Seen by ${seenBy.joinToString(", ")}" else "",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+        }
+        if (!mine) speakerColumn()
     }
 }
 

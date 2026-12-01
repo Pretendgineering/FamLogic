@@ -369,11 +369,12 @@ function renderMembers(members) {
       };
       markers.set(m.id, entry);
     }
-    entry.marker.setLatLng(pos).setIcon(icon);
+    glideTo(entry, pos, m.loc.time);
+    entry.marker.setIcon(icon);
     // Set the letter with textContent so names can never inject HTML.
     entry.marker.getElement()?.querySelector(".avatar")?.replaceChildren(m.emoji || initial(m.name));
     entry.marker.bindTooltip(`${m.name} · ${describe(m)}`);
-    entry.circle.setLatLng(pos).setRadius(m.loc.acc || 0).setStyle({ color: m.color });
+    entry.circle.setRadius(m.loc.acc || 0).setStyle({ color: m.color });
   }
 
   for (const [id, entry] of markers) {
@@ -388,6 +389,32 @@ function renderMembers(members) {
   if (!fittedOnce && bounds.length) {
     map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
     fittedOnce = true;
+  }
+}
+
+// A pin glides from one fix to the next over the time between them (so a car looks like it's
+// driving instead of hopping), a fix behind where the person is.
+function glideTo(entry, pos, fixTime) {
+  const here = entry.marker.getLatLng();
+  const target = L.latLng(pos[0], pos[1]);
+  const same = entry.glide ? entry.glide.to.distanceTo(target) < 0.5 : here.distanceTo(target) < 0.5;
+  if (same) { entry.lastFix = fixTime; return; }
+  const far = here.distanceTo(target) > 3000;
+  if (entry.lastFix === undefined || far) { entry.glide = null; entry.marker.setLatLng(target); entry.circle.setLatLng(target); entry.lastFix = fixTime; return; }
+  const ms = Math.min(8000, Math.max(1500, fixTime - entry.lastFix || 4000));
+  entry.lastFix = fixTime;
+  entry.glide = { from: here, to: target, start: performance.now(), ms };
+  if (!entry.gliding) {
+    entry.gliding = true;
+    const step = (now) => {
+      const g = entry.glide;
+      if (!g) { entry.gliding = false; return; }
+      const f = Math.min(1, (now - g.start) / g.ms);
+      const p = L.latLng(g.from.lat + (g.to.lat - g.from.lat) * f, g.from.lng + (g.to.lng - g.from.lng) * f);
+      entry.marker.setLatLng(p); entry.circle.setLatLng(p);
+      if (f >= 1) { entry.glide = null; entry.gliding = false; } else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 }
 
@@ -2303,7 +2330,12 @@ async function start() {
   showView(viewFromHash());
   if (map) map.invalidateSize();
   clearInterval(refreshTimer);
-  refreshTimer = setInterval(() => { if (!document.hidden) refresh(true); }, REFRESH_MS);
+  // Every 10 seconds; every 4 while someone is driving, so their pin keeps up.
+  let lastRefresh = Date.now();
+  refreshTimer = setInterval(() => {
+    const due = lastMembers.some((m) => isDriving(m)) ? 4000 : REFRESH_MS;
+    if (!document.hidden && Date.now() - lastRefresh >= due - 500) { lastRefresh = Date.now(); refresh(true); }
+  }, 2000);
 }
 
 api("GET", "/api/admin/session").then(start).catch(() => {});

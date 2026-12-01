@@ -38,6 +38,9 @@ class DriveDetector {
         return changed
     }
 
+    /** Connected to a car (Android Auto): a hint only, which makes a moving phone count sooner. */
+    var inCar = false
+
     /** Feeds a fix; returns true if [driving] or [candidate] changed. */
     fun onFix(loc: Location): Boolean {
         val before = driving to candidate
@@ -45,10 +48,13 @@ class DriveDetector {
         if (prev == null || loc.time > prev!!.time) prev = loc
         if (useMotion) return false
         val now = loc.time
-        if (speed != null && speed >= FAST_MPS) {
+        // In a car (Android Auto) a slower pace counts and one fix less is needed; speed is still required.
+        val fast = if (inCar) CAR_FAST_MPS else FAST_MPS
+        val confirm = if (inCar) CAR_CONFIRM_MS else CONFIRM_MS
+        if (speed != null && speed >= fast) {
             when {
                 !driving && !candidate -> { candidate = true; firstFastAt = now }
-                candidate && now - firstFastAt >= CONFIRM_MS -> { driving = true; candidate = false }
+                candidate && now - firstFastAt >= confirm -> { driving = true; candidate = false }
             }
             lastFastAt = now
         } else if (now - lastFastAt > HOLD_MS) {
@@ -67,6 +73,8 @@ class DriveDetector {
     companion object {
         const val FAST_MPS = 7f // about 25 km/h or 15 mph
         const val CONFIRM_MS = 20_000L
+        const val CAR_FAST_MPS = 3.5f // about 12 km/h
+        const val CAR_CONFIRM_MS = 8_000L
         const val HOLD_MS = 3 * 60_000L
 
         /** The phone's own speed if it has one, else worked out from the last fix. */

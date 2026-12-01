@@ -124,6 +124,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 private const val REFRESH_MS = 15_000L
+private const val DRIVING_REFRESH_MS = 4_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -309,7 +310,8 @@ fun MapScreen(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 refresh()
-                delay(REFRESH_MS)
+                // Someone driving: look again every few seconds so their pin keeps up.
+                delay(if (members.any { isDriving(it) }) DRIVING_REFRESH_MS else REFRESH_MS)
                 tick++
             }
         }

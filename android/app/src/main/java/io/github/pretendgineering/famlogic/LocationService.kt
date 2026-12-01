@@ -334,6 +334,7 @@ class LocationService : Service() {
         if (lastFix.let { it == null || loc.time >= it.time }) lastFix = loc
         // Only fairly precise fixes count for resting (a rough network fix can jump about).
         if (loc.accuracy < 150 && updateResting(loc) && locating) restartForNewInterval()
+        drive.inCar = CarLink.projecting(this)
         if (drive.onFix(loc)) {
             Log.i(TAG, "Driving: ${drive.driving} (checking: ${drive.candidate})")
             if (locating) restartForNewInterval()
@@ -344,7 +345,7 @@ class LocationService : Service() {
         val sinceLast = SystemClock.elapsedRealtime() - lastSentElapsed
         val movedFar = lastSent?.let { it.distanceTo(loc) > 250 } ?: true
         // Several providers may report; send at most once per interval unless we moved a lot.
-        val slack = if (prefs.sosActive) 3_000 else 15_000
+        val slack = if (prefs.sosActive) 3_000L else minOf(15_000L, intervalMs / 3)
         if (!force && lastSentElapsed != 0L && sinceLast < intervalMs - slack && !movedFar) return
         upload(loc)
     }
@@ -579,7 +580,7 @@ class LocationService : Service() {
         private const val CHANNEL_ID = "sharing"
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_FROM_BACKGROUND = "from_background"
-        const val DRIVING_INTERVAL_MS = 60_000L
+        const val DRIVING_INTERVAL_MS = 5_000L
         const val REST_AFTER_MS = 15 * 60_000L
         const val REST_RADIUS_M = 120f
         const val REST_MAX_INTERVAL_MS = 20 * 60_000L

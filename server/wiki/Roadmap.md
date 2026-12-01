@@ -184,6 +184,11 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.57.0: A clearer Easy-viewing chat, and pins that glide
+- **Easy-viewing chat:** the open chat has a thick bar down its edge and a bold name in the list, and the chat's own bar is in the theme's colour. Your messages are on the right in the theme colour; everyone else's are on the left in their own colour, with their picture and name. Each bubble stays in its lane (the words wrap before they reach the far side), and the read-aloud button has its own column at the outer edge instead of sitting between bubbles.
+- **Pins that move like people do:** a pin glides from one position to the next, a fix behind (about the time between two updates), instead of jumping. In the app and the console.
+- **Quicker while driving:** a driving phone reports every 5 seconds (it was every minute), and the map looks again every 4 seconds while someone is driving. Being connected to Android Auto is one more hint that makes a moving phone count as driving sooner; it never decides on its own.
+
 ### ✅ 0.56.0: Settings shades, a butler, and a way to say what's wrong
 - **Module settings shades:** in Settings → Modules, a module with settings of its own has a Settings button that opens a shade: the map's style and "soften in dark mode" (this browser), Datebook's outside calendars and phone sync, and Driveway's units (moved off the Driveway page).
 - **Report a problem or send an idea:** Settings → Look in the console, and About in the app. It goes to the address built into the image (set `REPORT_TO` to change it), through the server's mail settings or straight to that address's mail server, is kept as a note in `reports/` either way, and the admin gets a notice. Only the words and versions are sent.
@@ -198,12 +203,10 @@ In this order (each is finished before the next starts):
 3. **Steward:**
    - **web search** through your own SearXNG server, so nothing goes to a search company;
    - **a model for each module** (local only, cloud only, or one with the other as a fallback), and cloud prompts that **hide who people are** ("User 1", "User 2") with the key to the swap kept as a note in the vault you can read and change, like a hosts file.
-7. **Smoother pins while driving:** hold the last fix for a few seconds and report faster when moving, using a connection to Android Auto as one more sign that driving has started, never the only one.
 8. **Fences, smarter:**
    - fences in groups (Shops, Fuel, Schools...), and a first-time look around home for shops, fuel stations and schools, offered as a list to tick;
    - fence reminders everywhere: made by hand in the app and console or through Steward, on arriving or on leaving, for one person or everyone;
    - a calendar event like "Dentist" offering to make a fence for the dentist's.
-9. **Easy viewing chat:** a clear, high-contrast mark for the chat you're in and for who sent each message, rows that hold the text before it wraps, the speaker moved outside the bubble, and much less clutter.
 10. **Tiles:** while dragging, the outline shows the tile resized to fit with the fewest changes (nothing changes until you drop), in the app and the console; the console's Home lets tiles move out of each other's way as they do on the phone, with free placement and no auto-packing.
 11. **Bottom bar in the app** on every screen including Home, with the tabs you choose (Settings, like the console's sidebar).
 13. **A folder of your choice for the vault:** pick the folder inside the container in Settings (default `/data/vault`), so you can mount your own, or restore, without copying around.
