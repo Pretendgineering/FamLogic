@@ -734,7 +734,7 @@ fun MapScreen(
                     onLongPress = { lat, lon ->
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (!supports("places")) Toast.makeText(context, OUTDATED_SERVER, Toast.LENGTH_LONG).show()
-                        else if (fenceDraft == null) fenceDraft = FenceDraft(null, "", lat, lon, 150.0, circleFilter.ifEmpty { circles.firstOrNull()?.id ?: "" })
+                        else if (fenceDraft == null) fenceDraft = FenceDraft(null, "", lat, lon, FenceDraft.DEFAULT_RADIUS, circleFilter.ifEmpty { circles.firstOrNull()?.id ?: "" })
                     },
                     onPlaceClick = { p -> if (fenceDraft == null) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); fenceDraft = FenceDraft.of(p) } },
                     fenceDraft = fenceDraft,

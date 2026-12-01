@@ -9,7 +9,7 @@ const THEMES = [["dracula", "Default"], ["hannah", "Hannah's Theme"], ["forest",
 const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#5faf6e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and greys. Only what needs colour keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark grey and a bright traffic-cone orange.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a web-slinging red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
 // The modules' own names (Thereabouts, Chitchat…) or plain ones (Map, Chat…), per browser.
 let plainNames = false;
-try { plainNames = localStorage.getItem("plainNames") === "1"; } catch (_) {}
+try { plainNames = localStorage.getItem("plainNames") !== "0"; } catch (_) {} // plain wording unless someone turned it off
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 let themeId = "dracula", themeMode = "system";
 try { themeId = localStorage.getItem("theme") || "dracula"; themeMode = localStorage.getItem("themeMode") || "system"; } catch (_) {}
@@ -153,9 +153,15 @@ const ISSUES = {
 };
 
 // "App 0.9.0 · in touch 2 min ago", plus warnings about anything that could stop sharing.
-function health(m) {
-  const line = [m.app ? `App ${m.app}` : null, m.lastContact ? `in touch ${ago(m.lastContact)}` : null].filter(Boolean).join(" · ");
-  const warns = (m.issues || []).map((i) => ISSUES[i] || i);
+// Only the checks that matter for the kind of device: a TV or display tablet is plugged in
+// and never leaves, so no location or battery warnings; a tablet stays about the house
+// (battery, but no location); a phone travels (everything). [withApp] false: the version is shown elsewhere.
+function health(m, withApp = true) {
+  const line = [withApp && m.app ? `App ${m.app}` : null, m.lastContact ? `in touch ${ago(m.lastContact)}` : null].filter(Boolean).join(" · ");
+  const kind = m.access === "display" ? "display" : ((m.devices || [])[0] || {}).kind || "phone";
+  const skip = kind === "display" ? ["location", "background", "location_off", "battery", "notifications"]
+    : kind === "tablet" || kind === "tv" ? ["location", "background", "location_off"] : [];
+  const warns = (m.issues || []).filter((i) => !skip.includes(i)).map((i) => ISSUES[i] || i);
   if (m.silent) warns.unshift(`Quiet since ${ago(m.lastContact)}`);
   return el("div", {},
     line ? el("div", { class: "sub" }, line) : null,
@@ -164,6 +170,7 @@ function health(m) {
 
 // "@taylor · signed in 2 h ago", or a hint when they haven't set a password yet.
 function account(m) {
+  if (m.access === "younger_child" || m.access === "older_child") return ""; // children aren't asked about passwords
   if (!m.hasPassword) return "No password yet (they can set one in the app)";
   return `@${m.username}` + (m.lastSignIn ? ` · signed in ${ago(m.lastSignIn)}` : "");
 }
@@ -619,7 +626,7 @@ function openPlaceDialog(draft) {
   const editing = !!draft.id;
   $("#place-dialog-title").textContent = editing ? `Edit ${draft.name}` : "Add a fence";
   $("#place-name").value = draft.name || "";
-  $("#place-radius").value = Math.round(draft.radius || 150);
+  $("#place-radius").value = Math.round(draft.radius || (/^(US|GB|LR|MM)$/.test((navigator.language || "").split("-")[1] || "") ? 46 : 50)); // 50 m, or about 150 ft
   const sel = $("#place-circle");
   sel.replaceChildren(...circles.map((c) => el("option", { value: c.id }, c.name)));
   sel.value = draft.circleId || circleFilter || (circles[0] && circles[0].id) || "";
@@ -994,7 +1001,7 @@ const MODULE_PLANS = {
   ledger: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
   pets: ["Feeding and walks as routines or chores, medicines, vet visits and shots as reminders.", "One printable page for a pet sitter."],
   profiles: ["Allergies, medicines, sleep and naps, likes and dislikes, birthday, sizes.", "Parents' names, phone numbers and emergency contacts.", "One printable page for babysitters and grandparents."],
-  homestead: ["Bin and recycling day on the calendar, and as a chore if you like.", "Air filters, smoke alarms, gutters and the other upkeep a home needs, owned or rented, as reminders."],
+  homestead: ["Trash and recycling day on the calendar, and as a chore if you like.", "Air filters, smoke alarms, gutters and the other upkeep a home needs, owned or rented, as reminders."],
   contacts: ["The family's address book as notes, synced with phones over CardDAV.", "Linked to people, pets, cars and the home (the vet, the mechanic, the plumber)."],
 };
 
@@ -1396,7 +1403,7 @@ function renderFamily() {
         catch (err) { alert(err.message); control.value = access; }
       });
     }
-    const sub = access === "dependent" ? "Part of the family; doesn't use the app"
+    const sub = access === "dependent" ? "Non-user member"
       : access === "younger_child" ? "Signs in with a join code from a parent (no password)"
       : isAdmin() ? account(m) : "";
     const opens = canSetUp && access !== "dependent";
@@ -1658,7 +1665,7 @@ function homeEditor(d, save) {
 }
 
 $("#family-dependent").addEventListener("click", async () => {
-  const name = prompt("Their name (e.g. a baby who doesn't use the app):");
+  const name = prompt("Their name (e.g. a baby):");
   if (!name) return;
   try { await api("POST", "/api/admin/dependents", { name }); refresh(); }
   catch (err) { alert(err.message); }
@@ -1716,7 +1723,7 @@ function renderDevices() {
         el("div", { class: "grow" },
           el("div", { class: "title" }, deviceTitle(m, d)),
           el("div", { class: "sub" }, [m.access === "display" ? (d.kind === "tv" ? "TV" : "Family display") : null, d.app ? "app " + d.app : null, d.lastSeen ? "last seen " + ago(d.lastSeen) : "not seen yet", "signed in " + new Date(d.created).toLocaleDateString()].filter(Boolean).join(" · ")),
-          i === 0 && (m.app || m.lastContact) ? health(m) : null),
+          i === 0 && (m.app || m.lastContact) ? health(m, false) : null),
         out));
     });
   }
@@ -1756,7 +1763,7 @@ const MODULE_QUESTIONS = [
   ["An AI helper you can just tell things to?", ["agents"]],
   ["Pets?", ["profiles"]],
   ["A car, or a few?", ["garage"]],
-  ["A home to look after, owned or rented (filters, bin day)?", ["homestead"]],
+  ["A home to look after, owned or rented (filters, trash day)?", ["homestead"]],
   ["Help with bills, the budget or grocery spending?", ["ledger"]],
   ["Walks, runs, steps or health tracking?", ["outings"]],
   ["Allergies, medicines and emergency contacts in one place?", ["profiles"]],
@@ -3155,7 +3162,7 @@ document.addEventListener("keydown", (e) => {
 
 // Rhythms: routines, and who's on which now.
 // Rhythms: the builder on the left (a new routine, or the one you're changing), the
-// bank of saved routines on the right: switch each on (it comes round at its time) or
+// bank of saved routines on the right: switch each on (it repeats at its time) or
 // off (kept for later), start one now for someone, change or delete it.
 let routineEdit = null;
 const DAY_KEYS = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
@@ -3181,7 +3188,7 @@ async function renderRoutines(box, force = false) {
     b.addEventListener("click", () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"));
     return b;
   }));
-  const timeBox = el("div", {}, el("div", { class: "row" }, el("label", {}, "Starts at", starts)), el("div", { class: "muted small" }, "On"), days);
+  const timeBox = el("div", {}, el("div", { class: "row" }, el("label", {}, "Time of day", starts)), el("div", { class: "muted small" }, "Repeat weekly on"), days);
   const syncTimed = () => { timeBox.hidden = !timed.checked; };
   timed.addEventListener("change", syncTimed); syncTimed();
   const who = whoPicker(people, ed ? ed.who : []);
@@ -3197,7 +3204,7 @@ async function renderRoutines(box, force = false) {
   (ed ? ed.items.map((i) => (i.emoji ? i.emoji + " " : "") + i.text) : ["", "", ""]).forEach((t) => addStep(t));
   const save = el("button", { type: "submit" }, ed ? "Save changes" : "Save to the bank");
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "Name", title),
-    el("label", { class: "switch-label" }, timed, "Comes round at a time (otherwise you start it when you need it)"), timeBox,
+    el("label", { class: "switch-label" }, timed, "Repeat at a set time (otherwise you start it when you need it)"), timeBox,
     el("div", { class: "muted small" }, "For"), who,
     el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture)"), stepsList,
     el("button", { type: "button", class: "link", onclick: () => addStep().focus() }, "+ Add a step"),
@@ -3218,7 +3225,7 @@ async function renderRoutines(box, force = false) {
   // The bank
   const card = (r) => {
     const on = onFor(r);
-    const enabled = el("input", { type: "checkbox", class: "switch", role: "switch", title: "Comes round on its own", ...(r.paused ? {} : { checked: "" }) });
+    const enabled = el("input", { type: "checkbox", class: "switch", role: "switch", title: "Repeats on its own", ...(r.paused ? {} : { checked: "" }) });
     enabled.addEventListener("change", () => act("PUT", `/api/routines/${r.id}`, { paused: !enabled.checked }));
     const startSel = el("select", { "aria-label": "Start it now for" }, el("option", { value: "" }, "Start now for…"), el("option", { value: "*" }, "Everyone it's for"),
       ...lastMembers.filter((m) => m.role !== "dependent").map((m) => el("option", { value: m.id }, m.access === "display" ? `${m.name} (the TV)` : m.name)));
@@ -3241,7 +3248,7 @@ async function renderRoutines(box, force = false) {
   const timedOnes = d.routines.filter((r) => r.starts && !r.paused), others = d.routines.filter((r) => !r.starts || r.paused);
   box.replaceChildren(el("div", { class: "two-pane" },
     d.canEdit ? el("div", { class: "panel" }, el("h2", {}, ed ? `Change "${ed.title}"` : "Make a routine"), form) : el("div", {}),
-    el("div", {}, el("h2", {}, "On a timetable"), ...(timedOnes.length ? timedOnes.map(card) : [el("p", { class: "muted" }, "None come round on their own yet.")]),
+    el("div", {}, el("h2", {}, "On a timetable"), ...(timedOnes.length ? timedOnes.map(card) : [el("p", { class: "muted" }, "None repeat on their own yet.")]),
       el("h2", {}, "In the bank"), el("p", { class: "muted small" }, "Saved for when you need them: start one for someone, or give it a time."),
       ...(others.length ? others.map(card) : [el("p", { class: "muted" }, "Nothing saved yet.")]))));
 }
@@ -3276,7 +3283,7 @@ async function renderMeals(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
   mealsWeek = d.week;
   const redraw = () => renderMeals(box, true);
-  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...[["week", "The week"], ["recipes", "Recipes"], ["stock", "What's in"]].map(([id, t]) =>
+  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...[["week", "The week"], ["recipes", "Recipes"], ["stock", "On hand"]].map(([id, t]) =>
     el("button", { role: "tab", "aria-selected": String(pantryTab === id), onclick: () => { pantryTab = id; redraw(); } }, t)));
   if (pantryTab === "stock") { box.replaceChildren(tabs, await pantryStock(redraw)); return; }
   box.replaceChildren(tabs, pantryTab === "recipes" ? recipeBook(d, redraw) : mealWeek(d, redraw));
@@ -3804,7 +3811,7 @@ async function renderDriveway(box, force = false) {
   const sOdo = el("input", { type: "number", min: "0", step: "1", placeholder: U.dist });
   const sEvery = el("select", {}, ...[["", "Just this once"], ["3 months", "Every 3 months"], ["6 months", "Every 6 months"], ["12 months", "Every year"], ["24 months", "Every 2 years"]].map(([k, t]) => el("option", { value: k }, t)));
   const sForm = el("form", { class: "upkeep-add" }, el("label", {}, "What was done", sWhat), el("div", { class: "row" }, el("label", {}, "Day", sDate), el("label", {}, "Odometer", sOdo), el("label", {}, "Cost", sCost)),
-    el("label", {}, "Comes round", sEvery), el("div", { class: "row" }, el("button", { type: "submit" }, "Log service")));
+    el("label", {}, "Repeats", sEvery), el("div", { class: "row" }, el("button", { type: "submit" }, "Log service")));
   sForm.addEventListener("submit", (ev) => { ev.preventDefault(); if (sWhat.value.trim()) act("POST", `/api/vehicles/${v.id}/service`, { date: sDate.value, what: sWhat.value.trim(), cost: Number(sCost.value) || 0, odometer: Number(sOdo.value) || 0, every: sEvery.value }); });
   const svcRows = v.service.map((e, i) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, e.what), el("div", { class: "sub" }, [e.date, e.odometer ? `${Math.round(e.odometer).toLocaleString()} ${U.dist}` : "", e.cost ? money(e.cost) : ""].filter(Boolean).join(" · "))),
     d.canEdit ? el("button", { type: "button", class: "link", onclick: () => { if (confirm("Remove this?")) act("DELETE", `/api/vehicles/${v.id}/service/${i}`); } }, "Remove") : null));
@@ -3851,7 +3858,7 @@ function printProfiles(list, d, sections = d.sections) {
   setTimeout(() => w.print(), 200);
 }
 
-// Homestead: the home's profile (what it has, bin days). FamLogic keeps the upkeep
+// Homestead: the home's profile (what it has, trash day). FamLogic keeps the upkeep
 // chores and bin days in Upkeep and Datebook from it; each chore's history is the log.
 let homeDrawnH = "";
 const DAYS = [["", "None"], ["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
@@ -3896,7 +3903,7 @@ async function renderHomestead(box, force = false) {
     // How often: the usual choices, or any number of days, weeks or months.
     const everySel = (v, dflt) => {
       const sel = el("select", { class: "every-sel" }, ...[...new Set([v || dflt, ...choices])].filter(Boolean).map((c) => el("option", { value: c }, EVERY_TEXT(c) + (c === dflt ? " (usual)" : ""))),
-        el("option", { value: "__other" }, "Something else…"));
+        el("option", { value: "never" }, "Never"), el("option", { value: "__other" }, "Something else…"));
       sel.value = v || dflt;
       sel.addEventListener("change", () => {
         if (sel.value !== "__other") return;
@@ -3909,6 +3916,9 @@ async function renderHomestead(box, force = false) {
       });
       return sel;
     };
+    // Optionally, the day a job first falls due (otherwise one interval from today).
+    const startBox = (key) => el("span", { class: "start-wrap" }, el("small", {}, "Starts"),
+      el("input", { type: "date", class: "start-on", "data-start": key, title: "The first day it falls due (leave empty for the usual)", "aria-label": "Starts on" }));
     const kind = el("select", {}, ...(d.kinds || Object.keys(KIND_NAMES)).map((k) => el("option", { value: k }, KIND_NAMES[k] || k)));
     kind.value = p.kind || "house";
     const tenure = el("select", {}, ...[["", "Not saying"], ["own", "We own it"], ["rent", "We rent it"]].map(([v, t]) => el("option", { value: v }, t)));
@@ -3917,13 +3927,13 @@ async function renderHomestead(box, force = false) {
     const bins = daySel(p.bins), recycling = daySel(p.recycling);
     const recEvery = el("select", {}, el("option", { value: "week" }, "Every week"), el("option", { value: "2 weeks" }, "Every 2 weeks"));
     recEvery.value = p.recyclingEvery || "week";
-    // What it has: a switch each, and (when on) how often each of its jobs comes round.
+    // What it has: a switch each, and (when on) how often each of its jobs repeats.
     const feats = el("ul", { class: "list quiz" }, ...d.catalog.map((f) => {
       const sw = el("input", { type: "checkbox", class: "switch", role: "switch", "data-key": f.key });
       sw.checked = p.features.includes(f.key);
       const jobsBox = el("div", { class: "feat-jobs" }, ...f.jobs.map((j) => {
         const sel = everySel((p.every || {})[j.key], j.every); sel.dataset.job = j.key; sel.dataset.usual = j.every;
-        return el("label", { class: "feat-job" }, el("span", {}, j.title), sel);
+        return el("label", { class: "feat-job" }, el("span", {}, j.title), sel, startBox(j.key));
       }));
       jobsBox.hidden = !sw.checked;
       sw.addEventListener("change", () => { jobsBox.hidden = !sw.checked; });
@@ -3933,19 +3943,19 @@ async function renderHomestead(box, force = false) {
     const customList = el("ul", { class: "list custom-jobs" });
     const addCustom = (j = { title: "", every: "month" }) => {
       const title = el("input", { value: j.title, placeholder: "e.g. Bleed the radiators", maxlength: "80" });
-      const row = el("li", {}, title, everySel(j.every, ""), el("button", { type: "button", class: "link danger", onclick: () => row.remove() }, "Remove"));
+      const row = el("li", {}, title, everySel(j.every, ""), startBox("custom-" + (title.value || "new").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")), el("button", { type: "button", class: "link danger", onclick: () => row.remove() }, "Remove"));
       customList.append(row);
     };
     (p.custom || []).forEach(addCustom);
     const save = el("button", { type: "submit" }, "Save");
     const form = el("form", { class: "upkeep-add" },
       el("div", { class: "row" }, el("label", {}, "It's", kind), el("label", {}, "Owned or rented", tenure)),
-      el("div", { class: "row" }, el("label", {}, "Bins go out", bins), el("label", {}, "Recycling", recycling), el("label", {}, "How often", recEvery)),
+      el("div", { class: "row" }, el("label", {}, "Trash day", bins), el("label", {}, "Recycling day", recycling), el("label", {}, "How often", recEvery)),
       el("h3", {}, "What it has"), el("div", { class: "muted small" }, "Each adds its upkeep as a chore for anyone. Change how often if the usual doesn't suit."), feats,
       el("h3", {}, "Your own jobs"), customList, el("button", { type: "button", class: "link", onclick: () => addCustom() }, "+ Add a job"),
       el("div", { class: "row" }, save,
         p.id !== "home" ? el("button", { type: "button", class: "link danger", onclick: async () => {
-          if (!confirm(`Stop looking after ${p.name}? Its chores and bin days stop.`)) return;
+          if (!confirm(`Stop looking after ${p.name}? Its chores and trash days stop.`)) return;
           try { await api("DELETE", `/api/home/properties/${encodeURIComponent(p.id)}`); homeProperty = "home"; redraw(); } catch (err) { alert(err.message); }
         } }, "Remove this property") : null));
     form.addEventListener("submit", async (ev) => {
@@ -3954,7 +3964,14 @@ async function renderHomestead(box, force = false) {
       const every = {};
       for (const sel of feats.querySelectorAll("select[data-job]")) if (sel.value !== sel.dataset.usual && sel.value !== "__other") every[sel.dataset.job] = sel.value;
       const custom = [...customList.children].map((li) => ({ title: li.querySelector("input").value.trim(), every: li.querySelector("select").value })).filter((j) => j.title && j.every !== "__other");
-      const body = { kind: kind.value, tenure: tenure.value, bins: bins.value, recycling: recycling.value, recyclingEvery: recEvery.value, features, every, custom };
+      // The jobs given a start day. A custom job's key comes from its name (as the server makes it).
+      const startOn = {};
+      for (const inp of feats.querySelectorAll("input.start-on")) if (inp.value) startOn[inp.dataset.start] = inp.value;
+      for (const li of customList.children) {
+        const day = li.querySelector("input.start-on")?.value, name = li.querySelector("input").value.trim();
+        if (day && name) startOn["custom-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")] = day;
+      }
+      const body = { kind: kind.value, tenure: tenure.value, bins: bins.value, recycling: recycling.value, recyclingEvery: recEvery.value, features, every, custom, startOn };
       save.disabled = true;
       try { await api("PUT", "/api/home?property=" + encodeURIComponent(homeProperty), body); redraw(); } catch (err) { alert(err.message); save.disabled = false; }
     });

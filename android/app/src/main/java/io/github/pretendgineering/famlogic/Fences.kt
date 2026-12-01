@@ -53,7 +53,7 @@ sealed class PlaceEdit {
     data class Edit(val place: Place) : PlaceEdit()
 }
 
-private val RADIUS_CHOICES = listOf(75.0, 150.0, 300.0, 600.0, 1200.0)
+private val RADIUS_CHOICES get() = listOf(FenceDraft.DEFAULT_RADIUS, 100.0, 150.0, 300.0, 600.0, 1200.0)
 
 /**
  * Add or edit a fence: where (a spot on the map, an address search, or where you
@@ -75,7 +75,7 @@ fun PlaceDialog(
     val existing = (edit as? PlaceEdit.Edit)?.place
     val adding = edit as? PlaceEdit.Add
     var name by remember { mutableStateOf(existing?.name ?: adding?.name ?: "") }
-    var radius by remember { mutableDoubleStateOf(existing?.radius ?: adding?.radius ?: 150.0) }
+    var radius by remember { mutableDoubleStateOf(existing?.radius ?: adding?.radius ?: FenceDraft.DEFAULT_RADIUS) }
     var kind by remember { mutableStateOf(existing?.kind ?: adding?.kind ?: "") }
     var circleId by remember { mutableStateOf(existing?.circleId ?: adding?.circleId ?: defaultCircle.ifEmpty { circles.firstOrNull()?.id ?: "" }) }
     // Where the fence goes.
@@ -232,7 +232,7 @@ fun PlaceDialog(
                         FilterChip(
                             selected = radius == r,
                             onClick = { if (radius != r) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); radius = r },
-                            label = { Text(if (r < 1000) "${r.toInt()} m" else "${r / 1000} km") },
+                            label = { Text(Units.distance(r)) },
                         )
                     }
                 }

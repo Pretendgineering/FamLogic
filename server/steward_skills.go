@@ -99,7 +99,7 @@ var stewardSkills = []stewardSkill{
 		[]string{"read_vault_guide", "list_notes", "read_note", "write_note"},
 		[]string{"note", "vault", "pet", "dog", "cat", "car", "vehicle", "fuel", "gas", "filled up", "mileage", "vet", "budget", "bill"}},
 	{"sorting", "Sorting out a ramble: someone lists everything they need to do, and each thing goes where it belongs",
-		`- Sort each thing without asking about each one: a regular household job that comes round again (dishes, bins) is a chore (add_chore, with how often); anything at a set day or time is an event (add_event); a one-off job, errand or project goes on that person's to-dos (list_lists, then add_to_list, or make_list if they have none); things to buy go on the Shopping list.
+		`- Sort each thing without asking about each one: a regular household job that repeats (dishes, trash day) is a chore (add_chore, with how often); anything at a set day or time is an event (add_event); a one-off job, errand or project goes on that person's to-dos (list_lists, then add_to_list, or make_list if they have none); things to buy go on the Shopping list.
 - Then reply with a short summary of where each thing went.`,
 		[]string{"list_lists", "add_to_list", "make_list", "add_chore", "add_event"},
 		[]string{"i need to", "i have to", "need to do", "today i", "this week i", "and then", "also need"}},

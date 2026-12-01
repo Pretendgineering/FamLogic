@@ -257,14 +257,20 @@ func homeWants(p HomeProfile) []homeWant {
 			continue
 		}
 		for _, j := range f.Jobs {
+			if every(j) == "never" { // the family switched this one off
+				continue
+			}
 			out = append(out, homeWant{Source: pre + j.Key, Title: j.Title, Every: every(j)})
 		}
 	}
 	for _, j := range p.Custom {
+		if j.Every == "never" {
+			continue
+		}
 		out = append(out, homeWant{Source: pre + j.Key, Title: j.Title, Every: j.Every})
 	}
 	if slices.Contains(weekdayNames, p.Bins) {
-		out = append(out, homeWant{Source: pre + "bins", Title: "Bins out", Every: p.Bins, Day: p.Bins, Event: true})
+		out = append(out, homeWant{Source: pre + "bins", Title: "Trash day", Every: p.Bins, Day: p.Bins, Event: true})
 	}
 	if slices.Contains(weekdayNames, p.Recycling) {
 		every := p.Recycling
@@ -290,7 +296,7 @@ func nextWeekday(day string) time.Time {
 // missing, updates what changed, retires what's no longer wanted. lastDone
 // (optional, by job key) sets when a new job is next due; otherwise it's due one
 // interval from today, so a new home doesn't flood today's chores.
-func (s *Server) syncHome(p HomeProfile, lastDone map[string]string) error {
+func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) error {
 	members := s.store.Members()
 	have := map[string]Chore{}
 	if s.chores != nil {
@@ -314,14 +320,24 @@ func (s *Server) syncHome(p HomeProfile, lastDone map[string]string) error {
 		due := nextDue(w.Every, today())
 		if w.Day != "" {
 			due = nextWeekday(w.Day).Format(dayLayout)
+		} else if d := startOn[strings.TrimPrefix(w.Source, homeSource(p.ID))]; dateRe.MatchString(d) {
+			due = d // the family chose when it starts
 		} else if d := lastDone[strings.TrimPrefix(w.Source, homeSource(p.ID))]; dateRe.MatchString(d) {
 			due = nextDue(w.Every, d)
 		}
 		if s.chores != nil {
 			if c, ok := have[w.Source]; ok {
-				if c.Every != w.Every { // bin day moved, or recycling went fortnightly
+				key := strings.TrimPrefix(w.Source, homeSource(p.ID))
+				_, starting := startOn[key]
+				if c.Every != w.Every || starting { // trash day moved, recycling went fortnightly, or a new start date
 					every := w.Every
 					if _, err := s.chores.update(c.ID, ChoreInput{Every: &every, Due: &due}, members); err != nil {
+						return err
+					}
+				}
+				if c.Title == "Bins out" && w.Title == "Trash day" { // renamed in 0.55.1
+					title := w.Title
+					if _, err := s.chores.update(c.ID, ChoreInput{Title: &title}, members); err != nil {
 						return err
 					}
 				}
@@ -368,7 +384,10 @@ func (s *Server) syncHomeEvents(p HomeProfile, members []Member, forName string)
 		}
 	}
 	for _, w := range want {
-		title := strings.TrimSuffix(w.Title, " out") + " day"
+		title := w.Title
+		if !strings.HasSuffix(title, " day") {
+			title = strings.TrimSuffix(title, " out") + " day"
+		}
 		start := nextWeekday(w.Day).Format(dayLayout)
 		rr, src := homeRRule(w), w.Source
 		if _, err := s.cal.save("", EventInput{Title: &title, Start: &start, RRule: &rr, Source: &src, For: &forName, Who: &[]string{}}, members); err != nil {
@@ -458,6 +477,7 @@ func (s *Server) handleSetHome(w http.ResponseWriter, r *http.Request, me *Membe
 	var body struct {
 		HomeProfile
 		LastDone map[string]string `json:"lastDone"`
+		StartOn  map[string]string `json:"startOn"` // job key -> the date it first falls due
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -482,8 +502,8 @@ func (s *Server) handleSetHome(w http.ResponseWriter, r *http.Request, me *Membe
 		if j.Title == "" || len([]rune(j.Title)) > 80 {
 			continue
 		}
-		if !validEvery(j.Every) || j.Every == "" {
-			writeError(w, http.StatusBadRequest, "how often: a week, 3 months, 10 days…")
+		if (!validEvery(j.Every) || j.Every == "") && j.Every != "never" {
+			writeError(w, http.StatusBadRequest, "how often: a week, 3 months, 10 days, or never")
 			return
 		}
 		j.Key = "custom-" + homeSlug(j.Title)
@@ -493,8 +513,8 @@ func (s *Server) handleSetHome(w http.ResponseWriter, r *http.Request, me *Membe
 	}
 	p.Custom = custom
 	for _, v := range p.Every {
-		if !validEvery(v) || v == "" {
-			writeError(w, http.StatusBadRequest, "how often: a week, 3 months, 10 days…")
+		if (!validEvery(v) || v == "") && v != "never" {
+			writeError(w, http.StatusBadRequest, "how often: a week, 3 months, 10 days, or never")
 			return
 		}
 	}
@@ -520,7 +540,7 @@ func (s *Server) handleSetHome(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusInternalServerError, "couldn't save the home")
 		return
 	}
-	if err := s.syncHome(p, body.LastDone); err != nil {
+	if err := s.syncHome(p, body.LastDone, body.StartOn); err != nil {
 		writeError(w, http.StatusInternalServerError, "saved, but couldn't update the chores: "+err.Error())
 		return
 	}
@@ -582,7 +602,7 @@ func (s *Server) handleDeleteProperty(w http.ResponseWriter, r *http.Request, me
 	}
 	p := s.readHomeID(id)
 	empty := HomeProfile{ID: id, Name: p.Name, Features: []string{}}
-	if err := s.syncHome(empty, nil); err != nil {
+	if err := s.syncHome(empty, nil, nil); err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't retire its chores: "+err.Error())
 		return
 	}

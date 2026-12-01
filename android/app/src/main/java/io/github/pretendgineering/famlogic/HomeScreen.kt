@@ -338,7 +338,7 @@ fun HomeScreen(
                         "homestead" -> Homestead.open = true
                         "meetings" -> Huddle.open = true
                         "profiles" -> Profiles.open = true
-                        "garage" -> if (Modules.has(features, "garage")) Driveway.open = true else if (Steward.available(prefs)) Steward.sheetOpen = true
+                        "garage" -> if (Modules.has(features, "garage")) Driveway.open = true else Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
                         "nudges" -> shortcut = "nudges"
                         "ride" -> shortcut = "ride"
                         "quickadd" -> shortcut = "quickadd"
@@ -348,7 +348,7 @@ fun HomeScreen(
                         "today" -> onOpen(Tab.Chores)
                         "whoshome" -> onOpen(Tab.Map)
                         "countdown", "clock", "weather", "note" -> {}
-                        in SOON_TILES -> if (Steward.available(prefs)) Steward.sheetOpen = true
+                        in SOON_TILES -> Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
                         else -> if (id.startsWith("convo.")) onOpenChat(id.removePrefix("convo."))
                     }
             }
@@ -398,8 +398,8 @@ fun HomeScreen(
                     }
                     "profiles" -> if (t.h() >= 2 || t.w(cols) >= 3) DossierTile(prefs, h, t.w(cols), t.h(), big) { Profiles.open = true } else SimpleTile(Access.name("profiles"), "Allergies, medicines, contacts", h, big, icon = tileIcon("profiles")) { Profiles.open = true }
                     "garage" -> if (Modules.has(features, "garage")) SimpleTile(Access.name("garage"), "Fill-ups, mileage, services", h, big, icon = tileIcon("garage")) { Driveway.open = true }
-                        else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { if (Steward.available(prefs)) Steward.sheetOpen = true }
-                    in SOON_TILES -> SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { if (Steward.available(prefs)) Steward.sheetOpen = true }
+                        else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
+                    in SOON_TILES -> SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
                     "nudges" -> ButtonTile(Access.name("nudges"), h, big, picture = { Pictures.Nudge(it) }, icon = tileIcon("nudges")) { shortcut = "nudges" }
                     "ride" -> ButtonTile(if (Access.pictures) "Pick me up" else Access.name("ride"), h, big, picture = { Pictures.Pickup(it) }, icon = tileIcon("ride")) { shortcut = "ride" }
                     "quickadd" -> ButtonTile(Access.name("quickadd"), h, big, icon = tileIcon("quickadd")) { shortcut = "quickadd" }
@@ -543,7 +543,7 @@ fun maxH(id: String) = if (isButtonTile(id)) 1 else 5
  * taller than wide if you like.
  */
 fun isButtonTile(id: String) = id in BUTTON_TILES || id.startsWith("convo.")
-val BUTTON_TILES = setOf("sos", "checkin", "ride", "nudges", "steward", "quickadd", "quiet", "startroutine", "frame")
+val BUTTON_TILES = setOf("sos", "checkin", "ride", "nudges", "steward", "quickadd", "quiet", "startroutine")
 fun maxW(id: String, cols: Int) = if (isButtonTile(id)) minOf(2, cols) else cols
 
 /** The width of the tile being drawn (for tiles that turn into just an icon when narrow). */

@@ -478,7 +478,7 @@ func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Me
 	}
 	body.What = strings.TrimSpace(strings.ReplaceAll(body.What, "\n", " "))
 	if !dateRe.MatchString(body.Date) || body.What == "" || len([]rune(body.What)) > 80 || !validEvery(body.Every) {
-		writeError(w, http.StatusBadRequest, "say what was done (and how often it comes round, if it does)")
+		writeError(w, http.StatusBadRequest, "say what was done (and how often it repeats, if it does)")
 		return
 	}
 	v.Service = append(v.Service, ServiceEntry{Date: body.Date, Odometer: body.Odometer, What: body.What, Cost: body.Cost})

@@ -54,7 +54,7 @@ func TestHomestead(t *testing.T) {
 		}
 		return out
 	}
-	if ev := events(); !slices.Contains(ev, "Bins day") || !slices.Contains(ev, "Recycling day") {
+	if ev := events(); !slices.Contains(ev, "Trash day") || !slices.Contains(ev, "Recycling day") {
 		t.Fatalf("bin days on the calendar: %v", ev)
 	}
 	// Untick hvac, move bins to Monday, stop recycling: chores and events follow.
@@ -129,5 +129,37 @@ func TestHomesteadProperties(t *testing.T) {
 	}
 	if st, _ := e.status("DELETE", "/api/home/properties/home", f.mom, nil); st != 400 {
 		t.Fatalf("the home itself: %d", st)
+	}
+}
+
+func TestHomesteadNeverAndStart(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chores": true, "calendar": true, "homestead": true}, "setupDone": true})
+	homeJobs := func() map[string]map[string]any {
+		_, ch := e.status("GET", "/api/chores", f.mom, nil)
+		out := map[string]map[string]any{}
+		for _, c := range ch["chores"].([]any) {
+			cm := c.(map[string]any)
+			if src, _ := cm["source"].(string); strings.HasPrefix(src, "home:") {
+				out[src] = cm
+			}
+		}
+		return out
+	}
+	// Smoke alarms has two jobs: one never, the other starting on a chosen day.
+	st, res := e.status("PUT", "/api/home", f.mom, map[string]any{"features": []string{"smoke"},
+		"every":   map[string]string{"smoke-test": "never"},
+		"startOn": map[string]string{"smoke-batteries": "2027-03-05"}})
+	if st != 200 {
+		t.Fatalf("set: %d %v", st, res)
+	}
+	j := homeJobs()
+	if _, ok := j["home:smoke-test"]; ok {
+		t.Fatalf("a job set to never should not be a chore: %v", j)
+	}
+	if j["home:smoke-batteries"]["due"] != "2027-03-05" {
+		t.Fatalf("start date: %v", j["home:smoke-batteries"])
 	}
 }

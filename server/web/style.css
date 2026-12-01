@@ -1181,7 +1181,7 @@ dialog.quick-add h2 { margin-top: 0; }
 .custom-jobs li { display: flex; gap: 8px; align-items: center; }
 .custom-jobs input { flex: 1; }
 /* Module pages with two panes use the whole width */
-#module-soon:has(.two-pane), #module-soon:has(.dossier) { max-width: 1400px; background: transparent; box-shadow: none; padding: 0; }
+#module-soon:has(.two-pane), #module-soon:has(.dossier) { max-width: 1400px; background: transparent; box-shadow: none; padding: 18px; }
 .quiz li:has(.feat-jobs) { flex-wrap: wrap; }
 .quiz li .feat-jobs { flex-basis: 100%; }
 .upkeep-add .feat-jobs label.feat-job { flex-direction: row; align-items: center; justify-content: space-between; text-align: left; }
@@ -1193,15 +1193,15 @@ dialog.quick-add h2 { margin-top: 0; }
 .cal-right { min-width: 0; }
 .toggle.greyed { opacity: .35; }
 .toggle.everyone .avatar { background: var(--secondary); color: var(--surface); }
-#module-soon:has(.cal-panes) { max-width: 1600px; background: transparent; box-shadow: none; padding: 0; }
+#module-soon:has(.cal-panes) { max-width: 1600px; background: transparent; box-shadow: none; padding: 18px; }
 
 .points-big { margin-left: 8px; font-family: var(--serif); color: var(--secondary); }
-#module-soon:has(.upkeep-panes) { max-width: 1500px; background: transparent; box-shadow: none; padding: 0; }
+#module-soon:has(.upkeep-panes) { max-width: 1500px; background: transparent; box-shadow: none; padding: 18px; }
 
 /* Driveway: fuel, the vehicle, and maintenance in three columns */
 .driveway { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 12px; }
 @media (max-width: 1100px) { .driveway { grid-template-columns: 1fr; } }
-#module-soon:has(.driveway) { max-width: 1600px; background: transparent; box-shadow: none; padding: 0; }
+#module-soon:has(.driveway) { max-width: 1600px; background: transparent; box-shadow: none; padding: 18px; }
 .driveway-top { align-items: center; }
 .driveway-top select { width: auto; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
@@ -1232,7 +1232,7 @@ button.link.danger, .link.danger { background: none; color: var(--danger); box-s
 .recipe-left li.selected { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 12px; }
 .recipe-method ol, .recipe-method ul { padding-left: 22px; }
 .recipe-ings { columns: 2; }
-#module-soon:has(.meal-grid), #module-soon:has(.recipe-panes) { max-width: 1600px; background: transparent; box-shadow: none; padding: 0; }
+#module-soon:has(.meal-grid), #module-soon:has(.recipe-panes) { max-width: 1600px; background: transparent; box-shadow: none; padding: 18px; }
 @media (max-width: 800px) { .recipe-ings { columns: 1; } }
 .steward-fab { border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--secondary)); color: #fff; box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 45%, transparent); }
 
@@ -1252,3 +1252,14 @@ button.link.danger, .link.danger { background: none; color: var(--danger); box-s
 .nutri { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: #fff; font-weight: 700; font-size: .85rem; margin-right: 10px; flex: none; }
 .stock-img { width: 56px; height: 56px; object-fit: contain; border-radius: 10px; background: #fff; margin-right: 10px; }
 #module-soon:has(.two-pane) .acc-head { width: 100%; }
+
+.start-on { font-size: .85rem; }
+.toggles .toggle { min-width: 3.2em; text-align: center; justify-content: center; }
+#module-soon > .tabs.subtabs { margin-bottom: 14px; }
+#module-soon .toggles { margin: 10px 0 12px; align-items: center; }
+#module-soon .week-nav, #module-soon .row { gap: 10px; }
+.start-wrap { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.start-wrap small { color: var(--muted); }
+.start-wrap .start-on { width: 9.5em; }
+.upkeep-add .muted.small { margin: 12px 0 4px; }
+.upkeep-add .row { margin-top: 10px; }

@@ -327,6 +327,14 @@ fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
         }
     }
     val w = wx
+    // One square: the picture over the temperature, centred, using the whole tile.
+    if (w != null && wide < 2 && tall < 2) {
+        Column(Modifier.fillMaxWidth().height(height).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(weatherIcon(w.optInt("code")), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 40.dp else 32.dp))
+            BigFact("${w.optDouble("temp").toInt()}${w.optString("unit").take(1)}")
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().height(height).padding(14.dp)) {
         if (w == null) { Text(err.ifEmpty { "Weather…" }, color = muted, style = MaterialTheme.typography.bodySmall); return@Column }
         val unit = w.optString("unit")

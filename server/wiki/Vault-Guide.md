@@ -248,7 +248,7 @@ who: ["[[Sam]]", "[[Mia]]"]
 - [ ] Two stories
 ```
 
-A checklist that comes round again. FamLogic clears the ticks when the routine starts
+A checklist that repeats. FamLogic clears the ticks when the routine starts
 again, so don't keep history in it.
 
 Each step gets a picture, so children who don't read yet can follow along: "Brush teeth" shows

@@ -30,7 +30,7 @@ var allModules = []ModuleInfo{
 	{"routines", "Rhythms", "Routines", "Checklists that change with the day.", true, false},
 	{"meals", "Pantry", "Meals", "Meal plans and recipes.", true, false},
 	{"display", "Corkboard", "Family display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false},
-	{"agents", "Steward", "AI & API", "Your family's AI helper, and API keys for your own agent.", true, false},
+	{"agents", "Steward", "Assistant", "Your family's AI helper, and API keys for your own agent.", true, false},
 	// Coming soon: they can be switched on now (a placeholder, and Steward can keep
 	// their notes in the vault already) and fill in as each is built.
 	{"outings", "Vitals", "Health & activity", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false},
@@ -38,7 +38,7 @@ var allModules = []ModuleInfo{
 	{"ledger", "Ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false},
 	{"profiles", "Dossier", "Profiles", "Everyone's allergies, medicines, sleep, likes and emergency contacts, the pets, and the family's address book; a page for sitters.", true, false},
 	{"meetings", "Huddle", "Meetings", "Family meetings: a short agenda to click through together on the TV, handing out jobs (or asking for volunteers) and keeping notes.", true, false},
-	{"homestead", "Homestead", "Home care", "What your home has, and the upkeep it needs: bin days, filters, alarms, gutters, as chores and on the calendar.", true, false},
+	{"homestead", "Homestead", "Home care", "What your home has, and the upkeep it needs: trash day, filters, alarms, gutters, as chores and on the calendar.", true, false},
 }
 
 func moduleCatalogByID(id string) (ModuleInfo, bool) {

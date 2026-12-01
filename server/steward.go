@@ -236,7 +236,7 @@ var stewardTools = []stewardTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleAddPantry, "POST", "/api/pantry", nil, a)
 		}},
-	{"list_routines", "Every routine (id, title, steps, when it comes round, paused) and which are on for whom now.", obj(map[string]any{}),
+	{"list_routines", "Every routine (id, title, steps, when it repeats, paused) and which are on for whom now.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleRoutines, "GET", "/api/routines", nil, nil)
 		}},
@@ -266,7 +266,7 @@ var stewardTools = []stewardTool{
 		"what":     str("e.g. Oil change"),
 		"cost":     map[string]any{"type": "number"},
 		"odometer": map[string]any{"type": "number"},
-		"every":    str("How often it comes round, e.g. 6 months; empty if it doesn't"),
+		"every":    str("How often it repeats, e.g. 6 months; empty if it doesn't"),
 		"date":     str("YYYY-MM-DD if not today"),
 	}, "vehicle", "what"),
 		func(s *Server, me *Member, a map[string]any) any {

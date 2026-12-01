@@ -58,6 +58,8 @@ data class FenceDraft(
 
     companion object {
         fun of(p: Place) = FenceDraft(p.id, p.name, p.lat, p.lon, p.radius, p.circleId, p.schedule, p.kind)
+        /** 50 m, or 150 ft where people think in feet. */
+        val DEFAULT_RADIUS get() = if (Units.imperial) 45.75 else 50.0
         const val MIN_RADIUS = 30.0
         const val MAX_RADIUS = 5_000.0
     }
