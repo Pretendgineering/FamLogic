@@ -185,8 +185,9 @@ In this order (each is finished before the next starts):
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
 ### 🔨 Up next: small and medium, in this order
+0. **The local model's first-request failure:** the first prompt to the built-in model said it couldn't work and failed a tool check. Reproduce it (the Steward test script on a fresh model download), read the logs, and fix.
 1. **Module settings shades:** in Settings → Modules, each module's own switch opens a shade with its settings that aren't about one person: the map's "soften in dark mode", Datebook's extras, units (Driveway's miles or kilometres move here), and so on. Plain wording and module names are one setting for everyone, and the fancy names may go altogether.
-2. **Report a problem or ask for a feature:** from the app and the console, emailed to an address baked into the image (an alias you control) and shown as a notice to the main admin.
+2. **Report a problem or ask for a feature:** from the app and the console, emailed through SMTP settings baked into the image (host, login and an alias address you control) and shown as a notice to the main admin.
 3. **Steward:**
    - a new picture (a small butler, minimal, like a sign on a restroom door) in place of the sparkle;
    - **clear definitions of every module** in Steward's instructions, so "make a routine" makes a routine and not a list;
@@ -198,7 +199,7 @@ In this order (each is finished before the next starts):
 7. **Smoother pins while driving:** hold the last fix for a few seconds and report faster when moving, using a connection to Android Auto as one more sign that driving has started, never the only one.
 8. **Fences, smarter:**
    - fences in groups (Shops, Fuel, Schools...), and a first-time look around home for shops, fuel stations and schools, offered as a list to tick;
-   - reminders that fire on arriving at a fence;
+   - fence reminders everywhere: made by hand in the app and console or through Steward, on arriving or on leaving, for one person or everyone;
    - a calendar event like "Dentist" offering to make a fence for the dentist's.
 9. **Easy viewing chat:** a clear, high-contrast mark for the chat you're in and for who sent each message, rows that hold the text before it wraps, the speaker moved outside the bubble, and much less clutter.
 10. **Tiles:** while dragging, the outline shows the tile resized to fit with the fewest changes (nothing changes until you drop), in the app and the console; the console's Home lets tiles move out of each other's way as they do on the phone, with free placement and no auto-packing.
@@ -208,7 +209,7 @@ In this order (each is finished before the next starts):
 
 ### ⏳ Bigger builds, after those
 1. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).
-2. **FamLogic Launcher:** the TV app grows into one launcher for every kind of screen. First run asks what it is (TV, a counter or wall display, a phone, a tablet); the signed-in person decides easy or adult viewing; a better app drawer, a tile that opens another launcher (so launchers can sit on top of each other), and what's in the console to match. This reshapes every version of the app, so it needs its own plan.
+2. **FamLogic Launcher:** the TV app grows into one launcher for every kind of screen. First run asks what it is (TV, a counter or wall display, a phone, a tablet); the signed-in person decides easy or adult viewing; a better app drawer, a tile that opens another launcher (so launchers can sit on top of each other), and what's in the console to match. This reshapes every version of the app, so a short design (setup screens, how layering works, what changes in each app and the console) comes first, for approval before any building.
 3. **Building a child's tablet home screen in the console,** with a small working picture of the tablet (tiles you drag, resize and set up), instead of editing a list.
 4. **Vitals:** a private cycle tracker (shared with a spouse only if you choose), and a clear "high accuracy" mode for walks, runs and rides, always visible while on and easy to switch off to save battery.
 5. **Trip planner:** vacations, road trips and day trips as an ordered agenda with optional times, hotel and rest-stop search along a route (through the same SearXNG), saved to Datebook, with packing lists in Docket.
