@@ -973,7 +973,7 @@ const ICONS = {
   house: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
   book: '<path d="M6.5 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-11a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16c.7-1.7 2-2.5 3.5-2.5s2.8.8 3.5 2.5M4.5 7.5h-1M4.5 12h-1M4.5 16.5h-1"/>',
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
-  spark: '<path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.3 1.5 1 2.2 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.3 2.2-1 2.5-2.5z"/>',
+  spark: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5.3" r="2.9"/><path d="M12 10 9 8.5v3zM12 10l3-1.5v3z"/><path d="M7.2 12.7Q12 11.5 16.8 12.7L17.6 21.5h-4.4L12 16.2l-1.2 5.3H6.4z"/></g>',
   sos: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 6.2a5.8 5.8 0 1 1 0 11.6a5.8 5.8 0 1 1 0-11.6ZM11.05 9.1a.95 .95 0 0 1 1.9 0L12.75 12.6a.75 .75 0 0 1-1.5 0ZM12 13.9a1.05 1.05 0 1 1 0 2.1a1.05 1.05 0 1 1 0-2.1Z"/><path d="M18.9 8.2A8 8 0 0 1 18.9 15.8M5.1 15.8A8 8 0 0 1 5.1 8.2M21.4 6.4A11 11 0 0 1 21.4 17.6M2.6 17.6A11 11 0 0 1 2.6 6.4"/>',
   star: '<path d="m12 3.5 2.6 5.6 6 .6-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.4 9.7l6-.6z"/>',
   meal: '<path d="M7 3.5v17M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5M17 20.5V3.5c-2.5 1.5-3.5 5-3.5 8.5h3.5"/>',
@@ -1739,15 +1739,43 @@ document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.addEvent
   renderSettings();
 }));
 
+// The settings that belong to a module but not to one person, each in a shade under the module's switch.
+// Each saves as soon as it's changed (they don't wait for the Save button).
+const MODULE_SHADES = {
+  thereabouts: () => {
+    const style = el("select", { "aria-label": "Map style" });
+    for (const o of $("#map-style").options) style.append(el("option", { value: o.value, selected: o.selected ? "" : null }, o.textContent));
+    style.addEventListener("change", () => { $("#map-style").value = style.value; $("#map-style").dispatchEvent(new Event("change")); });
+    const dim = el("input", { type: "checkbox", class: "switch", role: "switch" });
+    dim.checked = dimMap;
+    dim.addEventListener("change", () => { $("#dim-map").checked = dim.checked; $("#dim-map").dispatchEvent(new Event("change")); });
+    return [el("label", {}, "Map style (this browser)", style), el("label", { class: "switch-label" }, dim, "Soften the map in dark mode (this browser)")];
+  },
+  calendar: () => [el("p", { class: "muted small" }, "Outside calendars and phone sync (CalDAV) live on the Calendar page."),
+    el("button", { type: "button", class: "secondary", onclick: () => { calSettingsOpen = true; location.hash = "#/calendar"; } }, "Open calendar settings")],
+  garage: () => {
+    const sel = el("select", { "aria-label": "Units" }, el("option", { value: "" }, "Follow the region"), el("option", { value: "mi" }, "Miles and gallons (mpg)"), el("option", { value: "km" }, "Km and litres (L/100 km)"));
+    api("GET", "/api/vehicles?units=" + localUnits()).then((d) => { sel.value = d.unitsChosen ? d.units : ""; }).catch(() => {});
+    sel.addEventListener("change", async () => { try { await api("PUT", "/api/vehicles/units", { units: sel.value }); toast("Saved"); } catch (err) { alert(err.message); } });
+    return [el("label", {}, "Fuel and distance units", sel)];
+  },
+};
+const openShades = new Set();
 function moduleRows(target, checked) {
   target.replaceChildren(...modules.map((m) => {
     const box = el("input", { type: "checkbox", class: "switch", role: "switch", "data-module": m.id });
     box.checked = checked(m);
-    return el("li", {}, el("label", {},
+    const make = MODULE_SHADES[m.id];
+    const shade = make && target.id === "module-list" ? el("div", { class: "module-shade", hidden: openShades.has(m.id) ? null : "" }, ...make()) : null;
+    const chevron = shade ? el("button", { type: "button", class: "shade-btn", "aria-expanded": String(openShades.has(m.id)), title: "Settings for this module", onclick: (ev) => {
+      const open = shade.hidden; shade.hidden = !open; chevron.setAttribute("aria-expanded", String(open));
+      open ? openShades.add(m.id) : openShades.delete(m.id);
+    } }, "Settings ▾") : null;
+    return el("li", { class: shade ? "has-shade" : "" }, el("label", {},
       box,
       el("div", { class: "grow" },
         el("div", { class: "title" }, m.name, m.available ? null : el("span", { class: "badge" }, "coming soon")),
-        el("div", { class: "sub" }, m.description))));
+        el("div", { class: "sub" }, m.description))), chevron, shade);
   }));
 }
 // A few questions about the family's life, each suggesting modules (first-run setup,
@@ -2579,8 +2607,21 @@ function builtinPane(d, redraw) {
   });
   out.push(el("ul", { class: "ai-models" }, ...rows),
     el("p", { class: "muted small" }, "Times are rough guesses for a usual request on this computer; the first answer after starting takes longer. Run the test below for real numbers."));
-  if (st.downloading) setTimeout(() => { if (document.contains(out[0])) redraw(); }, 2000);
-  else if (st.running && !st.ready) setTimeout(() => { if (document.contains(out[0])) redraw(); }, 3000);
+  if (st.downloading) {
+    // Move the bar in place (redrawing the whole panel every two seconds made the page flicker);
+    // redraw once when the download finishes or stops.
+    const tick = async () => {
+      if (!document.contains(out[0])) return;
+      let now = {};
+      try { now = (await api("GET", "/api/admin/steward")).brain || {}; } catch (_) { setTimeout(tick, 4000); return; }
+      if (!now.downloading || now.downloading !== st.downloading) { redraw(); return; }
+      const pct = now.total ? Math.round(100 * now.got / now.total) : 0;
+      const bar = document.querySelector(".ai-progress");
+      if (bar) { bar.title = pct + "%"; bar.firstElementChild.style.width = pct + "%"; }
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 2000);
+  } else if (st.running && !st.ready) setTimeout(() => { if (document.contains(out[0])) redraw(); }, 3000);
   return out;
 }
 
@@ -3774,13 +3815,9 @@ async function renderDriveway(box, force = false) {
   const U = { dist: mi ? "mi" : "km", vol: mi ? "gal" : "L", econ: mi ? "mpg" : "L/100 km" };
   if (!d.vehicles.some((v) => v.id === vehicleOpen)) vehicleOpen = d.vehicles[0] ? d.vehicles[0].id : "";
   const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...d.vehicles.map((v) => el("button", { role: "tab", "aria-selected": String(v.id === vehicleOpen), onclick: () => { vehicleOpen = v.id; redraw(); } }, v.name)),
-    d.canEdit ? el("button", { type: "button", class: "link", onclick: () => {
-      const name = prompt("What do you call it? (e.g. The Sienna, Dad's truck)");
-      if (name) act("POST", "/api/vehicles", { name });
-    } }, "+ Add a vehicle") : null);
-  const unitsSel = el("select", { "aria-label": "Units" }, el("option", { value: "" }, "Units: this device's region"), el("option", { value: "mi" }, "Miles and gallons (mpg)"), el("option", { value: "km" }, "Km and litres (L/100 km)"));
-  unitsSel.value = d.unitsChosen ? d.units : "";
-  unitsSel.addEventListener("change", () => act("PUT", "/api/vehicles/units", { units: unitsSel.value }));
+    d.canEdit ? el("button", { type: "button", class: "link", onclick: () => vehicleDialog(null, async (b) => {
+      try { const made = await api("POST", "/api/vehicles", b); vehicleOpen = made.id || vehicleOpen; redraw(); } catch (err) { alert(err.message); }
+    }) }, "+ Add a vehicle") : null);
   const v = d.vehicles.find((x) => x.id === vehicleOpen);
   if (!v) { box.replaceChildren(tabs, el("p", { class: "muted" }, d.canEdit ? "No vehicles yet. Press + Add a vehicle." : "No vehicles yet.")); return; }
   const money = (n) => n ? n.toLocaleString([], { style: "currency", currency: (Intl.NumberFormat().resolvedOptions().currency) || "USD", maximumFractionDigits: 2 }).replace(/^[A-Z]{3}\s?/, "") : "";
@@ -3816,22 +3853,18 @@ async function renderDriveway(box, force = false) {
   const svcRows = v.service.map((e, i) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, e.what), el("div", { class: "sub" }, [e.date, e.odometer ? `${Math.round(e.odometer).toLocaleString()} ${U.dist}` : "", e.cost ? money(e.cost) : ""].filter(Boolean).join(" · "))),
     d.canEdit ? el("button", { type: "button", class: "link", onclick: () => { if (confirm("Remove this?")) act("DELETE", `/api/vehicles/${v.id}/service/${i}`); } }, "Remove") : null));
   const remRows = v.reminders.map((c) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, c.title), el("div", { class: "sub" }, `${repeatText(c.every)} · next ${c.due}`))));
-  const details = el("div", { class: "muted small" }, [v.year, v.make, v.model, v.plate].filter(Boolean).join(" · ") || "");
-  box.replaceChildren(el("div", { class: "row driveway-top" }, tabs, el("span", { class: "grow" }), unitsSel),
+  const kindName = (VEHICLE_KINDS.find(([k]) => k === v.kind) || [])[1];
+  const details = el("div", { class: "muted small" }, [kindName && v.kind !== "car" ? kindName : "", v.year, v.make, v.model, v.plate].filter(Boolean).join(" · ") || "");
+  const fuels = v.hasFuel !== false;
+  box.replaceChildren(el("div", { class: "row driveway-top" }, tabs),
     el("div", { class: "driveway" },
-      el("div", { class: "panel" }, el("h2", {}, "Fuel"), d.canEdit ? fForm : null, fuelRows.length ? el("ul", { class: "list" }, ...fuelRows) : el("p", { class: "muted" }, "No fill-ups yet.")),
+      fuels ? el("div", { class: "panel" }, el("h2", {}, "Fuel"), d.canEdit ? fForm : null, fuelRows.length ? el("ul", { class: "list" }, ...fuelRows) : el("p", { class: "muted" }, "No fill-ups yet.")) : null,
       el("div", { class: "panel" }, el("h2", {}, v.name), details,
-        el("div", { class: "stats" }, stat(v.odometer ? Math.round(v.odometer).toLocaleString() : "", U.dist + " on the clock"), stat(v.avgEconomy ? String(v.avgEconomy) : "", "average " + U.econ),
+        !fuels ? null : el("div", { class: "stats" }, stat(v.odometer ? Math.round(v.odometer).toLocaleString() : "", U.dist + " on the clock"), stat(v.avgEconomy ? String(v.avgEconomy) : "", "average " + U.econ),
           stat(v.costPerDist ? money(v.costPerDist) : "", "fuel per " + U.dist), stat(v.spend30 ? money(v.spend30) : "", "fuel, last 30 days")), chart,
-        d.canEdit ? el("div", { class: "row" }, el("button", { type: "button", class: "secondary", onclick: () => {
-          const make = prompt("Make (e.g. Toyota):", v.make || ""); if (make === null) return;
-          const model = prompt("Model (e.g. Sienna):", v.model || ""); if (model === null) return;
-          const year = prompt("Year:", v.year || ""); if (year === null) return;
-          const plate = prompt("Number plate:", v.plate || ""); if (plate === null) return;
-          act("PUT", `/api/vehicles/${v.id}`, { make, model, year, plate });
-        } }, "Details"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove ${v.name} and its reminders?`)) { vehicleOpen = ""; act("DELETE", `/api/vehicles/${v.id}`); } } }, "Remove")) : null),
+        d.canEdit ? el("div", { class: "row" }, el("button", { type: "button", class: "secondary", onclick: () => vehicleDialog(v, (b) => act("PUT", `/api/vehicles/${v.id}`, b)) }, "Details"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove ${v.name} and its reminders?`)) { vehicleOpen = ""; act("DELETE", `/api/vehicles/${v.id}`); } } }, "Remove")) : null),
       el("div", { class: "panel" }, el("h2", {}, "Maintenance"), d.canEdit ? sForm : null,
-        ...(remRows.length ? [el("h3", {}, "Coming round (in Upkeep)"), el("ul", { class: "list" }, ...remRows)] : []),
+        ...(remRows.length ? [el("h3", {}, "Coming up (in Upkeep)"), el("ul", { class: "list" }, ...remRows)] : []),
         el("h3", {}, "Done"), svcRows.length ? el("ul", { class: "list" }, ...svcRows) : el("p", { class: "muted" }, "Nothing logged yet."))));
 }
 
@@ -3864,6 +3897,30 @@ let homeDrawnH = "";
 const DAYS = [["", "None"], ["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 const EVERY_TEXT = (e) => (/^\d+ (days|weeks|months)$/.test(e || "") && !["2 weeks", "3 months", "6 months", "12 months", "36 months"].includes(e) ? "every " + e : null) || ({ week: "every week", "2 months": "every 2 months", "24 months": "every 2 years", month: "every month", "2 weeks": "every 2 weeks", "3 months": "every 3 months", "6 months": "every 6 months", "12 months": "every year", "36 months": "every 3 years" }[e]
   || (DAYS.find(([k]) => k === e) ? "every " + DAYS.find(([k]) => k === e)[1] : e));
+const VEHICLE_KINDS = [["car", "Car"], ["truck", "Truck"], ["van", "Van"], ["motorcycle", "Motorcycle"], ["rv", "RV or motorhome"], ["trailer", "Trailer (camper, utility, boat)"], ["boat", "Boat"], ["other", "Something else"]];
+// Add or change a vehicle: name, what it is, and the details, in one small dialog.
+function vehicleDialog(v, save) {
+  const name = el("input", { value: v ? v.name : "", placeholder: "e.g. The Sienna, The camper", maxlength: "40", ...(v ? { disabled: "" } : {}) });
+  const kind = el("select", {}, ...VEHICLE_KINDS.map(([k, t]) => el("option", { value: k }, t)));
+  kind.value = v ? v.kind || "car" : "car";
+  const field = (key, ph, max) => el("input", { value: v ? v[key] || "" : "", placeholder: ph, maxlength: String(max) });
+  const make = field("make", "Make", 40), model = field("model", "Model", 40), year = field("year", "Year", 4), plate = field("plate", "Plate", 16);
+  const dlg = el("dialog", {});
+  const form = el("form", { class: "upkeep-add", method: "dialog" }, el("h2", {}, v ? "Change " + v.name : "Add a vehicle"),
+    el("label", {}, "Name", name), el("label", {}, "What is it", kind),
+    el("div", { class: "row" }, el("label", {}, "Make", make), el("label", {}, "Model", model)),
+    el("div", { class: "row" }, el("label", {}, "Year", year), el("label", {}, "Plate", plate)),
+    el("div", { class: "muted small" }, "A trailer has no fuel or odometer; only its services are kept."),
+    el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "link", onclick: () => dlg.close() }, "Cancel")));
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (!name.value.trim()) return;
+    dlg.close();
+    save({ name: name.value.trim(), kind: kind.value, make: make.value, model: model.value, year: year.value, plate: plate.value });
+  });
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.append(form); document.body.append(dlg); dlg.showModal(); name.focus();
+}
 let homeProperty = "home";
 const KIND_NAMES = { house: "A house", apartment: "A flat or apartment", cabin: "A cabin", outbuilding: "An outbuilding (barn, shed, workshop)", other: "Something else" };
 async function renderHomestead(box, force = false) {
@@ -4117,3 +4174,29 @@ async function renderCorkboard(box, force = false) {
   parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install famlogic-tv.apk on the TV (with Obtainium or a file manager). On the Devices page, choose Pair a family display, then type the server address and the code on the TV. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Corkboard)."));
   box.replaceChildren(...parts.filter(Boolean));
 }
+
+// Report a problem or send an idea (to the address built into this server).
+$("#report-btn").addEventListener("click", async () => {
+  let email = true;
+  try { email = (await api("GET", "/api/report")).email; } catch (_) {}
+  const kind = el("select", {}, el("option", { value: "bug" }, "Something's wrong"), el("option", { value: "feature" }, "An idea"));
+  const text = el("textarea", { rows: "6", maxlength: "4000", placeholder: "What happened, or what would help?" });
+  const dlg = el("dialog", {});
+  const send = el("button", { type: "submit" }, "Send");
+  const form = el("form", { class: "upkeep-add", method: "dialog" }, el("h2", {}, "Report a problem or send an idea"),
+    el("label", {}, "What is it", kind), el("label", {}, "Tell us", text),
+    el("div", { class: "muted small" }, email ? "Sent with the server's version. No names, places or family details." : "No address is set up to email this to, so it's kept on this server for your admin."),
+    el("div", { class: "row" }, send, el("button", { type: "button", class: "link", onclick: () => dlg.close() }, "Cancel")));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!text.value.trim()) return;
+    send.disabled = true;
+    try {
+      const r = await api("POST", "/api/report", { kind: kind.value, text: text.value.trim() });
+      dlg.close();
+      toast(r.emailed ? "Sent. Thank you" : "Saved on this server. Thank you");
+    } catch (err) { alert(err.message); send.disabled = false; }
+  });
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.append(form); document.body.append(dlg); dlg.showModal(); text.focus();
+});

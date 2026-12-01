@@ -50,14 +50,18 @@ object FamIcons {
         }.build()
     }
 
-    /** Steward: two sparkles, the family's helper. */
+    /** Steward: a small butler in silhouette (a head, a bow tie, a tailcoat), like a sign on a door. */
     val Spark: ImageVector by lazy {
-        ImageVector.Builder("Spark", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(12f, 3.5f); curveTo(12.6f, 7.4f, 14.6f, 9.4f, 18.5f, 10f); curveTo(14.6f, 10.6f, 12.6f, 12.6f, 12f, 16.5f)
-                curveTo(11.4f, 12.6f, 9.4f, 10.6f, 5.5f, 10f); curveTo(9.4f, 9.4f, 11.4f, 7.4f, 12f, 3.5f); close()
-                moveTo(18.5f, 15.5f); curveTo(18.8f, 17f, 19.5f, 17.7f, 21f, 18f); curveTo(19.5f, 18.3f, 18.8f, 19f, 18.5f, 20.5f)
-                curveTo(18.2f, 19f, 17.5f, 18.3f, 16f, 18f); curveTo(17.5f, 17.7f, 18.2f, 17f, 18.5f, 15.5f); close()
+        ImageVector.Builder("Butler", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = SolidColor(Color.Black)) {
+                // head
+                moveTo(12f, 2.4f); arcTo(2.9f, 2.9f, 0f, true, true, 12f, 8.2f); arcTo(2.9f, 2.9f, 0f, true, true, 12f, 2.4f); close()
+                // bow tie
+                moveTo(12f, 10f); lineTo(9f, 8.5f); lineTo(9f, 11.5f); close()
+                moveTo(12f, 10f); lineTo(15f, 8.5f); lineTo(15f, 11.5f); close()
+                // tailcoat, tails apart
+                moveTo(7.2f, 12.7f); quadTo(12f, 11.5f, 16.8f, 12.7f); lineTo(17.6f, 21.5f); lineTo(13.2f, 21.5f)
+                lineTo(12f, 16.2f); lineTo(10.8f, 21.5f); lineTo(6.4f, 21.5f); close()
             }
         }.build()
     }

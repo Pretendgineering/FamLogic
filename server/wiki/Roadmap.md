@@ -184,18 +184,20 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.56.0: Settings shades, a butler, and a way to say what's wrong
+- **Module settings shades:** in Settings → Modules, a module with settings of its own has a Settings button that opens a shade: the map's style and "soften in dark mode" (this browser), Datebook's outside calendars and phone sync, and Driveway's units (moved off the Driveway page).
+- **Report a problem or send an idea:** Settings → Look in the console, and About in the app. It goes to the address built into the image (set `REPORT_TO` to change it), through the server's mail settings or straight to that address's mail server, is kept as a note in `reports/` either way, and the admin gets a notice. Only the words and versions are sent.
+- **Steward:** a small butler in silhouette in place of the sparkle; it can now **make a routine** (it had no way to, so it made a list); and its instructions say plainly what a chore, a routine, a list and an event are.
+- **Driveway:** an **RV, motorhome, trailer or boat** can be a vehicle. A trailer has no fuel or odometer, only services (and their reminders). Adding and changing a vehicle is one small form.
+- **Feed filters** in the app: Places, Jobs or Safety, and one person at a time.
+- **The AI model download** no longer makes Settings flicker: the bar moves in place.
+- **The server's log** is a readable note a day in the vault's hidden `.logs` folder (the newest 14 are kept).
+
 ### 🔨 Up next: small and medium, in this order
 0. **The local model's first-request failure:** the first prompt to the built-in model said it couldn't work and failed a tool check. Reproduce it (the Steward test script on a fresh model download), read the logs, and fix.
-1. **Module settings shades:** in Settings → Modules, each module's own switch opens a shade with its settings that aren't about one person: the map's "soften in dark mode", Datebook's extras, units (Driveway's miles or kilometres move here), and so on. Plain wording and module names are one setting for everyone, and the fancy names may go altogether.
-2. **Report a problem or ask for a feature:** from the app and the console, emailed through SMTP settings baked into the image (host, login and an alias address you control) and shown as a notice to the main admin.
 3. **Steward:**
-   - a new picture (a small butler, minimal, like a sign on a restroom door) in place of the sparkle;
-   - **clear definitions of every module** in Steward's instructions, so "make a routine" makes a routine and not a list;
    - **web search** through your own SearXNG server, so nothing goes to a search company;
    - **a model for each module** (local only, cloud only, or one with the other as a fallback), and cloud prompts that **hide who people are** ("User 1", "User 2") with the key to the swap kept as a note in the vault you can read and change, like a hosts file.
-4. **Feed filters** by module or person.
-5. **Settings screen flickers** while an AI model downloads.
-6. **Logs and errors** saved as readable notes in a quiet folder of the vault.
 7. **Smoother pins while driving:** hold the last fix for a few seconds and report faster when moving, using a connection to Android Auto as one more sign that driving has started, never the only one.
 8. **Fences, smarter:**
    - fences in groups (Shops, Fuel, Schools...), and a first-time look around home for shops, fuel stations and schools, offered as a list to tick;
@@ -204,7 +206,6 @@ In this order (each is finished before the next starts):
 9. **Easy viewing chat:** a clear, high-contrast mark for the chat you're in and for who sent each message, rows that hold the text before it wraps, the speaker moved outside the bubble, and much less clutter.
 10. **Tiles:** while dragging, the outline shows the tile resized to fit with the fewest changes (nothing changes until you drop), in the app and the console; the console's Home lets tiles move out of each other's way as they do on the phone, with free placement and no auto-packing.
 11. **Bottom bar in the app** on every screen including Home, with the tabs you choose (Settings, like the console's sidebar).
-12. **Driveway:** an RV or camper trailer as a vehicle (no odometer needed).
 13. **A folder of your choice for the vault:** pick the folder inside the container in Settings (default `/data/vault`), so you can mount your own, or restore, without copying around.
 
 ### ⏳ Bigger builds, after those

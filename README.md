@@ -41,6 +41,8 @@ Open `http://<server>:8080` and log in. For phones away from home, use a VPN (Ta
 | `VAULT_DIR` | `/data/vault` | Markdown notes folder |
 | `VOICE` | on | `off` disables speech |
 | `BACKUP_DAYS` | `7` | Daily backups in `/data/backups` |
+| `REPORT_TO` | built into the image | Where "Report a problem" goes (an email address) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | *(optional)* | Mail settings for sending reports (port `587` by default). Without them, the server delivers straight to the report address's mail server |
 
 More options: [Architecture](server/wiki/Architecture.md#server-settings).
 

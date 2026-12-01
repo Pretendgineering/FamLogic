@@ -15,8 +15,10 @@ FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
 WORKDIR /src
 COPY . .
 ARG VERSION=dev
+# Where "Report a problem" goes: an address (an alias is fine) built into the image. REPORT_TO overrides it at run time.
+ARG REPORT_TO=
 ARG TARGETOS TARGETARCH
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /famlogic . \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.defaultReportTo=${REPORT_TO}" -o /famlogic . \
  && mkdir -p /data
 
 FROM debian:bookworm-slim AS whisper

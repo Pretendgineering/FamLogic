@@ -39,6 +39,7 @@ type Server struct {
 	meetings  *meetings
 	dav       davLogins
 	cfg       Config
+	mail      mailConfig // where reports go, and how mail is sent
 	store     *Store
 	static    fs.FS
 
@@ -54,7 +55,7 @@ type Server struct {
 }
 
 func NewServer(cfg Config, store *Store, static fs.FS) *Server {
-	s := &Server{cfg: cfg, store: store, static: static, limiter: newLoginLimiter(), geo: newGeocoder(cfg.GeocoderURL),
+	s := &Server{cfg: cfg, mail: loadMailConfig(), store: store, static: static, limiter: newLoginLimiter(), geo: newGeocoder(cfg.GeocoderURL),
 		indexSeen: &indexDeliveries{seen: map[string]time.Time{}}}
 	if cfg.VaultDir != "" {
 		s.vault = openVault(cfg.VaultDir)
@@ -197,6 +198,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
 	mux.HandleFunc("DELETE /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
 	mux.HandleFunc("GET /api/wrapup", s.choreAuth(s.handleWrapUp))
+	mux.HandleFunc("POST /api/report", s.choreAuth(s.handleReport))
+	mux.HandleFunc("GET /api/report", s.choreAuth(s.handleReportInfo))
 	mux.HandleFunc("PUT /api/wrapup", s.choreAuth(s.handleWrapUp))
 	mux.HandleFunc("GET /api/barters", s.choreAuth(s.handleBarters))
 	mux.HandleFunc("POST /api/barters", s.choreAuth(s.handleOfferBarter))

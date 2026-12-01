@@ -99,3 +99,29 @@ func TestRunCallForgiving(t *testing.T) {
 		t.Fatalf("unknown: %v", out)
 	}
 }
+
+func TestStewardAddRoutine(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "routines": true, "agents": true}, "setupDone": true})
+	mom, _ := e.app.store.MemberByID(f.momID)
+	tool := toolByName("add_routine")
+	if tool == nil {
+		t.Fatal("no add_routine tool")
+	}
+	out := tool.run(e.app, mom, map[string]any{"title": "Bedtime", "starts": "19:30", "items": []any{"🛁 Bath", "Pyjamas", "Story"}})
+	if m, ok := out.(map[string]any); !ok || m["error"] != nil {
+		t.Fatalf("add_routine: %v", out)
+	}
+	_, all := e.status("GET", "/api/routines", f.mom, nil)
+	found := false
+	for _, r := range all["routines"].([]any) {
+		if r.(map[string]any)["title"] == "Bedtime" && len(r.(map[string]any)["items"].([]any)) == 3 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("routine not made: %v", all)
+	}
+}

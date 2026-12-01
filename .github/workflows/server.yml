@@ -60,7 +60,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: VERSION=${{ steps.ver.outputs.v }}
+          build-args: |
+            VERSION=${{ steps.ver.outputs.v }}
+            REPORT_TO=${{ vars.REPORT_TO }}
           # whisper.cpp takes a while to compile (ARM under emulation especially): reuse it.
           cache-from: type=gha
           cache-to: type=gha,mode=max

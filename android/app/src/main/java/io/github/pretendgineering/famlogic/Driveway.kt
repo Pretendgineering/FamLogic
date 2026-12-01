@@ -65,6 +65,8 @@ data class Service(val date: String, val what: String, val cost: Double)
 data class Vehicle(
     val id: String, val name: String, val odometer: Double, val avgEconomy: Double, val costPerDist: Double, val spend30: Double,
     val fuel: List<Fill>, val service: List<Service>, val reminders: List<Pair<String, String>>,
+    /** False for something towed (a camper trailer): no fuel, no fill-ups. */
+    val hasFuel: Boolean = true, val kind: String = "car",
 )
 data class Vehicles(val list: List<Vehicle>, val units: String, val canEdit: Boolean)
 
@@ -79,6 +81,7 @@ suspend fun Api.vehicles(units: String): Vehicles {
             arr(v, "fuel").let { f -> (0 until f.length()).map { f.getJSONObject(it).let { e -> Fill(e.optString("date"), e.optDouble("odometer", 0.0), e.optDouble("amount", 0.0), e.optDouble("cost", 0.0), e.optBoolean("full"), e.optDouble("economy", 0.0)) } } },
             arr(v, "service").let { f -> (0 until f.length()).map { f.getJSONObject(it).let { e -> Service(e.optString("date"), e.optString("what"), e.optDouble("cost", 0.0)) } } },
             arr(v, "reminders").let { f -> (0 until f.length()).map { f.getJSONObject(it).let { e -> e.optString("title") to e.optString("due") } } },
+            v.optBoolean("hasFuel", true), v.optString("kind", "car"),
         )
     }, o.optString("units", "mi"), o.optBoolean("canEdit"))
 }
@@ -114,7 +117,7 @@ fun DrivewayScreen(prefs: Prefs, onBack: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(title = { Text(Access.name("garage")) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
     }, floatingActionButton = {
-        if (v != null && d?.canEdit == true) ExtendedFloatingActionButton(onClick = { filling = true }, modifier = Modifier.pageFab()) {
+        if (v != null && v.hasFuel && d?.canEdit == true) ExtendedFloatingActionButton(onClick = { filling = true }, modifier = Modifier.pageFab()) {
             Icon(Icons.Filled.Add, contentDescription = null); Text("Fill-up", Modifier.padding(start = 8.dp))
         }
     }) { pad ->
@@ -137,18 +140,20 @@ fun DrivewayScreen(prefs: Prefs, onBack: () -> Unit) {
                             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    stat(if (v.avgEconomy > 0) "${v.avgEconomy}" else "", "average $econ", Modifier.weight(1f))
-                    stat(if (v.odometer > 0) "%,d".format(v.odometer.toLong()) else "", "$dist on the clock", Modifier.weight(1f))
-                    stat(if (v.spend30 > 0) "%.0f".format(v.spend30) else "", "fuel, 30 days", Modifier.weight(1f))
+                    if (v.hasFuel) {
+                        stat(if (v.avgEconomy > 0) "${v.avgEconomy}" else "", "average $econ", Modifier.weight(1f))
+                        stat(if (v.odometer > 0) "%,d".format(v.odometer.toLong()) else "", "$dist on the clock", Modifier.weight(1f))
+                        stat(if (v.spend30 > 0) "%.0f".format(v.spend30) else "", "fuel, 30 days", Modifier.weight(1f))
+                    }
                 }
             }
             if (v.reminders.isNotEmpty()) {
-                item { Text("Coming round", style = MaterialTheme.typography.titleMedium) }
+                item { Text("Coming up", style = MaterialTheme.typography.titleMedium) }
                 items(v.reminders) { (t, due) -> Text("$t · next $due", style = MaterialTheme.typography.bodyLarge) }
             }
-            item { Text("Fill-ups", style = MaterialTheme.typography.titleMedium) }
-            if (v.fuel.isEmpty()) item { Text("None yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(v.fuel.reversed().take(12)) { f ->
+            if (v.hasFuel) item { Text("Fill-ups", style = MaterialTheme.typography.titleMedium) }
+            if (v.hasFuel && v.fuel.isEmpty()) item { Text("None yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(if (v.hasFuel) v.fuel.reversed().take(12) else emptyList()) { f ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("${f.amount} $vol" + if (f.cost > 0) " · %.2f".format(f.cost) else "", style = MaterialTheme.typography.bodyLarge)

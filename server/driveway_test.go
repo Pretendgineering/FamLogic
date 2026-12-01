@@ -46,3 +46,28 @@ func TestDriveway(t *testing.T) {
 		t.Fatalf("delete: %d", st)
 	}
 }
+
+func TestDrivewayTrailer(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chores": true, "garage": true}, "setupDone": true})
+	st, v := e.status("POST", "/api/vehicles", f.mom, map[string]any{"name": "The camper", "kind": "trailer", "make": "Airstream"})
+	if st != 200 || v["kind"] != "trailer" || v["hasFuel"] != false {
+		t.Fatalf("add trailer: %d %v", st, v)
+	}
+	id := v["id"].(string)
+	if st, _ := e.status("POST", "/api/vehicles/"+id+"/fuel", f.mom, map[string]any{"amount": 10}); st != 400 {
+		t.Fatalf("a trailer has no fuel: %d", st)
+	}
+	// Service needs no odometer.
+	if st, out := e.status("POST", "/api/vehicles/"+id+"/service", f.mom, map[string]any{"what": "Repack the wheel bearings", "every": "12 months"}); st != 200 {
+		t.Fatalf("service: %d %v", st, out)
+	}
+	// An RV has fuel, and an unknown kind is a car.
+	_, rv := e.status("POST", "/api/vehicles", f.mom, map[string]any{"name": "The RV", "kind": "rv"})
+	_, odd := e.status("POST", "/api/vehicles", f.mom, map[string]any{"name": "Thing", "kind": "spaceship"})
+	if rv["hasFuel"] != true || odd["kind"] != "car" {
+		t.Fatalf("kinds: %v %v", rv, odd)
+	}
+}

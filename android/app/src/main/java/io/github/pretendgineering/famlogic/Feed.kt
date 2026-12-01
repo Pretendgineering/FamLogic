@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,6 +60,13 @@ fun HomePager(prefs: Prefs, onOpen: (AppEvent) -> Unit = {}, home: @Composable (
     }
 }
 
+/** The kinds of thing the feed can be narrowed to. */
+private val FEED_KINDS = linkedMapOf(
+    "Places" to setOf("arrived", "left", "trip", "drive_start"),
+    "Jobs" to setOf("chore_done", "reward_spent", "barter"),
+    "Safety" to setOf("sos", "sos_end", "checkin"),
+)
+
 /** Local midnight, [daysAgo] days back. */
 private fun midnight(daysAgo: Int): Long = Calendar.getInstance().apply {
     set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -76,6 +84,9 @@ fun FeedScreen(prefs: Prefs, visible: Boolean, onOpen: (AppEvent) -> Unit = {}) 
     var days by remember { mutableIntStateOf(1) } // how many days are shown
     var items by remember { mutableStateOf<List<AppEvent>?>(null) }
     var failed by remember { mutableStateOf(false) }
+    // Filters, to cut the clutter: what kind of thing, and whose.
+    var kindFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var personFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     LaunchedEffect(days, visible) {
         if (!visible && items != null) return@LaunchedEffect
         while (true) {
@@ -90,7 +101,8 @@ fun FeedScreen(prefs: Prefs, visible: Boolean, onOpen: (AppEvent) -> Unit = {}) 
         }
     }
     Scaffold(topBar = { TopAppBar(title = { Text("Today") }) }) { padding ->
-        val list = items
+        val all = items
+        val list = all?.filter { e -> (kindFilter.isEmpty() || FEED_KINDS[kindFilter]?.contains(e.type) == true) && (personFilter.isEmpty() || e.memberId == personFilter) }
         if (list == null) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(if (failed) "Couldn't reach the server." else "Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,6 +112,19 @@ fun FeedScreen(prefs: Prefs, visible: Boolean, onOpen: (AppEvent) -> Unit = {}) 
         // Grouped by day, newest first.
         val byDay = list.sortedByDescending { it.time }.groupBy { e -> (0 until days).first { e.time >= midnight(it) || it == days - 1 } }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp)) {
+            item(key = "filters") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    androidx.compose.foundation.layout.Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.FilterChip(kindFilter.isEmpty(), { kindFilter = "" }, label = { Text("Everything") })
+                        FEED_KINDS.keys.forEach { k -> androidx.compose.material3.FilterChip(kindFilter == k, { kindFilter = if (kindFilter == k) "" else k }, label = { Text(k) }) }
+                    }
+                    val people = all.orEmpty().filter { it.memberId.isNotEmpty() }.associate { it.memberId to it.name }
+                    if (people.size > 1) androidx.compose.foundation.layout.Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.FilterChip(personFilter.isEmpty(), { personFilter = "" }, label = { Text("Everyone") })
+                        people.forEach { (id, name) -> androidx.compose.material3.FilterChip(personFilter == id, { personFilter = if (personFilter == id) "" else id }, label = { Text(name) }) }
+                    }
+                }
+            }
             for (d in 0 until days) {
                 item(key = "h$d") {
                     Text(

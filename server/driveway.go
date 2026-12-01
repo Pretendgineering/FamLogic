@@ -40,6 +40,8 @@ type Vehicle struct {
 	Model   string         `json:"model"`
 	Year    string         `json:"year"`
 	Plate   string         `json:"plate"`
+	Kind    string         `json:"kind"`    // car, truck, van, motorcycle, rv, trailer, boat or other
+	HasFuel bool           `json:"hasFuel"` // false for something towed (a camper trailer)
 	Fuel    []FuelEntry    `json:"fuel"`
 	Service []ServiceEntry `json:"service"`
 	// Worked out: the latest odometer, average economy (mpg or L/100 km per the
@@ -106,7 +108,7 @@ func (s *Server) vehicles(units string) []Vehicle {
 			writeAtomic(path, []byte("---\n"+strings.Join(n.front, "\n")+"\n---\n"+n.body))
 		}
 		v := Vehicle{ID: id, Name: strings.TrimSuffix(e.Name(), ".md"), Make: frontValue(front, "make"), Model: frontValue(front, "model"),
-			Year: frontValue(front, "year"), Plate: frontValue(front, "plate"), Fuel: []FuelEntry{}, Service: []ServiceEntry{}, Reminders: []Chore{}, path: path}
+			Year: frontValue(front, "year"), Plate: frontValue(front, "plate"), Kind: cleanVehicleKind(frontValue(front, "kind")), Fuel: []FuelEntry{}, Service: []ServiceEntry{}, Reminders: []Chore{}, path: path}
 		secs := readSections(n.body, []string{fuelSection, serviceSection})
 		for _, r := range tableRows("x\n" + secs[fuelSection]) {
 			if len(r) >= 4 && dateRe.MatchString(r[0]) {
@@ -136,6 +138,7 @@ func (s *Server) vehicles(units string) []Vehicle {
 
 // work fills in the economy of each full fill, and the vehicle's totals.
 func (v *Vehicle) work(units string) {
+	v.HasFuel = v.Kind != "trailer"
 	slices.SortFunc(v.Fuel, func(a, b FuelEntry) int {
 		return strings.Compare(a.Date+fmt.Sprintf("%012.1f", a.Odometer), b.Date+fmt.Sprintf("%012.1f", b.Odometer))
 	})
@@ -192,13 +195,13 @@ func (s *Server) writeVehicle(v Vehicle) error {
 			front = nil
 			for _, l := range n.front {
 				k, _, _ := strings.Cut(l, ":")
-				if !slices.Contains([]string{"make", "model", "year", "plate"}, k) {
+				if !slices.Contains([]string{"make", "model", "year", "plate", "kind"}, k) {
 					front = append(front, l)
 				}
 			}
 		}
 	}
-	for _, kv := range [][2]string{{"make", v.Make}, {"model", v.Model}, {"year", v.Year}, {"plate", v.Plate}} {
+	for _, kv := range [][2]string{{"make", v.Make}, {"model", v.Model}, {"year", v.Year}, {"plate", v.Plate}, {"kind", v.Kind}} {
 		if kv[1] != "" {
 			front = append(front, kv[0]+": "+strings.ReplaceAll(kv[1], "\n", " "))
 		}
@@ -310,6 +313,18 @@ type vehicleBody struct {
 	Model *string `json:"model"`
 	Year  *string `json:"year"`
 	Plate *string `json:"plate"`
+	Kind  *string `json:"kind"`
+}
+
+var vehicleKinds = []string{"car", "truck", "van", "motorcycle", "rv", "trailer", "boat", "other"}
+
+// cleanVehicleKind: a known kind, or "car" for anything else (including none).
+func cleanVehicleKind(k string) string {
+	k = strings.ToLower(strings.TrimSpace(k))
+	if slices.Contains(vehicleKinds, k) {
+		return k
+	}
+	return "car"
 }
 
 func (b vehicleBody) apply(v *Vehicle) {
@@ -326,6 +341,9 @@ func (b vehicleBody) apply(v *Vehicle) {
 	set(&v.Model, b.Model, 40)
 	set(&v.Year, b.Year, 4)
 	set(&v.Plate, b.Plate, 16)
+	if b.Kind != nil {
+		v.Kind = cleanVehicleKind(*b.Kind)
+	}
 }
 
 // POST /api/vehicles {name, make, model, year, plate}
@@ -436,6 +454,10 @@ func (s *Server) handleAddFuel(w http.ResponseWriter, r *http.Request, me *Membe
 	}
 	if !dateRe.MatchString(body.Date) || body.Amount <= 0 || body.Amount > 500 || body.Cost < 0 || body.Odometer < 0 {
 		writeError(w, http.StatusBadRequest, "a fill-up needs how much fuel (and the odometer and cost, if you have them)")
+		return
+	}
+	if v.Kind == "trailer" {
+		writeError(w, http.StatusBadRequest, v.Name+" is a trailer: it has no fuel (log fuel for the vehicle that tows it)")
 		return
 	}
 	full := body.Full == nil || *body.Full

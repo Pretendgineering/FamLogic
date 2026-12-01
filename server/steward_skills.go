@@ -40,7 +40,7 @@ type stewardSkill struct {
 }
 
 var stewardSkills = []stewardSkill{
-	{"chores", "Upkeep: household chores, who does them, ticking them off, stars and rewards",
+	{"chores", "Upkeep: chores (jobs done again and again), ticking them off, stars and rewards",
 		`- Only tick off a chore for the person who says they did it, or when a parent says so. A child can't tick off a sibling's chore.
 - Keep chore names short ("Unload the dishwasher"); put details in notes.
 - Only give stars when a parent asks. Never retire chores or change who they're for unless a parent asks.
@@ -53,7 +53,7 @@ var stewardSkills = []stewardSkill{
 - Put whose it is in "who" (names are fine).`,
 		[]string{"list_events", "add_event"},
 		[]string{"calendar", "datebook", "appointment", "dentist", "doctor", "tomorrow", "tonight", "next week", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "o'clock", " at ", "pm", "am", "practice", "lesson", "party", "meeting at", "what's on", "whats on", "schedule"}},
-	{"lists", "Docket: shared lists (Shopping, Packing) and each person's to-dos (one-off jobs, errands, projects)",
+	{"lists", "Docket: lists (Shopping, Packing) and each person's one-off to-dos",
 		`- Things to buy go on the Shopping list. One-off jobs and errands go on that person's to-dos.
 - Find a list's id with list_lists; make_list if the right one isn't there.`,
 		[]string{"list_lists", "add_to_list", "make_list", "tick_list_item"},
@@ -75,10 +75,12 @@ var stewardSkills = []stewardSkill{
 - When someone did a home job, tick its chore (open the chores skill) instead.`,
 		[]string{"get_home", "set_home"},
 		[]string{"homestead", "furnace", "filter", "gutter", "smoke alarm", "bin day", "recycling", "the house", "our home"}},
-	{"routines", "Rhythms: routines (Morning, Bedtime, Tidy up), on now or started by hand for someone",
-		`- Find the routine with list_routines; start_routine starts it now for the people named (yourself if none).`,
-		[]string{"list_routines", "start_routine"},
-		[]string{"routine", "rhythm", "bedtime", "morning routine", "start the", "tidy up", "checklist"}},
+	{"routines", "Rhythms: routines (steps in order at a time of day: Morning, Bedtime); make or start one",
+		`- "Make a routine", "a bedtime routine", "a morning checklist" means add_routine (steps in order), never a list or a chore.
+- A routine can start at a time on chosen days, or only when started by hand (leave starts empty).
+- Find an existing routine with list_routines; start_routine starts it now for the people named (yourself if none).`,
+		[]string{"list_routines", "add_routine", "start_routine"},
+		[]string{"routine", "rhythm", "bedtime", "morning routine", "after school", "start the", "tidy up", "checklist", "steps in order"}},
 	{"vehicles", "Driveway: the family's vehicles, fill-ups and services",
 		`- Find the vehicle with list_vehicles. Units are the family's (miles and gallons, or km and litres).`,
 		[]string{"list_vehicles", "log_fuel", "log_service"},
@@ -266,6 +268,7 @@ Each message starts with a note in square brackets: the time, who's talking and 
 		return strings.TrimRight(b.String(), "\n")
 	}
 	b.WriteString(`
+Chore: a job done again and again. Routine: steps in order at a time of day. List: things to buy or remember. Event: a set day and time. Pick by what it is, not the word used.
 How to work: open the skill you need with open_skill (it gives you its rules and actions), then use act with an action's name and its arguments. Open more skills when you need them. A skill shown in the note is already open.
 Skills:
 `)

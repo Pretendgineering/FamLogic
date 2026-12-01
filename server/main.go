@@ -117,6 +117,7 @@ func main() {
 	if err := dropPrivileges(cfg.DataDir, cfg.VaultDir); err != nil {
 		log.Fatalf("switching user: %v", err)
 	}
+	keepLog(cfg.VaultDir)
 	if err := applyPendingRestore(cfg.DataDir, cfg.VaultDir); err != nil {
 		log.Printf("restore: %v", err)
 	}

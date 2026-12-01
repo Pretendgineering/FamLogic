@@ -240,6 +240,17 @@ var stewardTools = []stewardTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleRoutines, "GET", "/api/routines", nil, nil)
 		}},
+	{"add_routine", "Make a new routine: an ordered checklist (steps in order) done at a time of day, like Morning or Bedtime. Not a list and not a chore.", obj(map[string]any{
+		"title":  str("Short, e.g. Bedtime"),
+		"items":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "The steps, in order, each short (an emoji first is fine: 🪥 Brush teeth)"},
+		"who":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names of who it's for; empty for everyone"},
+		"starts": str("Time of day it starts, HH:MM (24 hour); empty if it's only started by hand"),
+		"days":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Weekdays it repeats on (mon..sun); empty for every day"},
+	}, "title", "items"),
+		func(s *Server, me *Member, a map[string]any) any {
+			body := map[string]any{"title": argStr(a, "title"), "starts": argStr(a, "starts"), "items": a["items"], "days": a["days"], "who": s.peopleIDs(a["who"])}
+			return s.callAs(me, s.handleCreateRoutine, "POST", "/api/routines", nil, body)
+		}},
 	{"start_routine", "Start a routine now for some people.", obj(map[string]any{
 		"routine": str("The routine's id"),
 		"who":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Member ids; empty for whoever is talking"},

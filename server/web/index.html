@@ -136,6 +136,9 @@
         <p class="muted small">Drag to put the sections in your order. This browser only.</p>
         <ul class="list nav-order" id="nav-order"></ul>
         <button type="button" class="link" id="nav-order-reset">Back to the usual order</button>
+        <h2>Something wrong, or an idea?</h2>
+        <p class="muted small">Tell the people who make FamLogic. Only your words and the version go; no names, places or family details.</p>
+        <button type="button" class="secondary" id="report-btn">Report a problem or send an idea</button>
       </section>
       <section class="panel wide-panel admin-only" data-sub-panel="modules">
         <p class="muted">Switch parts of FamLogic on or off for your whole family. Modules marked <em>coming soon</em> can be chosen now and switch on when they arrive.</p>
@@ -236,10 +239,10 @@
         </section>
 
         <div class="aside-foot">
-          <label class="filter">Map style
+          <label class="filter" hidden>Map style
             <select id="map-style"></select>
           </label>
-          <label class="filter check-row switch-label"><input type="checkbox" class="switch" role="switch" id="dim-map"> Soften the map in dark mode</label>
+          <label class="filter check-row switch-label" hidden><input type="checkbox" class="switch" role="switch" id="dim-map"> Soften the map in dark mode</label>
           <button id="logout-btn" class="secondary wide">Log out</button>
         </div>
       </aside>

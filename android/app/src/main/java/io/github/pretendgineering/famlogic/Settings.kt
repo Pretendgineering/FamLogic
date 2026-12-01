@@ -1128,6 +1128,7 @@ private fun PhoneChecks(perms: PermissionState) {
 @Composable
 private fun AboutPage(prefs: Prefs, perms: PermissionState, serverVersion: String, onLeave: () -> Unit) {
     var confirmLeave by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     SettingsCard("Phone Setup") { PhoneChecks(perms) }
     SettingsCard("Server") {
         Text(prefs.serverUrl, style = MaterialTheme.typography.bodyMedium)
@@ -1143,7 +1144,9 @@ private fun AboutPage(prefs: Prefs, perms: PermissionState, serverVersion: Strin
         TextButton(onClick = {
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL))) }
         }) { Text("Source code") }
+        TextButton(onClick = { reporting = true }) { Text("Report a problem or send an idea") }
     }
+    if (reporting) ReportDialog(prefs) { reporting = false }
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
