@@ -3068,32 +3068,6 @@ function whoPicker(people, picked = []) {
 // "- Job @Name", "> note"); the family clicks through it, hands out jobs and keeps notes;
 // then the jobs go onto the Docket.
 let meetingOpen = null; // the meeting being presented: { m, at }
-function agendaToSlides(text) {
-  const slides = [];
-  let cur = null;
-  let body = [];
-  const flush = () => { if (cur) { cur.text = body.join("\n").trim(); slides.push(cur); } body = []; };
-  for (const raw of text.split("\n")) {
-    const l = raw.replace(/\s+$/, "");
-    if (l.startsWith("#")) { flush(); cur = { title: l.replace(/^#+/, "").trim(), jobs: [], notes: [] }; }
-    else if (!cur) { if (l.trim()) cur = { title: l.trim(), jobs: [], notes: [] }; }
-    else if (/^[-*] /.test(l)) {
-      let t = l.slice(2).replace(/^\[ \] /, "").trim();
-      const m = (" " + t).match(/\s@([\p{L}\p{N}_\-]+)/u);
-      const who = m ? m[1].replace(/_/g, " ") : "";
-      if (m) t = (" " + t).replace(m[0], "").trim();
-      if (t) cur.jobs.push({ text: t, who });
-    } else if (l.startsWith(">")) { const n = l.slice(1).trim(); if (n) cur.notes.push(n); }
-    else body.push(l);
-  }
-  flush();
-  return slides;
-}
-function slidesToAgenda(m, people) {
-  const name = (id) => (people.find((p) => p.id === id) || {}).name;
-  return m.slides.map((s) => ["## " + s.title, s.text, ...s.jobs.map((j) => "- " + j.text + (name(j.who) ? " @" + name(j.who).replace(/ /g, "_") : "")), ...s.notes.map((n) => "> " + n)].filter(Boolean).join("\n")).join("\n\n");
-}
-
 async function renderMeetings(box, editingId = null) {
   if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
   let d;

@@ -47,3 +47,14 @@ Check everything against the [Style guide](Style-Guide.md).
 - 2026-11-25 (0.39.1): first run. Field heights and label alignment, switches, backup buttons,
   PIN divider, phone layouts (chores, Pantry, Home), Home map refit; dead console code; one
   backup helper; Steward people helper; Pantry date formatting.
+- 2026-12-02 (0.58.1): second run, after a busy week (0.55 to 0.58). Dead console code
+  (the old meeting-agenda converters; styles for the pre-tile Home, the old kid dialog, the
+  Pantry header rows); the rail's Family, Devices and Settings now stay pinned at the bottom
+  however many modules are on (Settings was scrolled out of view with all 15 on at 900 px);
+  the backup help now points at the Notes folder setting; a test no longer writes report
+  files into the repo (and the ones it had left were removed). Checked and left alone: gofmt,
+  go vet and go test clean; Android compiles with no warnings, lint shows only the usual
+  warnings; every console page in light, dark and 390 px, apart from the weekly details below.
+  Couldn't check: the app's new screens (Easy-viewing chat, bottom bar, nearby fences) on a
+  device, since the emulator needs hardware acceleration this environment lacks.
+

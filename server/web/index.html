@@ -42,9 +42,11 @@
       <a href="#/meetings" data-view="meetings" data-module="meetings" hidden><span class="ri" data-icon="people"></span><span>Meetings</span></a>
       <a href="#/homestead" data-view="homestead" data-module="homestead" hidden><span class="ri" data-icon="house"></span><span>Home care</span></a>
       <span class="rail-sep"></span>
+      <div class="rail-foot">
       <a href="#/family" data-view="family"><span class="ri" data-icon="people"></span><span>Family</span></a>
       <a href="#/devices" data-view="devices" class="admin-only"><span class="ri" data-icon="device"></span><span>Devices</span></a>
       <a href="#/settings" data-view="settings"><span class="ri" data-icon="gear"></span><span>Settings</span></a>
+      </div>
     </nav>
 
     <main class="page" data-page="home" hidden>
@@ -159,7 +161,7 @@
         </div>
         <h2>Backup and restore</h2>
         <p class="muted small">A backup is one zip of everything: people, devices, fences and settings, every chat with its photos and voice clips, the feed, Steward chats, and the whole notes vault. It holds password hashes, so keep it as safe as the server. The server also keeps a copy of the data file and chats each day in <code>backups/</code>.</p>
-        <p class="muted small">Restoring replaces everything with the backup, then restarts the server (about ten seconds). What was there moves to <code>backups/before-restore-…</code> first, so nothing is lost. The notes go to the vault folder the server uses now, so to move the vault: download a backup, point <code>VAULT_DIR</code> at the new folder, restart, then restore.</p>
+        <p class="muted small">Restoring replaces everything with the backup, then restarts the server (about ten seconds). What was there moves to <code>backups/before-restore-…</code> first, so nothing is lost. The notes go to the vault folder the server uses now, to keep them somewhere else, choose the folder under Notes vault below (or set <code>VAULT_DIR</code>), then restore.</p>
         <div class="row">
           <a class="button secondary" href="/api/admin/backup" download>Download backup</a>
           <label class="button secondary" for="restore-file">Restore a backup…</label>
