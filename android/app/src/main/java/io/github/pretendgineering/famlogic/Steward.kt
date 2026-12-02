@@ -225,6 +225,8 @@ fun StewardChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
 object FabSpot {
     val widths = androidx.compose.runtime.mutableStateMapOf<Any, Int>() // a screen's own button, px wide
     val tops = androidx.compose.runtime.mutableStateMapOf<Any, Float>() // the top of something at the bottom, px from the screen's top
+    /** The assistant's button stands up over the bottom bar's right end: a page's own button rises above it. */
+    var orbOnRight by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /** On a screen's own floating button (kept for pages that want to tell others its width; Steward no longer moves for it). */
@@ -232,7 +234,7 @@ object FabSpot {
 fun Modifier.pageFab(): Modifier {
     val key = androidx.compose.runtime.remember { Any() }
     androidx.compose.runtime.DisposableEffect(key) { onDispose { FabSpot.widths.remove(key) } }
-    return this.onGloballyPositioned { FabSpot.widths[key] = it.size.width }
+    return this.padding(bottom = if (FabSpot.orbOnRight) 34.dp else 0.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
 }
 
 /** On something along the bottom (a message box, a sheet): Steward's button sits above it. */
@@ -269,9 +271,9 @@ fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page
     val away = boxHeight > 0f && lift > boxHeight * .55f
     androidx.compose.animation.AnimatedVisibility(
         visible = !away,
-        // Always bottom left, out of the way of the pages' own buttons (which sit on the right); it only
-        // steps up for something along the bottom (a message box, a sheet).
-        modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).offset(y = dy),
+        // Only when there's no bar to sit in (a hidden bar, a display): in the same corner every time,
+        // stepping up only for something along the bottom (a message box, a sheet).
+        modifier = Modifier.align(if (prefs.stewardSide == "left") Alignment.BottomStart else Alignment.BottomEnd).padding(16.dp).offset(y = dy),
         enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
     ) {
@@ -291,6 +293,29 @@ fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page
     }
     }
     StewardSheet(prefs, page)
+}
+
+/**
+ * The assistant's round button as it sits in the bottom bar: a large touch target in the theme's two
+ * colours with the butler, ringed in the bar's own colour so it looks layered on top of the bar.
+ */
+@Composable
+fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp) {
+    val ring = MaterialTheme.colorScheme.surfaceContainer
+    Box(
+        Modifier.size(size)
+            .shadow(10.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(ring)
+            .padding(4.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
+            .clickable(onClickLabel = "Ask the assistant") { Steward.sheetOpen = true }
+            .semantics { contentDescription = "Ask the assistant" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * .46f))
+    }
 }
 
 /** The bottom sheet Steward's chat opens in. */

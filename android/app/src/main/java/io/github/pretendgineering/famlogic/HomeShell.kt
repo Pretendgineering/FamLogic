@@ -14,6 +14,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -89,6 +93,8 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     val haptics = LocalHapticFeedback.current
     val tabs = visibleTabs(features, prefs)
     val bar = barTabs(features, prefs)
+    // Grown-ups' assistant button sits in the bottom bar (or the rail on a tablet); it floats only when there is no bar.
+    val assistantInBar = Steward.available(prefs) && !Access.isChild && !Access.isDisplay
     // A section that was switched off goes back home. (Map still hosts settings for
     // people without the map: MainActivity sends them back when they close it.)
     val current = if (tab in tabs || tab == Tab.Map) tab else Tab.Home
@@ -157,7 +163,8 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f),
         )
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); StewardButton(prefs, tileFor(current)) }
+            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); if (!(assistantInBar && showNav)) StewardButton(prefs, tileFor(current)) }
+            if (assistantInBar && showNav) StewardSheet(prefs, tileFor(current))
             AnimatedVisibility(
                 showNav,
                 enter = slideInHorizontally(tween(260)) { it } + expandHorizontally(tween(260), expandFrom = Alignment.Start),
@@ -191,11 +198,17 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                     )
                 }
                 Spacer(Modifier.weight(1f))
+                if (assistantInBar) androidx.compose.foundation.layout.Box(Modifier.padding(bottom = 16.dp)) { AssistantOrb(64.dp) }
             }
             }
         }
         return
     }
+    val orbInBar = assistantInBar && showNav
+    val orbRight = prefs.stewardSide != "left"
+    androidx.compose.runtime.SideEffect { FabSpot.orbOnRight = orbInBar && orbRight }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { FabSpot.orbOnRight = false } }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         bottomBar = {
             AnimatedVisibility(
@@ -203,21 +216,64 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                 enter = slideInVertically(tween(260)) { it } + expandVertically(tween(260), expandFrom = Alignment.Top),
                 exit = slideOutVertically(tween(220)) { it } + shrinkVertically(tween(220), shrinkTowards = Alignment.Top),
             ) {
-            NavigationBar {
                 // A phone's bar holds five; the other sections open from their home tiles.
                 val shown = bar.take(5).let { if (current in it || current !in tabs) it else it.dropLast(1) + current }
+                AssistantNavBar(shown, current, big, haptics, orbInBar, orbRight, onTab)
+            }
+        },
+    ) { padding ->
+        // The screens have their own top bars; this just keeps them above the tab bar.
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content(current); if (!orbInBar) StewardButton(prefs, tileFor(current)) }
+    }
+    if (orbInBar) {
+        // Layered over the bar's top edge, in the corner the person chose, so the sections scroll by underneath.
+        AnimatedVisibility(
+            showNav,
+            modifier = Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 14.dp).padding(bottom = 80.dp - 26.dp),
+            enter = slideInVertically(tween(260)) { it } + androidx.compose.animation.fadeIn(tween(260)),
+            exit = slideOutVertically(tween(220)) { it } + androidx.compose.animation.fadeOut(tween(220)),
+        ) { AssistantOrb(68.dp) }
+        StewardSheet(prefs, tileFor(current))
+    }
+    }
+}
+
+/**
+ * The bottom bar of a grown-up's phone: the sections in a row that scrolls sideways when they don't fit, with room
+ * kept at one end so they slide in under the assistant's button, which stands up over the bar's top edge.
+ */
+@Composable
+private fun AssistantNavBar(
+    shown: List<Tab>, current: Tab, big: Boolean, haptics: androidx.compose.ui.hapticfeedback.HapticFeedback,
+    reserve: Boolean, orbRight: Boolean, onTab: (Tab) -> Unit,
+) {
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth(), color = androidx.compose.material3.NavigationBarDefaults.containerColor, tonalElevation = androidx.compose.material3.NavigationBarDefaults.Elevation) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.navigationBars).fillMaxWidth().height(80.dp)) {
+            val room = if (reserve) 100.dp else 0.dp
+            val itemW = maxOf(76.dp, (maxWidth - room) / shown.size)
+            Row(
+                Modifier.fillMaxSize().horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(start = if (reserve && !orbRight) room else 0.dp, end = if (reserve && orbRight) room else 0.dp),
+            ) {
                 shown.forEach { t ->
                     val on = current == t
-                    val label = tabLook(t).third
-                    NavigationBarItem(
-                        selected = on,
-                        onClick = { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(t) },
-                        icon = { TabIcon(t, on, if (big) 32.dp else 24.dp) },
-                        label = {
-                            // One line, shrinking to fit ("Thereabouts" on a narrow phone).
+                    Column(
+                        Modifier.width(itemW).fillMaxHeight().clickable(onClickLabel = tabLook(t).third) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(t) },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f)) {
+                            Box(
+                                Modifier.size(width = 60.dp, height = 32.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                    .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (on) MaterialTheme.colorScheme.onPrimary else androidx.compose.material3.LocalContentColor.current) {
+                                    TabIcon(t, on, if (big) 30.dp else 24.dp)
+                                }
+                            }
                             val size = if (big) 15.sp else 12.sp
                             androidx.compose.foundation.text.BasicText(
-                                label, maxLines = 1,
+                                tabLook(t).third, maxLines = 1, modifier = Modifier.padding(top = 2.dp, start = 4.dp, end = 4.dp),
                                 style = androidx.compose.ui.text.TextStyle(
                                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                                     textDecoration = if (on) TextDecoration.Underline else null,
@@ -225,21 +281,13 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                                 ),
                                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size, stepSize = 0.5.sp),
                             )
-                        },
-                        alwaysShowLabel = true,
-                        colors = colors,
-                    )
+                        }
+                    }
                 }
             }
-            }
-        },
-    ) { padding ->
-        // The screens have their own top bars; this just keeps them above the tab bar.
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content(current); StewardButton(prefs, tileFor(current)) }
+        }
     }
 }
-
-
 
 /** The home tile that opens a section. */
 private fun tileFor(t: Tab) = when (t) {

@@ -194,7 +194,7 @@ fun SettingsScreen(
                 }
                 SettingsPage.Look -> {
                     LookCards(prefs)
-                    if (!Access.isDisplay && features != null) NavBarCard(prefs, features)
+                    if (!Access.isDisplay && !Access.isChild && features != null) NavBarCard(prefs, features)
                     if (!limited && !Access.isChild) HomeScreenCard(onOpenHomeEditor)
                     VoiceCard(prefs)
                 }
@@ -352,6 +352,8 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
             }
         }
         SwitchRow(title = "Keep it on the home screen", detail = "Off: the bar slides away on Home, where the tiles lead everywhere.", checked = onHome, onChange = { onHome = it; prefs.navOnHome = it })
+        var left by remember { mutableStateOf(prefs.stewardSide == "left") }
+        SwitchRow(title = "Assistant button on the left", detail = "The round button that stands up over the bar. Off: it's on the right.", checked = left, onChange = { left = it; prefs.stewardSide = if (it) "left" else "right" })
     }
 }
 

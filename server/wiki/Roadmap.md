@@ -184,10 +184,14 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.59.1: The assistant's button in the bottom bar
+- **A button that stays put:** for grown-ups the assistant's round button now sits in the bottom bar's corner, standing up a little over the bar's top edge like it's layered on top. It's a large target (68 dp), ringed in the bar's colour, and the sections scroll sideways underneath it, so it's the edge of the row. On a tablet it sits at the bottom of the side bar.
+- **Your side:** Settings → Look → Bottom Bar → **Assistant button on the left** moves it (it's on the right to begin with).
+- **Page buttons** (Add an event and the like) rise above it when it's on the right. If the bar is slid away on Home, or there's no bar, the button floats in the same corner instead.
+
 ### ✅ 0.59.0: Plain names only, a calmer assistant button, and a tidier children's app
 - **One set of names:** Map, Chat, Calendar, Lists, Chores, Routines, Meals, Family display, Health & activity, Vehicles, Budget, Profiles, Meetings and Home care. The switch between plain and fancy names is gone from the app, the console and the server, and the guides use the plain names.
 - **"Assistant", not "AI":** the family's helper is the Assistant wherever people meet it (its button, its chat, the TV, the guides). Settings still say AI where that's what is being set up.
-- **The assistant's button** sits in the same place at the bottom left of the app (it only steps up for a message box or a sheet), and its butler icon is unchanged.
 - **Theme names by role:** grown-ups get And Chill and Suspicious Orange; children get Web-slinger and Safety Cone.
 - **Long-press near the bottom of the home screen** no longer puts the tile away when the drawer slides up under your finger; dragging it down into the drawer still does.
 - **Map:** the arrow showing which way someone is heading is bigger, in their colour, with a white edge and a shadow.

@@ -261,6 +261,10 @@ class Prefs(context: Context) {
     var navTabs: String
         get() = sp.getString("nav_tabs", "") ?: ""
         set(v) = sp.edit { putString("nav_tabs", v) }
+    /** Which side the assistant's button sits on, in the bottom bar and when it floats: "right" (usual) or "left". */
+    var stewardSide: String
+        get() = sp.getString("steward_side", "right") ?: "right"
+        set(v) = sp.edit { putString("steward_side", v) }
     /** Whether the bottom bar stays on the home screen too (it does, unless switched off). */
     var navOnHome: Boolean
         get() = sp.getBoolean("nav_on_home", true)
