@@ -48,9 +48,13 @@ object CalDays {
     fun day(t: Long): Long = cal(t).timeInMillis
     fun addDays(t: Long, n: Int): Long = cal(t).apply { add(Calendar.DAY_OF_YEAR, n) }.timeInMillis
     fun addMonths(t: Long, n: Int): Long = cal(t).apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, n) }.timeInMillis
+    /** The family's choice of the day a week starts on (Calendar.MONDAY or SUNDAY), or 0 for this phone's own habit. */
+    private var firstDay = 0
+    fun setWeekStart(v: String) { firstDay = when (v) { "mon" -> Calendar.MONDAY; "sun" -> Calendar.SUNDAY; else -> 0 } }
     private fun weekStart(t: Long): Long {
         val c = cal(t)
-        while (c.get(Calendar.DAY_OF_WEEK) != c.firstDayOfWeek) c.add(Calendar.DAY_OF_YEAR, -1)
+        val first = if (firstDay != 0) firstDay else c.firstDayOfWeek
+        while (c.get(Calendar.DAY_OF_WEEK) != first) c.add(Calendar.DAY_OF_YEAR, -1)
         return c.timeInMillis
     }
     private fun monday(t: Long): Long {

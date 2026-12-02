@@ -4,12 +4,9 @@
 const $ = (sel) => document.querySelector(sel);
 
 // ---- appearance: this browser's palette and light/dark (the same palettes as the app) ----
-const THEMES = [["dracula", "Default"], ["hannah", "Hannah's Theme"], ["forest", "Hobbit Door"], ["ocean", "Boring Blue"], ["paper", "Lofi Cabin"], ["noir", "Logic Noir"], ["orange", "Safety Cone"], ["chill", "Spider-Man"], ["nightshift", "Night Shift"], ["gamer", "Gamer Mode"], ["couch", "Grandma's Couch"], ["contrast", "High contrast"]];
+const THEMES = [["dracula", "Default"], ["hannah", "Hannah's Theme"], ["forest", "Hobbit Door"], ["ocean", "Boring Blue"], ["paper", "Lofi Cabin"], ["noir", "Logic Noir"], ["orange", "Suspicious Orange"], ["chill", "And Chill"], ["nightshift", "Night Shift"], ["gamer", "Gamer Mode"], ["couch", "Grandma's Couch"], ["contrast", "High contrast"]];
 // Each theme's little story and its look in three colours (dark background, main, second), for the picker.
 const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#5faf6e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and greys. Only what needs colour keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark grey and a bright traffic-cone orange.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a web-slinging red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
-// The modules' own names (Thereabouts, Chitchat…) or plain ones (Map, Chat…), per browser.
-let plainNames = false;
-try { plainNames = localStorage.getItem("plainNames") !== "0"; } catch (_) {} // plain wording unless someone turned it off
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 let themeId = "dracula", themeMode = "system";
 try { themeId = localStorage.getItem("theme") || "dracula"; themeMode = localStorage.getItem("themeMode") || "system"; } catch (_) {}
@@ -1036,7 +1033,7 @@ const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 // What's coming in each module, for its placeholder page.
 const MODULE_PLANS = {
   outings: ["Family walks, and each person's runs and bike rides: route, distance, time and pace.", "Steps from the phone or Pebble, for anyone who wants them shown (on Home, tiles, the watch).", "Meals and macros: log what you ate by voice or from Pantry's recipes; ties into groceries and the meal plan.", "Health data from the phone (Health Connect) and Pebble: sleep, heart rate, weight, and whatever else you choose to track.", "Each part switches on or off, per person."],
-  garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell Steward \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
+  garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell the assistant \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
   ledger: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
   pets: ["Feeding and walks as routines or chores, medicines, vet visits and shots as reminders.", "One printable page for a pet sitter."],
   profiles: ["Allergies, medicines, sleep and naps, likes and dislikes, birthday, sizes.", "Parents' names, phone numbers and emergency contacts.", "One printable page for babysitters and grandparents."],
@@ -1406,7 +1403,7 @@ function avatarOf(m) {
 }
 
 const ACCESS_LABELS = { display: "Family display", admin: "Admin", parent: "Parent", grandparent: "Grandparent", older_child: "Older child", younger_child: "Younger child", dependent: "Doesn't use the app" };
-const displayName = (m) => plainNames ? (m.plain || m.name) : m.name;
+const displayName = (m) => m.name;
 
 // Family: everyone, each opening up to what they can use (what was Access & Control),
 // then who's still to join, the paired displays (not people) and the groups.
@@ -1530,10 +1527,10 @@ $("#pin-clear").addEventListener("click", async () => {
 });
 
 // ---- Access & Control: what each person can use (parents and admins)
-const TILE_NAMES = { map: ["Thereabouts", "Map"], chat: ["Chitchat", "Chat"], sos: ["SOS", "SOS"], checkin: ["Check in", "Check in"],
-  calendar: ["Datebook", "Calendar"], todos: ["Docket", "Lists"], chores: ["Upkeep", "Chores"], meals: ["Pantry", "Meals"],
-  routines: ["Rhythms", "Routines"], nudges: ["Nudges", "Nudges"], ride: ["Pickup", "Pickup"], steward: ["Steward", "AI"] };
-const tileName = (t) => t.startsWith("convo.") ? "Chat shortcut" : (TILE_NAMES[t] || [t, t])[plainNames ? 1 : 0];
+const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
+  calendar: "Calendar", todos: "Lists", chores: "Chores", meals: "Meals",
+  routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Assistant" };
+const tileName = (t) => t.startsWith("convo.") ? "Chat shortcut" : (TILE_NAMES[t] || t);
 const LEVEL_NAMES = { off: "Off", view: "View only", add: "Can add", full: "Full" };
 const SIZE_NAMES = { "1x1": "1 column", "2x1": "2 columns", "3x1": "3 columns", "1x2": "1 column, tall", "2x2": "2 columns, tall", "3x2": "3 columns, tall" };
 // Older sizes, shown as their new names.
@@ -1607,7 +1604,7 @@ function drawAccess(m, body) {
       const note = info && !info.enabled ? "off for the whole family" : info && !info.available ? "coming soon" : "";
       const feats = d.features.filter((f) => f.module === mod.id);
       parts.push(el("div", { class: "acc-mod" },
-        el("div", { class: "name" }, plainNames ? mod.plain : mod.name, note ? el("small", {}, note) : null),
+        el("div", { class: "name" }, mod.name, note ? el("small", {}, note) : null),
         seg,
         feats.length && lvl !== "off" ? el("div", { class: "acc-feats" }, ...feats.map((f) => {
           const box = el("input", { type: "checkbox", class: "switch", role: "switch" });
@@ -1731,13 +1728,6 @@ function drawThemePicker() {
 }
 drawThemePicker();
 $("#mode-select").value = themeMode;
-$("#plain-names").checked = plainNames;
-$("#plain-names").addEventListener("change", (e) => {
-  plainNames = e.target.checked;
-  try { localStorage.setItem("plainNames", plainNames ? "1" : "0"); } catch (_) {}
-  renderRail();
-  renderView();
-});
 $("#mode-select").addEventListener("change", (e) => { themeMode = e.target.value; try { localStorage.setItem("themeMode", themeMode); } catch (_) {} applyAppearance(); });
 
 function renderDevices() {
@@ -1780,6 +1770,8 @@ document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.addEvent
 
 // The settings that belong to a module but not to one person, each in a shade under the module's switch.
 // Each saves as soon as it's changed (they don't wait for the Save button).
+const calendarShadeLinks = () => [el("p", { class: "muted small" }, "Outside calendars and phone sync (CalDAV) live on the Calendar page."),
+  el("button", { type: "button", class: "secondary", onclick: () => { calSettingsOpen = true; location.hash = "#/calendar"; } }, "Open calendar settings")];
 const MODULE_SHADES = {
   thereabouts: () => {
     const style = el("select", { "aria-label": "Map style" });
@@ -1790,8 +1782,12 @@ const MODULE_SHADES = {
     dim.addEventListener("change", () => { $("#dim-map").checked = dim.checked; $("#dim-map").dispatchEvent(new Event("change")); });
     return [el("label", {}, "Map style (this browser)", style), el("label", { class: "switch-label" }, dim, "Soften the map in dark mode (this browser)")];
   },
-  calendar: () => [el("p", { class: "muted small" }, "Outside calendars and phone sync (CalDAV) live on the Calendar page."),
-    el("button", { type: "button", class: "secondary", onclick: () => { calSettingsOpen = true; location.hash = "#/calendar"; } }, "Open calendar settings")],
+  calendar: () => {
+    const wk = el("select", { "aria-label": "Week starts on" }, el("option", { value: "" }, "Follow each device's region"), el("option", { value: "mon" }, "Monday"), el("option", { value: "sun" }, "Sunday"));
+    api("GET", "/api/events?from=" + Date.now() + "&to=" + (Date.now() + 1000)).then((d) => { wk.value = d.weekStart || ""; }).catch(() => {});
+    wk.addEventListener("change", async () => { try { await api("PUT", "/api/calendar/week-start", { weekStart: wk.value }); setWeekStart(wk.value); toast("Saved"); } catch (err) { alert(err.message); } });
+    return [el("label", {}, "Weeks start on", wk), ...calendarShadeLinks()];
+  },
   garage: () => {
     const sel = el("select", { "aria-label": "Units" }, el("option", { value: "" }, "Follow the region"), el("option", { value: "mi" }, "Miles and gallons (mpg)"), el("option", { value: "km" }, "Km and litres (L/100 km)"));
     api("GET", "/api/vehicles?units=" + localUnits()).then((d) => { sel.value = d.unitsChosen ? d.units : ""; }).catch(() => {});
@@ -1953,7 +1949,7 @@ function renderModulePage(id) {
   box.classList.add("soon");
   box.replaceChildren(
     el("p", {}, el("strong", {}, "Coming soon. "), "It's switched on for your family, so it will appear here and in the app when it arrives."),
-    serverFeatures.includes("steward") ? el("p", { class: "muted small" }, "You can start now: tell Steward (the button in the corner) and it keeps the notes in the vault, ready for when this arrives.") : null,
+    serverFeatures.includes("steward") ? el("p", { class: "muted small" }, "You can start now: tell the assistant (the button in the corner) and it keeps the notes in the vault, ready for when this arrives.") : null,
     el("ul", { class: "plain" }, ...(MODULE_PLANS[id] || []).map((t) => el("li", {}, t))));
 }
 
@@ -2057,8 +2053,8 @@ const SETUP_STEPS = [
         await api("POST", "/api/admin/places", { circleId: (circles[0] || {}).id, name, lat: hit.lat, lon: hit.lon, radius: name === "Home" ? 120 : 200 });
       }
     } },
-  { title: "Steward (optional)", render(box) {
-      box.append(el("p", {}, "Steward is the family's AI helper. With it on, a small button sits in the corner of every page, in the app and here: tell it what to add, change or remove (\"Sam has a dentist visit Friday at 3\", \"add eggs to Shopping\", \"save this recipe\") and it does it for you."),
+  { title: "Assistant (optional)", render(box) {
+      box.append(el("p", {}, "The assistant is the family's helper. With it on, a small button sits in the corner of every page, in the app and here: tell it what to add, change or remove (\"Sam has a dentist visit Friday at 3\", \"add eggs to Shopping\", \"save this recipe\") and it does it for you."),
         el("p", { class: "muted small" }, "It needs an AI model: your own (Ollama, LocalAI, llama.cpp) or a cloud one with an OpenAI-compatible address. Skip this to set it up later in Settings → AI & API."));
       stewardSettings().then((f) => { f.id = "setup-steward"; box.append(f); });
     },
@@ -2562,7 +2558,7 @@ async function renderKeys() {
   box.replaceChildren(await stewardSettings(true));
 }
 
-let aiTab = ""; // which "Where Steward thinks" tab is open
+let aiTab = ""; // which "Where the assistant thinks" tab is open
 // The whole AI page (full) or, in first-time setup, just the model part.
 async function stewardSettings(full = false) {
   const wrap = el("div", { class: "ai" });
@@ -2592,7 +2588,7 @@ function aiPage(d, full, redraw) {
     if (!on) parts.push(el("p", { class: "banner" }, "Switch on ", el("strong", {}, "Steward"), " in Modules for any of this to work."));
   }
   // 1. On or off, and who.
-  const [en, enRow] = aiSwitch(c.enabled, "Let the family use Steward", "The round button in the corner of each page, in the app and here.");
+  const [en, enRow] = aiSwitch(c.enabled, "Let the family use the assistant", "The round button in the corner of each page, in the app and here.");
   const [ev, evRow] = aiSwitch(c.everyone, "Children too", "They can only do what they could with a tap.");
   en.addEventListener("change", () => save({ enabled: en.checked }));
   ev.addEventListener("change", () => save({ everyone: ev.checked }));
@@ -2614,7 +2610,7 @@ function aiPage(d, full, redraw) {
   }));
   const paneFor = (id) => id === "builtin" ? builtinPane(d, redraw) : id === "server" ? serverPane(d, save) : cloudPane(d, save, "main");
   pane.replaceChildren(...paneFor(shown));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Where Steward thinks"),
+  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Where the assistant thinks"),
     c.model ? el("p", { class: "muted small" }, "Now: ", el("strong", {}, c.model), " ", { builtin: "(built in)", server: "(on a model server)", cloud: "(in the cloud)" }[where] || "") : el("p", { class: "muted small" }, "Not chosen yet."),
     grid, pane));
   if (!full) return parts;
@@ -2629,7 +2625,7 @@ function aiPage(d, full, redraw) {
     r.addEventListener("change", () => save({ mode: v }, "Saved"));
     return el("label", {}, r, t);
   }));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "How Steward talks to the model"),
+  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "How the assistant talks to the model"),
     el("p", { class: "muted small" }, "Small prompt: about 900 tokens, with the skill it needs opened as it goes. Best for local models, and cheaper for cloud ones. Every action typed: about 4,000 tokens each time; some big cloud models are a little surer with it."), mode));
   // 6. Agents.
   parts.push(agentsCard(d));
@@ -2645,7 +2641,7 @@ function builtinPane(d, redraw) {
       el("button", { type: "button", class: "secondary small", onclick: () => redraw() }, "Check again")),
     el("span", { class: "sub" }, facts.join(" · "))));
   if (!sp.engine) out.push(el("p", { class: "banner" }, "This FamLogic doesn't have the built-in engine (it's in the published Docker image). Use a model server instead."));
-  if (sp.gpu === "NVIDIA graphics card") out.push(el("p", { class: "muted small" }, "There's a graphics card here: the built-in engine uses the CPU, so for speed run llama.cpp's CUDA image beside FamLogic (see \"On a computer at home\") and point Steward at it."));
+  if (sp.gpu === "NVIDIA graphics card") out.push(el("p", { class: "muted small" }, "There's a graphics card here: the built-in engine uses the CPU, so for speed run llama.cpp's CUDA image beside FamLogic (see \"On a computer at home\") and point Assistant at it."));
   if (st.downloadError) out.push(el("p", { class: "banner" }, "The download stopped: " + st.downloadError));
   if (st.runError) out.push(el("p", { class: "banner" }, st.runError));
   const installed = new Set(d.installed || []);
@@ -2709,7 +2705,7 @@ function serverPane(d, save) {
     catch (err) { status.textContent = err.message; }
   });
   const use = el("button", { type: "button" }, "Use it");
-  use.addEventListener("click", () => save({ source: "server", url: url.value.trim(), model: model.value.trim(), key: "", clearKey: true, enabled: true }, "Steward uses it now"));
+  use.addEventListener("click", () => save({ source: "server", url: url.value.trim(), model: model.value.trim(), key: "", clearKey: true, enabled: true }, "The assistant uses it now"));
   return [
     el("p", {}, "On the computer that'll run the model (a graphics card helps a lot), start a model server. Either of these works:"),
     el("p", { class: "muted small" }, "llama.cpp in Docker, on an NVIDIA graphics card (drop --gpus all and use the \"server\" image for CPU only):"),
@@ -2737,12 +2733,12 @@ function cloudPane(d, save, which) {
   preset.addEventListener("change", fill);
   const go = el("button", { type: "button" }, which === "main" ? "Use it" : "Save the fallback");
   go.addEventListener("click", () => {
-    if (which === "main") save({ source: "cloud", url: url.value.trim(), model: model.value.trim(), key: key.value, enabled: true }, "Steward uses it now");
+    if (which === "main") save({ source: "cloud", url: url.value.trim(), model: model.value.trim(), key: key.value, enabled: true }, "The assistant uses it now");
     else save({ fallback: { url: url.value.trim(), model: model.value.trim(), key: key.value, source: "cloud" } }, "Saved");
   });
   return [el("label", {}, "Provider", preset), el("label", {}, "Address", url),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Model", model), el("label", { class: "grow" }, "Key", key)),
-    which === "main" ? el("p", { class: "muted small" }, "What the family asks, and what Steward reads to answer it (lists, chores, the calendar), goes to the provider.") : null,
+    which === "main" ? el("p", { class: "muted small" }, "What the family asks, and what the assistant reads to answer it (lists, chores, the calendar), goes to the provider.") : null,
     el("div", { class: "row" }, go)];
 }
 
@@ -2769,7 +2765,7 @@ function testCard(d, redraw) {
   const ev = d.eval;
   const run = async (levels) => { try { await api("POST", "/api/admin/steward/eval", { levels }); setTimeout(redraw, 1500); } catch (err) { alert(err.message); } };
   const out = [el("h2", {}, "Test it"),
-    el("p", { class: "muted small" }, "Runs real family requests (\"add milk to the shopping list\", \"I unloaded the dishwasher\") on a made-up family, with the model Steward uses now, and checks each one actually worked. Your family's things aren't touched."),
+    el("p", { class: "muted small" }, "Runs real family requests (\"add milk to the shopping list\", \"I unloaded the dishwasher\") on a made-up family, with the model the assistant uses now, and checks each one actually worked. Your family's things aren't touched."),
     el("div", { class: "row" }, el("button", { type: "button", onclick: () => run(["quick"]) }, "Quick test (8)"), el("button", { type: "button", class: "secondary", onclick: () => run(["quick", "more", "safety"]) }, "Everything (21)"))];
   if (ev) {
     const running = !ev.done;
@@ -2826,7 +2822,7 @@ function agentsCard(d) {
     };
     drawList(data);
     box.replaceChildren(
-      el("p", {}, "An outside agent (Hermes, Claude Desktop, any MCP client) can look after the family's things too, with a key: it gets the same skills Steward has, opening only the ones it needs."),
+      el("p", {}, "An outside agent (Hermes, Claude Desktop, any MCP client) can look after the family's things too, with a key: it gets the same skills the assistant has, opening only the ones it needs."),
       el("label", {}, "MCP address", el("div", { class: "copy" }, el("input", { readonly: "", value: d.mcpURL }), el("button", { type: "button", class: "secondary", onclick: (e) => { navigator.clipboard.writeText(d.mcpURL); e.target.textContent = "Copied"; } }, "Copy"))),
       el("p", { class: "muted small" }, "For Hermes, download ", el("a", { href: "/api/v1/agent-skill", download: "SKILL.md" }, "FamLogic's skill"), " into ~/.hermes/skills/famlogic/: it teaches Hermes FamLogic once, instead of with every request. Plain HTTP is described at ", el("a", { href: "/api/v1/openapi.json", target: "_blank" }, "/api/v1/openapi.json"), "."),
       el("h3", {}, "Keys"), list, el("h3", {}, "Make a key"), form, shown, el("h3", {}, "Recent uses"), log);
@@ -2897,14 +2893,18 @@ let calPicked = calAnchor;
 const CAL_MODES = [["list", "List"], ["3", "3 days"], ["work", "Work week"], ["week", "Week"], ["month", "Month"]];
 
 function calDay(t, add = 0) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + add); return d.getTime(); }
+// The day weeks start on (1 = Monday, 0 = Sunday), from the family's setting; the browser's own habit if none.
+function setWeekStart(v) { if (v === "sun") calWeekStart = 0; else if (v === "mon") calWeekStart = 1; }
+let calWeekStart = /^(US|CA|JP|BR|MX|IL|ZA|AU)$/.test((navigator.language || "").split("-")[1] || "") ? 0 : 1;
 function calDaysFor(mode, anchor) {
   const d = new Date(anchor);
   const monday = calDay(anchor, -((d.getDay() + 6) % 7));
+  const wkStart = calDay(anchor, -((d.getDay() - calWeekStart + 7) % 7));
   if (mode === "3") return [0, 1, 2].map((i) => calDay(anchor, i));
   if (mode === "work") return [0, 1, 2, 3, 4].map((i) => calDay(monday, i));
-  if (mode === "week") return [0, 1, 2, 3, 4, 5, 6].map((i) => calDay(monday, i));
+  if (mode === "week") return [0, 1, 2, 3, 4, 5, 6].map((i) => calDay(wkStart, i));
   const first = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-  const start = calDay(first, -((new Date(first).getDay() + 6) % 7));
+  const start = calDay(first, -((new Date(first).getDay() - calWeekStart + 7) % 7));
   return Array.from({ length: 42 }, (_, i) => calDay(start, i));
 }
 function calStep(mode, anchor, by) {
@@ -2923,7 +2923,7 @@ async function calendarViews(box, rerender) {
   if (calMode === "list") return [modes];
   const days = calDaysFor(calMode, calAnchor);
   let events = [];
-  try { events = (await api("GET", `/api/events?from=${days[0]}&to=${calDay(days[days.length - 1], 1)}`)).events; } catch (_) {}
+  try { const res = await api("GET", `/api/events?from=${days[0]}&to=${calDay(days[days.length - 1], 1)}`); events = res.events; setWeekStart(res.weekStart); } catch (_) {}
   const nav = (by, label) => { const b = el("button", { type: "button", class: "secondary" }, label); b.addEventListener("click", () => { calAnchor = by === 0 ? calDay(Date.now()) : calStep(calMode, calAnchor, by); calPicked = by === 0 ? calAnchor : calPicked; rerender(); }); return b; };
   const fmt = (t, o) => new Date(t).toLocaleDateString([], o);
   const title = calMode === "month" ? fmt(calAnchor, { month: "long", year: "numeric" }) : `${fmt(days[0], { day: "numeric", month: "short" })} – ${fmt(days[days.length - 1], { day: "numeric", month: "short" })}`;
@@ -3076,7 +3076,7 @@ async function renderMeetings(box, editingId = null) {
   const people = lastMembers.filter((p) => p.role !== "dependent" && p.access !== "display");
   if (meetingOpen) { presentMeeting(box, d, people); return; }
   const parts = [];
-  if (!d.meetings.length) parts.push(el("p", { class: "muted" }, d.canEdit ? "No meetings yet. Make one below, or ask Steward (\"set up a family meeting about the holidays and chores\")." : "No meetings yet."));
+  if (!d.meetings.length) parts.push(el("p", { class: "muted" }, d.canEdit ? "No meetings yet. Make one below, or ask the assistant (\"set up a family meeting about the holidays and chores\")." : "No meetings yet."));
   parts.push(el("ul", { class: "list" }, ...d.meetings.map((m) => {
     const jobs = m.slides.reduce((n, s) => n + s.jobs.length, 0);
     const start = el("button", { type: "button", class: "tonal" }, "Start");
@@ -3424,7 +3424,7 @@ function recipeBook(d, redraw) {
   });
   const left = el("div", { class: "panel recipe-left" }, search, tagRow,
     d.canEdit ? el("button", { type: "button", class: "tonal wide", onclick: () => { recipeOpen = ""; recipeEditing = true; redraw(); } }, "+ New recipe") : null,
-    rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted" }, d.recipes.length ? "Nothing matches." : "No recipes yet. Add one, or tell Steward (\"save my banana bread recipe…\")."),
+    rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted" }, d.recipes.length ? "Nothing matches." : "No recipes yet. Add one, or tell the assistant (\"save my banana bread recipe…\")."),
     el("div", { class: "row" }, el("button", { type: "button", class: "secondary", disabled: recipePicked.size ? null : "", onclick: () => printRecipes(d.recipes.filter((r) => recipePicked.has(r.id))) }, `Print picked (${recipePicked.size})`),
       recipePicked.size ? el("button", { type: "button", class: "link", onclick: () => { recipePicked.clear(); redraw(); } }, "Clear") : null));
   let right;
@@ -3646,13 +3646,13 @@ function stewardDraw(msgs, undo) {
     });
     list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + stewardUndo.changed.join(", ")), btn));
   }
-  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell Steward what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and the Docket."));
+  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell the assistant what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and the Docket."));
   list.scrollTop = list.scrollHeight;
 }
 $("#steward-fab")?.addEventListener("click", async () => {
   $("#steward-panel").hidden = false;
   $("#steward-fab").hidden = true;
-  $("#steward-title").textContent = displayName(moduleInfo("agents") || { name: "Steward", plain: "AI" });
+  $("#steward-title").textContent = displayName(moduleInfo("agents") || { name: "Assistant" });
   stewardDraw([]);
   try { const res = await api("GET", "/api/steward"); stewardDraw(res.messages || [], res); } catch (err) { stewardDraw([{ role: "assistant", text: err.message }]); }
   $("#steward-text").focus();

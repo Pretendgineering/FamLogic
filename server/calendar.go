@@ -642,7 +642,7 @@ func (s *Server) calendarSetup(w http.ResponseWriter, me *Member) bool {
 		return false
 	}
 	if s.calendarLevel(me) == LevelOff {
-		writeError(w, http.StatusForbidden, "Datebook isn't switched on for you")
+		writeError(w, http.StatusForbidden, "Calendar isn't switched on for you")
 		return false
 	}
 	return true
@@ -682,7 +682,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 		}
 	}
 	sort.Slice(events, func(i, j int) bool { return events[i].Start < events[j].Start })
-	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": s.canEditCalendar(me)})
+	s.store.mu.RLock()
+	weekStart := s.store.d.WeekStart
+	s.store.mu.RUnlock()
+	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": s.canEditCalendar(me), "weekStart": weekStart})
 }
 
 // GET /api/events/{id}: the event itself (not an occurrence).
@@ -740,4 +743,30 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/calendar/week-start {weekStart: "mon", "sun" or ""}: which day calendars start the week on (parents).
+func (s *Server) handleWeekStart(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !isAdult(me) {
+		writeError(w, http.StatusForbidden, "a grown-up sets this")
+		return
+	}
+	var body struct {
+		WeekStart string `json:"weekStart"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if body.WeekStart != "mon" && body.WeekStart != "sun" {
+		body.WeekStart = ""
+	}
+	s.store.mu.Lock()
+	s.store.d.WeekStart = body.WeekStart
+	err := s.store.saveLocked()
+	s.store.mu.Unlock()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't save")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"weekStart": body.WeekStart})
 }

@@ -906,15 +906,6 @@ private fun TrailPage(
 @Composable
 private fun LookCards(prefs: Prefs) {
     val haptics = LocalHapticFeedback.current
-    val namesContext = LocalContext.current
-    SettingsCard("Labels") {
-        SwitchRow(
-            title = "Plain Labels",
-            detail = "Map, Chat, Calendar and Lists instead of Thereabouts, Chitchat, Datebook and Docket. This device only.",
-            checked = Access.plainNames,
-            onChange = { Access.setPlainNames(namesContext, it) },
-        )
-    }
     if (Access.role == "grandparent") {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -948,7 +939,7 @@ private fun LookCards(prefs: Prefs) {
         ) {
             ThemeSwatch(ThemeState.palette, 36)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(ThemeState.palette.title, style = MaterialTheme.typography.titleMedium)
+                Text(ThemeState.palette.label(Access.isChild), style = MaterialTheme.typography.titleMedium)
                 Hint(if (open) "Pick one: the whole app changes at once." else ThemeState.palette.description)
             }
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Close" else "See all the colours", modifier = Modifier.graphicsLayer { rotationZ = turn })
@@ -974,7 +965,7 @@ private fun LookCards(prefs: Prefs) {
                     ) {
                         ThemeSwatch(p, 30)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(p.title, style = MaterialTheme.typography.titleMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                            Text(p.label(Access.isChild), style = MaterialTheme.typography.titleMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
                             Hint(p.description)
                         }
                         if (on) Icon(Icons.Filled.Check, contentDescription = "In use", tint = MaterialTheme.colorScheme.primary)

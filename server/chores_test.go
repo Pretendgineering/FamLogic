@@ -382,3 +382,27 @@ func TestRidesAndCheckPlans(t *testing.T) {
 		t.Fatalf("unknown fence: %d", st)
 	}
 }
+
+func TestYoungerChildSeesOnlyTheirChores(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chores": true}, "setupDone": true})
+	e.cookie = nil
+	e.status("POST", "/api/chores", f.mom, map[string]any{"title": "Everyone's job", "who": []string{}})
+	e.status("POST", "/api/chores", f.mom, map[string]any{"title": "Kid's own job", "who": []string{f.kidID}})
+	titles := func(tok string) []string {
+		_, out := e.status("GET", "/api/chores", tok, nil)
+		var got []string
+		for _, c := range out["chores"].([]any) {
+			got = append(got, c.(map[string]any)["title"].(string))
+		}
+		return got
+	}
+	if got := titles(f.kid); len(got) != 1 || got[0] != "Kid's own job" {
+		t.Fatalf("the younger child sees %v", got)
+	}
+	if got := titles(f.teen); len(got) != 2 {
+		t.Fatalf("an older child sees %v", got)
+	}
+}

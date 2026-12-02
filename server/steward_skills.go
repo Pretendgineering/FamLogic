@@ -40,7 +40,7 @@ type stewardSkill struct {
 }
 
 var stewardSkills = []stewardSkill{
-	{"chores", "Upkeep: chores (jobs done again and again), ticking them off, stars and rewards",
+	{"chores", "Chores: chores (jobs done again and again), ticking them off, stars and rewards",
 		`- Only tick off a chore for the person who says they did it, or when a parent says so. A child can't tick off a sibling's chore.
 - Keep chore names short ("Unload the dishwasher"); put details in notes.
 - Only give stars when a parent asks. Never retire chores or change who they're for unless a parent asks.
@@ -48,17 +48,17 @@ var stewardSkills = []stewardSkill{
 - Find a chore's id with list_chores before ticking it.`,
 		[]string{"list_chores", "add_chore", "complete_chore", "list_rewards"},
 		[]string{"chore", "upkeep", "dishwasher", "dishes", "bins", "trash", "rubbish", "laundry", "vacuum", "hoover", "sweep", "tidy", "clean", "feed the", "walk the", "star", "reward", "i did", "i've done", "i finished", "done with"}},
-	{"calendar", "Datebook: the family calendar (appointments, activities, anything at a set day or time)",
+	{"calendar", "Calendar: the family calendar (appointments, activities, anything at a set day or time)",
 		`- Times are local. Use YYYY-MM-DD for all-day things, YYYY-MM-DDTHH:MM otherwise.
 - Put whose it is in "who" (names are fine).`,
 		[]string{"list_events", "add_event"},
 		[]string{"calendar", "datebook", "appointment", "dentist", "doctor", "tomorrow", "tonight", "next week", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "o'clock", " at ", "pm", "am", "practice", "lesson", "party", "meeting at", "what's on", "whats on", "schedule"}},
-	{"lists", "Docket: lists (Shopping, Packing) and each person's one-off to-dos",
+	{"lists", "Lists: lists (Shopping, Packing) and each person's one-off to-dos",
 		`- Things to buy go on the Shopping list. One-off jobs and errands go on that person's to-dos.
 - Find a list's id with list_lists; make_list if the right one isn't there.`,
 		[]string{"list_lists", "add_to_list", "make_list", "tick_list_item"},
 		[]string{"list", "shopping", "buy", "get some", "we need", "we're out", "out of", "milk", "eggs", "bread", "to-do", "todo", "to do", "docket", "errand", "packing", "remind me to"}},
-	{"meals", "Pantry: the week's meal plan, the recipe book, and putting a recipe's ingredients on the shopping list",
+	{"meals", "Meals: the week's meal plan, the recipe book, and putting a recipe's ingredients on the shopping list",
 		`- Recipes: when someone reads or talks through a recipe (maybe over several messages), tidy it into a clean one: a short title, one ingredient per entry with amounts, and the method as short numbered steps. Keep the cook's tips. Don't invent amounts or steps; ask if something important is missing. Then save it with add_recipe and say its name and how many ingredients and steps it has.`,
 		[]string{"list_meals", "plan_meal", "add_recipe", "shop_recipe", "list_pantry", "add_pantry"},
 		[]string{"meal", "dinner", "lunch", "breakfast", "recipe", "cook", "pantry", "bought", "groceries", "in the fridge", "tacos", "pasta", "menu", "what's for", "whats for"}},
@@ -71,30 +71,30 @@ var stewardSkills = []stewardSkill{
 - Check what's already set with list_reminders.`,
 		[]string{"list_reminders", "add_reminder"},
 		[]string{"when i get to", "when i get home", "when i arrive", "when i leave", "when we get to", "when she gets", "when he gets", "remind me at", "remind us"}},
-	{"profiles", "Dossier: each person's profile (birthday, allergies, medicines, sleep, likes, sizes, doctor, emergency contacts)",
+	{"profiles", "Profiles: each person's profile (birthday, allergies, medicines, sleep, likes, sizes, doctor, emergency contacts)",
 		`- Read a profile before changing it, and keep what's there unless asked to remove it.`,
 		[]string{"list_profiles", "set_profile"},
 		[]string{"allerg", "medicine", "medication", "birthday", "shoe size", "size", "doctor", "emergency contact", "profile", "dossier", "likes", "dislikes"}},
-	{"home", "Homestead: the home's profile (what it has, bin days) and the upkeep it keeps",
+	{"home", "Home care: the home's profile (what it has, bin days) and the upkeep it keeps",
 		`- Read it with get_home first, and send the whole profile back with your change.
 - When someone did a home job, tick its chore (open the chores skill) instead.`,
 		[]string{"get_home", "set_home"},
 		[]string{"homestead", "furnace", "filter", "gutter", "smoke alarm", "bin day", "recycling", "the house", "our home"}},
-	{"routines", "Rhythms: routines (steps in order at a time of day: Morning, Bedtime); make or start one",
+	{"routines", "Routines: routines (steps in order at a time of day: Morning, Bedtime); make or start one",
 		`- "Make a routine", "a bedtime routine", "a morning checklist" means add_routine (steps in order), never a list or a chore.
 - A routine can start at a time on chosen days, or only when started by hand (leave starts empty).
 - Find an existing routine with list_routines; start_routine starts it now for the people named (yourself if none).`,
 		[]string{"list_routines", "add_routine", "start_routine"},
 		[]string{"routine", "rhythm", "bedtime", "morning routine", "after school", "start the", "tidy up", "checklist", "steps in order"}},
-	{"vehicles", "Driveway: the family's vehicles, fill-ups and services",
+	{"vehicles", "Vehicles: the family's vehicles, fill-ups and services",
 		`- Find the vehicle with list_vehicles. Units are the family's (miles and gallons, or km and litres).`,
 		[]string{"list_vehicles", "log_fuel", "log_service"},
 		[]string{"filled up", "fill up", "gas", "petrol", "diesel", "fuel", "gallons", "litres", "liters", "oil change", "tyres", "tires", "mileage", "odometer", "car", "truck", "van", "driveway"}},
-	{"tv", "Corkboard: quiet time on the TV and family displays, and messages shown big on them",
+	{"tv", "Family display: quiet time on the TV and family displays, and messages shown big on them",
 		`- Parents and grandparents only.`,
 		[]string{"tv_quiet", "tv_message"},
 		[]string{"tv", "television", "corkboard", "quiet time", "nap", "display", "on the screen"}},
-	{"meetings", "Huddle: family meetings (slides of topics, jobs to hand out, notes)",
+	{"meetings", "Meetings: family meetings (slides of topics, jobs to hand out, notes)",
 		`- Parents only. Read a meeting with list_meetings before changing it, and send it all back.`,
 		[]string{"list_meetings", "create_meeting", "update_meeting"},
 		[]string{"meeting", "huddle", "agenda", "family meeting"}},

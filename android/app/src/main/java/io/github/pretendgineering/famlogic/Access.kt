@@ -26,9 +26,6 @@ object Access {
     /** Bigger buttons and text; picture icons (a tiny map, a talking face). */
     var big by mutableStateOf(false)
     var pictures by mutableStateOf(false)
-    /** "Map, Chat" instead of "Thereabouts, Chitchat" (this device; plain unless someone turned it off). */
-    private var plainChoice by mutableStateOf<Boolean?>(null)
-    val plainNames get() = plainChoice ?: true
     /** A parent opened settings on this device from afar, until then (ms). */
     var unlockedUntil by mutableStateOf(0L)
     var canSignIn by mutableStateOf(true)
@@ -47,11 +44,6 @@ object Access {
     /** Older children get their own small Settings (Customize, Account, About). */
     val limitedSettings get() = isChild && !unlocked
 
-    fun setPlainNames(context: Context, on: Boolean) {
-        Prefs(context).plainNames = on
-        plainChoice = on
-    }
-
     val isDisplay get() = deviceMode == "display"
     /** Settings open with the parent PIN on children's devices and family displays. */
     val settingsLocked get() = (isChild || isDisplay) && !unlocked
@@ -64,7 +56,6 @@ object Access {
         role = p.role
         big = p.bigUi
         pictures = p.pictureIcons
-        plainChoice = p.plainNames
         canSignIn = p.canUsePassword
         allowed = if (isChild) p.kidAllowed else null
         preset = p.kidPreset
@@ -97,25 +88,22 @@ object Access {
         else -> listOf("map:wide", "chat:wide", "checkin:2x1", "sos:2x1", "calendar:half", "todos:half", "chores:half", "meals:half")
     }
 
-    /** A module's name: its own (Thereabouts, Chitchat…) or the plain one (Map, Chat…). */
-    fun name(id: String): String {
-        val (own, plain) = NAMES[id] ?: return id
-        return if (plainNames) plain else own
-    }
+    /** A module's name: plain and clear (Map, Chat, Calendar...). */
+    fun name(id: String): String = NAMES[id] ?: id
 
     private val NAMES = mapOf(
-        "map" to ("Thereabouts" to "Map"), "thereabouts" to ("Thereabouts" to "Map"),
-        "chat" to ("Chitchat" to "Chat"), "calendar" to ("Datebook" to "Calendar"),
-        "todos" to ("Docket" to "Lists"), "chores" to ("Upkeep" to "Chores"),
-        "meals" to ("Pantry" to "Meals"), "display" to ("Corkboard" to "Family display"),
-        "agents" to ("Steward" to "AI"), "sos" to ("SOS" to "SOS"), "checkin" to ("Check in" to "Check in"),
-        "steward" to ("Steward" to "AI"), "routines" to ("Rhythms" to "Routines"), "nudges" to ("Nudges" to "Nudges"),
-        "ride" to ("Pickup" to "Pickup"), "convo.new" to ("Chat shortcut" to "Chat shortcut"),
-        "outings" to ("Vitals" to "Health & activity"), "garage" to ("Driveway" to "Vehicles"), "ledger" to ("Ledger" to "Budget"),
-        "pets" to ("Menagerie" to "Pets"), "profiles" to ("Dossier" to "Profiles"), "homestead" to ("Homestead" to "Home care"), "meetings" to ("Huddle" to "Meetings"),
-        "today" to ("Today" to "Today"), "feed" to ("Feed" to "Feed"), "whoshome" to ("Who's home" to "Who's home"), "countdown" to ("Countdown" to "Countdown"),
-        "clock" to ("Clock" to "Clock"), "note" to ("Sticky note" to "Sticky note"), "quickadd" to ("Quick add" to "Quick add"), "quiet" to ("Quiet time" to "Quiet time"), "startroutine" to ("Start a routine" to "Start a routine"), "frame" to ("Picture frame" to "Picture frame"),
-        "weather" to ("Weather" to "Weather"),
-        "contacts" to ("Rolodex" to "Contacts"),
+        "map" to "Map", "thereabouts" to "Map",
+        "chat" to "Chat", "calendar" to "Calendar",
+        "todos" to "Lists", "chores" to "Chores",
+        "meals" to "Meals", "display" to "Family display",
+        "agents" to "Assistant", "sos" to "SOS", "checkin" to "Check in",
+        "steward" to "Assistant", "routines" to "Routines", "nudges" to "Nudges",
+        "ride" to "Pickup", "convo.new" to "Chat shortcut",
+        "outings" to "Health & activity", "garage" to "Vehicles", "ledger" to "Budget",
+        "pets" to "Pets", "profiles" to "Profiles", "homestead" to "Home care", "meetings" to "Meetings",
+        "today" to "Today", "feed" to "Feed", "whoshome" to "Who's home", "countdown" to "Countdown",
+        "clock" to "Clock", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",
+        "weather" to "Weather",
+        "contacts" to "Contacts",
     )
 }

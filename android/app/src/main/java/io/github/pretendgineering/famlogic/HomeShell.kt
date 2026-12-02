@@ -14,6 +14,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -91,6 +97,41 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     // A family display is all home screen; tiles open sections, Back returns.
     if (Access.isDisplay || tabs.size < 2) {
         content(current)
+        return
+    }
+    // Children: the sections down the left side, every one of them (squeezed to fit, never scrolled), each a plain
+    // circle round its picture, with Steward at the bottom. The same on a phone and a tablet.
+    if (Access.isChild) {
+        val steward = Steward.available(prefs) && Access.can("steward")
+        Row(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxHeight().width(76.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
+                val count = bar.size + if (steward) 1 else 0
+                val slot = (maxHeight - 16.dp) / count
+                val circle = minOf(56.dp, slot - 4.dp)
+                Column(Modifier.fillMaxSize().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    bar.forEach { t ->
+                        val on = current == t
+                        Box(
+                            Modifier.size(circle).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                .clickable(onClickLabel = tabLook(t).third) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(t) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
+                                TabIcon(t, on, circle * .55f)
+                            }
+                        }
+                    }
+                    if (steward) Box(
+                        Modifier.size(circle).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
+                            .clickable(onClickLabel = "Ask ${Access.name("steward")}") { Steward.sheetOpen = true },
+                        contentAlignment = Alignment.Center,
+                    ) { androidx.compose.material3.Icon(FamIcons.Spark, contentDescription = "Ask ${Access.name("steward")}", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(circle * .55f)) }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); StewardButton(prefs, tileFor(current)) }
+        }
         return
     }
     // The selected tab is unmistakable, even for someone who can't read yet: a solid filled icon on a

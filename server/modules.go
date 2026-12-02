@@ -12,8 +12,7 @@ import (
 // ModuleInfo describes one module. Available is false while it's still being built.
 type ModuleInfo struct {
 	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Plain       string `json:"plain"` // its plain-wording name ("Chat"), for people who switch the names off
+	Name        string `json:"name"` // plain and clear: "Chat", "Calendar", "Meals"
 	Description string `json:"description"`
 	Available   bool   `json:"available"`
 	// On by default for a new family (once available).
@@ -22,23 +21,23 @@ type ModuleInfo struct {
 
 // Modules, in the order the console shows them. Keep ids stable: they're stored.
 var allModules = []ModuleInfo{
-	{"thereabouts", "Thereabouts", "Map", "Family map, SOS, check-ins, fences and trips.", true, true},
-	{"chat", "Chitchat", "Chat", "Family, group and one-to-one chat.", true, true},
-	{"calendar", "Datebook", "Calendar", "Shared calendar, synced with CalDAV.", true, true},
-	{"todos", "Docket", "Lists", "What's on the docket: one-off jobs, errands and projects, and shared lists.", true, true},
-	{"chores", "Upkeep", "Chores", "Chores, with optional stars.", true, true},
-	{"routines", "Rhythms", "Routines", "Checklists that change with the day.", true, false},
-	{"meals", "Pantry", "Meals", "Meal plans and recipes.", true, false},
-	{"display", "Corkboard", "Family display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false},
-	{"agents", "Steward", "Assistant", "Your family's AI helper, and API keys for your own agent.", true, false},
+	{"thereabouts", "Map", "Family map, SOS, check-ins, fences and trips.", true, true},
+	{"chat", "Chat", "Family, group and one-to-one chat.", true, true},
+	{"calendar", "Calendar", "Shared calendar, synced with CalDAV.", true, true},
+	{"todos", "Lists", "One-off jobs, errands and projects, and shared lists.", true, true},
+	{"chores", "Chores", "Chores, with optional stars.", true, true},
+	{"routines", "Routines", "Checklists that change with the day.", true, false},
+	{"meals", "Meals", "Meal plans and recipes.", true, false},
+	{"display", "Family display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false},
+	{"agents", "Assistant", "Your family's assistant, and API keys for your own agent.", true, false},
 	// Coming soon: they can be switched on now (a placeholder, and Steward can keep
 	// their notes in the vault already) and fill in as each is built.
-	{"outings", "Vitals", "Health & activity", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false},
-	{"garage", "Driveway", "Vehicles", "Fuel, mileage and maintenance for each vehicle, with reminders.", true, false},
-	{"ledger", "Ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false},
-	{"profiles", "Dossier", "Profiles", "Everyone's allergies, medicines, sleep, likes and emergency contacts, the pets, and the family's address book; a page for sitters.", true, false},
-	{"meetings", "Huddle", "Meetings", "Family meetings: a short agenda to click through together on the TV, handing out jobs (or asking for volunteers) and keeping notes.", true, false},
-	{"homestead", "Homestead", "Home care", "What your home has, and the upkeep it needs: trash day, filters, alarms, gutters, as chores and on the calendar.", true, false},
+	{"outings", "Health & activity", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false},
+	{"garage", "Vehicles", "Fuel, mileage and maintenance for each vehicle, with reminders.", true, false},
+	{"ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false},
+	{"profiles", "Profiles", "Everyone's allergies, medicines, sleep, likes and emergency contacts, the pets, and the family's address book; a page for sitters.", true, false},
+	{"meetings", "Meetings", "Family meetings: a short agenda to click through together on the TV, handing out jobs (or asking for volunteers) and keeping notes.", true, false},
+	{"homestead", "Home care", "What your home has, and the upkeep it needs: trash day, filters, alarms, gutters, as chores and on the calendar.", true, false},
 }
 
 func moduleCatalogByID(id string) (ModuleInfo, bool) {

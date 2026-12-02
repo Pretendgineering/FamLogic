@@ -69,7 +69,7 @@ func (s *Server) choreSetup(w http.ResponseWriter, me *Member) bool {
 		return false
 	}
 	if s.choresLevel(me) == LevelOff {
-		writeError(w, http.StatusForbidden, "Upkeep isn't switched on for you")
+		writeError(w, http.StatusForbidden, "Chores isn't switched on for you")
 		return false
 	}
 	return true
@@ -133,6 +133,16 @@ func (s *Server) handleChores(w http.ResponseWriter, r *http.Request, me *Member
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't read the chores")
 		return
+	}
+	// A younger child sees only the chores given to them by name: "everyone" leaves them out.
+	if me.access() == AccessYoungerChild {
+		mine := list[:0:0]
+		for _, c := range list {
+			if slices.Contains(c.Who, me.ID) {
+				mine = append(mine, c)
+			}
+		}
+		list = mine
 	}
 	stars := map[string]int{}
 	for _, m := range people {

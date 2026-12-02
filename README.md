@@ -4,12 +4,12 @@ A self-hosted family hub: location sharing, chat, chores and more, on your own s
 
 ## Features
 
-- **Thereabouts:** family map, SOS, check-ins, fences, trips ([guide](server/wiki/Thereabouts.md))
-- **Chitchat:** family, group and one-to-one chat with photos and voice ([guide](server/wiki/Chitchat.md))
-- **Upkeep:** chores with optional stars, stored as Markdown (Obsidian-friendly)
+- **Map:** family map, SOS, check-ins, fences, trips ([guide](server/wiki/Thereabouts.md))
+- **Chat:** family, group and one-to-one chat with photos and voice ([guide](server/wiki/Chitchat.md))
+- **Chores:** chores with optional stars, stored as Markdown (Obsidian-friendly)
 - **Family feed:** the day's timeline, one swipe from Home
-- **Steward:** scoped API keys for your own AI agent ([guide](server/wiki/Vault-Guide.md))
-- **Roles:** parents, grandparents, older and younger children, each with their own controls
+- **Assistant:** a family assistant, and scoped API keys for your own AI agent ([guide](server/wiki/Vault-Guide.md))
+- **Roles:** parents, grandparents, older and younger children, each with their own controls. A younger child sees only the chores given to them by name: "everyone" on a chore leaves younger children out (so their list isn't full of the family's jobs), and chores for them are assigned directly
 - **Devices:** Android phones and tablets, Pebble watches, Index 01 ring, web console
 
 Coming: calendar, lists, routines, meals, TV launcher. See the [roadmap](server/wiki/Roadmap.md).

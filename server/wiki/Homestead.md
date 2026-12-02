@@ -1,6 +1,6 @@
-# Homestead: looking after the home
+# Home care: looking after the home
 
-Tick what your home has (a furnace, smoke alarms, gutters, a lawn...) and which day the trash goes out. Homestead keeps the matching repeating chores in Upkeep, and bin days on the calendar, by itself. Untick something and its chores stop. Each chore's history (who did it, when) is the log.
+Tick what your home has (a furnace, smoke alarms, gutters, a lawn...) and which day the trash goes out. Home care keeps the matching repeating chores in Chores, and bin days on the calendar, by itself. Untick something and its chores stop. Each chore's history (who did it, when) is the log.
 
 - **How often:** each job has a usual frequency (change the furnace filter every 3 months). If that doesn't suit your home, change it right under the switch, to any number of days, weeks or months.
 - **Your own jobs:** add anything that isn't on the list ("Bleed the radiators, every 12 months").

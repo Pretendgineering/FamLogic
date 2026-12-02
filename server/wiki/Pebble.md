@@ -1,6 +1,6 @@
 # Pebble companion: design notes
 
-(Part of FamLogic's Thereabouts module. The watch apps are called "FamLogic" and "FamLogic Face" on the watch.)
+(Part of FamLogic's Map module. The watch apps are called "FamLogic" and "FamLogic Face" on the watch.)
 
 Status: **built in 0.12.0** (November 2026). Everything in "Feature ideas" below shipped. How to use it is in the README ("Pebble watches and the Index 01 ring").
 

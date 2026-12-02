@@ -323,7 +323,7 @@ private fun ConversationList(
             }
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
             // Steward, pinned at the top when the family has it.
-            if (Steward.available(prefs)) item(key = "steward") {
+            if (Steward.available(prefs) && !Access.isChild) item(key = "steward") { // the ongoing conversation is for grown-ups
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpen("steward") }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

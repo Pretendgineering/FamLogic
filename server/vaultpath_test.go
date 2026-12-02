@@ -53,6 +53,7 @@ func TestVaultFolderChoice(t *testing.T) {
 
 func TestSetVaultOverHTTP(t *testing.T) {
 	e := newEnv(t)
+	e.app.cfg.DataDir = t.TempDir() // the choice is saved under the data folder
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
 	target := filepath.Join(t.TempDir(), "elsewhere")
 	st, out := e.status("PUT", "/api/admin/vault", "", map[string]any{"path": target, "copy": true})

@@ -139,16 +139,16 @@ var stewardNoteTools = []stewardTool{
 // "this" means ("add eggs to this", "move this to Friday").
 var stewardPages = map[string]string{
 	"home":        "the Home screen",
-	"thereabouts": "Thereabouts (the map: who's where, fences)",
-	"chores":      "Upkeep (chores and stars)",
-	"todos":       "Docket (to-dos: one-off jobs, errands and projects; and shared lists like Shopping)",
-	"calendar":    "Datebook (the family calendar)",
-	"routines":    "Rhythms (routines)",
-	"meals":       "Pantry (this week's meals and the recipes)",
-	"homestead":   "Homestead (the home's profile: what it has, bin days, and the upkeep chores it keeps)",
-	"display":     "Corkboard (the TV: quiet time and messages to it)",
-	"meetings":    "Huddle (family meetings: slides with jobs to hand out and notes)",
-	"profiles":    "Dossier (everyone's profile: allergies, medicines, emergency contacts...)",
+	"thereabouts": "Map (who's where, fences)",
+	"chores":      "Chores (chores and stars)",
+	"todos":       "Lists (to-dos: one-off jobs, errands and projects; and shared lists like Shopping)",
+	"calendar":    "Calendar (the family calendar)",
+	"routines":    "Routines (checklists done at a time of day)",
+	"meals":       "Meals (this week's meals and the recipes)",
+	"homestead":   "Home care (the home's profile: what it has, trash day, and the upkeep chores it keeps)",
+	"display":     "Family display (the TV: quiet time and messages to it)",
+	"meetings":    "Meetings (family meetings: slides with jobs to hand out and notes)",
+	"profiles":    "Profiles (everyone's profile: allergies, medicines, emergency contacts...)",
 	"family":      "the Family page",
 	"settings":    "Settings",
 }
@@ -159,7 +159,7 @@ func (s *Server) soonModules() string {
 	names := []string{}
 	for _, m := range allModules {
 		if !m.Available && on[m.ID] && m.ID != "display" {
-			names = append(names, m.Plain)
+			names = append(names, m.Name)
 		}
 	}
 	if len(names) == 0 {

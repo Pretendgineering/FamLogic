@@ -48,17 +48,17 @@ type KeyUse struct {
 // What a key can be allowed to do.
 var keyScopes = []struct{ ID, Text string }{
 	{"people", "See who's in the family (names, roles, stars), not where they are"},
-	{"chores", "See, add, change and tick off chores (Upkeep), and give or spend stars"},
-	{"calendar", "See and change the family calendar (Datebook)"},
-	{"lists", "See, add to and tick off lists and to-dos (Docket)"},
+	{"chores", "See, add, change and tick off chores (Chores), and give or spend stars"},
+	{"calendar", "See and change the family calendar (Calendar)"},
+	{"lists", "See, add to and tick off lists and to-dos (Lists)"},
 	{"feed", "Read the family feed (who arrived where, who did which chore)"},
 	{"location", "See where everyone is (the map)"},
-	{"meals", "See and plan meals, and save recipes (Pantry)"},
-	{"profiles", "See and change people's profiles (Dossier: allergies, medicines, contacts)"},
-	{"vehicles", "See the vehicles and log fill-ups and services (Driveway)"},
-	{"home", "See and change the home's profile (Homestead)"},
-	{"tv", "Quiet time and messages on the TV (Corkboard)"},
-	{"meetings", "See and make family meetings (Huddle)"},
+	{"meals", "See and plan meals, and save recipes (Meals)"},
+	{"profiles", "See and change people's profiles (Profiles: allergies, medicines, contacts)"},
+	{"vehicles", "See the vehicles and log fill-ups and services (Vehicles)"},
+	{"home", "See and change the home's profile (Home care)"},
+	{"tv", "Quiet time and messages on the TV (Family display)"},
+	{"meetings", "See and make family meetings (Meetings)"},
 	{"notes", "Read and write any note in the vault"},
 }
 

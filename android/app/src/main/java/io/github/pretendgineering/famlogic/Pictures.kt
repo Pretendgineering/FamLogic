@@ -136,7 +136,7 @@ fun PictureGallery() {
         "nudges" to "Nudges", "chores" to "Upkeep", "calendar" to "Datebook", "todos" to "Docket", "routines" to "Rhythms",
         "meals" to "Pantry", "homestead" to "Homestead", "profiles" to "Dossier", "pets" to "Pets", "contacts" to "Contacts",
         "garage" to "Driveway", "outings" to "Vitals", "ledger" to "Ledger", "meetings" to "Huddle", "display" to "Corkboard",
-        "steward" to "Steward", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
+        "steward" to "Assistant", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
         "countdown" to "Countdown", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "whoshome" to "Who's home",
     )
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {

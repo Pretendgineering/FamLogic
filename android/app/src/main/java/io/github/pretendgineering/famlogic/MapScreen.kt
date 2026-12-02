@@ -725,8 +725,8 @@ fun MapScreen(
             val config = LocalConfiguration.current
             val wide = config.screenWidthDp >= 720 && config.screenWidthDp > config.screenHeightDp
             // The map, edge to edge.
-            // Younger children: a rounded card with a margin, like their other screens.
-            val kidCard = Access.younger
+            // Children: a rounded card with a margin, like their other screens.
+            val kidCard = Access.isChild
             val mapCard: @Composable (Modifier) -> Unit = { mapMod ->
             Box(if (kidCard) mapMod.padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(24.dp)) else mapMod) {
                 OsmMap(

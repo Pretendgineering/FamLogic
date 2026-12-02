@@ -125,7 +125,7 @@ func (s *Server) profilesSetup(w http.ResponseWriter, me *Member) bool {
 		return false
 	}
 	if !s.store.Modules().Enabled["profiles"] || me.level("profiles") == LevelOff {
-		writeError(w, http.StatusForbidden, "Dossier isn't switched on for you")
+		writeError(w, http.StatusForbidden, "Profiles isn't switched on for you")
 		return false
 	}
 	return true

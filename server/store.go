@@ -172,6 +172,8 @@ type data struct {
 	Pantry []*PantryItem `json:"pantry,omitempty"`
 	// WrapUp: the end-of-day summary for grown-ups ("" = off; "20:30" = when).
 	WrapUp string `json:"wrapUp,omitempty"`
+	// WeekStart: the day weeks start on in calendars, "mon" or "sun" ("" = the phone's or browser's own habit).
+	WeekStart string `json:"weekStart,omitempty"`
 	// RoutineStarts: routines started by hand today (Rhythms), on top of the timed ones.
 	RoutineStarts []RoutineStart `json:"routineStarts,omitempty"`
 	// Barters: children trading chores for points (Upkeep).

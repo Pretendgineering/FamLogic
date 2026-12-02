@@ -679,7 +679,7 @@ internal fun pinBitmap(
     driving: Boolean = false, heading: Int = 0, age: String = "",
 ): Pin {
     val d = context.resources.displayMetrics.density
-    val margin = 9 * d // room for the arrow or the SOS ring
+    val margin = 12 * d // room for the arrow or the SOS ring
     val face = avatarBitmap(context, name, color, faded, sos = sos, emoji = emoji, driving = driving)
     val w = (40 * d + 2 * margin).toInt()
     val tagH = if (age.isNotEmpty()) (15 * d).toInt() else 0
@@ -688,21 +688,25 @@ internal fun pinBitmap(
     val cx = w / 2f
     val cy = w / 2f
     if (heading > 0) {
-        // A small arrow just outside the circle, pointing the way they're going.
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = parseColor(color)
-            setShadowLayer(1.5f * d, 0f, 0.5f * d, Color.argb(110, 0, 0, 0))
-        }
+        // An arrow just outside the circle, pointing the way they're going: in their colour with a
+        // thick white edge and a soft shadow, so it stands out on any map.
         val r = 20 * d
         val path = android.graphics.Path().apply {
-            moveTo(cx, cy - r - 8 * d)
-            lineTo(cx - 6 * d, cy - r + 1 * d)
-            lineTo(cx + 6 * d, cy - r + 1 * d)
+            moveTo(cx, cy - r - 11 * d)
+            lineTo(cx - 8 * d, cy - r + 1 * d)
+            lineTo(cx, cy - r - 2 * d)
+            lineTo(cx + 8 * d, cy - r + 1 * d)
             close()
         }
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3.5f * d; strokeJoin = Paint.Join.ROUND
+            setShadowLayer(2.5f * d, 0f, 1f * d, Color.argb(130, 0, 0, 0))
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = parseColor(color); style = Paint.Style.FILL }
         c.save()
         c.rotate(heading.toFloat(), cx, cy)
-        c.drawPath(path, p)
+        c.drawPath(path, edge)
+        c.drawPath(path, fill)
         c.restore()
     }
     c.drawBitmap(face, cx - face.width / 2f, cy - face.height / 2f, null)

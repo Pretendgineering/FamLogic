@@ -137,7 +137,7 @@ headings (`## Bakery`).
 Someone's to-dos (`who: ["[[Sam]]"]`), or the family's (`Family.md`). Task lines, as
 above; `when:` on a task's note or `📅` on a line says when it matters.
 
-### `chore`: Chores/<Title>.md (Upkeep)
+### `chore`: Chores/<Title>.md (Chores)
 
 ```markdown
 ---
@@ -229,9 +229,9 @@ The park on Saturday, or the pool if it rains?
 > We'll go to the park if it's dry.
 ```
 
-A family meeting (Huddle). Each `## ` heading is a topic (a slide), the lines under it are
+A family meeting (Meetings). Each `## ` heading is a topic (a slide), the lines under it are
 what it says, `- [ ]` lines are jobs (`@Name` when someone has it; without, it needs a
-volunteer) and `> ` lines are notes. A job sent to the Docket is marked 📋.
+volunteer) and `> ` lines are notes. A job sent to the Lists is marked 📋.
 
 ### `routine`: Routines/<Title>.md
 
@@ -255,7 +255,7 @@ Each step gets a picture, so children who don't read yet can follow along: "Brus
 🪥, "Pyjamas" 🌙, "Pack school bag" 🎒, and so on. To choose a step's picture yourself, start the
 step with an emoji: `- [ ] 🦖 Feed Rexy`.
 
-### `rhythm`: Rhythms/<Title>.md
+### `rhythm`: Routines/<Title>.md
 
 ```markdown
 ---
@@ -273,9 +273,9 @@ days: [mon, tue, wed, thu, fri]
 Which routine is current, and from when, on the given `days`. In `who`, `#name` means
 a group or tag.
 
-### Coming soon: Vitals, Driveway, Ledger, Pets, Contacts (Dossier and Homestead are built)
+### Coming soon: Health & activity, Vehicles, Budget, Pets, Contacts (Profiles and Home care are built)
 These modules aren't built yet, but a family can switch them on and keep their notes now
-(by hand, or by telling Steward). FamLogic will read these notes when each module arrives,
+(by hand, or by telling Assistant). FamLogic will read these notes when each module arrives,
 so use the folders and fields below. Logs are dated lines in the body, newest last.
 
 ```
@@ -330,8 +330,8 @@ Rules for agents using the API:
 ## What FamLogic does with the vault today
 
 FamLogic keeps the folders, the home note, this guide and the **People** notes;
-**Upkeep** (chores) lives in `Chores/`, **Docket** (lists and to-dos) in `Lists/`
-and `To-dos/`, and **Datebook** (the calendar) in `Calendar/`, as above. Calendar notes
+**Chores** (chores) lives in `Chores/`, **Lists** (lists and to-dos) in `Lists/`
+and `To-dos/`, and **Calendar** (the calendar) in `Calendar/`, as above. Calendar notes
 may also have `uid` (FamLogic's, for phone sync: don't change it) and `rrule` (a standard
 repeat rule, e.g. `FREQ=WEEKLY;BYDAY=TU`) instead of `every`. The other types are the agreed
 format: lists, to-dos, the calendar, meals and routines are moving onto them in the

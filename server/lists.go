@@ -448,7 +448,7 @@ func (s *Server) listsSetup(w http.ResponseWriter, me *Member) bool {
 		return false
 	}
 	if s.listsLevel(me) == LevelOff {
-		writeError(w, http.StatusForbidden, "Docket isn't switched on for you")
+		writeError(w, http.StatusForbidden, "Lists isn't switched on for you")
 		return false
 	}
 	return true

@@ -227,7 +227,7 @@ object FabSpot {
     val tops = androidx.compose.runtime.mutableStateMapOf<Any, Float>() // the top of something at the bottom, px from the screen's top
 }
 
-/** On a screen's own floating button: Steward's button slides over to sit beside it. */
+/** On a screen's own floating button (kept for pages that want to tell others its width; Steward no longer moves for it). */
 @Composable
 fun Modifier.pageFab(): Modifier {
     val key = androidx.compose.runtime.remember { Any() }
@@ -244,9 +244,9 @@ fun Modifier.liftsSteward(): Modifier {
 }
 
 /**
- * Steward from any screen: a round button in the bottom-right corner, over
- * everything (the page scrolls by under it). It glides over beside a screen's own
- * button, and above a chat's message box or the map's sheet. Only when Steward is
+ * Steward from any screen: a round button in the bottom-left corner, over
+ * everything (the page scrolls by under it), always in the same place. It only steps
+ * up above a chat's message box or the map's sheet. Only when Steward is
  * switched on and set up for this person; a family doing everything by hand never
  * sees it.
  */
@@ -255,14 +255,12 @@ fun Modifier.liftsSteward(): Modifier {
 fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page: String) {
     Steward.featuresSeen // read, so the button comes and goes when the server's features change
     if (!Steward.available(prefs)) return
+    if (Access.isChild) { StewardSheet(prefs, page); return } // children have it in their side bar
     val density = androidx.compose.ui.platform.LocalDensity.current
     var boxBottom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var boxHeight by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val beside = FabSpot.widths.values.maxOrNull() ?: 0
     val top = FabSpot.tops.values.filter { it < boxBottom }.minOrNull()
     val lift = if (top != null && boxBottom > 0f) boxBottom - top else 0f
-    val glide = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(dampingRatio = .72f, stiffness = 320f)
-    val dx by androidx.compose.animation.core.animateDpAsState(if (beside > 0) -(with(density) { beside.toDp() } + 12.dp) else 0.dp, glide, label = "stewardX")
     // Following a sheet that's being dragged: quick, so it keeps up.
     val dy by androidx.compose.animation.core.animateDpAsState(-with(density) { lift.toDp() },
         androidx.compose.animation.core.spring(stiffness = 1400f), label = "stewardY")
@@ -271,7 +269,9 @@ fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page
     val away = boxHeight > 0f && lift > boxHeight * .55f
     androidx.compose.animation.AnimatedVisibility(
         visible = !away,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).offset(x = dx, y = dy),
+        // Always bottom left, out of the way of the pages' own buttons (which sit on the right); it only
+        // steps up for something along the bottom (a message box, a sheet).
+        modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).offset(y = dy),
         enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
     ) {
@@ -290,6 +290,13 @@ fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page
         Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * .48f))
     }
     }
+    StewardSheet(prefs, page)
+}
+
+/** The bottom sheet Steward's chat opens in. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StewardSheet(prefs: Prefs, page: String) {
     if (Steward.sheetOpen) {
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { Steward.sheetOpen = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Text(Access.name("steward"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))

@@ -1,6 +1,6 @@
-# Thereabouts: family location sharing
+# Map: family location sharing
 
-The Thereabouts module of [FamLogic](Home.md): everyone on an OpenStreetMap map, SOS, check-ins, fences with arrive/leave alerts, trips, driving, and the Pebble watch and Index 01 ring extras. Switch it on or off in the web console under **Settings → Modules**.
+The Map module of [FamLogic](Home.md): everyone on an OpenStreetMap map, SOS, check-ins, fences with arrive/leave alerts, trips, driving, and the Pebble watch and Index 01 ring extras. Switch it on or off in the web console under **Settings → Modules**.
 
 **Privacy:** only each person's **latest** position is stored, unless they choose to keep a trail or trips (off by default; turning them off deletes them). Pausing hides you from everyone. Location comes from Android's own location service, so it works on de-Googled phones; Wi-Fi-only tablets can opt in to [beaconDB](https://beacondb.net) positioning.
 
@@ -34,7 +34,7 @@ Both are signed with the same key and are the same app to Android, so you can sw
 - **Trail** (opt-in): in Settings → Trail & trips, choose to keep your trail for 6, 12 or 24 hours. When someone taps you in the list, they see where you've been as a line on the map. Only people who can see your location can see it, and choosing **Off** deletes it.
 - **Check in**: tap **Check in** to send "I'm here" with your location and an optional note ("Made it home").
 - **Choosing whose alerts you get**: Settings → Alerts → **Who you get alerts about** has a switch per person (covers arrivals, departures, check-ins, low battery and quiet-phone alerts; an SOS always gets through). Settings → Fences has a switch per group and per fence. An arrival or departure only reaches you if the person, the group and the fence are all switched on. These choices stay on your phone.
-- **Shops and fuel stations**: a fence can be **Ordinary**, a **Shop** or a **Fuel station** (the chips under its name in the app; **What it is** in the console). After you leave a shop, your phone asks "Just been shopping?" and opens Pantry's **What's in**; after a fuel station, "Did you just fill up?" opens a fill-up in Driveway. Only the person who left is asked.
+- **Shops and fuel stations**: a fence can be **Ordinary**, a **Shop** or a **Fuel station** (the chips under its name in the app; **What it is** in the console). After you leave a shop, your phone asks "Just been shopping?" and opens Meals's **What's in**; after a fuel station, "Did you just fill up?" opens a fill-up in Vehicles. Only the person who left is asked.
 - **Fence alert hours**: when adding or editing a fence (app or web console), turn on **Only alert at certain times** and choose days and hours, e.g. School on weekdays 07:00–17:00. Outside those hours nobody is notified, but the map still shows "At School".
 - **Your icon**: Settings → Account → **Your icon** lets you pick a colour and an emoji for your map pin (or keep your initial). The admin can also change it in the web console (**⋯ → Icon and colour…**).
 - **Driving**: when someone's phone has been going faster than about 25 km/h (15 mph), they show as **Driving** with a 🚗 badge on their pin, and their phone updates every minute until they've been stopped for 3 minutes. It's worked out from GPS speed on the phone, so it needs no Google services; fast cycling or a train can occasionally count too. Settings → Alerts → **Tell me when someone starts driving** is off by default; a short stop doesn't count as a new drive.
@@ -55,7 +55,7 @@ Both are signed with the same key and are the same app to Android, so you can sw
 ## Pebble watches and the Index 01 ring
 
 
-Optional extras, all running through the FamLogic phone app (Thereabouts module) (no Google services needed). Settings → **Pebble & Index** has the switches.
+Optional extras, all running through the FamLogic phone app (Map module) (no Google services needed). Settings → **Pebble & Index** has the switches.
 
 **Installing:** Settings → **Pebble & Index** → **Set up your watch** walks you through it: tap **Download the watchapp** (and **Download the watchface**), then open the downloaded file and choose **Open with Pebble**. The files are also on the [releases page](https://github.com/Pretendgineering/FamLogic/releases/latest) (`famlogic-watch.pbw`, `famlogic-face.pbw`). It works on every Pebble, old and new (Pebble 2 Duo, Time 2 and Round 2 included). **Watch look** there chooses light, dark or the same as your phone.
 

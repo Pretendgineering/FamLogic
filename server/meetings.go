@@ -619,7 +619,7 @@ func (s *Server) handleMeetingSend(w http.ResponseWriter, r *http.Request, me *M
 		return
 	}
 	if s.lists == nil {
-		writeError(w, http.StatusServiceUnavailable, "the Docket isn't available")
+		writeError(w, http.StatusServiceUnavailable, "the Lists isn't available")
 		return
 	}
 	members := s.store.Members()

@@ -8,7 +8,7 @@ How FamLogic is put together, and the plan for the pieces still to come. The ord
                 ┌───────────────── your server (one Docker container) ─────────────────┐
  Android app ──▶│  Go server                                                           │
  (parent,       │   ├─ core: people, roles, devices, invites, modules, events stream   │
-  child,        │   ├─ module: Thereabouts (location, SOS, fences, trips)              │
+  child,        │   ├─ module: Map (location, SOS, fences, trips)              │
   display)      │   ├─ module: Chat            (planned)                               │
  Web console ──▶│   ├─ modules: Calendar, To-dos, Chores, Meals (planned, Markdown)    │
  Pebble / Index │   ├─ CalDAV (planned)                                                │
@@ -27,7 +27,7 @@ Defined in `server/modules.go`. Each module has an id (stable, stored), a name, 
 
 | id | Module | Status |
 |---|---|---|
-| `thereabouts` | Thereabouts: location sharing, SOS, fences, trips, Pebble/Index | available |
+| `thereabouts` | Map: location sharing, SOS, fences, trips, Pebble/Index | available |
 | `chat` | Chat | planned |
 | `calendar` | Calendar (+CalDAV) | planned |
 | `todos` | To-dos & lists | planned |
@@ -37,7 +37,7 @@ Defined in `server/modules.go`. Each module has an id (stable, stored), a name, 
 | `agents` | AI & API access | planned |
 
 - **First run:** a new server (nobody joined yet) shows a module chooser in the console. A data file from before modules is treated as an existing family: location sharing on, no chooser.
-- **Apps** see the modules that are on and built as `module:<id>` in the server's `features`. `Modules.on()` in the app treats a server without the `modules` feature as Thereabouts-only.
+- **Apps** see the modules that are on and built as `module:<id>` in the server's `features`. `Modules.on()` in the app treats a server without the `modules` feature as Map-only.
 - **Admin API:** `GET /api/admin/modules`, `PUT /api/admin/modules {enabled: {id: bool}, setupDone}`.
 - A module chosen before it's built is remembered and switches on when it arrives.
 
@@ -141,9 +141,9 @@ where: Smile Dental
 - Writes are atomic (write to a temp file, then rename) and every change is also kept in `backups/`.
 - Conflicts: if a file changed on disk since FamLogic last read it, FamLogic re-reads it before applying an edit, and never overwrites an edit it hasn't seen.
 
-## API and AI agents (keys built in 0.27.0, Steward in the app in 0.30.0)
+## API and AI agents (keys built in 0.27.0, Assistant in the app in 0.30.0)
 
-**Steward in the app:** the console points FamLogic at any OpenAI-compatible model. People talk to it from a pinned "Steward" row in Chitchat (voice or text). The server runs the conversation with a few tools (people, chores, rewards, feed); each tool call goes through the app's own handler as the person talking, so permissions are exactly the app's. History: the last 40 messages per person in `DATA_DIR/steward/`. Keys can expire (30, 90, 365 days).
+**Assistant in the app:** the console points FamLogic at any OpenAI-compatible model. People talk to it from a pinned "Assistant" row in Chat (voice or text). The server runs the conversation with a few tools (people, chores, rewards, feed); each tool call goes through the app's own handler as the person talking, so permissions are exactly the app's. History: the last 40 messages per person in `DATA_DIR/steward/`. Keys can expire (30, 90, 365 days).
 
 **Built:** keys (Settings → AI & API in the console) with a name and scopes `people`, `chores`, `feed`, `location`; shown once, stored as SHA-256, every use logged (the last 300), revocable; the `agents` module switches them all off at once. A key acts as a parent named after it (`agent:<id>`, 🤖). `GET /api/v1/people`, the chores and stars endpoints, `GET /api/feed`, and `GET /api/v1/openapi.json` (embedded `server/openapi.json`). Agents' rules live in the vault guide. The design below is the fuller plan.
 
@@ -252,7 +252,7 @@ Logged from the family's own wish list (0.38). A separate APK for Android TV tha
 - **Push a message to a screen:** from a phone, send a short message to the TV or any display tablet ("Inside voices please, baby's asleep"). It shows big over whatever is on, with who sent it, until dismissed or after a while; optionally read aloud. For the parent stuck in the nursery while the others get loud.
 - **A launcher for a few apps:** a small row of app shortcuts picked on the TV. Some households use only a few (Jellyfin, Spotify, SmartTube); others use many: the design handles both, a short row of big tiles for a few apps and a scrolling grid when there are more.
 - **Layout:** a horizontally scrolling row of rounded cards, three in view, moved with the D-pad (agenda, who's where, the current routine, this week's menu, recent chat), chosen and ordered in the console per screen; app shortcuts below.
-- **Talk:** a remote button (via a button remapper) or an on-screen button opens press-to-talk to Steward.
+- **Talk:** a remote button (via a button remapper) or an on-screen button opens press-to-talk to Assistant.
 - Low-motion, slowly shifting layout to avoid burn-in; serif headings that read well from the sofa.
 
 ## Tablets
@@ -263,7 +263,7 @@ Logged from the family's own wish list (0.38). A separate APK for Android TV tha
 
 ## Watches and the ring
 
-The Pebble watchapp, Family watchface and Index 01 webhooks belong to the Thereabouts module today (see [Pebble](Pebble.md)). Next, as modules arrive: quick to-dos and list items from the watch and ring ("add milk to the shopping list"), chat quick replies, and chores ticked off from the wrist.
+The Pebble watchapp, Family watchface and Index 01 webhooks belong to the Map module today (see [Pebble](Pebble.md)). Next, as modules arrive: quick to-dos and list items from the watch and ring ("add milk to the shopping list"), chat quick replies, and chores ticked off from the wrist.
 
 
 ## Server settings

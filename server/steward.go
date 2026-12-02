@@ -222,7 +222,7 @@ var stewardTools = []stewardTool{
 			s.store.ChoreEvents(to, Event{Type: EventAskParent, MemberID: me.ID, Name: me.Name, Title: text})
 			return map[string]any{"ok": true, "sentTo": len(to)}
 		}},
-	{"list_pantry", "What's in the house (Pantry's inventory): items by category with how many and recent prices.", obj(map[string]any{}),
+	{"list_pantry", "What's in the house (Meals's inventory): items by category with how many and recent prices.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handlePantry, "GET", "/api/pantry", nil, nil)
 		}},
@@ -409,7 +409,7 @@ var stewardTools = []stewardTool{
 			}
 			return s.callAs(me, s.handleAddItem, "POST", "/api/lists/"+url.PathEscape(id)+"/items", map[string]string{"id": id}, body)
 		}},
-	{"make_list", "Make a new list on the Docket: a shared list (Shopping, Packing) or someone's to-dos (one-off jobs, errands, projects).", obj(map[string]any{
+	{"make_list", "Make a new list on the Lists: a shared list (Shopping, Packing) or someone's to-dos (one-off jobs, errands, projects).", obj(map[string]any{
 		"title": str("Short, e.g. Shopping, or the person's name for their to-dos"),
 		"kind":  str("list (shared) or todos"),
 		"who":   str("For to-dos: name or id of whose they are (empty: the family's)"),
@@ -491,7 +491,7 @@ var stewardTools = []stewardTool{
 			id := argStr(a, "recipe_id")
 			return s.callAs(me, s.handleShopRecipe, "POST", "/api/recipes/"+url.PathEscape(id)+"/shop", map[string]string{"id": id}, nil)
 		}},
-	{"list_profiles", "Everyone's profile (Dossier): birthday, allergies, medicines, sleep, likes, dislikes, sizes, doctor, emergency contacts, notes.", obj(map[string]any{}),
+	{"list_profiles", "Everyone's profile (Profiles): birthday, allergies, medicines, sleep, likes, dislikes, sizes, doctor, emergency contacts, notes.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleProfiles, "GET", "/api/profiles", nil, nil)
 		}},
@@ -510,7 +510,7 @@ var stewardTools = []stewardTool{
 			}
 			return s.callAs(me, s.handleSetProfile, "PUT", "/api/profiles/"+url.PathEscape(id), map[string]string{"id": id}, map[string]any{"profile": prof})
 		}},
-	{"get_home", "The home's profile (Homestead): what it has (features), bin and recycling days, and the upkeep chores it keeps (with when each was last done and is next due). The features a home can have are listed too.", obj(map[string]any{}),
+	{"get_home", "The home's profile (Home care): what it has (features), bin and recycling days, and the upkeep chores it keeps (with when each was last done and is next due). The features a home can have are listed too.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleHome, "GET", "/api/home", nil, nil)
 		}},
@@ -525,7 +525,7 @@ var stewardTools = []stewardTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleSetHome, "PUT", "/api/home", nil, a)
 		}},
-	{"tv_quiet", "Quiet time on the TV and family displays (Corkboard): they show a calm quiet-time screen, e.g. for a nap. Parents and grandparents only.", obj(map[string]any{
+	{"tv_quiet", "Quiet time on the TV and family displays (Family display): they show a calm quiet-time screen, e.g. for a nap. Parents and grandparents only.", obj(map[string]any{
 		"minutes": map[string]any{"type": "integer", "description": "How long (at most 720); 0 = until someone ends it"},
 		"end":     map[string]any{"type": "boolean", "description": "true to end quiet time now"},
 	}),
@@ -542,7 +542,7 @@ var stewardTools = []stewardTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleDisplayMessage, "POST", "/api/display/messages", nil, map[string]any{"text": argStr(a, "text")})
 		}},
-	{"list_meetings", "Family meetings (Huddle), newest first, with their slides.", obj(map[string]any{}),
+	{"list_meetings", "Family meetings (Meetings), newest first, with their slides.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleMeetings, "GET", "/api/meetings", nil, nil)
 		}},

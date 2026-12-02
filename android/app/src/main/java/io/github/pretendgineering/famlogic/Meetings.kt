@@ -185,7 +185,7 @@ fun HuddleScreen(prefs: Prefs, onBack: () -> Unit) {
         if (d == null) { Text("Loading…", Modifier.padding(pad).padding(16.dp)); return@Scaffold }
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (d.meetings.isEmpty()) item {
-                Text(if (d.canEdit) "No meetings yet. Make one here, or ask Steward (\"set up a family meeting about the holidays and chores\")." else "No meetings yet.",
+                Text(if (d.canEdit) "No meetings yet. Make one here, or ask the assistant (\"set up a family meeting about the holidays and chores\")." else "No meetings yet.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(d.meetings, key = { it.id }) { m ->

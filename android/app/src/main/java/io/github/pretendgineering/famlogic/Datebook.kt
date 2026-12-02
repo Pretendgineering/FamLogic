@@ -84,7 +84,7 @@ suspend fun Api.events(from: Long, to: Long): CalData {
                 strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optBoolean("recurring"),
                 it.optString("calendar"), it.optString("color"))
         }
-    }, o.optBoolean("canEdit"))
+    }, o.optBoolean("canEdit")).also { CalDays.setWeekStart(o.optString("weekStart")) }
 }
 suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id").let {
     CalEventFull(it.optString("id"), it.optString("title"), it.optString("start"), it.optString("end"), it.optBoolean("allDay"),
@@ -123,7 +123,9 @@ fun CalendarScreen(prefs: Prefs) {
     }
     val data = Datebook.data
     // The view: the list (the next few weeks), or a calendar (3 days, work week, week, month).
-    var mode by rememberSaveable { mutableStateOf(CalMode.List) }
+    // Younger children: the 7 day view to begin with, and only the other views a parent switched on.
+    val modes = if (Access.younger) listOfNotNull(CalMode.Week, CalMode.Three.takeIf { Access.can("cal_3day") }, CalMode.Month.takeIf { Access.can("cal_month") }) else CalMode.entries.toList()
+    var mode by rememberSaveable { mutableStateOf(if (Access.younger) CalMode.Week else CalMode.List) }
     var anchor by rememberSaveable { mutableStateOf(Datebook.midnight()) }
     var picked by rememberSaveable { mutableStateOf(Datebook.midnight()) }
     var range by remember { mutableStateOf<List<CalOccurrence>>(emptyList()) }
@@ -138,7 +140,7 @@ fun CalendarScreen(prefs: Prefs) {
             Column {
                 TopAppBar(title = { Text(Access.name("calendar")) })
                 androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(CalMode.entries.toList()) { m -> FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label) }) }
+                    items(modes) { m -> FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label) }) }
                 }
             }
         },

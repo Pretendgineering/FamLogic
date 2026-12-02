@@ -1,22 +1,22 @@
-# Corkboard: FamLogic on the TV
+# Family display: FamLogic on the TV
 
-Corkboard turns a TV (or a tablet on the wall) into the family's board. One screen, nothing to
+Family display turns a TV (or a tablet on the wall) into the family's board. One screen, nothing to
 scroll: a greeting for the time of day, the clock, and the day's **Routines** (the ones on now,
-with their checklists, and what's later today), **Upkeep** (chores due) and the **Docket**
+with their checklists, and what's later today), **Chores** (chores due) and the **Lists**
 (to-dos, and how much is on lists like Shopping). The screen follows the sun at home: light in the
 morning, slowly darker towards the evening, dark at night (it uses the fence called Home to know
 when the sun rises and sets).
 
 Down the right side are buttons for the **Map** (where everyone is), the **Feed** (today so far),
-**Steward** (ask by talking into the remote), **Datebook** (what's coming up) and **Pantry**
-(meals) and **Huddle** ([family meetings](Huddle.md)), then **Apps** (every app on the TV) and **Settings**. These are the
-**Quick Access Modules**: choose which show in **Settings → Quick Access Modules**. Steward also has its own round button at
-the bottom right, always there. (With Plain Labels switched on, they're called Map, Calendar, Meals and Meetings.)
+**Assistant** (ask by talking into the remote), **Calendar** (what's coming up) and **Meals**
+(meals) and **Meetings** ([family meetings](Huddle.md)), then **Apps** (every app on the TV) and **Settings**. These are the
+**Quick Access Modules**: choose which show in **Settings → Quick Access Modules**. Assistant also has its own round button at
+the bottom right, always there.
 
 - **Map:** the family down the left; choose someone to zoom to them, or Everyone.
 - **Feed:** today so far, across the screen. Choose an entry to go where it happened (the map,
-  zoomed to that person, or Upkeep).
-- **Datebook:** the list, or the calendar as 3 days, the work week, the week or the month, each
+  zoomed to that person, or Chores).
+- **Calendar:** the list, or the calendar as 3 days, the work week, the week or the month, each
   event in its person's (or its calendar's) colour. In the month, move to a day to see what's on.
 
 Routine steps show a picture next to them (a toothbrush for "Brush teeth"), so younger
@@ -39,7 +39,7 @@ the web console. With more than one display, the tile asks which one first (or a
 
 ## Setting up a TV
 
-1. Switch on **Corkboard** in Settings → Modules.
+1. Switch on **Family display** in Settings → Modules.
 2. Install `famlogic-tv.apk` on the TV, from the release page (Obtainium works: point it at the
    FamLogic releases and pick the `famlogic-tv` file).
 3. In the web console, open **Devices → Pair a family display**. It shows a code.
@@ -72,7 +72,7 @@ lists them; choose one to show it again.
 ## The screen saver
 
 When the TV sits idle (5, 10, 15 or 30 minutes; or Off), the screen saver comes up. Any button
-wakes the TV; **hold OK to ask Steward**, even from the screen saver. Choose it in **Settings →
+wakes the TV; **hold OK to ask Assistant**, even from the screen saver. Choose it in **Settings →
 Screen saver**:
 
 - **Family clock:** a big clock that drifts slowly round the screen (so nothing burns in), with
@@ -88,11 +88,11 @@ Screen saver**:
 corner for a few seconds. Switch them on for the screen saver, the home screen, or both, in
 **Settings**.
 
-## Steward on the TV
+## Assistant on the TV
 
-If Steward is set up, the round microphone button at the bottom right (always there), or the
-**Steward** button on the side, listens through the remote's microphone and answers
-on screen and out loud. On the TV, Steward acts as the TV (a family display), so it can only do
+If Assistant is set up, the round microphone button at the bottom right (always there), or the
+**Assistant** button on the side, listens through the remote's microphone and answers
+on screen and out loud. On the TV, Assistant acts as the TV (a family display), so it can only do
 what the TV is allowed to; ask on your phone for anything more.
 
 ## Making it the TV's home screen, and the remote's buttons
@@ -112,7 +112,7 @@ FamLogic gets round that the way other launchers do, with an accessibility helpe
    - **Start when the TV turns on**, if you like.
 4. **Remote buttons:** open it, choose **Add a button**, press a button on the remote (the Netflix
    or YouTube button, say), then pick what it should do: open an app, open FamLogic, or ask
-   Steward. The buttons you've changed are listed there too, to remove. The arrows, OK and Back
+   Assistant. The buttons you've changed are listed there too, to remove. The arrows, OK and Back
    can't be changed, so the remote always works.
 
 If the switch in Accessibility settings is greyed out ("restricted setting"), open the TV's

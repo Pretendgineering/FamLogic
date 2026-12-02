@@ -745,7 +745,7 @@ private fun MeetingsView(api: Api, look: Look, members: List<JSONObject>, onBack
     ViewFrame(Access.name("meetings"), look, onBack, start = if (d?.meetings?.isNotEmpty() == true) first else null) {
         when {
             d == null -> Empty("Loading…", look)
-            d.meetings.isEmpty() -> Empty("No meetings yet. A parent can make one in the app or the console, or ask Steward.", look)
+            d.meetings.isEmpty() -> Empty("No meetings yet. A parent can make one in the app or the console, or ask the assistant.", look)
             else -> LazyColumn(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
                 itemsIndexed(d.meetings) { i, m ->
                     MenuRow("${m.title}   ·   ${listOfNotNull(m.date.ifEmpty { null }, "${m.slides.size} topics").joinToString(" · ")}", look,
@@ -1186,10 +1186,10 @@ private fun SideButton(label: String, icon: ImageVector, look: Look, height: Dp 
 @Composable
 private fun StewardOrb(look: Look, onClick: () -> Unit) {
     Box(
-        Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink).clickable(onClickLabel = "Ask Steward", onClick = onClick),
+        Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink).clickable(onClickLabel = "Ask the assistant", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.Mic, "Ask Steward", tint = look.onAccent, modifier = Modifier.size(30.dp))
+        Icon(Icons.Filled.Mic, "Ask the assistant", tint = look.onAccent, modifier = Modifier.size(30.dp))
     }
 }
 
@@ -1413,7 +1413,7 @@ private fun StewardView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit) 
                     state = "answered"
                     launch { Voice.speak(context, prefs, answer) }
                 }
-                .onFailure { answer = it.message ?: "Steward couldn't answer"; state = "answered" }
+                .onFailure { answer = it.message ?: "Assistant couldn't answer"; state = "answered" }
         }
     }
     val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -1423,7 +1423,7 @@ private fun StewardView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit) 
         Voice.stop()
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Steward")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask the assistant")
         try { listen.launch(i) } catch (_: ActivityNotFoundException) { state = "nomic" }
     }
     LaunchedEffect(Unit) {
@@ -1431,13 +1431,13 @@ private fun StewardView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit) 
         start()
     }
     val focus = remember { FocusRequester() }
-    ViewFrame("Steward", look, { Voice.stop(); onBack() }) {
+    ViewFrame("Assistant", look, { Voice.stop(); onBack() }) {
         Column(Modifier.widthIn(max = 1000.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (heard.isNotEmpty()) Text("“$heard”", color = look.soft, fontSize = 24.sp, fontFamily = Serif)
             when (state) {
                 "thinking" -> Text("Thinking…", color = look.soft, fontSize = 24.sp)
                 "answered" -> Text(answer, color = look.ink, fontSize = 30.sp, lineHeight = 40.sp, fontFamily = Serif)
-                "nomic" -> Text("This TV has no speech recogniser for Steward to listen with.", color = look.soft, fontSize = 22.sp)
+                "nomic" -> Text("This TV has no speech recogniser for the assistant to listen with.", color = look.soft, fontSize = 22.sp)
                 else -> Text("Press Ask, then speak into the remote.", color = look.soft, fontSize = 22.sp)
             }
             if (state != "nomic") TvButton(if (heard.isEmpty()) "Ask" else "Ask again", look, Modifier.focusRequester(focus), icon = Icons.Filled.Mic) { start() }
@@ -1501,7 +1501,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
                 }
             }
             item {
-                OpenRow("Remote buttons", if (!helperOn) "Needs the remote helper." else if (keys.isEmpty()) "Give a remote button a new job: an app, FamLogic or Steward." else keys.entries.joinToString(", ") { TvRemoteSettings.keyName(it.key) + ": " + actionName(it.value, installed).lowercase() } + ".",
+                OpenRow("Remote buttons", if (!helperOn) "Needs the remote helper." else if (keys.isEmpty()) "Give a remote button a new job: an app, FamLogic or Assistant." else keys.entries.joinToString(", ") { TvRemoteSettings.keyName(it.key) + ": " + actionName(it.value, installed).lowercase() } + ".",
                     look, Icons.Filled.Accessibility, enabled = helperOn) { sheet = "buttons" }
             }
             item {
@@ -1561,7 +1561,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
 
 private fun actionName(action: String, installed: List<TvApp>) = when {
     action == "home" -> "Opens FamLogic"
-    action == "steward" -> "Asks Steward"
+    action == "steward" -> "Asks the assistant"
     else -> "Opens " + (installed.find { it.pkg == action.removePrefix("app:") }?.label ?: action.removePrefix("app:"))
 }
 
@@ -1643,7 +1643,7 @@ private fun Stepper(look: Look, canLess: Boolean, canMore: Boolean, less: () -> 
 /** What a remapped button does: FamLogic, Steward, or an app. */
 @Composable
 private fun ActionPicker(key: String, installed: List<TvApp>, look: Look, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val options = listOf<Pair<String, () -> Unit>>("Open FamLogic" to { onPick("home") }, "Ask Steward" to { onPick("steward") }) +
+    val options = listOf<Pair<String, () -> Unit>>("Open FamLogic" to { onPick("home") }, "Ask the assistant" to { onPick("steward") }) +
         installed.map { app -> "Open ${app.label}" to { onPick("app:" + app.pkg) } }
     TvMenu(key, options, look, onDismiss)
 }
@@ -1929,7 +1929,7 @@ private fun SaverSheet(config: TvConfig, board: JSONObject?, look: Look, onTry: 
         }
         item { Spacer(Modifier.height(8.dp)) }
         item { TvButton("Try it now", look, onClick = onTry) }
-        item { Text("Any button wakes the TV. Hold OK to ask Steward, even from the screen saver.", Modifier.padding(top = 6.dp), color = look.soft, fontSize = 14.sp) }
+        item { Text("Any button wakes the TV. Hold OK to ask the assistant, even from the screen saver.", Modifier.padding(top = 6.dp), color = look.soft, fontSize = 14.sp) }
     }
 }
 
@@ -1967,7 +1967,7 @@ private fun ScreenSaver(config: TvConfig, board: JSONObject?, api: Api, names: M
             }
             if (kind != "clock") Text(time(System.currentTimeMillis()), Modifier.align(Alignment.TopEnd).padding(36.dp), color = Color.White.copy(alpha = .8f),
                 fontFamily = Serif, fontSize = 44.sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 12f)))
-            Text("Hold OK to ask Steward", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), color = Color.White.copy(alpha = .35f), fontSize = 13.sp)
+            Text("Hold OK to ask the assistant", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), color = Color.White.copy(alpha = .35f), fontSize = 13.sp)
         }
     }
 }

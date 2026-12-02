@@ -184,6 +184,25 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.59.0: Plain names only, a calmer assistant button, and a tidier children's app
+- **One set of names:** Map, Chat, Calendar, Lists, Chores, Routines, Meals, Family display, Health & activity, Vehicles, Budget, Profiles, Meetings and Home care. The switch between plain and fancy names is gone from the app, the console and the server, and the guides use the plain names.
+- **"Assistant", not "AI":** the family's helper is the Assistant wherever people meet it (its button, its chat, the TV, the guides). Settings still say AI where that's what is being set up.
+- **The assistant's button** sits in the same place at the bottom left of the app (it only steps up for a message box or a sheet), and its butler icon is unchanged.
+- **Theme names by role:** grown-ups get And Chill and Suspicious Orange; children get Web-slinger and Safety Cone.
+- **Long-press near the bottom of the home screen** no longer puts the tile away when the drawer slides up under your finger; dragging it down into the drawer still does.
+- **Map:** the arrow showing which way someone is heading is bigger, in their colour, with a white edge and a shadow.
+- **Calendar:** choose whether weeks start on Monday or Sunday (Settings → Modules → Calendar); otherwise each device follows its own region.
+- **Children's app:**
+  - The sections run down the left side as plain circles round their pictures, every one of them in view, with the assistant at the bottom.
+  - The map is a rounded card for every child.
+  - No assistant conversation in Chat (the button in the side bar is how a child asks).
+  - Children see and tick off routines they're tagged for, but can't make them.
+  - Younger children see only chores given to them by name ("everyone" leaves them out), and only the 7 day calendar to begin with; parents can add the 3 day and month views per child in the console.
+
+### 🔨 Still to do from the latest notes
+- Younger children's settings: only the colour choices (check there's nothing else left to reach).
+- The console's assistant button is still bottom right (the app's moved left); the console's rail is on the left.
+
 ### ✅ 0.58.0: Fences in groups, reminders for everyone, a bottom bar you choose
 - **Fence groups:** give a fence a group (Shops, Fuel, Schools, Family, Work, or your own word in the console) and the lists group them. In the app, the fence editor and its More… page have chips; the console has a Group box.
 - **Look around home:** Fences has a **Find shops, fuel stations and schools near home** button (console and app, grown-ups only). It asks OpenStreetMap, sending only the coordinates of Home, and lists named places within about 3 km; tick the ones you want and each becomes a fence, with shops and fuel stations set to ask the "just been shopping?" and "did you just fill up?" questions.

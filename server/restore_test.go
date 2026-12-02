@@ -153,7 +153,7 @@ func TestStewardNoteTools(t *testing.T) {
 		var req map[string]any
 		json.NewDecoder(r.Body).Decode(&req)
 		msgs := req["messages"].([]any)
-		if sys := msgs[0].(map[string]any)["content"].(string); !strings.Contains(sys, "Pantry") {
+		if sys := msgs[0].(map[string]any)["content"].(string); !strings.Contains(sys, "Meals") {
 			t.Errorf("page context missing from: %.300s", sys)
 		}
 		step++

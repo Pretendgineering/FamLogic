@@ -188,9 +188,9 @@ func (s *Server) writeHome(p HomeProfile) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	text := "# " + p.Name + "\n\nWhat this home has, and which days the bins go out. FamLogic keeps the upkeep chores for it in Upkeep.\n"
+	text := "# " + p.Name + "\n\nWhat this home has, and which days the bins go out. FamLogic keeps the upkeep chores for it in Chores.\n"
 	if p.ID == mainHome {
-		text = "# Home\n\nThe family's home: what it has, and which days the bins go out. FamLogic keeps the upkeep chores for it in Upkeep.\n"
+		text = "# Home\n\nThe family's home: what it has, and which days the bins go out. FamLogic keeps the upkeep chores for it in Chores.\n"
 	}
 	if b, err := os.ReadFile(path); err == nil {
 		text = string(b)
@@ -409,11 +409,11 @@ func homeRRule(w homeWant) string {
 
 func (s *Server) homeSetup(w http.ResponseWriter, me *Member) bool {
 	if s.vault == nil {
-		writeError(w, http.StatusServiceUnavailable, "Homestead needs the notes vault, which isn't available on this server")
+		writeError(w, http.StatusServiceUnavailable, "Home care needs the notes vault, which isn't available on this server")
 		return false
 	}
 	if !s.store.Modules().Enabled["homestead"] || me.level("homestead") == LevelOff {
-		writeError(w, http.StatusForbidden, "Homestead isn't switched on for you")
+		writeError(w, http.StatusForbidden, "Home care isn't switched on for you")
 		return false
 	}
 	return true

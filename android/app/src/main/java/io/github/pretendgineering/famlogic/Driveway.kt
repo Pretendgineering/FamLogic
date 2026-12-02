@@ -129,7 +129,7 @@ fun DrivewayScreen(prefs: Prefs, onBack: () -> Unit) {
                 }
             }
             if (v == null) {
-                item { Text("No vehicles yet. Add them in the web console (Driveway), or tell Steward.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("No vehicles yet. Add them in the web console (Driveway), or tell the assistant.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 return@LazyColumn
             }
             item {

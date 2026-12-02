@@ -69,7 +69,7 @@ func (s *Store) PantryItems() []PantryItem {
 
 func (s *Server) pantrySetup(w http.ResponseWriter, me *Member) bool {
 	if !s.store.Modules().Enabled["meals"] || me.level("meals") == LevelOff {
-		writeError(w, http.StatusForbidden, "Pantry isn't switched on for you")
+		writeError(w, http.StatusForbidden, "Meals isn't switched on for you")
 		return false
 	}
 	return true

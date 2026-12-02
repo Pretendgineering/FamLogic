@@ -47,23 +47,22 @@ func levelAtLeast(have, want string) bool {
 type kidModule struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
-	Plain   string `json:"plain"` // the plain-wording name
 	Younger string `json:"younger"`
 	Older   string `json:"older"`
 }
 
 // Modules parents set a level for, per child. Keep ids stable: they're stored.
 var kidModules = []kidModule{
-	{"thereabouts", "Thereabouts", "Map", LevelFull, LevelFull},
-	{"chat", "Chitchat", "Chat", LevelFull, LevelFull},
-	{"calendar", "Datebook", "Calendar", LevelView, LevelFull},
-	{"todos", "Docket", "Lists", LevelView, LevelFull},
-	{"chores", "Upkeep", "Chores", LevelView, LevelFull}, // younger children see and tick off their own chores
-	{"routines", "Rhythms", "Routines", LevelView, LevelFull},
-	{"meals", "Pantry", "Meals", LevelView, LevelFull},
-	{"profiles", "Dossier", "Profiles", LevelView, LevelFull},     // children edit only their own (older ones)
-	{"homestead", "Homestead", "Home care", LevelView, LevelView}, // parents set up the home
-	{"meetings", "Huddle", "Meetings", LevelView, LevelView},      // parents write the meetings
+	{"thereabouts", "Map", LevelFull, LevelFull},
+	{"chat", "Chat", LevelFull, LevelFull},
+	{"calendar", "Calendar", LevelView, LevelFull},
+	{"todos", "Lists", LevelView, LevelFull},
+	{"chores", "Chores", LevelView, LevelFull},     // younger children see and tick off their own chores
+	{"routines", "Routines", LevelView, LevelView}, // children see the routines they are tagged for; parents make them
+	{"meals", "Meals", LevelView, LevelFull},
+	{"profiles", "Profiles", LevelView, LevelFull},   // children edit only their own (older ones)
+	{"homestead", "Home care", LevelView, LevelView}, // parents set up the home
+	{"meetings", "Meetings", LevelView, LevelView},   // parents write the meetings
 }
 
 type kidSwitch struct {
@@ -89,6 +88,8 @@ var kidFeatures = []kidSwitch{
 	{"chat_delete", "Delete their own messages", "chat", false, false},
 	{"chat_mute", "Mute chats", "chat", false, false},
 	{"voice", "Talk instead of typing, and hear messages read aloud", "chat", true, true},
+	{"cal_3day", "Calendar: the 3 day view (younger children start on the 7 day view)", "calendar", false, true},
+	{"cal_month", "Calendar: the month view", "calendar", false, true},
 	{"feed", "The family feed, to the left of Home", "", false, true},
 	{"steward", "Steward, the AI helper (only what they could do with a tap; bigger things it asks a parent)", "", false, true},
 }

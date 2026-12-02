@@ -232,11 +232,11 @@ func (s *Server) writeVehicle(v Vehicle) error {
 
 func (s *Server) drivewaySetup(w http.ResponseWriter, me *Member) bool {
 	if s.vault == nil {
-		writeError(w, http.StatusServiceUnavailable, "Driveway needs the notes vault, which isn't available on this server")
+		writeError(w, http.StatusServiceUnavailable, "Vehicles needs the notes vault, which isn't available on this server")
 		return false
 	}
 	if !s.store.Modules().Enabled["garage"] || me.level("garage") == LevelOff || me.Display {
-		writeError(w, http.StatusForbidden, "Driveway isn't switched on for you")
+		writeError(w, http.StatusForbidden, "Vehicles isn't switched on for you")
 		return false
 	}
 	return true

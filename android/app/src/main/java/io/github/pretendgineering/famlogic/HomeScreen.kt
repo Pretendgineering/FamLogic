@@ -952,11 +952,16 @@ private fun TileBoard(
                     editing?.onChange?.invoke(current.map { if (it.id != id && it.col() != null) it.copy(size = it.size.substringBefore('@')) else it })
                 }
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                // A tile held near the bottom has the drawer slide up under the finger: letting go without
+                // having moved isn't "put it away". Only a real drag down into the drawer takes it off.
+                val startedAt = finger
+                var travelled = 0f
                 while (true) {
                     val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                     c.consume()
                     if (!c.pressed) break
                     finger = boardAt + c.position
+                    travelled = maxOf(travelled, (finger - startedAt).getDistance())
                     edge = when {
                         c.position.y < zone -> -(zone - c.position.y) / 4f
                         c.position.y > size.height - zone - DRAWER_HEIGHT.toPx() && !drawerRect.contains(finger) -> (c.position.y - (size.height - zone - DRAWER_HEIGHT.toPx())) / 4f
@@ -966,7 +971,7 @@ private fun TileBoard(
                 }
                 edge = 0f
                 dragging = null
-                if (drawerRect.contains(finger)) {
+                if (drawerRect.contains(finger) && travelled > 48.dp.toPx()) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     editing?.onChange?.invoke(current.filter { it.id != id })
                 } else if (id == "convo.new") {

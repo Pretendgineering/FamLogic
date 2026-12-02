@@ -40,13 +40,20 @@ enum class Palette(val id: String, val title: String, val description: String) {
     Ocean("ocean", "Boring Blue", "Cool, calm, perfectly sensible blues."),
     Paper("paper", "Lofi Cabin", "Cream, wood and a deep red: beats to relax to."),
     Noir("noir", "Logic Noir", "Black, white and greys. Only what needs colour keeps it."),
-    Orange("orange", "Safety Cone", "Dark grey and a bright traffic-cone orange."),
-    Chill("chill", "Spider-Man", "Near-black and a web-slinging red."),
+    Orange("orange", "Suspicious Orange", "Dark grey and a bright traffic-cone orange."),
+    Chill("chill", "And Chill", "Near-black and a web-slinging red."),
     NightShift("nightshift", "Night Shift", "Warm amber on deep brown, easy on the eyes at 2 am."),
     Gamer("gamer", "Gamer Mode", "Black with magenta and cyan: RGB keyboard energy."),
     Couch("couch", "Grandma's Couch", "Dusty rose and olive on cream, like a floral sofa."),
     Contrast("contrast", "High contrast", "Black and white with strong accents, for bright rooms and easier reading."),
     ;
+
+    /** The name shown: adults get the funny ones (And Chill, Suspicious Orange), children the plain ones. */
+    fun label(child: Boolean): String = when {
+        this == Chill -> if (child) "Web-slinger" else "And Chill"
+        this == Orange -> if (child) "Safety Cone" else "Suspicious Orange"
+        else -> title
+    }
 
     /** Its main colour, for the picker. */
     val swatch: Long get() = tokens(this, false).accent

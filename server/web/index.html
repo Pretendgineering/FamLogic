@@ -132,8 +132,6 @@
         <div id="theme-picker"></div>
         <h2>Light or dark</h2>
         <select id="mode-select" aria-label="Light or dark"><option value="system">Same as this device</option><option value="light">Light</option><option value="dark">Dark</option></select>
-        <h2>Labels</h2>
-        <label class="switch-label" title="Map, Chat, Calendar… instead of Thereabouts, Chitchat, Datebook…"><input type="checkbox" class="switch" id="plain-names" role="switch"> Plain Labels: Map, Chat and Calendar instead of Thereabouts, Chitchat and Datebook</label>
         <h2>The bar on the left</h2>
         <p class="muted small">Drag to put the sections in your order. This browser only.</p>
         <ul class="list nav-order" id="nav-order"></ul>
@@ -355,9 +353,9 @@
 
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/vendor/qrcode/qrcode.js"></script>
-  <button type="button" id="steward-fab" class="steward-fab" hidden aria-label="Ask Steward" title="Ask Steward"></button>
-  <section id="steward-panel" class="steward-panel" hidden aria-label="Steward">
-    <header><span class="ri" id="steward-icon"></span><strong id="steward-title">Steward</strong><span class="muted small" id="steward-where"></span>
+  <button type="button" id="steward-fab" class="steward-fab" hidden aria-label="Ask the assistant" title="Ask the assistant"></button>
+  <section id="steward-panel" class="steward-panel" hidden aria-label="Assistant">
+    <header><span class="ri" id="steward-icon"></span><strong id="steward-title">Assistant</strong><span class="muted small" id="steward-where"></span>
       <button type="button" class="link" id="steward-clear" title="Start over">Start over</button>
       <button type="button" class="link" id="steward-close" aria-label="Close">✕</button></header>
     <ol id="steward-msgs"></ol>

@@ -1,15 +1,15 @@
-# Huddle: family meetings
+# Meetings: family meetings
 
 A family meeting with a little structure: a parent writes a short agenda, the family clicks
 through it together (on the TV, a tablet or the web console), hands out jobs or asks for
-volunteers, and keeps a few notes. When it's over, the jobs go onto the Docket.
+volunteers, and keeps a few notes. When it's over, the jobs go onto the Lists.
 
-Switch on **Huddle** in Settings → Modules.
+Switch on **Meetings** in Settings → Modules.
 
 ## Making a meeting
 
-Parents make meetings in the app (the **Meetings** tile), on the console's **Huddle** page, or by
-asking Steward: "set up a family meeting for Sunday about the holidays and this week's chores;
+Parents make meetings in the app (the **Meetings** tile), on the console's **Meetings** page, or by
+asking Assistant: "set up a family meeting for Sunday about the holidays and this week's chores;
 Sam does the bins".
 
 An agenda is written like this, one topic per slide:
@@ -40,7 +40,7 @@ switch it on in the TV's Settings). Then, on each topic:
 - **Add a job** and **Add a note**: type them, or on the TV press **Speak** and say them into
   the remote.
 
-At the end, **Send jobs to the Docket**: every job that has someone goes onto the Docket's
+At the end, **Send jobs to the Lists**: every job that has someone goes onto the Lists's
 **From family meetings** list, for that person, once. Jobs still waiting for a volunteer stay on
 the meeting.
 
@@ -48,8 +48,8 @@ the meeting.
 
 Each meeting is a note in the vault's `Meetings/` folder, in the same format as above, so it's
 also the minutes: open it in Obsidian (or any editor) to read or change it. A job that's gone to
-the Docket is marked 📋.
+the Lists is marked 📋.
 
 ## Building a meeting
 
-Press the buttons to add sections, in any order: **Wins and thank-yous** (each person's is added during the meeting), **Coming up** (next week's events from the Datebook, filled in for you), **Jobs to hand out** (give each to someone, or ask for a volunteer), **A vote** (choices everyone taps; on the TV, pick a choice and then who's voting) and **A topic**. Move sections up or down, or remove them. It's all still a note in the vault.
+Press the buttons to add sections, in any order: **Wins and thank-yous** (each person's is added during the meeting), **Coming up** (next week's events from the Calendar, filled in for you), **Jobs to hand out** (give each to someone, or ask for a volunteer), **A vote** (choices everyone taps; on the TV, pick a choice and then who's voting) and **A topic**. Move sections up or down, or remove them. It's all still a note in the vault.
