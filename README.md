@@ -38,7 +38,8 @@ Open `http://<server>:8080` and log in. For phones away from home, use a VPN (Ta
 | `FAMILY_NAME` | `Family` | |
 | `PUBLIC_URL` | auto | Set if invite links come out wrong |
 | `PUID`, `PGID` | `65532` | Run as your user (for a host vault folder) |
-| `VAULT_DIR` | `/data/vault` | Markdown notes folder |
+| `VAULT_DIR` | `/data/vault` | Markdown notes folder (also choosable in Settings; this wins if set) |
+| `OVERPASS_URL` | OpenStreetMap | Where "find shops and schools near home" asks (`off` to switch it off) |
 | `VOICE` | on | `off` disables speech |
 | `BACKUP_DAYS` | `7` | Daily backups in `/data/backups` |
 | `REPORT_TO` | built into the image | Where "Report a problem" goes (an email address) |

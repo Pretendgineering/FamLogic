@@ -194,14 +194,15 @@ fun SettingsScreen(
                 }
                 SettingsPage.Look -> {
                     LookCards(prefs)
+                    if (!Access.isDisplay && features != null) NavBarCard(prefs, features)
                     if (!limited && !Access.isChild) HomeScreenCard(onOpenHomeEditor)
                     VoiceCard(prefs)
                 }
                 SettingsPage.Alerts -> AlertsPage(prefs, features, shareLowBattery, onShareLowBatteryChange, members.filter { it.id != myId })
                 SettingsPage.Places -> {
                     if (supports("circles")) GroupsPage(prefs, sharing, circles, onCircleSharingChange, onCirclesChanged)
-                    if (supports("places")) FencesPage(prefs, circles, places, onEditPlace, shareArrivals, onShareArrivalsChange)
-                    if (supports("reminders") && features != null) RemindersCard(prefs, places)
+                    if (supports("places")) FencesPage(prefs, circles, places, onEditPlace, shareArrivals, onShareArrivalsChange, onCirclesChanged)
+                    if (supports("reminders") && features != null) RemindersCard(prefs, places, members)
                 }
                 SettingsPage.Pebble -> PebblePage(prefs, supports("index01"))
                 SettingsPage.About -> {
@@ -310,6 +311,47 @@ private fun HomeScreenCard(onOpenHomeEditor: () -> Unit) {
             }
         }
         Hint("With 4 or 5 across, narrow tiles show just their icon, as shortcuts. Don't need something? Put its tile back in the drawer while arranging.")
+    }
+}
+
+/**
+ * Look → Bottom Bar: which sections sit on the bar along the bottom (up to four besides Home),
+ * in what order, and whether it stays on the home screen. Like the web console's sidebar.
+ */
+@Composable
+private fun NavBarCard(prefs: Prefs, features: Set<String>) {
+    val available = visibleTabs(features, prefs).filter { it != Tab.Home }
+    if (available.isEmpty()) return
+    val context = LocalContext.current
+    // The chosen ones in their order, then the rest.
+    var chosen by remember { mutableStateOf(barTabs(features, prefs).filter { it != Tab.Home }) }
+    var onHome by remember { mutableStateOf(prefs.navOnHome) }
+    var order by remember { mutableStateOf(chosen + available.filter { it !in chosen }) }
+    fun save(newOrder: List<Tab>, newChosen: Set<Tab>) {
+        order = newOrder
+        chosen = newOrder.filter { it in newChosen }
+        prefs.navTabs = chosen.joinToString(",") { it.name }.ifEmpty { "-" } // "-": none chosen, not "the usual"
+    }
+    SettingsCard("Bottom Bar") {
+        Hint("Choose what sits along the bottom, and in what order. Home is always first. A phone's bar holds four more.")
+        order.forEachIndexed { i, t ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TabIcon(t, t in chosen, 24.dp)
+                Text(tabLook(t).third, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                androidx.compose.material3.IconButton(enabled = i > 0, onClick = { save(order.toMutableList().also { java.util.Collections.swap(it, i, i - 1) }, chosen.toSet()) }) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up")
+                }
+                androidx.compose.material3.IconButton(enabled = i < order.lastIndex, onClick = { save(order.toMutableList().also { java.util.Collections.swap(it, i, i + 1) }, chosen.toSet()) }) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down")
+                }
+                Switch(checked = t in chosen, colors = accentSwitch(), onCheckedChange = { on ->
+                    if (on && chosen.size >= 4) {
+                        android.widget.Toast.makeText(context, "A phone's bar holds Home and four more. Switch another off first.", android.widget.Toast.LENGTH_SHORT).show()
+                    } else save(order, if (on) chosen.toSet() + t else chosen.toSet() - t)
+                })
+            }
+        }
+        SwitchRow(title = "Keep it on the home screen", detail = "Off: the bar slides away on Home, where the tiles lead everywhere.", checked = onHome, onChange = { onHome = it; prefs.navOnHome = it })
     }
 }
 
@@ -531,6 +573,7 @@ private fun FencesPage(
     onEditPlace: (PlaceEdit) -> Unit,
     shareArrivals: Boolean?,
     onShareArrivalsChange: (Boolean) -> Unit,
+    onPlacesChanged: () -> Unit = {},
 ) {
     var notifyArrivals by remember { mutableStateOf(prefs.notifyArrivals) }
     var notifyDepartures by remember { mutableStateOf(prefs.notifyDepartures) }
@@ -542,7 +585,13 @@ private fun FencesPage(
         if (places.isEmpty()) {
             Text("No fences yet.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
         }
-        places.forEach { p ->
+        val anyGroup = places.any { it.category.isNotEmpty() }
+        var lastGroup: String? = null
+        places.sortedWith(compareBy({ it.category.isEmpty() }, { it.category }, { it.name })).forEach { p ->
+            if (anyGroup && p.category != lastGroup) {
+                lastGroup = p.category
+                Text(p.category.ifEmpty { "Other places" }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp))
+            }
             Row(
                 Modifier.fillMaxWidth().clickable { onEditPlace(PlaceEdit.Edit(p)) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -570,6 +619,11 @@ private fun FencesPage(
         }
         FilledTonalButton(onClick = { onEditPlace(PlaceEdit.Add()) }, modifier = Modifier.padding(top = 8.dp)) { Text("Add a fence…") }
         Hint("You can also long-press the map to add one at that spot.")
+        if (prefs.role == "parent" || prefs.role == "grandparent") {
+            var looking by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { looking = true }, enabled = places.isNotEmpty(), modifier = Modifier.padding(top = 4.dp)) { Text("Find shops, fuel and schools near home…") }
+            if (looking) NearbyDialog(prefs, places) { looking = false; onPlacesChanged() }
+        }
     }
     if (circles.size > 1) {
         var mutedGroups by remember { mutableStateOf(prefs.mutedGroups) }

@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -24,7 +25,9 @@ type Place struct {
 	Schedule *Schedule `json:"schedule,omitempty"`
 	// Kind: "grocery" (a shop: leaving it asks "just been shopping?") or "fuel" (a
 	// station: "did you just fill up?"); "" for an ordinary place.
-	Kind      string `json:"kind,omitempty"`
+	Kind string `json:"kind,omitempty"`
+	// Category groups fences in lists ("Shops", "Fuel", "Schools", "Family"): the family's own words.
+	Category  string `json:"category,omitempty"`
 	CreatedAt int64  `json:"createdAt"`
 }
 
@@ -142,6 +145,7 @@ type PlaceUpdate struct {
 	SetSchedule bool
 	Schedule    *Schedule
 	Kind        *string
+	Category    *string
 }
 
 // UpdatePlace renames, moves, resizes or reschedules a place. byMember must be in its circle.
@@ -162,6 +166,9 @@ func (s *Store) UpdatePlace(byMember, id string, u PlaceUpdate) (*Place, error) 
 	}
 	if radius != nil {
 		next.Radius = *radius
+	}
+	if u.Category != nil {
+		next.Category = cleanPlaceCategory(*u.Category)
 	}
 	if u.Kind != nil {
 		next.Kind = cleanPlaceKind(*u.Kind)
@@ -244,6 +251,14 @@ func (s *Store) checkPlacesLocked(m *Member, loc Location) {
 			pr.OutsideSince = 0 // back inside (or in the buffer zone): no departure
 		}
 	}
+}
+
+func cleanPlaceCategory(c string) string {
+	c = strings.Join(strings.Fields(c), " ")
+	if r := []rune(c); len(r) > 24 {
+		c = string(r[:24])
+	}
+	return c
 }
 
 func cleanPlaceKind(k string) string {

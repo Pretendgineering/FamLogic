@@ -169,6 +169,7 @@
         <h2>Notes vault</h2>
         <dl class="facts" id="vault-facts"></dl>
         <p class="muted small" id="vault-help"></p>
+        <div id="vault-move"></div>
         <p class="muted small">Family name, admin password and other server options are set in <code>docker-compose.yml</code> (see the README).</p>
         <p class="muted small">FamLogic is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. <a href="https://github.com/Pretendgineering/FamLogic">Source code</a>.</p>
       </section>
@@ -234,8 +235,10 @@
         <section class="panel" data-panel="fences" hidden>
           <button id="new-place-btn" class="tonal wide admin-only">+ Add fence</button>
           <p class="muted small">Areas like Home, Work or Grandma's. Everyone in the fence's group is told when someone arrives or leaves.</p>
+          <button id="look-around-btn" class="secondary wide admin-only" type="button">Find shops, fuel stations and schools near home</button>
           <ul id="places" class="list"></ul>
           <p id="no-places" class="muted" hidden>No fences yet.</p>
+          <div id="fence-reminders" class="admin-only"></div>
         </section>
 
         <div class="aside-foot">
@@ -309,6 +312,7 @@
       <label>Size (radius in metres) <input id="place-radius" type="number" min="30" max="5000" step="10" value="150" required></label>
       <label id="place-circle-label">Group <select id="place-circle"></select></label>
       <label>What it is <select id="place-kind"><option value="">An ordinary place</option><option value="grocery">A shop (after leaving: "just been shopping?")</option><option value="fuel">A fuel station (after leaving: "did you just fill up?")</option></select></label>
+      <label>Group <input id="place-category" list="place-categories" maxlength="24" placeholder="e.g. Shops, Fuel, Schools, Family"><datalist id="place-categories"></datalist></label>
       <div class="schedule" id="place-schedule-box">
         <label class="check"><input type="checkbox" id="place-sched-on"> Only alert at certain times</label>
         <div id="place-sched" hidden>

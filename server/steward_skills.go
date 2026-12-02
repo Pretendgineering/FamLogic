@@ -66,6 +66,11 @@ var stewardSkills = []stewardSkill{
 		`- A child asking for something they can't do with a tap: ask_a_parent, then tell them you've asked.`,
 		[]string{"list_people", "read_feed", "ask_a_parent"},
 		[]string{"who's home", "whos home", "where is", "happened", "today so far", "arrived", "feed"}},
+	{"places", "Fences: reminders for arriving at or leaving a place",
+		`- "Remind me when I get to the shop" is add_reminder (when arrive); "when I leave" is when leave. Say who it's for; only grown-ups can remind others.
+- Check what's already set with list_reminders.`,
+		[]string{"list_reminders", "add_reminder"},
+		[]string{"when i get to", "when i get home", "when i arrive", "when i leave", "when we get to", "when she gets", "when he gets", "remind me at", "remind us"}},
 	{"profiles", "Dossier: each person's profile (birthday, allergies, medicines, sleep, likes, sizes, doctor, emergency contacts)",
 		`- Read a profile before changing it, and keep what's there unless asked to remove it.`,
 		[]string{"list_profiles", "set_profile"},

@@ -184,6 +184,13 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.58.0: Fences in groups, reminders for everyone, a bottom bar you choose
+- **Fence groups:** give a fence a group (Shops, Fuel, Schools, Family, Work, or your own word in the console) and the lists group them. In the app, the fence editor and its More… page have chips; the console has a Group box.
+- **Look around home:** Fences has a **Find shops, fuel stations and schools near home** button (console and app, grown-ups only). It asks OpenStreetMap, sending only the coordinates of Home, and lists named places within about 3 km; tick the ones you want and each becomes a fence, with shops and fuel stations set to ask the "just been shopping?" and "did you just fill up?" questions.
+- **Fence reminders, everywhere:** remind yourself, one person or everyone in the group, when they arrive at or leave a fence, once or every time (not more than once in 30 minutes). Set them in the app (Settings → Fences), in the console (Fences), or tell Steward ("remind everyone to bring the form when they get to school"). Grown-ups see everyone's and can take any away.
+- **A bottom bar you choose:** Settings → Look → Bottom Bar: switch sections on or off (Home plus four more on a phone), put them in order, and say whether the bar stays on the Home screen (it does now, unless you slide it away).
+- **A folder of your choice for the notes:** Settings → Server and backup → Notes vault: pick any folder inside the container (the default is `/data/vault`). Nothing is deleted: an existing vault there is used as it is, and an empty one can be filled with a copy of your notes. Needs a restart (about ten seconds). `VAULT_DIR` in the container's settings still wins.
+
 ### ✅ 0.57.0: A clearer Easy-viewing chat, and pins that glide
 - **Easy-viewing chat:** the open chat has a thick bar down its edge and a bold name in the list, and the chat's own bar is in the theme's colour. Your messages are on the right in the theme colour; everyone else's are on the left in their own colour, with their picture and name. Each bubble stays in its lane (the words wrap before they reach the far side), and the read-aloud button has its own column at the outer edge instead of sitting between bubbles.
 - **Pins that move like people do:** a pin glides from one position to the next, a fix behind (about the time between two updates), instead of jumping. In the app and the console.
@@ -204,12 +211,8 @@ In this order (each is finished before the next starts):
    - **web search** through your own SearXNG server, so nothing goes to a search company;
    - **a model for each module** (local only, cloud only, or one with the other as a fallback), and cloud prompts that **hide who people are** ("User 1", "User 2") with the key to the swap kept as a note in the vault you can read and change, like a hosts file.
 8. **Fences, smarter:**
-   - fences in groups (Shops, Fuel, Schools...), and a first-time look around home for shops, fuel stations and schools, offered as a list to tick;
-   - fence reminders everywhere: made by hand in the app and console or through Steward, on arriving or on leaving, for one person or everyone;
    - a calendar event like "Dentist" offering to make a fence for the dentist's.
 10. **Tiles:** while dragging, the outline shows the tile resized to fit with the fewest changes (nothing changes until you drop), in the app and the console; the console's Home lets tiles move out of each other's way as they do on the phone, with free placement and no auto-packing.
-11. **Bottom bar in the app** on every screen including Home, with the tabs you choose (Settings, like the console's sidebar).
-13. **A folder of your choice for the vault:** pick the folder inside the container in Settings (default `/data/vault`), so you can mount your own, or restore, without copying around.
 
 ### ⏳ Bigger builds, after those
 1. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).

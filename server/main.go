@@ -78,7 +78,7 @@ func loadConfig() (Config, error) {
 		return c, errors.New("SILENCE_HOURS must be a whole number of hours (0 turns the alert off)")
 	}
 	c.SilenceAfter = time.Duration(silence) * time.Hour
-	c.VaultDir = filepath.Clean(env("VAULT_DIR", filepath.Join(c.DataDir, "vault")))
+	c.VaultDir = filepath.Clean(env("VAULT_DIR", chosenVault(c.DataDir)))
 	c.BackupDays, err = strconv.Atoi(env("BACKUP_DAYS", "7"))
 	if err != nil || c.BackupDays < 0 {
 		return c, errors.New("BACKUP_DAYS must be a whole number (0 turns backups off)")

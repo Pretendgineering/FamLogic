@@ -236,3 +236,31 @@ func TestNudgesAndPausedLocation(t *testing.T) {
 		t.Fatalf("paused nudge leaked a location: %+v", evs)
 	}
 }
+
+func TestFenceReminderForEveryone(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	family := ""
+	e.cookie = f.owner
+	_, adm := e.do("GET", "/api/admin/members", "", nil)
+	family = adm["circles"].([]any)[0].(map[string]any)["id"].(string)
+	e.cookie = nil
+	_, p := e.status("POST", "/api/places", f.mom, map[string]any{"circleId": family, "name": "Shop", "lat": homeLat, "lon": homeLon, "radius": 100})
+	place := p["id"].(string)
+	// A child can only remind themselves.
+	if st, _ := e.status("POST", "/api/reminders", f.teen, map[string]any{"placeId": place, "text": "Milk", "who": []string{"everyone"}}); st != 403 {
+		t.Fatalf("a child reminding others: %d", st)
+	}
+	// A parent reminds everyone, every time.
+	if st, out := e.status("POST", "/api/reminders", f.mom, map[string]any{"placeId": place, "text": "Get milk", "who": []string{"everyone"}, "repeat": true}); st != 200 {
+		t.Fatalf("everyone: %d %v", st, out)
+	}
+	_, mine := e.status("GET", "/api/reminders", f.teen, nil)
+	if len(mine["reminders"].([]any)) != 1 || mine["reminders"].([]any)[0].(map[string]any)["repeat"] != true {
+		t.Fatalf("the teen's reminders: %v", mine)
+	}
+	_, all := e.status("GET", "/api/reminders?all=1", f.mom, nil)
+	if len(all["reminders"].([]any)) < 3 {
+		t.Fatalf("everyone's reminders: %v", all)
+	}
+}

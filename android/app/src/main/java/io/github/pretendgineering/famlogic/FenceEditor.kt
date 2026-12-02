@@ -41,6 +41,9 @@ import org.osmdroid.views.overlay.Overlay
 import java.io.IOException
 
 /** What a fence is: an ordinary place, or one that asks after you leave. */
+/** Groups to list fences under (a chip each; the console takes any word). */
+val FENCE_CATEGORIES = listOf("Shops", "Fuel", "Schools", "Family", "Work")
+
 val FENCE_KINDS = listOf("" to "Ordinary", "grocery" to "Shop", "fuel" to "Fuel station")
 
 /** A fence being placed or changed on the map. [id] is null for a new one. */
@@ -53,11 +56,12 @@ data class FenceDraft(
     val circleId: String,
     val schedule: FenceSchedule? = null,
     val kind: String = "",
+    val category: String = "",
 ) {
-    fun asPlace() = Place(id ?: "", circleId, name, lat, lon, radius, schedule, kind)
+    fun asPlace() = Place(id ?: "", circleId, name, lat, lon, radius, schedule, kind, category)
 
     companion object {
-        fun of(p: Place) = FenceDraft(p.id, p.name, p.lat, p.lon, p.radius, p.circleId, p.schedule, p.kind)
+        fun of(p: Place) = FenceDraft(p.id, p.name, p.lat, p.lon, p.radius, p.circleId, p.schedule, p.kind, p.category)
         /** 50 m, or 150 ft where people think in feet. */
         val DEFAULT_RADIUS get() = if (Units.imperial) 45.75 else 50.0
         const val MIN_RADIUS = 30.0
@@ -222,6 +226,10 @@ fun FenceEditBar(
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FENCE_KINDS.forEach { (k, label) -> FilterChip(selected = draft.kind == k, onClick = { onChange(draft.copy(kind = k)) }, label = { Text(label) }) }
             }
+            // The group it's listed under.
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FENCE_CATEGORIES.forEach { c -> FilterChip(selected = draft.category == c, onClick = { onChange(draft.copy(category = if (draft.category == c) "" else c)) }, label = { Text(c) }) }
+            }
             // Arrive/leave alerts for this fence, right here, with a test.
             if (draft.id != null) {
                 var alerts by remember(draft.id) { mutableStateOf(draft.id !in prefs.mutedPlaces) }
@@ -258,9 +266,9 @@ fun FenceEditBar(
                             try {
                                 val api = Api(prefs.serverUrl, prefs.token)
                                 if (draft.id == null) {
-                                    api.createPlace(draft.circleId, draft.name.trim(), draft.lat, draft.lon, draft.radius, draft.schedule, canSchedule, draft.kind)
+                                    api.createPlace(draft.circleId, draft.name.trim(), draft.lat, draft.lon, draft.radius, draft.schedule, canSchedule, draft.kind, draft.category)
                                 } else {
-                                    api.updatePlace(draft.id, draft.name.trim(), draft.radius, draft.lat, draft.lon, draft.schedule, canSchedule, draft.kind)
+                                    api.updatePlace(draft.id, draft.name.trim(), draft.radius, draft.lat, draft.lon, draft.schedule, canSchedule, draft.kind, draft.category)
                                 }
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onDone(true)

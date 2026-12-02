@@ -100,10 +100,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/sos/end", s.device(s.handleSOSEnd))
 	mux.HandleFunc("POST /api/sos/{id}/seen", s.device(s.handleSOSSeen))
 	mux.HandleFunc("POST /api/requests", s.device(s.handleRequest))
-	mux.HandleFunc("GET /api/reminders", s.device(s.handleListReminders))
-	mux.HandleFunc("POST /api/reminders", s.device(s.handleAddReminder))
-	mux.HandleFunc("DELETE /api/reminders/{id}", s.device(s.handleDeleteReminder))
-	mux.HandleFunc("POST /api/reminders/{id}/delete", s.device(s.handleDeleteReminder)) // for clients that can't send DELETE
+	mux.HandleFunc("GET /api/reminders", s.choreAuth(s.handleListReminders))
+	mux.HandleFunc("POST /api/reminders", s.choreAuth(s.handleAddReminder))
+	mux.HandleFunc("DELETE /api/reminders/{id}", s.choreAuth(s.handleDeleteReminder))
+	mux.HandleFunc("POST /api/reminders/{id}/delete", s.choreAuth(s.handleDeleteReminder)) // for clients that can't send DELETE
 	mux.HandleFunc("GET /api/me/index", s.device(s.handleIndexSettings))
 	mux.HandleFunc("POST /api/me/index/reset", s.device(s.handleIndexSettings))
 	// Pebble Index 01 ring webhooks: authenticated by the secret in the URL (and optional signing).
@@ -198,6 +198,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
 	mux.HandleFunc("DELETE /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
 	mux.HandleFunc("GET /api/wrapup", s.choreAuth(s.handleWrapUp))
+	mux.HandleFunc("GET /api/places/nearby", s.choreAuth(s.handleNearbyPlaces))
 	mux.HandleFunc("POST /api/report", s.choreAuth(s.handleReport))
 	mux.HandleFunc("GET /api/report", s.choreAuth(s.handleReportInfo))
 	mux.HandleFunc("PUT /api/wrapup", s.choreAuth(s.handleWrapUp))
@@ -291,6 +292,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/keys", s.admin(s.handleAdminCreateKey))
 	mux.HandleFunc("DELETE /api/admin/keys/{id}", s.admin(s.handleAdminRevokeKey))
 	mux.HandleFunc("GET /api/admin/vault", s.admin(s.handleAdminVault))
+	mux.HandleFunc("PUT /api/admin/vault", s.admin(s.handleAdminSetVault))
 	mux.HandleFunc("PUT /api/family/pin", s.device(s.handleFamilyPIN))
 	mux.HandleFunc("GET /api/admin/pin", s.admin(s.handleAdminPIN))
 	mux.HandleFunc("PUT /api/admin/family", s.admin(s.handleAdminFamily))
@@ -1104,29 +1106,120 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request, me *Membe
 	}
 }
 
+// GET /api/reminders: yours. Grown-ups can add ?all=1 for everyone's (with names and fence names).
 func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me *Member) {
+	if r.URL.Query().Get("all") == "1" && isAdult(me) {
+		places := map[string]string{}
+		visible := s.store.PlacesFor(me.ID)
+		if me.ID == "admin" { // the console's admin session isn't in any group: all fences
+			visible = s.store.AllPlaces()
+		}
+		for _, p := range visible {
+			places[p.ID] = p.Name
+		}
+		out := []map[string]any{}
+		for _, m := range s.store.Members() {
+			for _, rem := range s.store.RemindersFor(m.ID) {
+				if _, ok := places[rem.PlaceID]; !ok {
+					continue
+				}
+				out = append(out, map[string]any{"id": rem.ID, "memberId": m.ID, "name": m.Name, "placeId": rem.PlaceID, "place": places[rem.PlaceID],
+					"text": rem.Text, "onLeave": rem.OnLeave, "repeat": rem.Repeat, "by": rem.By})
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"reminders": out})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"reminders": s.store.RemindersFor(me.ID)})
+}
+
+// peopleIn are the people (not displays, not non-users) in a fence's group, for a reminder meant for them.
+func (s *Server) reminderPeople(placeID string) []*Member {
+	var out []*Member
+	for _, m := range s.store.Members() {
+		if m.Display || m.role() == RoleDependent {
+			continue
+		}
+		for _, p := range s.store.PlacesFor(m.ID) {
+			if p.ID == placeID {
+				mm := m
+				out = append(out, &mm)
+				break
+			}
+		}
+	}
+	return out
 }
 
 func (s *Server) handleAddReminder(w http.ResponseWriter, r *http.Request, me *Member) {
 	var req struct {
-		PlaceID string `json:"placeId"`
-		Text    string `json:"text"`
-		OnLeave bool   `json:"onLeave"`
+		PlaceID string   `json:"placeId"`
+		Text    string   `json:"text"`
+		OnLeave bool     `json:"onLeave"`
+		Repeat  bool     `json:"repeat"`
+		Who     []string `json:"who"` // grown-ups only: member ids, or "everyone"; empty is you
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	rem, err := s.store.AddReminder(me.ID, req.PlaceID, req.Text, req.OnLeave)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, capitalize(err.Error()))
+	targets := []*Member{me}
+	if len(req.Who) > 0 {
+		if !isAdult(me) {
+			writeError(w, http.StatusForbidden, "ask a grown-up to set a reminder for someone else")
+			return
+		}
+		targets = nil
+		if slices.Contains(req.Who, "everyone") {
+			targets = s.reminderPeople(req.PlaceID)
+		} else {
+			for _, id := range req.Who {
+				if m, ok := s.store.MemberByID(s.personID(id)); ok {
+					targets = append(targets, m)
+				}
+			}
+		}
+		if len(targets) == 0 {
+			writeError(w, http.StatusBadRequest, "nobody in that fence's group to remind")
+			return
+		}
+	}
+	var first *Reminder
+	for _, m := range targets {
+		by := ""
+		if m.ID != me.ID {
+			by = me.ID
+		}
+		rem, err := s.store.AddReminderFor(m.ID, req.PlaceID, req.Text, req.OnLeave, req.Repeat, by)
+		if err != nil {
+			if len(targets) == 1 {
+				writeError(w, http.StatusBadRequest, capitalize(err.Error()))
+				return
+			}
+			continue // someone isn't in that fence's group: skip them
+		}
+		if first == nil {
+			first = rem
+		}
+	}
+	if first == nil {
+		writeError(w, http.StatusBadRequest, "couldn't set that reminder")
 		return
 	}
-	writeJSON(w, http.StatusOK, rem)
+	writeJSON(w, http.StatusOK, first)
 }
 
 func (s *Server) handleDeleteReminder(w http.ResponseWriter, r *http.Request, me *Member) {
-	if err := s.store.DeleteReminder(me.ID, r.PathValue("id")); err != nil {
+	owner := me.ID
+	if isAdult(me) {
+		for _, m := range s.store.Members() { // a grown-up can take away anyone's
+			for _, rem := range s.store.RemindersFor(m.ID) {
+				if rem.ID == r.PathValue("id") {
+					owner = m.ID
+				}
+			}
+		}
+	}
+	if err := s.store.DeleteReminder(owner, r.PathValue("id")); err != nil {
 		writeError(w, http.StatusNotFound, "no such reminder")
 		return
 	}
@@ -1689,6 +1782,7 @@ type placeRequest struct {
 	// Absent: unchanged. null: always alert. Object: alert only at those times.
 	Schedule json.RawMessage `json:"schedule"`
 	Kind     *string         `json:"kind"` // grocery, fuel or ""
+	Category *string         `json:"category"`
 }
 
 // schedule reads the schedule field: whether it was sent, and what it says.
@@ -1733,7 +1827,11 @@ func (s *Server) createPlace(w http.ResponseWriter, r *http.Request, byMember st
 	if req.Kind != nil {
 		kind = cleanPlaceKind(*req.Kind)
 	}
-	p, err := s.store.CreatePlace(byMember, Place{CircleID: req.CircleID, Name: *req.Name, Lat: *req.Lat, Lon: *req.Lon, Radius: *req.Radius, Schedule: sc, Kind: kind})
+	category := ""
+	if req.Category != nil {
+		category = cleanPlaceCategory(*req.Category)
+	}
+	p, err := s.store.CreatePlace(byMember, Place{CircleID: req.CircleID, Name: *req.Name, Lat: *req.Lat, Lon: *req.Lon, Radius: *req.Radius, Schedule: sc, Kind: kind, Category: category})
 	s.writePlaceResult(w, p, err)
 }
 
@@ -1751,7 +1849,7 @@ func (s *Server) updatePlace(w http.ResponseWriter, r *http.Request, byMember st
 		writeError(w, http.StatusBadRequest, capitalize(ErrBadSchedule.Error()))
 		return
 	}
-	p, err := s.store.UpdatePlace(byMember, r.PathValue("id"), PlaceUpdate{Name: req.Name, Lat: req.Lat, Lon: req.Lon, Radius: req.Radius, SetSchedule: set, Schedule: sc, Kind: req.Kind})
+	p, err := s.store.UpdatePlace(byMember, r.PathValue("id"), PlaceUpdate{Name: req.Name, Lat: req.Lat, Lon: req.Lon, Radius: req.Radius, SetSchedule: set, Schedule: sc, Kind: req.Kind, Category: req.Category})
 	s.writePlaceResult(w, p, err)
 }
 

@@ -236,6 +236,47 @@ var stewardTools = []stewardTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleAddPantry, "POST", "/api/pantry", nil, a)
 		}},
+	{"list_reminders", "Reminders that go off when someone arrives at or leaves a fence (a place), with whose they are.", obj(map[string]any{}),
+		func(s *Server, me *Member, a map[string]any) any {
+			return s.callAs(me, s.handleListReminders, "GET", "/api/reminders?all=1", nil, nil)
+		}},
+	{"add_reminder", "Remind someone when they arrive at or leave a place (a fence).", obj(map[string]any{
+		"place":  str("The place's name or id, e.g. Home or the Co-op"),
+		"text":   str("What to remind them of, short"),
+		"when":   str("arrive (the default) or leave"),
+		"who":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names, or [\"everyone\"]; empty for whoever is talking"},
+		"repeat": map[string]any{"type": "boolean", "description": "True to remind every time, not just once"},
+	}, "place", "text"),
+		func(s *Server, me *Member, a map[string]any) any {
+			placeID := ""
+			want := strings.ToLower(strings.TrimSpace(argStr(a, "place")))
+			for _, p := range s.store.PlacesFor(me.ID) {
+				if p.ID == argStr(a, "place") || strings.ToLower(p.Name) == want {
+					placeID = p.ID
+				}
+			}
+			if placeID == "" {
+				return map[string]any{"error": "no fence with that name; check the name"}
+			}
+			body := map[string]any{"placeId": placeID, "text": argStr(a, "text"), "onLeave": strings.HasPrefix(strings.ToLower(argStr(a, "when")), "leav")}
+			if r, ok := a["repeat"].(bool); ok {
+				body["repeat"] = r
+			}
+			if list, ok := a["who"].([]any); ok && len(list) > 0 {
+				who := []string{}
+				for _, w := range list {
+					if ws, ok := w.(string); ok {
+						if strings.EqualFold(ws, "everyone") {
+							who = append(who, "everyone")
+						} else {
+							who = append(who, s.personID(ws))
+						}
+					}
+				}
+				body["who"] = who
+			}
+			return s.callAs(me, s.handleAddReminder, "POST", "/api/reminders", nil, body)
+		}},
 	{"list_routines", "Every routine (id, title, steps, when it repeats, paused) and which are on for whom now.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleRoutines, "GET", "/api/routines", nil, nil)

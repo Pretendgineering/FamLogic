@@ -578,7 +578,16 @@ async function showTrail(m) {
 
 function renderPlaces() {
   const shown = circleFilter ? places.filter((p) => p.circleId === circleFilter) : places;
-  $("#places").replaceChildren(...shown.map((p) => el("li", { class: "clickable", onclick: () => map.setView([p.lat, p.lon], 16) },
+  // Grouped (Shops, Fuel, Schools...) when any fence has a group; ungrouped ones first.
+  const ordered = [...shown].sort((a, b) => (a.category || "").localeCompare(b.category || "") || a.name.localeCompare(b.name));
+  const grouped = ordered.some((p) => p.category);
+  const rows = [];
+  let lastCat = null;
+  for (const p of ordered) {
+    if (grouped && (p.category || "") !== lastCat) { lastCat = p.category || ""; rows.push(el("li", { class: "group-head" }, lastCat || "Other places")); }
+    rows.push(p);
+  }
+  $("#places").replaceChildren(...rows.map((p) => p instanceof Node ? p : el("li", { class: "clickable", onclick: () => map.setView([p.lat, p.lon], 16) },
     el("div", { class: "grow" },
       el("div", { class: "title" }, p.name),
       el("div", { class: "sub" }, `${Math.round(p.radius)} m` + (circles.length > 1 ? ` · ${circleName(p.circleId)}` : "") +
@@ -590,6 +599,7 @@ function renderPlaces() {
       ["Delete fence…", () => deletePlace(p), "danger"],
     ]))));
   $("#no-places").hidden = shown.length > 0;
+  renderFenceReminders();
 
   // On the map: a shaded circle with the name.
   if (!map) return;
@@ -659,6 +669,8 @@ function openPlaceDialog(draft) {
   sel.value = draft.circleId || circleFilter || (circles[0] && circles[0].id) || "";
   sel.disabled = editing; // a fence stays in its group
   $("#place-kind").value = draft.kind || "";
+  $("#place-category").value = draft.category || "";
+  $("#place-categories").replaceChildren(...[...new Set(["Shops", "Fuel", "Schools", "Family", "Friends", "Work", ...places.map((p) => p.category).filter(Boolean)])].map((c) => el("option", { value: c })));
   $("#place-circle-label").hidden = circles.length < 2;
   setWhere(draft.where || (draft.lat != null ? (editing ? "Where it is now (search or pick to move it)" : "The spot you picked") : "Not chosen yet"));
   $("#place-search").value = "";
@@ -709,7 +721,7 @@ $("#place-form").addEventListener("submit", async (e) => {
     alert("Choose where the fence goes: search for an address or pick a spot on the map.");
     return;
   }
-  const body = { name: $("#place-name").value, radius: Number($("#place-radius").value), lat: placeDraft.lat, lon: placeDraft.lon, kind: $("#place-kind").value };
+  const body = { name: $("#place-name").value, radius: Number($("#place-radius").value), lat: placeDraft.lat, lon: placeDraft.lon, kind: $("#place-kind").value, category: $("#place-category").value.trim() };
   if (serverFeatures.includes("schedules")) {
     body.schedule = scheduleFromFields();
     if (body.schedule && !body.schedule.days.length) {
@@ -1865,9 +1877,30 @@ async function renderVault() {
   if (v.error) facts.push(["Problem", v.error]);
   $("#vault-facts").replaceChildren(...facts.flatMap(([k, val]) => [el("dt", {}, k), el("dd", {}, val)]));
   $("#vault-help").replaceChildren(
-    "Lists, chores, meals and people as Markdown files, for Obsidian, Syncthing and AI agents. To keep them in a folder on the host, mount it at ",
-    el("code", {}, "/data/vault"), " in docker-compose.yml and set ", el("code", {}, "PUID"), "/", el("code", {}, "PGID"),
-    " to your user (see the README). How the notes are written: ", el("a", { href: "/api/v1/vault/guide", target: "_blank" }, "the formatting guide"), ".");
+    "Lists, chores, meals and people as Markdown files, for Obsidian, Syncthing and AI agents. To keep them on the host, mount a folder into the container (and set ",
+    el("code", {}, "PUID"), "/", el("code", {}, "PGID"), " to your user), then choose where it is here. How the notes are written: ",
+    el("a", { href: "/api/v1/vault/guide", target: "_blank" }, "the formatting guide"), ".");
+  // Choose another folder inside the container. Nothing is deleted: an existing vault there is used as it is
+  // (a mounted or restored one), and an empty one can be filled with a copy of the notes now.
+  const box = $("#vault-move");
+  if (v.fromEnv) { box.replaceChildren(el("p", { class: "muted small" }, "The folder is set by VAULT_DIR in the container's settings; change it there.")); return; }
+  const path = el("input", { value: v.path || "", placeholder: v.default, "aria-label": "Notes folder" });
+  const copy = el("input", { type: "checkbox", class: "switch", role: "switch", checked: "" });
+  const go = el("button", { type: "submit" }, "Use this folder");
+  const form = el("form", { class: "upkeep-add" }, el("label", {}, "Notes folder (inside the container)", path),
+    el("label", { class: "switch-label" }, copy, "If the folder is empty, copy the notes there"),
+    el("p", { class: "muted small" }, `Leave it empty to go back to ${v.default}. Nothing is deleted, and the server restarts (about ten seconds).`), el("div", { class: "row" }, go));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!confirm("Use this folder for the notes? The server will restart.")) return;
+    go.disabled = true;
+    try {
+      const r = await api("PUT", "/api/admin/vault", { path: path.value.trim(), copy: copy.checked });
+      toast(r.copied ? "Notes copied. Restarting…" : "Restarting…");
+      setTimeout(() => location.reload(), 8000);
+    } catch (err) { alert(err.message); go.disabled = false; }
+  });
+  box.replaceChildren(form);
 }
 
 $("#module-list").addEventListener("change", () => { modulesDirty = true; });
@@ -4231,4 +4264,68 @@ $("#report-btn").addEventListener("click", async () => {
   });
   dlg.addEventListener("close", () => dlg.remove());
   dlg.append(form); document.body.append(dlg); dlg.showModal(); text.focus();
+});
+
+// Reminders that go off when someone arrives at or leaves a fence: everyone's, with a form to add one.
+let remindersDrawn = "";
+async function renderFenceReminders() {
+  const box = $("#fence-reminders");
+  if (!isAdmin() || !places.length) { box.replaceChildren(); return; }
+  let list = [];
+  try { list = (await api("GET", "/api/reminders?all=1")).reminders || []; } catch (_) { return; }
+  const sig = JSON.stringify([list, places.map((p) => p.id), lastMembers.map((m) => m.id)]);
+  if (sig === remindersDrawn && box.childElementCount) return;
+  remindersDrawn = sig;
+  const place = el("select", { "aria-label": "Fence" }, ...places.map((p) => el("option", { value: p.id }, p.name)));
+  const when = el("select", { "aria-label": "When" }, el("option", { value: "arrive" }, "When they arrive"), el("option", { value: "leave" }, "When they leave"));
+  const who = el("select", { "aria-label": "Who" }, el("option", { value: "everyone" }, "Everyone in the group"),
+    ...lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display").map((m) => el("option", { value: m.id }, m.name)));
+  const text = el("input", { placeholder: "Remind them to…", maxlength: "140" });
+  const repeat = el("input", { type: "checkbox", class: "switch", role: "switch" });
+  const form = el("form", { class: "upkeep-add" }, el("h2", {}, "Fence reminders"),
+    el("p", { class: "muted small" }, "A note that goes off when someone gets to a fence or leaves it. Once, or every time."),
+    el("div", { class: "row" }, el("label", {}, "Fence", place), el("label", {}, "When", when), el("label", {}, "Who", who)),
+    el("label", {}, "Remind them", text), el("label", { class: "switch-label" }, repeat, "Every time, not just once"),
+    el("div", { class: "row" }, el("button", { type: "submit" }, "Add reminder")));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!text.value.trim()) return;
+    try {
+      await api("POST", "/api/reminders", { placeId: place.value, text: text.value.trim(), onLeave: when.value === "leave", repeat: repeat.checked, who: [who.value] });
+      remindersDrawn = ""; toast("Reminder set"); renderFenceReminders();
+    } catch (err) { alert(err.message); }
+  });
+  const rows = list.map((r) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, r.text),
+    el("div", { class: "sub" }, `${r.name} · ${r.onLeave ? "leaving" : "arriving at"} ${r.place}${r.repeat ? " · every time" : " · once"}`)),
+    el("button", { type: "button", class: "link danger", onclick: async () => { try { await api("POST", `/api/reminders/${r.id}/delete`); remindersDrawn = ""; renderFenceReminders(); } catch (err) { alert(err.message); } } }, "Delete")));
+  box.replaceChildren(form, rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "No reminders yet."));
+}
+
+// Look around home for shops, fuel stations and schools, and make fences from the ones you tick.
+$("#look-around-btn").addEventListener("click", async () => {
+  const home = places.find((p) => /^home$/i.test(p.name)) || places[0];
+  const c = home ? [home.lat, home.lon] : (map ? [map.getCenter().lat, map.getCenter().lng] : null);
+  if (!c) { alert("Add a fence for Home first, or move the map to your area."); return; }
+  const dlg = el("dialog", {}); const body = el("div", {}, el("p", { class: "muted" }, "Looking around…"));
+  dlg.append(el("h2", {}, "Near " + (home ? home.name : "here")), body, el("div", { class: "row" }, el("button", { type: "button", class: "link", onclick: () => dlg.close() }, "Close")));
+  dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+  let found = [];
+  try { found = (await api("GET", `/api/places/nearby?lat=${c[0]}&lon=${c[1]}&r=3000`)).places || []; } catch (err) { body.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  const have = new Set(places.map((p) => p.name.toLowerCase()));
+  found = found.filter((p) => !have.has(p.name.toLowerCase()));
+  if (!found.length) { body.replaceChildren(el("p", { class: "muted" }, "Nothing new to suggest within about 3 km.")); return; }
+  const checks = found.map((p) => { const b = el("input", { type: "checkbox", class: "switch", role: "switch" }); b.checked = p.category !== "Schools" ? true : false; return [p, b]; });
+  const list = el("ul", { class: "nearby-list" }, ...checks.map(([p, b]) => el("li", {}, el("label", {}, b, el("span", { class: "grow" }, `${p.name} `, el("small", { class: "muted" }, `${p.category} · ${p.metres < 1000 ? p.metres + " m" : (p.metres / 1000).toFixed(1) + " km"}`))))));
+  const add = el("button", { type: "button" }, "Add the ticked ones as fences");
+  add.addEventListener("click", async () => {
+    add.disabled = true;
+    const circle = (home && home.circleId) || (circles[0] && circles[0].id);
+    let n = 0;
+    for (const [p, b] of checks) {
+      if (!b.checked) continue;
+      try { await api("POST", isAdmin() ? "/api/admin/places" : "/api/places", { circleId: circle, name: p.name, lat: p.lat, lon: p.lon, radius: Number(/^(US|GB|LR|MM)$/.test((navigator.language || "").split("-")[1] || "") ? 46 : 50) + 10, kind: p.kind, category: p.category }); n++; } catch (_) {}
+    }
+    dlg.close(); toast(`Added ${n} ${n === 1 ? "fence" : "fences"}`); refresh();
+  });
+  body.replaceChildren(el("p", { class: "muted small" }, "Found by asking OpenStreetMap about this area (only the spot's coordinates are sent). Tick the ones that matter."), list, add);
 });

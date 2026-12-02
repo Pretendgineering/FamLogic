@@ -66,7 +66,10 @@ object Directory {
 }
 
 /** A note to yourself for arriving at (or leaving) a fence. */
-data class PlaceReminder(val id: String, val placeId: String, val text: String, val onLeave: Boolean)
+data class PlaceReminder(val id: String, val placeId: String, val text: String, val onLeave: Boolean, val repeat: Boolean = false, val name: String = "")
+
+/** A shop, fuel station or school found near home. */
+data class NearbyPlace(val name: String, val lat: Double, val lon: Double, val kind: String, val category: String, val metres: Int)
 
 /** Webhook links for a Pebble Index 01 ring, one per action, and the optional signing secret. */
 data class IndexLinks(val sos: String, val checkin: String, val remind: String, val signingSecret: String)
@@ -116,6 +119,8 @@ data class Place(
     val schedule: FenceSchedule? = null,
     /** "grocery" or "fuel": asks a question after you leave. */
     val kind: String = "",
+    /** A group to list it under ("Shops", "Fuel", "Schools", "Family"), or "". */
+    val category: String = "",
 )
 
 /** Alert hours for a fence, e.g. weekdays 07:00-17:00. Days: 0 = Sunday ... 6 = Saturday. */
@@ -444,18 +449,20 @@ class Api(private val baseUrl: String, private val token: String = "") {
         radius = p.optDouble("radius", 150.0),
         schedule = FenceSchedule.parse(p.optJSONObject("schedule")),
         kind = p.optString("kind"),
+        category = p.optString("category"),
     )
 
     /** [withSchedule]: false for servers without fence schedules (the field is left out). */
-    suspend fun createPlace(circleId: String, name: String, lat: Double, lon: Double, radius: Double, schedule: FenceSchedule?, withSchedule: Boolean, kind: String = ""): Place {
-        val body = JSONObject().put("circleId", circleId).put("name", name).put("lat", lat).put("lon", lon).put("radius", radius).put("kind", kind)
+    suspend fun createPlace(circleId: String, name: String, lat: Double, lon: Double, radius: Double, schedule: FenceSchedule?, withSchedule: Boolean, kind: String = "", category: String = ""): Place {
+        val body = JSONObject().put("circleId", circleId).put("name", name).put("lat", lat).put("lon", lon).put("radius", radius).put("kind", kind).put("category", category)
         if (withSchedule && schedule != null) body.put("schedule", schedule.toJson())
         return parsePlace(request("POST", "/api/places", body))
     }
 
-    suspend fun updatePlace(id: String, name: String, radius: Double, lat: Double, lon: Double, schedule: FenceSchedule?, withSchedule: Boolean, kind: String? = null): Place {
+    suspend fun updatePlace(id: String, name: String, radius: Double, lat: Double, lon: Double, schedule: FenceSchedule?, withSchedule: Boolean, kind: String? = null, category: String? = null): Place {
         val body = JSONObject().put("name", name).put("radius", radius).put("lat", lat).put("lon", lon)
         if (kind != null) body.put("kind", kind)
+        if (category != null) body.put("category", category)
         if (withSchedule) body.put("schedule", schedule?.toJson() ?: JSONObject.NULL)
         return parsePlace(request("POST", "/api/places/" + enc(id), body))
     }
@@ -711,12 +718,32 @@ class Api(private val baseUrl: String, private val token: String = "") {
         val arr = request("GET", "/api/reminders").optJSONArray("reminders") ?: return emptyList()
         return (0 until arr.length()).map {
             val r = arr.getJSONObject(it)
-            PlaceReminder(r.getString("id"), r.optString("placeId"), r.optString("text"), r.optBoolean("onLeave", false))
+            PlaceReminder(r.getString("id"), r.optString("placeId"), r.optString("text"), r.optBoolean("onLeave", false), r.optBoolean("repeat", false), r.optString("name"))
         }
     }
 
-    suspend fun addReminder(placeId: String, text: String, onLeave: Boolean) {
-        request("POST", "/api/reminders", JSONObject().put("placeId", placeId).put("text", text).put("onLeave", onLeave))
+    /** Everyone's reminders (grown-ups only). */
+    suspend fun allReminders(): List<PlaceReminder> {
+        val arr = request("GET", "/api/reminders?all=1").optJSONArray("reminders") ?: return emptyList()
+        return (0 until arr.length()).map {
+            val r = arr.getJSONObject(it)
+            PlaceReminder(r.getString("id"), r.optString("placeId"), r.optString("text"), r.optBoolean("onLeave", false), r.optBoolean("repeat", false), r.optString("name"))
+        }
+    }
+
+    /** Named shops, fuel stations and schools near a point (grown-ups only). */
+    suspend fun nearbyPlaces(lat: Double, lon: Double): List<NearbyPlace> {
+        val arr = request("GET", "/api/places/nearby?lat=$lat&lon=$lon&r=3000").optJSONArray("places") ?: return emptyList()
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            NearbyPlace(o.optString("name"), o.getDouble("lat"), o.getDouble("lon"), o.optString("kind"), o.optString("category"), o.optInt("metres"))
+        }
+    }
+
+    suspend fun addReminder(placeId: String, text: String, onLeave: Boolean, repeat: Boolean = false, who: List<String> = emptyList()) {
+        val body = JSONObject().put("placeId", placeId).put("text", text).put("onLeave", onLeave).put("repeat", repeat)
+        if (who.isNotEmpty()) body.put("who", org.json.JSONArray(who))
+        request("POST", "/api/reminders", body)
     }
 
     suspend fun deleteReminder(id: String) {

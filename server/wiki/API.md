@@ -17,7 +17,7 @@ FamLogic's HTTP API, used by the Android app, the web console, the Pebble bridge
 | `POST /api/me/password` `{currentPassword, newPassword, username?}` | `Bearer <token>` | Set or change your password |
 | `POST /api/me/circles/<id>` `{sharing}` | `Bearer <token>` | Share or stop sharing your location with one group |
 | `POST /api/me/circles/join` `{code}` | `Bearer <token>` | Join another group with an invite code |
-| `POST /api/places` `{circleId, name, lat, lon, radius, kind?}`, `POST`/`PATCH`/`DELETE /api/places/<id>` | `Bearer <token>` | Add, change or delete a fence in one of your groups. `kind`: `grocery` or `fuel` asks the person who left a question (a `place_prompt` event) |
+| `POST /api/places` `{circleId, name, lat, lon, radius, kind?, category?}`, `POST`/`PATCH`/`DELETE /api/places/<id>` | `Bearer <token>` | Add, change or delete a fence in one of your groups. `kind`: `grocery` or `fuel` asks the person who left a question (a `place_prompt` event) |
 | `GET /api/geocode?q=<address>` | `Bearer <token>` | Address search for fences (results: `[{name, lat, lon}]`) |
 | `GET /api/members/<id>/trail` | `Bearer <token>` | Someone's trail, if they keep one and you can see their location |
 | `GET /api/events/wait?since=<cursor>&wait=50` | `Bearer <token>` | Waits until there's a new alert (or `wait` seconds), then returns `{events, cursor}`. The app keeps one open for instant alerts |
@@ -62,6 +62,9 @@ FamLogic's HTTP API, used by the Android app, the web console, the Pebble bridge
 | `GET /api/meals?week=2026-W49`; `PUT /api/meals/{week} {date, meal, dish}`; `POST /api/recipes {title, ingredients, method}`; `POST /api/recipes/{id}/shop` | `Bearer <token>`, keys with `lists` | Pantry: the week's meals (`Meals/<week>.md`) and recipes (`Meals/Recipes/`); shop puts the ingredients on Shopping |
 | `GET /api/pantry`; `POST /api/pantry {name, brand, category, qty, unit, barcode, health, cost, store}`; `PUT`/`DELETE /api/pantry/{id}`; `GET /api/pantry/lookup?barcode=…` | `Bearer <token>`, keys with `meals` | Pantry's stock: what's in, by category, with prices over time; buying the same thing again tops it up. Lookup asks Open Food Facts for the name, brand and health facts |
 | `GET`/`PUT /api/wrapup {time}` | `Bearer <token>` (parents set it) | When grown-ups get the evening wrap-up (`20:30`, or empty for none) |
+| `GET /api/places/nearby?lat=&lon=&r=` | `Bearer <token>` (grown-ups) | Named shops, fuel stations and schools near a point, from OpenStreetMap (`OVERPASS_URL`, or `off`) |
+| `POST /api/reminders {placeId, text, onLeave?, repeat?, who?}`; `GET /api/reminders?all=1`; `DELETE /api/reminders/{id}` | `Bearer <token>` | Fence reminders: `who` is member ids or `everyone` (grown-ups only); `all=1` lists everyone's (grown-ups) |
+| `PUT /api/admin/vault {path, copy}` | the console | Use another folder for the notes, then restart |
 | `POST /api/report {kind: bug or feature, text, app?, device?}`; `GET /api/report` | `Bearer <token>` | Report a problem or send an idea: saved on the server (`reports/`), emailed to the address built into the image if one is set, and the admin is told. Only the words and versions are sent |
 | `GET /api/feed?from=<ms>&to=<ms>` | `Bearer <token>`, a key with `feed` | The family feed (default the last 24 hours, at most 8 days): `{items:[event]}` newest first, the same visibility as alerts |
 | `GET /api/steward`; `POST /api/steward {text}`; `DELETE /api/steward` | `Bearer <token>` (grown-ups, or everyone if the admin allows) | Talk to Steward: the server asks the family's model (Settings → AI & API), which acts as you through the same handlers and permissions. Feature `steward` (and `steward-kids`) |

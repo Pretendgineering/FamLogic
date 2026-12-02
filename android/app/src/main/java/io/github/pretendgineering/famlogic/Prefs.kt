@@ -261,6 +261,14 @@ class Prefs(context: Context) {
     var homeColumns: Int
         get() = sp.getInt("home_columns", 0)
         set(v) = sp.edit { putInt("home_columns", v) }
+    /** The sections on the bottom bar, in order (names of [Tab]); empty means the usual ones. Home is always first. */
+    var navTabs: String
+        get() = sp.getString("nav_tabs", "") ?: ""
+        set(v) = sp.edit { putString("nav_tabs", v) }
+    /** Whether the bottom bar stays on the home screen too (it does, unless switched off). */
+    var navOnHome: Boolean
+        get() = sp.getBoolean("nav_on_home", true)
+        set(v) = sp.edit { putBoolean("nav_on_home", v) }
     /** The chat last opened on this phone (the chat tile's quick button). */
     var lastChat: String
         get() = sp.getString("last_chat", "") ?: ""

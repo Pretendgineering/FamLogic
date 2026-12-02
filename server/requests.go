@@ -121,6 +121,10 @@ type Reminder struct {
 	OnLeave   bool   `json:"onLeave,omitempty"`
 	Text      string `json:"text"`
 	CreatedAt int64  `json:"createdAt"`
+	// Repeat keeps the reminder after it goes off (at most once in 30 minutes), instead of going off once.
+	Repeat    bool   `json:"repeat,omitempty"`
+	LastFired int64  `json:"lastFired,omitempty"`
+	By        string `json:"by,omitempty"` // who set it, if not the person it's for
 }
 
 func cleanReminderText(t string) (string, bool) {
@@ -130,6 +134,11 @@ func cleanReminderText(t string) (string, bool) {
 
 // AddReminder sets a reminder for a fence in one of the member's groups.
 func (s *Store) AddReminder(memberID, placeID, text string, onLeave bool) (*Reminder, error) {
+	return s.AddReminderFor(memberID, placeID, text, onLeave, false, "")
+}
+
+// AddReminderFor is AddReminder with the options: repeating, and who set it for them.
+func (s *Store) AddReminderFor(memberID, placeID, text string, onLeave, repeat bool, by string) (*Reminder, error) {
 	text, ok := cleanReminderText(text)
 	if !ok {
 		return nil, ErrBadReminder
@@ -141,7 +150,7 @@ func (s *Store) AddReminder(memberID, placeID, text string, onLeave bool) (*Remi
 	if !ok || !ok2 || !slices.Contains(m.Circles, p.CircleID) {
 		return nil, ErrBadReminder
 	}
-	r := &Reminder{ID: randomString(6), MemberID: memberID, PlaceID: placeID, OnLeave: onLeave, Text: text, CreatedAt: time.Now().UnixMilli()}
+	r := &Reminder{ID: randomString(6), MemberID: memberID, PlaceID: placeID, OnLeave: onLeave, Text: text, CreatedAt: time.Now().UnixMilli(), Repeat: repeat, By: by}
 	s.d.Reminders[r.ID] = r
 	cp := *r
 	return &cp, s.saveLocked()
@@ -179,9 +188,16 @@ func (s *Store) fireRemindersLocked(m *Member, p *Place, leaving bool) {
 		if r.MemberID != m.ID || r.PlaceID != p.ID || r.OnLeave != leaving {
 			continue
 		}
+		if r.Repeat && time.Now().UnixMilli()-r.LastFired < 30*60_000 {
+			continue // it went off a moment ago
+		}
 		s.addEventLocked(Event{Type: EventReminder, MemberID: m.ID, Name: m.Name, To: m.ID, Note: r.Text,
 			PlaceID: p.ID, Place: p.Name, Kind: map[bool]string{false: "arrive", true: "leave"}[leaving]})
-		delete(s.d.Reminders, id)
+		if !r.Repeat {
+			delete(s.d.Reminders, id)
+		} else {
+			r.LastFired = time.Now().UnixMilli()
+		}
 	}
 }
 

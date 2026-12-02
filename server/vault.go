@@ -397,6 +397,9 @@ func (v *Vault) Status() map[string]any {
 	}
 	notes := 0
 	filepath.WalkDir(v.dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && d.IsDir() && strings.HasPrefix(d.Name(), ".") && p != v.dir {
+			return filepath.SkipDir // hidden folders (the log) aren't notes
+		}
 		if err == nil && !d.IsDir() && strings.HasSuffix(d.Name(), ".md") {
 			notes++
 		}
@@ -416,5 +419,8 @@ func (s *Server) handleAdminVault(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"path": "", "writable": false, "error": "the vault isn't set up"})
 		return
 	}
-	writeJSON(w, http.StatusOK, s.vault.Status())
+	st := s.vault.Status()
+	st["default"] = filepath.Join(s.cfg.DataDir, "vault")
+	st["fromEnv"] = os.Getenv("VAULT_DIR") != ""
+	writeJSON(w, http.StatusOK, st)
 }

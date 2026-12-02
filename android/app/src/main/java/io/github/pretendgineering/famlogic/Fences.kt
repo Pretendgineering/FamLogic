@@ -48,7 +48,7 @@ sealed class PlaceEdit {
     data class Add(
         val lat: Double? = null, val lon: Double? = null,
         /** Already chosen on the map, when "More…" was opened from the map editor. */
-        val name: String = "", val radius: Double? = null, val circleId: String? = null, val kind: String = "",
+        val name: String = "", val radius: Double? = null, val circleId: String? = null, val kind: String = "", val category: String = "",
     ) : PlaceEdit()
     data class Edit(val place: Place) : PlaceEdit()
 }
@@ -77,6 +77,7 @@ fun PlaceDialog(
     var name by remember { mutableStateOf(existing?.name ?: adding?.name ?: "") }
     var radius by remember { mutableDoubleStateOf(existing?.radius ?: adding?.radius ?: FenceDraft.DEFAULT_RADIUS) }
     var kind by remember { mutableStateOf(existing?.kind ?: adding?.kind ?: "") }
+    var category by remember { mutableStateOf(existing?.category ?: adding?.category ?: "") }
     var circleId by remember { mutableStateOf(existing?.circleId ?: adding?.circleId ?: defaultCircle.ifEmpty { circles.firstOrNull()?.id ?: "" }) }
     // Where the fence goes.
     val start = when (edit) {
@@ -240,6 +241,10 @@ fun PlaceDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     FENCE_KINDS.forEach { (k, label) -> FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(label) }) }
                 }
+                Text("Group", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    FENCE_CATEGORIES.forEach { c -> FilterChip(selected = category == c, onClick = { category = if (category == c) "" else c }, label = { Text(c) }) }
+                }
                 if (kind.isNotEmpty()) Text(
                     if (kind == "fuel") "After you leave, it asks if you filled up." else "After you leave, it asks what you bought.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -303,8 +308,8 @@ fun PlaceDialog(
                 run {
                     val api = Api(prefs.serverUrl, prefs.token)
                     when (edit) {
-                        is PlaceEdit.Add -> api.createPlace(circleId, name.trim(), lat, lon, radius, schedule, canSchedule, kind)
-                        is PlaceEdit.Edit -> api.updatePlace(edit.place.id, name.trim(), radius, lat, lon, schedule, canSchedule, kind)
+                        is PlaceEdit.Add -> api.createPlace(circleId, name.trim(), lat, lon, radius, schedule, canSchedule, kind, category)
+                        is PlaceEdit.Edit -> api.updatePlace(edit.place.id, name.trim(), radius, lat, lon, schedule, canSchedule, kind, category)
                     }
                 }
             }) { Text("Save") }

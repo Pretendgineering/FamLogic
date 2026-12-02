@@ -1269,3 +1269,7 @@ button.link.danger, .link.danger { background: none; color: var(--danger); box-s
 .module-shade { flex-basis: 100%; margin: 6px 0 4px 52px; padding: 12px 14px; border-radius: 14px; background: var(--surface2, var(--surface)); display: flex; flex-direction: column; gap: 10px; }
 .module-shade[hidden] { display: none; }
 .module-shade label { margin: 0; }
+#places .group-head { display: block; padding: 14px 4px 4px; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: none; box-shadow: none; cursor: default; }
+#fence-reminders { margin-top: 18px; }
+.nearby-list { list-style: none; padding: 0; margin: 8px 0; max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.nearby-list label { display: flex; gap: 10px; align-items: center; margin: 0; }

@@ -59,6 +59,13 @@ import androidx.compose.ui.unit.sp
 /** The app's sections: the home screen, then each module that's on (and that this person may use). */
 enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals }
 
+/** The sections on the bottom bar: Home, then the ones this person chose in Settings (the usual ones if none). */
+fun barTabs(features: Set<String>, prefs: Prefs): List<Tab> {
+    val all = visibleTabs(features, prefs)
+    val chosen = prefs.navTabs.split(",").mapNotNull { n -> runCatching { Tab.valueOf(n) }.getOrNull() }.filter { it in all && it != Tab.Home }
+    return listOf(Tab.Home) + (if (prefs.navTabs.isEmpty()) all.filter { it != Tab.Home } else chosen)
+}
+
 /** The tabs this person sees, in order. */
 fun visibleTabs(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
     add(Tab.Home)
@@ -75,6 +82,7 @@ fun visibleTabs(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
 fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Unit, content: @Composable (Tab) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val tabs = visibleTabs(features, prefs)
+    val bar = barTabs(features, prefs)
     // A section that was switched off goes back home. (Map still hosts settings for
     // people without the map: MainActivity sends them back when they close it.)
     val current = if (tab in tabs || tab == Tab.Map) tab else Tab.Home
@@ -95,11 +103,8 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f),
     )
     val big = Access.big
-    // On Home the tiles already lead everywhere, so the tab bar slides away (it comes
-    // back in every other section). If a section has no tile on Home, the bar stays.
-    val homeTiles = parseTiles(Access.home.ifEmpty { Access.defaultHome() }).map { it.id }
-    val homeCovers = tabs.all { t -> t == Tab.Home || tileFor(t) in homeTiles }
-    val showNav = current != Tab.Home || !homeCovers
+    // The bar stays on Home too (Settings → Look → Bottom Bar can slide it away there).
+    val showNav = current != Tab.Home || prefs.navOnHome
     // Tablets: the sections stay visible down the right-hand side (a rail), where most
     // people's thumb or pointing hand already is.
     if (LocalConfiguration.current.screenWidthDp >= 600) {
@@ -119,7 +124,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
             ) {
             NavigationRail(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))) {
                 Spacer(Modifier.weight(1f))
-                tabs.forEach { t ->
+                bar.forEach { t ->
                     val on = current == t
                     val label = tabLook(t).third
                     NavigationRailItem(
@@ -159,7 +164,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
             ) {
             NavigationBar {
                 // A phone's bar holds five; the other sections open from their home tiles.
-                val shown = tabs.take(5).let { if (current in it || current !in tabs) it else it.dropLast(1) + current }
+                val shown = bar.take(5).let { if (current in it || current !in tabs) it else it.dropLast(1) + current }
                 shown.forEach { t ->
                     val on = current == t
                     val label = tabLook(t).third

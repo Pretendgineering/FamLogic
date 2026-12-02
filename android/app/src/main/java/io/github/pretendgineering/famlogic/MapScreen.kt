@@ -773,7 +773,7 @@ fun MapScreen(
                             prefs, f, circles, canSchedule = features?.contains("schedules") == true,
                             onChange = { fenceDraft = it },
                             onMore = {
-                                placeEdit = if (f.id == null) PlaceEdit.Add(f.lat, f.lon, f.name, f.radius, f.circleId, f.kind) else PlaceEdit.Edit(f.asPlace())
+                                placeEdit = if (f.id == null) PlaceEdit.Add(f.lat, f.lon, f.name, f.radius, f.circleId, f.kind, f.category) else PlaceEdit.Edit(f.asPlace())
                                 fenceDraft = null
                             },
                             onDone = { changed -> fenceDraft = null; if (changed) scope.launch { refresh() } },

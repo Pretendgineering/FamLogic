@@ -68,6 +68,7 @@ func fakeSMTP(t *testing.T) (port string, got chan string) {
 func TestReport(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
+	e.app.cfg.DataDir = t.TempDir() // reports are written under the data folder
 	// No address set: it's saved here and the admin is told, but nothing is emailed.
 	st, out := e.status("POST", "/api/report", f.mom, map[string]any{"kind": "bug", "text": "The map froze when I opened it", "app": "0.55.1", "device": "Pixel 9"})
 	if st != 200 || out["saved"] != true || out["emailed"] != false {
