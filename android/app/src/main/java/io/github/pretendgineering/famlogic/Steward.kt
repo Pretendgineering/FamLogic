@@ -234,7 +234,7 @@ object FabSpot {
 fun Modifier.pageFab(): Modifier {
     val key = androidx.compose.runtime.remember { Any() }
     androidx.compose.runtime.DisposableEffect(key) { onDispose { FabSpot.widths.remove(key) } }
-    return this.padding(bottom = if (FabSpot.orbOnRight) 34.dp else 0.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
+    return this.padding(bottom = if (FabSpot.orbOnRight) 72.dp else 0.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
 }
 
 /** On something along the bottom (a message box, a sheet): Steward's button sits above it. */
@@ -300,7 +300,7 @@ fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page
  * colours with the butler, ringed in the bar's own colour so it looks layered on top of the bar.
  */
 @Composable
-fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp) {
+fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp, peeking: Boolean = false, onRight: Boolean = true) {
     val ring = MaterialTheme.colorScheme.surfaceContainer
     Box(
         Modifier.size(size)
@@ -314,7 +314,10 @@ fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp) {
             .semantics { contentDescription = "Ask the assistant" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * .46f))
+        // Peeking: most of the circle is off the corner of the screen, so the picture sits in the part you can see.
+        if (peeking) Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier.size(44.dp).offset(x = if (onRight) (-30).dp else 30.dp, y = (-30).dp))
+        else Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * .46f))
     }
 }
 

@@ -185,7 +185,7 @@ In this order (each is finished before the next starts):
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
 ### ✅ 0.59.1: The assistant's button in the bottom bar
-- **A button that stays put:** for grown-ups the assistant's round button now sits in the bottom bar's corner, standing up a little over the bar's top edge like it's layered on top. It's a large target (68 dp), ringed in the bar's colour, and the sections scroll sideways underneath it, so it's the edge of the row. On a tablet it sits at the bottom of the side bar.
+- **A button that stays put:** for grown-ups the assistant's round button now sits in the bottom bar's corner, standing up a little over the bar's top edge like it's layered on top. It's a big circle (150 dp) with most of it off the corner of the screen, like the sun and moon on the TV: only the quarter that peeks out shows, over the bar's top edge, and the sections scroll sideways underneath it. On a tablet it sits at the bottom of the side bar.
 - **Your side:** Settings → Look → Bottom Bar → **Assistant button on the left** moves it (it's on the right to begin with).
 - **Page buttons** (Add an event and the like) rise above it when it's on the right. If the bar is slid away on Home, or there's no bar, the button floats in the same corner instead.
 

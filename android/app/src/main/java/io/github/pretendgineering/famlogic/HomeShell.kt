@@ -14,6 +14,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.horizontalScroll
@@ -229,10 +230,12 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         // Layered over the bar's top edge, in the corner the person chose, so the sections scroll by underneath.
         AnimatedVisibility(
             showNav,
-            modifier = Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 14.dp).padding(bottom = 80.dp - 26.dp),
+            // A big circle with most of it off the screen's corner, like the sun and moon on the TV: only a
+            // quarter or so shows, standing up over the bar's top edge. Its centre is 30 dp in from the corner.
+            modifier = Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).offset(x = if (orbRight) 45.dp else (-45).dp, y = 45.dp),
             enter = slideInVertically(tween(260)) { it } + androidx.compose.animation.fadeIn(tween(260)),
             exit = slideOutVertically(tween(220)) { it } + androidx.compose.animation.fadeOut(tween(220)),
-        ) { AssistantOrb(68.dp) }
+        ) { AssistantOrb(150.dp, peeking = true, onRight = orbRight) }
         StewardSheet(prefs, tileFor(current))
     }
     }
@@ -249,7 +252,7 @@ private fun AssistantNavBar(
 ) {
     androidx.compose.material3.Surface(Modifier.fillMaxWidth(), color = androidx.compose.material3.NavigationBarDefaults.containerColor, tonalElevation = androidx.compose.material3.NavigationBarDefaults.Elevation) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.navigationBars).fillMaxWidth().height(80.dp)) {
-            val room = if (reserve) 100.dp else 0.dp
+            val room = if (reserve) 112.dp else 0.dp
             val itemW = maxOf(76.dp, (maxWidth - room) / shown.size)
             Row(
                 Modifier.fillMaxSize().horizontalScroll(androidx.compose.foundation.rememberScrollState())
