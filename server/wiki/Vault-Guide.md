@@ -308,7 +308,7 @@ Contacts/    one note per person or business: Dr Lee.md     type: contact (phone
 
 Editing text is fine, but the API does things properly: it notifies the right
 people, keeps stars, and checks permissions. A family admin makes a key in the web
-console (Settings → AI & API) with the scopes it may use; send it as
+console (Settings → AI Integration) with the scopes it may use; send it as
 `Authorization: Bearer fl_...`. The full description is at `/api/v1/openapi.json`.
 
 | Do | Call | Scope |

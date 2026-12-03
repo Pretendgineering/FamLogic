@@ -129,7 +129,10 @@ fun CalendarScreen(prefs: Prefs) {
     // The view: the list (the next few weeks), or a calendar (3 days, work week, week, month).
     // Younger children: the 7 day view to begin with, and only the other views a parent switched on.
     val modes = if (Access.younger) listOfNotNull(CalMode.Day, CalMode.Week, CalMode.Three.takeIf { Access.can("cal_3day") }, CalMode.Month.takeIf { Access.can("cal_month") }) else CalMode.entries.toList()
-    var mode by rememberSaveable { mutableStateOf(if (Access.younger) CalMode.Week else CalMode.List) }
+    // Phones open on 3 days (a week scrolls sideways there anyway); tablets on the list.
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    var mode by rememberSaveable { mutableStateOf(if (Access.younger) CalMode.Week else if (phone) CalMode.Three else CalMode.List) }
+    var viewing by remember { mutableStateOf<CalOccurrence?>(null) }
     var anchor by rememberSaveable { mutableStateOf(Agenda.midnight()) }
     var picked by rememberSaveable { mutableStateOf(Agenda.midnight()) }
     var range by remember { mutableStateOf<List<CalOccurrence>>(emptyList()) }
@@ -149,7 +152,11 @@ fun CalendarScreen(prefs: Prefs) {
             }
         },
         floatingActionButton = {
-            if (data?.canEdit == true) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add an event") }, modifier = Modifier.pageFab())
+            if (data?.canEdit == true) ExtendedFloatingActionButton(onClick = {
+                // On one day: the new event starts on that day.
+                if (mode == CalMode.Day) preset = Triple(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date(anchor)), "17:00", "18:00")
+                adding = true
+            }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add an event") }, modifier = Modifier.pageFab())
         },
     ) { padding ->
         if (data == null) {
@@ -177,7 +184,12 @@ fun CalendarScreen(prefs: Prefs) {
                             preset = Triple(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date(d)), f(mins), f(minOf(mins + 60, 23 * 60 + 59)))
                             adding = true
                         } else null,
-                        onEvent = { o -> if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editing = it } } })
+                        onEvent = { o -> if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editing = it } } else viewing = o },
+                        // A week on a phone keeps each day as wide as in 3 days, and scrolls sideways.
+                        dayWidth = if (phone && (mode == CalMode.Week || mode == CalMode.WorkWeek))
+                            ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp - 46.dp) / 3) else null,
+                        // Tap a day's name to open that day on its own (add, view and change its events there).
+                        onDay = if (mode != CalMode.Day) { d -> mode = CalMode.Day; anchor = d; picked = d } else null)
                 }
             }
             return@Scaffold
@@ -194,7 +206,7 @@ fun CalendarScreen(prefs: Prefs) {
                 }
                 items(evs, key = { "${it.id}-${it.start}-${it.title}" }) { o ->
                     ElevatedCard(
-                        onClick = { if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editing = it } } },
+                        onClick = { if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editing = it } } else viewing = o },
                         shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -214,6 +226,22 @@ fun CalendarScreen(prefs: Prefs) {
                 }
             }
         }
+    }
+    viewing?.let { o ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewing = null },
+            confirmButton = { TextButton(onClick = { viewing = null }) { Text("Close") } },
+            title = { Text(o.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date(o.start)) + " · " + Agenda.timeText(o))
+                    if (o.where.isNotEmpty()) Text(o.where, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val names = o.who.mapNotNull { id -> people.find { it.id == id }?.name }
+                    if (names.isNotEmpty()) Text(names.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (o.calendar.isNotEmpty()) Text("From ${o.calendar}. Change it there.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+        )
     }
     if (adding || editing != null) EventDialog(prefs, people, editing, preset) {
         adding = false; editing = null; preset = null

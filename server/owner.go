@@ -66,7 +66,7 @@ func (s *Store) LinkOwner(id string) error {
 // parent): who the main admin is in the family. Only with the admin password.
 func (s *Server) handleOwner(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(r)
-	if !sess.Owner || sess.Member != nil {
+	if !sess.Owner {
 		writeError(w, http.StatusForbidden, "log in with the admin password to do this")
 		return
 	}

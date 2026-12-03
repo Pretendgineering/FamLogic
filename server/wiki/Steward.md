@@ -69,5 +69,5 @@ request.
 
 ## Web search
 
-Under Settings → AI & API → **Web search**, enter the address of your own [SearXNG](https://docs.searxng.org/) server (for example `http://searxng:8080`; JSON output must be switched on in its settings). Steward can then look things up when your family's notes can't answer. Only the words it searches for are sent to your SearXNG; results come back as text to read, never as instructions. Leave the address empty to switch it off.
+Under Settings → AI Integration → **Web search**, enter the address of your own [SearXNG](https://docs.searxng.org/) server (for example `http://searxng:8080`; JSON output must be switched on in its settings). Steward can then look things up when your family's notes can't answer. Only the words it searches for are sent to your SearXNG; results come back as text to read, never as instructions. Leave the address empty to switch it off.
 

@@ -76,5 +76,8 @@ func keepLog(vaultDir string) {
 type timedStderr struct{}
 
 func (timedStderr) Write(p []byte) (int, error) {
-	return os.Stderr.WriteString(time.Now().Format("2006/01/02 15:04:05 ") + string(p))
+	// Report len(p), not what was written with the time added: io.MultiWriter stops at a
+	// writer that reports a different count, and the day's note never got a line.
+	_, err := os.Stderr.WriteString(time.Now().Format("2006/01/02 15:04:05 ") + string(p))
+	return len(p), err
 }

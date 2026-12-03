@@ -164,7 +164,11 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f),
         )
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); if (!(assistantInBar && showNav)) AssistantButton(prefs, tileFor(current)) }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                content(current)
+                if (!(assistantInBar && showNav)) AssistantButton(prefs, tileFor(current))
+                else StewardBubble(Alignment.BottomEnd, 16.dp)
+            }
             if (assistantInBar && showNav) AssistantSheet(prefs, tileFor(current))
             AnimatedVisibility(
                 showNav,
@@ -199,17 +203,18 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                if (assistantInBar) androidx.compose.foundation.layout.Box(Modifier.padding(bottom = 16.dp)) { AssistantOrb(64.dp) }
+                if (assistantInBar) androidx.compose.foundation.layout.Box(Modifier.padding(bottom = 16.dp)) { StewardOrb(prefs, tileFor(current), 64.dp) }
             }
             }
         }
         return
     }
-    val orbInBar = assistantInBar && showNav
+    // The corner eye stays put whether or not the bar is showing (on Home the bar can slide away).
+    val orbInBar = assistantInBar
     val orbRight = prefs.assistantSide != "left"
     androidx.compose.runtime.SideEffect { FabSpot.orbOnRight = orbInBar && orbRight }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { FabSpot.orbOnRight = false } }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().stewardWatches()) {
     Scaffold(
         bottomBar = {
             AnimatedVisibility(
@@ -217,8 +222,8 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                 enter = slideInVertically(tween(260)) { it } + expandVertically(tween(260), expandFrom = Alignment.Top),
                 exit = slideOutVertically(tween(220)) { it } + shrinkVertically(tween(220), shrinkTowards = Alignment.Top),
             ) {
-                // A phone's bar holds five; the other sections open from their home tiles.
-                val shown = bar.take(5).let { if (current in it || current !in tabs) it else it.dropLast(1) + current }
+                // Every section picked in Look and Feel; the bar scrolls sideways when they don't all fit.
+                val shown = if (current in bar || current !in tabs) bar else bar + current
                 AssistantNavBar(shown, current, big, haptics, orbInBar, orbRight, onTab)
             }
         },
@@ -228,14 +233,12 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     }
     if (orbInBar) {
         // Layered over the bar's top edge, in the corner the person chose, so the sections scroll by underneath.
-        AnimatedVisibility(
-            showNav,
-            // A big circle with most of it off the screen's corner, like the sun and moon on the TV: only a
-            // quarter or so shows, standing up over the bar's top edge. Its center is 30 dp in from the corner.
-            modifier = Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).offset(x = if (orbRight) 45.dp else (-45).dp, y = 45.dp),
-            enter = slideInVertically(tween(260)) { it } + androidx.compose.animation.fadeIn(tween(260)),
-            exit = slideOutVertically(tween(220)) { it } + androidx.compose.animation.fadeOut(tween(220)),
-        ) { AssistantOrb(150.dp, peeking = true, onRight = orbRight) }
+        // A big circle with most of it off the screen's corner, like the sun and moon on the TV: only a
+        // quarter or so shows, standing up over the bar's top edge. Its center is 30 dp in from the corner.
+        Box(Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).offset(x = if (orbRight) 45.dp else (-45).dp, y = 45.dp)) {
+            StewardOrb(prefs, tileFor(current), 150.dp, peeking = true, onRight = orbRight)
+        }
+        StewardBubble(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart, 116.dp)
         AssistantSheet(prefs, tileFor(current))
     }
     }

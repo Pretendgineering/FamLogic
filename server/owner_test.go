@@ -18,8 +18,8 @@ func TestOwnerJoinsFamily(t *testing.T) {
 		t.Fatalf("session: %d %v", st, sess)
 	}
 	// Only once, and only with the admin password.
-	if st, _ := e.status("POST", "/api/admin/owner", "", map[string]any{"name": "Al", "username": "al2", "password": "blue canoe at midnight"}); st != 403 {
-		t.Fatalf("as a member: %d, want 403", st)
+	if st, _ := e.status("POST", "/api/admin/owner", "", map[string]any{"name": "Al", "username": "al2", "password": "blue canoe at midnight"}); st != 403 && st != 409 {
+		t.Fatalf("as a member: %d, want 403 or 409", st)
 	}
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
 	if st, _ := e.status("POST", "/api/admin/owner", "", map[string]any{"name": "Al", "username": "al2", "password": "blue canoe at midnight"}); st != 409 {

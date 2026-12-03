@@ -91,7 +91,8 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, me *Member
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\n--\nServer %s\nApp %s\nDevice %s\nAndroid %s\nSent %s\n", text, version,
 		oneLine(body.App, 20), oneLine(body.Device, 60), oneLine(body.Android, 10), now.UTC().Format(time.RFC3339))
-	note := fmt.Sprintf("# %s\n\n%s\n", subject, b.String())
+	// The note kept here says who sent it (the email doesn't).
+	note := fmt.Sprintf("# %s\n\n%sFrom %s\n", subject, b.String(), oneLine(me.Name, 60))
 
 	dir := filepath.Join(s.cfg.DataDir, "reports")
 	_ = os.MkdirAll(dir, 0o755)

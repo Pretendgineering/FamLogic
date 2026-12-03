@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.drawBehind
@@ -252,27 +254,50 @@ fun CalTimeline(
     dayModifier: @Composable (day: Long) -> Modifier = { Modifier },
     onSlot: ((day: Long, minutes: Int) -> Unit)? = null,
     onEvent: ((CalOccurrence) -> Unit)? = null,
+    dayWidth: androidx.compose.ui.unit.Dp? = null,
+    onDay: ((Long) -> Unit)? = null,
 ) {
     val days = CalDays.days(mode, anchor)
     val long = { o: CalOccurrence -> o.allDay || o.end - o.start >= 86_400_000L }
     val gutter = 46.dp
+    // [dayWidth]: each day keeps that width and the days scroll sideways together (a week on a phone,
+    // looking like 3 days). Opens at the anchor day (today), not the start of the week.
+    val side = rememberScrollState()
+    val density0 = LocalDensity.current
+    if (dayWidth != null) LaunchedEffect(mode, anchor) {
+        val i = days.indexOf(CalDays.day(anchor)).coerceAtLeast(0)
+        side.scrollTo(with(density0) { (dayWidth * i).roundToPx() })
+    }
+    val strip = if (dayWidth != null) Modifier.horizontalScroll(side) else Modifier
+    val each: RowScope.() -> Modifier = { if (dayWidth != null) Modifier.width(dayWidth) else Modifier.weight(1f) }
     val hourOf = { t: Long -> Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.HOUR_OF_DAY) }
     val timed = days.associateWith { d -> CalDays.on(events, d).filter { !long(it) } }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.width(gutter))
-            days.forEach { d -> Box(Modifier.weight(1f).padding(bottom = 4.dp), contentAlignment = Alignment.Center) { DayHeading(d, colors) } }
+            Row(Modifier.weight(1f).then(strip)) {
+            days.forEach { d ->
+                Box(
+                    each().padding(bottom = 4.dp).clip(RoundedCornerShape(10.dp))
+                        .then(if (onDay != null) Modifier.clickable(onClickLabel = "Open this day") { onDay(d) } else Modifier).padding(vertical = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) { DayHeading(d, colors) }
+            }
+            }
         }
         if (days.any { d -> CalDays.on(events, d).any(long) }) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Text("All day", Modifier.width(gutter).padding(top = 2.dp), color = colors.soft, fontSize = 10.sp)
+            Row(Modifier.weight(1f).then(strip)) {
             days.forEach { d ->
-                Column(Modifier.weight(1f).padding(horizontal = 2.dp)) {
+                Column(each().padding(horizontal = 2.dp)) {
                     CalDays.on(events, d).filter(long).forEach { o ->
                         val c = calColor(o, colors.accent)
-                        Text(o.title, Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(RoundedCornerShape(4.dp)).background(c.copy(alpha = .22f)).padding(horizontal = 4.dp, vertical = 1.dp),
+                        Text(o.title, Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(RoundedCornerShape(4.dp)).background(c.copy(alpha = .22f))
+                            .then(if (onEvent != null) Modifier.clickable { onEvent(o) } else Modifier).padding(horizontal = 4.dp, vertical = 1.dp),
                             color = colors.ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -293,10 +318,11 @@ fun CalTimeline(
                             color = colors.soft, fontSize = 10.sp, maxLines = 1)
                     }
                 }
+                Row(Modifier.weight(1f).then(strip)) {
                 days.forEach { d ->
                     val today = CalDays.isToday(d)
                     BoxWithConstraints(
-                        Modifier.weight(1f).height(hourH * (to - from)).padding(horizontal = 2.dp).then(dayModifier(d)).clip(RoundedCornerShape(10.dp))
+                        each().height(hourH * (to - from)).padding(horizontal = 2.dp).then(dayModifier(d)).clip(RoundedCornerShape(10.dp))
                             .background(if (today) colors.accent.copy(alpha = .10f) else colors.card)
                             .drawBehind { for (h in 1 until (to - from)) { val y = hourH.toPx() * h; drawLine(line, Offset(0f, y), Offset(size.width, y), 1f) } }
                             .then(if (onSlot != null) Modifier.pointerInput(d, from, hourH) {
@@ -344,6 +370,7 @@ fun CalTimeline(
                                 Box(Modifier.offset(y = hourH * ((now - d - from * 3_600_000L) / 3_600_000f)).fillMaxWidth().height(2.dp).background(Color(0xFFD03B4B)))
                         }
                     }
+                }
                 }
             }
         }

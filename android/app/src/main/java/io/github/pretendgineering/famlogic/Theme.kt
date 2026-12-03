@@ -55,6 +55,13 @@ enum class Palette(val id: String, val title: String, val description: String) {
         else -> title
     }
 
+    /** The line under the name: the jokes go with the funny names only. */
+    fun blurb(child: Boolean): String = when {
+        this == Chill && !child -> "Near-black and a streaming-service red."
+        this == Orange && !child -> "Dark gray and a very familiar orange. You know the one."
+        else -> description
+    }
+
     /** Its main color, for the picker. */
     val swatch: Long get() = tokens(this, false).accent
 

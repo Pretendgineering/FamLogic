@@ -206,6 +206,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/places/nearby", s.choreAuth(s.handleNearbyPlaces))
 	mux.HandleFunc("POST /api/report", s.choreAuth(s.handleReport))
 	mux.HandleFunc("GET /api/report", s.choreAuth(s.handleReportInfo))
+	mux.HandleFunc("GET /api/admin/reports", s.admin(s.handleReports))
+	mux.HandleFunc("POST /api/admin/reports/{id}", s.admin(s.handleReportUpdate))
+	mux.HandleFunc("DELETE /api/admin/reports/{id}", s.admin(s.handleReportUpdate))
+	mux.HandleFunc("GET /api/admin/logs.md", s.admin(s.handleLogsMarkdown))
 	mux.HandleFunc("PUT /api/wrapup", s.choreAuth(s.handleWrapUp))
 	mux.HandleFunc("GET /api/barters", s.choreAuth(s.handleBarters))
 	mux.HandleFunc("POST /api/barters", s.choreAuth(s.handleOfferBarter))
@@ -1334,6 +1338,11 @@ func (s *Server) session(r *http.Request) Session {
 		return Session{}
 	}
 	if who == "" {
+		// The admin password: the main admin is always a family member too, so once
+		// linked they act as that member (chats, map, home) with the main admin's powers.
+		if m := s.ownerAsMember(); m != nil {
+			return Session{Member: m, Owner: true}
+		}
 		return Session{Owner: true}
 	}
 	id, ok := strings.CutPrefix(who, "m-")

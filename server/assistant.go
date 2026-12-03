@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -769,10 +770,12 @@ func (s *Server) converse(ctx context.Context, ep AssistantEndpoint, mode string
 			"name": "hand_off", "description": "Pass this request to a bigger model if it's too complicated for you. Only before you've changed anything.",
 			"parameters": obj(map[string]any{"reason": str("Why, in a few words")})}})
 	}
+	local := ep.Source == "builtin" || ep.Source == "server"
+	seen := map[string]int{} // each call (name and arguments), to spot a model going round in circles
 	for round := 0; round < 8; round++ {
 		st.Rounds = round + 1
 		req := map[string]any{"model": ep.Model, "messages": msgs, "tools": tools, "temperature": 0.2}
-		if ep.Source == "builtin" || ep.Source == "server" {
+		if local {
 			// Local model servers: no long "thinking" before each answer (llama.cpp, Ollama).
 			req["chat_template_kwargs"] = map[string]any{"enable_thinking": false}
 			req["think"] = false
@@ -787,6 +790,14 @@ func (s *Server) converse(ctx context.Context, ep AssistantEndpoint, mode string
 			return strings.TrimSpace(m.Content), st, wrote, nil
 		}
 		msgs = append(msgs, llmMsg{Role: "assistant", Content: m.Content, ToolCalls: m.ToolCalls})
+		repeats := 0
+		for _, call := range m.ToolCalls {
+			sig := call.Function.Name + " " + call.Function.Arguments
+			seen[sig]++
+			if seen[sig] > 1 {
+				repeats++
+			}
+		}
 		for _, call := range m.ToolCalls {
 			if call.Function.Name == "hand_off" && handOff && !wrote {
 				return "", st, false, errHandOff
@@ -800,7 +811,27 @@ func (s *Server) converse(ctx context.Context, ep AssistantEndpoint, mode string
 			}
 			msgs = append(msgs, llmMsg{Role: "tool", ToolCallID: call.ID, Content: compactResult(result)})
 		}
+		// The same call again (and again): it already has what it needs, so stop it here.
+		if repeats > 0 && repeats == len(m.ToolCalls) && seen[m.ToolCalls[0].Function.Name+" "+m.ToolCalls[0].Function.Arguments] > 2 {
+			break
+		}
 	}
+	// Out of rounds, or going in circles: one last turn with no actions, so it answers in
+	// words with what it did (small models sometimes keep looking things up forever).
+	msgs = append(msgs, llmMsg{Role: "user", Content: "Stop using tools now. In one or two short sentences, tell me what you did, or what's in the way."})
+	req := map[string]any{"model": ep.Model, "messages": msgs, "temperature": 0.2}
+	if local {
+		req["chat_template_kwargs"] = map[string]any{"enable_thinking": false}
+		req["think"] = false
+		req["cache_prompt"] = true
+	}
+	st.Rounds++
+	m, err := s.callModel(ctx, ep, req, &st)
+	if err == nil && len(m.ToolCalls) == 0 && strings.TrimSpace(m.Content) != "" {
+		log.Printf("steward: %s went round in circles (%d rounds, actions %v); asked it to answer", ep.Model, st.Rounds, st.Actions)
+		return strings.TrimSpace(m.Content), st, wrote, nil
+	}
+	log.Printf("steward: %s kept calling tools without answering (actions %v)", ep.Model, st.Actions)
 	return "", st, wrote, fmt.Errorf("the model kept calling tools without answering")
 }
 

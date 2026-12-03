@@ -184,6 +184,20 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.69.0: Steward gets an eye, a bug inbox, and calendar events you can open anywhere
+
+- Steward on phones: the corner button is now a small round eye. It looks around idly and glances wherever you touch. Hold it to talk (it glows and pops up), let go to send (it bounces), and it pulses while it thinks. The answer comes up in a speech bubble from the button; tap the bubble or the button for the full chat.
+- The eye stays in its corner even when the bottom bar slides away on Home. "Tap to move Steward to the left" (or right) replaces the switch.
+- The phone's bottom bar takes every section you pick in Look and Feel, scrolling sideways when they don't all fit.
+- Phone calendar: opens on 3 days. Week and work week keep 3-day-wide days and scroll sideways. Tap a day's name to open just that day, where you can add, view and change events.
+- Console calendar: click any event in any view (list, month, the day list under the month, timelines) for a popup, and change or delete it there if you're allowed. Outside calendars and calendar settings moved into the Calendar shade under Settings → Modules.
+- Settings → Reports and logs (admin only): an inbox of problem reports and ideas sent from the apps, with done and delete, and logs as Markdown to download or copy, with passwords and keys removed. The day log in the vault's .logs folder is written again (it had stopped).
+- AI Integration (was AI & API): settings grouped into The basics, Models, Privacy, Check it and Outside agents, two columns on wide screens; the model dropdowns line up; the SearXNG Save button is the right height.
+- Steward test: no more flicker. It shows what it's asking, how far along it is, then what worked, with failures first and Steward's reply. A model that keeps calling tools is stopped and asked for a plain answer instead of failing.
+- The main admin is always a family member, so they can type in chats (or add themselves in one step if they aren't in the family list yet).
+- Console Home: tiles shrink their lists and say "+N more" instead of scrolling inside the tile.
+- Look: the page uses the empty space on the left. Suspicious Orange has its old joke back; And Chill no longer shows the children's text to adults.
+
 ### ✅ 0.68.0: Tiles that stay put, a calendar with hours, and routines that end
 
 - Console Home: tiles stay exactly where you put them; dropping or stretching one over others pushes them aside, away from the side it came in from. Tap a tile for edge handles and a cross; the tile drawer flies up from the bottom; Reset to default. Each kind of person gets a tidy default, and the app's Arrange has Reset too.

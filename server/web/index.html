@@ -127,7 +127,8 @@
         <button role="tab" data-sub="look">Look</button>
         <button role="tab" data-sub="modules" class="admin-only">Modules</button>
         <button role="tab" data-sub="server" class="admin-only">Server and backup</button>
-        <button role="tab" data-sub="agents" class="admin-only">AI &amp; API</button>
+        <button role="tab" data-sub="agents" class="admin-only">AI Integration</button>
+        <button role="tab" data-sub="reports" class="admin-only">Reports and logs</button>
       </nav>
       <section class="panel wide-panel" data-sub-panel="look" hidden>
         <p class="muted">How the console looks in this browser. Each person's phone has its own choice.</p>
@@ -137,15 +138,14 @@
         <h2>Light or dark</h2>
         <select id="mode-select" aria-label="Light or dark"><option value="system">Same as this device</option><option value="light">Light</option><option value="dark">Dark</option></select>
         <div id="hobbit-meals"></div>
+        <h2>Something wrong, or an idea?</h2>
+        <p class="muted small">Tell the people who make FamLogic. Only your words and the version go; no names, places or family details.</p>
+        <button type="button" class="secondary" id="report-btn">Report a problem or send an idea</button>
         </div><div class="set-group">
         <h2>The bar on the left</h2>
         <p class="muted small">Drag to put the sections in your order. This browser only.</p>
         <ul class="list nav-order" id="nav-order"></ul>
         <button type="button" class="link" id="nav-order-reset">Reset to default order</button>
-        </div><div class="set-group">
-        <h2>Something wrong, or an idea?</h2>
-        <p class="muted small">Tell the people who make FamLogic. Only your words and the version go; no names, places or family details.</p>
-        <button type="button" class="secondary" id="report-btn">Report a problem or send an idea</button>
         </div></div>
       </section>
       <section class="panel wide-panel admin-only" data-sub-panel="modules">
@@ -185,6 +185,22 @@
         <div id="vault-move"></div>
         <p class="muted small">Family name, admin password and other server options are set in <code>docker-compose.yml</code> (see the README).</p>
         <p class="muted small">FamLogic is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. <a href="https://github.com/Pretendgineering/FamLogic">Source code</a>.</p>
+        </div></div>
+      </section>
+      <section class="panel wide-panel admin-only" data-sub-panel="reports" hidden>
+        <div class="set-groups"><div class="set-group">
+        <h2>Reports</h2>
+        <p class="muted small">Problems and ideas the family sent from the app or here. Only you see these.</p>
+        <div id="report-inbox"></div>
+        </div><div class="set-group">
+        <h2>Logs</h2>
+        <p class="muted small">What the server has been doing, as one Markdown file: versions, settings that matter, the last Steward test and recent log lines. Passwords and keys are taken out. Attach it when asking for help.</p>
+        <div class="row">
+          <a class="button secondary" href="/api/admin/logs.md" download>Download logs</a>
+          <button type="button" class="secondary" id="logs-copy">Copy to clipboard</button>
+          <span class="muted small" id="logs-msg"></span>
+        </div>
+        <pre class="logs-peek" id="logs-peek"></pre>
         </div></div>
       </section>
       <section class="panel wide-panel admin-only" data-sub-panel="agents" hidden>

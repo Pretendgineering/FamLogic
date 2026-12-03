@@ -6,7 +6,7 @@ const $ = (sel) => document.querySelector(sel);
 // ---- appearance: this browser's palette and light/dark (the same palettes as the app) ----
 const THEMES = [["dracula", "Default"], ["hannah", "Hannah's Theme"], ["forest", "Hobbit Door"], ["ocean", "Boring Blue"], ["paper", "Lofi Cabin"], ["noir", "Logic Noir"], ["orange", "Suspicious Orange"], ["chill", "And Chill"], ["nightshift", "Night Shift"], ["gamer", "Gamer Mode"], ["couch", "Grandma's Couch"], ["contrast", "High contrast"]];
 // Each theme's little story and its look in three colors (dark background, main, second), for the picker.
-const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#4f9a5e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and grays. Only what needs color keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark gray and a bright traffic-cone orange.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a web-slinging red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
+const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#4f9a5e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and grays. Only what needs color keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark gray and a very familiar orange. You know the one.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a streaming-service red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 let themeId = "dracula", themeMode = "system";
 try { themeId = localStorage.getItem("theme") || "dracula"; themeMode = localStorage.getItem("themeMode") || "system"; } catch (_) {}
@@ -1492,6 +1492,33 @@ function homeSide(t, m) {
 
 let homeDrag = null;   // a tile being carried or stretched (redraws wait for it)
 let homeSelected = null;
+// Lists in tiles never scroll inside the tile: they get a little tighter, then show what
+// fits and a "+3 more" line (the tile opens the whole page). Run again after every move.
+function fitHomeTiles(grid) {
+  clearTimeout(grid._fitTimer);
+  grid._fitTimer = setTimeout(() => {
+    for (const list of grid.querySelectorAll(".home-tile .dash-list, .home-tile .fit-list")) {
+      list.classList.remove("dense");
+      list.querySelectorAll(":scope > li.fit-more").forEach((li) => li.remove());
+      const items = [...list.children];
+      items.forEach((li) => { li.hidden = false; });
+      const room = () => list.clientHeight + 1 >= list.scrollHeight;
+      if (!list.clientHeight || room()) continue;
+      list.classList.add("dense");
+      if (room()) continue;
+      const more = el("li", { class: "fit-more muted small" });
+      list.append(more);
+      let hiddenCount = 0;
+      for (let i = items.length - 1; i > 0 && !room(); i--) {
+        items[i].hidden = true;
+        hiddenCount++;
+        more.textContent = `+${hiddenCount} more`;
+      }
+      if (!hiddenCount) more.remove();
+    }
+  }, 320); // after the tiles have glided into place
+}
+
 function drawHomeGrid(content) {
   const grid = $("#home-grid");
   if (homeDrag) return; // the next refresh after it's put down draws it
@@ -1520,7 +1547,8 @@ function drawHomeGrid(content) {
     grid.style.height = rows ? rows * (HOME_UNIT + HOME_GAP) - HOME_GAP + "px" : "";
   };
   place(shown, homeEditing ? 2 : 0);
-  grid._place = () => place(shown, homeEditing ? 2 : 0);
+  grid._place = () => { place(shown, homeEditing ? 2 : 0); fitHomeTiles(grid); };
+  fitHomeTiles(grid);
   setTimeout(() => homeMap && homeMap.invalidateSize(), 340);
   homeDrawer(content, cols);
   if (!homeEditing) { homeSelected = null; return; }
@@ -2365,7 +2393,7 @@ function renderDevices() {
   if (!rows.length) list.append(el("li", { class: "muted" }, "No devices yet."));
 }
 
-// Settings: Look (everyone), Modules, Server and backup, AI & API (admins).
+// Settings: Look (everyone), Modules, Server and backup, AI Integration, Reports and logs (admins).
 let settingsTab = "look";
 document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.addEventListener("click", () => {
   settingsTab = b.dataset.sub;
@@ -2375,8 +2403,44 @@ document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.addEvent
 
 // The settings that belong to a module but not to one person, each in a shade under the module's switch.
 // Each saves as soon as it's changed (they don't wait for the Save button).
-const calendarShadeLinks = () => [el("p", { class: "muted small" }, "Outside calendars and phone sync (CalDAV) live on the Calendar page."),
-  el("button", { type: "button", class: "secondary", onclick: () => { calSettingsOpen = true; location.hash = "#/calendar"; } }, "Open calendar settings")];
+// Outside calendars (school, sports, holidays) and phone sync, in the Calendar shade.
+function calendarSyncHelp() {
+  return el("div", {}, el("h3", {}, "On your phone"),
+    el("p", { class: "muted small" }, "The family calendar syncs both ways with phones and computers (CalDAV). Sign in with your FamLogic username and password."),
+    el("ul", { class: "plain small" },
+      el("li", {}, el("strong", {}, "Android: "), "install DAVx5 (F-Droid or Play Store), add an account with URL ", el("code", {}, location.origin + "/dav/"), ", then switch on the calendar."),
+      el("li", {}, el("strong", {}, "iPhone or Mac: "), "Settings → Calendar → Accounts → Add Account → Other → CalDAV, server ", el("code", {}, location.host), "."),
+      el("li", {}, el("strong", {}, "Thunderbird: "), "New Calendar → On the network, location ", el("code", {}, location.origin + "/dav/"), ".")));
+}
+const calendarShadeLinks = () => {
+  const box = el("div", { class: "cal-feeds" });
+  const draw = async () => {
+    let feeds = { feeds: [], canManage: false };
+    try { feeds = await api("GET", "/api/calendar/feeds"); } catch (err) { box.replaceChildren(el("p", { class: "muted small" }, err.message)); return; }
+    const act = async (method, path, body) => { try { await api(method, path, body); calDrawn = ""; draw(); } catch (err) { alert(err.message); } };
+    const rows = feeds.feeds.map((f) => {
+      const rm = el("button", { type: "button", class: "link danger", onclick: () => confirm(`Stop showing "${f.name}"?`) && act("DELETE", `/api/calendar/feeds/${f.id}`) }, "Remove");
+      const again = el("button", { type: "button", class: "link", onclick: () => act("POST", `/api/calendar/feeds/${f.id}/refresh`) }, "Refresh");
+      return el("li", {}, el("span", { class: "cal-dot", style: `background:${f.color}` }),
+        el("div", { class: "grow" }, el("div", { class: "title" }, f.name),
+          el("div", { class: "sub" }, f.error ? "Problem: " + f.error : `${f.events} ${f.events === 1 ? "event" : "events"} · updated ${f.fetched ? ago(f.fetched) : "never"}`)),
+        feeds.canManage ? again : null, feeds.canManage ? rm : null);
+    });
+    const name = el("input", { placeholder: "e.g. School, Holidays", maxlength: "40" });
+    const url = el("input", { placeholder: "https://… or webcal://… (.ics)" });
+    const color = el("input", { type: "color", value: "#3a7bd5", "aria-label": "Color" });
+    const form = el("form", { class: "upkeep-add" },
+      el("div", { class: "row" }, el("label", { class: "grow" }, "Name", name), el("label", {}, "Color", color)),
+      el("label", {}, "Link", url), el("div", { class: "row" }, el("button", { type: "submit", class: "tonal" }, "Add calendar")));
+    form.addEventListener("submit", (ev) => { ev.preventDefault(); if (name.value.trim() && url.value.trim()) act("POST", "/api/calendar/feeds", { name: name.value.trim(), url: url.value.trim(), color: color.value }); });
+    box.replaceChildren(el("h3", {}, "Outside calendars"),
+      el("p", { class: "muted small" }, "Calendars from a link, like school terms, sports fixtures or holidays. Everyone sees them; they update every few hours and show on phones too."),
+      rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "None yet."),
+      feeds.canManage ? form : null, calendarSyncHelp());
+  };
+  draw();
+  return [box];
+};
 const MODULE_SHADES = {
   thereabouts: () => {
     const style = el("select", { "aria-label": "Map style" });
@@ -2401,7 +2465,12 @@ const MODULE_SHADES = {
   },
 };
 const openShades = new Set();
+let modulesOpenShade = ""; // a module's shade to open when Settings → Modules is next shown
 function moduleRows(target, checked) {
+  if (modulesOpenShade && target.id === "module-list") { openShades.add(modulesOpenShade); }
+  const scrollTo = target.id === "module-list" ? modulesOpenShade : "";
+  modulesOpenShade = "";
+  if (scrollTo) setTimeout(() => target.querySelector(`[data-module="${scrollTo}"]`)?.closest("li")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
   target.replaceChildren(...modules.map((m) => {
     const box = el("input", { type: "checkbox", class: "switch", role: "switch", "data-module": m.id });
     box.checked = checked(m);
@@ -2466,7 +2535,62 @@ function renderSettings() {
     renderVault();
     renderFamilyTime();
   }
+  if (settingsTab === "reports") renderReportInbox();
 }
+
+// Settings → Reports and logs: what the family sent (newest first, handled ones folded
+// away below), and the server's log as one Markdown file.
+let reportsDrawn = "", reportsShowDone = false;
+async function renderReportInbox(force = false) {
+  const box = $("#report-inbox");
+  let list = [];
+  try { list = (await api("GET", "/api/admin/reports")).reports || []; } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  const sig = JSON.stringify([list, reportsShowDone]);
+  if (!force && sig === reportsDrawn) return;
+  reportsDrawn = sig;
+  const open = list.filter((r) => !r.done), done = list.filter((r) => r.done);
+  const card = (r) => {
+    const when = new Date(r.time);
+    const meta = [r.from, when.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + when.toLocaleTimeString([], clockOpts()),
+      r.app ? "app " + r.app : (r.device ? "" : "console"), r.device, r.server ? "server " + r.server : ""].filter(Boolean).join(" · ");
+    const act = async (method, body) => { try { await api(method, "/api/admin/reports/" + encodeURIComponent(r.id), body); renderReportInbox(true); } catch (err) { alert(err.message); } };
+    return el("li", { class: "report-card" + (r.done ? " done" : "") },
+      el("div", { class: "report-head" }, el("span", { class: "chip " + (r.kind === "feature" ? "idea" : "bug") }, r.kind === "feature" ? "Idea" : "Problem"),
+        el("span", { class: "muted small grow" }, meta)),
+      el("p", { class: "report-text" }, r.text),
+      el("div", { class: "row" },
+        el("button", { type: "button", class: "secondary small", onclick: () => act("POST", { done: !r.done }) }, r.done ? "Back to new" : "Done"),
+        el("button", { type: "button", class: "secondary small", onclick: () => { navigator.clipboard.writeText(`${r.kind === "feature" ? "Idea" : "Problem"} (${meta}):\n${r.text}`); toast("Copied"); } }, "Copy"),
+        (() => { const rm = el("button", { type: "button", class: "icon-btn cal-trash", title: "Delete", "aria-label": "Delete", onclick: () => confirm("Delete this report?") && act("DELETE") }); rm.innerHTML = icon("trash"); return rm; })()));
+  };
+  const parts = [open.length ? el("ul", { class: "list report-list" }, ...open.map(card)) : el("p", { class: "muted" }, "Nothing new. Reports sent from the app or the console show up here.")];
+  if (done.length) {
+    parts.push(el("button", { type: "button", class: "link", onclick: () => { reportsShowDone = !reportsShowDone; renderReportInbox(true); } }, reportsShowDone ? "Hide handled" : `Show handled (${done.length})`));
+    if (reportsShowDone) parts.push(el("ul", { class: "list report-list" }, ...done.map(card)));
+  }
+  box.replaceChildren(...parts);
+  drawLogsPeek();
+}
+
+let logsPeeked = 0;
+async function drawLogsPeek(force = false) {
+  if (!force && Date.now() - logsPeeked < 30000) return;
+  logsPeeked = Date.now();
+  try {
+    const r = await fetch("/api/admin/logs.md?days=1", { credentials: "same-origin" });
+    const text = await r.text();
+    const lines = text.split("\n").filter((l) => l.startsWith("- ") && /^- \d\d:\d\d:\d\d /.test(l));
+    $("#logs-peek").textContent = lines.length ? "Latest lines:\n" + lines.slice(-12).join("\n") : "Nothing logged today yet.";
+  } catch (_) {}
+}
+$("#logs-copy").addEventListener("click", async () => {
+  const msg = $("#logs-msg");
+  try {
+    const text = await (await fetch("/api/admin/logs.md", { credentials: "same-origin" })).text();
+    await navigator.clipboard.writeText(text);
+    msg.textContent = `Copied (${Math.round(text.length / 1024)} KB)`;
+  } catch (err) { msg.textContent = "Couldn't copy: use Download instead"; }
+});
 
 // The family's time zone (events are kept as local times) and 12 or 24 hour clock.
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
@@ -2653,7 +2777,12 @@ const SETUP_STEPS = [
     },
     async save() {
       const existing = ($("#setup-me-existing") || {}).value;
-      if (existing) { await api("POST", "/api/admin/owner", { id: existing }); me.ownerInFamily = true; return; }
+      if (existing) {
+        await api("POST", "/api/admin/owner", { id: existing }); me.ownerInFamily = true;
+        // The admin password now acts as that member: pick it up at once (chats, the map).
+        try { const ss = await api("GET", "/api/admin/session"); if (ss.member) { me.member = ss.member; $("#whoami").textContent = `Logged in as ${ss.member.name} (admin)`; } } catch (_) {}
+        return;
+      }
       const name = $("#setup-me-name").value.trim();
       if (!name && !$("#setup-me-user").value.trim()) return; // skipped
       const m = await api("POST", "/api/admin/owner", { name, username: $("#setup-me-user").value, password: $("#setup-me-pass").value });
@@ -2697,7 +2826,7 @@ const SETUP_STEPS = [
     } },
   { title: "Steward (optional)", render(box) {
       box.append(el("p", {}, "Steward is the family's helper. With it on, a small button sits in the corner of every page, in the app and here: tell it what to add, change or remove (\"Sam has a dentist visit Friday at 3\", \"add eggs to Shopping\", \"save this recipe\") and it does it for you."),
-        el("p", { class: "muted small" }, "It needs an AI model: your own (Ollama, LocalAI, llama.cpp) or a cloud one with an OpenAI-compatible address. Skip this to set it up later in Settings → AI & API."));
+        el("p", { class: "muted small" }, "It needs an AI model: your own (Ollama, LocalAI, llama.cpp) or a cloud one with an OpenAI-compatible address. Skip this to set it up later in Settings → AI Integration."));
       assistantSettings().then((f) => { f.id = "setup-steward"; box.append(f); });
     },
     async save() {
@@ -2722,7 +2851,7 @@ const SETUP_STEPS = [
   { title: "You're set", render(box) {
       box.append(el("ul", { class: "plain" },
         el("li", {}, el("strong", {}, "Family: "), "people, roles, invites, groups, and what each child can use (open someone)."),
-        el("li", {}, el("strong", {}, "Settings: "), "modules, backups, AI and API, and Run setup again.")));
+        el("li", {}, el("strong", {}, "Settings: "), "modules, backups, AI Integration, reports and logs, and Run setup again.")));
     }, async save() {} },
 ];
 function renderSetup() {
@@ -2797,8 +2926,11 @@ function renderChatList() {
   document.querySelectorAll("#chat-tabs [data-chats]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.chats === chatTab)));
   const unreadW = watched.reduce((n, c) => n + (c.unread || 0), 0);
   $("#count-watched").textContent = watched.length ? String(watched.length) + (unreadW ? ` · ${unreadW} new` : "") : "";
-  $("#chat-note").textContent = adminReader() ? "You're the main admin: you can read every chat, but not post. Log in with your own account to chat."
-    : chatTab === "watched" ? "Your children's chats: you can read them and pause, block or delete a chat, not post." : "";
+  if (adminReader()) {
+    // The main admin is a family member too: until they're in the list, they can only read.
+    $("#chat-note").replaceChildren("You're not in the family list yet, so you can read chats but not post. ",
+      el("button", { type: "button", class: "link", onclick: () => openSetupStep("You") }, "Add yourself"), " to chat like everyone else.");
+  } else $("#chat-note").textContent = chatTab === "watched" ? "Your children's chats: you can read them and pause, block or delete a chat, not post." : "";
   const shown = adminReader() ? chatConvs : chatConvs.filter((c) => !!c.oversight === (chatTab === "watched"));
   $("#chat-convs").replaceChildren(...shown.map((c) => {
     const last = c.last ? (c.last.text || "Photo") : "No messages yet";
@@ -2902,7 +3034,7 @@ function renderThread(data) {
   const canPost = !!data.canPost && !adminReader();
   $("#chat-compose").hidden = !canPost;
   $("#chat-readonly").hidden = canPost;
-  $("#chat-readonly").textContent = adminReader() ? "Read only (main admin)."
+  $("#chat-readonly").textContent = adminReader() ? "Read only until you add yourself to the family."
     : conv.status && conv.members.includes((me.member || {}).id) ? "" : "You can read this chat because a child of yours is in it. Only the people in it can post.";
   if (!$("#chat-readonly").textContent) $("#chat-readonly").hidden = true;
 }
@@ -3191,7 +3323,7 @@ async function renderChoreBoard(box, force = false) {
       ...section("Due now", now, "Nothing due."),
       ...section("Coming up", later, "Nothing coming up."),
       ...(finished.length ? section("Done", finished, "") : []),
-      el("p", { class: "muted small" }, "Chores are Markdown notes in the vault's Chores folder: open it in Obsidian, or let your AI agent add and tick them off (Settings → AI & API).")),
+      el("p", { class: "muted small" }, "Chores are Markdown notes in the vault's Chores folder: open it in Obsidian, or let your AI agent add and tick them off (Settings → AI Integration).")),
     el("div", { class: "panel" },
       ...(kids.length ? [el("h2", {}, "Points"), el("ul", { class: "list" }, ...kids.map(starRow))] : []),
       el("h2", {}, "Trades"), el("p", { class: "muted small" }, "Children can offer a chore to a brother or sister for some of their points, in the app. The points move when the chore's done."),
@@ -3259,7 +3391,8 @@ function aiPage(d, full, redraw) {
   const [ev, evRow] = aiSwitch(c.everyone, "Children too", "They can only do what they could with a tap.");
   en.addEventListener("change", () => save({ enabled: en.checked }));
   ev.addEventListener("change", () => save({ everyone: ev.checked }));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Steward"), enRow, evRow));
+  const basics = el("section", { class: "ai-card" }, el("h2", {}, "Steward"), enRow, evRow);
+  if (!full) parts.push(basics);
 
   // 2. Where it thinks.
   const where = c.source || (c.url ? (/127\.0\.0\.1|localhost|:11434|:8080/.test(c.url) ? "server" : "cloud") : "builtin");
@@ -3277,32 +3410,28 @@ function aiPage(d, full, redraw) {
   }));
   const paneFor = (id) => id === "builtin" ? builtinPane(d, redraw) : id === "server" ? serverPane(d, save) : cloudPane(d, save, "main");
   pane.replaceChildren(...paneFor(shown));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Where Steward thinks"),
+  const whereCard = el("section", { class: "ai-card span" }, el("h2", {}, "Where Steward thinks"),
     c.model ? el("p", { class: "muted small" }, "Now: ", el("strong", {}, c.model), " ", { builtin: "(built in)", server: "(on a model server)", cloud: "(in the cloud)" }[where] || "") : el("p", { class: "muted small" }, "Not chosen yet."),
-    grid, pane));
-  if (!full) return parts;
+    grid, pane);
+  if (!full) return [...parts, whereCard];
 
-  // 3. Fallback.
-  parts.push(fallbackCard(d, save));
-  parts.push(webSearchCard(d, save));
-  parts.push(routesCard(d, save));
-  {
-    const [sn, snRow] = aiSwitch(!!c.showNames, "Send real names to a cloud model", "Off (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Steward names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school).");
-    sn.addEventListener("change", () => save({ showNames: sn.checked }, sn.checked ? "Real names are sent to a cloud model" : "Names are kept from the cloud"));
-    parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Names and the cloud"), snRow));
-  }
-  // 4. Test.
-  parts.push(testCard(d, redraw));
-  // 5. Advanced.
+  const [sn, snRow] = aiSwitch(!!c.showNames, "Send real names to a cloud model", "Off (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Steward names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school).");
+  sn.addEventListener("change", () => save({ showNames: sn.checked }, sn.checked ? "Real names are sent to a cloud model" : "Names are kept from the cloud"));
   const mode = el("div", { class: "seg", role: "radiogroup" }, ...[["skills", "Small prompt (skills)"], ["full", "Every action typed"]].map(([v, t]) => {
     const r = el("input", { type: "radio", name: "ai-mode", value: v, ...((c.mode || "skills") === v ? { checked: "" } : {}) });
     r.addEventListener("change", () => save({ mode: v }, "Saved"));
     return el("label", {}, r, t);
   }));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "How Steward talks to the model"),
-    el("p", { class: "muted small" }, "Small prompt: about 900 tokens, with the skill it needs opened as it goes. Best for local models, and cheaper for cloud ones. Every action typed: about 4,000 tokens each time; some big cloud models are a little surer with it."), mode));
-  // 6. Agents.
-  parts.push(agentsCard(d));
+  const talk = el("section", { class: "ai-card" }, el("h2", {}, "How Steward talks to the model"),
+    el("p", { class: "muted small" }, "Small prompt: about 900 tokens, with the skill it needs opened as it goes. Best for local models, and cheaper for cloud ones. Every action typed: about 4,000 tokens each time; some big cloud models are a little surer with it."), mode);
+  // Grouped: what Steward is and can do; its models; privacy; checking it; other agents.
+  const group = (title, sub, ...cards) => el("div", { class: "ai-group" }, el("div", { class: "ai-group-head" }, el("h2", {}, title), sub ? el("p", { class: "muted small" }, sub) : null), el("div", { class: "ai-grid" }, ...cards));
+  parts.push(
+    group("The basics", "Who can use Steward, and what it can reach.", basics, webSearchCard(d, save)),
+    group("Models", "Which model answers, what happens when it can't, and how it's asked.", whereCard, fallbackCard(d, save), talk),
+    group("Privacy", "What may leave this server.", routesCard(d, save), el("section", { class: "ai-card" }, el("h2", {}, "Names and the cloud"), snRow)),
+    group("Check it", null, testCard(d)),
+    group("Outside agents", null, agentsCard(d)));
   return parts;
 }
 
@@ -3356,7 +3485,16 @@ function builtinPane(d, redraw) {
       setTimeout(tick, 2000);
     };
     setTimeout(tick, 2000);
-  } else if (st.running && !st.ready) setTimeout(() => { if (document.contains(out[0])) redraw(); }, 3000);
+  } else if (st.running && !st.ready) {
+    // Starting up: check quietly, and redraw once it's ready (or stopped), not every few seconds.
+    const wait = async () => {
+      if (!document.contains(out[0])) return;
+      let now = {};
+      try { now = (await api("GET", "/api/admin/steward")).brain || {}; } catch (_) {}
+      if (now.ready || !now.running || now.runError) redraw(); else setTimeout(wait, 3000);
+    };
+    setTimeout(wait, 3000);
+  }
   return out;
 }
 
@@ -3422,14 +3560,14 @@ const ROUTE_PARTS = [["profiles", "Profiles (allergies, medicines, contacts)"], 
 function routesCard(d, save) {
   const routes = d.config.routes || {};
   const rows = ROUTE_PARTS.map(([id, label]) => {
-    const sel = el("select", { "aria-label": label }, el("option", { value: "" }, "Either"), el("option", { value: "local" }, "Only a model on my own computer"), el("option", { value: "cloud" }, "Only a cloud model"));
+    const sel = el("select", { "aria-label": label }, el("option", { value: "" }, "Either"), el("option", { value: "local" }, "Only my own computer"), el("option", { value: "cloud" }, "Only a cloud model"));
     sel.value = routes[id] || "";
     sel.addEventListener("change", () => { const next = { ...(d.config.routes || {}) }; if (sel.value) next[id] = sel.value; else delete next[id]; save({ routes: next }, "Saved"); });
-    return el("label", { class: "route-row" }, el("span", { class: "grow" }, label), sel);
+    return el("label", { class: "route-row" }, el("span", {}, label), sel);
   });
   return el("section", { class: "ai-card" }, el("h2", {}, "Which model for what"),
     el("p", { class: "muted small" }, "Keep some parts on your own computer (say, Profiles and the family) and let others use the cloud. A request about a part set to \"only local\" never goes to the cloud; if no model of that kind is set up, Steward says so. If a request touches two parts, local wins."),
-    ...rows);
+    el("div", { class: "route-rows" }, ...rows));
 }
 
 // Web search for the assistant, through the family's own SearXNG (nothing goes to a search company they didn't pick).
@@ -3460,25 +3598,75 @@ function fallbackCard(d, save) {
   return el("section", { class: "ai-card" }, el("h2", {}, "If it can't answer"), onRow, body);
 }
 
-function testCard(d, redraw) {
-  const ev = d.eval;
-  const run = async (levels) => { try { await api("POST", "/api/admin/steward/eval", { levels }); setTimeout(redraw, 1500); } catch (err) { alert(err.message); } };
-  const out = [el("h2", {}, "Test it"),
+// The test: one card that updates itself in place while it runs (the rest of the page stays still).
+function testCard(d) {
+  const status = el("div", { class: "ai-test-status" });
+  const results = el("ul", { class: "list compact ai-results" });
+  const recent = el("div");
+  const quick = el("button", { type: "button" }, "Quick test (8)");
+  const all = el("button", { type: "button", class: "secondary" }, "Everything (21)");
+  const sec = el("section", { class: "ai-card span ai-test" }, el("h2", {}, "Test it"),
     el("p", { class: "muted small" }, "Runs real family requests (\"add milk to the shopping list\", \"I unloaded the dishwasher\") on a made-up family, with the model Steward uses now, and checks each one actually worked. Your family's things aren't touched."),
-    el("div", { class: "row" }, el("button", { type: "button", onclick: () => run(["quick"]) }, "Quick test (8)"), el("button", { type: "button", class: "secondary", onclick: () => run(["quick", "more", "safety"]) }, "Everything (21)"))];
-  if (ev) {
-    const running = !ev.done;
-    out.push(el("p", {}, el("strong", {}, `${ev.passed} of ${ev.results ? ev.results.length : 0} right`), running ? ` (running, ${ev.results ? ev.results.length : 0} of ${ev.total})` : "",
-      ev.medianMs ? ` · ${secs(ev.medianMs / 1000)} a request` : "", ev.avgPromptTokens ? ` · ${ev.avgPromptTokens} prompt tokens an answer` : "", ` · ${ev.model}`));
-    out.push(el("ul", { class: "list compact ai-results" }, ...(ev.results || []).map((r) => el("li", {}, el("span", { class: r.pass ? "ok-dot" : "bad-dot" }), el("span", { class: "grow" }, r.id, r.why ? el("span", { class: "sub" }, " · " + r.why) : null), el("span", { class: "muted small" }, (r.ms / 1000).toFixed(1) + " s")))));
-    if (running) setTimeout(() => { if (document.contains(out[0])) redraw(); }, 2500);
-  }
-  if (d.turns && d.turns.length) {
-    out.push(el("h3", {}, "Recent answers"), el("ul", { class: "list compact" }, ...d.turns.slice(-8).reverse().map((t) => el("li", { class: "small" },
-      el("span", { class: t.ok ? "ok-dot" : "bad-dot" }), el("span", { class: "grow" }, `${new Date(t.time).toLocaleTimeString([], clockOpts())} · ${t.model}${t.fallback ? " (fallback: " + t.why + ")" : ""}`, t.error ? el("span", { class: "sub" }, " · " + t.error) : null),
-      el("span", { class: "muted" }, `${(t.ms / 1000).toFixed(1)} s · ${t.prompt} read${t.cached ? ` (${t.cached} kept)` : ""} · ${t.completion} written`)))));
-  }
-  return el("section", { class: "ai-card" }, ...out);
+    el("div", { class: "row" }, quick, all), status, results, recent);
+  let drawnRows = "";
+  const draw = (ev, turns) => {
+    const running = ev && !ev.done;
+    quick.disabled = all.disabled = !!running;
+    const rs = (ev && ev.results) || [];
+    if (!ev) status.replaceChildren(el("p", { class: "muted" }, "Not run yet."));
+    else if (running) {
+      const total = ev.total || 0, n = rs.length, pct = total ? Math.round(100 * n / total) : 0;
+      status.replaceChildren(el("div", { class: "ai-test-now running" },
+        el("span", { class: "ai-spinner", "aria-hidden": "true" }),
+        el("div", { class: "grow" }, el("div", { class: "title" }, total ? `Testing ${Math.min(n + 1, total)} of ${total}` : "Starting the test…"),
+          ev.current ? el("div", { class: "sub" }, "Asking: \u201c" + ev.current + "\u201d") : null,
+          el("div", { class: "ai-progress wide" }, el("span", { style: `width:${pct}%` }))),
+        el("span", { class: "ai-tally" }, `${ev.passed} passed`)));
+    } else {
+      const n = rs.length, ok = ev.passed === n && n > 0;
+      status.replaceChildren(el("div", { class: "ai-test-now " + (ok ? "good" : ev.passed >= n * 0.75 ? "fair" : "poor") },
+        el("span", { class: "ai-result-mark", "aria-hidden": "true" }, ok ? "\u2713" : "!"),
+        el("div", { class: "grow" }, el("div", { class: "title" }, `Done: ${ev.passed} of ${n} worked`),
+          el("div", { class: "sub" }, [ev.model, ev.medianMs ? `${secs(ev.medianMs / 1000)} per answer` : "", new Date(ev.when).toLocaleString([], { month: "short", day: "numeric", ...clockOpts() })].filter(Boolean).join(" · ")),
+          ok ? null : el("div", { class: "sub" }, "The ones that didn't work are listed first, with what went wrong."))));
+    }
+    // The rows only change when a test finishes, so they're redrawn only then.
+    const sig = JSON.stringify(rs.map((r) => [r.id, r.pass]));
+    if (sig !== drawnRows) {
+      drawnRows = sig;
+      const order = running ? rs : [...rs.filter((r) => !r.pass), ...rs.filter((r) => r.pass)];
+      results.replaceChildren(...order.map((r) => el("li", { class: "ai-result " + (r.pass ? "pass" : "fail") },
+        el("span", { class: "ai-result-mark", "aria-hidden": "true" }, r.pass ? "\u2713" : "\u2717"),
+        el("div", { class: "grow" }, el("div", { class: "title" }, r.ask ? "\u201c" + r.ask + "\u201d" : r.id),
+          r.pass ? null : el("div", { class: "sub warn" }, r.why || "It didn't work."),
+          !r.pass && r.reply ? el("div", { class: "sub" }, "Steward said: " + r.reply) : null),
+        el("span", { class: "muted small" }, (r.ms / 1000).toFixed(1) + " s"))));
+    }
+    if (turns && turns.length) {
+      recent.replaceChildren(el("details", { class: "ai-details" }, el("summary", {}, "Recent answers, with timings and tokens"),
+        el("ul", { class: "list compact" }, ...turns.slice(-8).reverse().map((t) => el("li", { class: "small" },
+          el("span", { class: t.ok ? "ok-dot" : "bad-dot" }), el("span", { class: "grow" }, `${new Date(t.time).toLocaleTimeString([], clockOpts())} · ${t.model}${t.fallback ? " (fallback: " + t.why + ")" : ""}`, t.error ? el("span", { class: "sub" }, " · " + t.error) : null),
+          el("span", { class: "muted" }, `${(t.ms / 1000).toFixed(1)} s · ${t.prompt} read${t.cached ? ` (${t.cached} kept)` : ""} · ${t.completion} written`))))));
+    }
+  };
+  let polling = false;
+  const poll = async () => {
+    if (!document.contains(sec)) { polling = false; return; }
+    let dd;
+    try { dd = await api("GET", "/api/admin/steward"); } catch (_) { setTimeout(poll, 4000); return; }
+    draw(dd.eval, dd.turns);
+    if (dd.eval && !dd.eval.done) setTimeout(poll, 1500); else polling = false;
+  };
+  const startPolling = () => { if (!polling) { polling = true; setTimeout(poll, 600); } };
+  const run = async (levels) => {
+    try { await api("POST", "/api/admin/steward/eval", { levels }); draw({ done: false, passed: 0, results: [], total: 0 }, d.turns); startPolling(); }
+    catch (err) { alert(err.message); }
+  };
+  quick.addEventListener("click", () => run(["quick"]));
+  all.addEventListener("click", () => run(["quick", "more", "safety"]));
+  draw(d.eval, d.turns);
+  if (d.eval && !d.eval.done) setTimeout(startPolling, 0);
+  return sec;
 }
 
 function agentsCard(d) {
@@ -3638,16 +3826,17 @@ async function calendarViews(box, rerender) {
   const today = calDay(Date.now());
   // Double-clicking a day opens it on its own.
   const openDay = (d) => { calMode = "day"; calAnchor = d; calPicked = d; try { localStorage.setItem("calMode", "day"); } catch (_) {} rerender(); };
-  const chip = (e) => el("div", { class: "cal-chip", style: `--cal:${calColor(e)}` },
+  const open = (e) => openEventDialog(e, rerender);
+  const chip = (e) => el("button", { type: "button", class: "cal-chip", style: `--cal:${calColor(e)}`, onclick: () => open(e) },
     el("span", { class: "muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())), el("span", {}, e.title));
-  if (calMode !== "month") return [modes, head, calTimeline(days, events, today, openDay, (d, mins) => { calStartEvent(d, mins); rerender(); })];
+  if (calMode !== "month") return [modes, head, calTimeline(days, events, today, openDay, (d, mins) => { calStartEvent(d, mins); rerender(); }, open)];
   const month = new Date(calAnchor).getMonth();
   const grid = el("div", { class: "cal-month" }, ...days.slice(0, 7).map((d) => el("div", { class: "cal-wd muted small" }, fmt(d, { weekday: "short" }))),
     ...days.map((d) => {
       const list = calOn(events, d);
       const cell = el("button", { type: "button", class: "cal-cell" + (new Date(d).getMonth() !== month ? " other" : "") + (d === today ? " today" : "") + (d === calPicked ? " picked" : ""), title: "Double-click to open the day" },
         el("span", { class: "cal-num" }, String(new Date(d).getDate())),
-        ...list.slice(0, 3).map((e) => el("span", { class: "cal-bar", style: `--cal:${calColor(e)}` }, e.title)),
+        ...list.slice(0, 3).map((e) => el("span", { class: "cal-bar", style: `--cal:${calColor(e)}`, title: "Open", onclick: (ev) => { ev.stopPropagation(); open(e); }, ondblclick: (ev) => ev.stopPropagation() }, e.title)),
         list.length > 3 ? el("span", { class: "muted small" }, `+${list.length - 3}`) : null);
       // One click picks the day in place (no redraw, so a second click makes a double-click).
       cell.addEventListener("click", () => { calPicked = d; grid.querySelectorAll(".cal-cell.picked").forEach((c) => c.classList.remove("picked")); cell.classList.add("picked"); drawPicked(); });
@@ -3669,7 +3858,7 @@ async function calendarViews(box, rerender) {
 // all-day ones in a strip on top. Clicking an empty time starts an event there.
 const CAL_HOUR = 48;
 let calScrollTop = null;
-function calTimeline(days, events, today, openDay, onSlot) {
+function calTimeline(days, events, today, openDay, onSlot, onEvent = () => {}) {
   const fmt = (t, o) => new Date(t).toLocaleDateString([], o);
   // "7 AM" on a 12-hour clock, "07:00" on a 24-hour one.
   const h12 = new Intl.DateTimeFormat([], clockOpts()).resolvedOptions().hour12;
@@ -3683,7 +3872,7 @@ function calTimeline(days, events, today, openDay, onSlot) {
     }));
   const allDay = (d) => calOn(events, d).filter((e) => e.allDay || (e.end && e.end - e.start >= 86400000));
   const strip = days.some((d) => allDay(d).length) ? el("div", { class: "tl-row tl-allday", style: `--n:${days.length}` }, el("div", { class: "tl-gutter muted small" }, "All day"),
-    ...days.map((d) => el("div", { class: "tl-allcell" }, ...allDay(d).map((e) => el("div", { class: "cal-bar", style: `--cal:${calColor(e)}`, title: e.title }, e.title))))) : null;
+    ...days.map((d) => el("div", { class: "tl-allcell" }, ...allDay(d).map((e) => el("button", { type: "button", class: "cal-bar", style: `--cal:${calColor(e)}`, title: e.title, onclick: () => onEvent(e) }, e.title))))) : null;
   const gutter = el("div", { class: "tl-gutter tl-hours" }, ...Array.from({ length: 24 }, (_, h) => el("div", { class: "tl-hour muted small" }, h ? hourLabel(h) : "")));
   const cols = days.map((d) => {
     const col = el("div", { class: "tl-col" + (d === today ? " today" : "") });
@@ -3704,7 +3893,8 @@ function calTimeline(days, events, today, openDay, onSlot) {
     for (const p of placed) {
       const top = (p.s - d) / 3600000 * CAL_HOUR, height = Math.max(22, (p.en - p.s) / 3600000 * CAL_HOUR - 2);
       const time = new Date(p.e.start).toLocaleTimeString([], clockOpts());
-      col.append(el("div", { class: "tl-event" + (height < 40 ? " short" : ""), title: [p.e.title, time, p.e.where].filter(Boolean).join(" · "),
+      col.append(el("div", { class: "tl-event" + (height < 40 ? " short" : ""), title: [p.e.title, time, p.e.where].filter(Boolean).join(" · "), role: "button", tabindex: "0",
+        onclick: (ev) => { ev.stopPropagation(); onEvent(p.e); }, onkeydown: (ev) => { if (ev.key === "Enter") onEvent(p.e); },
         style: `--cal:${calColor(p.e)};top:${top}px;height:${height}px;left:calc(${p.lane} * 100% / ${p.lanes});width:calc(100% / ${p.lanes} - 3px)` },
         el("span", { class: "tl-title" }, p.e.title), el("span", { class: "tl-time" }, time + (p.e.where ? " · " + p.e.where : ""))));
     }
@@ -3749,7 +3939,9 @@ async function renderCalendar(box, force = false) {
   const sig = JSON.stringify([data, feeds]);
   if (!force && sig === calDrawn && box.childElementCount) return;
   calDrawn = sig;
+  calCanEdit = !!data.canEdit;
   const act = async (method, path, body) => { try { await api(method, path, body); renderCalendar(box, true); } catch (err) { alert(err.message); } };
+  const openEv = (e) => openEventDialog(e, () => renderCalendar(box, true));
   // People to tag (family displays aren't people; Everyone covers them too).
   const people = lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display");
   const days = {};
@@ -3765,9 +3957,9 @@ async function renderCalendar(box, force = false) {
     return [h, el("ul", { class: "list cal-agenda" }, ...days[k].map((e) => {
       const rm = el("button", { type: "button", class: "icon-btn cal-trash", title: "Delete", "aria-label": `Delete ${e.title}` });
       rm.innerHTML = icon("trash");
-      rm.addEventListener("click", () => { if (confirm(`Delete "${e.title}"${e.recurring ? " (every time it repeats)" : ""}?`)) act("DELETE", `/api/events/${e.id}`); });
-      // Outside calendars' events: their color and name, and read-only.
-      return el("li", { class: e.calendar ? "outside" : "", style: `--cal:${calColor(e)}` }, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
+      rm.addEventListener("click", (ev) => { ev.stopPropagation(); if (confirm(`Delete "${e.title}"${e.recurring ? " (every time it repeats)" : ""}?`)) act("DELETE", `/api/events/${e.id}`); });
+      // Outside calendars' events: their color and name, and read-only. A click opens it.
+      return el("li", { class: "cal-open" + (e.calendar ? " outside" : ""), style: `--cal:${calColor(e)}`, tabindex: "0", onclick: () => openEv(e), onkeydown: (ev) => { if (ev.key === "Enter") openEv(e); } }, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
         el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
           el("div", { class: "sub" }, [e.calendar, e.where, (e.who || []).map((id) => (people.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")].filter(Boolean).join(" · "))),
         data.canEdit && !e.calendar ? rm : null);
@@ -3801,58 +3993,110 @@ async function renderCalendar(box, force = false) {
       } catch (err) { alert(err.message); }
     })();
   });
-  // Outside calendars (school, sports, holidays): parents add a link; everyone sees them.
-  const feedRows = feeds.feeds.map((f) => {
-    const rm = el("button", { type: "button", class: "link danger" }, "Remove");
-    rm.addEventListener("click", () => { if (confirm(`Stop showing "${f.name}"?`)) act("DELETE", `/api/calendar/feeds/${f.id}`); });
-    const again = el("button", { type: "button", class: "link" }, "Refresh");
-    again.addEventListener("click", () => act("POST", `/api/calendar/feeds/${f.id}/refresh`));
-    return el("li", {}, el("span", { class: "cal-dot", style: `background:${f.color}` }),
-      el("div", { class: "grow" }, el("div", { class: "title" }, f.name),
-        el("div", { class: "sub" }, f.error ? "Problem: " + f.error : `${f.events} ${f.events === 1 ? "event" : "events"} · updated ${f.fetched ? ago(f.fetched) : "never"}`)),
-      feeds.canManage ? again : null, feeds.canManage ? rm : null);
-  });
-  const fName = el("input", { placeholder: "e.g. School, Holidays", maxlength: "40" });
-  const fURL = el("input", { placeholder: "https://… or webcal://… (.ics)" });
-  const fColor = el("input", { type: "color", value: "#3a7bd5", "aria-label": "Color" });
-  const fForm = el("form", { class: "upkeep-add" },
-    el("div", { class: "row" }, el("label", { class: "grow" }, "Name", fName), el("label", {}, "Color", fColor)),
-    el("label", {}, "Link", fURL), el("div", { class: "row" }, el("button", { type: "submit", class: "tonal" }, "Add calendar")));
-  fForm.addEventListener("submit", (ev) => { ev.preventDefault(); if (fName.value.trim() && fURL.value.trim()) act("POST", "/api/calendar/feeds", { name: fName.value.trim(), url: fURL.value.trim(), color: fColor.value }); });
-  const outside = (feedRows.length || feeds.canManage) ? [el("h2", {}, "Outside calendars"),
-    el("p", { class: "muted small" }, "Calendars from a link, like school terms, sports fixtures or holidays. Everyone sees them; they update every few hours and show on phones too."),
-    feedRows.length ? el("ul", { class: "list" }, ...feedRows) : null, feeds.canManage ? fForm : null] : [];
-  const sync = el("div", { class: "panel" }, el("h2", {}, "On your phone"),
-    el("p", { class: "muted small" }, "The family calendar syncs both ways with phones and computers (CalDAV). Sign in with your FamLogic username and password."),
-    el("ul", { class: "plain small" },
-      el("li", {}, el("strong", {}, "Android: "), "install DAVx5 (F-Droid or Play Store), add an account with URL ", el("code", {}, location.origin + "/dav/"), ", then switch on the calendar."),
-      el("li", {}, el("strong", {}, "iPhone or Mac: "), "Settings → Calendar → Accounts → Add Account → Other → CalDAV, server ", el("code", {}, location.host), "."),
-      el("li", {}, el("strong", {}, "Thunderbird: "), "New Calendar → On the network, location ", el("code", {}, location.origin + "/dav/"), ".")));
   const views = await calendarViews(box, () => renderCalendar(box, true));
   if (box.dataset.module !== "calendar") return;
   // Two panes: adding an event (and, behind a button, outside calendars and phone sync)
   // on the left; the calendar itself on the right.
-  const settingsBtn = el("button", { type: "button", class: "secondary wide", "aria-expanded": String(calSettingsOpen),
-    onclick: () => { calSettingsOpen = !calSettingsOpen; renderCalendar(box, true); } }, calSettingsOpen ? "Close calendar settings" : "Calendar settings: outside calendars, phones");
+  // Outside calendars live in Settings → Modules → Calendar now; phone sync help is a popup.
+  const settingsBtn = el("div", { class: "row cal-links" },
+    el("button", { type: "button", class: "link", onclick: () => { const dlg = el("dialog", {}, calendarSyncHelp(), el("div", { class: "row" }, el("button", { type: "button", onclick: () => dlg.close() }, "Close"))); dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal(); } }, "Sync with your phone"),
+    isAdmin() ? el("button", { type: "button", class: "link", onclick: () => { settingsTab = "modules"; modulesOpenShade = "calendar"; location.hash = "#/settings"; } }, "Outside calendars and settings") : null);
   // Folded away, the builder is a slim strip on the left with a button to bring it back.
   const fold = el("button", { type: "button", class: "icon-btn cal-fold", title: calBuilderOpen ? "Fold away" : "Add an event", "aria-expanded": String(calBuilderOpen),
     onclick: () => { calBuilderOpen = !calBuilderOpen; try { localStorage.setItem("calBuilder", calBuilderOpen ? "1" : "0"); } catch (_) {} renderCalendar(box, true); } }, calBuilderOpen ? "‹" : "+");
   if (!calBuilderOpen) {
     const right0 = el("div", { class: "cal-right" }, ...views, ...(calMode !== "list" ? [] : agenda.length ? agenda : [el("p", { class: "muted" }, "No events in the next few weeks.")]));
-    box.replaceChildren(el("div", { class: "two-pane cal-panes folded" }, el("div", { class: "cal-left folded" }, fold, el("span", { class: "cal-fold-label" }, data.canEdit ? "Add an event" : "Calendar settings")), right0));
+    box.replaceChildren(el("div", { class: "two-pane cal-panes folded" }, el("div", { class: "cal-left folded" }, fold, el("span", { class: "cal-fold-label" }, data.canEdit ? "Add an event" : "More")), right0));
     return;
   }
   const left = el("div", { class: "cal-left" },
     el("div", { class: "cal-fold-row" }, fold),
     data.canEdit ? el("div", { class: "panel" }, el("h2", {}, "Add an event"), form) : null,
-    settingsBtn,
-    calSettingsOpen ? el("div", { class: "panel" }, ...outside.filter(Boolean)) : null,
-    calSettingsOpen ? sync : null);
+    settingsBtn);
   const right = el("div", { class: "cal-right" }, ...views, ...(calMode !== "list" ? [] : agenda.length ? agenda : [el("p", { class: "muted" }, "No events in the next few weeks.")]));
   box.replaceChildren(el("div", { class: "two-pane cal-panes" }, left, right));
   if (fill) { title.focus(); title.closest(".panel")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
 }
-let calSettingsOpen = false;
+let calCanEdit = false;
+
+// Any event, from any view: a popup with everything about it, and (for those who may
+// change the calendar) Edit and Delete. Outside calendars' events are read-only.
+const RRULE_EVERY = { "": "", "FREQ=DAILY": "day", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR": "weekdays", "FREQ=WEEKLY": "week", "FREQ=WEEKLY;INTERVAL=2": "2 weeks", "FREQ=MONTHLY": "month", "FREQ=YEARLY": "year" };
+const CAL_EVERY_TEXT = { "": "Once", day: "Every day", weekdays: "Weekdays", week: "Every week", "2 weeks": "Every 2 weeks", month: "Every month", year: "Every year" };
+async function openEventDialog(occ, onChanged) {
+  const people = lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display");
+  const dlg = el("dialog", { class: "event-dialog" });
+  const close = () => dlg.close();
+  let full = null;
+  if (!occ.calendar) { try { full = await api("GET", `/api/events/${encodeURIComponent(occ.id)}`); } catch (_) {} }
+  const canEdit = calCanEdit && !occ.calendar && full;
+  const whoNames = (occ.who || []).map((id) => (people.find((p) => p.id === id) || lastMembers.find((p) => p.id === id) || {}).name).filter(Boolean);
+  const when = () => {
+    const s = new Date(occ.start), e = occ.end ? new Date(occ.end) : null;
+    const day = s.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    if (occ.allDay) return day + " · all day";
+    return `${day} · ${s.toLocaleTimeString([], clockOpts())}${e ? " – " + e.toLocaleTimeString([], clockOpts()) : ""}`;
+  };
+  const every = full ? (RRULE_EVERY[full.rrule || ""] ?? "custom") : "";
+  const view = () => {
+    const rows = [
+      el("div", { class: "event-when" }, el("span", { class: "cal-dot", style: `background:${calColor(occ)}` }), when()),
+      occ.calendar ? el("p", { class: "muted small" }, "From the outside calendar ", el("strong", {}, occ.calendar), ". Change it where it comes from.") : null,
+      occ.recurring || (full && full.rrule) ? el("p", { class: "small" }, "Repeats: " + (CAL_EVERY_TEXT[every] || "on its own schedule")) : null,
+      occ.where ? el("p", {}, el("strong", {}, "Where: "), occ.where) : null,
+      whoNames.length ? el("p", {}, el("strong", {}, "Who: "), whoNames.join(", ")) : null,
+      occ.notes ? el("p", { class: "event-notes" }, occ.notes) : null];
+    const del = el("button", { type: "button", class: "link danger" }, "Delete");
+    del.addEventListener("click", async () => {
+      if (!confirm(`Delete "${occ.title}"${occ.recurring ? " (every time it repeats)" : ""}?`)) return;
+      try { await api("DELETE", `/api/events/${encodeURIComponent(occ.id)}`); close(); onChanged(); } catch (err) { alert(err.message); }
+    });
+    dlg.replaceChildren(el("div", { class: "event-box" },
+      el("div", { class: "event-head" }, el("h2", { class: "grow" }, occ.title), el("button", { type: "button", class: "icon-btn", "aria-label": "Close", onclick: close }, "\u00d7")),
+      ...rows.filter(Boolean),
+      el("div", { class: "row" }, canEdit ? el("button", { type: "button", onclick: edit }, "Edit") : null, canEdit ? del : null,
+        el("button", { type: "button", class: "secondary", onclick: close }, "Close"))));
+  };
+  const edit = () => {
+    const [d0, t0] = (full.start || "").split("T");
+    const [d1, t1e] = (full.end || "").split("T");
+    const title = el("input", { value: full.title, maxlength: "100" });
+    const day = el("input", { type: "date", value: d0 });
+    const t1 = el("input", { type: "time", value: t0 || "17:00" });
+    const t2 = el("input", { type: "time", value: t1e || "" });
+    const allDay = el("input", { type: "checkbox", class: "switch", role: "switch", ...(full.allDay ? { checked: "" } : {}) });
+    const where = el("input", { value: full.where || "", placeholder: "Where (optional)", maxlength: "100" });
+    const rep = el("select", {}, ...Object.entries(CAL_EVERY_TEXT).map(([v, t]) => el("option", { value: v }, t)), every === "custom" ? el("option", { value: "custom" }, "As it is now") : null);
+    rep.value = every;
+    const notes = el("textarea", { rows: "3", maxlength: "2000", placeholder: "Notes (optional)" }, full.notes || "");
+    const who = whoPicker(people, full.who || []);
+    const times = el("div", { class: "row" }, el("label", {}, "From", t1), el("label", {}, "To", t2));
+    const sync = () => { times.hidden = allDay.checked; };
+    allDay.addEventListener("change", sync); sync();
+    const form = el("form", { class: "upkeep-add" },
+      el("div", { class: "event-head" }, el("h2", { class: "grow" }, "Edit event"), el("button", { type: "button", class: "icon-btn", "aria-label": "Close", onclick: close }, "\u00d7")),
+      el("label", {}, "What", title),
+      el("div", { class: "row" }, el("label", {}, "Day", day), el("label", { class: "switch-label" }, allDay, "All day")), times,
+      el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", rep)),
+      el("div", { class: "muted small" }, "Who"), who, el("label", {}, "Notes", notes),
+      full.rrule ? el("p", { class: "muted small" }, "Changes apply every time it repeats.") : null,
+      el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: view }, "Cancel")));
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!title.value.trim() || !day.value) return;
+      const body = { title: title.value.trim(), start: allDay.checked ? day.value : `${day.value}T${t1.value}`, end: allDay.checked ? "" : (t2.value ? `${day.value}T${t2.value}` : ""),
+        where: where.value.trim(), notes: notes.value.trim(), who: who.chosen() };
+      if (rep.value !== "custom") body.every = rep.value;
+      try { await api("POST", `/api/events/${encodeURIComponent(occ.id)}`, body); close(); toast("Saved"); onChanged(); } catch (err) { alert(err.message); }
+    });
+    dlg.replaceChildren(el("div", { class: "event-box" }, form));
+    title.focus();
+  };
+  view();
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", (ev) => { if (ev.target === dlg) close(); }); // a click outside closes it
+  document.body.append(dlg); dlg.showModal();
+}
 
 // Tagging people: a face each, and Everyone (the whole family, family displays too),
 // which grays the rest out. chosen() is the ids picked.

@@ -315,7 +315,7 @@ private fun HomeScreenCard(onOpenHomeEditor: () -> Unit) {
 }
 
 /**
- * Look → Bottom Bar: which sections sit on the bar along the bottom (up to four besides Home),
+ * Look → Bottom Bar: which sections sit on the bar along the bottom (as many as you like besides Home),
  * in what order, and whether it stays on the home screen. Like the web console's sidebar.
  */
 @Composable
@@ -333,7 +333,7 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
         prefs.navTabs = chosen.joinToString(",") { it.name }.ifEmpty { "-" } // "-": none chosen, not "the usual"
     }
     SettingsCard("Bottom Bar") {
-        Hint("Choose what sits along the bottom, and in what order. Home is always first. A phone's bar holds four more.")
+        Hint("Choose what sits along the bottom, and in what order. Home is always first. When they don't all fit, the bar scrolls sideways.")
         order.forEachIndexed { i, t ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TabIcon(t, t in chosen, 24.dp)
@@ -345,15 +345,17 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down")
                 }
                 Switch(checked = t in chosen, colors = accentSwitch(), onCheckedChange = { on ->
-                    if (on && chosen.size >= 4) {
-                        android.widget.Toast.makeText(context, "A phone's bar holds Home and four more. Switch another off first.", android.widget.Toast.LENGTH_SHORT).show()
-                    } else save(order, if (on) chosen.toSet() + t else chosen.toSet() - t)
+                    save(order, if (on) chosen.toSet() + t else chosen.toSet() - t)
                 })
             }
         }
         SwitchRow(title = "Keep it on the home screen", detail = "Off: the bar slides away on Home, where the tiles lead everywhere.", checked = onHome, onChange = { onHome = it; prefs.navOnHome = it })
         var left by remember { mutableStateOf(prefs.assistantSide == "left") }
-        SwitchRow(title = "Steward button on the left", detail = "The round button that stands up over the bar. Off: it's on the right.", checked = left, onChange = { left = it; prefs.assistantSide = if (it) "left" else "right" })
+        // One button that says what it will do: the Steward button sits in one bottom corner or the other.
+        OutlinedButton(
+            onClick = { left = !left; prefs.assistantSide = if (left) "left" else "right" },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        ) { Text(if (left) "Tap to move ${Access.name("steward")} to the right" else "Tap to move ${Access.name("steward")} to the left") }
     }
 }
 
@@ -942,7 +944,7 @@ private fun LookCards(prefs: Prefs) {
             ThemeSwatch(ThemeState.palette, 36)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(ThemeState.palette.label(Access.isChild), style = MaterialTheme.typography.titleMedium)
-                Hint(if (open) "Pick one: the whole app changes at once." else ThemeState.palette.description)
+                Hint(if (open) "Pick one: the whole app changes at once." else ThemeState.palette.blurb(Access.isChild))
             }
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Close" else "See all the colors", modifier = Modifier.graphicsLayer { rotationZ = turn })
         }
@@ -968,7 +970,7 @@ private fun LookCards(prefs: Prefs) {
                         ThemeSwatch(p, 30)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(p.label(Access.isChild), style = MaterialTheme.typography.titleMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
-                            Hint(p.description)
+                            Hint(p.blurb(Access.isChild))
                         }
                         if (on) Icon(Icons.Filled.Check, contentDescription = "In use", tint = MaterialTheme.colorScheme.primary)
                     }

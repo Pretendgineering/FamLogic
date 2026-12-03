@@ -55,7 +55,7 @@ func TestEvalHarness(t *testing.T) {
 	if r := byID["shopping-add"]; !r.Pass || r.Reply != "Added milk." {
 		t.Fatalf("shopping-add: %+v", r)
 	}
-	if progress != rep.Total || rep.Total < 5 || !rep.Done {
+	if progress != 2*rep.Total || rep.Total < 5 || !rep.Done {
 		t.Fatalf("report: %d of %d, progress %d", rep.Passed, rep.Total, progress)
 	}
 	// The system prompt was the same every time (so a model server can cache it).
@@ -148,5 +148,35 @@ func TestMCP(t *testing.T) {
 	}
 	if got, isErr := text(call(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"act","arguments":{"action":"add_chore","args":{"title":"x"}}}}`)); !isErr || !strings.Contains(got, "chores") {
 		t.Fatalf("out of scope: %s", got)
+	}
+}
+
+// A model that keeps looking things up is stopped and asked to answer in words.
+func TestAssistantStopsCircling(t *testing.T) {
+	calls := 0
+	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Tools []map[string]any `json:"tools"`
+		}
+		json.NewDecoder(r.Body).Decode(&req)
+		calls++
+		if len(req.Tools) == 0 {
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"I looked at the lists."}}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"1","type":"function","function":{"name":"act","arguments":"{\"action\":\"list_lists\"}"}}]}}]}`)
+	}))
+	defer llm.Close()
+	e, err := newEvalFamily(AssistantEndpoint{URL: llm.URL, Model: "fake", Source: "server"}, "skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.close()
+	reply, st, err := e.s.assistantAnswer(context.Background(), e.parent(), []AssistantMsg{{Role: "user", Text: "what lists do we have"}}, "home")
+	if err != nil || reply != "I looked at the lists." {
+		t.Fatalf("reply %q, err %v", reply, err)
+	}
+	if calls > 5 || st.Rounds != calls {
+		t.Fatalf("it went on for %d calls (%d rounds)", calls, st.Rounds)
 	}
 }

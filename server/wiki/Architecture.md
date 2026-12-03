@@ -34,7 +34,7 @@ Defined in `server/modules.go`. Each module has an id (stable, stored), a name, 
 | `chores` | Chores | planned |
 | `meals` | Meals & menus | planned |
 | `display` | Family display | planned |
-| `agents` | AI & API access | planned |
+| `agents` | AI Integration access | planned |
 
 - **First run:** a new server (nobody joined yet) shows a module chooser in the console. A data file from before modules is treated as an existing family: location sharing on, no chooser.
 - **Apps** see the modules that are on and built as `module:<id>` in the server's `features`. `Modules.on()` in the app treats a server without the `modules` feature as Map-only.
@@ -145,10 +145,10 @@ where: Smile Dental
 
 **Steward in the app:** the console points FamLogic at any OpenAI-compatible model. People talk to it from a pinned "Steward" row in Chat (voice or text). The server runs the conversation with a few tools (people, chores, rewards, feed); each tool call goes through the app's own handler as the person talking, so permissions are exactly the app's. History: the last 40 messages per person in `DATA_DIR/assistant/`. Keys can expire (30, 90, 365 days).
 
-**Built:** keys (Settings → AI & API in the console) with a name and scopes `people`, `chores`, `feed`, `location`; shown once, stored as SHA-256, every use logged (the last 300), revocable; the `agents` module switches them all off at once. A key acts as a parent named after it (`agent:<id>`, 🤖). `GET /api/v1/people`, the chores and stars endpoints, `GET /api/feed`, and `GET /api/v1/openapi.json` (embedded `server/openapi.json`). Agents' rules live in the vault guide. The design below is the fuller plan.
+**Built:** keys (Settings → AI Integration in the console) with a name and scopes `people`, `chores`, `feed`, `location`; shown once, stored as SHA-256, every use logged (the last 300), revocable; the `agents` module switches them all off at once. A key acts as a parent named after it (`agent:<id>`, 🤖). `GET /api/v1/people`, the chores and stars endpoints, `GET /api/feed`, and `GET /api/v1/openapi.json` (embedded `server/openapi.json`). Agents' rules live in the vault guide. The design below is the fuller plan.
 
 
-- **API keys** made in Settings → AI & API, each with a name ("Hermes on the NAS"), scopes and an optional expiry. Scopes: `read`, `lists`, `chores`, `calendar`, `meals`, `chat:post`, `location:read` (off by default). Keys are shown once and stored hashed; every use is logged.
+- **API keys** made in Settings → AI Integration, each with a name ("Hermes on the NAS"), scopes and an optional expiry. Scopes: `read`, `lists`, `chores`, `calendar`, `meals`, `chat:post`, `location:read` (off by default). Keys are shown once and stored hashed; every use is logged.
 - **REST endpoints** under `/api/v1/` work on vault items as structured JSON *and* raw Markdown (`GET/PUT /api/v1/vault/{path}`), so an agent can either use fields or just edit text.
 - **OpenAPI description** at `/api/v1/openapi.json`, and a **skill file** (the [Vault guide](Vault-Guide.md)) for Hermes and similar agents: what FamLogic is, the endpoints, the Markdown conventions above, and safety rules (never delete without being asked, prefer adding to lists).
 - Works the same with a cloud model or a local Ollama container: the agent only needs the server URL and a key.
@@ -236,7 +236,7 @@ Press-to-talk and read-aloud are meant to be a main way of using FamLogic on eve
 
 - **Speech, server first:** Whisper (speech-to-text) and Kokoro (text-to-speech) are built into the server, so FamLogic uses them: private, consistent, and available to devices without their own speech services (Android TV, FOSS phones). Otherwise each device uses Android's own speech recognition and text-to-speech, and sends text.
 - **Who is talking** comes from the device's sign-in (a child's tablet, a parent's phone) or, on a shared TV, from a "Who's talking?" pick (or the agent asks). The agent gets the person, role and device, and a key limited to what that role may do (a child can tick their own chores and message family, not change settings).
-- **Agent connection** (Settings → AI & API): the agent's URL and type (webhook or OpenAI-compatible), a key for FamLogic's API, and per-role switches. FamLogic ships a skill file describing its API and Markdown conventions.
+- **Agent connection** (Settings → AI Integration): the agent's URL and type (webhook or OpenAI-compatible), a key for FamLogic's API, and per-role switches. FamLogic ships a skill file describing its API and Markdown conventions.
 - **Read aloud:** per device (kids' tablets, the TV), with quiet hours: new messages, the next chore, routine steps, and the agent's replies.
 - **Inputs:** a big talk button in the app (phones, tablets); a TV remote button mapped to FamLogic's talk shortcut with a button-remapper app; Pebble watches with a microphone (dictation → text → agent; the reply shows on the watch); the Index 01 ring's webhook (already sends transcriptions).
 - **Parents' summary:** optional, at a chosen time: chores done and missed, messages, who went where, from the agent (or a plain summary from FamLogic).

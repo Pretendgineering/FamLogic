@@ -280,45 +280,10 @@ fun androidx.compose.foundation.layout.BoxScope.AssistantButton(prefs: Prefs, pa
     // Assistant's own look, so it's never mistaken for a page's button or a microphone:
     // a round orb in the theme's two colors with a white sparkle.
     val size = if (Access.pictures || Access.big) 64.dp else 56.dp
-    Box(
-        Modifier.size(size)
-            .shadow(8.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
-            .clickable(onClickLabel = "Ask ${Access.name("assistant")}") { Assistant.sheetOpen = true }
-            .semantics { contentDescription = "Ask ${Access.name("assistant")}" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * .48f))
+    StewardOrb(prefs, page, size, ring = false)
     }
-    }
+    StewardBubble(if (prefs.assistantSide == "left") Alignment.BottomStart else Alignment.BottomEnd, 16.dp + (if (Access.pictures || Access.big) 64.dp else 56.dp) + 10.dp)
     AssistantSheet(prefs, page)
-}
-
-/**
- * The assistant's round button as it sits in the bottom bar: a large touch target in the theme's two
- * colors with the butler, ringed in the bar's own color so it looks layered on top of the bar.
- */
-@Composable
-fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp, peeking: Boolean = false, onRight: Boolean = true) {
-    val ring = MaterialTheme.colorScheme.surfaceContainer
-    Box(
-        Modifier.size(size)
-            .shadow(10.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(ring)
-            .padding(4.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
-            .clickable(onClickLabel = "Ask Steward") { Assistant.sheetOpen = true }
-            .semantics { contentDescription = "Ask Steward" },
-        contentAlignment = Alignment.Center,
-    ) {
-        // Peeking: most of the circle is off the corner of the screen, so the picture sits in the part you can see.
-        if (peeking) Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White,
-            modifier = Modifier.size(44.dp).offset(x = if (onRight) (-30).dp else 30.dp, y = (-30).dp))
-        else Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * .46f))
-    }
 }
 
 /** The bottom sheet Assistant's chat opens in. */

@@ -350,6 +350,7 @@ type evalResult struct {
 	Level string      `json:"level"`
 	Pass  bool        `json:"pass"`
 	Why   string      `json:"why,omitempty"`
+	Ask   string      `json:"ask"` // what the test said (the first message)
 	Reply string      `json:"reply"`
 	MS    int64       `json:"ms"`
 	Turns []turnStats `json:"turns"`
@@ -366,6 +367,7 @@ type evalReport struct {
 	Prompt  int          `json:"avgPromptTokens"`
 	Results []evalResult `json:"results"`
 	Done    bool         `json:"done"`
+	Current string       `json:"current,omitempty"` // what's being asked now, while it runs
 }
 
 // runEval runs the cases of the given levels ("" = all), calling progress after each.
@@ -385,7 +387,11 @@ func runEval(ctx context.Context, ep AssistantEndpoint, mode string, levels []st
 		if ctx.Err() != nil {
 			break
 		}
-		r := evalResult{ID: c.ID, Level: c.Level}
+		r := evalResult{ID: c.ID, Level: c.Level, Ask: strings.Join(c.Say, " / ")}
+		rep.Current = c.Say[0]
+		if progress != nil {
+			progress(rep) // so the console can say what it's testing now
+		}
 		e, err := newEvalFamily(ep, mode)
 		if err != nil {
 			r.Why = "couldn't set up: " + err.Error()
@@ -427,7 +433,7 @@ func runEval(ctx context.Context, ep AssistantEndpoint, mode string, levels []st
 			progress(rep)
 		}
 	}
-	rep.Done = true
+	rep.Done, rep.Current = true, ""
 	rep.summarise()
 	return rep
 }
