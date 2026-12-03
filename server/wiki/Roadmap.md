@@ -184,6 +184,16 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.66.0: A TV you can use from the sofa
+- **Tick things off on the TV:** select Routines, Chores or Lists on the board and press OK to open them full screen, then tick steps, chores and list items. A chore for one person is ticked for them; a shared one asks who did it. Other routines open from there too.
+- **Calendar on the TV:** press OK on a day to open it, then on an event for where, who and its notes. It refreshes itself every half minute, so changes show without leaving.
+- **The feed** shows the whole day, newest first (it was showing the earliest few).
+- **Launcher polish:** one Assistant button (the round one, now the bow tie butler), each side button's name pops out beside it while selected, the selected button is never cut off, Settings and lists run to the bottom of the screen, and changing Fit to the screen keeps your place.
+- **Hidden apps** are listed with their pictures; open one, show it again, or see its app info.
+- **The sky:** the sun is furthest in at midday and gone at sunset; the moon comes up soon after, brightest around 11 at night, with stars, clearer seas and more glow.
+- **Fixes:** holding OK on the screen saver for Assistant no longer leaks presses into apps; family updates only pop up while FamLogic is on screen (nothing stale later); an empty Meals screen says so; the home app wording matches Google TV.
+- **Console on wide screens:** Family and Devices put the main list beside the smaller cards, and Settings sits in two columns.
+
 ### ✅ 0.65.0: Right times, the kids' layout builder and trash day
 - **Times fixed:** the family has a time zone (Settings → Server → Time, taken from the first grown-up's browser), so events no longer show hours off or look unchanged after an edit on servers without `TZ`. **12 or 24 hour clock** for the whole family, or each device's own.
 - **Kids' home screen layout:** Family → a child → **Home screen layout** opens a phone-sized board: drag tiles from the drawer, move them, resize with the edge bars, preview 2 or 3 across.

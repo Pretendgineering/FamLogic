@@ -75,6 +75,10 @@ var nudgeKinds = map[string]bool{"where": true, "heart": true, "thumbs": true, "
 
 func isAdult(m *Member) bool { return m.role() == RoleParent || m.role() == RoleGrandparent }
 
+// actsForFamily: adults, and the family's displays (a TV or wall tablet the whole
+// household uses), which may tick off anyone's chores, routines and lists.
+func actsForFamily(m *Member) bool { return isAdult(m) || m.Display }
+
 // Request sends one person a request or nudge. It carries the sender's last
 // location, so the other person knows where they are.
 func (s *Store) Request(fromID, toID, kind string, loc *Location) error {

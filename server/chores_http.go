@@ -258,7 +258,7 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 	people := s.chorePeople()
 	by := me
 	if body.By != "" && body.By != me.ID {
-		if !isAdult(me) {
+		if !actsForFamily(me) {
 			writeError(w, http.StatusForbidden, "you can only tick off your own chores")
 			return
 		}
@@ -275,7 +275,7 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusNotFound, "no such chore")
 		return
 	}
-	if !isAdult(me) && len(list[i].Who) > 0 && !slices.Contains(list[i].Who, me.ID) {
+	if !actsForFamily(me) && len(list[i].Who) > 0 && !slices.Contains(list[i].Who, me.ID) {
 		writeError(w, http.StatusForbidden, "that chore is someone else's")
 		return
 	}
@@ -315,8 +315,8 @@ func (s *Server) handleChoreUndo(w http.ResponseWriter, r *http.Request, me *Mem
 	}
 	people := s.chorePeople()
 	// Grown-ups can take back anyone's tick; a child, only their own (a misclick,
-	// or not quite done after all).
-	if !isAdult(me) {
+	// or not quite done after all). The family display acts for everyone.
+	if !actsForFamily(me) {
 		list, _ := s.chores.list(people, false)
 		mine := false
 		for _, c := range list {

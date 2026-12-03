@@ -3,21 +3,26 @@
 Family display turns a TV (or a tablet on the wall) into the family's board. One screen, nothing to
 scroll: a greeting for the time of day, the clock, and the day's **Routines** (the ones on now,
 with their checklists, and what's later today), **Chores** (chores due) and the **Lists**
-(to-dos, and how much is on lists like Shopping). The screen follows the sun at home: light in the
-morning, slowly darker towards the evening, dark at night (it uses the fence called Home to know
-when the sun rises and sets).
+(to-dos, and how much is on lists like Shopping). Select a panel and press OK to open it full
+screen: tick off routine steps, chores and list items, and open other routines. A chore that's
+one person's is ticked for them; a shared one asks who did it. The screen follows the sun at
+home: light in the morning, slowly darker towards the evening, dark at night (it uses the fence
+called Home to know when the sun rises and sets). The sun in the corner is furthest in at midday
+and gone at sunset; the moon and a few stars come out soon after, brightest around 11 at night.
 
 Down the right side are buttons for the **Map** (where everyone is), the **Feed** (today so far),
-**Assistant** (ask by talking into the remote), **Calendar** (what's coming up) and **Meals**
+**Calendar** (what's coming up) and **Meals**
 (meals) and **Meetings** ([family meetings](Meetings.md)), then **Apps** (every app on the TV) and **Settings**. These are the
-**Quick Access Modules**: choose which show in **Settings → Quick Access Modules**. Assistant also has its own round button at
-the bottom right, always there.
+**Quick Access Modules**: choose which show in **Settings → Quick Access Modules**. Assistant has
+its own round button at the bottom right, always there. Each button shows its name beside it
+while it's selected.
 
 - **Map:** the family down the left; choose someone to zoom to them, or Everyone.
-- **Feed:** today so far, across the screen. Choose an entry to go where it happened (the map,
-  zoomed to that person, or Chores).
+- **Feed:** today so far, newest first, across the screen. Choose an entry to go where it
+  happened (the map, zoomed to that person, or Chores).
 - **Calendar:** the list, or the calendar as 3 days, the work week, the week or the month, each
-  event in its person's (or its calendar's) colour. In the month, move to a day to see what's on.
+  event in its person's (or its calendar's) colour. Press OK on a day to open it, then on an event
+  to see where, who and its notes. It keeps itself up to date while open.
 
 Routine steps show a picture next to them (a toothbrush for "Brush teeth"), so younger
 children can follow them.
@@ -67,7 +72,7 @@ on the **TV** page of the web console. A wide picture works best, 16:9 like 1280
 the app's own picture** puts it back.
 
 **Hide apps:** hold OK on an app in Apps and choose **Hide from Apps**. **Settings → Hidden apps**
-lists them; choose one to show it again.
+lists them with their pictures; choose one to open it, show it in Apps again, or see its app info.
 
 ## The screen saver
 
@@ -86,12 +91,13 @@ Screen saver**:
 
 **Family updates:** as things happen (someone arrives home, a chore is done), they pop up in a
 corner for a few seconds. Switch them on for the screen saver, the home screen, or both, in
-**Settings**.
+**Settings**. They only pop up while FamLogic is on screen; what happened while you were watching
+something else stays in the Feed rather than popping up later.
 
 ## Assistant on the TV
 
-If Assistant is set up, the round microphone button at the bottom right (always there), or the
-**Assistant** button on the side, listens through the remote's microphone and answers
+If Assistant is set up, the round button at the bottom right (always there) listens through the
+remote's microphone and answers
 on screen and out loud. On the TV, Assistant acts as the TV (a family display), so it can only do
 what the TV is allowed to; ask on your phone for anything more.
 
@@ -100,8 +106,9 @@ what the TV is allowed to; ask on your phone for anything more.
 On Android TV boxes that let you choose a home app (an Nvidia Shield, for example), use
 **Settings → Make FamLogic the home app**.
 
-Google TV (Chromecast with Google TV, onn) doesn't let another app replace its home screen.
-FamLogic gets round that the way other launchers do, with an accessibility helper:
+Google TV (Chromecast with Google TV, Google TV Streamer, onn) keeps going back to its own home
+screen. FamLogic gets round that the way other launchers do, with an accessibility helper and
+**Override current launcher**:
 
 1. In FamLogic on the TV, open **Settings → Remote helper → Accessibility settings**.
 2. Choose **FamLogic TV remote** and switch it on. (It only sees which app comes to the front and

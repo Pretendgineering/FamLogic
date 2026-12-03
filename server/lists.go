@@ -456,7 +456,7 @@ func (s *Server) listsSetup(w http.ResponseWriter, me *Member) bool {
 
 // canSeeList: shared lists are everyone's; someone's to-dos are theirs and the grown-ups'.
 func canSeeList(me *Member, l List) bool {
-	return len(l.Who) == 0 || isAdult(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID)
+	return len(l.Who) == 0 || actsForFamily(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID)
 }
 
 func containsStr(xs []string, x string) bool {

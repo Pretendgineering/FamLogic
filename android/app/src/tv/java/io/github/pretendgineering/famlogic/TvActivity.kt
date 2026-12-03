@@ -1,5 +1,22 @@
 package io.github.pretendgineering.famlogic
 
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.os.SystemClock
@@ -201,9 +218,15 @@ class TvActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         TvSaver.touch()
+        val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+        // After holding OK on the screen saver, the rest of that hold (its repeats and the
+        // let-go) belongs to it: none of it reaches the board or an app behind.
+        if (TvSaver.swallow) {
+            if (!ok || event.action == KeyEvent.ACTION_UP) TvSaver.swallow = false
+            if (ok) return true
+        }
         if (TvSaver.on) {
-            val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
-            if (ok && event.action == KeyEvent.ACTION_DOWN && event.repeatCount >= 1) { TvSaver.on = false; TvNav.request("steward"); return true }
+            if (ok && event.action == KeyEvent.ACTION_DOWN && event.repeatCount >= 1) { TvSaver.on = false; TvSaver.swallow = true; TvNav.request("steward"); return true }
             if (event.action == KeyEvent.ACTION_UP) TvSaver.on = false
             return true
         }
@@ -294,7 +317,7 @@ private class TvConfig(context: Context) {
     var apps by mutableStateOf(sp.getString("apps", null)?.split(","))
         private set
     /** The buttons down the right side. */
-    var side by mutableStateOf(sp.getString("side", null)?.split(",")?.filter { it.isNotBlank() } ?: DEFAULT_SIDE)
+    var side by mutableStateOf(sp.getString("side", null)?.split(",")?.filter { it.isNotBlank() && it != "steward" } ?: DEFAULT_SIDE)
         private set
     /** How far in from the screen's edges to draw (0 to 10 percent). */
     var edges by mutableIntStateOf(sp.getInt("edges", 0).coerceIn(0, 10))
@@ -367,7 +390,7 @@ private class TvConfig(context: Context) {
     }
 }
 
-private val DEFAULT_SIDE = listOf("map", "feed", "steward", "calendar")
+private val DEFAULT_SIDE = listOf("map", "feed", "calendar")
 
 /** Every Quick Access Module (the buttons down the right side): id, name, icon. Names follow the
  *  family's choice of module names (Map, Calendar…) or plain ones (Map, Calendar…). */
@@ -375,7 +398,6 @@ private val SIDE_BUTTONS: List<Triple<String, String, ImageVector>>
     get() = listOf(
         Triple("map", Access.name("map"), Icons.Filled.LocationOn),
         Triple("feed", "Feed", Icons.Filled.DynamicFeed),
-        Triple("steward", Access.name("steward"), Icons.Filled.Mic),
         Triple("calendar", Access.name("calendar"), Icons.Filled.DateRange),
         Triple("meals", Access.name("meals"), Icons.Filled.Restaurant),
         Triple("meetings", Access.name("meetings"), Icons.Filled.Groups),
@@ -385,7 +407,6 @@ private val SIDE_BUTTONS: List<Triple<String, String, ImageVector>>
 private val SIDE_BLURBS = mapOf(
     "map" to "Where everyone is, on a map; choose someone to zoom to them.",
     "feed" to "Today so far: arrivals, check-ins, chores done.",
-    "steward" to "Ask the family's helper, by talking into the remote.",
     "calendar" to "What's coming up: the list, 3 days, the week or the month.",
     "meals" to "This week's meals.",
     "meetings" to "Family meetings to click through together.",
@@ -416,11 +437,13 @@ private fun sunToday(board: JSONObject?): Pair<Long, Long> {
 }
 
 /*
- * The sky in the bottom-left corner. A quarter sun creeps in from the corner after
- * sunrise, is fully in at midday, and sinks back out before sunset; after a gap, a
- * quarter moon does the same through the night (fully in at midnight). Each one's
- * light spreads across the board as it rises: pale yellow by day, silver by night.
- * It moves so slowly you only notice it hours apart; the sun's rays turn gently.
+ * The sky in the bottom-left corner. A quarter sun creeps in from the corner from
+ * sunrise, is furthest in when the sun is highest, and is gone at sunset. The moon
+ * starts coming in soon after sunset, quickly, is furthest in around 11 at night (so
+ * it's there in the evening, when people are watching), then slowly sinks until it's
+ * gone at sunrise; a few stars come out with it. Each one's light spreads across the
+ * board as it rises: pale yellow by day, silver by night. It moves so slowly you only
+ * notice it hours apart; the sun's rays turn gently and the stars twinkle.
  */
 private fun skyRise(now: Long, from: Long, to: Long): Float {
     if (to <= from || now <= from || now >= to) return 0f
@@ -428,16 +451,35 @@ private fun skyRise(now: Long, from: Long, to: Long): Float {
     return kotlin.math.sin(t * Math.PI).toFloat() // 0 at the edges, 1 halfway
 }
 
+/** How far in the moon is (0 to 1) at [now]: up quickly after [set], highest near 11 pm, down slowly to [rise]. */
+private fun moonRise(now: Long, sunset: Long, rise: Long): Float {
+    val start = sunset + 20 * 60_000L
+    if (now <= start || now >= rise || rise <= start) return 0f
+    // 11 pm on the evening the moon came up, unless that's too soon after sunset (summer up north).
+    var peak = Calendar.getInstance().apply { timeInMillis = sunset; set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis
+    if (peak < start + 45 * 60_000L || peak > rise - 60 * 60_000L) peak = start + (rise - start) / 3
+    val half = (Math.PI / 2).toFloat()
+    return if (now <= peak) kotlin.math.sin(half * (now - start).toFloat() / (peak - start))
+    else kotlin.math.cos(half * (now - peak).toFloat() / (rise - peak))
+}
+
+/** Where the stars are (across the board, more towards the top), the same every night. */
+private val STARS = List(46) { i ->
+    val r = java.util.Random(7_919L * (i + 1))
+    Triple(r.nextFloat(), r.nextFloat().let { it * it } * .8f, .6f + r.nextFloat() * 1.2f)
+}
+
 @Composable
 private fun SkyCorner(now: Long, rise: Long, set: Long) {
-    val m = 60_000L
-    val sun = skyRise(now, rise + 20 * m, set - 20 * m)
-    // The moon: from a while after sunset until a while before tomorrow's sunrise (or
-    // from yesterday's sunset, early in the morning).
+    // The sun, from sunrise to sunset, furthest in at its highest.
+    val sun = skyRise(now, rise, set)
+    // The moon: this evening's (after today's sunset, until tomorrow's sunrise), or last
+    // night's early in the morning.
     val day = 86_400_000L
-    val moon = maxOf(skyRise(now, set + 50 * m, rise + day - 50 * m), skyRise(now, set - day + 50 * m, rise - 50 * m))
+    val moon = if (now >= set) moonRise(now, set, rise + day) else moonRise(now, set - day, rise)
     val spin = rememberInfiniteTransition(label = "sky")
     val turn by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(240_000, easing = LinearEasing)), label = "turn")
+    val twinkle by spin.animateFloat(0f, 1f, infiniteRepeatable(tween(7_000, easing = LinearEasing)), label = "twinkle")
     Box(Modifier.fillMaxSize()) {
         // The light, spreading from the corner as it rises.
         Canvas(Modifier.fillMaxSize()) {
@@ -447,7 +489,17 @@ private fun SkyCorner(now: Long, rise: Long, set: Long) {
                 drawRect(Color(0xFFFFF6D6).copy(alpha = .35f * sun)) // the pale yellow day
                 drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = .75f * sun), Color(0xFFFFF1B8).copy(alpha = .35f * sun), Color.Transparent), center = corner, radius = reach))
             }
-            if (moon > 0f) drawRect(Brush.radialGradient(listOf(Color(0xFFCFD8F0).copy(alpha = .22f * moon), Color(0xFF8A94C8).copy(alpha = .08f * moon), Color.Transparent), center = corner, radius = reach))
+            if (moon > 0f) {
+                drawRect(Brush.radialGradient(listOf(Color(0xFFDCE3F7).copy(alpha = .34f * moon), Color(0xFF8A94C8).copy(alpha = .12f * moon), Color.Transparent), center = corner, radius = reach))
+                // The stars, each twinkling in its own time.
+                STARS.forEachIndexed { i, (x, y, s) ->
+                    val phase = (twinkle + i * .137f) % 1f
+                    val a = moon * (.45f + .4f * kotlin.math.sin(phase * 2 * Math.PI).toFloat().let { (it + 1f) / 2f })
+                    val c = Offset(size.width * (.08f + x * .9f), size.height * y)
+                    drawCircle(Color.White.copy(alpha = a * .35f), s * 3.dp.toPx(), c)
+                    drawCircle(Color.White.copy(alpha = a), s * 1.1.dp.toPx(), c)
+                }
+            }
         }
         val r = 190.dp
         // The sun: a quarter in the corner, coming in along the diagonal; its rays turn slowly.
@@ -462,13 +514,18 @@ private fun SkyCorner(now: Long, rise: Long, set: Long) {
             }
             drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C2), Color(0xFFFFD45E)), center = c, radius = rad * .62f), rad * .62f, c)
         }
-        // The moon: a soft crescent quarter.
+        // The moon: a glowing quarter, with its seas showing.
         if (moon > 0f) Canvas(Modifier.align(Alignment.BottomStart).size(r * 2).offset(x = -r - r * (1f - moon), y = r + r * (1f - moon))) {
             val c = Offset(size.width / 2, size.height / 2)
             val rad = size.minDimension / 2 * .62f
-            drawCircle(Color(0xFFE9EDF8).copy(alpha = .9f), rad, c)
-            drawCircle(Color(0xFFCBD3EA).copy(alpha = .8f), rad * .16f, Offset(c.x + rad * .35f, c.y - rad * .3f))
-            drawCircle(Color(0xFFCBD3EA).copy(alpha = .7f), rad * .1f, Offset(c.x + rad * .55f, c.y - rad * .62f))
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFEEF2FF).copy(alpha = .55f), Color(0xFFB9C4EC).copy(alpha = .18f), Color.Transparent), center = c, radius = rad * 1.6f), rad * 1.6f, c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFF7F9FF), Color(0xFFE2E7F5)), center = c, radius = rad), rad, c)
+            val sea = Color(0xFF9DA8C9)
+            drawCircle(sea.copy(alpha = .75f), rad * .2f, Offset(c.x + rad * .32f, c.y - rad * .28f))
+            drawCircle(sea.copy(alpha = .65f), rad * .13f, Offset(c.x + rad * .56f, c.y - rad * .6f))
+            drawCircle(sea.copy(alpha = .6f), rad * .16f, Offset(c.x + rad * .62f, c.y - rad * .05f))
+            drawCircle(sea.copy(alpha = .55f), rad * .09f, Offset(c.x + rad * .18f, c.y - rad * .68f))
+            drawCircle(sea.copy(alpha = .5f), rad * .07f, Offset(c.x + rad * .78f, c.y - rad * .38f))
         }
     }
 }
@@ -595,10 +652,10 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                         val routines = b.optJSONObject("routines")
                         val chores = b.optJSONObject("chores")
                         val lists = b.optJSONObject("lists")
-                        if (routines != null) Panel("Routines", look, 1.35f) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
-                        if (chores != null) Panel("Chores", look) { ChoreLines(chores, names, look) }
-                        if (lists != null) Panel("Lists", look) { TodosLines(lists, names, look) }
-                        if (routines == null && chores == null && lists == null) Panel("Today", look) { FeedLines(b.optJSONObject("feed"), look) }
+                        if (routines != null) Panel("Routines", look, 1.35f, onOpen = { nav.view = "routines" }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
+                        if (chores != null) Panel("Chores", look, onOpen = { nav.view = "chores" }) { ChoreLines(chores, names, look) }
+                        if (lists != null) Panel("Lists", look, onOpen = { nav.view = "lists" }) { TodosLines(lists, names, look) }
+                        if (routines == null && chores == null && lists == null) Panel("Today", look, onOpen = { nav.view = "feed" }) { FeedLines(b.optJSONObject("feed"), look) }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -607,12 +664,12 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
             Spacer(Modifier.width(20.dp))
             // Buttons down the right side, then the app drawer and Settings; Assistant always
             // has its own round button at the bottom right.
-            Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxHeight().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The buttons share the height: with many switched on they get shorter, then lose their labels.
                 BoxWithConstraints(Modifier.weight(1f)) {
                     val shown = SIDE_BUTTONS.filter { (id) -> id in config.side && available(id, modules, b) }
                     val n = shown.size + 2
-                    val each = ((maxHeight - 8.dp * (n - 1) - 2.dp) / n).coerceIn(34.dp, 58.dp)
+                    val each = ((maxHeight - 8.dp * (n - 1) - 14.dp) / n).coerceIn(30.dp, 58.dp)
                     val compact = each < 52.dp
                     Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                         shown.forEach { (id, label, icon) -> SideButton(label, icon, look, each, compact) { nav.view = id } }
@@ -622,7 +679,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                     }
                 }
                 if (b?.optBoolean("steward") == true) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                     AssistantOrb(look) { nav.view = "steward" }
                 }
             }
@@ -641,18 +698,23 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
         if (TvSaver.on) ScreenSaver(config, board, api, names)
 
         // Family updates: new feed entries pop up (over the screen saver, or the board, as chosen).
+        // Only while FamLogic is on screen (not while another app is open over it) and the
+        // board or the screen saver is showing; what happened meanwhile doesn't pop up later
+        // as if it were new, and nothing older than a few minutes pops up at all.
         val feedNow = objs(board?.optJSONObject("feed")?.optJSONArray("items"))
         var seenUntil by remember { mutableLongStateOf(-1L) }
         val pops = remember { mutableStateListOf<JSONObject>() }
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val lifeState by lifecycle.currentStateFlow.collectAsState()
+        val onScreen = lifeState.isAtLeast(Lifecycle.State.RESUMED)
         LaunchedEffect(board) {
             val latest = feedNow.maxOfOrNull { it.optLong("time") } ?: 0L
-            if (seenUntil < 0) seenUntil = maxOf(latest, System.currentTimeMillis() - 60_000)
-            else {
-                pops += feedNow.filter { it.optLong("time") > seenUntil }.sortedBy { it.optLong("time") }
-                seenUntil = maxOf(seenUntil, latest)
-            }
+            val visible = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && (TvSaver.on || (nav.view == null && nav.menuFor == null))
+            val fresh = System.currentTimeMillis() - 5 * 60_000
+            if (seenUntil >= 0 && visible) pops += feedNow.filter { it.optLong("time") > seenUntil && it.optLong("time") > fresh }.sortedBy { it.optLong("time") }
+            seenUntil = maxOf(seenUntil, latest, System.currentTimeMillis() - 60_000)
         }
-        val popsOn = if (TvSaver.on) config.popSaver else config.popHome
+        val popsOn = onScreen && if (TvSaver.on) config.popSaver else config.popHome
         LaunchedEffect(popsOn) { if (!popsOn) pops.clear() }
         if (popsOn) FeedPopup(pops, look, TvSaver.on)
 
@@ -711,9 +773,11 @@ private fun BoardViews(nav: BoardNav, prefs: Prefs, api: Api, config: TvConfig, 
                 else -> if (e.optString("memberId").isNotEmpty() && "thereabouts" in modules) { nav.person = e.optString("memberId"); nav.view = "map" }
             }
         }) { nav.view = null }
-        "chores" -> ListView(Access.name("chores"), look, { nav.view = null }) { board?.optJSONObject("chores")?.let { ChoreLines(it, emptyMap(), look) } }
-        "calendar" -> CalendarView(api, look) { nav.view = null }
-        "meals" -> ListView(Access.name("meals"), look, { nav.view = null }) { board?.optJSONObject("meals")?.let { MealLines(it, look) } }
+        "chores" -> ChoresTv(api, board, look, reload) { nav.view = null }
+        "routines" -> RoutinesTv(api, board, look, reload) { nav.view = null }
+        "lists" -> ListsTv(api, board, look, reload) { nav.view = null }
+        "calendar" -> CalendarView(api, look, boardNames(board)) { nav.view = null }
+        "meals" -> ListView(Access.name("meals"), look, { nav.view = null }) { MealLines(board?.optJSONObject("meals") ?: JSONObject(), look) }
         "steward" -> AssistantView(prefs, api, look) { nav.view = null; reload() }
         "meetings" -> MeetingsView(api, look, objs(board?.optJSONObject("members")?.optJSONArray("members"))
             .filter { it.optString("access") != "display" && it.optString("role") != "dependent" }) { nav.view = null }
@@ -897,11 +961,11 @@ private fun shrinkPicture(context: Context, uri: Uri): ByteArray {
 /** What happened today, across the screen: choose an entry to open where it happened (the map, Chores). */
 @Composable
 private fun FeedView(feed: JSONObject?, look: Look, onOpen: (JSONObject) -> Unit, onBack: () -> Unit) {
-    val items = objs(feed?.optJSONArray("items")).reversed()
+    val items = objs(feed?.optJSONArray("items")).sortedByDescending { it.optLong("time") }
     val first = remember { FocusRequester() }
-    ViewFrame("Today", look, onBack, start = if (items.isNotEmpty()) first else null) {
+    ViewFrame("Today", look, onBack, start = if (items.isNotEmpty()) first else null, bleed = true) {
         if (items.isEmpty()) { Empty("A quiet day so far.", look); return@ViewFrame }
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 28.dp)) {
             itemsIndexed(items) { i, e ->
                 FeedRow(e, look, if (i == 0) Modifier.focusRequester(first) else Modifier) { onOpen(e) }
             }
@@ -947,14 +1011,22 @@ private fun FeedRow(e: JSONObject, look: Look, modifier: Modifier, onClick: () -
 
 /** Calendar on the TV: the list, or the calendar (3 days, work week, week, month). */
 @Composable
-private fun CalendarView(api: Api, look: Look, onBack: () -> Unit) {
+private fun CalendarView(api: Api, look: Look, names: Map<String, String>, onBack: () -> Unit) {
     var mode by remember { mutableStateOf(CalMode.Week) }
     var anchor by remember { mutableLongStateOf(CalDays.day(System.currentTimeMillis())) }
     var picked by remember { mutableLongStateOf(anchor) }
     var events by remember { mutableStateOf(emptyList<CalOccurrence>()) }
+    var openDay by remember { mutableStateOf<Long?>(null) }
+    // Kept up to date while it's open, so new, moved and deleted events show within half a minute.
     LaunchedEffect(mode, anchor) {
         val days = CalDays.days(mode, anchor)
-        events = runCatching { api.events(days.first(), CalDays.addDays(days.last(), 1)).events }.getOrDefault(emptyList())
+        var firstLoad = true
+        while (true) {
+            runCatching { api.events(days.first(), CalDays.addDays(days.last(), 1)).events }
+                .onSuccess { events = it }.onFailure { if (firstLoad) events = emptyList() }
+            firstLoad = false
+            delay(30_000)
+        }
     }
     val colors = CalColors(look.card, look.ink, look.soft, look.accent, look.onAccent)
     val first = remember { FocusRequester() }
@@ -971,8 +1043,9 @@ private fun CalendarView(api: Api, look: Look, onBack: () -> Unit) {
                 TvButton("Today", look) { anchor = CalDays.day(System.currentTimeMillis()); picked = anchor }
             }
             Spacer(Modifier.height(12.dp))
+            // Each day can be selected; OK opens it.
             val day: @Composable (Long) -> Modifier = { d ->
-                Modifier.onFocusChanged { if (it.isFocused) picked = d }.tvFocus(look, Color.Transparent, 14.dp, grow = 1.02f).focusable()
+                Modifier.onFocusChanged { if (it.isFocused) picked = d }.tvFocus(look, Color.Transparent, 14.dp, grow = 1.02f).clickable(onClickLabel = "Open the day") { openDay = d }
             }
             when (mode) {
                 CalMode.List -> {
@@ -990,6 +1063,7 @@ private fun CalendarView(api: Api, look: Look, onBack: () -> Unit) {
             }
         }
     }
+    openDay?.let { d -> CalDayTv(d, events, names, look) { openDay = null } }
 }
 
 /** Whether a side button can work here: its module is on (and Assistant is set up for the TV). */
@@ -1003,8 +1077,11 @@ private fun available(id: String, modules: Set<String>, board: JSONObject?) = wh
 }
 
 @Composable
-private fun RowScope.Panel(title: String, look: Look, weight: Float = 1f, content: @Composable () -> Unit) {
-    Column(Modifier.weight(weight).fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(look.card).padding(horizontal = 20.dp, vertical = 14.dp)) {
+private fun RowScope.Panel(title: String, look: Look, weight: Float = 1f, onOpen: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    // With [onOpen], the remote can select the panel and press OK to open it full screen.
+    val base = if (onOpen == null) Modifier.clip(RoundedCornerShape(28.dp)).background(look.card)
+        else Modifier.tvFocus(look, look.card, 28.dp, grow = 1.015f).clickable(onClickLabel = "Open $title", onClick = onOpen)
+    Column(Modifier.weight(weight).fillMaxHeight().then(base).padding(horizontal = 20.dp, vertical = 14.dp)) {
         Text(title, color = look.ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Spacer(Modifier.height(4.dp))
         FitColumn(Modifier.weight(1f), content)
@@ -1122,7 +1199,7 @@ private fun TodosLines(l: JSONObject, names: Map<String, String>, look: Look) {
 
 @Composable
 private fun FeedLines(feed: JSONObject?, look: Look, all: Boolean = false) {
-    val items = objs(feed?.optJSONArray("items")).let { if (all) it else it.takeLast(8) }.reversed()
+    val items = objs(feed?.optJSONArray("items")).sortedByDescending { it.optLong("time") }.let { if (all) it else it.take(8) }
     if (items.isEmpty()) { Empty("A quiet day so far.", look); return }
     items.forEach { e ->
         val what = when (e.optString("type")) {
@@ -1174,23 +1251,56 @@ private fun MealLines(m: JSONObject, look: Look) {
 private fun SideButton(label: String, icon: ImageVector, look: Look, height: Dp = 58.dp, compact: Boolean = false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val tint = if (focused) look.onAccent else look.ink
-    Column(
-        Modifier.width(68.dp).height(height).tvFocus(look, look.card, 18.dp, fill = true) { focused = it }.clickable(onClickLabel = label, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, if (compact) label else null, tint = tint, modifier = Modifier.size(24.dp))
-        if (!compact) Text(label, color = if (focused) look.onAccent else look.soft, fontSize = 11.sp, maxLines = 1)
+    // The selected button is drawn above its neighbours, so its ring and grown size are never covered.
+    Box(Modifier.zIndex(if (focused) 1f else 0f)) {
+        Column(
+            Modifier.width(68.dp).height(height).tvFocus(look, look.card, 18.dp, fill = true) { focused = it }.clickable(onClickLabel = label, onClick = onClick),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(icon, if (compact) label else null, tint = tint, modifier = Modifier.size(24.dp))
+            if (!compact) Text(label, color = if (focused) look.onAccent else look.soft, fontSize = 11.sp, maxLines = 1)
+        }
+        SideBubble(label, focused, look)
     }
+}
+
+/** A side button's name, popping out to its left (over everything) while the button is selected. */
+@Composable
+private fun SideBubble(label: String, shown: Boolean, look: Look) {
+    val state = remember { MutableTransitionState(false) }
+    state.targetState = shown
+    if (!state.currentState && !state.targetState && state.isIdle) return
+    Popup(popupPositionProvider = LeftOfAnchor, properties = PopupProperties(focusable = false)) {
+        AnimatedVisibility(
+            state,
+            enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .55f, stiffness = Spring.StiffnessMediumLow), initialScale = .6f, transformOrigin = TransformOrigin(1f, .5f)) +
+                slideInHorizontally(spring(dampingRatio = .7f, stiffness = Spring.StiffnessMediumLow)) { it / 3 },
+            exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = .8f, transformOrigin = TransformOrigin(1f, .5f)),
+        ) {
+            Text(label, Modifier.padding(8.dp).shadow(10.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(look.accent).padding(horizontal = 14.dp, vertical = 7.dp),
+                color = look.onAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+/** Places a popup just to the left of what it's attached to, centred beside it. */
+private val LeftOfAnchor = object : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+        IntOffset(anchorBounds.left - popupContentSize.width - anchorBounds.width / 8, anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2)
 }
 
 /** Assistant's own button, always at the bottom right: round, in the accent colour. */
 @Composable
 private fun AssistantOrb(look: Look, onClick: () -> Unit) {
-    Box(
-        Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink).clickable(onClickLabel = "Ask the assistant", onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Filled.Mic, "Ask the assistant", tint = look.onAccent, modifier = Modifier.size(30.dp))
+    var focused by remember { mutableStateOf(false) }
+    Box(Modifier.zIndex(if (focused) 1f else 0f)) {
+        Box(
+            Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink) { focused = it }.clickable(onClickLabel = "Ask the assistant", onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(FamIcons.Spark, "Ask the assistant", tint = look.onAccent, modifier = Modifier.size(32.dp))
+        }
+        SideBubble("Assistant", focused, look)
     }
 }
 
@@ -1308,10 +1418,12 @@ private fun FocusWhenReady(focus: FocusRequester, key: Any) {
 }
 
 @Composable
-private fun ViewFrame(title: String, look: Look, onBack: () -> Unit, start: FocusRequester? = null, content: @Composable () -> Unit) {
+private fun ViewFrame(title: String, look: Look, onBack: () -> Unit, start: FocusRequester? = null, bleed: Boolean = false, content: @Composable () -> Unit) {
     val focus = remember { FocusRequester() }
     Overlay(onBack) {
-        Column(Modifier.fillMaxSize().background(look.bg).padding(horizontal = 48.dp, vertical = 28.dp)) {
+        // With [bleed], a scrolling list runs on to the screen's bottom edge (it adds its own
+        // space at the end) instead of stopping short above a strip of background.
+        Column(Modifier.fillMaxSize().background(look.bg).padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = if (bleed) 0.dp else 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), color = look.ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 34.sp)
                 TvButton("Back", look, Modifier.focusRequester(focus), onClick = onBack)
@@ -1328,7 +1440,7 @@ private fun ViewFrame(title: String, look: Look, onBack: () -> Unit, start: Focu
 @Composable
 private fun ListView(title: String, look: Look, onBack: () -> Unit, content: @Composable () -> Unit) {
     ViewFrame(title, look, onBack) {
-        Box(Modifier.fillMaxHeight().widthIn(max = 900.dp).clip(RoundedCornerShape(28.dp)).background(look.card).padding(24.dp)) {
+        Box(Modifier.fillMaxHeight().widthIn(max = 900.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(look.card).padding(24.dp)) {
             LazyColumn { item { Column(Modifier.focusable()) { content() } } }
         }
     }
@@ -1460,14 +1572,25 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
     var keys by remember { mutableStateOf(TvRemoteSettings.keys(context)) }
     var learning by remember { mutableStateOf(false) }
     var learned by remember { mutableStateOf<Int?>(null) }
+    var hiddenMenu by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { TvNav.capture = null } }
     fun open(i: Intent, otherwise: String) {
         try { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { Toast.makeText(context, otherwise, Toast.LENGTH_LONG).show() }
     }
     var sheet by remember { mutableStateOf<String?>(null) } // modules, hidden, saver, buttons
-    ViewFrame("Settings", look, onBack) {
+    // Kept out here, so changing how the board fits the screen (which redraws everything at a
+    // new size) leaves the list where it was, with Less or More still selected.
+    val listState = rememberLazyListState()
+    val fitLess = remember { FocusRequester() }
+    val fitMore = remember { FocusRequester() }
+    var fitUsed by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(config.edges) {
+        val f = fitUsed ?: return@LaunchedEffect
+        repeat(10) { delay(80); if (runCatching { f.requestFocus() }.isSuccess) return@LaunchedEffect }
+    }
+    ViewFrame("Settings", look, onBack, bleed = true) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
-        LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(6.dp)) {
+        LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxHeight(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
             item { Heading("The launcher", look) }
             item {
                 SettingRow("Tiles on the launcher", "Up to ${config.slots} along the bottom.", look) {
@@ -1475,7 +1598,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
                 }
             }
             item { OpenRow("Quick Access Modules", "The buttons down the right side: " + SIDE_BUTTONS.filter { (id) -> id in config.side && available(id, modules, board) }.joinToString(", ") { it.second }.ifEmpty { "none" } + ".", look) { sheet = "modules" } }
-            if (config.hidden.isNotEmpty()) item { OpenRow("Hidden apps", "${config.hidden.size} hidden from Apps.", look) { sheet = "hidden" } }
+            if (config.hidden.isNotEmpty()) item { OpenRow("Hidden apps", "${config.hidden.size} hidden from Apps. Open them from here.", look) { sheet = "hidden" } }
             item { Heading("Screen saver", look) }
             item {
                 OpenRow("Screen saver", if (config.saverMinutes == 0) "Off." else "After ${config.saverMinutes} minutes: ${saverKindName(config.saverKind)}.", look) { sheet = "saver" }
@@ -1506,14 +1629,17 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
                     look, Icons.Filled.Accessibility, enabled = helperOn) { sheet = "buttons" }
             }
             item {
-                SettingRow("Make FamLogic the home app", "On TVs that let you choose a home app (Google TV doesn't: use the override above).", look) {
+                SettingRow("Make FamLogic the home app", "On TVs that let you choose a home app. Google TV keeps going back to its own, so switch on Override current launcher above as well.", look) {
                     TvButton("Choose", look) { open(Intent(Settings.ACTION_HOME_SETTINGS), "This TV doesn't let you choose: use Override current launcher") }
                 }
             }
             item { Heading("The screen", look) }
             item {
                 SettingRow("Fit to the screen", "If the TV cuts off the edges, draw further in: ${config.edges}%.", look) {
-                    Stepper(look, config.edges > 0, config.edges < 10, { config.changeEdges(config.edges - 1) }, { config.changeEdges(config.edges + 1) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TvButton("Less", look, Modifier.focusRequester(fitLess), enabled = config.edges > 0) { fitUsed = fitLess; config.changeEdges(config.edges - 1) }
+                        TvButton("More", look, Modifier.focusRequester(fitMore), enabled = config.edges < 10) { fitUsed = fitMore; config.changeEdges(config.edges + 1) }
+                    }
                 }
             }
         }
@@ -1529,7 +1655,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
             val hidden = installed.filter { it.pkg in config.hidden }
             if (hidden.isEmpty()) item { Text("No hidden apps.", color = look.soft, fontSize = 16.sp) }
             hidden.forEachIndexed { i, app ->
-                item(key = app.pkg) { MenuRow("Show ${app.label} in Apps", look, if (i == 0) Modifier.focusRequester(first) else Modifier) { config.unhide(app.pkg) } }
+                item(key = app.pkg) { AppRow(app, look, if (i == 0) Modifier.focusRequester(first) else Modifier) { hiddenMenu = app.pkg } }
             }
         }
         "saver" -> SaverSheet(config, board, look, onTry = { sheet = null; onBack(); TvSaver.on = true }) { sheet = null }
@@ -1554,6 +1680,16 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
                 }
             }
         }
+    }
+    hiddenMenu?.let { pkg ->
+        val app = installed.find { it.pkg == pkg }
+        if (app == null) hiddenMenu = null
+        else TvMenu(app.label, listOf<Pair<String, () -> Unit>>(
+            "Open" to { launch(context, pkg) },
+            "Show in Apps again" to { config.unhide(pkg) },
+            "App info" to { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")), "This TV has no app info screen") },
+            "Uninstall" to { open(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")), "This TV can't uninstall from here") },
+        ), look) { hiddenMenu = null }
     }
     learned?.let { code ->
         ActionPicker(TvRemoteSettings.keyName(code), installed, look, onPick = { a -> keys = keys + (code to a); TvRemoteSettings.setKeys(context, keys); learned = null }) { learned = null }
@@ -1580,10 +1716,10 @@ private fun SettingRow(title: String, sub: String, look: Look, icon: ImageVector
 
 /** A settings row that opens a popup of its own. */
 @Composable
-private fun OpenRow(title: String, sub: String, look: Look, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
+private fun OpenRow(title: String, sub: String, look: Look, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().tvFocus(look, look.card, 18.dp, grow = 1.02f, fill = true) { focused = it }.clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().tvFocus(look, look.card, 18.dp, grow = 1.02f, fill = true) { focused = it }.clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = if (focused) look.onAccent else if (enabled) look.ink else look.soft
@@ -1683,6 +1819,27 @@ private fun DrawerTile(app: TvApp, look: Look, modifier: Modifier, onClick: () -
             }
         }
         Text(app.label, Modifier.padding(top = 4.dp), color = look.ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** An app in a list: a small copy of its banner (or icon) and its name. */
+@Composable
+private fun AppRow(app: TvApp, look: Look, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier.fillMaxWidth().tvFocus(look, look.card, 16.dp, grow = 1.02f, fill = true) { focused = it }.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(80.dp).height(45.dp).clip(RoundedCornerShape(8.dp)).background(look.bg), contentAlignment = Alignment.Center) {
+            val banner = app.banner
+            val icon = app.icon
+            when {
+                banner != null -> Image(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                icon != null -> Image(icon, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+            }
+        }
+        Text(app.label, Modifier.padding(start = 14.dp).weight(1f), color = if (focused) look.onAccent else look.ink, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("›", color = if (focused) look.onAccent else look.ink, fontSize = 26.sp)
     }
 }
 
@@ -1887,6 +2044,8 @@ private suspend fun loadPicture(context: Context, api: Api, pkg: String, stamp: 
 object TvSaver {
     var on by mutableStateOf(false)
     @Volatile var lastInput = SystemClock.elapsedRealtime()
+    /** OK is still held from waking the assistant on the screen saver. */
+    @Volatile var swallow = false
     fun touch() { lastInput = SystemClock.elapsedRealtime() }
 }
 
@@ -2159,5 +2318,269 @@ private fun BoxScope.FeedPopup(queue: MutableList<JSONObject>, look: Look, saver
                 Text(time(e.optLong("time")), color = if (saver) Color(0xFF9A93B5) else look.soft, fontSize = 13.sp)
             }
         }
+    }
+}
+
+// ---- Chores, Routines and Lists, full screen: tick things off from the sofa
+
+/** The family's people (not displays, not members who don't use the app), by id. */
+private fun boardNames(board: JSONObject?): Map<String, String> =
+    objs(board?.optJSONObject("members")?.optJSONArray("members"))
+        .filter { it.optString("access") != "display" && it.optString("role") != "dependent" }.associate { it.optString("id") to it.optString("name") }
+
+private fun todayIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+/** A row with a round tick: ticked (in the accent) or not. */
+@Composable
+private fun TickRow(text: String, sub: String, done: Boolean, look: Look, modifier: Modifier = Modifier, pic: String = "", onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val ink = if (focused) look.onAccent else look.ink
+    Row(
+        modifier.fillMaxWidth().tvFocus(look, look.card, 18.dp, grow = 1.015f, fill = true) { focused = it }.clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(if (done) (if (focused) look.onAccent else look.accent) else Color.Transparent)
+                .border(2.dp, if (focused) look.onAccent else if (done) look.accent else look.soft, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { if (done) Icon(Icons.Filled.Check, null, tint = if (focused) look.accent else look.onAccent, modifier = Modifier.size(20.dp)) }
+        if (pic.isNotEmpty()) Text(pic, Modifier.padding(start = 12.dp), fontSize = 22.sp)
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(text, color = if (done && !focused) look.soft else ink, fontSize = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(sub, color = if (focused) look.onAccent.copy(alpha = .8f) else look.soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Runs a change on the server, then refreshes the board; a short message if it didn't work. */
+@Composable
+private fun rememberAct(api: Api, reload: () -> Unit): (suspend Api.() -> Unit) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return { f ->
+        scope.launch {
+            runCatching { api.f() }.onSuccess { reload() }
+                .onFailure { Toast.makeText(context, it.message ?: "Couldn't save that", Toast.LENGTH_LONG).show() }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun ChoresTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit, onBack: () -> Unit) {
+    val names = boardNames(board)
+    val c = board?.optJSONObject("chores")
+    val today = c?.optString("today").orEmpty().ifEmpty { todayIso() }
+    val all = objs(c?.optJSONArray("chores"))
+    fun doneToday(ch: JSONObject) = objs(ch.optJSONArray("done")).firstOrNull()?.optString("date") == today
+    val due = all.filter { !it.optBoolean("finished") && !doneToday(it) && (it.optString("due").isEmpty() || it.optString("due") <= today) }.sortedBy { it.optString("due") }
+    val done = all.filter { doneToday(it) }
+    // Ticked here straight away; the board catches up a moment later.
+    var ticked by remember { mutableStateOf(setOf<String>()) }
+    var unticked by remember { mutableStateOf(setOf<String>()) }
+    var askWho by remember { mutableStateOf<JSONObject?>(null) }
+    val act = rememberAct(api, reload)
+    fun tick(ch: JSONObject, by: String) {
+        val id = ch.optString("id")
+        ticked = ticked + id; unticked = unticked - id
+        act { call("POST", "/api/chores/$id/done", JSONObject().put("by", by)) }
+    }
+    val first = remember { FocusRequester() }
+    ViewFrame(Access.name("chores"), look, onBack, start = if (due.isNotEmpty() || done.isNotEmpty()) first else null, bleed = true) {
+        if (due.isEmpty() && done.isEmpty()) { Empty("All done for today.", look); return@ViewFrame }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
+            LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
+                if (due.isNotEmpty()) item { Heading("To do", look) }
+                itemsIndexed(due, key = { _, ch -> "d" + ch.optString("id") }) { i, ch ->
+                    val id = ch.optString("id")
+                    val who = strs(ch.optJSONArray("who"))
+                    val late = ch.optString("due").let { it.isNotEmpty() && it < today }
+                    val sub = listOfNotNull(whoText(who, names).ifEmpty { "Anyone" }, if (late) "overdue" else null, ch.optInt("stars").takeIf { it > 0 }?.let { "★ $it" }).joinToString(" · ")
+                    TickRow(ch.optString("title"), sub, id in ticked, look, if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                        if (id in ticked) return@TickRow
+                        // One person's chore is theirs; a shared one (or anyone's) asks who did it.
+                        if (who.size == 1) tick(ch, who[0]) else askWho = ch
+                    }
+                }
+                if (done.isNotEmpty()) item { Heading("Done today", look) }
+                itemsIndexed(done, key = { _, ch -> "t" + ch.optString("id") }) { i, ch ->
+                    val id = ch.optString("id")
+                    val by = objs(ch.optJSONArray("done")).firstOrNull()?.optString("by").orEmpty()
+                    TickRow(ch.optString("title"), names[by]?.let { "Done by $it" } ?: "Done", id !in unticked, look,
+                        if (i == 0 && due.isEmpty()) Modifier.focusRequester(first) else Modifier) {
+                        if (id in unticked) return@TickRow
+                        unticked = unticked + id
+                        act { call("POST", "/api/chores/$id/undo", JSONObject().put("date", today)) }
+                    }
+                }
+            }
+        }
+    }
+    askWho?.let { ch ->
+        val who = strs(ch.optJSONArray("who")).filter { it in names }.ifEmpty { names.keys.toList() }
+        TvMenu("Who did ${ch.optString("title")}?", who.map { id -> (names[id] ?: id) to { tick(ch, id) } }, look) { askWho = null }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun RoutinesTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit, onBack: () -> Unit) {
+    val names = boardNames(board)
+    val r = board?.optJSONObject("routines")
+    val now = r?.optJSONObject("now") ?: JSONObject()
+    val onNow = now.keys().asSequence().groupBy({ now.optString(it) }, { it })
+    // The ones on right now first, then every other routine (open one to tick its steps).
+    val routines = objs(r?.optJSONArray("routines")).sortedBy { if (it.optString("id") in onNow) 0 else 1 }
+    var open by remember { mutableStateOf(setOf<String>()) }
+    var flipped by remember { mutableStateOf(mapOf<String, Boolean>()) } // "routine/item" -> done, until the board catches up
+    LaunchedEffect(board) { flipped = emptyMap() }
+    val act = rememberAct(api, reload)
+    val first = remember { FocusRequester() }
+    ViewFrame(Access.name("routines"), look, onBack, start = if (routines.isNotEmpty()) first else null, bleed = true) {
+        if (routines.isEmpty()) { Empty("No routines yet. Make them in the app or the console.", look); return@ViewFrame }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
+            LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
+                routines.forEachIndexed { i, rt ->
+                    val id = rt.optString("id")
+                    val who = onNow[id].orEmpty()
+                    val expanded = id in onNow || id in open
+                    item(key = "r$id") {
+                        val sub = when {
+                            who.isNotEmpty() -> "On now · " + if (who.size >= names.size) "Everyone" else whoText(who, names)
+                            expanded -> "Press OK to fold away"
+                            else -> "Press OK to open"
+                        }
+                        OpenRow(rt.optString("title"), sub, look, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                            if (id !in onNow) open = if (id in open) open - id else open + id
+                        }
+                    }
+                    if (expanded) objs(rt.optJSONArray("items")).forEach { it ->
+                        val key = "$id/${it.optString("id")}"
+                        val done = flipped[key] ?: it.optBoolean("done")
+                        item(key = key) {
+                            TickRow(it.optString("text"), whoText(listOfNotNull(it.optString("who").takeIf { w -> w.isNotEmpty() }), names), done, look, Modifier.padding(start = 28.dp), pic = it.optString("emoji")) {
+                                flipped = flipped + (key to !done)
+                                act { call("POST", "/api/routines/$id/items/${it.optString("id")}", JSONObject().put("done", !done)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun ListsTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit, onBack: () -> Unit) {
+    val names = boardNames(board)
+    val lists = objs(board?.optJSONObject("lists")?.optJSONArray("lists")).filter { objs(it.optJSONArray("items")).isNotEmpty() }
+    var open by remember { mutableStateOf<Set<String>?>(null) }
+    val shown = open ?: lists.take(2).map { it.optString("id") }.toSet() // the first two start open
+    var flipped by remember { mutableStateOf(mapOf<String, Boolean>()) }
+    LaunchedEffect(board) { flipped = emptyMap() }
+    val act = rememberAct(api, reload)
+    val first = remember { FocusRequester() }
+    ViewFrame(Access.name("todos"), look, onBack, start = if (lists.isNotEmpty()) first else null, bleed = true) {
+        if (lists.isEmpty()) { Empty("Nothing on the lists.", look); return@ViewFrame }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
+            LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
+                lists.forEachIndexed { i, l ->
+                    val id = l.optString("id")
+                    val items = objs(l.optJSONArray("items")).sortedBy { if (flipped["$id/${it.optString("id")}"] ?: it.optBoolean("done")) 1 else 0 }
+                    val left = items.count { !(flipped["$id/${it.optString("id")}"] ?: it.optBoolean("done")) }
+                    item(key = "l$id") {
+                        OpenRow(l.optString("title"), if (left == 0) "All done" else "$left left", look, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                            open = if (id in shown) shown - id else shown + id
+                        }
+                    }
+                    if (id in shown) items.forEach { it ->
+                        val key = "$id/${it.optString("id")}"
+                        val done = flipped[key] ?: it.optBoolean("done")
+                        val due = it.optString("due").takeIf { d -> d.isNotEmpty() }?.let { d ->
+                            runCatching { SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(d)!!) }.getOrDefault(d)
+                        }
+                        item(key = key) {
+                            TickRow(it.optString("text"), listOfNotNull(names[it.optString("who")], due).joinToString(" · "), done, look, Modifier.padding(start = 28.dp)) {
+                                flipped = flipped + (key to !done)
+                                act { call("POST", "/api/lists/$id/items/${it.optString("id")}", JSONObject().put("done", !done)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- the calendar: a day, then an event
+
+/** One day's events, each one opening its details. */
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun CalDayTv(day: Long, events: List<CalOccurrence>, names: Map<String, String>, look: Look, onBack: () -> Unit) {
+    val list = CalDays.on(events, day)
+    var open by remember { mutableStateOf<CalOccurrence?>(null) }
+    val first = remember { FocusRequester() }
+    ViewFrame(DateFormat.getDateInstance(DateFormat.FULL).format(Date(day)), look, onBack, start = if (list.isNotEmpty()) first else null, bleed = true) {
+        if (list.isEmpty()) { Empty("Nothing on this day.", look); return@ViewFrame }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
+            LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
+                itemsIndexed(list) { i, o ->
+                    var focused by remember { mutableStateOf(false) }
+                    val c = calColor(o, look.accent)
+                    Row(
+                        (if (i == 0) Modifier.focusRequester(first) else Modifier).fillMaxWidth().tvFocus(look, look.card, 18.dp, grow = 1.015f, fill = true) { focused = it }
+                            .clickable { open = o }.height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(8.dp).fillMaxHeight().background(c))
+                        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp).weight(1f)) {
+                            Text(eventWhen(o), color = if (focused) look.onAccent.copy(alpha = .85f) else look.soft, fontSize = 14.sp)
+                            Text(o.title, color = if (focused) look.onAccent else look.ink, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val more = listOf(o.where, whoText(o.who, names), o.calendar).filter { it.isNotEmpty() }.joinToString(" · ")
+                            if (more.isNotEmpty()) Text(more, color = if (focused) look.onAccent.copy(alpha = .85f) else look.soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("›", Modifier.padding(end = 18.dp), color = if (focused) look.onAccent else look.ink, fontSize = 26.sp)
+                    }
+                }
+            }
+        }
+    }
+    open?.let { o -> EventTv(o, names, look) { open = null } }
+}
+
+private fun eventWhen(o: CalOccurrence): String = when {
+    o.allDay -> "All day"
+    o.end > o.start -> Clock.time(o.start) + " – " + Clock.time(o.end)
+    else -> Clock.time(o.start)
+}
+
+/** An event in full: when, where, who and its notes. */
+@Composable
+private fun EventTv(o: CalOccurrence, names: Map<String, String>, look: Look, onBack: () -> Unit) {
+    TvSheet(o.title, look, onBack) { first ->
+        item {
+            Column(Modifier.focusRequester(first).focusable().fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val c = calColor(o, look.accent)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(c))
+                    Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date(o.start)) + " · " + eventWhen(o), Modifier.padding(start = 10.dp), color = look.ink, fontSize = 19.sp)
+                }
+                if (o.where.isNotEmpty()) SheetFact("Where", o.where, look)
+                if (o.who.isNotEmpty()) SheetFact("Who", whoText(o.who, names).ifEmpty { "—" }, look)
+                if (o.calendar.isNotEmpty()) SheetFact("Calendar", o.calendar, look)
+                if (o.recurring) SheetFact("Repeats", "Yes", look)
+                if (o.notes.isNotEmpty()) SheetFact("Notes", o.notes, look)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetFact(label: String, text: String, look: Look) {
+    Column {
+        Text(label, color = look.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = look.ink, fontSize = 18.sp, lineHeight = 24.sp)
     }
 }
