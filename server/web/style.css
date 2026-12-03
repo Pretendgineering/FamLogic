@@ -1327,3 +1327,20 @@ input.tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
   .lb-body { grid-template-columns: 1fr; }
   .lb-drawer { flex-direction: row; flex-wrap: wrap; max-height: 30vh; }
 }
+
+/* Wide screens: use the room. Family and Devices put the main list on the left
+   and the smaller cards beside it; Settings panels get wider, with lists in two
+   columns. */
+@media (min-width: 1200px) {
+  .page[data-page="family"], .page[data-page="devices"] {
+    display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+    column-gap: 16px; align-content: start; align-items: start; max-width: 1500px;
+  }
+  .page[data-page="family"] > .page-head, .page[data-page="devices"] > .page-head { grid-column: 1 / -1; }
+  .page[data-page="family"] > .wide-panel, .page[data-page="devices"] > .wide-panel { max-width: none; grid-column: 2; }
+  .page[data-page="family"] > .wide-panel:first-of-type, .page[data-page="devices"] > .wide-panel:first-of-type { grid-column: 1; grid-row: 2 / span 20; }
+  .page[data-page="settings"] > .wide-panel:has(.set-groups), .page[data-page="settings"] > .wide-panel:has(.modules) { max-width: 1200px; }
+  .set-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
+  .set-group:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .page[data-page="settings"] .modules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+}

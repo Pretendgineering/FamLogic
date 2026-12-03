@@ -128,17 +128,21 @@
       </nav>
       <section class="panel wide-panel" data-sub-panel="look" hidden>
         <p class="muted">How the console looks in this browser. Each person's phone has its own choice.</p>
+        <div class="set-groups"><div class="set-group">
         <h2>Colours</h2>
         <div id="theme-picker"></div>
         <h2>Light or dark</h2>
         <select id="mode-select" aria-label="Light or dark"><option value="system">Same as this device</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div><div class="set-group">
         <h2>The bar on the left</h2>
         <p class="muted small">Drag to put the sections in your order. This browser only.</p>
         <ul class="list nav-order" id="nav-order"></ul>
         <button type="button" class="link" id="nav-order-reset">Back to the usual order</button>
+        </div><div class="set-group">
         <h2>Something wrong, or an idea?</h2>
         <p class="muted small">Tell the people who make FamLogic. Only your words and the version go; no names, places or family details.</p>
         <button type="button" class="secondary" id="report-btn">Report a problem or send an idea</button>
+        </div></div>
       </section>
       <section class="panel wide-panel admin-only" data-sub-panel="modules">
         <p class="muted">Switch parts of FamLogic on or off for your whole family. Modules marked <em>coming soon</em> can be chosen now and switch on when they arrive.</p>
@@ -152,6 +156,7 @@
         <div class="row"><button id="modules-save">Save</button><span class="muted small" id="modules-msg"></span></div>
       </section>
       <section class="panel wide-panel admin-only" data-sub-panel="server" hidden>
+        <div class="set-groups"><div class="set-group">
         <dl class="facts" id="server-facts"></dl>
         <div class="row">
           <button type="button" class="secondary" id="rerun-setup">Run setup again</button>
@@ -159,6 +164,7 @@
         </div>
         <h2>Time</h2>
         <div id="family-time"></div>
+        </div><div class="set-group">
         <h2>Backup and restore</h2>
         <p class="muted small">A backup is one zip of everything: people, devices, fences and settings, every chat with its photos and voice clips, the feed, Assistant chats, and the whole notes vault. It holds password hashes, so keep it as safe as the server. The server also keeps a copy of the data file and chats each day in <code>backups/</code>.</p>
         <p class="muted small">Restoring replaces everything with the backup, then restarts the server (about ten seconds). What was there moves to <code>backups/before-restore-…</code> first, so nothing is lost. The notes go to the vault folder the server uses now, to keep them somewhere else, choose the folder under Notes vault below (or set <code>VAULT_DIR</code>), then restore.</p>
@@ -168,12 +174,14 @@
           <input type="file" id="restore-file" accept=".zip,application/zip" hidden>
           <span class="muted small" id="restore-msg"></span>
         </div>
+        </div><div class="set-group">
         <h2>Notes vault</h2>
         <dl class="facts" id="vault-facts"></dl>
         <p class="muted small" id="vault-help"></p>
         <div id="vault-move"></div>
         <p class="muted small">Family name, admin password and other server options are set in <code>docker-compose.yml</code> (see the README).</p>
         <p class="muted small">FamLogic is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. <a href="https://github.com/Pretendgineering/FamLogic">Source code</a>.</p>
+        </div></div>
       </section>
       <section class="panel wide-panel admin-only" data-sub-panel="agents" hidden>
         <div id="agents-panel"></div>
