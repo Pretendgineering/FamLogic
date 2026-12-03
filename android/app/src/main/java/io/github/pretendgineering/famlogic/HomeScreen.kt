@@ -280,6 +280,8 @@ fun HomeScreen(
                 title = { if (editing) Text("Arrange Home") else SecretTitle(familyName.ifEmpty { "FamLogic" }, gate) },
                 actions = {
                     if (editing) {
+                        // Back to the usual home for this person (saved with Done).
+                        TextButton(onClick = { draft = parseTiles(Access.defaultHome()).filter { usable(it.id) } }) { Text("Reset") }
                         TextButton(onClick = {
                             val out = draft.orEmpty().filter { it.id != "convo.new" }
                             scope.launch {

@@ -8,6 +8,7 @@ package main
 //	type: routine
 //	who: ["[[Sam]]", "[[Mia]]"]
 //	starts: "19:30"
+//	ends: "20:30"
 //	days: [mon, tue, wed, thu, fri]
 //	---
 //	# Bedtime
@@ -16,7 +17,9 @@ package main
 //	- [ ] Brush teeth
 //
 // Routine notes in Schedules/ (type: rhythm, "- 07:00 [[Morning]]" lines) can set
-// the times too. When a routine comes round again, its ticks are cleared.
+// the times too. A routine is a list to go by: its steps can be ticked for this
+// time round, and when it comes round again (or is started by hand) the ticks clear.
+// It stays on until its end time if it has one, otherwise until the next one starts.
 //
 // Meals: the week's meals (Meals/2026-W49.md: "## Mon 2026-11-30" then
 // "- Dinner: Lasagne") and recipes (Meals/Recipes/, with "## Ingredients" as task
@@ -40,6 +43,7 @@ var weekdayKeys = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
 type routineSlot struct {
 	routineID string
 	at        int // minutes after midnight
+	until     int // when it ends (minutes after midnight); -1: when the next one starts
 	days      []string
 	who       []string // member ids (empty: everyone)
 }
@@ -56,7 +60,7 @@ func (s *Server) routineSlots(routines []List, members []Member) []routineSlot {
 		}
 		byTitle[strings.ToLower(r.Title)] = r
 		if r.Starts != "" {
-			out = append(out, routineSlot{r.ID, clockMinutes(r.Starts), lower(r.Days), r.Who})
+			out = append(out, routineSlot{r.ID, clockMinutes(r.Starts), endMinutes(r), lower(r.Days), r.Who})
 		}
 	}
 	dir := filepath.Join(s.vault.dir, "Schedules")
@@ -90,11 +94,19 @@ func (s *Server) routineSlots(routines []List, members []Member) []routineSlot {
 				if len(w) == 0 {
 					w = r.Who
 				}
-				out = append(out, routineSlot{r.ID, clockMinutes(m[1]), lower(days), w})
+				out = append(out, routineSlot{r.ID, clockMinutes(m[1]), endMinutes(r), lower(days), w})
 			}
 		}
 	}
 	return out
+}
+
+// endMinutes: a routine's end time, or -1 (it runs until the next one starts).
+func endMinutes(r List) int {
+	if r.Ends == "" || !clockOnly.MatchString(r.Ends) {
+		return -1
+	}
+	return clockMinutes(r.Ends)
 }
 
 func lower(xs []string) []string {
@@ -119,6 +131,7 @@ func (s *Server) currentRoutines(routines []List, members []Member, now time.Tim
 		Since time.Time
 	}{}
 	best := map[string]int{}
+	ends := map[string]int{}
 	for _, m := range members {
 		if m.role() == RoleDependent || m.Display {
 			continue
@@ -130,11 +143,16 @@ func (s *Server) currentRoutines(routines []List, members []Member, now time.Tim
 			}
 			if sl.at > best[m.ID] {
 				best[m.ID] = sl.at
+				ends[m.ID] = sl.until
 				out[m.ID] = struct {
 					ID    string
 					Since time.Time
 				}{sl.routineID, time.Date(now.Year(), now.Month(), now.Day(), sl.at/60, sl.at%60, 0, 0, now.Location())}
 			}
+		}
+		// Past its end time: nothing is on (an earlier routine doesn't come back).
+		if e := ends[m.ID]; best[m.ID] >= 0 && e > best[m.ID] && mins >= e {
+			delete(out, m.ID)
 		}
 	}
 	return out
@@ -207,6 +225,7 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 		Title  string   `json:"title"`
 		Who    []string `json:"who"`
 		Starts string   `json:"starts"`
+		Ends   string   `json:"ends"`
 		Days   []string `json:"days"`
 		Items  []string `json:"items"`
 	}
@@ -222,6 +241,10 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 		writeError(w, http.StatusBadRequest, "starts is a time, HH:MM")
 		return
 	}
+	if body.Ends != "" && !clockOnly.MatchString(body.Ends) {
+		writeError(w, http.StatusBadRequest, "ends is a time, HH:MM")
+		return
+	}
 	members := s.store.Members()
 	l, err := s.routines.create(title, "routine", body.Who, members)
 	if err != nil {
@@ -232,6 +255,9 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 	fields := [][2]string{}
 	if body.Starts != "" {
 		fields = append(fields, [2]string{"starts", yamlString(body.Starts)})
+	}
+	if body.Ends != "" {
+		fields = append(fields, [2]string{"ends", yamlString(body.Ends)})
 	}
 	if len(body.Days) > 0 {
 		fields = append(fields, [2]string{"days", "[" + strings.Join(lower(body.Days), ", ") + "]"})

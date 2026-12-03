@@ -239,20 +239,26 @@ volunteer) and `> ` lines are notes. A job sent to the Lists is marked 📋.
 ---
 type: routine
 who: ["[[Sam]]", "[[Mia]]"]
+starts: "19:30"
+ends: "20:30"
+days: [sun, mon, tue, wed, thu]
 ---
 # Bedtime
 
 - [ ] Bath
-- [ ] Pyjamas
+- [ ] Pajamas
 - [ ] Brush teeth
 - [ ] Two stories
 ```
 
-A checklist that repeats. FamLogic clears the ticks when the routine starts
-again, so don't keep history in it.
+A list of steps to go by that comes round again. Steps can be ticked off for this
+time round, and FamLogic clears the ticks when the routine starts again, so don't
+keep history in it. With `starts:` (and `days:`, every day if left out) it comes on
+by itself; with `ends:` too, it switches off then. Without `ends:` it stays on until
+the next routine starts.
 
 Each step gets a picture, so children who don't read yet can follow along: "Brush teeth" shows
-🪥, "Pyjamas" 🌙, "Pack school bag" 🎒, and so on. To choose a step's picture yourself, start the
+🪥, "Pajamas" 🌙, "Pack school bag" 🎒, and so on. To choose a step's picture yourself, start the
 step with an emoji: `- [ ] 🦖 Feed Rexy`.
 
 ### `rhythm`: Routines/<Title>.md

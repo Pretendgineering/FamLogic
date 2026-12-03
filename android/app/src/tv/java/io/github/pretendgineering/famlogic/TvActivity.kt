@@ -1059,7 +1059,8 @@ private fun CalendarView(api: Api, look: Look, names: Map<String, String>, onBac
                     CalMonthGrid(anchor, events, colors, picked, Modifier.weight(2.2f), dayModifier = day)
                     CalDayList(picked, events, colors, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(look.card).padding(14.dp))
                 }
-                else -> CalDayColumns(mode, anchor, events, colors, dayModifier = day)
+                // Day, 3 days, work week, week: a timeline, the waking hours fitted to the screen.
+                else -> CalTimeline(mode, anchor, events, colors, fit = true, dayModifier = day)
             }
         }
     }

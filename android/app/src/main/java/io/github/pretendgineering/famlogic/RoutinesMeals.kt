@@ -28,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +62,8 @@ import org.json.JSONObject
 
 // ---- Routines: routines that come round, and which one is on now.
 
-data class Routine(val list: FamilyList, val starts: String, val days: List<String>, val paused: Boolean = false)
+/** [ends]: when it stops being on by itself ("" = when the next one starts). */
+data class Routine(val list: FamilyList, val starts: String, val days: List<String>, val paused: Boolean = false, val ends: String = "")
 /** [active]: every routine on for each person now (the timed one, and any started by hand). */
 data class RoutinesData(val routines: List<Routine>, val now: Map<String, String>, val canEdit: Boolean, val active: Map<String, List<String>> = emptyMap()) {
     fun activeFor(id: String): List<Routine> = (active[id] ?: listOfNotNull(now[id])).mapNotNull { r -> routines.find { it.list.id == r } }
@@ -83,7 +85,7 @@ suspend fun Api.routines(): RoutinesData {
             Routine(
                 FamilyList(r.optString("id"), r.optString("title"), "routine", (0 until who.length()).map { who.getString(it) },
                     (0 until items.length()).map { j -> items.getJSONObject(j).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), "", "", it.optString("section")) } }),
-                r.optString("starts"), (0 until days.length()).map { days.getString(it) }, r.optBoolean("paused"),
+                r.optString("starts"), (0 until days.length()).map { days.getString(it) }, r.optBoolean("paused"), r.optString("ends"),
             )
         },
         now?.keys()?.asSequence()?.associateWith { now.optString(it) } ?: emptyMap(),
@@ -125,7 +127,7 @@ fun RoutinesScreen(prefs: Prefs) {
                     Column(Modifier.padding(16.dp)) {
                         Text(r.list.title, style = MaterialTheme.typography.titleLarge)
                         val whose = r.list.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ").ifEmpty { "Everyone" }
-                        Text(listOfNotNull(whose, r.starts.ifEmpty { null }?.let { "from $it" }, r.days.joinToString(" ").ifEmpty { null }).joinToString(" · "),
+                        Text(listOfNotNull(whose, r.starts.ifEmpty { null }?.let { "from $it" + r.ends.ifEmpty { null }?.let { e -> " to $e" }.orEmpty() }, r.days.joinToString(" ").ifEmpty { null }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         r.list.items.forEach { Text(it.emoji.ifEmpty { "•" } + " " + it.text, modifier = Modifier.padding(top = 2.dp)) }
                         // Who's on which routine now (for parents).
@@ -218,9 +220,11 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var starts by remember { mutableStateOf("19:30") }
-    var days by remember { mutableStateOf(DAY_KEYS.toSet()) }
+    var ends by remember { mutableStateOf("") }
+    // Every day off to begin with: switch on the days it comes round.
+    var days by remember { mutableStateOf(emptySet<String>()) }
     var who by remember { mutableStateOf(emptySet<String>()) }
-    var steps by remember { mutableStateOf("") }
+    val steps = remember { androidx.compose.runtime.mutableStateListOf("", "", "") }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("New routine") },
@@ -233,7 +237,14 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
                         val (h, m) = starts.split(":").map { it.toInt() }
                         TimePickerDialog(context, { _, hh, mm -> starts = "%02d:%02d".format(hh, mm) }, h, m, true).show()
                     }) { Text(starts) }
+                    Text(" ends ")
+                    TextButton(onClick = {
+                        val (h, m) = (ends.ifEmpty { starts }).split(":").map { it.toInt() }
+                        TimePickerDialog(context, { _, hh, mm -> ends = "%02d:%02d".format(hh, mm) }, h, m, true).show()
+                    }) { Text(ends.ifEmpty { "when the next starts" }) }
+                    if (ends.isNotEmpty()) IconButton(onClick = { ends = "" }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, "No end time") }
                 }
+                Text("Repeats on", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     DAY_KEYS.forEach { d -> FilterChip(selected = d in days, onClick = { days = if (d in days) days - d else days + d }, label = { Text(d.replaceFirstChar { it.uppercase() }) }) }
                 }
@@ -241,16 +252,17 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     people.filter { it.role != "dependent" }.forEach { p -> FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) }) }
                 }
-                OutlinedTextField(steps, { steps = it.take(2000) }, label = { Text("Steps, one per line") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                ItemsEditor("Steps (start one with an emoji for its picture)", steps, "Add a step")
+                Text("A list to go by: steps can be ticked off, and the ticks clear each time it comes round.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
-            TextButton(enabled = title.isNotBlank() && days.isNotEmpty(), onClick = {
+            TextButton(enabled = title.isNotBlank() && days.isNotEmpty() && (ends.isEmpty() || ends > starts), onClick = {
                 scope.launch {
                     runCatching {
-                        Api(prefs.serverUrl, prefs.token).call("POST", "/api/routines", JSONObject().put("title", title.trim()).put("starts", starts)
+                        Api(prefs.serverUrl, prefs.token).call("POST", "/api/routines", JSONObject().put("title", title.trim()).put("starts", starts).put("ends", ends)
                             .put("days", JSONArray(if (days.size == 7) emptyList() else DAY_KEYS.filter { it in days })).put("who", JSONArray(who.toList()))
-                            .put("items", JSONArray(steps.lines().map { it.trim() }.filter { it.isNotEmpty() })))
+                            .put("items", JSONArray(steps.map { it.trim() }.filter { it.isNotEmpty() })))
                     }.onSuccess { onDone() }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                 }
             }) { Text("Make it") }

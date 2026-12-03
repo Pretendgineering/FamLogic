@@ -81,11 +81,15 @@ object Access {
         deviceMode = mode
     }
 
-    /** The default home screen for this person. */
+    /**
+     * The default home screen for this person, on a 3-column grid (narrower grids shrink
+     * tiles to fit): the map on top, then what each kind of person reaches for most.
+     * Tiles for modules that are off are skipped, so every family gets a tidy start.
+     */
     fun defaultHome(): List<String> = when {
-        isDisplay -> listOf("map:big", "chat:half", "calendar:half", "todos:half", "chores:half", "meals:half")
-        younger -> listOf("map:wide", "chat:wide", "sos:wide")
-        else -> listOf("map:wide", "chat:wide", "checkin:2x1", "sos:2x1", "calendar:half", "todos:half", "chores:half", "meals:half")
+        isDisplay -> listOf("map:3x2", "routines:2x2", "meals:1x2", "calendar:2x2", "chores:1x2", "todos:3x1")
+        younger -> listOf("map:3x2", "routines:3x2", "chat:2x1", "sos:1x1", "chores:3x1")
+        else -> listOf("map:3x2", "chat:2x2", "sos:1x1", "checkin:1x1", "calendar:2x2", "routines:1x2", "chores:3x1", "todos:3x1", "meals:3x1")
     }
 
     /** A module's name: plain and clear (Map, Chat, Calendar...). */

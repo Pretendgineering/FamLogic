@@ -3592,7 +3592,9 @@ let calDrawn = "";
 let calMode = (() => { try { return localStorage.getItem("calMode") || "list"; } catch (_) { return "list"; } })();
 let calAnchor = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); })();
 let calPicked = calAnchor;
-const CAL_MODES = [["list", "List"], ["3", "3 days"], ["work", "Work week"], ["week", "Week"], ["month", "Month"]];
+const CAL_MODES = [["list", "List"], ["day", "Day"], ["3", "3 days"], ["work", "Work week"], ["week", "Week"], ["month", "Month"]];
+// The event builder on the left can fold away, giving the calendar the whole width.
+let calBuilderOpen = (() => { try { return localStorage.getItem("calBuilder") !== "0"; } catch (_) { return true; } })();
 
 function calDay(t, add = 0) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + add); return d.getTime(); }
 // The day weeks start on (1 = Monday, 0 = Sunday), from the family's setting; the browser's own habit if none.
@@ -3602,6 +3604,7 @@ function calDaysFor(mode, anchor) {
   const d = new Date(anchor);
   const monday = calDay(anchor, -((d.getDay() + 6) % 7));
   const wkStart = calDay(anchor, -((d.getDay() - calWeekStart + 7) % 7));
+  if (mode === "day") return [calDay(anchor)];
   if (mode === "3") return [0, 1, 2].map((i) => calDay(anchor, i));
   if (mode === "work") return [0, 1, 2, 3, 4].map((i) => calDay(monday, i));
   if (mode === "week") return [0, 1, 2, 3, 4, 5, 6].map((i) => calDay(wkStart, i));
@@ -3611,7 +3614,7 @@ function calDaysFor(mode, anchor) {
 }
 function calStep(mode, anchor, by) {
   if (mode === "month") { const d = new Date(anchor); return new Date(d.getFullYear(), d.getMonth() + by, 1).getTime(); }
-  return calDay(anchor, (mode === "3" ? 3 : 7) * by);
+  return calDay(anchor, (mode === "day" ? 1 : mode === "3" ? 3 : 7) * by);
 }
 const calOn = (events, day) => events.filter((e) => e.start < calDay(day, 1) && Math.max(e.end || 0, e.start + 1) > day);
 const calColor = (e) => e.color || "var(--accent)";
@@ -3628,32 +3631,110 @@ async function calendarViews(box, rerender) {
   try { const res = await api("GET", `/api/events?from=${days[0]}&to=${calDay(days[days.length - 1], 1)}`); events = res.events; setWeekStart(res.weekStart); } catch (_) {}
   const nav = (by, label) => { const b = el("button", { type: "button", class: "secondary" }, label); b.addEventListener("click", () => { calAnchor = by === 0 ? calDay(Date.now()) : calStep(calMode, calAnchor, by); calPicked = by === 0 ? calAnchor : calPicked; rerender(); }); return b; };
   const fmt = (t, o) => new Date(t).toLocaleDateString([], o);
-  const title = calMode === "month" ? fmt(calAnchor, { month: "long", year: "numeric" }) : `${fmt(days[0], { day: "numeric", month: "short" })} – ${fmt(days[days.length - 1], { day: "numeric", month: "short" })}`;
+  const title = calMode === "month" ? fmt(calAnchor, { month: "long", year: "numeric" })
+    : calMode === "day" ? fmt(days[0], { weekday: "long", day: "numeric", month: "long" })
+    : `${fmt(days[0], { day: "numeric", month: "short" })} – ${fmt(days[days.length - 1], { day: "numeric", month: "short" })}`;
   const head = el("div", { class: "cal-head" }, nav(-1, "‹"), el("h2", { class: "grow" }, title), nav(1, "›"), nav(0, "Today"));
   const today = calDay(Date.now());
+  // Double-clicking a day opens it on its own.
+  const openDay = (d) => { calMode = "day"; calAnchor = d; calPicked = d; try { localStorage.setItem("calMode", "day"); } catch (_) {} rerender(); };
   const chip = (e) => el("div", { class: "cal-chip", style: `--cal:${calColor(e)}` },
     el("span", { class: "muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())), el("span", {}, e.title));
-  if (calMode !== "month") {
-    const cols = el("div", { class: "cal-cols", style: `--n:${days.length}` }, ...days.map((d) => el("div", { class: "cal-col" + (d === today ? " today" : "") },
-      el("div", { class: "cal-colhead" }, el("span", { class: "muted small" }, fmt(d, { weekday: "short" })), el("span", { class: "cal-num" }, String(new Date(d).getDate()))),
-      ...(calOn(events, d).length ? calOn(events, d).map(chip) : [el("span", { class: "muted small" }, "—")]))));
-    return [modes, head, cols];
-  }
+  if (calMode !== "month") return [modes, head, calTimeline(days, events, today, openDay, (d, mins) => { calStartEvent(d, mins); rerender(); })];
   const month = new Date(calAnchor).getMonth();
   const grid = el("div", { class: "cal-month" }, ...days.slice(0, 7).map((d) => el("div", { class: "cal-wd muted small" }, fmt(d, { weekday: "short" }))),
     ...days.map((d) => {
       const list = calOn(events, d);
-      const cell = el("button", { type: "button", class: "cal-cell" + (new Date(d).getMonth() !== month ? " other" : "") + (d === today ? " today" : "") + (d === calPicked ? " picked" : "") },
+      const cell = el("button", { type: "button", class: "cal-cell" + (new Date(d).getMonth() !== month ? " other" : "") + (d === today ? " today" : "") + (d === calPicked ? " picked" : ""), title: "Double-click to open the day" },
         el("span", { class: "cal-num" }, String(new Date(d).getDate())),
         ...list.slice(0, 3).map((e) => el("span", { class: "cal-bar", style: `--cal:${calColor(e)}` }, e.title)),
         list.length > 3 ? el("span", { class: "muted small" }, `+${list.length - 3}`) : null);
-      cell.addEventListener("click", () => { calPicked = d; rerender(); });
+      // One click picks the day in place (no redraw, so a second click makes a double-click).
+      cell.addEventListener("click", () => { calPicked = d; grid.querySelectorAll(".cal-cell.picked").forEach((c) => c.classList.remove("picked")); cell.classList.add("picked"); drawPicked(); });
+      cell.addEventListener("dblclick", () => openDay(d));
       return cell;
     }));
-  const picked = calOn(events, calPicked);
-  const dayList = el("div", { class: "cal-daylist" }, el("h2", {}, fmt(calPicked, { weekday: "long", day: "numeric", month: "long" })),
-    ...(picked.length ? picked.map(chip) : [el("p", { class: "muted" }, "No events.")]));
+  const dayList = el("div", { class: "cal-daylist" });
+  function drawPicked() {
+    const picked = calOn(events, calPicked);
+    dayList.replaceChildren(el("h2", {}, fmt(calPicked, { weekday: "long", day: "numeric", month: "long" })),
+      ...(picked.length ? picked.map(chip) : [el("p", { class: "muted" }, "No events.")]));
+  }
+  drawPicked();
   return [modes, head, grid, dayList];
+}
+
+// The day, 3-day, work-week and week views: a timeline, hours down the side, each day a
+// tall column with its events where they fall (side by side when they overlap) and the
+// all-day ones in a strip on top. Clicking an empty time starts an event there.
+const CAL_HOUR = 48;
+let calScrollTop = null;
+function calTimeline(days, events, today, openDay, onSlot) {
+  const fmt = (t, o) => new Date(t).toLocaleDateString([], o);
+  // "7 AM" on a 12-hour clock, "07:00" on a 24-hour one.
+  const h12 = new Intl.DateTimeFormat([], clockOpts()).resolvedOptions().hour12;
+  const hourLabel = (h) => new Date(2000, 0, 1, h).toLocaleTimeString([], h12 ? { hour: "numeric", hour12: true } : { hour: "2-digit", minute: "2-digit", hour12: false });
+  const heads = el("div", { class: "tl-row tl-heads", style: `--n:${days.length}` }, el("div", { class: "tl-gutter" }),
+    ...days.map((d) => {
+      const h = el("button", { type: "button", class: "tl-dayhead" + (d === today ? " today" : ""), title: "Double-click to open the day" },
+        el("span", { class: "muted small" }, fmt(d, { weekday: "short" })), el("span", { class: "cal-num" }, String(new Date(d).getDate())));
+      h.addEventListener("dblclick", () => openDay(d));
+      return h;
+    }));
+  const allDay = (d) => calOn(events, d).filter((e) => e.allDay || (e.end && e.end - e.start >= 86400000));
+  const strip = days.some((d) => allDay(d).length) ? el("div", { class: "tl-row tl-allday", style: `--n:${days.length}` }, el("div", { class: "tl-gutter muted small" }, "All day"),
+    ...days.map((d) => el("div", { class: "tl-allcell" }, ...allDay(d).map((e) => el("div", { class: "cal-bar", style: `--cal:${calColor(e)}`, title: e.title }, e.title))))) : null;
+  const gutter = el("div", { class: "tl-gutter tl-hours" }, ...Array.from({ length: 24 }, (_, h) => el("div", { class: "tl-hour muted small" }, h ? hourLabel(h) : "")));
+  const cols = days.map((d) => {
+    const col = el("div", { class: "tl-col" + (d === today ? " today" : "") });
+    const timed = calOn(events, d).filter((e) => !e.allDay && !(e.end && e.end - e.start >= 86400000)).sort((a, b) => a.start - b.start || (b.end || 0) - (a.end || 0));
+    // Lanes: overlapping events share the width; a run of overlaps is one group.
+    let group = [], groupEnd = 0;
+    const flush = () => { const lanes = Math.max(...group.map((g) => g.lane)) + 1; group.forEach((g) => { g.lanes = lanes; }); group = []; };
+    const placed = timed.map((e) => {
+      const s = Math.max(e.start, d), en = Math.min(Math.max(e.end || e.start + 3600000, e.start + 1800000), calDay(d, 1));
+      if (group.length && s >= groupEnd) flush();
+      const used = new Set(group.filter((g) => g.en > s).map((g) => g.lane));
+      let lane = 0; while (used.has(lane)) lane++;
+      const p = { e, s, en, lane };
+      group.push(p); groupEnd = Math.max(groupEnd, en);
+      return p;
+    });
+    if (group.length) flush();
+    for (const p of placed) {
+      const top = (p.s - d) / 3600000 * CAL_HOUR, height = Math.max(22, (p.en - p.s) / 3600000 * CAL_HOUR - 2);
+      const time = new Date(p.e.start).toLocaleTimeString([], clockOpts());
+      col.append(el("div", { class: "tl-event" + (height < 40 ? " short" : ""), title: [p.e.title, time, p.e.where].filter(Boolean).join(" · "),
+        style: `--cal:${calColor(p.e)};top:${top}px;height:${height}px;left:calc(${p.lane} * 100% / ${p.lanes});width:calc(100% / ${p.lanes} - 3px)` },
+        el("span", { class: "tl-title" }, p.e.title), el("span", { class: "tl-time" }, time + (p.e.where ? " · " + p.e.where : ""))));
+    }
+    if (d === today) { const n = new Date(); col.append(el("div", { class: "tl-now", style: `top:${(n.getHours() + n.getMinutes() / 60) * CAL_HOUR}px` })); }
+    // A click on an empty time: an event there, on the half hour.
+    col.addEventListener("click", (ev) => {
+      if (ev.target !== col) return;
+      const mins = Math.max(0, Math.min(23.5 * 60, Math.floor(ev.offsetY / CAL_HOUR * 2) * 30));
+      onSlot(d, mins);
+    });
+    return col;
+  });
+  const body = el("div", { class: "tl-scroll" }, el("div", { class: "tl-body", style: `--n:${days.length};--hour:${CAL_HOUR}px` }, gutter, ...cols));
+  // Opens at the morning (or where it was), not at midnight.
+  setTimeout(() => {
+    const first = Math.min(...days.flatMap((d) => calOn(events, d).filter((e) => !e.allDay).map((e) => new Date(Math.max(e.start, d)).getHours())), 7);
+    body.scrollTop = calScrollTop ?? Math.max(0, first - 1) * CAL_HOUR;
+  }, 0);
+  body.addEventListener("scroll", () => { calScrollTop = body.scrollTop; });
+  return el("div", { class: "tl", title: "" }, heads, strip, body, el("p", { class: "muted small" }, "Click a time to add an event. Double-click a day to open it."));
+}
+// Starting an event from the timeline: the builder opens with that day and time filled in.
+let calFill = null;
+function calStartEvent(day, mins) {
+  const d = new Date(day);
+  const pad = (n) => String(n).padStart(2, "0");
+  const t = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+  calFill = { day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, t1: t(mins), t2: t(Math.min(mins + 60, 23 * 60 + 59)) };
+  calBuilderOpen = true;
+  try { localStorage.setItem("calBuilder", "1"); } catch (_) {}
 }
 
 async function renderCalendar(box, force = false) {
@@ -3679,11 +3760,14 @@ async function renderCalendar(box, force = false) {
   const agenda = Object.keys(days).sort().map((k) => {
     const d = new Date(Number(k));
     const label = d.getTime() === from.getTime() ? "Today" : d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
-    return [el("h2", {}, label), el("ul", { class: "list" }, ...days[k].map((e) => {
-      const rm = el("button", { type: "button", class: "link" }, "Delete");
+    const h = el("h2", { class: "cal-agenda-day", title: "Double-click to open the day" }, label);
+    h.addEventListener("dblclick", () => { calMode = "day"; calAnchor = d.getTime(); calPicked = calAnchor; try { localStorage.setItem("calMode", "day"); } catch (_) {} renderCalendar(box, true); });
+    return [h, el("ul", { class: "list cal-agenda" }, ...days[k].map((e) => {
+      const rm = el("button", { type: "button", class: "icon-btn cal-trash", title: "Delete", "aria-label": `Delete ${e.title}` });
+      rm.innerHTML = icon("trash");
       rm.addEventListener("click", () => { if (confirm(`Delete "${e.title}"${e.recurring ? " (every time it repeats)" : ""}?`)) act("DELETE", `/api/events/${e.id}`); });
       // Outside calendars' events: their color and name, and read-only.
-      return el("li", e.calendar ? { class: "outside", style: `--cal:${e.color || "var(--muted)"}` } : {}, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
+      return el("li", { class: e.calendar ? "outside" : "", style: `--cal:${calColor(e)}` }, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
         el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
           el("div", { class: "sub" }, [e.calendar, e.where, (e.who || []).map((id) => (people.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")].filter(Boolean).join(" · "))),
         data.canEdit && !e.calendar ? rm : null);
@@ -3691,9 +3775,11 @@ async function renderCalendar(box, force = false) {
   }).flat();
   // Add an event.
   const title = el("input", { placeholder: "e.g. Dentist (Sam)", maxlength: "100" });
-  const day = el("input", { type: "date", value: from.toISOString().slice(0, 10) });
-  const t1 = el("input", { type: "time", value: "17:00" });
-  const t2 = el("input", { type: "time", value: "18:00" });
+  const fill = calFill; calFill = null;
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const day = el("input", { type: "date", value: fill ? fill.day : `${from.getFullYear()}-${pad2(from.getMonth() + 1)}-${pad2(from.getDate())}` });
+  const t1 = el("input", { type: "time", value: fill ? fill.t1 : "17:00" });
+  const t2 = el("input", { type: "time", value: fill ? fill.t2 : "18:00" });
   const allDay = el("input", { type: "checkbox", class: "switch", role: "switch" });
   const where = el("input", { placeholder: "Where (optional)", maxlength: "100" });
   const every = el("select", {}, ...[["", "Once"], ["day", "Every day"], ["weekdays", "Weekdays"], ["week", "Every week"], ["2 weeks", "Every 2 weeks"], ["month", "Every month"], ["year", "Every year"]].map(([v, t]) => el("option", { value: v }, t)));
@@ -3748,13 +3834,23 @@ async function renderCalendar(box, force = false) {
   // on the left; the calendar itself on the right.
   const settingsBtn = el("button", { type: "button", class: "secondary wide", "aria-expanded": String(calSettingsOpen),
     onclick: () => { calSettingsOpen = !calSettingsOpen; renderCalendar(box, true); } }, calSettingsOpen ? "Close calendar settings" : "Calendar settings: outside calendars, phones");
+  // Folded away, the builder is a slim strip on the left with a button to bring it back.
+  const fold = el("button", { type: "button", class: "icon-btn cal-fold", title: calBuilderOpen ? "Fold away" : "Add an event", "aria-expanded": String(calBuilderOpen),
+    onclick: () => { calBuilderOpen = !calBuilderOpen; try { localStorage.setItem("calBuilder", calBuilderOpen ? "1" : "0"); } catch (_) {} renderCalendar(box, true); } }, calBuilderOpen ? "‹" : "+");
+  if (!calBuilderOpen) {
+    const right0 = el("div", { class: "cal-right" }, ...views, ...(calMode !== "list" ? [] : agenda.length ? agenda : [el("p", { class: "muted" }, "No events in the next few weeks.")]));
+    box.replaceChildren(el("div", { class: "two-pane cal-panes folded" }, el("div", { class: "cal-left folded" }, fold, el("span", { class: "cal-fold-label" }, data.canEdit ? "Add an event" : "Calendar settings")), right0));
+    return;
+  }
   const left = el("div", { class: "cal-left" },
+    el("div", { class: "cal-fold-row" }, fold),
     data.canEdit ? el("div", { class: "panel" }, el("h2", {}, "Add an event"), form) : null,
     settingsBtn,
     calSettingsOpen ? el("div", { class: "panel" }, ...outside.filter(Boolean)) : null,
     calSettingsOpen ? sync : null);
   const right = el("div", { class: "cal-right" }, ...views, ...(calMode !== "list" ? [] : agenda.length ? agenda : [el("p", { class: "muted" }, "No events in the next few weeks.")]));
   box.replaceChildren(el("div", { class: "two-pane cal-panes" }, left, right));
+  if (fill) { title.focus(); title.closest(".panel")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
 }
 let calSettingsOpen = false;
 
@@ -3992,12 +4088,16 @@ async function renderRoutines(box, force = false) {
   const timed = el("input", { type: "checkbox", class: "switch", role: "switch", ...(ed ? (ed.starts ? { checked: "" } : {}) : { checked: "" }) });
   const starts = el("input", { type: "time", value: ed && ed.starts ? ed.starts : "19:30" });
   const days = el("div", { class: "toggles" }, ...DAY_KEYS.map(([k, t]) => {
-    const on = ed ? !(ed.days || []).length || (ed.days || []).includes(k) : true;
+    // A new routine starts with every day off: switch on the days it comes round.
+    const on = ed && ed.starts ? !(ed.days || []).length || (ed.days || []).includes(k) : false;
     const b = el("button", { type: "button", class: "toggle", "data-day": k, "aria-pressed": String(on) }, t);
     b.addEventListener("click", () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"));
     return b;
   }));
-  const timeBox = el("div", {}, el("div", { class: "row" }, el("label", {}, "Time of day", starts)), el("div", { class: "muted small" }, "Repeat weekly on"), days);
+  const ends = el("input", { type: "time", value: ed && ed.ends ? ed.ends : "" });
+  const timeBox = el("div", {}, el("div", { class: "row" }, el("label", {}, "Starts at", starts), el("label", {}, "Ends at (optional)", ends)),
+    el("div", { class: "muted small" }, "With no end time, it stays on until the next routine starts."),
+    el("div", { class: "muted small" }, "Repeat weekly on"), days);
   const syncTimed = () => { timeBox.hidden = !timed.checked; };
   timed.addEventListener("change", syncTimed); syncTimed();
   const who = whoPicker(people, ed ? ed.who : []);
@@ -4015,15 +4115,17 @@ async function renderRoutines(box, force = false) {
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "Name", title),
     el("label", { class: "switch-label" }, timed, "Repeat at a set time (otherwise you start it when you need it)"), timeBox,
     el("div", { class: "muted small" }, "For"), who,
-    el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture)"), stepsList,
+    el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture). A list to go by: steps can be ticked off, and the ticks clear each time it comes round."), stepsList,
     el("button", { type: "button", class: "link", onclick: () => addStep().focus() }, "+ Add a step"),
     el("div", { class: "row" }, save, ed ? el("button", { type: "button", class: "link", onclick: () => { routineEdit = null; redraw(); } }, "Cancel") : null));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!title.value.trim()) return;
-    const body = { title: title.value.trim(), who: who.chosen(), starts: timed.checked ? starts.value : "",
+    const body = { title: title.value.trim(), who: who.chosen(), starts: timed.checked ? starts.value : "", ends: timed.checked ? ends.value : "",
       days: timed.checked ? [...days.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.day) : [],
       items: [...stepsList.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean) };
+    if (timed.checked && !body.days.length) { alert("Pick the days it repeats on (or switch off the set time to start it by hand)."); return; }
+    if (timed.checked && ends.value && ends.value <= starts.value) { alert("The end time needs to be after the start time."); return; }
     if (body.days.length === 7) body.days = [];
     try {
       if (ed) await api("PUT", `/api/routines/${ed.id}`, body);
@@ -4042,7 +4144,7 @@ async function renderRoutines(box, force = false) {
       const v = startSel.value; if (!v) return;
       act("POST", `/api/routines/${r.id}/start`, { who: v === "*" ? (r.who.length ? r.who : people.map((p) => p.id)) : [v] });
     });
-    const when = r.starts ? `${r.starts}${(r.days || []).length ? " · " + r.days.join(" ") : " · every day"}` : "Started by hand";
+    const when = r.starts ? `${r.starts}${r.ends ? "–" + r.ends : ""}${(r.days || []).length ? " · " + r.days.join(" ") : " · every day"}` : "Started by hand";
     return el("div", { class: "panel list-card routine-card" + (r.paused ? " paused" : "") },
       el("div", { class: "list-head" }, el("div", { class: "grow" }, el("div", { class: "title" }, r.title),
         el("div", { class: "muted small" }, [r.who.length ? r.who.map(name).join(", ") : "Everyone", when, `${r.items.length} steps`].join(" · "))),

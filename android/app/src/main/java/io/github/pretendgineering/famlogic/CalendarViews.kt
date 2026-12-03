@@ -1,6 +1,16 @@
 package io.github.pretendgineering.famlogic
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,7 +48,7 @@ import java.util.Locale
  * grid with a colored mark per event). Each event's color is its outside
  * calendar's, or its person's; otherwise the accent.
  */
-enum class CalMode(val label: String) { List("List"), Three("3 days"), WorkWeek("Work week"), Week("Week"), Month("Month") }
+enum class CalMode(val label: String) { List("List"), Day("Day"), Three("3 days"), WorkWeek("Work week"), Week("Week"), Month("Month") }
 
 /** The colors a calendar view draws with (each app passes its own). */
 data class CalColors(val card: Color, val ink: Color, val soft: Color, val accent: Color, val onAccent: Color = Color.White)
@@ -65,6 +75,7 @@ object CalDays {
 
     /** The days a view shows, from [anchor] (any time in the period). */
     fun days(mode: CalMode, anchor: Long): List<Long> = when (mode) {
+        CalMode.Day -> listOf(day(anchor))
         CalMode.Three -> (0 until 3).map { addDays(day(anchor), it) }
         CalMode.WorkWeek -> (0 until 5).map { addDays(monday(anchor), it) }
         CalMode.Week -> (0 until 7).map { addDays(weekStart(anchor), it) }
@@ -77,6 +88,7 @@ object CalDays {
 
     /** Moves the period on (+1) or back (-1). */
     fun step(mode: CalMode, anchor: Long, by: Int): Long = when (mode) {
+        CalMode.Day -> addDays(anchor, by)
         CalMode.Three -> addDays(anchor, 3 * by)
         CalMode.WorkWeek, CalMode.Week -> addDays(anchor, 7 * by)
         CalMode.Month -> addMonths(anchor, by)
@@ -86,6 +98,7 @@ object CalDays {
     /** "November 2026", "30 Nov – 6 Dec". */
     fun title(mode: CalMode, anchor: Long): String {
         if (mode == CalMode.Month) return SimpleDateFormat("LLLL yyyy", Locale.getDefault()).format(Date(anchor))
+        if (mode == CalMode.Day) return SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(anchor))
         val d = days(mode, anchor)
         val f = SimpleDateFormat("d MMM", Locale.getDefault())
         return "${f.format(Date(d.first()))} – ${f.format(Date(d.last()))}"
@@ -222,5 +235,117 @@ fun CalDayList(day: Long, events: List<CalOccurrence>, colors: CalColors, modifi
         val list = CalDays.on(events, day)
         if (list.isEmpty()) Text("No events.", color = colors.soft, fontSize = 14.sp)
         list.forEach { o -> EventChip(o, colors) }
+    }
+}
+
+/**
+ * Days as a timeline (day, 3 days, work week, week): hours down the side, each day a tall
+ * column with its events where they fall (side by side when they overlap) and the all-day
+ * ones in a strip on top. [onSlot] gets a tap on an empty time (the day, minutes after
+ * midnight, on the half hour); [onEvent] a tap on an event. [fit] squeezes the waking
+ * hours into the height (the TV) instead of scrolling through the whole day (phones).
+ */
+@Composable
+fun CalTimeline(
+    mode: CalMode, anchor: Long, events: List<CalOccurrence>, colors: CalColors, modifier: Modifier = Modifier,
+    fit: Boolean = false,
+    dayModifier: @Composable (day: Long) -> Modifier = { Modifier },
+    onSlot: ((day: Long, minutes: Int) -> Unit)? = null,
+    onEvent: ((CalOccurrence) -> Unit)? = null,
+) {
+    val days = CalDays.days(mode, anchor)
+    val long = { o: CalOccurrence -> o.allDay || o.end - o.start >= 86_400_000L }
+    val gutter = 46.dp
+    val hourOf = { t: Long -> Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.HOUR_OF_DAY) }
+    val timed = days.associateWith { d -> CalDays.on(events, d).filter { !long(it) } }
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.width(gutter))
+            days.forEach { d -> Box(Modifier.weight(1f).padding(bottom = 4.dp), contentAlignment = Alignment.Center) { DayHeading(d, colors) } }
+        }
+        if (days.any { d -> CalDays.on(events, d).any(long) }) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+            Text("All day", Modifier.width(gutter).padding(top = 2.dp), color = colors.soft, fontSize = 10.sp)
+            days.forEach { d ->
+                Column(Modifier.weight(1f).padding(horizontal = 2.dp)) {
+                    CalDays.on(events, d).filter(long).forEach { o ->
+                        val c = calColor(o, colors.accent)
+                        Text(o.title, Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(RoundedCornerShape(4.dp)).background(c.copy(alpha = .22f)).padding(horizontal = 4.dp, vertical = 1.dp),
+                            color = colors.ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val firstEv = timed.flatMap { (d, l) -> l.map { hourOf(maxOf(it.start, d)) } }.minOrNull()
+            val lastEv = timed.flatMap { (d, l) -> l.map { o -> hourOf(minOf(maxOf(o.end, o.start + 1_800_000L), CalDays.addDays(d, 1) - 1)) + 1 } }.maxOrNull()
+            val from = if (fit) minOf(7, firstEv ?: 7) else 0
+            val to = if (fit) maxOf(22, lastEv ?: 22).coerceAtMost(24) else 24
+            val hourH = if (fit) maxHeight / (to - from) else 52.dp
+            val scroll = rememberScrollState()
+            val density = LocalDensity.current
+            // Opens at the morning (or the day's first event), not at midnight.
+            LaunchedEffect(mode, anchor) { if (!fit) scroll.scrollTo(with(density) { (hourH * maxOf(0, minOf(firstEv ?: 7, 7) - 1)).roundToPx() }) }
+            val line = colors.soft.copy(alpha = .22f)
+            Row(Modifier.fillMaxSize().then(if (fit) Modifier else Modifier.verticalScroll(scroll))) {
+                Column(Modifier.width(gutter)) {
+                    for (h in from until to) Box(Modifier.height(hourH).fillMaxWidth()) {
+                        if (h > from) Text(Clock.time(CalDays.day(anchor) + h * 3_600_000L), Modifier.offset(y = (-7).dp).padding(end = 4.dp).align(Alignment.TopEnd),
+                            color = colors.soft, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+                days.forEach { d ->
+                    val today = CalDays.isToday(d)
+                    BoxWithConstraints(
+                        Modifier.weight(1f).height(hourH * (to - from)).padding(horizontal = 2.dp).then(dayModifier(d)).clip(RoundedCornerShape(10.dp))
+                            .background(if (today) colors.accent.copy(alpha = .10f) else colors.card)
+                            .drawBehind { for (h in 1 until (to - from)) { val y = hourH.toPx() * h; drawLine(line, Offset(0f, y), Offset(size.width, y), 1f) } }
+                            .then(if (onSlot != null) Modifier.pointerInput(d, from, hourH) {
+                                detectTapGestures { off -> onSlot(d, ((off.y / hourH.toPx() * 60).toInt() / 30 * 30 + from * 60).coerceIn(0, 23 * 60 + 30)) }
+                            } else Modifier),
+                    ) {
+                        val colW = maxWidth
+                        // Lanes: overlapping events share the width; a run of overlaps is one group.
+                        class P(val o: CalOccurrence, val s: Long, val e: Long, val lane: Int) { var lanes = 1 }
+                        val placed = mutableListOf<P>()
+                        var group = mutableListOf<P>()
+                        var groupEnd = 0L
+                        fun flush() { val n = (group.maxOfOrNull { it.lane } ?: 0) + 1; group.forEach { it.lanes = n }; group = mutableListOf() }
+                        timed[d].orEmpty().sortedWith(compareBy<CalOccurrence> { it.start }.thenByDescending { it.end }).forEach { o ->
+                            val s = maxOf(o.start, d + from * 3_600_000L)
+                            val e = minOf(maxOf(o.end, o.start + 1_800_000L), d + to * 3_600_000L)
+                            if (e <= s) return@forEach
+                            if (group.isNotEmpty() && s >= groupEnd) flush()
+                            val used = group.filter { it.e > s }.map { it.lane }.toSet()
+                            var lane = 0
+                            while (lane in used) lane++
+                            val p = P(o, s, e, lane)
+                            group += p; placed += p
+                            groupEnd = maxOf(groupEnd, e)
+                        }
+                        flush()
+                        placed.forEach { p ->
+                            val c = calColor(p.o, colors.accent)
+                            val top = hourH * ((p.s - d - from * 3_600_000L) / 3_600_000f)
+                            val h = maxOf(20.dp, hourH * ((p.e - p.s) / 3_600_000f) - 2.dp)
+                            Row(
+                                Modifier.offset(x = colW * p.lane / p.lanes, y = top).width(colW / p.lanes - 2.dp).height(h).clip(RoundedCornerShape(6.dp))
+                                    .background(c.copy(alpha = .24f)).then(if (onEvent != null) Modifier.clickable { onEvent(p.o) } else Modifier),
+                            ) {
+                                Box(Modifier.width(3.dp).fillMaxHeight().background(c))
+                                Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
+                                    Text(p.o.title, color = colors.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = if (h > 36.dp) 2 else 1, overflow = TextOverflow.Ellipsis, lineHeight = 13.sp)
+                                    if (h > 34.dp) Text(Clock.time(p.o.start), color = colors.soft, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                        if (today) {
+                            val now = System.currentTimeMillis()
+                            if (now >= d + from * 3_600_000L && now < d + to * 3_600_000L)
+                                Box(Modifier.offset(y = hourH * ((now - d - from * 3_600_000L) / 3_600_000f)).fillMaxWidth().height(2.dp).background(Color(0xFFD03B4B)))
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -345,7 +345,8 @@ private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 
 /** A list edited one item per field: "+ Add" makes a new field, the cross removes one. */
 @Composable
-private fun ItemsEditor(label: String, items: androidx.compose.runtime.snapshots.SnapshotStateList<String>, addText: String = "Add") {
+/** A list people type into: a field per item, a button to add one (click to add, no line breaks to manage). */
+internal fun ItemsEditor(label: String, items: androidx.compose.runtime.snapshots.SnapshotStateList<String>, addText: String = "Add") {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
         items.forEachIndexed { i, v ->

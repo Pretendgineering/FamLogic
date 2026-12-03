@@ -28,6 +28,21 @@ func TestRoutinesAndMeals(t *testing.T) {
 	if got["now"].(map[string]any)[f.kidID] != r["id"] {
 		t.Fatalf("current: %v", got["now"])
 	}
+	// With an end time that's passed, it's over (nothing else comes back on); without, it's on again.
+	rid := r["id"].(string)
+	if st, _ := e.status("PUT", "/api/routines/"+rid, f.mom, map[string]any{"ends": time.Now().Format("15:04")}); st != 200 {
+		t.Fatalf("ends: %d", st)
+	}
+	if _, got := e.status("GET", "/api/routines", f.kid, nil); got["now"].(map[string]any)[f.kidID] != nil {
+		t.Fatalf("still on after its end: %v", got["now"])
+	}
+	if st, _ := e.status("PUT", "/api/routines/"+rid, f.mom, map[string]any{"ends": "25:00"}); st != 400 {
+		t.Fatalf("bad end time: %d", st)
+	}
+	e.status("PUT", "/api/routines/"+rid, f.mom, map[string]any{"ends": ""})
+	if _, got := e.status("GET", "/api/routines", f.kid, nil); got["now"].(map[string]any)[f.kidID] != rid {
+		t.Fatalf("not on again: %v", got["now"])
+	}
 	item := r["items"].([]any)[0].(map[string]any)["id"].(string)
 	if st, _ := e.status("POST", "/api/routines/"+r["id"].(string)+"/items/"+item, f.kid, map[string]any{"done": true}); st != 200 {
 		t.Fatalf("tick: %d", st)

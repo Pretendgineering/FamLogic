@@ -325,10 +325,11 @@ var assistantTools = []assistantTool{
 		"items":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "The steps, in order, each short (an emoji first is fine: 🪥 Brush teeth)"},
 		"who":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names of who it's for; empty for everyone"},
 		"starts": str("Time of day it starts, HH:MM (24 hour); empty if it's only started by hand"),
+		"ends":   str("Optional time it ends, HH:MM (24 hour); empty: it stays on until the next routine starts"),
 		"days":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Weekdays it repeats on (mon..sun); empty for every day"},
 	}, "title", "items"),
 		func(s *Server, me *Member, a map[string]any) any {
-			body := map[string]any{"title": argStr(a, "title"), "starts": argStr(a, "starts"), "items": a["items"], "days": a["days"], "who": s.peopleIDs(a["who"])}
+			body := map[string]any{"title": argStr(a, "title"), "starts": argStr(a, "starts"), "ends": argStr(a, "ends"), "items": a["items"], "days": a["days"], "who": s.peopleIDs(a["who"])}
 			return s.callAs(me, s.handleCreateRoutine, "POST", "/api/routines", nil, body)
 		}},
 	{"start_routine", "Start a routine now for some people.", obj(map[string]any{

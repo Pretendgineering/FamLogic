@@ -53,8 +53,8 @@ Status: ✅ done · 🔨 next · ⏳ queued
 - **Home screen:** tiles in half, full-width and big sizes, dragged by a handle and resized with a corner grip; half tiles pair up or fill the row; in landscape the map sits on the right beside the tiles.
 - **Picture icons** (a tiny map, a talking face, an alarm, a house, a waving hand, a camera): the default for younger children. A bigger SOS button with an icon.
 - **Layouts:** map and navigation rail on the right; chats split the list open in portrait (younger children; everyone else gets the chat full screen, since 0.22.0); photos wait with an ✕ until Send; children can't delete messages or mute chats unless a parent allows it; family chat and group icons.
-- **Settings:** Title Case, Customize (your icon, colours, names, map) third, Account second, **Control Deck** as a single switch; the app no longer draws under the status bar.
-- **Nudges:** 👍 ❤️ 👋 😊 🏠 🤠 👽 👹 (and 🍆 🍑 between grown-ups), from the app, from 👍/❤️ buttons on check-in notifications, and from the watch, which also offers them as a reply to a check-in. **FamLogic Face** watchface: serif type and the app's colour themes.
+- **Settings:** Title Case, Customize (your icon, colors, names, map) third, Account second, **Control Deck** as a single switch; the app no longer draws under the status bar.
+- **Nudges:** 👍 ❤️ 👋 😊 🏠 🤠 👽 👹 (and 🍆 🍑 between grown-ups), from the app, from 👍/❤️ buttons on check-in notifications, and from the watch, which also offers them as a reply to a check-in. **FamLogic Face** watchface: serif type and the app's color themes.
 
 ### ✅ Voice for chat (0.21.0)
 - Built into the server image: Whisper (speech to text) and Piper (reading aloud; Kokoro since 0.25), private and the same everywhere; the phone's own speech where it works better (Automatic: the Google edition uses it when present).
@@ -71,7 +71,7 @@ Status: ✅ done · 🔨 next · ⏳ queued
 - **Home screen:** flat, edge-to-edge tiles (squares appear only while arranging); a **drawer of tiles** to drag onto the screen; half-width tiles keep their size (the map too); the Chat tile's half size has quick buttons for the family chat and your last chat; **chat shortcut** tiles open one chosen chat, with that person's face; "coming soon" tiles for planned modules. Module switches in Look and Feel (admins: the family's; everyone else: hide on this phone).
 - **Map:** opens where it last was and jumps (rather than flies) to the family, so there's no jittery first load.
 - **Talking:** a wide talk bar above the message box for children and tablets; a friendlier, grinning smiley.
-- **Themes:** Hannah's Theme, Hobbit Door, Boring Blue, Lofi Cabin, Logic Noir, Suspicious Orange, And Chill, Night Shift, Gamer Mode, Grandma's Couch. More icon colours, a colour mixer and many more emoji.
+- **Themes:** Hannah's Theme, Hobbit Door, Boring Blue, Lofi Cabin, Logic Noir, Suspicious Orange, And Chill, Night Shift, Gamer Mode, Grandma's Couch. More icon colors, a color mixer and many more emoji.
 
 ### ✅ Voices and layout (0.25.0)
 - **Reading aloud:** Kokoro voices on the server (warm female and male), each person's chosen **reading voice**, a small speaker beside every text message, emoji and stretched words tidied before reading; a plain microphone for grown-ups, a smiley with sound waves for children; a paper airplane for the children's Chat; "Sent!" instead of reading the whole message back.
@@ -87,13 +87,13 @@ Status: ✅ done · 🔨 next · ⏳ queued
 ### Design rules
 - **Say it short.** Descriptions, hints and empty states are one plain line; details live in the wiki.
 - **No emoji in text.** Emoji are for people's own icons and nudges, never in labels, descriptions or "nothing here" messages.
-- **The second colour is for small accents** (tile icons, the family name, selected chips and switches); the main colour is for actions.
+- **The second color is for small accents** (tile icons, the family name, selected chips and switches); the main color is for actions.
 
 ### Design rule: tiles grow into mini versions
 A module's home tile is a **shortcut when small** (an icon, a name, a count) and a **live mini version when 2×2 or larger**: Chores shows the chores due, ticked right on the tile; Lists will show its lists and Calendar the next few events the same way. Opening the tile still goes to the full screen. One tile wide or tall, a tile becomes a strip of its newest items (across or down) with as many as fit.
 
 ### ✅ Back to cards (0.26.0)
-- After trying the flat, edge-to-edge look, the app and console go back to **rounded cards with a little depth** (Material You): settings in cards, home tiles as spaced cards; every arranging behaviour stays (tap to select, edge bars, gliding tiles, the drawer). The map's pull-up sheet stays.
+- After trying the flat, edge-to-edge look, the app and console go back to **rounded cards with a little depth** (Material You): settings in cards, home tiles as spaced cards; every arranging behavior stays (tap to select, edge bars, gliding tiles, the drawer). The map's pull-up sheet stays.
 
 ## Focus: the core three, polished first
 
@@ -178,18 +178,31 @@ In this order (each is finished before the next starts):
 ### ✅ 0.55.1: Plainer words, fewer warnings, and tidier pages
 - **Plain wording is the default** (console and app): Map, Chat, Calendar and so on, with Assistant's plain name now **Assistant**. It can still be switched off.
 - **Fences start smaller:** 50 m, or 150 ft where people think in feet. The size choices follow your region too.
-- **Routines say "Repeat":** a time of day and the days of the week, with the day buttons centred. The old "comes round" wording is gone from the apps, Assistant and the guides.
+- **Routines say "Repeat":** a time of day and the days of the week, with the day buttons centered. The old "comes round" wording is gone from the apps, Assistant and the guides.
 - **Meals's second tab is "On hand"**; **Non-user member** is the short name for family who don't use the app; **Trash day** replaces "bins" (the chore and the calendar entry).
 - **Home care:** any job's frequency can now be **Never**, and each job can have a **start date** (otherwise one interval from today, as before).
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
-- **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
+- **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
+
+### ✅ 0.68.0: Tiles that stay put, a calendar with hours, and routines that end
+
+- Console Home: tiles stay exactly where you put them; dropping or stretching one over others pushes them aside, away from the side it came in from. Tap a tile for edge handles and a cross; the tile drawer flies up from the bottom; Reset to default. Each kind of person gets a tidy default, and the app's Arrange has Reset too.
+- Calendar: a Day view everywhere, and the day, 3-day, work-week and week views are timelines with hours down the side. Double-click a day to open it; click a time to add an event there. The event builder folds away to the left. The list has a card per event and a small bin.
+- Routines: days start switched off, an optional end time (no more routines stacking up), and steps are a list to go by: tick them if you like, and the ticks clear each time round.
+- Profiles: no N/A boxes (anything left blank isn't listed), lists you add to one item at a time, and emergency contacts picked from family contacts marked as emergency contacts. Adults can't change other adults' profiles (non-user members aside).
+- Chores and to-dos can remind someone when they arrive at a fence, each visit until done. Map reminders now go off once.
+- Meetings: a Custom slide, slides that no longer vanish while you build, and the deck on the right.
+- Hobbit mealtimes, a switch that only appears with the Hobbit Door colors (a little darker now).
+- Read-aloud says "shhh" as a real shush.
+- Chores from Home care can only be changed or switched off in Home care.
+- "Who's where" is now Locations.
 
 ### ✅ 0.67.0: Tidy-up round
 
 - The assistant is called Steward everywhere again.
 - Chores get a broom icon and Routines a cycle icon; lists keep the checkbox.
 - The left bar keeps Family, Devices and Settings fixed at the bottom, and its order slides live as you drag. Vehicle tabs can be reordered by dragging.
-- Buttons centre their text; American spelling throughout; "No events" wording.
+- Buttons center their text; American spelling throughout; "No events" wording.
 - Signing in with the admin password now acts as the main admin's own family member, so chats are no longer view-only.
 - Log out removed from the map page.
 
@@ -235,7 +248,7 @@ In this order (each is finished before the next starts):
 - **"Assistant", not "AI":** the family's helper is the Assistant wherever people meet it (its button, its chat, the TV, the guides). Settings still say AI where that's what is being set up.
 - **Theme names by role:** grown-ups get And Chill and Suspicious Orange; children get Web-slinger and Safety Cone.
 - **Long-press near the bottom of the home screen** no longer puts the tile away when the drawer slides up under your finger; dragging it down into the drawer still does.
-- **Map:** the arrow showing which way someone is heading is bigger, in their colour, with a white edge and a shadow.
+- **Map:** the arrow showing which way someone is heading is bigger, in their color, with a white edge and a shadow.
 - **Calendar:** choose whether weeks start on Monday or Sunday (Settings → Modules → Calendar); otherwise each device follows its own region.
 - **Children's app:**
   - The sections run down the left side as plain circles round their pictures, every one of them in view, with the assistant at the bottom.
@@ -245,7 +258,7 @@ In this order (each is finished before the next starts):
   - Younger children see only chores given to them by name ("everyone" leaves them out), and only the 7 day calendar to begin with; parents can add the 3 day and month views per child in the console.
 
 ### 🔨 Still to do from the latest notes
-- Younger children's settings: only the colour choices (check there's nothing else left to reach).
+- Younger children's settings: only the color choices (check there's nothing else left to reach).
 - The console's assistant button is still bottom right (the app's moved left); the console's rail is on the left.
 
 ### ✅ 0.58.0: Fences in groups, reminders for everyone, a bottom bar you choose
@@ -256,7 +269,7 @@ In this order (each is finished before the next starts):
 - **A folder of your choice for the notes:** Settings → Server and backup → Notes vault: pick any folder inside the container (the default is `/data/vault`). Nothing is deleted: an existing vault there is used as it is, and an empty one can be filled with a copy of your notes. Needs a restart (about ten seconds). `VAULT_DIR` in the container's settings still wins.
 
 ### ✅ 0.57.0: A clearer Easy-viewing chat, and pins that glide
-- **Easy-viewing chat:** the open chat has a thick bar down its edge and a bold name in the list, and the chat's own bar is in the theme's colour. Your messages are on the right in the theme colour; everyone else's are on the left in their own colour, with their picture and name. Each bubble stays in its lane (the words wrap before they reach the far side), and the read-aloud button has its own column at the outer edge instead of sitting between bubbles.
+- **Easy-viewing chat:** the open chat has a thick bar down its edge and a bold name in the list, and the chat's own bar is in the theme's color. Your messages are on the right in the theme color; everyone else's are on the left in their own color, with their picture and name. Each bubble stays in its lane (the words wrap before they reach the far side), and the read-aloud button has its own column at the outer edge instead of sitting between bubbles.
 - **Pins that move like people do:** a pin glides from one position to the next, a fix behind (about the time between two updates), instead of jumping. In the app and the console.
 - **Quicker while driving:** a driving phone reports every 5 seconds (it was every minute), and the map looks again every 4 seconds while someone is driving. Being connected to Android Auto is one more hint that makes a moving phone count as driving sooner; it never decides on its own.
 
@@ -274,7 +287,6 @@ In this order (each is finished before the next starts):
 3. **Assistant:**
 8. **Fences, smarter:**
    - the app offering the same fence for an appointment (the console does).
-10. **Console Home:** tiles that move out of each other's way as they do on the phone, with free placement and no auto-packing.
 
 ### ⏳ Bigger builds, after those
 1. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).
@@ -283,6 +295,7 @@ In this order (each is finished before the next starts):
 4. **Health:** a private cycle tracker (shared with a spouse only if you choose), and a clear "high accuracy" mode for walks, runs and rides, always visible while on and easy to switch off to save battery.
 5. **Trip planner:** vacations, road trips and day trips as an ordered agenda with optional times, hotel and rest-stop search along a route (through the same SearXNG), saved to Calendar, with packing lists in Lists.
 6. **Budget (budget)**, then **Cameras (RTSP)**.
+7. **Print-friendly pages, everywhere:** one clean paper look (the console's shared print helper, already used by recipes and profiles) for party invites with a QR code to RSVP, recipe cards, a car's details and service history for the glovebox, the home's details for a house-sitter (Wi-Fi, trash day, where the water shut-off is), a babysitter sheet (profiles, allergies, emergency contacts, bedtime routine), chore charts and routine charts for the fridge (with pictures for younger children), the week's meal plan with its shopping list, a meeting agenda, a month calendar, a pet-sitter sheet, and a contact sheet.
 
 ### ✅ 0.55.0: What's in the pantry, and reminders that follow you
 - **What's in:** Meals keeps the family's stock by category (Fridge, Freezer, Cupboard, Fruit and veg and more), with when each thing came in and how many are left; − and + as you use and buy. Type a barcode number and **Look up** fills in the name, brand and health facts from Open Food Facts (a free, open database; only the number is sent): the Nutri-Score, how processed it is, and calories, sugar, salt, fat and protein. Each thing keeps what it cost and where, so you can see prices change. In the console and the app, and Assistant can check or add to it ("do we have rice?").
@@ -297,7 +310,7 @@ In this order (each is finished before the next starts):
 ### ✅ 0.54.0: A cleaner chat, a meeting builder, the TV's sky, and a picture frame
 - **Chat, cleaner:** times and dates stay out of the way: swipe a message sideways to see when it was sent, and a time marker shows after a quiet spell of an hour or more. Grown-ups get no microphones or speakers (they're part of Easy viewing now, with children's). Reading aloud is calmer and slower for everyone.
 - **Talking, for children:** hold the talk button and let go, or tap it once to start and tap again to stop; either way the message sends when they're done.
-- **Assistant** is a round orb in the theme's two colours, so it's never mistaken for a microphone or a page's own button.
+- **Assistant** is a round orb in the theme's two colors, so it's never mistaken for a microphone or a page's own button.
 - **Meetings's builder:** add sections with buttons (wins and thank-yous, coming up from the Calendar, jobs to hand out, a vote, a topic), fill them in by tapping, and move them around; no Markdown. Votes work on the TV, in the app and in the console.
 - **The TV's sky:** a quarter sun creeps in from the bottom-left corner after sunrise, is fully in at midday and sinks away before sunset; after a gap, a quarter moon does the same through the night. Their light spreads slowly across the board, pale yellow by day and silver by night, following the real sunrise and sunset at home.
 - **Picture frame tile:** a slow slideshow on the home screen. Each device picks its own photos: some from the phone, an Immich shared-album link, or the family album.
@@ -316,9 +329,9 @@ In this order (each is finished before the next starts):
 - **Console, in two panes:** Calendar (add an event on the left, the calendar on the right, outside calendars and phone sync behind a button), Chores (chores on the left; points, trades and rewards on the right), and Lists (shared lists and to-dos side by side, each saying what it's for, and who a list is for).
 - **Everyone:** tagging an event, chore, list or reward has an Everyone choice (the whole family, family displays included), which greys out the rest. Family displays are no longer listed as people to tag.
 
-### ✅ 0.51.0: Pictures, colour, and a console that fits together
+### ✅ 0.51.0: Pictures, color, and a console that fits together
 - **Picture icons** for every module and tile (Settings → Look and Feel → Picture icons): Chat is an envelope with a pencil, Chores a broom sweeping up dust, Home care a cosy house, and new pictures for Profiles, Vehicles, Health, Budget, Meetings, Family display, Assistant, pets, contacts and the glance tiles.
-- **Themes you can see:** the whole background, cards and lines take a soft wash of the theme's colour, in the app and the console. The SOS bar's tint follows the theme; its words, picture and alarm stay red.
+- **Themes you can see:** the whole background, cards and lines take a soft wash of the theme's color, in the app and the console. The SOS bar's tint follows the theme; its words, picture and alarm stay red.
 - **Younger children:** everyone they share a group with is already in their chats (a chat is made with the first tap), no times or dates in chats unless a parent switches them on, plain labels (Map, Chat) to start with, and a rounded map.
 - **Profiles holds the pets and the family's contacts** (Pets and Contacts are part of it now): a list on the left, the one you picked on the right, a quick pop-up to add one, and printing (one page each, or everyone).
 - **Home care looks after more than one place:** a grandparent's flat, a cabin, a barn, each with its own upkeep. Add your own jobs, and change how often any job comes round.
@@ -342,7 +355,7 @@ In this order (each is finished before the next starts):
 - **Home tiles** go up to 5 x 5, taller than wide too; one-button tiles are 1 x 1 (just the icon) or 2 x 1 (with its name); a corner handle resizes both ways at once.
 
 ### ✅ 0.49.0: Kids' polish, new names, and a Home of up to 5 across
-- **For younger children:** picture icons everywhere (Calendar, Lists, Routines and Meals have theirs now); no settings at all, just a colour button with each theme as a bar in its own colour (a parent still gets in the secret way); the family feed beside Home only if a parent switches it on (console → Access); bigger faces in Chat, and on tablets the camera sits beside the talk bar, matching it.
+- **For younger children:** picture icons everywhere (Calendar, Lists, Routines and Meals have theirs now); no settings at all, just a color button with each theme as a bar in its own color (a parent still gets in the secret way); the family feed beside Home only if a parent switches it on (console → Access); bigger faces in Chat, and on tablets the camera sits beside the talk bar, matching it.
 - **New names:** Who's Who is now **Profiles**, Outings is **Health**, and Garage is **Vehicles** (plain label: Vehicles). The themes And Chill and Suspicious Orange are now **Spider-Man** and **Safety Cone**.
 - **Home, 2 to 5 tiles across** (Look and Feel → Home Screen). Narrow tiles show just their icon, as shortcuts. One-button tiles (SOS, Check in, Pickup, Nudges, the TV, Profiles, Home care, chat shortcuts) stay at most one row tall and two wide. **Nudges** (pick the nudge, then who) and **Pickup** (pick who) work now. Tile names stay on one line, and the map has rounded corners like every other tile.
 - **The TV tile** asks which display first when there's more than one; quiet time and messages can go to one display or all of them.
@@ -358,9 +371,9 @@ In this order (each is finished before the next starts):
 - On the TV, the side buttons share the height, so more of them fit.
 
 ### ✅ 0.46.0: Calendar views, routine pictures, and a roomier TV
-- **Calendar views** in the app, the console and on the TV: 3 days, the work week, the week and the month, each event in its person's (or outside calendar's) colour.
+- **Calendar views** in the app, the console and on the TV: 3 days, the work week, the week and the month, each event in its person's (or outside calendar's) color.
 - **Routine pictures:** each step gets a picture (🪥 Brush teeth, 🎒 Pack school bag), or one you choose by starting the step with an emoji.
-- **On the TV:** the map lists everyone to zoom to; the feed fills the screen and opens where things happened; hide apps from the drawer; change a tile's picture from the TV's files; a little more fits on screen; the launcher stays centred; a clearer selection.
+- **On the TV:** the map lists everyone to zoom to; the feed fills the screen and opens where things happened; hide apps from the drawer; change a tile's picture from the TV's files; a little more fits on screen; the launcher stays centered; a clearer selection.
 
 ### ✅ 0.45.1: Clearer on the TV
 - Assistant has its own round button at the bottom right; the selection eases from button to button and is easy to see everywhere (it fills with the accent); the app drawer starts on the first app.
@@ -424,7 +437,7 @@ Location sharing came first; these versions built it:
 5. ✅ **0.7.0:** places/geofences (called Fences) with arrive/leave alerts; opt-in trails.
 6. ✅ **0.8.0:** address search, opt-in Wi-Fi positioning (beaconDB), Settings pages, purple Material You look, Hold for SOS bar.
 7. ✅ **0.9.0:** per-person/group/fence alert switches, emoji icons, phone health, "phone went quiet" alerts, backups, fence alert hours, battery saver.
-8. ✅ **0.10.0:** trips (journeys between stops) with names, speeds, routes and optional alerts; colour and emoji picker; keyless map styles.
+8. ✅ **0.10.0:** trips (journeys between stops) with names, speeds, routes and optional alerts; color and emoji picker; keyless map styles.
 9. ✅ **0.11.0:** driving detection from GPS speed.
 10. ✅ **0.12.0:** Pebble watchapp and Family watchface, timeline pins, fall detection and heart rate (opt-in), Index 01 ring webhooks, SOS "seen" receipts, place reminders. See [Pebble](Pebble.md).
 11. ✅ **0.13.0:** two builds: FOSS and the Google edition (fused location, activity recognition).

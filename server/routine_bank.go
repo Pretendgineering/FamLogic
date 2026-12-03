@@ -33,16 +33,27 @@ func (s *Server) activeRoutines(all []List, members []Member, now map[string]str
 	for id, r := range now {
 		out[id] = []string{r}
 	}
+	// Started by hand: on until every step is ticked, or its end time (if it was started
+	// before then), or the end of the day.
 	unfinished := func(id string) bool {
 		i := slices.IndexFunc(all, func(l List) bool { return l.ID == id })
 		return i >= 0 && slices.ContainsFunc(all[i].Items, func(it ListItem) bool { return !it.Done })
+	}
+	ended := func(id string, at time.Time) bool {
+		i := slices.IndexFunc(all, func(l List) bool { return l.ID == id })
+		if i < 0 {
+			return false
+		}
+		e := endMinutes(all[i])
+		now := time.Now()
+		return e >= 0 && at.Hour()*60+at.Minute() < e && now.Hour()*60+now.Minute() >= e
 	}
 	s.store.mu.RLock()
 	starts := append([]RoutineStart(nil), s.store.d.RoutineStarts...)
 	s.store.mu.RUnlock()
 	today := time.Now()
 	for _, st := range starts {
-		if st.Stopped || !sameDay(time.UnixMilli(st.At), today) || !unfinished(st.RoutineID) {
+		if st.Stopped || !sameDay(time.UnixMilli(st.At), today) || !unfinished(st.RoutineID) || ended(st.RoutineID, time.UnixMilli(st.At)) {
 			continue
 		}
 		for _, who := range st.Who {
@@ -71,6 +82,7 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 		Title  *string   `json:"title"`
 		Who    *[]string `json:"who"`
 		Starts *string   `json:"starts"`
+		Ends   *string   `json:"ends"`
 		Days   *[]string `json:"days"`
 		Items  *[]string `json:"items"`
 		Paused *bool     `json:"paused"`
@@ -91,6 +103,13 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 			return
 		}
 		fields = append(fields, [2]string{"starts", yamlString(*body.Starts)})
+	}
+	if body.Ends != nil {
+		if *body.Ends != "" && !clockOnly.MatchString(*body.Ends) {
+			writeError(w, http.StatusBadRequest, "ends is a time, HH:MM")
+			return
+		}
+		fields = append(fields, [2]string{"ends", yamlString(*body.Ends)})
 	}
 	if body.Days != nil {
 		fields = append(fields, [2]string{"days", "[" + strings.Join(lower(*body.Days), ", ") + "]"})

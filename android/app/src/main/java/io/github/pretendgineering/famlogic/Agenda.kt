@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -113,6 +115,8 @@ fun CalendarScreen(prefs: Prefs) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<CalEventFull?>(null) }
     var adding by remember { mutableStateOf(false) }
+    // A tap on a time in the timeline: the new event's day, start and end.
+    var preset by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
     LaunchedEffect(Unit) { runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members } }
     LaunchedEffect(Unit) {
@@ -124,7 +128,7 @@ fun CalendarScreen(prefs: Prefs) {
     val data = Agenda.data
     // The view: the list (the next few weeks), or a calendar (3 days, work week, week, month).
     // Younger children: the 7 day view to begin with, and only the other views a parent switched on.
-    val modes = if (Access.younger) listOfNotNull(CalMode.Week, CalMode.Three.takeIf { Access.can("cal_3day") }, CalMode.Month.takeIf { Access.can("cal_month") }) else CalMode.entries.toList()
+    val modes = if (Access.younger) listOfNotNull(CalMode.Day, CalMode.Week, CalMode.Three.takeIf { Access.can("cal_3day") }, CalMode.Month.takeIf { Access.can("cal_month") }) else CalMode.entries.toList()
     var mode by rememberSaveable { mutableStateOf(if (Access.younger) CalMode.Week else CalMode.List) }
     var anchor by rememberSaveable { mutableStateOf(Agenda.midnight()) }
     var picked by rememberSaveable { mutableStateOf(Agenda.midnight()) }
@@ -161,12 +165,19 @@ fun CalendarScreen(prefs: Prefs) {
                     TextButton(onClick = { anchor = CalDays.step(mode, anchor, 1) }) { Text("›", style = MaterialTheme.typography.titleLarge) }
                     TextButton(onClick = { anchor = Agenda.midnight(); picked = anchor }) { Text("Today") }
                 }
-                val pick: @Composable (Long) -> Modifier = { d -> Modifier.clickable { picked = d } }
+                // A tap picks a day; a double tap opens it on its own.
+                val pick: @Composable (Long) -> Modifier = { d -> Modifier.pointerInput(d) { detectTapGestures(onTap = { picked = d }, onDoubleTap = { mode = CalMode.Day; anchor = d; picked = d }) } }
                 if (mode == CalMode.Month) {
                     CalMonthGrid(anchor, range, colors, picked, Modifier.weight(1f), dayModifier = pick)
                     CalDayList(picked, range, colors, Modifier.padding(vertical = 8.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState()))
                 } else {
-                    CalDayColumns(mode, anchor, range, colors, Modifier.weight(1f).padding(bottom = 88.dp))
+                    CalTimeline(mode, anchor, range, colors, Modifier.weight(1f).padding(bottom = 88.dp),
+                        onSlot = if (data.canEdit) { d, mins ->
+                            val f = { m: Int -> "%02d:%02d".format((m / 60).coerceAtMost(23), m % 60) }
+                            preset = Triple(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date(d)), f(mins), f(minOf(mins + 60, 23 * 60 + 59)))
+                            adding = true
+                        } else null,
+                        onEvent = { o -> if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editing = it } } })
                 }
             }
             return@Scaffold
@@ -204,23 +215,23 @@ fun CalendarScreen(prefs: Prefs) {
             }
         }
     }
-    if (adding || editing != null) EventDialog(prefs, people, editing) {
-        adding = false; editing = null
+    if (adding || editing != null) EventDialog(prefs, people, editing, preset) {
+        adding = false; editing = null; preset = null
         scope.launch { Agenda.refresh(prefs) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFull?, onDone: () -> Unit) {
+private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFull?, preset: Triple<String, String, String>? = null, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date())
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var allDay by remember { mutableStateOf(existing?.allDay ?: false) }
-    var day by remember { mutableStateOf(existing?.start?.take(10) ?: today) }
-    var from by remember { mutableStateOf(existing?.start?.takeIf { it.length > 10 }?.substring(11, 16) ?: "17:00") }
-    var until by remember { mutableStateOf(existing?.end?.takeIf { it.length > 10 }?.substring(11, 16) ?: "18:00") }
+    var day by remember { mutableStateOf(existing?.start?.take(10) ?: preset?.first ?: today) }
+    var from by remember { mutableStateOf(existing?.start?.takeIf { it.length > 10 }?.substring(11, 16) ?: preset?.second ?: "17:00") }
+    var until by remember { mutableStateOf(existing?.end?.takeIf { it.length > 10 }?.substring(11, 16) ?: preset?.third ?: "18:00") }
     var where by remember { mutableStateOf(existing?.where ?: "") }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var who by remember { mutableStateOf(existing?.who?.toSet() ?: emptySet()) }

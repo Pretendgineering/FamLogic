@@ -52,6 +52,8 @@ type List struct {
 	// Routines: when it comes round (HH:MM) and on which days (mon…sun; none: every day).
 	Starts string   `json:"starts,omitempty"`
 	Days   []string `json:"days,omitempty"`
+	// Routines: when it stops being on by itself (HH:MM); "" = when the next one starts.
+	Ends string `json:"ends,omitempty"`
 	// Routines: switched off (kept in the bank, not coming round on its own).
 	Paused bool       `json:"paused,omitempty"`
 	Items  []ListItem `json:"items"`
@@ -151,6 +153,7 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	}
 	ls.When, _ = n.field("when")
 	ls.Starts, _ = n.field("starts")
+	ls.Ends, _ = n.field("ends")
 	_, ls.Days = n.field("days")
 	if p, _ := n.field("paused"); p == "true" {
 		ls.Paused = true
