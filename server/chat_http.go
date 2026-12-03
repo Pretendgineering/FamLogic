@@ -51,7 +51,7 @@ func access(me *Member, conv *Conversation, people map[string]Member) (post, rea
 		if conv.Status == ChatBlocked && me.role() == RoleChild {
 			return false, false
 		}
-		// A child whose parents set Chitchat to "view only" reads but doesn't post.
+		// A child whose parents set Chat to "view only" reads but doesn't post.
 		return conv.Status == "" && levelAtLeast(me.level("chat"), LevelAdd), true
 	}
 	if me.role() == RoleParent {

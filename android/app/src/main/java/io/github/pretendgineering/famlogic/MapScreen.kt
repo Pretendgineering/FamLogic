@@ -140,7 +140,7 @@ fun MapScreen(
     openSettings: String? = null,
     onSettingsHandled: () -> Unit = {},
     onSettingsClosed: () -> Unit = {},
-    /** Opens a chat (by id) in Chitchat. */
+    /** Opens a chat (by id) in Chat. */
     onOpenChat: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -246,7 +246,7 @@ fun MapScreen(
             res.members.find { it.id == prefs.memberId }?.let { prefs.role = it.role; prefs.access = it.access; if (it.access == "display") prefs.deviceMode = "display" }
             Access.update(context, res)
             if (res.features != prefs.serverFeatures) {
-                Steward.noteFeatures(prefs, res.features)
+                Assistant.noteFeatures(prefs, res.features)
                 onFeatures(res.features)
             }
             serverVersion = res.server.version

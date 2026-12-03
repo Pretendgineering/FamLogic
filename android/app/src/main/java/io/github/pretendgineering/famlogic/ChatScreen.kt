@@ -170,8 +170,8 @@ fun ChatScreen(prefs: Prefs, openRequest: String?, onOpenHandled: () -> Unit) {
     if (conv != null) BackHandler { if (fullscreen) fullscreen = false else open = null }
     val portrait = config.screenHeightDp >= config.screenWidthDp
     when {
-        // Steward: the family's AI helper, full screen.
-        conv == "steward" -> StewardScreen(prefs) { open = null }
+        // Assistant: the family's AI helper, full screen.
+        conv == "steward" -> AssistantScreen(prefs) { open = null }
         // Full screen: by choice, a phone on its side, or (except for younger children,
         // who get the split-open list below) any open chat in portrait.
         conv != null && (fullscreen || (!tablet && !portrait) || (!sideBySide && !Access.younger)) -> ConversationView(
@@ -322,8 +322,8 @@ private fun ConversationList(
                 }
             }
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
-            // Steward, pinned at the top when the family has it.
-            if (Steward.available(prefs) && !Access.isChild) item(key = "steward") { // the ongoing conversation is for grown-ups
+            // Assistant, pinned at the top when the family has it.
+            if (Assistant.available(prefs) && !Access.isChild) item(key = "steward") { // the ongoing conversation is for grown-ups
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpen("steward") }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -978,7 +978,7 @@ private fun ConversationView(
                 }
             }
             if (canPost) {
-                Row(Modifier.fillMaxWidth().liftsSteward().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().liftsAssistant().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (canTalk && !talkBar) {
                         TalkButton(prefs, 48.dp, onText = { said ->
                             if (said.isEmpty()) android.widget.Toast.makeText(context, "Didn't catch that. Hold, talk, then let go.", android.widget.Toast.LENGTH_SHORT).show()

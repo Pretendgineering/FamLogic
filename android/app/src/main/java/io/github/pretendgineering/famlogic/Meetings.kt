@@ -59,10 +59,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Huddle: family meetings. A parent writes a short agenda (or asks Steward to); the
+ * Meetings: family meetings. A parent writes a short agenda (or asks Assistant to); the
  * family clicks through it together on the TV, a tablet or the console, handing out
  * jobs (to someone, or asking for a volunteer) and keeping notes; then the jobs go
- * onto the Docket. Each meeting is a note in the vault's Meetings/ folder.
+ * onto the Lists. Each meeting is a note in the vault's Meetings/ folder.
  */
 data class MeetingJob(val text: String, val who: String, val sent: Boolean)
 /** A vote's choice, and who picked it. */
@@ -102,7 +102,7 @@ suspend fun Api.setMeetingJob(id: String, slide: Int, job: Int, who: String, rem
     meetingFrom(call("POST", "/api/meetings/$id/slides/$slide/jobs/$job", JSONObject().put("who", who).put("remove", remove)))
 suspend fun Api.addMeetingNote(id: String, slide: Int, text: String): Meeting =
     meetingFrom(call("POST", "/api/meetings/$id/slides/$slide/notes", JSONObject().put("text", text)))
-/** Sends the jobs that have someone to the Docket; returns the meeting and how many went. */
+/** Sends the jobs that have someone to the Lists; returns the meeting and how many went. */
 suspend fun Api.meetingVote(id: String, slide: Int, option: Int, who: String): Meeting =
     meetingFrom(call("POST", "/api/meetings/$id/slides/$slide/vote", JSONObject().put("option", option).put("who", who)))
 suspend fun Api.sendMeeting(id: String): Pair<Meeting, Int> = call("POST", "/api/meetings/$id/send").let { meetingFrom(it) to it.optInt("sent") }
@@ -147,35 +147,35 @@ fun meetingSlidesJson(text: String): JSONArray {
     return slides
 }
 
-object Huddle {
+object MeetingRoom {
     var open by mutableStateOf(false)
     var data by mutableStateOf<MeetingsData?>(null)
     suspend fun refresh(prefs: Prefs) { data = runCatching { Api(prefs.serverUrl, prefs.token).meetings() }.getOrDefault(data) }
 }
 
 @Composable
-fun HuddleDialog(prefs: Prefs) {
-    Dialog(onDismissRequest = { Huddle.open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        HuddleScreen(prefs) { Huddle.open = false }
+fun MeetingRoomDialog(prefs: Prefs) {
+    Dialog(onDismissRequest = { MeetingRoom.open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        MeetingRoomScreen(prefs) { MeetingRoom.open = false }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HuddleScreen(prefs: Prefs, onBack: () -> Unit) {
+fun MeetingRoomScreen(prefs: Prefs, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
     LaunchedEffect(Unit) {
-        Huddle.refresh(prefs)
+        MeetingRoom.refresh(prefs)
         runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members.filter { it.access != "display" && it.role != "dependent" } }
     }
     var editing by remember { mutableStateOf<Meeting?>(null) }
     var making by remember { mutableStateOf(false) }
     var presenting by remember { mutableStateOf<Meeting?>(null) }
-    val d = Huddle.data
-    presenting?.let { m -> MeetingPresenter(prefs, m, people, d?.canRun == true) { presenting = null; scope.launch { Huddle.refresh(prefs) } }; return }
+    val d = MeetingRoom.data
+    presenting?.let { m -> MeetingPresenter(prefs, m, people, d?.canRun == true) { presenting = null; scope.launch { MeetingRoom.refresh(prefs) } }; return }
     if (making || editing != null) {
-        MeetingEditor(prefs, editing, people) { making = false; editing = null; scope.launch { Huddle.refresh(prefs) } }
+        MeetingEditor(prefs, editing, people) { making = false; editing = null; scope.launch { MeetingRoom.refresh(prefs) } }
         return
     }
     Scaffold(
@@ -301,7 +301,7 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
                             "coming" -> {
                                 val sl = DraftSlide(kind, name)
                                 slides.add(sl)
-                                // Next week's events, from the Datebook.
+                                // Next week's events, from the Calendar.
                                 scope.launch {
                                     runCatching {
                                         val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0) }
@@ -324,7 +324,7 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
     }
 }
 
-/** Clicking through a meeting on a phone or tablet: jobs handed out, notes kept, then onto the Docket. */
+/** Clicking through a meeting on a phone or tablet: jobs handed out, notes kept, then onto the Lists. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>, canRun: Boolean, onDone: () -> Unit) {

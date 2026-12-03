@@ -990,7 +990,7 @@ $("#copy-link").addEventListener("click", async () => {
   setTimeout(() => ($("#copy-link").textContent = "Copy"), 1500);
 });
 
-// ---- sections: the rail, and the pages besides Thereabouts ----
+// ---- sections: the rail, and the pages besides Map ----
 
 // Simple line icons (inherit the text colour).
 const ICONS = {
@@ -999,7 +999,7 @@ const ICONS = {
   chat: '<path d="M4 5.5h16v10.5H10l-6 4.5z"/>',
   calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/>',
   check: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8 12.3 2.8 2.8L16.2 9"/>',
-  upkeep: '<path d="M17.5 4.5H7a2 2 0 0 0 0 4h1M8 6.5V19.5h10.5M16.5 4.5V17.5a2 2 0 0 0 4 0V16.5h-2M11 10h3M11 13.5h3"/>',
+  choreBoard: '<path d="M17.5 4.5H7a2 2 0 0 0 0 4h1M8 6.5V19.5h10.5M16.5 4.5V17.5a2 2 0 0 0 4 0V16.5h-2M11 10h3M11 13.5h3"/>',
   tv: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7M12 17v3.5"/>',
   walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9.5 21 2.5-6.5 2.5 2.5V21M8 11l3-3.5h3l2.5 3.5 2.5 1M11 7.5 9.5 13l-2 2"/>',
   car: '<path d="M4 16.5v-4l2-5.2A2 2 0 0 1 7.9 6h8.2a2 2 0 0 1 1.9 1.3l2 5.2v4H4z"/><path d="M4 12.5h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
@@ -1026,7 +1026,7 @@ document.querySelectorAll("[data-icon]").forEach((s) => { s.innerHTML = icon(s.d
 
 let modules = [];      // from /api/admin/modules: id, name, description, available, enabled
 let modulesLoaded = false;
-const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "upkeep", meals: "meal", display: "tv", agents: "spark", routines: "check", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book" };
+const MODULE_ICONS = { mapShare: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "upkeep", meals: "meal", display: "tv", agents: "spark", routines: "check", outings: "walk", garage: "car", budget: "wallet", pets: "paw", profiles: "idcard", homeCare: "house", meetings: "people", contacts: "book" };
 const moduleInfo = (id) => modules.find((m) => m.id === id);
 const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 
@@ -1034,10 +1034,10 @@ const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 const MODULE_PLANS = {
   outings: ["Family walks, and each person's runs and bike rides: route, distance, time and pace.", "Steps from the phone or Pebble, for anyone who wants them shown (on Home, tiles, the watch).", "Meals and macros: log what you ate by voice or from Meals' recipes; ties into groceries and the meal plan.", "Health data from the phone (Health Connect) and Pebble: sleep, heart rate, weight, and whatever else you choose to track.", "Each part switches on or off, per person."],
   garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell the assistant \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
-  ledger: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
+  budget: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
   pets: ["Feeding and walks as routines or chores, medicines, vet visits and shots as reminders.", "One printable page for a pet sitter."],
   profiles: ["Allergies, medicines, sleep and naps, likes and dislikes, birthday, sizes.", "Parents' names, phone numbers and emergency contacts.", "One printable page for babysitters and grandparents."],
-  homestead: ["Trash and recycling day on the calendar, and as a chore if you like.", "Air filters, smoke alarms, gutters and the other upkeep a home needs, owned or rented, as reminders."],
+  homeCare: ["Trash and recycling day on the calendar, and as a chore if you like.", "Air filters, smoke alarms, gutters and the other upkeep a home needs, owned or rented, as reminders."],
   contacts: ["The family's address book as notes, synced with phones over CardDAV.", "Linked to people, pets, cars and the home (the vet, the mechanic, the plumber)."],
 };
 
@@ -1066,7 +1066,7 @@ function showView(name) {
   closeMenu();
   if (name === "thereabouts" && map) setTimeout(() => map.invalidateSize(), 0);
   renderView();
-  stewardFab();
+  assistantFab();
 }
 window.addEventListener("hashchange", () => showView(viewFromHash()));
 
@@ -1215,13 +1215,13 @@ async function renderHome() {
       rows(meals.days.filter((d) => d.date >= today).map((d) => el("li", {}, el("span", { class: "dash-day" }, new Date(d.date + "T12:00").toLocaleDateString([], { weekday: "short" })),
         el("div", { class: "grow dash-main" + (Object.keys(d.meals).length ? "" : " muted") }, Object.entries(d.meals).map(([k, v]) => `${k}: ${v}`).join(" · ") || "Not planned"))), "This week's done.")));
   }
-  // Homestead: the home's upkeep coming up.
+  // Home care: the home's upkeep coming up.
   if (home) {
     const soon = home.jobs.slice().sort((a, b) => (a.due || "").localeCompare(b.due || "")).slice(0, 6);
-    out.homestead = (panel("#/homestead", "house", displayName(moduleInfo("homestead")),
+    out.homeCare = (panel("#/homestead", "house", displayName(moduleInfo("homestead")),
       rows(soon.map((c) => li(c.title, (c.due && c.due <= new Date().toISOString().slice(0, 10) ? "Due now" : "Next " + c.due) + " · " + EVERY_TEXT(c.every))), "Set up your home to see its upkeep here.")));
   }
-  // Dossier: allergies at a glance, and whose birthday is next.
+  // Profiles: allergies at a glance, and whose birthday is next.
   if (profiles) {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const nextBday = (v) => { const d = new Date(v + "T12:00"); if (isNaN(d)) return null; const n = new Date(today.getFullYear(), d.getMonth(), d.getDate()); if (n < today) n.setFullYear(n.getFullYear() + 1); return n; };
@@ -1256,7 +1256,7 @@ const HOME_TILES = {
   chat: { name: () => modName("chat"), size: "2x2", ok: () => moduleOn("chat") },
   meals: { name: () => modName("meals"), size: "2x2", ok: () => moduleOn("meals") },
   routines: { name: () => modName("routines"), size: "2x2", ok: () => moduleOn("routines") },
-  homestead: { name: () => modName("homestead"), size: "2x2", ok: () => moduleOn("homestead") },
+  homeCare: { name: () => modName("homestead"), size: "2x2", ok: () => moduleOn("homestead") },
   profiles: { name: () => modName("profiles"), size: "2x2", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", ok: () => isAdmin() },
   weather: { name: () => "Weather", size: "2x1", ok: () => !!me.member },
@@ -1338,16 +1338,14 @@ function drawHomeGrid(content) {
       box.addEventListener("dragover", (e) => {
         e.preventDefault();
         if (!dragging || dragging === t) return;
-        // A dashed outline marks where it will land; if it's too wide for the row it shows the smaller size it
-        // will have (the fewest changes: only as much narrower as it needs to be). Nothing changes until the drop.
+        // A dashed outline marks where it will land (too wide for the row, it is made only as narrow as it must be
+        // when dropped). Nothing changes until the drop.
         box.classList.add("drop-here");
-        const fit = Math.min(dragging.w, cols());
-        if (fit < dragging.w) box.dataset.fit = `will be ${fit} wide`; else delete box.dataset.fit;
       });
-      box.addEventListener("dragleave", () => { box.classList.remove("drop-here"); delete box.dataset.fit; });
+      box.addEventListener("dragleave", () => { box.classList.remove("drop-here"); });
       box.addEventListener("drop", (e) => {
         e.preventDefault();
-        box.classList.remove("drop-here"); delete box.dataset.fit;
+        box.classList.remove("drop-here");
         if (!dragging || dragging === t) return;
         dragging.w = Math.min(dragging.w, cols()); // too wide for the room here: made to fit as it lands
         homeLayout.splice(homeLayout.indexOf(dragging), 1);
@@ -1541,7 +1539,7 @@ $("#pin-clear").addEventListener("click", async () => {
 // ---- Access & Control: what each person can use (parents and admins)
 const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
   calendar: "Calendar", todos: "Lists", chores: "Chores", meals: "Meals",
-  routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Assistant" };
+  routines: "Routines", nudges: "Nudges", ride: "Pickup", assistant: "Assistant" };
 const tileName = (t) => t.startsWith("convo.") ? "Chat shortcut" : (TILE_NAMES[t] || t);
 const LEVEL_NAMES = { off: "Off", view: "View only", add: "Can add", full: "Full" };
 const SIZE_NAMES = { "1x1": "1 column", "2x1": "2 columns", "3x1": "3 columns", "1x2": "1 column, tall", "2x2": "2 columns, tall", "3x2": "3 columns, tall" };
@@ -1785,7 +1783,7 @@ document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.addEvent
 const calendarShadeLinks = () => [el("p", { class: "muted small" }, "Outside calendars and phone sync (CalDAV) live on the Calendar page."),
   el("button", { type: "button", class: "secondary", onclick: () => { calSettingsOpen = true; location.hash = "#/calendar"; } }, "Open calendar settings")];
 const MODULE_SHADES = {
-  thereabouts: () => {
+  mapShare: () => {
     const style = el("select", { "aria-label": "Map style" });
     for (const o of $("#map-style").options) style.append(el("option", { value: o.value, selected: o.selected ? "" : null }, o.textContent));
     style.addEventListener("change", () => { $("#map-style").value = style.value; $("#map-style").dispatchEvent(new Event("change")); });
@@ -1946,18 +1944,18 @@ function renderModulePage(id) {
   if (box.dataset.module !== id) {
     box.dataset.module = id;
     box.replaceChildren();
-    upkeepDrawn = listsDrawn = calDrawn = profilesDrawn = homeDrawnH = corkDrawn = "";
+    choreBoardDrawn = listsDrawn = calDrawn = profilesDrawn = homeDrawnH = corkDrawn = "";
   }
-  if (id === "chores" && m.available) { box.classList.remove("soon"); renderUpkeep(box); return; }
+  if (id === "chores" && m.available) { box.classList.remove("soon"); renderChoreBoard(box); return; }
   if (id === "todos" && m.available) { box.classList.remove("soon"); renderLists(box); return; }
   if (id === "calendar" && m.available) { box.classList.remove("soon"); renderCalendar(box); return; }
   if (id === "routines" && m.available) { box.classList.remove("soon"); renderRoutines(box); return; }
   if (id === "meals" && m.available) { box.classList.remove("soon"); renderMeals(box); return; }
   if (id === "profiles" && m.available) { box.classList.remove("soon"); renderProfiles(box); return; }
-  if (id === "garage" && m.available) { box.classList.remove("soon"); renderDriveway(box); return; }
-  if (id === "homestead" && m.available) { box.classList.remove("soon"); renderHomestead(box); return; }
+  if (id === "garage" && m.available) { box.classList.remove("soon"); renderVehicleLog(box); return; }
+  if (id === "homestead" && m.available) { box.classList.remove("soon"); renderHomeCare(box); return; }
   if (id === "meetings" && m.available) { box.classList.remove("soon"); renderMeetings(box); return; }
-  if (id === "display" && m.available) { box.classList.remove("soon"); renderCorkboard(box); return; }
+  if (id === "display" && m.available) { box.classList.remove("soon"); renderFamilyDisplay(box); return; }
   box.classList.add("soon");
   box.replaceChildren(
     el("p", {}, el("strong", {}, "Coming soon. "), "It's switched on for your family, so it will appear here and in the app when it arrives."),
@@ -1977,7 +1975,7 @@ async function loadModules() {
     setModules(res);
     if (!res.setupDone && isAdmin()) openSetup();
   } catch (err) {
-    // An older server: no modules, everything is Thereabouts.
+    // An older server: no modules, everything is Map.
     if (err.message !== "unauthorized") modulesLoaded = false;
   }
 }
@@ -2068,10 +2066,10 @@ const SETUP_STEPS = [
   { title: "Assistant (optional)", render(box) {
       box.append(el("p", {}, "The assistant is the family's helper. With it on, a small button sits in the corner of every page, in the app and here: tell it what to add, change or remove (\"Sam has a dentist visit Friday at 3\", \"add eggs to Shopping\", \"save this recipe\") and it does it for you."),
         el("p", { class: "muted small" }, "It needs an AI model: your own (Ollama, LocalAI, llama.cpp) or a cloud one with an OpenAI-compatible address. Skip this to set it up later in Settings → AI & API."));
-      stewardSettings().then((f) => { f.id = "setup-steward"; box.append(f); });
+      assistantSettings().then((f) => { f.id = "setup-steward"; box.append(f); });
     },
     async save() {
-      // The walkthrough saves as it goes; here, Steward's module comes on if it's set up.
+      // The walkthrough saves as it goes; here, Assistant's module comes on if it's set up.
       let d;
       try { d = await api("GET", "/api/admin/steward"); } catch (_) { return; }
       if (d.config.enabled && d.config.model && !moduleOn("agents")) {
@@ -2382,15 +2380,15 @@ async function start() {
 api("GET", "/api/admin/session").then(start).catch(() => {});
 
 
-// ---- Upkeep (chores): the same chores as the app, kept as notes in the vault ----
+// ---- Chores (chores): the same chores as the app, kept as notes in the vault ----
 
 const REPEATS = [["", "Once"], ["day", "Every day"], ["weekdays", "Weekdays"], ["week", "Every week"], ["2 weeks", "Every 2 weeks"], ["month", "Every month"]];
 const repeatText = (e) => (REPEATS.find(([k]) => k === e) || [e, e ? "Every " + e : "Once"])[1];
-let upkeepDrawn = "";
-let upkeepEdit = null; // the chore being changed in the form, if any
+let choreBoardDrawn = "";
+let choreBoardEdit = null; // the chore being changed in the form, if any
 const WHENS = [["", "No reminder"], ["morning", "Morning"], ["after school", "Afternoon"], ["evening", "Evening"], ["bedtime", "Bedtime"]];
 
-async function renderUpkeep(box, force = false) {
+async function renderChoreBoard(box, force = false) {
   // Don't redraw under someone typing a new chore.
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
   let data, rewards = { rewards: [], asks: [], canEdit: false };
@@ -2401,18 +2399,18 @@ async function renderUpkeep(box, force = false) {
   try { barters = (await api("GET", "/api/barters")).barters; } catch (_) {}
   if (box.dataset.module !== "chores") return; // the page changed while loading
   // Redraw only when something changed (the 10-second refresh calls this too).
-  const sig = JSON.stringify([data, rewards, barters, upkeepEdit && upkeepEdit.id]);
-  if (!force && sig === upkeepDrawn && box.childElementCount) return;
-  upkeepDrawn = sig;
+  const sig = JSON.stringify([data, rewards, barters, choreBoardEdit && choreBoardEdit.id]);
+  if (!force && sig === choreBoardDrawn && box.childElementCount) return;
+  choreBoardDrawn = sig;
   const people = lastMembers.filter((m) => m.role !== "dependent");
   const name = (id) => (people.find((m) => m.id === id) || {}).name || "?";
   const today = data.today;
   const act = async (method, path, body) => {
-    try { await api(method, path, body); renderUpkeep(box, true); } catch (err) { alert(err.message); }
+    try { await api(method, path, body); renderChoreBoard(box, true); } catch (err) { alert(err.message); }
   };
 
   // Add a chore (or change the one picked with "Change").
-  const ed = upkeepEdit;
+  const ed = choreBoardEdit;
   const title = el("input", { placeholder: "e.g. Unload the dishwasher", maxlength: "80", value: ed ? ed.title : "" });
   // Who it's for: a toggle button per person (lit when chosen), like the app.
   const who = whoPicker(people.filter((m) => m.access !== "display"), ed ? ed.who : []);
@@ -2427,7 +2425,7 @@ async function renderUpkeep(box, force = false) {
   const notes = el("textarea", { rows: "2", placeholder: "Details (optional)", maxlength: "2000" });
   if (ed) notes.value = ed.notes || "";
   const cancel = el("button", { type: "button", class: "secondary" }, "Cancel");
-  cancel.addEventListener("click", () => { upkeepEdit = null; renderUpkeep(box, true); });
+  cancel.addEventListener("click", () => { choreBoardEdit = null; renderChoreBoard(box, true); });
   const add = el("form", { class: "upkeep-add" },
     el("label", {}, "Chore ", title), el("div", { class: "muted small" }, "For"), who,
     el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when)), starPicker,
@@ -2437,7 +2435,7 @@ async function renderUpkeep(box, force = false) {
     if (!title.value.trim()) return;
     const body = { title: title.value.trim(), who: who.chosen(),
       every: every.value, due: due.value, when: when.value, stars: Number(stars.value) || 0, notes: notes.value };
-    if (ed) { upkeepEdit = null; act("PATCH", `/api/chores/${ed.id}`, body); } else act("POST", "/api/chores", body);
+    if (ed) { choreBoardEdit = null; act("PATCH", `/api/chores/${ed.id}`, body); } else act("POST", "/api/chores", body);
   });
 
   // The chores: due now, coming up, done.
@@ -2461,7 +2459,7 @@ async function renderUpkeep(box, force = false) {
     const undo = el("button", { type: "button", class: "link", title: "It wasn't really done" }, "Undo");
     undo.addEventListener("click", () => act("POST", `/api/chores/${c.id}/undo`, {}));
     const change = el("button", { type: "button", class: "link" }, "Change");
-    change.addEventListener("click", () => { upkeepEdit = c; renderUpkeep(box, true).then(() => box.querySelector(".upkeep-add input")?.focus()); });
+    change.addEventListener("click", () => { choreBoardEdit = c; renderChoreBoard(box, true).then(() => box.querySelector(".upkeep-add input")?.focus()); });
     const retire = el("button", { type: "button", class: "link" }, "Retire");
     retire.addEventListener("click", () => { if (confirm(`Retire "${c.title}"? Its note stays in the vault.`)) act("DELETE", `/api/chores/${c.id}`); });
     const last = c.done[0];
@@ -2544,7 +2542,7 @@ async function renderUpkeep(box, force = false) {
       el("h2", {}, "Rewards"), ...(rewardBox.length ? rewardBox : [el("p", { class: "muted" }, "No rewards yet.")]))));
 }
 
-// ---- Settings → AI: Steward's model (built in, at home, or in the cloud, with a
+// ---- Settings → AI: Assistant's model (built in, at home, or in the cloud, with a
 // fallback), its test, and keys for outside agents (Hermes, over MCP) ----
 
 // A short note at the bottom of the page that fades away ("Saved").
@@ -2567,12 +2565,12 @@ const gb = (n) => `${n.toFixed(n < 10 ? 1 : 0)} GB`;
 async function renderKeys() {
   const box = $("#agents-panel");
   if (!box) return;
-  box.replaceChildren(await stewardSettings(true));
+  box.replaceChildren(await assistantSettings(true));
 }
 
 let aiTab = ""; // which "Where the assistant thinks" tab is open
 // The whole AI page (full) or, in first-time setup, just the model part.
-async function stewardSettings(full = false) {
+async function assistantSettings(full = false) {
   const wrap = el("div", { class: "ai" });
   const draw = async () => {
     let d;
@@ -2874,7 +2872,7 @@ function agentsCard(d) {
   return el("section", { class: "ai-card" }, el("h2", {}, "Outside agents"), box);
 }
 
-// Docket: shared lists and to-dos (Markdown notes in the vault's Lists/ and To-dos/).
+// Lists: shared lists and to-dos (Markdown notes in the vault's Lists/ and To-dos/).
 let listsDrawn = "";
 let listOpen = "";
 async function renderLists(box, force = false) {
@@ -2927,9 +2925,9 @@ async function renderLists(box, force = false) {
     ...(data.canEdit ? [el("h2", {}, "Make a list"), make] : []));
 }
 
-// Datebook: the family calendar (Markdown notes in Calendar/; CalDAV for phones).
+// Calendar: the family calendar (Markdown notes in Calendar/; CalDAV for phones).
 let calDrawn = "";
-// Datebook's calendar views (the same as the app's and the TV's): the list, 3 days, the work
+// Calendar's calendar views (the same as the app's and the TV's): the list, 3 days, the work
 // week, the week, and the month, each event in its calendar's or its person's colour.
 let calMode = (() => { try { return localStorage.getItem("calMode") || "list"; } catch (_) { return "list"; } })();
 let calAnchor = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); })();
@@ -3115,9 +3113,9 @@ function whoPicker(people, picked = []) {
   return box;
 }
 
-// Huddle: family meetings. Parents write a short agenda ("## Topic", lines about it,
+// Meetings: family meetings. Parents write a short agenda ("## Topic", lines about it,
 // "- Job @Name", "> note"); the family clicks through it, hands out jobs and keeps notes;
-// then the jobs go onto the Docket.
+// then the jobs go onto the Lists.
 let meetingOpen = null; // the meeting being presented: { m, at }
 async function renderMeetings(box, editingId = null) {
   if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
@@ -3195,7 +3193,7 @@ function meetingBuilder(box, editing, people) {
   const addButtons = el("div", { class: "meeting-add" }, ...MEETING_SECTIONS.map(([kind, name, hint]) => el("button", { type: "button", class: "secondary", title: hint, onclick: async () => {
     const sl = { title: name, kind, text: "", jobs: [], notes: [], options: kind === "vote" ? ["", ""] : [] };
     if (kind === "coming") {
-      // Next week's events, from the Datebook.
+      // Next week's events, from the Calendar.
       const from = new Date(); from.setHours(0, 0, 0, 0);
       try {
         const ev = (await api("GET", `/api/events?from=${from.getTime()}&to=${from.getTime() + 8 * 86400000}`)).events || [];
@@ -3254,7 +3252,7 @@ async function presentMeeting(box, d, people) {
     next.addEventListener("click", () => { meetingOpen.at = at + 1; draw(); });
     const send = d.canRun ? el("button", { type: "button", class: "tonal" }, "Send jobs to Lists") : null;
     if (send) send.addEventListener("click", async () => {
-      try { const r = await api("POST", `/api/meetings/${m.id}/send`); m = r.meeting; draw(); alert(r.sent ? `${r.sent} ${r.sent === 1 ? "job" : "jobs"} on the Docket` : "Nothing new to send (jobs need someone first)."); } catch (err) { alert(err.message); }
+      try { const r = await api("POST", `/api/meetings/${m.id}/send`); m = r.meeting; draw(); alert(r.sent ? `${r.sent} ${r.sent === 1 ? "job" : "jobs"} on the Lists` : "Nothing new to send (jobs need someone first)."); } catch (err) { alert(err.message); }
     });
     // A vote: each choice with who picked it; pick a person, then tap their choice.
     let voteBox = null;
@@ -3291,8 +3289,8 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Rhythms: routines, and who's on which now.
-// Rhythms: the builder on the left (a new routine, or the one you're changing), the
+// Routines: routines, and who's on which now.
+// Routines: the builder on the left (a new routine, or the one you're changing), the
 // bank of saved routines on the right: switch each on (it repeats at its time) or
 // off (kept for later), start one now for someone, change or delete it.
 let routineEdit = null;
@@ -3384,9 +3382,9 @@ async function renderRoutines(box, force = false) {
       ...(others.length ? others.map(card) : [el("p", { class: "muted" }, "Nothing saved yet.")]))));
 }
 
-// Pantry: the week (a column a day, a row for each meal the family uses) and the
+// Meals: the week (a column a day, a row for each meal the family uses) and the
 // recipe book (the list on the left, the recipe to read or change on the right).
-let mealsWeek = "", pantryTab = "week", recipeOpen = "", recipeEditing = false, recipeQuery = "", recipeTag = "";
+let mealsWeek = "", mealBookTab = "week", recipeOpen = "", recipeEditing = false, recipeQuery = "", recipeTag = "";
 const recipePicked = new Set();
 // A little Markdown for recipes: headings, lists, numbered steps, bold and italics.
 function mdLite(text) {
@@ -3407,7 +3405,7 @@ function mdLite(text) {
   return html;
 }
 async function renderMeals(box, force = false) {
-  if (!force && pantryTab === "stock" && box.childElementCount) return; // the inventory redraws itself when changed
+  if (!force && mealBookTab === "stock" && box.childElementCount) return; // the inventory redraws itself when changed
   let d;
   try { d = await api("GET", "/api/meals" + (mealsWeek ? "?week=" + mealsWeek : "")); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "meals") return; // the page changed while loading
@@ -3415,9 +3413,9 @@ async function renderMeals(box, force = false) {
   mealsWeek = d.week;
   const redraw = () => renderMeals(box, true);
   const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...[["week", "The week"], ["recipes", "Recipes"], ["stock", "On hand"]].map(([id, t]) =>
-    el("button", { role: "tab", "aria-selected": String(pantryTab === id), onclick: () => { pantryTab = id; redraw(); } }, t)));
-  if (pantryTab === "stock") { box.replaceChildren(tabs, await pantryStock(redraw)); return; }
-  box.replaceChildren(tabs, pantryTab === "recipes" ? recipeBook(d, redraw) : mealWeek(d, redraw));
+    el("button", { role: "tab", "aria-selected": String(mealBookTab === id), onclick: () => { mealBookTab = id; redraw(); } }, t)));
+  if (mealBookTab === "stock") { box.replaceChildren(tabs, await mealBookStock(redraw)); return; }
+  box.replaceChildren(tabs, mealBookTab === "recipes" ? recipeBook(d, redraw) : mealWeek(d, redraw));
 }
 
 function mealWeek(d, redraw) {
@@ -3518,11 +3516,11 @@ function recipeBook(d, redraw) {
   return el("div", { class: "two-pane recipe-panes" }, left, right);
 }
 
-// Pantry's inventory: categories that open up, each item with when it was added, what's
+// Meals's inventory: categories that open up, each item with when it was added, what's
 // in it (Open Food Facts, by barcode) and its price over time.
 const stockOpen = new Set(["Fridge"]);
 let stockPicked = "";
-async function pantryStock(redraw) {
+async function mealBookStock(redraw) {
   let d;
   try { d = await api("GET", "/api/pantry"); } catch (err) { return el("p", { class: "muted" }, err.message); }
   const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
@@ -3664,38 +3662,38 @@ function crestLetter(ch) {
 
 function sosMark() { const s = el("span", { class: "sos-mark" }); s.innerHTML = icon("sos"); return s; }
 
-// ---- Steward, from any page: a small round button in the corner (not on Chat,
+// ---- Assistant, from any page: a small round button in the corner (not on Chat,
 // which has its own voice). It opens a panel that knows which page you're on, and
 // the page redraws after each answer so changes show at once.
 const STEWARD_PAGES = ["home", "thereabouts", "calendar", "todos", "chores", "routines", "meals", "family", "profiles", "homestead"];
-function stewardAllowed() {
+function assistantAllowed() {
   if (!serverFeatures.includes("steward")) return false;
   if (isAdmin() || !me.member) return true;
   return ["parent", "grandparent"].includes(me.member.role) || serverFeatures.includes("steward-kids");
 }
-function stewardFab() {
+function assistantFab() {
   const fab = $("#steward-fab");
   if (!fab) return;
   if (!fab.childElementCount) { fab.innerHTML = icon("spark"); $("#steward-icon").innerHTML = icon("spark"); $("#steward-talk").innerHTML = icon("mic"); }
   $("#steward-talk").hidden = !serverFeatures.includes("voice-stt");
   const page = STEWARD_PAGES.includes(view) || (moduleInfo(view) && view !== "chat" && view !== "agents");
-  fab.hidden = !(stewardAllowed() && page) || !$("#steward-panel").hidden;
+  fab.hidden = !(assistantAllowed() && page) || !$("#steward-panel").hidden;
   if (!page) $("#steward-panel").hidden = true;
   $("#steward-where").textContent = view === "home" ? "" : "· " + (moduleInfo(view) ? displayName(moduleInfo(view)) : view.charAt(0).toUpperCase() + view.slice(1));
 }
-// After Steward's latest answer: what it changed, with Undo.
-let stewardUndo = { canUndo: false, changed: [] };
-function stewardDraw(msgs, undo) {
-  if (undo) stewardUndo = { canUndo: !!undo.canUndo, changed: undo.changed || [] };
+// After Assistant's latest answer: what it changed, with Undo.
+let assistantUndo = { canUndo: false, changed: [] };
+function assistantDraw(msgs, undo) {
+  if (undo) assistantUndo = { canUndo: !!undo.canUndo, changed: undo.changed || [] };
   const list = $("#steward-msgs");
   list.replaceChildren(...msgs.map((m) => el("li", { class: m.role === "user" ? "mine" : "" }, m.text)));
-  if (stewardUndo.canUndo && msgs.length && msgs[msgs.length - 1].role === "assistant") {
+  if (assistantUndo.canUndo && msgs.length && msgs[msgs.length - 1].role === "assistant") {
     const btn = el("button", { type: "button", class: "link" }, "Undo");
     btn.addEventListener("click", async () => {
-      try { const res = await api("POST", "/api/steward/undo"); stewardDraw(res.messages || [], { canUndo: false }); stewardAfter(); }
+      try { const res = await api("POST", "/api/steward/undo"); assistantDraw(res.messages || [], { canUndo: false }); assistantAfter(); }
       catch (err) { alert(err.message); }
     });
-    list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + stewardUndo.changed.join(", ")), btn));
+    list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + assistantUndo.changed.join(", ")), btn));
   }
   if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell the assistant what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and Lists."));
   list.scrollTop = list.scrollHeight;
@@ -3704,34 +3702,34 @@ $("#steward-fab")?.addEventListener("click", async () => {
   $("#steward-panel").hidden = false;
   $("#steward-fab").hidden = true;
   $("#steward-title").textContent = displayName(moduleInfo("agents") || { name: "Assistant" });
-  stewardDraw([]);
-  try { const res = await api("GET", "/api/steward"); stewardDraw(res.messages || [], res); } catch (err) { stewardDraw([{ role: "assistant", text: err.message }]); }
+  assistantDraw([]);
+  try { const res = await api("GET", "/api/steward"); assistantDraw(res.messages || [], res); } catch (err) { assistantDraw([{ role: "assistant", text: err.message }]); }
   $("#steward-text").focus();
 });
-$("#steward-close")?.addEventListener("click", () => { $("#steward-panel").hidden = true; stewardFab(); });
-$("#steward-clear")?.addEventListener("click", async () => { try { await api("DELETE", "/api/steward"); } catch (_) {} stewardDraw([], { canUndo: false }); });
-// After Steward changes something, the page shows it at once.
-function stewardAfter() { upkeepDrawn = listsDrawn = calDrawn = homeDrawn = profilesDrawn = homeDrawnH = ""; renderView(); }
+$("#steward-close")?.addEventListener("click", () => { $("#steward-panel").hidden = true; assistantFab(); });
+$("#steward-clear")?.addEventListener("click", async () => { try { await api("DELETE", "/api/steward"); } catch (_) {} assistantDraw([], { canUndo: false }); });
+// After Assistant changes something, the page shows it at once.
+function assistantAfter() { choreBoardDrawn = listsDrawn = calDrawn = homeDrawn = profilesDrawn = homeDrawnH = ""; renderView(); }
 $("#steward-text")?.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("#steward-form").requestSubmit(); } });
 $("#steward-form")?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const box = $("#steward-text"), text = box.value.trim();
   if (!text || box.disabled) return;
   box.value = ""; box.disabled = true;
-  await stewardSay(text);
+  await assistantSay(text);
   box.disabled = false; box.focus();
 });
-async function stewardSay(text) {
+async function assistantSay(text) {
   const shown = [...$("#steward-msgs").querySelectorAll("li:not(.hint)")].map((li) => ({ role: li.classList.contains("mine") ? "user" : "assistant", text: li.textContent }));
-  stewardDraw([...shown, { role: "user", text }, { role: "assistant", text: "Thinking…" }], { canUndo: false });
+  assistantDraw([...shown, { role: "user", text }, { role: "assistant", text: "Thinking…" }], { canUndo: false });
   try {
     const res = await api("POST", "/api/steward", { text, page: view });
-    stewardDraw(res.messages || [], res);
-    stewardAfter();
-  } catch (err) { stewardDraw([...shown, { role: "user", text }, { role: "assistant", text: err.message }]); }
+    assistantDraw(res.messages || [], res);
+    assistantAfter();
+  } catch (err) { assistantDraw([...shown, { role: "user", text }, { role: "assistant", text: err.message }]); }
 }
 
-// Talk to Steward from the console: hold the microphone button, let go to send. The
+// Talk to Assistant from the console: hold the microphone button, let go to send. The
 // browser records 16 kHz mono and the server turns it into text (when speech is on).
 let talkRec = null;
 async function talkStart() {
@@ -3766,7 +3764,7 @@ async function talkStop() {
     const res = await fetch("/api/voice/transcribe", { method: "POST", body: buf, credentials: "same-origin", headers: { "Content-Type": "audio/wav" } });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(out.error || "Couldn't hear that");
-    if (out.text && out.text.trim()) await stewardSay(out.text.trim());
+    if (out.text && out.text.trim()) await assistantSay(out.text.trim());
   } catch (err) { alert(err.message); }
 }
 {
@@ -3777,21 +3775,21 @@ async function talkStop() {
   }
 }
 
-// Dossier: the people (their People notes), the pets and the family's contacts, in
+// Profiles: the people (their People notes), the pets and the family's contacts, in
 // two panes: the list on the left, the one you picked on the right (to read, change
 // or print). A small pop-up adds a pet or a contact.
-let profilesDrawn = "", profileOpen = "", profileEditing = false, dossierTab = "people";
+let profilesDrawn = "", profileOpen = "", profileEditing = false, profileBookTab = "people";
 const DOSSIER_TABS = [["people", "People"], ["pets", "Pets"], ["contacts", "Contacts"]];
 async function renderProfiles(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, textarea")) return;
   let d;
   try { d = await api("GET", "/api/profiles"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "profiles") return;
-  const sig = JSON.stringify([d, profileOpen, profileEditing, dossierTab]);
+  const sig = JSON.stringify([d, profileOpen, profileEditing, profileBookTab]);
   if (!force && sig === profilesDrawn && box.childElementCount) return;
   profilesDrawn = sig;
   const redraw = () => renderProfiles(box, true);
-  const kind = dossierTab === "pets" ? "pet" : dossierTab === "contacts" ? "contact" : "person";
+  const kind = profileBookTab === "pets" ? "pet" : profileBookTab === "contacts" ? "contact" : "person";
   const entries = kind === "person" ? d.people : kind === "pet" ? (d.pets || []) : (d.contacts || []);
   const sections = kind === "person" ? d.sections : kind === "pet" ? d.petSections : d.contactSections;
   const canEdit = (x) => kind === "person" ? x.canEdit : d.canEditCards;
@@ -3802,8 +3800,8 @@ async function renderProfiles(box, force = false) {
   const subOf = (x) => kind === "person" ? [x.profile.Allergies && "Allergies", x.profile.Birthday && birthdayText(x.profile.Birthday)].filter(Boolean).join(" · ")
     : kind === "pet" ? (x.profile.Kind || "") : (x.profile.Relationship || x.profile.Phone || "");
   // The tabs
-  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...DOSSIER_TABS.map(([id, label]) => el("button", { role: "tab", "aria-selected": String(dossierTab === id),
-    onclick: () => { dossierTab = id; profileOpen = ""; profileEditing = false; redraw(); } }, label,
+  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...DOSSIER_TABS.map(([id, label]) => el("button", { role: "tab", "aria-selected": String(profileBookTab === id),
+    onclick: () => { profileBookTab = id; profileOpen = ""; profileEditing = false; redraw(); } }, label,
     el("span", { class: "count" }, String(id === "people" ? d.people.length : id === "pets" ? (d.pets || []).length : (d.contacts || []).length)))));
   // The list
   const list = el("ul", { class: "list dossier-list" }, ...entries.map((x) => el("li", { class: "clickable" + (x.id === profileOpen ? " selected" : ""),
@@ -3888,18 +3886,18 @@ function birthdayText(v) {
   return d.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) + (age >= 0 && age < 130 ? ` (${age})` : "");
 }
 
-// Driveway: a tab per vehicle; its fill-ups, economy and maintenance side by side.
-let drivewayDrawn = "", vehicleOpen = "";
+// Vehicles: a tab per vehicle; its fill-ups, economy and maintenance side by side.
+let vehicleLogDrawn = "", vehicleOpen = "";
 const localUnits = () => /^en-US|^en-LR|^my/.test(navigator.language || "") ? "mi" : "km";
-async function renderDriveway(box, force = false) {
+async function renderVehicleLog(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
   let d;
   try { d = await api("GET", "/api/vehicles?units=" + localUnits()); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "garage") return;
   const sig = JSON.stringify([d, vehicleOpen]);
-  if (!force && sig === drivewayDrawn && box.childElementCount) return;
-  drivewayDrawn = sig;
-  const redraw = () => renderDriveway(box, true);
+  if (!force && sig === vehicleLogDrawn && box.childElementCount) return;
+  vehicleLogDrawn = sig;
+  const redraw = () => renderVehicleLog(box, true);
   const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
   const mi = d.units === "mi";
   const U = { dist: mi ? "mi" : "km", vol: mi ? "gal" : "L", econ: mi ? "mpg" : "L/100 km" };
@@ -3970,7 +3968,7 @@ function printProfiles(list, d, sections = d.sections) {
   };
   const w = window.open("", "_blank");
   if (!w) { alert("Allow pop-ups to print."); return; }
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(list.length === 1 ? list[0].name : "Dossier")}</title><style>
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(list.length === 1 ? list[0].name : "Profiles")}</title><style>
     body{font:15px/1.45 system-ui,sans-serif;margin:32px;color:#222;max-width:640px}
     h1{font-family:"Liberation Serif",Georgia,serif;margin:0 0 4px}h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:#555;margin:18px 0 2px}
     p{margin:0}.box{border:2px solid #222;border-radius:12px;padding:10px 14px;margin-top:20px}ul{margin:4px 0;padding-left:18px}
@@ -3981,8 +3979,8 @@ function printProfiles(list, d, sections = d.sections) {
   setTimeout(() => w.print(), 200);
 }
 
-// Homestead: the home's profile (what it has, trash day). FamLogic keeps the upkeep
-// chores and bin days in Upkeep and Datebook from it; each chore's history is the log.
+// Home care: the home's profile (what it has, trash day). FamLogic keeps the upkeep
+// chores and bin days in Chores and Calendar from it; each chore's history is the log.
 let homeDrawnH = "";
 const DAYS = [["", "None"], ["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 const EVERY_TEXT = (e) => (/^\d+ (days|weeks|months)$/.test(e || "") && !["2 weeks", "3 months", "6 months", "12 months", "36 months"].includes(e) ? "every " + e : null) || ({ week: "every week", "2 months": "every 2 months", "24 months": "every 2 years", month: "every month", "2 weeks": "every 2 weeks", "3 months": "every 3 months", "6 months": "every 6 months", "12 months": "every year", "36 months": "every 3 years" }[e]
@@ -4013,17 +4011,17 @@ function vehicleDialog(v, save) {
 }
 let homeProperty = "home";
 const KIND_NAMES = { house: "A house", apartment: "A flat or apartment", cabin: "A cabin", outbuilding: "An outbuilding (barn, shed, workshop)", other: "Something else" };
-async function renderHomestead(box, force = false) {
+async function renderHomeCare(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
   let d;
   try { d = await api("GET", "/api/home?property=" + encodeURIComponent(homeProperty)); }
-  catch (err) { if (homeProperty !== "home") { homeProperty = "home"; return renderHomestead(box, true); } box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  catch (err) { if (homeProperty !== "home") { homeProperty = "home"; return renderHomeCare(box, true); } box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "homestead") return;
   const sig = JSON.stringify([d, homeProperty]);
   if (!force && sig === homeDrawnH && box.childElementCount) return;
   homeDrawnH = sig;
   const p = d.profile;
-  const redraw = () => renderHomestead(box, true);
+  const redraw = () => renderHomeCare(box, true);
   // The properties: the family's home first, then any others (a grandparent's flat, a cabin).
   const props = el("nav", { class: "tabs subtabs", role: "tablist" }, ...(d.properties || []).map((x) => el("button", { role: "tab", "aria-selected": String(x.id === homeProperty),
     onclick: () => { homeProperty = x.id; redraw(); } }, x.name)),
@@ -4127,7 +4125,7 @@ async function renderHomestead(box, force = false) {
   box.replaceChildren(props, el("div", { class: "two-pane" }, el("div", { class: "panel" }, ...left), right.length ? el("div", { class: "panel" }, ...right) : null));
 }
 
-// Corkboard: the TV app and family displays. Parents start quiet time and send
+// Family display: the TV app and family displays. Parents start quiet time and send
 // messages; the displays themselves are paired on the Devices page.
 let corkDrawn = "";
 // The TV's screen saver: the family album (drag photos, or a whole folder, onto the box) and a photo link.
@@ -4146,7 +4144,7 @@ function screensaverPanel(box, b) {
       } catch (err) { failed++; status.textContent = err.message; }
     }
     status.textContent = `Added ${done} ${done === 1 ? "photo" : "photos"}` + (failed ? `; ${failed} didn't go` : "") + ".";
-    renderCorkboard(box, true);
+    renderFamilyDisplay(box, true);
   };
   const files = el("input", { type: "file", accept: "image/*", multiple: "", hidden: "" });
   const folder = el("input", { type: "file", accept: "image/*", multiple: "", webkitdirectory: "", hidden: "" });
@@ -4176,15 +4174,15 @@ function screensaverPanel(box, b) {
   const photos = b.photos || [];
   const grid = el("div", { class: "photo-grid" }, ...photos.map((p) => {
     const rm = el("button", { type: "button", class: "photo-rm", "aria-label": "Remove" }, "×");
-    rm.addEventListener("click", async () => { try { await api("DELETE", `/api/display/photos/${p.id}`); renderCorkboard(box, true); } catch (err) { alert(err.message); } });
+    rm.addEventListener("click", async () => { try { await api("DELETE", `/api/display/photos/${p.id}`); renderFamilyDisplay(box, true); } catch (err) { alert(err.message); } });
     return el("div", { class: "photo" }, el("img", { src: `/api/display/photos/${p.id}`, alt: p.name || "", loading: "lazy" }), rm);
   }));
   const link = el("input", { placeholder: "https://… (an Immich shared album, a photo feed, or a picture link)" });
   const linkForm = el("form", { class: "upkeep-add" }, el("label", {}, "Photo link", link),
-    el("div", { class: "row" }, el("button", { type: "submit", class: "tonal" }, "Use this link"), b.stream ? (() => { const x = el("button", { type: "button", class: "link" }, "Stop using the link"); x.addEventListener("click", async () => { await api("PUT", "/api/display/stream", { url: "" }).catch(() => {}); renderCorkboard(box, true); }); return x; })() : null));
+    el("div", { class: "row" }, el("button", { type: "submit", class: "tonal" }, "Use this link"), b.stream ? (() => { const x = el("button", { type: "button", class: "link" }, "Stop using the link"); x.addEventListener("click", async () => { await api("PUT", "/api/display/stream", { url: "" }).catch(() => {}); renderFamilyDisplay(box, true); }); return x; })() : null));
   linkForm.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    try { await api("PUT", "/api/display/stream", { url: link.value.trim() }); renderCorkboard(box, true); } catch (err) { alert(err.message); }
+    try { await api("PUT", "/api/display/stream", { url: link.value.trim() }); renderFamilyDisplay(box, true); } catch (err) { alert(err.message); }
   });
   return [el("h2", {}, "Screen saver"),
     el("p", { class: "muted small" }, "When the TV sits idle, it can show the family's photos, a photo link, a family clock or a calm theme. Choose which, and when, in the TV's Settings."),
@@ -4194,7 +4192,7 @@ function screensaverPanel(box, b) {
 }
 
 let corkTarget = "";
-async function renderCorkboard(box, force = false) {
+async function renderFamilyDisplay(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, textarea")) return;
   let b;
   try { b = await api("GET", "/api/display/board"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
@@ -4202,7 +4200,7 @@ async function renderCorkboard(box, force = false) {
   const sig = JSON.stringify([b.quiet, b.messages, b.apps, b.photos, b.stream, b.displays]);
   if (!force && sig === corkDrawn && box.childElementCount) return;
   corkDrawn = sig;
-  const act = async (method, path, body) => { try { await api(method, path, body); renderCorkboard(box, true); } catch (err) { alert(err.message); } };
+  const act = async (method, path, body) => { try { await api(method, path, body); renderFamilyDisplay(box, true); } catch (err) { alert(err.message); } };
   const parts = [];
   // With more than one display: which one quiet time and messages go to ("" = all of them).
   const displays = b.displays || [];
@@ -4211,7 +4209,7 @@ async function renderCorkboard(box, force = false) {
     if (!displays.some((d) => d.id === to)) to = corkTarget = "";
     const pick = el("select", {}, el("option", { value: "" }, "All displays"), ...displays.map((d) => el("option", { value: d.id }, d.name)));
     pick.value = to;
-    pick.addEventListener("change", () => { corkTarget = pick.value; renderCorkboard(box, true); });
+    pick.addEventListener("change", () => { corkTarget = pick.value; renderFamilyDisplay(box, true); });
     parts.push(el("label", { class: "cork-target" }, "Display", pick));
   }
   parts.push(el("h2", {}, "Quiet time"));
@@ -4249,7 +4247,7 @@ async function renderCorkboard(box, force = false) {
         try {
           const res = await fetch(path, { method: "PUT", body: f, credentials: "same-origin" });
           if (!res.ok) { let msg = res.statusText; try { msg = (await res.json()).error || msg; } catch (_) {} throw new Error(msg); }
-          renderCorkboard(box, true);
+          renderFamilyDisplay(box, true);
         } catch (err) { alert(err.message); }
       });
       const up = el("button", { type: "button", class: "secondary" }, a.image ? "Change" : "Upload picture");

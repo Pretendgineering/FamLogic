@@ -95,7 +95,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     val tabs = visibleTabs(features, prefs)
     val bar = barTabs(features, prefs)
     // Grown-ups' assistant button sits in the bottom bar (or the rail on a tablet); it floats only when there is no bar.
-    val assistantInBar = Steward.available(prefs) && !Access.isChild && !Access.isDisplay
+    val assistantInBar = Assistant.available(prefs) && !Access.isChild && !Access.isDisplay
     // A section that was switched off goes back home. (Map still hosts settings for
     // people without the map: MainActivity sends them back when they close it.)
     val current = if (tab in tabs || tab == Tab.Map) tab else Tab.Home
@@ -107,12 +107,12 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         return
     }
     // Children: the sections down the left side, every one of them (squeezed to fit, never scrolled), each a plain
-    // circle round its picture, with Steward at the bottom. The same on a phone and a tablet.
+    // circle round its picture, with Assistant at the bottom. The same on a phone and a tablet.
     if (Access.isChild) {
-        val steward = Steward.available(prefs) && Access.can("steward")
+        val assistant = Assistant.available(prefs) && Access.can("steward")
         Row(Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxHeight().width(76.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
-                val count = bar.size + if (steward) 1 else 0
+                val count = bar.size + if (assistant) 1 else 0
                 val slot = (maxHeight - 16.dp) / count
                 val circle = minOf(56.dp, slot - 4.dp)
                 Column(Modifier.fillMaxSize().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
@@ -129,15 +129,15 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                             }
                         }
                     }
-                    if (steward) Box(
+                    if (assistant) Box(
                         Modifier.size(circle).clip(androidx.compose.foundation.shape.CircleShape)
                             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
-                            .clickable(onClickLabel = "Ask ${Access.name("steward")}") { Steward.sheetOpen = true },
+                            .clickable(onClickLabel = "Ask ${Access.name("assistant")}") { Assistant.sheetOpen = true },
                         contentAlignment = Alignment.Center,
-                    ) { androidx.compose.material3.Icon(FamIcons.Spark, contentDescription = "Ask ${Access.name("steward")}", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(circle * .55f)) }
+                    ) { androidx.compose.material3.Icon(FamIcons.Spark, contentDescription = "Ask ${Access.name("assistant")}", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(circle * .55f)) }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); StewardButton(prefs, tileFor(current)) }
+            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); AssistantButton(prefs, tileFor(current)) }
         }
         return
     }
@@ -164,8 +164,8 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f),
         )
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); if (!(assistantInBar && showNav)) StewardButton(prefs, tileFor(current)) }
-            if (assistantInBar && showNav) StewardSheet(prefs, tileFor(current))
+            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); if (!(assistantInBar && showNav)) AssistantButton(prefs, tileFor(current)) }
+            if (assistantInBar && showNav) AssistantSheet(prefs, tileFor(current))
             AnimatedVisibility(
                 showNav,
                 enter = slideInHorizontally(tween(260)) { it } + expandHorizontally(tween(260), expandFrom = Alignment.Start),
@@ -181,7 +181,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                         onClick = { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(t) },
                         icon = { TabIcon(t, on, if (big) 36.dp else 24.dp) },
                         label = {
-                            // One line, shrinking to fit ("Thereabouts" on a narrow phone).
+                            // One line, shrinking to fit ("Map" on a narrow phone).
                             val size = if (big) 16.sp else 12.sp
                             androidx.compose.foundation.text.BasicText(
                                 label, maxLines = 1,
@@ -206,7 +206,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         return
     }
     val orbInBar = assistantInBar && showNav
-    val orbRight = prefs.stewardSide != "left"
+    val orbRight = prefs.assistantSide != "left"
     androidx.compose.runtime.SideEffect { FabSpot.orbOnRight = orbInBar && orbRight }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { FabSpot.orbOnRight = false } }
     Box(Modifier.fillMaxSize()) {
@@ -224,7 +224,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         },
     ) { padding ->
         // The screens have their own top bars; this just keeps them above the tab bar.
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content(current); if (!orbInBar) StewardButton(prefs, tileFor(current)) }
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content(current); if (!orbInBar) AssistantButton(prefs, tileFor(current)) }
     }
     if (orbInBar) {
         // Layered over the bar's top edge, in the corner the person chose, so the sections scroll by underneath.
@@ -236,7 +236,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
             enter = slideInVertically(tween(260)) { it } + androidx.compose.animation.fadeIn(tween(260)),
             exit = slideOutVertically(tween(220)) { it } + androidx.compose.animation.fadeOut(tween(220)),
         ) { AssistantOrb(150.dp, peeking = true, onRight = orbRight) }
-        StewardSheet(prefs, tileFor(current))
+        AssistantSheet(prefs, tileFor(current))
     }
     }
 }
@@ -308,7 +308,7 @@ fun tabLook(t: Tab): Triple<ImageVector, ImageVector, String> = when (t) {
     Tab.Home -> Triple(Icons.Filled.Home, Icons.Outlined.Home, "Home")
     Tab.Map -> Triple(Icons.Filled.LocationOn, Icons.Outlined.LocationOn, Access.name("map"))
     Tab.Chat -> Triple(Icons.Filled.Email, Icons.Outlined.Email, Access.name("chat"))
-    Tab.Chores -> Triple(FamIcons.Upkeep, FamIcons.Upkeep, Access.name("chores"))
+    Tab.Chores -> Triple(FamIcons.ChoreBoard, FamIcons.ChoreBoard, Access.name("chores"))
     Tab.Lists -> Triple(tileIcon("todos"), tileIcon("todos"), Access.name("todos"))
     Tab.Calendar -> Triple(tileIcon("calendar"), tileIcon("calendar"), Access.name("calendar"))
     Tab.Routines -> Triple(tileIcon("routines"), tileIcon("routines"), Access.name("routines"))
@@ -324,11 +324,11 @@ fun TabIcon(t: Tab, on: Boolean, size: androidx.compose.ui.unit.Dp) {
             Tab.Home -> Pictures.Home(s)
             Tab.Map -> Pictures.Map(s)
             Tab.Chat -> Pictures.Talk(s)
-            Tab.Chores -> Pictures.Upkeep(s)
-            Tab.Lists -> Pictures.Docket(s)
+            Tab.Chores -> Pictures.ChoreBoard(s)
+            Tab.Lists -> Pictures.Todos(s)
             Tab.Calendar -> Pictures.Calendar(s)
-            Tab.Routines -> Pictures.Rhythms(s)
-            Tab.Meals -> Pictures.Pantry(s)
+            Tab.Routines -> Pictures.RoutinePlans(s)
+            Tab.Meals -> Pictures.MealBook(s)
         }
         return
     }

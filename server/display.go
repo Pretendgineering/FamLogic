@@ -1,6 +1,6 @@
 package main
 
-// Corkboard: the family display (the TV app, and display tablets). One request
+// Family display: the family display (the TV app, and display tablets). One request
 // gives the display everything it shows (the board); parents can start quiet
 // time (nap time) and push a message to every display from their phone. The
 // display's look follows the sun at home: light in the morning, darker towards
@@ -154,7 +154,7 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 	board := map[string]any{
 		"family": s.familyName(), "now": now.UnixMilli(), "sun": sun, "quiet": quiet, "messages": msgs,
 		"canControl": mayControlDisplays(me),
-		"steward":    s.mayTalkToSteward(me),
+		"steward":    s.mayTalkToAssistant(me),
 		"modules":    enabledIDs(on),
 		"apps":       st.Apps,
 		"photos":     st.Photos,

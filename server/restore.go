@@ -8,7 +8,7 @@ package main
 //	chat.db         every chat, as a clean copy of the database
 //	media/          chat photos and voice clips
 //	timeline/       the feed, a file a day
-//	steward/        Steward conversations
+//	assistant/        Assistant conversations
 //	caldav/         calendar details only calendar apps use
 //	vault/          the Markdown notes (chores, lists, calendar, routines, meals, recipes, people)
 //	backup.json     what made it, and when

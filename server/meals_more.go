@@ -1,6 +1,6 @@
 package main
 
-// Pantry, more: which meal slots the week shows, and the recipe book's changes
+// Meals, more: which meal slots the week shows, and the recipe book's changes
 // (tags, who may change a recipe, removing one).
 
 import (

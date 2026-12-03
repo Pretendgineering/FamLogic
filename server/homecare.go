@@ -1,14 +1,14 @@
 package main
 
-// Homestead: a simple profile of the family's home. Tick what the home has (a
+// Home care: a simple profile of the family's home. Tick what the home has (a
 // furnace, smoke alarms, gutters, a lawn...) and say which days the bins go out;
-// Homestead keeps the matching repeating chores in Upkeep (and bin days on the
+// Home care keeps the matching repeating chores in Chores (and bin days on the
 // calendar) by itself. Untick something and its chores retire. There's no
 // separate log: each chore's own history (who did it, when) is the log.
 //
 // Everything it makes is marked with where it came from (source: home:<job>) and
 // what it's for ([[Home]]), so it can be found, changed and retired reliably, and
-// other modules (and Steward) can see what belongs to the home.
+// other modules (and Assistant) can see what belongs to the home.
 
 import (
 	"net/http"
@@ -292,7 +292,7 @@ func nextWeekday(day string) time.Time {
 	return t
 }
 
-// syncHome brings Upkeep and Datebook in line with the profile: makes what's
+// syncHome brings Chores and Calendar in line with the profile: makes what's
 // missing, updates what changed, retires what's no longer wanted. lastDone
 // (optional, by job key) sets when a new job is next due; otherwise it's due one
 // interval from today, so a new home doesn't flood today's chores.

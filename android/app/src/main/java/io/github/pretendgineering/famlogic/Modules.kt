@@ -21,10 +21,10 @@ object Modules {
     /** Modules hidden on this phone by its owner (Settings → Look and Feel). */
     var hidden by androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
 
-    /** A server from before modules (no "modules" feature) is all Thereabouts. */
+    /** A server from before modules (no "modules" feature) is all MapShare. */
     fun on(features: Set<String>?, id: String): Boolean =
         id !in hidden && (features == null || "modules" !in features || "module:$id" in features)
 
-    /** For modules newer than Thereabouts: only when the server says it's on. */
+    /** For modules newer than Map: only when the server says it's on. */
     fun has(features: Set<String>?, id: String): Boolean = id !in hidden && features != null && "module:$id" in features
 }

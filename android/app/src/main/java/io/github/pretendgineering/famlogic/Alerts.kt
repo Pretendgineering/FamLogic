@@ -128,28 +128,28 @@ object Alerts {
                 if (!prefs.notifySos) return
                 notify(context, CHANNEL_ALERTS, sosId(e.memberId), "${e.name} is OK", "They ended their SOS.", e.memberId)
             }
-            // Upkeep: a chore for you, or (for parents) one someone did.
-            // A child asked for something through Steward (to parents).
+            // Chores: a chore for you, or (for parents) one someone did.
+            // A child asked for something through Assistant (to parents).
             "ask_parent" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} asks", e.title, e.memberId)
             "chore" -> {
                 if (e.kind == "done") {
                     if (e.memberId in prefs.mutedPeople) return
                     val stars = if (e.level > 0) "  ★ ${e.level}" else ""
-                    notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} did a chore", e.title + stars, e.memberId, upkeep = true)
+                    notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} did a chore", e.title + stars, e.memberId, choreBoard = true)
                 } else if (e.kind == "barter") {
-                    notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} wants to trade", "“${e.title}” for ★ ${e.level}. Yes or no?", e.memberId, upkeep = true)
+                    notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} wants to trade", "“${e.title}” for ★ ${e.level}. Yes or no?", e.memberId, choreBoard = true)
                 } else if (e.kind == "due") {
                     val stars = if (e.level > 0) "  ★ ${e.level}" else ""
-                    notify(context, CHANNEL_ALERTS, eventId(e), "Time for a job", e.title + stars, "", upkeep = true)
+                    notify(context, CHANNEL_ALERTS, eventId(e), "Time for a job", e.title + stars, "", choreBoard = true)
                 } else {
-                    notify(context, CHANNEL_ALERTS, eventId(e), "A job for you", e.title + " (from ${e.name})", e.memberId, upkeep = true)
+                    notify(context, CHANNEL_ALERTS, eventId(e), "A job for you", e.title + " (from ${e.name})", e.memberId, choreBoard = true)
                 }
             }
             // Rewards: a child asked (to parents), or a parent answered (to the child).
             "reward" -> when (e.kind) {
-                "asked" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} asked for a reward", "${e.title} (★ ${e.level})", e.memberId, upkeep = true)
-                "approved" -> notify(context, CHANNEL_ALERTS, eventId(e), "Yes: ${e.title}", "${e.name} said yes. ★ ${e.level} spent.", "", upkeep = true)
-                else -> notify(context, CHANNEL_ALERTS, eventId(e), "Not this time", "${e.name} said no to ${e.title}.", "", upkeep = true)
+                "asked" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} asked for a reward", "${e.title} (★ ${e.level})", e.memberId, choreBoard = true)
+                "approved" -> notify(context, CHANNEL_ALERTS, eventId(e), "Yes: ${e.title}", "${e.name} said yes. ★ ${e.level} spent.", "", choreBoard = true)
+                else -> notify(context, CHANNEL_ALERTS, eventId(e), "Not this time", "${e.name} said no to ${e.title}.", "", choreBoard = true)
             }
             // Safety: check-in windows and rides.
             "checkin_remind" -> notify(context, CHANNEL_ALERTS, eventId(e), "Check in when you get to ${e.place}", "Tap Check in on FamLogic when you're there.", "")
@@ -257,12 +257,12 @@ object Alerts {
     /** Opens the map centred on [memberId]. */
     fun clearChat(context: Context, conv: String) = ChatNotify.clear(context, conv)
 
-    fun openMapIntent(context: Context, memberId: String?, requestCode: Int, upkeep: Boolean = false, open: String = ""): PendingIntent =
+    fun openMapIntent(context: Context, memberId: String?, requestCode: Int, choreBoard: Boolean = false, open: String = ""): PendingIntent =
         PendingIntent.getActivity(
             context, requestCode,
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .apply { if (open.isNotEmpty()) putExtra(EXTRA_OPEN_SCREEN, open) else if (upkeep) putExtra(EXTRA_OPEN_UPKEEP, true) else putExtra(EXTRA_FOCUS_MEMBER, memberId) },
+                .apply { if (open.isNotEmpty()) putExtra(EXTRA_OPEN_SCREEN, open) else if (choreBoard) putExtra(EXTRA_OPEN_UPKEEP, true) else putExtra(EXTRA_FOCUS_MEMBER, memberId) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -280,8 +280,8 @@ object Alerts {
         hereFor: String = "",
         /** Adds 👍 and ❤️ buttons that send this person a nudge. */
         nudgeFor: String = "",
-        /** Tapping opens Upkeep instead of the map. */
-        upkeep: Boolean = false,
+        /** Tapping opens Chores instead of the map. */
+        choreBoard: Boolean = false,
         /** Adds an "On my way" button (to their SOS or pick-up request). */
         comingFor: String = "",
         /** Adds a "Call" button, if they've given their number. */
@@ -300,7 +300,7 @@ object Alerts {
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openMapIntent(context, memberId, id, upkeep, open))
+            .setContentIntent(openMapIntent(context, memberId, id, choreBoard, open))
             .setAutoCancel(true)
             .setWhen(System.currentTimeMillis())
         if (sos) {

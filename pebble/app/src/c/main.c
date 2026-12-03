@@ -52,7 +52,7 @@ static int s_count;          // people received so far (me included, first)
 static bool s_loaded;        // a full list has arrived
 static Fence s_fences[MAX_FENCES];
 
-// Your chores due now (Upkeep), from the phone.
+// Your chores due now (Chores), from the phone.
 #define MAX_CHORES 8
 typedef struct {
   char id[16];

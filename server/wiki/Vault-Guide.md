@@ -43,7 +43,7 @@ Meals/                 one note per week: 2026-W49.md
 Meals/Recipes/         one note per recipe: Lasagne.md
 Routines/              recurring checklists: Bedtime.md
 Meetings/              family meetings (Meetings): 2026-11-29 Sunday family meeting.md
-Rhythms/               which routine is current when: School days.md
+Schedules/               which routine is current when: School days.md
 ```
 
 - File names are the note's title, plus `.md`. Avoid `/ \ : * ? " < > |` in titles

@@ -118,7 +118,7 @@ func TestBackupAndRestore(t *testing.T) {
 	}
 }
 
-func TestStewardRecipe(t *testing.T) {
+func TestAssistantRecipe(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +145,7 @@ func TestStewardRecipe(t *testing.T) {
 	}
 }
 
-func TestStewardNoteTools(t *testing.T) {
+func TestAssistantNoteTools(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	step := 0
@@ -182,13 +182,13 @@ func TestStewardNoteTools(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(filepath.Dir(vault), "escape.md")); err == nil {
 		t.Fatal("wrote outside the vault")
 	}
-	// The console admin can talk to Steward too.
+	// The console admin can talk to Assistant too.
 	if st, _ := e.status("GET", "/api/steward", "", nil); st != 200 {
 		t.Fatalf("admin steward: %d", st)
 	}
 }
 
-func TestStewardUndo(t *testing.T) {
+func TestAssistantUndo(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	vault := filepath.Join(filepath.Dir(e.path), "vault")

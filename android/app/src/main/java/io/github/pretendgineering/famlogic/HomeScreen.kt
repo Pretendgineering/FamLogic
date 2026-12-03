@@ -142,7 +142,7 @@ import java.io.IOException
 
 /**
  * The home screen: tiles for what this person uses. A live map tile that opens
- * Thereabouts, chat, SOS, check-in, and (as they arrive) the other modules.
+ * Map, chat, SOS, check-in, and (as they arrive) the other modules.
  * Adults arrange their own; parents arrange children's in the web console.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,10 +155,10 @@ fun HomeScreen(
     onOpenChat: (String) -> Unit = { onOpen(Tab.Chat) },
 ) {
     if (Profiles.open) ProfilesDialog(prefs)
-    if (Driveway.open) DrivewayDialog(prefs)
-    if (Homestead.open) HomesteadDialog(prefs)
-    if (Huddle.open) HuddleDialog(prefs)
-    if (Corkboard.open) CorkboardDialog(prefs)
+    if (VehicleLog.open) VehicleLogDialog(prefs)
+    if (HomeCare.open) HomeCareDialog(prefs)
+    if (MeetingRoom.open) MeetingRoomDialog(prefs)
+    if (FamilyDisplay.open) FamilyDisplayDialog(prefs)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var members by remember { mutableStateOf<List<Member>>(emptyList()) }
@@ -182,7 +182,7 @@ fun HomeScreen(
                 val res = api.members(since = prefs.eventCursor)
                 Alerts.handle(context, res.events)
                 Access.update(context, res)
-                Steward.noteFeatures(prefs, res.features)
+                Assistant.noteFeatures(prefs, res.features)
                 members = res.members.sortedBy { it.id == prefs.memberId } // you last
                 familyName = res.server.name
                 tileUrl = res.server.tileUrl
@@ -209,7 +209,7 @@ fun HomeScreen(
         "ride" -> Access.can("requests") && "requests" in features && !Access.isDisplay && t !in Modules.hidden
         "steward" -> false // the corner button does this now; old layouts with the tile just skip it
         "profiles" -> Modules.has(features, "profiles") && Access.can("profiles") && prefs.access != "dependent"
-        "display" -> Modules.has(features, "display") && Corkboard.mayControl(prefs) && !Access.isDisplay
+        "display" -> Modules.has(features, "display") && FamilyDisplay.mayControl(prefs) && !Access.isDisplay
         "homestead" -> Modules.has(features, "homestead") && Access.can("homestead") && prefs.access != "dependent"
         "meetings" -> Modules.has(features, "meetings") && Access.can("meetings") && prefs.access != "dependent"
         "garage" -> (Modules.has(features, "garage") && Access.can("garage") && prefs.access != "dependent") || "soon:garage" in features
@@ -220,7 +220,7 @@ fun HomeScreen(
         "feed" -> Access.can("feed") && !Access.isDisplay
         "whoshome", "weather" -> locationOn && Access.can("map")
         "quickadd" -> Modules.has(features, "todos") && Access.can("todos") && !Access.isDisplay
-        "quiet" -> Modules.has(features, "display") && Corkboard.mayControl(prefs) && !Access.isDisplay
+        "quiet" -> Modules.has(features, "display") && FamilyDisplay.mayControl(prefs) && !Access.isDisplay
         "frame" -> !Access.isDisplay
         "startroutine" -> Modules.has(features, "routines") && Access.can("routines") && !Access.isChild && !Access.isDisplay
         "chores" -> Modules.has(features, Modules.CHORES) && Access.can("chores") && prefs.access != "dependent"
@@ -333,12 +333,12 @@ fun HomeScreen(
                         "calendar" -> onOpen(Tab.Calendar)
                         "routines" -> onOpen(Tab.Routines)
                         "meals" -> onOpen(Tab.Meals)
-                        "steward" -> Steward.sheetOpen = true
-                        "display" -> Corkboard.open = true
-                        "homestead" -> Homestead.open = true
-                        "meetings" -> Huddle.open = true
+                        "steward" -> Assistant.sheetOpen = true
+                        "display" -> FamilyDisplay.open = true
+                        "homestead" -> HomeCare.open = true
+                        "meetings" -> MeetingRoom.open = true
                         "profiles" -> Profiles.open = true
-                        "garage" -> if (Modules.has(features, "garage")) Driveway.open = true else Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
+                        "garage" -> if (Modules.has(features, "garage")) VehicleLog.open = true else Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
                         "nudges" -> shortcut = "nudges"
                         "ride" -> shortcut = "ride"
                         "quickadd" -> shortcut = "quickadd"
@@ -378,26 +378,26 @@ fun HomeScreen(
                     )
                     "checkin" -> ButtonTile(if (Access.pictures) "I'm here!" else "Check in", h, big,
                         picture = { Pictures.HereIAm(it) }, icon = Icons.Filled.CheckCircle) { confirmCheckIn = true }
-                    "chores" -> UpkeepTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Chores) }
+                    "chores" -> ChoreBoardTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Chores) }
                     "todos" -> ListsTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Lists) }
                     "calendar" -> CalendarTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }
                     "routines" -> RoutinesTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Routines) }
                     "meals" -> MealsTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Meals) }
-                    "steward" -> SimpleTile(Access.name("steward"), "Ask, add or change anything", h, big, icon = FamIcons.Spark) { Steward.sheetOpen = true }
-                    "display" -> if (t.h() >= 2 || t.w(cols) >= 3) CorkboardTile(prefs, h, t.w(cols), t.h(), big) { Corkboard.open = true } else SimpleTile(Access.name("display"), if (Corkboard.quietOn) "Quiet time is on" else "Quiet time, messages", h, big, icon = tileIcon("display")) { Corkboard.open = true }
-                    "homestead" -> if (t.h() >= 2 || t.w(cols) >= 3) HomesteadTile(prefs, h, t.w(cols), t.h(), big) { Homestead.open = true } else {
-                        LaunchedEffect(Unit) { Homestead.refresh(prefs) }
+                    "steward" -> SimpleTile(Access.name("steward"), "Ask, add or change anything", h, big, icon = FamIcons.Spark) { Assistant.sheetOpen = true }
+                    "display" -> if (t.h() >= 2 || t.w(cols) >= 3) FamilyDisplayTile(prefs, h, t.w(cols), t.h(), big) { FamilyDisplay.open = true } else SimpleTile(Access.name("display"), if (FamilyDisplay.quietOn) "Quiet time is on" else "Quiet time, messages", h, big, icon = tileIcon("display")) { FamilyDisplay.open = true }
+                    "homestead" -> if (t.h() >= 2 || t.w(cols) >= 3) HomeCareTile(prefs, h, t.w(cols), t.h(), big) { HomeCare.open = true } else {
+                        LaunchedEffect(Unit) { HomeCare.refresh(prefs) }
                         val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-                        val next = Homestead.data?.jobs?.firstOrNull()
-                        SimpleTile(Access.name("homestead"), next?.let { (if (it.due <= today) "Now: " else "Next: ") + it.title } ?: "Your home's upkeep", h, big, picture = { Pictures.Home(it) }, icon = tileIcon("homestead")) { Homestead.open = true }
+                        val next = HomeCare.data?.jobs?.firstOrNull()
+                        SimpleTile(Access.name("homestead"), next?.let { (if (it.due <= today) "Now: " else "Next: ") + it.title } ?: "Your home's upkeep", h, big, picture = { Pictures.Home(it) }, icon = tileIcon("homestead")) { HomeCare.open = true }
                     }
-                    "meetings" -> if (t.h() >= 2 || t.w(cols) >= 3) HuddleTile(prefs, h, t.w(cols), t.h(), big) { Huddle.open = true } else {
-                        LaunchedEffect(Unit) { Huddle.refresh(prefs) }
-                        val next = Huddle.data?.meetings?.firstOrNull()
-                        SimpleTile(Access.name("meetings"), next?.title ?: "Family meetings", h, big, icon = tileIcon("meetings")) { Huddle.open = true }
+                    "meetings" -> if (t.h() >= 2 || t.w(cols) >= 3) MeetingRoomTile(prefs, h, t.w(cols), t.h(), big) { MeetingRoom.open = true } else {
+                        LaunchedEffect(Unit) { MeetingRoom.refresh(prefs) }
+                        val next = MeetingRoom.data?.meetings?.firstOrNull()
+                        SimpleTile(Access.name("meetings"), next?.title ?: "Family meetings", h, big, icon = tileIcon("meetings")) { MeetingRoom.open = true }
                     }
-                    "profiles" -> if (t.h() >= 2 || t.w(cols) >= 3) DossierTile(prefs, h, t.w(cols), t.h(), big) { Profiles.open = true } else SimpleTile(Access.name("profiles"), "Allergies, medicines, contacts", h, big, icon = tileIcon("profiles")) { Profiles.open = true }
-                    "garage" -> if (Modules.has(features, "garage")) SimpleTile(Access.name("garage"), "Fill-ups, mileage, services", h, big, icon = tileIcon("garage")) { Driveway.open = true }
+                    "profiles" -> if (t.h() >= 2 || t.w(cols) >= 3) ProfileBookTile(prefs, h, t.w(cols), t.h(), big) { Profiles.open = true } else SimpleTile(Access.name("profiles"), "Allergies, medicines, contacts", h, big, icon = tileIcon("profiles")) { Profiles.open = true }
+                    "garage" -> if (Modules.has(features, "garage")) SimpleTile(Access.name("garage"), "Fill-ups, mileage, services", h, big, icon = tileIcon("garage")) { VehicleLog.open = true }
                         else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
                     in SOON_TILES -> SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
                     "nudges" -> ButtonTile(Access.name("nudges"), h, big, picture = { Pictures.Nudge(it) }, icon = tileIcon("nudges")) { shortcut = "nudges" }
@@ -491,8 +491,8 @@ fun HomeScreen(
         "quickadd" -> QuickAddPopup(prefs) { shortcut = "" }
         "quiet" -> QuietPopup(prefs) { shortcut = "" }
         "startroutine" -> {
-            LaunchedEffect(Unit) { Rhythms.refresh(prefs) }
-            val rs = Rhythms.data?.routines.orEmpty()
+            LaunchedEffect(Unit) { RoutinePlans.refresh(prefs) }
+            val rs = RoutinePlans.data?.routines.orEmpty()
             if (rs.isNotEmpty()) StartRoutineDialog(prefs, rs, members.filter { it.role != "dependent" }) { shortcut = "" }
         }
     }
@@ -645,7 +645,7 @@ fun fitUnit(height: Dp, base: Dp, gap: Dp = 12.dp, pad: Dp = 12.dp): Dp {
 
 val PLACEHOLDER_TILES = listOf("nudges", "ride")
 
-/** Modules switched on but still being built: a tile that says so (and opens Steward, which can keep their notes already). */
+/** Modules switched on but still being built: a tile that says so (and opens Assistant, which can keep their notes already). */
 val SOON_TILES = listOf("outings", "garage", "ledger", "pets", "contacts")
 
 /** Glance tiles: at-a-glance things that aren't a module of their own. */
@@ -665,7 +665,7 @@ fun tileIcon(id: String): ImageVector = when (id) {
     "checkin" -> Icons.Filled.CheckCircle
     "calendar" -> Icons.Filled.DateRange
     "todos" -> Icons.AutoMirrored.Filled.List
-    "chores" -> FamIcons.Upkeep
+    "chores" -> FamIcons.ChoreBoard
     "meals" -> Icons.Filled.ShoppingCart
     "routines" -> Icons.Filled.Refresh
     "nudges" -> Icons.Filled.Favorite
@@ -1256,7 +1256,7 @@ private fun MapTile(
                 corner = 22.dp,
                 roundBottom = compact,
             )
-            // The map is a preview: a tap anywhere opens Thereabouts.
+            // The map is a preview: a tap anywhere opens Map.
             Box(Modifier.fillMaxSize().clickable(onClickLabel = "Open the map", onClick = onClick))
         }
         if (!compact) Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1289,7 +1289,7 @@ private fun whereShort(m: Member): String {
 }
 
 /**
- * Chitchat. Half width: two quick buttons, the family chat and the last chat you
+ * Chat. Half width: two quick buttons, the family chat and the last chat you
  * had open. Full width (or big): the latest messages, each with the sender's face.
  */
 @Composable

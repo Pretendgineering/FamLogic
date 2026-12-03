@@ -47,7 +47,7 @@ func TestEvalHarness(t *testing.T) {
 	}))
 	defer llm.Close()
 	var progress int
-	rep := runEval(context.Background(), StewardEndpoint{URL: llm.URL, Model: "fake", Source: "server"}, "skills", []string{"quick"}, func(evalReport) { progress++ })
+	rep := runEval(context.Background(), AssistantEndpoint{URL: llm.URL, Model: "fake", Source: "server"}, "skills", []string{"quick"}, func(evalReport) { progress++ })
 	byID := map[string]evalResult{}
 	for _, r := range rep.Results {
 		byID[r.ID] = r
@@ -71,7 +71,7 @@ func TestEvalHarness(t *testing.T) {
 }
 
 // The main model is down: the fallback answers. The main one hands a request on: same.
-func TestStewardFallback(t *testing.T) {
+func TestAssistantFallback(t *testing.T) {
 	answer := func(text string) *httptest.Server {
 		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":%q}}]}`, text)
@@ -91,22 +91,22 @@ func TestStewardFallback(t *testing.T) {
 			mom = m
 		}
 	}
-	say := []StewardMsg{{Role: "user", Text: "hello"}}
-	s.store.SetSteward(StewardConfig{Enabled: true, URL: "http://127.0.0.1:1/v1", Model: "local", Source: "builtin",
-		Fallback: &StewardEndpoint{URL: cloud.URL, Model: "big"}})
-	reply, st, err := s.stewardAnswer(context.Background(), &mom, say, "")
+	say := []AssistantMsg{{Role: "user", Text: "hello"}}
+	s.store.SetAssistant(AssistantConfig{Enabled: true, URL: "http://127.0.0.1:1/v1", Model: "local", Source: "builtin",
+		Fallback: &AssistantEndpoint{URL: cloud.URL, Model: "big"}})
+	reply, st, err := s.assistantAnswer(context.Background(), &mom, say, "")
 	if err != nil || reply != "From the cloud." || !st.Fallback {
 		t.Fatalf("down: %q %+v %v", reply, st, err)
 	}
-	s.store.SetSteward(StewardConfig{Enabled: true, URL: handsOn.URL, Model: "local", Source: "builtin", HandOff: true,
-		Fallback: &StewardEndpoint{URL: cloud.URL, Model: "big"}})
-	reply, st, err = s.stewardAnswer(context.Background(), &mom, say, "")
+	s.store.SetAssistant(AssistantConfig{Enabled: true, URL: handsOn.URL, Model: "local", Source: "builtin", HandOff: true,
+		Fallback: &AssistantEndpoint{URL: cloud.URL, Model: "big"}})
+	reply, st, err = s.assistantAnswer(context.Background(), &mom, say, "")
 	if err != nil || reply != "From the cloud." || st.Why != "handed on" {
 		t.Fatalf("handed on: %q %+v %v", reply, st, err)
 	}
 	// No fallback: the error comes back.
-	s.store.SetSteward(StewardConfig{Enabled: true, URL: "http://127.0.0.1:1/v1", Model: "local"})
-	if _, _, err := s.stewardAnswer(context.Background(), &mom, say, ""); err == nil {
+	s.store.SetAssistant(AssistantConfig{Enabled: true, URL: "http://127.0.0.1:1/v1", Model: "local"})
+	if _, _, err := s.assistantAnswer(context.Background(), &mom, say, ""); err == nil {
 		t.Fatal("no fallback: should fail")
 	}
 }

@@ -1,7 +1,7 @@
 package main
 
-// Steward's note tools: besides FamLogic's own actions (which keep permissions,
-// stars and reminders right), Steward can read the vault guide and read and
+// Assistant's note tools: besides FamLogic's own actions (which keep permissions,
+// stars and reminders right), Assistant can read the vault guide and read and
 // write notes directly, for anything the actions don't cover (and for modules
 // that are still coming, whose notes live in their folders already).
 // Writing notes is for grown-ups; children use the actions.
@@ -16,7 +16,7 @@ import (
 )
 
 func init() {
-	stewardTools = append(stewardTools, stewardNoteTools...)
+	assistantTools = append(assistantTools, assistantNoteTools...)
 }
 
 // notePath turns a vault-relative path into a file path, refusing anything outside
@@ -43,7 +43,7 @@ func (s *Server) notePath(rel string, writing bool) (string, error) {
 	return filepath.Join(s.vault.dir, filepath.FromSlash(clean)), nil
 }
 
-var stewardNoteTools = []stewardTool{
+var assistantNoteTools = []assistantTool{
 	{"read_vault_guide", "The vault's formatting guide: folders, note types and their exact formats, and the rules. Read it before writing any note.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return map[string]any{"guide": vaultGuide}
@@ -135,9 +135,9 @@ var stewardNoteTools = []stewardTool{
 		}},
 }
 
-// stewardPages describes each page Steward can be asked from, so it knows what
+// assistantPages describes each page Assistant can be asked from, so it knows what
 // "this" means ("add eggs to this", "move this to Friday").
-var stewardPages = map[string]string{
+var assistantPages = map[string]string{
 	"home":        "the Home screen",
 	"thereabouts": "Map (who's where, fences)",
 	"chores":      "Chores (chores and stars)",

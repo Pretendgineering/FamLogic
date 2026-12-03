@@ -9,7 +9,7 @@ when the sun rises and sets).
 
 Down the right side are buttons for the **Map** (where everyone is), the **Feed** (today so far),
 **Assistant** (ask by talking into the remote), **Calendar** (what's coming up) and **Meals**
-(meals) and **Meetings** ([family meetings](Huddle.md)), then **Apps** (every app on the TV) and **Settings**. These are the
+(meals) and **Meetings** ([family meetings](Meetings.md)), then **Apps** (every app on the TV) and **Settings**. These are the
 **Quick Access Modules**: choose which show in **Settings → Quick Access Modules**. Assistant also has its own round button at
 the bottom right, always there.
 

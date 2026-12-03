@@ -44,12 +44,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Homestead: the home's profile. Tick what the home has and which days the bins go
+ * Home care: the home's profile. Tick what the home has and which days the bins go
  * out; the server keeps the matching upkeep as ordinary chores (for anyone) and bin
  * days on the calendar. Each chore's history is the log. Parents set it up.
  */
-object Homestead {
-    /** The Homestead screen is open (from its home tile). */
+object HomeCare {
+    /** The Home care screen is open (from its home tile). */
     var open by mutableStateOf(false)
     var data by mutableStateOf<HomeData?>(null)
     suspend fun refresh(prefs: Prefs) { data = runCatching { Api(prefs.serverUrl, prefs.token).home() }.getOrDefault(data) }
@@ -96,19 +96,19 @@ fun everyText(e: String): String = when (e) {
 }
 
 @Composable
-fun HomesteadDialog(prefs: Prefs) {
-    Dialog(onDismissRequest = { Homestead.open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        HomesteadScreen(prefs) { Homestead.open = false }
+fun HomeCareDialog(prefs: Prefs) {
+    Dialog(onDismissRequest = { HomeCare.open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HomeCareScreen(prefs) { HomeCare.open = false }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun HomesteadScreen(prefs: Prefs, onBack: () -> Unit) {
+fun HomeCareScreen(prefs: Prefs, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { Homestead.refresh(prefs) }
-    val d = Homestead.data
+    LaunchedEffect(Unit) { HomeCare.refresh(prefs) }
+    val d = HomeCare.data
     // The profile being changed (parents): starts from what's saved.
     var features by remember(d) { mutableStateOf(d?.features?.toSet() ?: emptySet()) }
     var bins by remember(d) { mutableStateOf(d?.bins ?: "") }
@@ -136,7 +136,7 @@ fun HomesteadScreen(prefs: Prefs, onBack: () -> Unit) {
                                 runCatching { Api(prefs.serverUrl, prefs.token).choreDone(j.id) }
                                     .onSuccess { Toast.makeText(context, "Done: ${j.title}", Toast.LENGTH_SHORT).show() }
                                     .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
-                                Homestead.refresh(prefs); Upkeep.refresh(prefs)
+                                HomeCare.refresh(prefs); ChoreBoard.refresh(prefs)
                             }
                         }) { Text("Done") }
                     }
@@ -175,7 +175,7 @@ fun HomesteadScreen(prefs: Prefs, onBack: () -> Unit) {
                                 .onSuccess { Toast.makeText(context, "Saved; the chores are up to date", Toast.LENGTH_SHORT).show() }
                                 .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                             saving = false
-                            Homestead.refresh(prefs); Upkeep.refresh(prefs); Datebook.refresh(prefs)
+                            HomeCare.refresh(prefs); ChoreBoard.refresh(prefs); Agenda.refresh(prefs)
                         }
                     }) { Text(if (saving) "Saving…" else "Save") }
                 }

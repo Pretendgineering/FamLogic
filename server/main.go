@@ -1,4 +1,4 @@
-// FamLogic server: a small, private, self-hosted family hub. Modules: Thereabouts
+// FamLogic server: a small, private, self-hosted family hub. Modules: Map
 // (location sharing, SOS, fences, trips), and more to come (chat, planner, chores).
 package main
 
@@ -156,7 +156,7 @@ func main() {
 	go app.KeepWrapUp(bg)
 	go app.KeepCheckPlans(bg)
 	go app.KeepFeeds(bg)
-	app.startBrainIfChosen() // Steward's built-in model, if it uses one
+	app.startBrainIfChosen() // Assistant's built-in model, if it uses one
 
 	go func() {
 		log.Printf("FamLogic %s listening on %s (data in %s, vault in %s, running as %d:%d)", version, cfg.Listen, cfg.DataDir, cfg.VaultDir, os.Getuid(), os.Getgid())

@@ -49,12 +49,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /*
- * Driveway: the family's vehicles, a tab each: the numbers (odometer, economy, fuel
+ * Vehicles: the family's vehicles, a tab each: the numbers (odometer, economy, fuel
  * spend), the latest fill-ups and services, and a quick fill-up. The console has the
- * full page; Steward logs a fill-up from a sentence.
+ * full page; Assistant logs a fill-up from a sentence.
  */
 
-object Driveway {
+object VehicleLog {
     var open by mutableStateOf(false)
     /** Open straight onto a fill-up (after leaving a fuel station). */
     var fillNow by mutableStateOf(false)
@@ -90,21 +90,21 @@ suspend fun Api.vehicles(units: String): Vehicles {
 private fun localUnits(): String = java.util.Locale.getDefault().country.let { if (it in setOf("US", "LR", "MM")) "mi" else "km" }
 
 @Composable
-fun DrivewayDialog(prefs: Prefs) {
-    Dialog(onDismissRequest = { Driveway.open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        DrivewayScreen(prefs) { Driveway.open = false }
+fun VehicleLogDialog(prefs: Prefs) {
+    Dialog(onDismissRequest = { VehicleLog.open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        VehicleLogScreen(prefs) { VehicleLog.open = false }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DrivewayScreen(prefs: Prefs, onBack: () -> Unit) {
+fun VehicleLogScreen(prefs: Prefs, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<Vehicles?>(null) }
     var pick by rememberSaveable { mutableStateOf("") }
     var filling by remember { mutableStateOf(false) }
-    LaunchedEffect(Driveway.fillNow, data) { if (Driveway.fillNow && data?.list?.isNotEmpty() == true) { Driveway.fillNow = false; filling = true } }
+    LaunchedEffect(VehicleLog.fillNow, data) { if (VehicleLog.fillNow && data?.list?.isNotEmpty() == true) { VehicleLog.fillNow = false; filling = true } }
     val api = { Api(prefs.serverUrl, prefs.token) }
     suspend fun load() { runCatching { data = api().vehicles(localUnits()) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
     LaunchedEffect(Unit) { load() }

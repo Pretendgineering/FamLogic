@@ -31,10 +31,10 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
- * Corkboard from a parent's phone: start quiet time (nap time) on the TV and family
+ * Family display from a parent's phone: start quiet time (nap time) on the TV and family
  * displays, or send them a message ("Inside voices please, the baby's asleep").
  */
-object Corkboard {
+object FamilyDisplay {
     var open by mutableStateOf(false)
     var quietOn by mutableStateOf(false)
     var quietUntil by mutableStateOf(0L)
@@ -61,34 +61,34 @@ object Corkboard {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CorkboardDialog(prefs: Prefs) {
+fun FamilyDisplayDialog(prefs: Prefs) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     // With more than one display, first choose which ("" = all of them).
     var target by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { Corkboard.refresh(prefs) }
-    val choose = Corkboard.displays.size > 1 && target == null
+    LaunchedEffect(Unit) { FamilyDisplay.refresh(prefs) }
+    val choose = FamilyDisplay.displays.size > 1 && target == null
     val to = target.orEmpty()
-    val name = Corkboard.displays.find { it.first == to }?.second ?: if (Corkboard.displays.size > 1) "All displays" else "The TV"
+    val name = FamilyDisplay.displays.find { it.first == to }?.second ?: if (FamilyDisplay.displays.size > 1) "All displays" else "The TV"
     val api = { Api(prefs.serverUrl, prefs.token) }
     fun quiet(minutes: Int?) = scope.launch {
         runCatching { if (minutes == null) api().call("DELETE", "/api/display/quiet") else api().call("POST", "/api/display/quiet", JSONObject().put("minutes", minutes).put("to", to)) }
             .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
-        Corkboard.refresh(prefs)
+        FamilyDisplay.refresh(prefs)
     }
     AlertDialog(
-        onDismissRequest = { Corkboard.open = false },
+        onDismissRequest = { FamilyDisplay.open = false },
         title = { Text(if (choose) "Which display?" else name) },
         text = {
             if (choose) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf("" to "All displays") + Corkboard.displays).forEach { (id, n) ->
+                (listOf("" to "All displays") + FamilyDisplay.displays).forEach { (id, n) ->
                     OutlinedButton(onClick = { target = id }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text(n) }
                 }
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Quiet time", style = MaterialTheme.typography.titleMedium)
-                if (Corkboard.quietOn && (Corkboard.quietFor.isEmpty() || Corkboard.quietFor == to)) {
-                    Text(if (Corkboard.quietUntil > 0) "On until ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(Corkboard.quietUntil))}" else "On until someone ends it",
+                if (FamilyDisplay.quietOn && (FamilyDisplay.quietFor.isEmpty() || FamilyDisplay.quietFor == to)) {
+                    Text(if (FamilyDisplay.quietUntil > 0) "On until ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(FamilyDisplay.quietUntil))}" else "On until someone ends it",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilledTonalButton(onClick = { quiet(null) }) { Text("End quiet time") }
                 } else {
@@ -114,7 +114,7 @@ fun CorkboardDialog(prefs: Prefs) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { Corkboard.open = false }) { Text(if (choose) "Cancel" else "Done") } },
-        dismissButton = if (!choose && Corkboard.displays.size > 1) ({ TextButton(onClick = { target = null }) { Text("Back") } }) else null,
+        confirmButton = { TextButton(onClick = { FamilyDisplay.open = false }) { Text(if (choose) "Cancel" else "Done") } },
+        dismissButton = if (!choose && FamilyDisplay.displays.size > 1) ({ TextButton(onClick = { target = null }) { Text("Back") } }) else null,
     )
 }

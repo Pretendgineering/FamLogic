@@ -4,8 +4,8 @@ A self-hosted family hub: location sharing, chat, chores and more, on your own s
 
 ## Features
 
-- **Map:** family map, SOS, check-ins, fences, trips ([guide](server/wiki/Thereabouts.md))
-- **Chat:** family, group and one-to-one chat with photos and voice ([guide](server/wiki/Chitchat.md))
+- **Map:** family map, SOS, check-ins, fences, trips ([guide](server/wiki/Map.md))
+- **Chat:** family, group and one-to-one chat with photos and voice ([guide](server/wiki/Chat.md))
 - **Chores:** chores with optional stars, stored as Markdown (Obsidian-friendly)
 - **Family feed:** the day's timeline, one swipe from Home
 - **Assistant:** a family assistant, and scoped API keys for your own AI agent ([guide](server/wiki/Vault-Guide.md))

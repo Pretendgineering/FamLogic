@@ -45,7 +45,7 @@ func TestMeetings(t *testing.T) {
 			t.Fatalf("note lacks %q:\n%s", want, raw)
 		}
 	}
-	// Send: the two jobs with someone go onto the Docket, once.
+	// Send: the two jobs with someone go onto the Lists, once.
 	_, b = e.status("POST", "/api/meetings/"+id+"/send", f.mom, nil)
 	if b["sent"].(float64) != 2 {
 		t.Fatalf("sent: %v", b["sent"])

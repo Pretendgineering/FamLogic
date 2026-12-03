@@ -352,8 +352,8 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
             }
         }
         SwitchRow(title = "Keep it on the home screen", detail = "Off: the bar slides away on Home, where the tiles lead everywhere.", checked = onHome, onChange = { onHome = it; prefs.navOnHome = it })
-        var left by remember { mutableStateOf(prefs.stewardSide == "left") }
-        SwitchRow(title = "Assistant button on the left", detail = "The round button that stands up over the bar. Off: it's on the right.", checked = left, onChange = { left = it; prefs.stewardSide = if (it) "left" else "right" })
+        var left by remember { mutableStateOf(prefs.assistantSide == "left") }
+        SwitchRow(title = "Assistant button on the left", detail = "The round button that stands up over the bar. Off: it's on the right.", checked = left, onChange = { left = it; prefs.assistantSide = if (it) "left" else "right" })
     }
 }
 

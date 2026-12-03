@@ -202,7 +202,7 @@ class Prefs(context: Context) {
         get() = sp.getString("dark_mode", "system") ?: "system"
         set(v) = sp.edit { putString("dark_mode", v) }
 
-    /** Whether the family has the Thereabouts (location) module on; from the server. */
+    /** Whether the family has the Map (location) module on; from the server. */
     var locationModule: Boolean
         get() = sp.getBoolean("module_thereabouts", true)
         set(v) = sp.edit { putBoolean("module_thereabouts", v) }
@@ -250,7 +250,7 @@ class Prefs(context: Context) {
     var pictureIcons: Boolean
         get() = sp.getBoolean("picture_icons", false)
         set(v) = sp.edit { putBoolean("picture_icons", v) }
-    /** Plain names (Map, Chat…) instead of the modules' own (Thereabouts, Chitchat…). This device only. */
+    /** Plain names (Map, Chat…) instead of the modules' own (Map, Chat…). This device only. */
 
     /** Voice engine: "auto", "phone" (Android's own speech) or "server" (the family's server). */
     /** Tiles across the home screen: 2 or 3 (0, not chosen, means 3). */
@@ -262,7 +262,7 @@ class Prefs(context: Context) {
         get() = sp.getString("nav_tabs", "") ?: ""
         set(v) = sp.edit { putString("nav_tabs", v) }
     /** Which side the assistant's button sits on, in the bottom bar and when it floats: "right" (usual) or "left". */
-    var stewardSide: String
+    var assistantSide: String
         get() = sp.getString("steward_side", "right") ?: "right"
         set(v) = sp.edit { putString("steward_side", v) }
     /** Whether the bottom bar stays on the home screen too (it does, unless switched off). */

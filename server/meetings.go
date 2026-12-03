@@ -1,9 +1,9 @@
 package main
 
-// Family meetings: a parent writes a short agenda (or asks Steward to), then the family
+// Family meetings: a parent writes a short agenda (or asks Assistant to), then the family
 // clicks through it on the TV, a tablet or the console, like slides. On each slide the
 // family can hand out jobs (to someone, or asking for a volunteer) and keep notes; when
-// it's over, the jobs go onto the Docket. A meeting is a note in the vault's Meetings/
+// it's over, the jobs go onto the Lists. A meeting is a note in the vault's Meetings/
 // folder, readable and editable anywhere:
 //
 //	---
@@ -21,7 +21,7 @@ package main
 //
 // Each "## " heading is a slide, the text under it is what's on the slide, "- [ ]"
 // lines are jobs (with "@Name" when someone has it; without, it needs a volunteer) and
-// "> " lines are the notes. A job sent to the Docket is marked "📋".
+// "> " lines are the notes. A job sent to the Todos is marked "📋".
 
 import (
 	"fmt"
@@ -40,7 +40,7 @@ import (
 type MeetingJob struct {
 	Text string `json:"text"`
 	Who  string `json:"who,omitempty"`  // member id; "" = needs a volunteer
-	Sent bool   `json:"sent,omitempty"` // on the Docket already
+	Sent bool   `json:"sent,omitempty"` // on the Lists already
 }
 
 type MeetingSlide struct {
@@ -333,7 +333,7 @@ func (s *Server) handleMeeting(w http.ResponseWriter, r *http.Request, me *Membe
 	s.meetingReply(w, me, s.meetings.parse(n, s.store.Members()), nil)
 }
 
-// meetingInput is a whole meeting as sent by the app, console or Steward. Jobs can
+// meetingInput is a whole meeting as sent by the app, console or Assistant. Jobs can
 // name their person by id or by name.
 type meetingInput struct {
 	Title  string `json:"title"`
@@ -607,7 +607,7 @@ func (s *Server) handleMeetingNote(w http.ResponseWriter, r *http.Request, me *M
 	s.meetingReply(w, me, m, err)
 }
 
-// POST /api/meetings/{id}/send: the meeting's jobs that have someone go onto the Docket
+// POST /api/meetings/{id}/send: the meeting's jobs that have someone go onto the Lists
 // (a to-do list called "From family meetings"), once each. Jobs still needing a
 // volunteer stay on the meeting.
 func (s *Server) handleMeetingSend(w http.ResponseWriter, r *http.Request, me *Member) {

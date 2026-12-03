@@ -50,7 +50,7 @@ object FamIcons {
         }.build()
     }
 
-    /** Steward: a small butler in silhouette (a head, a bow tie, a tailcoat), like a sign on a door. */
+    /** Assistant: a small butler in silhouette (a head, a bow tie, a tailcoat), like a sign on a door. */
     val Spark: ImageVector by lazy {
         ImageVector.Builder("Butler", 24.dp, 24.dp, 24f, 24f).apply {
             path(fill = SolidColor(Color.Black)) {
@@ -66,9 +66,9 @@ object FamIcons {
         }.build()
     }
 
-    /** Upkeep: a little scroll, rolled at the top left and bottom right, with two lines on it. */
-    val Upkeep: ImageVector by lazy {
-        ImageVector.Builder("Upkeep", 24.dp, 24.dp, 24f, 24f).apply {
+    /** Chores: a little scroll, rolled at the top left and bottom right, with two lines on it. */
+    val ChoreBoard: ImageVector by lazy {
+        ImageVector.Builder("Chores", 24.dp, 24.dp, 24f, 24f).apply {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
                 moveTo(17.5f, 4.5f); lineTo(7f, 4.5f); arcTo(2f, 2f, 0f, false, false, 7f, 8.5f); lineTo(8f, 8.5f)
                 moveTo(8f, 6.5f); lineTo(8f, 19.5f); lineTo(18.5f, 19.5f)

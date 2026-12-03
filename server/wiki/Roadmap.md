@@ -1,6 +1,6 @@
 # FamLogic roadmap
 
-FamLogic is a self-hosted family hub built from modules; location sharing (the Thereabouts module) came first. How the pieces fit together is in [Architecture](Architecture.md).
+FamLogic is a self-hosted family hub built from modules; location sharing (the Map module) came first. How the pieces fit together is in [Architecture](Architecture.md).
 
 ## Principles
 
@@ -12,7 +12,7 @@ FamLogic is a self-hosted family hub built from modules; location sharing (the T
 6. **Kid-proof.** Children never need to manage a password; parents can see children's chats, and can revoke any device.
 7. **Off means off, and each switch says what it shares.** Switches that affect others live on the server; personal alert choices live on the phone.
 8. **Every kind of family.** Don't assume the children go to school, that weekdays look alike, or that there are two parents. Homeschooling, unschooling, co-ops, shift work and shared custody are all normal: places are whatever the family names them, routines and check-ins are open-ended (any days, any times, changed as often as life does), and examples in the apps say "Co-op", "Grandma's" or "Practice" as often as "School".
-9. **Everything connects.** Any piece of information (a person, a pet, a car, a bill, a recipe, an appointment) can be linked to anything it's relevant to, entered by talking to Steward (self-hosted or cloud AI), seen and edited in Obsidian by those who like to, and kept local and private. FamLogic remembers it all and reminds you of what you need when you need it.
+9. **Everything connects.** Any piece of information (a person, a pet, a car, a bill, a recipe, an appointment) can be linked to anything it's relevant to, entered by talking to Assistant (self-hosted or cloud AI), seen and edited in Obsidian by those who like to, and kept local and private. FamLogic remembers it all and reminds you of what you need when you need it.
 
 ### The long view
 FamLogic aims to be the one family platform: location (in place of Life360), the family calendar, lists and chores (FamilyWall, Yuvomi, Google Keep), car upkeep (LubeLogger), activity (Strava), budget and more, for any age, family shape, lifestyle and level of tech comfort. Self-hosted first; later perhaps a hosted cloud version by subscription, with the strictest privacy policy we can write (your data is yours, never sold, never used for ads or training, exportable and deletable in one click). We're in alpha: this is the direction, not a promise of dates.
@@ -24,7 +24,7 @@ Status: ✅ done · 🔨 next · ⏳ queued
 ### ✅ Phase 0: FamLogic foundation (0.15.0)
 - FamLogic as a suite: one app, one Docker image (`ghcr.io/pretendgineering/famlogic`), one data folder.
 - Module system on the server, first-run module chooser and Settings → Modules in the web console; apps learn which modules are on.
-- Web console restructured: rail navigation with Home, Thereabouts, module pages, Family, Devices and Settings (Modules, Server, AI & API).
+- Web console restructured: rail navigation with Home, Map, module pages, Family, Devices and Settings (Modules, Server, AI & API).
 - Parent/child roles on every person, set in Family.
 
 ### ✅ Phase 1a and 2: Roles and Chat (0.16.0)
@@ -38,7 +38,7 @@ Status: ✅ done · 🔨 next · ⏳ queued
 - **Themes,** chosen per device (app) or per browser (console), each with light and dark: **Default** (a muted Dracula), Warm paper, Forest, Ocean, and High contrast. (Purple was dropped in 0.20; renamed and joined by many more in 0.23.)
 
 ### ✅ Phase 3b: Home screen, parents' controls and tablets (0.19.0)
-- **Home screen** with tiles: a live map that opens Thereabouts, chat with the latest message, SOS, check-in, and module tiles as they arrive. Adults arrange their own; parents arrange children's.
+- **Home screen** with tiles: a live map that opens Map, chat with the latest message, SOS, check-in, and module tiles as they arrive. Adults arrange their own; parents arrange children's.
 - **Parents' controls:** one family **parent PIN** (set by an admin) locks settings on children's devices and displays; per child, parents start from the *younger* or *older* preset and switch sections and features on or off.
 - **Chat moderation:** a child's new group waits for a parent's OK; parents can pause, block or delete chats with a child in them and delete messages; anyone can delete their own messages and **mute** a chat (1 h, 8 h, until tomorrow, always).
 - **Device mode:** phone, interactive tablet or **display tablet** (full screen, screen on while charging, no location sharing, settings behind the PIN).
@@ -46,7 +46,7 @@ Status: ✅ done · 🔨 next · ⏳ queued
 - Small things: rotating keeps what you typed; a camera icon that takes a new photo or picks one; senders' pictures in chat; a clearer selected tab.
 
 ### ✅ Phase 3c: Access & Control, grandparents and a friendlier app (0.20.0)
-- **Module names** with a vibe: Thereabouts, **Chitchat**, **Datebook**, **Docket**, **Upkeep**, **Rhythms**, **Pantry**, **Corkboard**, **Front Room**, **Steward** (nudges stay nudges). **Plain Labels** switch (Customize, and the console's Look) for Map, Chat, Calendar…
+- **Module names** with a vibe: Map, **Chat**, **Calendar**, **Lists**, **Chores**, **Routines**, **Meals**, **Family display**, **Front Room**, **Assistant** (nudges stay nudges). **Plain Labels** switch (Customize, and the console's Look) for Map, Chat, Calendar…
 - **Access & Control** page in the console: everyone in a list that opens into their switches. Per child: a preset, then each module **Off / View only / Can add / Full** and single features; bigger buttons and picture icons; their home screen (drag to reorder, sizes); **open their settings for 10 minutes** from afar. The parent PIN lives here.
 - **Grandparents:** a role with the whole app but no parents' controls or children's chats; bigger buttons and picture icons as options.
 - **Children's settings:** none for younger children, only Customize/Account/About for older ones; the secret way in is holding the family name for 5 seconds, then the parent PIN.
@@ -59,7 +59,7 @@ Status: ✅ done · 🔨 next · ⏳ queued
 ### ✅ Voice for chat (0.21.0)
 - Built into the server image: Whisper (speech to text) and Piper (reading aloud; Kokoro since 0.25), private and the same everywhere; the phone's own speech where it works better (Automatic: the Google edition uses it when present).
 - Younger children: a big push-to-talk smiley that pops and glows while held, sends what they said and reads it back; new messages read aloud; "Oops, try again!" when nothing was understood. Everyone else: a small talk button that types into the message box. A per-child switch in Access & Control.
-- Next for voice: the Pebble (hold to talk on watches with a microphone), the TV and Control Deck, and talking to your own agent (Steward).
+- Next for voice: the Pebble (hold to talk on watches with a microphone), the TV and Control Deck, and talking to your own agent (Assistant).
 
 ### ✅ Home and chat polish (0.22.0)
 - Arranging Home: tiles follow your finger and the others make room as you drag; the corner grip stretches an outline that snaps to half width, full width or big.
@@ -68,20 +68,20 @@ Status: ✅ done · 🔨 next · ⏳ queued
 
 ### ✅ Layout, settings and looks (0.23.0)
 - **Settings in seven pages,** edge to edge: Location Sharing, You, Look and Feel, Alerts & Safety, Groups & Fences, Watch & Ring, About (with Device Mode folded under Advanced). Lists that are only just too long squeeze their rows to fit instead of scrolling a few pixels.
-- **Home screen:** flat, edge-to-edge tiles (squares appear only while arranging); a **drawer of tiles** to drag onto the screen; half-width tiles keep their size (the map too); the Chitchat tile's half size has quick buttons for the family chat and your last chat; **chat shortcut** tiles open one chosen chat, with that person's face; "coming soon" tiles for planned modules. Module switches in Look and Feel (admins: the family's; everyone else: hide on this phone).
+- **Home screen:** flat, edge-to-edge tiles (squares appear only while arranging); a **drawer of tiles** to drag onto the screen; half-width tiles keep their size (the map too); the Chat tile's half size has quick buttons for the family chat and your last chat; **chat shortcut** tiles open one chosen chat, with that person's face; "coming soon" tiles for planned modules. Module switches in Look and Feel (admins: the family's; everyone else: hide on this phone).
 - **Map:** opens where it last was and jumps (rather than flies) to the family, so there's no jittery first load.
 - **Talking:** a wide talk bar above the message box for children and tablets; a friendlier, grinning smiley.
 - **Themes:** Hannah's Theme, Hobbit Door, Boring Blue, Lofi Cabin, Logic Noir, Suspicious Orange, And Chill, Night Shift, Gamer Mode, Grandma's Couch. More icon colours, a colour mixer and many more emoji.
 
 ### ✅ Voices and layout (0.25.0)
-- **Reading aloud:** Kokoro voices on the server (warm female and male), each person's chosen **reading voice**, a small speaker beside every text message, emoji and stretched words tidied before reading; a plain microphone for grown-ups, a smiley with sound waves for children; a paper airplane for the children's Chitchat; "Sent!" instead of reading the whole message back.
+- **Reading aloud:** Kokoro voices on the server (warm female and male), each person's chosen **reading voice**, a small speaker beside every text message, emoji and stretched words tidied before reading; a plain microphone for grown-ups, a smiley with sound waves for children; a paper airplane for the children's Chat; "Sent!" instead of reading the whole message back.
 - **Home screen:** 2 or 3 tiles across (Look and Feel), tiles 1 to 3 columns wide and 1 or 2 rows tall.
 - **Console:** the same edge-to-edge design language as the app (flat sections, hairlines, the map to the edges).
 
-### ✅ Upkeep, the family feed and Steward keys (0.27.0)
-- **Upkeep (chores)**, the first module on the Markdown vault: each chore is a note in `Chores/` (who, how often, when it's next due, optional **stars**), so Obsidian, the console, the app and AI agents all share it. Children tick theirs off with a big round tick (done straight away; parents are told and can undo); parents add chores, tick for someone, and see everyone's stars.
+### ✅ Chores, the family feed and Assistant keys (0.27.0)
+- **Chores (chores)**, the first module on the Markdown vault: each chore is a note in `Chores/` (who, how often, when it's next due, optional **stars**), so Obsidian, the console, the app and AI agents all share it. Children tick theirs off with a big round tick (done straight away; parents are told and can undo); parents add chores, tick for someone, and see everyone's stars.
 - **The family feed:** swipe right from Home for today's timeline ("Sam got to School", "Mia did *Unload the dishwasher* ★2"), with earlier days a tap away. Kept on the server for 60 days, with the same who-sees-what rules as alerts.
-- **Steward API keys:** the console (Settings → AI & API) makes named keys with scopes (people, chores, feed, location), shown once, logged and revocable; agents act as a grown-up named after the key. An OpenAPI description at `/api/v1/openapi.json`, and rules for agents in the vault guide. ("Tell Sam to unload the dishwasher" works today with an agent like Hermes; talking to it from the app comes with Steward.)
+- **Assistant API keys:** the console (Settings → AI & API) makes named keys with scopes (people, chores, feed, location), shown once, logged and revocable; agents act as a grown-up named after the key. An OpenAPI description at `/api/v1/openapi.json`, and rules for agents in the vault guide. ("Tell Sam to unload the dishwasher" works today with an agent like Hermes; talking to it from the app comes with Assistant.)
 - **Home:** the map tile takes any size (a plain preview when it's one tile wide or tall, its title bar from 2×2); dragging a tile now makes room wherever you hold it; the resize bars are easier to grab near the screen edge without triggering Back. Module switches live only in the console now: on a phone, tiles you don't want go in the drawer.
 
 ### Design rules
@@ -90,7 +90,7 @@ Status: ✅ done · 🔨 next · ⏳ queued
 - **The second colour is for small accents** (tile icons, the family name, selected chips and switches); the main colour is for actions.
 
 ### Design rule: tiles grow into mini versions
-A module's home tile is a **shortcut when small** (an icon, a name, a count) and a **live mini version when 2×2 or larger**: Upkeep shows the chores due, ticked right on the tile; Docket will show its lists and Datebook the next few events the same way. Opening the tile still goes to the full screen. One tile wide or tall, a tile becomes a strip of its newest items (across or down) with as many as fit.
+A module's home tile is a **shortcut when small** (an icon, a name, a count) and a **live mini version when 2×2 or larger**: Chores shows the chores due, ticked right on the tile; Lists will show its lists and Calendar the next few events the same way. Opening the tile still goes to the full screen. One tile wide or tall, a tile becomes a strip of its newest items (across or down) with as many as fit.
 
 ### ✅ Back to cards (0.26.0)
 - After trying the flat, edge-to-edge look, the app and console go back to **rounded cards with a little depth** (Material You): settings in cards, home tiles as spaced cards; every arranging behaviour stays (tap to select, edge bars, gliding tiles, the drawer). The map's pull-up sheet stays.
@@ -99,14 +99,14 @@ A module's home tile is a **shortcut when small** (an icon, a name, a count) and
 
 The map, chat and safety features are what families use every day. Next, each gets a round of real-use polish before any new module starts. After that, modules come **one at a time**, each finished (app, console, watch, docs) before the next.
 
-### ✅ 1. Map (Thereabouts), 0.24.0
+### ✅ 1. Map (Map), 0.24.0
 - The map fills the screen; the people are in a **pull-up sheet** (peek, half, full) that you drag or scroll; landscape tablets keep them beside the map.
 - **Pins:** a "how long ago" tag, an arrow for the way someone's heading, a pulsing halo during an SOS, and one shared pin (stacked faces) for people in the same spot.
 - **Fences edited on the map:** long-press to drop one, drag inside to move, drag the edge dot to resize, name and save in a bar at the bottom.
 - **Trips** as a day **timeline** of stops and drives; **Share** a trip to a chat.
 - **Resting** phones update less often and wake on movement (the significant-motion sensor); "last seen" worded the same everywhere, and honest about old locations.
 
-### ✅ 2. Chat (Chitchat), 0.32.0
+### ✅ 2. Chat (Chat), 0.32.0
 - "Message" from a person's card on the map; reply to a message; reactions (the friendly nudges).
 - Photos: a full-screen viewer (pinch to zoom, save), several sent at once.
 - Voice messages (tap the mic when the box is empty); search across your chats; a "new messages" button when you've scrolled back; "is typing…".
@@ -123,7 +123,7 @@ A walkthrough in the web console that sets everything up properly the first time
 - **About you and the server:** your name, the family's name, the admin password, and the **parent PIN** (what it's for, and why children's devices need it).
 - **Who's in your family?** Add each person with their role, in plain words: "a parent", "a grandparent", "a child", "someone who doesn't use the app (a baby)".
 - **For each child:** "Can they read yet?" (picks the younger or older preset and picture icons), "Do they have their own phone or tablet?", "Should they be able to start chats, send photos, pause their location?", "Male or female reading voice?". Each answer sets the matching switches, with a short line on what it does.
-- **Modules:** which parts the family wants (Thereabouts, Chitchat, and the ones coming), with a sentence each.
+- **Modules:** which parts the family wants (Map, Chat, and the ones coming), with a sentence each.
 - **Places and groups:** add Home and the places you go often (a co-op, lessons, work, Grandma's) as fences (address search), and whether anyone needs a separate group (grandparents, friends).
 - **Getting phones connected:** invites with QR codes for each person, in the order they were added, ticked off as each phone joins.
 - **A short tour** at the end: where each setting lives now, so they can find it again.
@@ -135,57 +135,57 @@ A walkthrough in the web console that sets everything up properly the first time
 
 ### ⏳ 6. Modules, one at a time
 In this order (each is finished before the next starts):
-1. ✅ **Docket** (called Odds & Ends until 0.41.0; to-dos and lists), 0.34.0: shared lists and someone's to-dos as Markdown, sections, `@who`, tick from the tile, Steward can add and tick.
-2. ✅ **Upkeep** (chores), 0.27.0. Next for it: chores on the Pebble, a "spend stars" list of rewards, and talking to Steward from the app ("I finished the dishwasher").
-3. ✅ **Rhythms** (routines), 0.36.0: checklists that come round at a time on chosen days, current routine per person, ticks clear each time.
-4. ✅ **Datebook** (calendar), 0.35.0: events as Markdown, repeats, two-way CalDAV with phones (DAVx5, iPhone, Thunderbird), agenda tile, Steward can read and add. Outside calendars by link since 0.40.0.
-5. ✅ **Pantry** (meals and recipes), 0.36.0: the week's meals as Markdown, recipes, ingredients to the Shopping list in one tap.
-6. **Steward** (the agent bridge): your own AI agent, using FamLogic's API with scoped keys and the vault guide; voice in, voice out.
-7. ✅ **Corkboard** (the TV app, 0.43.0). Front Room (Control Deck round two) still to come.
+1. ✅ **Lists** (called Odds & Ends until 0.41.0; to-dos and lists), 0.34.0: shared lists and someone's to-dos as Markdown, sections, `@who`, tick from the tile, Assistant can add and tick.
+2. ✅ **Chores** (chores), 0.27.0. Next for it: chores on the Pebble, a "spend stars" list of rewards, and talking to Assistant from the app ("I finished the dishwasher").
+3. ✅ **Routines** (routines), 0.36.0: checklists that come round at a time on chosen days, current routine per person, ticks clear each time.
+4. ✅ **Calendar** (calendar), 0.35.0: events as Markdown, repeats, two-way CalDAV with phones (DAVx5, iPhone, Thunderbird), agenda tile, Assistant can read and add. Outside calendars by link since 0.40.0.
+5. ✅ **Meals** (meals and recipes), 0.36.0: the week's meals as Markdown, recipes, ingredients to the Shopping list in one tap.
+6. **Assistant** (the agent bridge): your own AI agent, using FamLogic's API with scoped keys and the vault guide; voice in, voice out.
+7. ✅ **Family display** (the TV app, 0.43.0). Front Room (Control Deck round two) still to come.
 
-### ✅ Steward everywhere, 0.39.0
-- A small Steward button in the corner of every screen (app and console, not Chat): tell it what to add, change or remove there. It knows which page it was asked from, and the page updates after it answers.
+### ✅ Assistant everywhere, 0.39.0
+- A small Assistant button in the corner of every screen (app and console, not Chat): tell it what to add, change or remove there. It knows which page it was asked from, and the page updates after it answers.
 - It uses FamLogic's own actions where one fits (chores, events, lists, meals, recipes) and otherwise reads the vault guide and reads and writes notes directly (grown-ups only), so it already works for modules still being built.
-- Shown only when Steward is on (set up during first-run setup, or later in Settings → AI & API).
+- Shown only when Assistant is on (set up during first-run setup, or later in Settings → AI & API).
 
-### ✅ 0.40.0: Steward polish, outside calendars, setup questions, Who's Who
-- **Steward:** Undo puts back everything its last answer changed (leaving anything changed again since); each answer lists what it changed; hold to talk to it in the web console too.
-- **Datebook:** outside calendars by link (school terms, sports, holidays). Parents add them; everyone sees them, read-only, in the app, the console and on phones through calendar sync.
+### ✅ 0.40.0: Assistant polish, outside calendars, setup questions, Who's Who
+- **Assistant:** Undo puts back everything its last answer changed (leaving anything changed again since); each answer lists what it changed; hold to talk to it in the web console too.
+- **Calendar:** outside calendars by link (school terms, sports, holidays). Parents add them; everyone sees them, read-only, in the app, the console and on phones through calendar sync.
 - **Setup:** a few questions about the family (pets, a car, a home, routines, money, health, AI help) suggest modules; the same questions are under Settings → Modules → Help me choose.
 - **Who's Who (profiles):** birthday, allergies, medicines, sleep, likes, dislikes, sizes, doctor, emergency contacts and notes for each person, in their People note. Everyone sees them; parents change anyone's, older children and grandparents their own. Print or share one as a page for a sitter, with the parents' numbers.
 
-### ✅ 0.41.0: Docket, and Steward sorts your day
-- **Odds & Ends is now Docket:** what's on the docket. One-off jobs, errands and projects (not the regular chores, which are Upkeep), and shared lists like Shopping.
-- **Ramble it off:** tell Steward everything you need to do today and it sorts each thing: regular jobs become chores, anything at a set time goes on the calendar, one-off jobs go on your Docket, and things to buy go on Shopping. Everything can still be done by hand; Steward is optional.
+### ✅ 0.41.0: Lists, and Assistant sorts your day
+- **Odds & Ends is now Lists:** what's on the docket. One-off jobs, errands and projects (not the regular chores, which are Chores), and shared lists like Shopping.
+- **Ramble it off:** tell Assistant everything you need to do today and it sorts each thing: regular jobs become chores, anything at a set time goes on the calendar, one-off jobs go on your Lists, and things to buy go on Shopping. Everything can still be done by hand; Assistant is optional.
 
-### ✅ 0.42.0: Homestead
-- **Homestead** is a simple profile of your home: tick what it has (furnace, smoke alarms, fridge filter, gutters, a lawn, a septic tank and more) and which days the bins and recycling go out. FamLogic keeps the matching upkeep as ordinary chores in Upkeep (for anyone) and puts bin days on the calendar. Untick something and its chores retire; each chore's history is the log.
-- Steward can set up the home and tick off its jobs ("I changed the furnace filter").
-- Driveway (vehicles) and Menagerie (pets) will work the same way: a profile and a log for each, feeding chores, the calendar and, later, the budget.
+### ✅ 0.42.0: Home care
+- **Home care** is a simple profile of your home: tick what it has (furnace, smoke alarms, fridge filter, gutters, a lawn, a septic tank and more) and which days the bins and recycling go out. FamLogic keeps the matching upkeep as ordinary chores in Chores (for anyone) and puts bin days on the calendar. Untick something and its chores retire; each chore's history is the log.
+- Assistant can set up the home and tick off its jobs ("I changed the furnace filter").
+- Vehicles (vehicles) and Pets (pets) will work the same way: a profile and a log for each, feeding chores, the calendar and, later, the budget.
 
-### ✅ 0.43.0: Corkboard, the TV app
+### ✅ 0.43.0: Family display, the TV app
 - **A FamLogic app for Google TV** (its own download, famlogic-tv.apk): the family's day on the big screen. Today's feed, what's coming up, routines on now, meals, chores and who's where, moved through with the remote, plus shortcuts to your TV apps (Jellyfin, Spotify, SmartTube or any you pick).
 - **Follows the sun:** light in the morning, dimming towards evening, dark at night, from sunrise and sunset at home.
 - **Quiet time:** parents and grandparents start it from the TV tile on their phone or the console's TV page (30 minutes, an hour, two, or until ended); the TV shows a calm quiet-time screen until it ends.
 - **Messages to the TV:** type or say one ("Inside voices please, the baby's asleep") and it shows big on the TV until someone presses OK.
-- Can be the TV's home screen (see the Corkboard guide).
+- Can be the TV's home screen (see the Family display guide).
 
 ### ✅ 0.44.0: The TV as one dashboard
-- **One screen, no scrolling:** a greeting for the time of day, and the family's Routines (on now and later today), Upkeep and Docket side by side.
-- **Buttons down the right** for the map, the feed, Steward (by the remote's microphone), Datebook and Pantry; choose which in Customize.
+- **One screen, no scrolling:** a greeting for the time of day, and the family's Routines (on now and later today), Chores and Lists side by side.
+- **Buttons down the right** for the map, the feed, Assistant (by the remote's microphone), Calendar and Meals; choose which in Customize.
 - **The launcher** shows 1 to 6 big picture tiles; parents can upload a picture for any app on the console's TV page.
 
 ### ✅ 0.55.1: Plainer words, fewer warnings, and tidier pages
-- **Plain wording is the default** (console and app): Map, Chat, Calendar and so on, with Steward's plain name now **Assistant**. It can still be switched off.
+- **Plain wording is the default** (console and app): Map, Chat, Calendar and so on, with Assistant's plain name now **Assistant**. It can still be switched off.
 - **Fences start smaller:** 50 m, or 150 ft where people think in feet. The size choices follow your region too.
-- **Routines say "Repeat":** a time of day and the days of the week, with the day buttons centred. The old "comes round" wording is gone from the apps, Steward and the guides.
-- **Pantry's second tab is "On hand"**; **Non-user member** is the short name for family who don't use the app; **Trash day** replaces "bins" (the chore and the calendar entry).
-- **Homestead:** any job's frequency can now be **Never**, and each job can have a **start date** (otherwise one interval from today, as before).
+- **Routines say "Repeat":** a time of day and the days of the week, with the day buttons centred. The old "comes round" wording is gone from the apps, Assistant and the guides.
+- **Meals's second tab is "On hand"**; **Non-user member** is the short name for family who don't use the app; **Trash day** replaces "bins" (the chore and the calendar entry).
+- **Home care:** any job's frequency can now be **Never**, and each job can have a **start date** (otherwise one interval from today, as before).
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
-- **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
+- **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
 ### ✅ 0.63.0: Old names scrubbed, and tiles that fit as they land
-- **The last of the old names** (Steward, Docket, Datebook, Pantry and the rest) are gone from every message, label and guide people can read, in the app, console, server and wiki. (Folder names in the notes, like `Rhythms/`, and internal code names stay, so nothing already saved breaks.)
+- **The last of the old names** (Assistant, Lists, Calendar, Meals and the rest) are gone from every message, label and guide people can read, in the app, console, server and wiki. (Folder names in the notes, like `Schedules/`, and internal code names stay, so nothing already saved breaks.)
 - **Dragging a tile in the console's Home:** a dashed outline shows where it will land, and if it is too wide for the row it says how wide it will be; it only changes size when dropped, and only as much as it has to. The app already makes room for a tile as you drag it (the others flow around) and keeps resizing within the screen.
 
 ### ✅ 0.62.0: Which model for what
@@ -224,7 +224,7 @@ In this order (each is finished before the next starts):
 ### ✅ 0.58.0: Fences in groups, reminders for everyone, a bottom bar you choose
 - **Fence groups:** give a fence a group (Shops, Fuel, Schools, Family, Work, or your own word in the console) and the lists group them. In the app, the fence editor and its More… page have chips; the console has a Group box.
 - **Look around home:** Fences has a **Find shops, fuel stations and schools near home** button (console and app, grown-ups only). It asks OpenStreetMap, sending only the coordinates of Home, and lists named places within about 3 km; tick the ones you want and each becomes a fence, with shops and fuel stations set to ask the "just been shopping?" and "did you just fill up?" questions.
-- **Fence reminders, everywhere:** remind yourself, one person or everyone in the group, when they arrive at or leave a fence, once or every time (not more than once in 30 minutes). Set them in the app (Settings → Fences), in the console (Fences), or tell Steward ("remind everyone to bring the form when they get to school"). Grown-ups see everyone's and can take any away.
+- **Fence reminders, everywhere:** remind yourself, one person or everyone in the group, when they arrive at or leave a fence, once or every time (not more than once in 30 minutes). Set them in the app (Settings → Fences), in the console (Fences), or tell Assistant ("remind everyone to bring the form when they get to school"). Grown-ups see everyone's and can take any away.
 - **A bottom bar you choose:** Settings → Look → Bottom Bar: switch sections on or off (Home plus four more on a phone), put them in order, and say whether the bar stays on the Home screen (it does now, unless you slide it away).
 - **A folder of your choice for the notes:** Settings → Server and backup → Notes vault: pick any folder inside the container (the default is `/data/vault`). Nothing is deleted: an existing vault there is used as it is, and an empty one can be filled with a copy of your notes. Needs a restart (about ten seconds). `VAULT_DIR` in the container's settings still wins.
 
@@ -234,17 +234,17 @@ In this order (each is finished before the next starts):
 - **Quicker while driving:** a driving phone reports every 5 seconds (it was every minute), and the map looks again every 4 seconds while someone is driving. Being connected to Android Auto is one more hint that makes a moving phone count as driving sooner; it never decides on its own.
 
 ### ✅ 0.56.0: Settings shades, a butler, and a way to say what's wrong
-- **Module settings shades:** in Settings → Modules, a module with settings of its own has a Settings button that opens a shade: the map's style and "soften in dark mode" (this browser), Datebook's outside calendars and phone sync, and Driveway's units (moved off the Driveway page).
+- **Module settings shades:** in Settings → Modules, a module with settings of its own has a Settings button that opens a shade: the map's style and "soften in dark mode" (this browser), Calendar's outside calendars and phone sync, and Vehicles's units (moved off the Vehicles page).
 - **Report a problem or send an idea:** Settings → Look in the console, and About in the app. It goes to the address built into the image (set `REPORT_TO` to change it), through the server's mail settings or straight to that address's mail server, is kept as a note in `reports/` either way, and the admin gets a notice. Only the words and versions are sent.
-- **Steward:** a small butler in silhouette in place of the sparkle; it can now **make a routine** (it had no way to, so it made a list); and its instructions say plainly what a chore, a routine, a list and an event are.
-- **Driveway:** an **RV, motorhome, trailer or boat** can be a vehicle. A trailer has no fuel or odometer, only services (and their reminders). Adding and changing a vehicle is one small form.
+- **Assistant:** a small butler in silhouette in place of the sparkle; it can now **make a routine** (it had no way to, so it made a list); and its instructions say plainly what a chore, a routine, a list and an event are.
+- **Vehicles:** an **RV, motorhome, trailer or boat** can be a vehicle. A trailer has no fuel or odometer, only services (and their reminders). Adding and changing a vehicle is one small form.
 - **Feed filters** in the app: Places, Jobs or Safety, and one person at a time.
 - **The AI model download** no longer makes Settings flicker: the bar moves in place.
 - **The server's log** is a readable note a day in the vault's hidden `.logs` folder (the newest 14 are kept).
 
 ### 🔨 Up next: small and medium, in this order
-0. **The local model's first-request failure:** the first prompt to the built-in model said it couldn't work and failed a tool check. Reproduce it (the Steward test script on a fresh model download), read the logs, and fix.
-3. **Steward:**
+0. **The local model's first-request failure:** the first prompt to the built-in model said it couldn't work and failed a tool check. Reproduce it (the Assistant test script on a fresh model download), read the logs, and fix.
+3. **Assistant:**
 8. **Fences, smarter:**
    - the app offering the same fence for an appointment (the console does).
 10. **Console Home:** tiles that move out of each other's way as they do on the phone, with free placement and no auto-packing.
@@ -253,81 +253,81 @@ In this order (each is finished before the next starts):
 1. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).
 2. **FamLogic Launcher:** the TV app grows into one launcher for every kind of screen. First run asks what it is (TV, a counter or wall display, a phone, a tablet); the signed-in person decides easy or adult viewing; a better app drawer, a tile that opens another launcher (so launchers can sit on top of each other), and what's in the console to match. This reshapes every version of the app, so a short design (setup screens, how layering works, what changes in each app and the console) comes first, for approval before any building.
 3. **Building a child's tablet home screen in the console,** with a small working picture of the tablet (tiles you drag, resize and set up), instead of editing a list.
-4. **Vitals:** a private cycle tracker (shared with a spouse only if you choose), and a clear "high accuracy" mode for walks, runs and rides, always visible while on and easy to switch off to save battery.
-5. **Trip planner:** vacations, road trips and day trips as an ordered agenda with optional times, hotel and rest-stop search along a route (through the same SearXNG), saved to Datebook, with packing lists in Docket.
-6. **Ledger (budget)**, then **Cameras (RTSP)**.
+4. **Health & activity:** a private cycle tracker (shared with a spouse only if you choose), and a clear "high accuracy" mode for walks, runs and rides, always visible while on and easy to switch off to save battery.
+5. **Trip planner:** vacations, road trips and day trips as an ordered agenda with optional times, hotel and rest-stop search along a route (through the same SearXNG), saved to Calendar, with packing lists in Lists.
+6. **Budget (budget)**, then **Cameras (RTSP)**.
 
 ### ✅ 0.55.0: What's in the pantry, and reminders that follow you
-- **What's in:** Pantry keeps the family's stock by category (Fridge, Freezer, Cupboard, Fruit and veg and more), with when each thing came in and how many are left; − and + as you use and buy. Type a barcode number and **Look up** fills in the name, brand and health facts from Open Food Facts (a free, open database; only the number is sent): the Nutri-Score, how processed it is, and calories, sugar, salt, fat and protein. Each thing keeps what it cost and where, so you can see prices change. In the console and the app, and Steward can check or add to it ("do we have rice?").
-- **Fences that ask:** mark a fence as a shop or a fuel station. When you leave a shop, your phone asks "Just been shopping?" and opens what's in; leaving a fuel station asks "Did you just fill up?" and opens a fill-up in Driveway. Only the person who left is asked.
+- **What's in:** Meals keeps the family's stock by category (Fridge, Freezer, Cupboard, Fruit and veg and more), with when each thing came in and how many are left; − and + as you use and buy. Type a barcode number and **Look up** fills in the name, brand and health facts from Open Food Facts (a free, open database; only the number is sent): the Nutri-Score, how processed it is, and calories, sugar, salt, fat and protein. Each thing keeps what it cost and where, so you can see prices change. In the console and the app, and Assistant can check or add to it ("do we have rice?").
+- **Fences that ask:** mark a fence as a shop or a fuel station. When you leave a shop, your phone asks "Just been shopping?" and opens what's in; leaving a fuel station asks "Did you just fill up?" and opens a fill-up in Vehicles. Only the person who left is asked.
 - **The day's wrap-up:** an evening note for parents and grandparents at a time a parent picks (Family page): the chores done and still to do, tomorrow's first events, and whether tomorrow's dinner is planned.
 
 ### ✅ 0.54.1: Tiles that follow the same rules
-- **Every tile, the same rules:** 1 x 1 is a button with its icon; wide and one row (2 x 1 and up) is its icon and its name, never cut off; one column and taller shows what fits a column (Chitchat as faces of your latest chats, chores and lists as single items); 2 x 2 and up is the full view. One-button tiles stay at 1 x 1 or 2 x 1.
+- **Every tile, the same rules:** 1 x 1 is a button with its icon; wide and one row (2 x 1 and up) is its icon and its name, never cut off; one column and taller shows what fits a column (Chat as faces of your latest chats, chores and lists as single items); 2 x 2 and up is the full view. One-button tiles stay at 1 x 1 or 2 x 1.
 - **Arranging:** hold any tile to start arranging, with that tile picked up and ready to drag (the Edit button is still there). A highlighted tile can be held and dragged too, not just resized.
 - **No limit on tiles:** the home screen takes every tile there is (it stopped at 24 before). A tile the server doesn't know yet (a newer app on an older server) is left out instead of the whole layout being refused.
 
 ### ✅ 0.54.0: A cleaner chat, a meeting builder, the TV's sky, and a picture frame
 - **Chat, cleaner:** times and dates stay out of the way: swipe a message sideways to see when it was sent, and a time marker shows after a quiet spell of an hour or more. Grown-ups get no microphones or speakers (they're part of Easy viewing now, with children's). Reading aloud is calmer and slower for everyone.
 - **Talking, for children:** hold the talk button and let go, or tap it once to start and tap again to stop; either way the message sends when they're done.
-- **Steward** is a round orb in the theme's two colours, so it's never mistaken for a microphone or a page's own button.
-- **Huddle's builder:** add sections with buttons (wins and thank-yous, coming up from the Datebook, jobs to hand out, a vote, a topic), fill them in by tapping, and move them around; no Markdown. Votes work on the TV, in the app and in the console.
+- **Assistant** is a round orb in the theme's two colours, so it's never mistaken for a microphone or a page's own button.
+- **Meetings's builder:** add sections with buttons (wins and thank-yous, coming up from the Calendar, jobs to hand out, a vote, a topic), fill them in by tapping, and move them around; no Markdown. Votes work on the TV, in the app and in the console.
 - **The TV's sky:** a quarter sun creeps in from the bottom-left corner after sunrise, is fully in at midday and sinks away before sunset; after a gap, a quarter moon does the same through the night. Their light spreads slowly across the board, pale yellow by day and silver by night, following the real sunrise and sunset at home.
 - **Picture frame tile:** a slow slideshow on the home screen. Each device picks its own photos: some from the phone, an Immich shared-album link, or the family album.
 
-### ✅ 0.53.0: Driveway, Rhythms you build, and a recipe book
-- **Driveway (vehicles):** a tab per vehicle with its fill-ups, economy (mpg, or L/100 km), fuel spend and services side by side. Log a fill-up in the console, the app, or by telling Steward ("filled up the Sienna, 15 gallons, $56"). A service that comes round again (an oil change every 6 months) becomes a reminder in Upkeep. Units follow your region until a parent picks them. Each vehicle is a note in the vault's Vehicles folder.
-- **Rhythms:** build a routine on the left (steps you can drag into order, with pictures), and keep them in the bank on the right: on a timetable, or saved for when you need them. Start any routine now for someone (or put it up on the TV), stop it, change it or delete it. Two routines can be on at once. Steward starts them too, and a **Start a routine** home tile does it in two taps.
-- **Pantry's week:** a column a day and a row for each meal the family plans: choose from morning snack, breakfast, brunch, lunch, afternoon snack, dinner and midnight snack. Dishes can be picked from your recipes.
-- **The recipe book:** your recipes on the left (search by name or ingredient, filter by tag), the one you picked on the right to read, change, print or put on the Shopping list. Methods are Markdown. Tag recipes your own way (Steward adds tags when it saves one), lock one so only parents and whoever added it can change it, and print several at once, each on its own page.
+### ✅ 0.53.0: Vehicles, Routines you build, and a recipe book
+- **Vehicles (vehicles):** a tab per vehicle with its fill-ups, economy (mpg, or L/100 km), fuel spend and services side by side. Log a fill-up in the console, the app, or by telling Assistant ("filled up the Sienna, 15 gallons, $56"). A service that comes round again (an oil change every 6 months) becomes a reminder in Chores. Units follow your region until a parent picks them. Each vehicle is a note in the vault's Vehicles folder.
+- **Routines:** build a routine on the left (steps you can drag into order, with pictures), and keep them in the bank on the right: on a timetable, or saved for when you need them. Start any routine now for someone (or put it up on the TV), stop it, change it or delete it. Two routines can be on at once. Assistant starts them too, and a **Start a routine** home tile does it in two taps.
+- **Meals's week:** a column a day and a row for each meal the family plans: choose from morning snack, breakfast, brunch, lunch, afternoon snack, dinner and midnight snack. Dishes can be picked from your recipes.
+- **The recipe book:** your recipes on the left (search by name or ingredient, filter by tag), the one you picked on the right to read, change, print or put on the Shopping list. Methods are Markdown. Tag recipes your own way (Assistant adds tags when it saves one), lock one so only parents and whoever added it can change it, and print several at once, each on its own page.
 
 ### ✅ 0.52.0: Points, trades, and modules in two panes
-- **Points** (stars are now called points). Children see a points card at the top of Upkeep: how many they have, the jobs they did this week, and how far to the next reward. Rewards can be for chosen children.
+- **Points** (stars are now called points). Children see a points card at the top of Chores: how many they have, the jobs they did this week, and how far to the next reward. Rewards can be for chosen children.
 - **Trading chores:** a child offers one of their jobs to a brother or sister for some of their points. If the other says yes, the job is theirs (its next time, if it repeats), and the points move when it's done. It all shows in the family feed, and a parent can undo a trade in the console.
-- **Steward per child:** on for older children and off for younger ones to start (console → Family → open the child). Children can only do what they could with a tap; for anything bigger, Steward asks a parent for them, and the parents get the request.
-- **Chitchat:** your chats, and a **Watched** tab with your children's chats (console and app).
-- **Console, in two panes:** Datebook (add an event on the left, the calendar on the right, outside calendars and phone sync behind a button), Upkeep (chores on the left; points, trades and rewards on the right), and Docket (shared lists and to-dos side by side, each saying what it's for, and who a list is for).
+- **Assistant per child:** on for older children and off for younger ones to start (console → Family → open the child). Children can only do what they could with a tap; for anything bigger, Assistant asks a parent for them, and the parents get the request.
+- **Chat:** your chats, and a **Watched** tab with your children's chats (console and app).
+- **Console, in two panes:** Calendar (add an event on the left, the calendar on the right, outside calendars and phone sync behind a button), Chores (chores on the left; points, trades and rewards on the right), and Lists (shared lists and to-dos side by side, each saying what it's for, and who a list is for).
 - **Everyone:** tagging an event, chore, list or reward has an Everyone choice (the whole family, family displays included), which greys out the rest. Family displays are no longer listed as people to tag.
 
 ### ✅ 0.51.0: Pictures, colour, and a console that fits together
-- **Picture icons** for every module and tile (Settings → Look and Feel → Picture icons): Chitchat is an envelope with a pencil, Upkeep a broom sweeping up dust, Homestead a cosy house, and new pictures for Dossier, Driveway, Vitals, Ledger, Huddle, Corkboard, Steward, pets, contacts and the glance tiles.
+- **Picture icons** for every module and tile (Settings → Look and Feel → Picture icons): Chat is an envelope with a pencil, Chores a broom sweeping up dust, Home care a cosy house, and new pictures for Profiles, Vehicles, Health & activity, Budget, Meetings, Family display, Assistant, pets, contacts and the glance tiles.
 - **Themes you can see:** the whole background, cards and lines take a soft wash of the theme's colour, in the app and the console. The SOS bar's tint follows the theme; its words, picture and alarm stay red.
 - **Younger children:** everyone they share a group with is already in their chats (a chat is made with the first tap), no times or dates in chats unless a parent switches them on, plain labels (Map, Chat) to start with, and a rounded map.
-- **Dossier holds the pets and the family's contacts** (Menagerie and Rolodex are part of it now): a list on the left, the one you picked on the right, a quick pop-up to add one, and printing (one page each, or everyone).
-- **Homestead looks after more than one place:** a grandparent's flat, a cabin, a barn, each with its own upkeep. Add your own jobs, and change how often any job comes round.
+- **Profiles holds the pets and the family's contacts** (Pets and Contacts are part of it now): a list on the left, the one you picked on the right, a quick pop-up to add one, and printing (one page each, or everyone).
+- **Home care looks after more than one place:** a grandparent's flat, a cabin, a barn, each with its own upkeep. Add your own jobs, and change how often any job comes round.
 - **The web console's Home** is a grid of tiles each person arranges (Arrange: drag, resize, add from the drawer, remove).
 - **Family** has everything about people in one place: open someone to set what they can use (Access & Control is part of it now), invites, groups, the parent PIN, and paired displays listed apart from people. Displays are never on the map and never warn about location or battery.
 - **Settings → Look** (for everyone): a theme picker like the app's, light or dark, plain labels, and the order of the bar on the left. Backups live only in Settings → Server and backup. The Settings icon is a gear.
 - **The main admin is a family member:** at setup (or from Family) they make their own account and sign in with it; the admin password stays for recovery.
 
 ### ✅ 0.50.1: Home tiles that grow, and nine new ones
-- **Every tile shows more as it grows:** Upkeep gets a column per person at 4 or 5 wide; Datebook a column a day at 3 or more wide; Rhythms shows every routine on now side by side; Pantry shows today's meals, then the week; Dossier shows faces with allergy and medicine badges; Homestead the next jobs and bin days; Huddle the next meeting's topics; Corkboard quiet time and the TV's last message.
+- **Every tile shows more as it grows:** Chores gets a column per person at 4 or 5 wide; Calendar a column a day at 3 or more wide; Routines shows every routine on now side by side; Meals shows today's meals, then the week; Profiles shows faces with allergy and medicine badges; Home care the next jobs and bin days; Meetings the next meeting's topics; Family display quiet time and the TV's last message.
 - **New tiles:** Today (routines on now, chores due and what's on), Who's home, Weather (from Open-Meteo, free; only your home's position, rounded to about a kilometre, is sent), Clock, Countdown (birthdays and all-day events), Sticky note (one note the whole family shares), Feed, and the buttons Quick add (straight onto Shopping or your to-dos) and Quiet time (nap time on the TV in one tap).
 - Tab names stay on one line, shrinking to fit.
 
-### ✅ 0.50.0: Steward on small computers, and Steward's own button
-- **A small prompt:** Steward now sends about 900 tokens with each request instead of about 4,500, opening the skill it needs (chores, calendar, lists...) as it goes, the way Hermes Agent does. The fixed part never changes, so model servers keep it cached. Answers are quicker and cheaper everywhere, and small models on small computers become practical.
-- **Built in:** Settings → AI checks this computer and offers small open models (Qwen3.5, Liquid LFM3, Phi-4 mini, Gemma 4) with download sizes, memory needs, licences and a guess at how quick each would be. Download one and Steward runs it right here, with nothing else to set up.
+### ✅ 0.50.0: Assistant on small computers, and Assistant's own button
+- **A small prompt:** Assistant now sends about 900 tokens with each request instead of about 4,500, opening the skill it needs (chores, calendar, lists...) as it goes, the way Hermes Agent does. The fixed part never changes, so model servers keep it cached. Answers are quicker and cheaper everywhere, and small models on small computers become practical.
+- **Built in:** Settings → AI checks this computer and offers small open models (Qwen3.5, Liquid LFM3, Phi-4 mini, Gemma 4) with download sizes, memory needs, licences and a guess at how quick each would be. Download one and Assistant runs it right here, with nothing else to set up.
 - **Or a computer at home, or the cloud,** with a second model to hand over to when the first can't answer (it's down, too slow, or says a request is too much for it), never after it has changed something.
-- **Test it:** real family requests, run on a made-up family and checked, with times. `scripts/steward-bench.sh` compares models on a graphics card or a small CPU.
+- **Test it:** real family requests, run on a made-up family and checked, with times. `scripts/assistant-bench.sh` compares models on a graphics card or a small CPU.
 - **Outside agents:** Hermes, Claude Desktop or any MCP client can use the same skills with a key (MCP address and a Hermes skill in Settings → AI).
-- **Steward's button** sits in the corner of every screen (only when Steward is set up), moving over beside a screen's own button, and above a chat's message box or the map's sheet. The Steward tile is gone.
+- **Assistant's button** sits in the corner of every screen (only when Assistant is set up), moving over beside a screen's own button, and above a chat's message box or the map's sheet. The Assistant tile is gone.
 - **Home tiles** go up to 5 x 5, taller than wide too; one-button tiles are 1 x 1 (just the icon) or 2 x 1 (with its name); a corner handle resizes both ways at once.
 
 ### ✅ 0.49.0: Kids' polish, new names, and a Home of up to 5 across
-- **For younger children:** picture icons everywhere (Datebook, Docket, Rhythms and Pantry have theirs now); no settings at all, just a colour button with each theme as a bar in its own colour (a parent still gets in the secret way); the family feed beside Home only if a parent switches it on (console → Access); bigger faces in Chitchat, and on tablets the camera sits beside the talk bar, matching it.
-- **New names:** Who's Who is now **Dossier**, Outings is **Vitals**, and Garage is **Driveway** (plain label: Vehicles). The themes And Chill and Suspicious Orange are now **Spider-Man** and **Safety Cone**.
-- **Home, 2 to 5 tiles across** (Look and Feel → Home Screen). Narrow tiles show just their icon, as shortcuts. One-button tiles (SOS, Check in, Pickup, Nudges, the TV, Dossier, Homestead, chat shortcuts) stay at most one row tall and two wide. **Nudges** (pick the nudge, then who) and **Pickup** (pick who) work now. Tile names stay on one line, and the map has rounded corners like every other tile.
+- **For younger children:** picture icons everywhere (Calendar, Lists, Routines and Meals have theirs now); no settings at all, just a colour button with each theme as a bar in its own colour (a parent still gets in the secret way); the family feed beside Home only if a parent switches it on (console → Access); bigger faces in Chat, and on tablets the camera sits beside the talk bar, matching it.
+- **New names:** Who's Who is now **Profiles**, Outings is **Health & activity**, and Garage is **Vehicles** (plain label: Vehicles). The themes And Chill and Suspicious Orange are now **Spider-Man** and **Safety Cone**.
+- **Home, 2 to 5 tiles across** (Look and Feel → Home Screen). Narrow tiles show just their icon, as shortcuts. One-button tiles (SOS, Check in, Pickup, Nudges, the TV, Profiles, Home care, chat shortcuts) stay at most one row tall and two wide. **Nudges** (pick the nudge, then who) and **Pickup** (pick who) work now. Tile names stay on one line, and the map has rounded corners like every other tile.
 - **The TV tile** asks which display first when there's more than one; quiet time and messages can go to one display or all of them.
 - **Displays are known by name:** pairing a display with a name that's already listed takes over that listing (the old pairing is signed out), and a display that's signed out is gone from the list.
 
 ### ✅ 0.48.0: The TV's screen saver
-- **Screen saver:** after the TV sits idle, a family clock (drifting, with what's next and who's home), the family photo album (drag photos or a folder onto the console), a photo link (an Immich shared album, a photo feed, a webcam), calm themes (gradient, starry sky, the season), or a mix. Any button wakes it; hold OK to ask Steward.
+- **Screen saver:** after the TV sits idle, a family clock (drifting, with what's next and who's home), the family photo album (drag photos or a folder onto the console), a photo link (an Immich shared album, a photo feed, a webcam), calm themes (gradient, starry sky, the season), or a mix. Any button wakes it; hold OK to ask Assistant.
 - **Family updates** pop up in a corner as they happen, over the screen saver and (if you like) the home screen.
 - Tidier TV: no empty launcher tiles, apps on the launcher aren't repeated in Apps, Settings in popups (Quick Access Modules, Hidden apps, Remote buttons, Screen saver), and no more hopping in the app grid.
 
-### ✅ 0.47.0: Huddle, family meetings
-- **Huddle:** a parent writes a short agenda (or asks Steward to), and the family clicks through it together on the TV, a tablet or the console: hand out jobs or ask for volunteers, keep notes, then send the jobs to the Docket. Each meeting is a note in the vault's Meetings/ folder, so it's the minutes too.
+### ✅ 0.47.0: Meetings, family meetings
+- **Meetings:** a parent writes a short agenda (or asks Assistant to), and the family clicks through it together on the TV, a tablet or the console: hand out jobs or ask for volunteers, keep notes, then send the jobs to the Lists. Each meeting is a note in the vault's Meetings/ folder, so it's the minutes too.
 - On the TV, the side buttons share the height, so more of them fit.
 
 ### ✅ 0.46.0: Calendar views, routine pictures, and a roomier TV
@@ -336,8 +336,8 @@ In this order (each is finished before the next starts):
 - **On the TV:** the map lists everyone to zoom to; the feed fills the screen and opens where things happened; hide apps from the drawer; change a tile's picture from the TV's files; a little more fits on screen; the launcher stays centred; a clearer selection.
 
 ### ✅ 0.45.1: Clearer on the TV
-- Steward has its own round button at the bottom right; the selection eases from button to button and is easy to see everywhere (it fills with the accent); the app drawer starts on the first app.
-- The Docket tile says "3 to do" or "3 left" instead of "3 to get"; the talk bar says "Hold to talk", and "let go to type it" where it types rather than sends.
+- Assistant has its own round button at the bottom right; the selection eases from button to button and is easy to see everywhere (it fills with the accent); the app drawer starts on the first app.
+- The Lists tile says "3 to do" or "3 left" instead of "3 to get"; the talk bar says "Hold to talk", and "let go to type it" where it types rather than sends.
 
 ### ✅ 0.45.0: The TV as a launcher
 - **Apps:** every app on the TV in one drawer; press and hold OK on an app to add it to the launcher, move it, see its App info or uninstall it.
@@ -346,26 +346,26 @@ In this order (each is finished before the next starts):
 - **Messages** rise in with a soft chime, and can be read aloud; a wide FamLogic banner for the TV's app row; displays are named by their own name in the console.
 
 ### 💡 Further out
-- **Ledger (budget):** bills on the calendar, spending, groceries and paying off debt (see Future modules).
+- **Budget (budget):** bills on the calendar, spending, groceries and paying off debt (see Future modules).
 - **Cameras (RTSP):** the family's cameras (doorbell, nursery, driveway) on the TV and in the app; a camera's view popping up on the TV when the doorbell rings.
 
-### 💡 Future modules (switch-on placeholders since 0.39.0: Vitals and Ledger (Driveway arrived in 0.53.0); Steward keeps their notes until each is built. Menagerie and Rolodex became part of Dossier in 0.51.0)
+### 💡 Future modules (switch-on placeholders since 0.39.0: Health & activity and Budget (Vehicles arrived in 0.53.0); Assistant keeps their notes until each is built. Pets and Contacts became part of Profiles in 0.51.0)
 Every one is a module the family can switch off, like the rest, and keeps its data as Markdown in the vault, printable or exportable where it helps.
-- **Health & activity (Vitals, grown from walks and runs):** family walks and each person's runs or bike rides (route, distance, time, pace), shared to the feed if you like. Then:
+- **Health & activity (Health & activity, grown from walks and runs):** family walks and each person's runs or bike rides (route, distance, time, pace), shared to the feed if you like. Then:
   - **Steps** from the phone and the Pebble, shown anywhere someone wants them (Home, a tile, the watch, the family display), or nowhere.
-  - **Meals and macros:** log what you ate by talking to Steward, by picking a Pantry recipe (its nutrition worked out once from the ingredients), or from a grocery receipt; calories, protein, carbs, fat and any goals you set. Ties into groceries (what's in the house), the meal plan and the budget.
+  - **Meals and macros:** log what you ate by talking to Assistant, by picking a Meals recipe (its nutrition worked out once from the ingredients), or from a grocery receipt; calories, protein, carbs, fat and any goals you set. Ties into groceries (what's in the house), the meal plan and the budget.
   - **Health data:** from Android's Health Connect and the Pebble's health service: sleep, heart rate, weight, water, medication taken, mood, cycle, or anything else a person wants to track, as dated notes they own.
   - **Scheduling:** workouts, walks and meal times on the calendar and in routines.
   - Every part, and every metric, is switched on or off per person; nothing is tracked unless someone chose it. Graphs and trends over any period; everything exportable.
-- **Vehicles (Driveway):** each vehicle as a note. Fuel log by talking to Steward ("I just filled up the Sienna, 15 gallons, 56 dollars" → a fuel entry with miles, cost and price per gallon), with graphs and averages over time (mpg, cost per mile, monthly spend); oil changes and maintenance as reminders on the calendar by date or mileage; registration and insurance renewals. Later: OBD-II (a Bluetooth adapter through the phone) for mileage and fault codes.
-- **Budget:** fixed recurring expenses, flexible variable spending, and debt payoff (snowball, avalanche, custom) with payoff calculators and interest; Steward can help build a budget from what you tell it. Imports transactions from SimpleFIN, or a bank statement uploaded by hand (CSV/PDF, OCR when needed), then sorted into categories. Ties into groceries, cars and bills. Needs a lot of honing.
-- **Bills on the calendar:** each bill's due day and amount shows in its own lane of the Datebook, so you see what's going out (and coming in) and when.
-- **Grocery spending:** what you bought and what it cost, by rambling to Steward or (better) a photo of the receipt read by OCR. Feeds the budget, a rough food inventory, price tracking over time, and meal planning.
+- **Vehicles (Vehicles):** each vehicle as a note. Fuel log by talking to Assistant ("I just filled up the Sienna, 15 gallons, 56 dollars" → a fuel entry with miles, cost and price per gallon), with graphs and averages over time (mpg, cost per mile, monthly spend); oil changes and maintenance as reminders on the calendar by date or mileage; registration and insurance renewals. Later: OBD-II (a Bluetooth adapter through the phone) for mileage and fault codes.
+- **Budget:** fixed recurring expenses, flexible variable spending, and debt payoff (snowball, avalanche, custom) with payoff calculators and interest; Assistant can help build a budget from what you tell it. Imports transactions from SimpleFIN, or a bank statement uploaded by hand (CSV/PDF, OCR when needed), then sorted into categories. Ties into groceries, cars and bills. Needs a lot of honing.
+- **Bills on the calendar:** each bill's due day and amount shows in its own lane of the Calendar, so you see what's going out (and coming in) and when.
+- **Grocery spending:** what you bought and what it cost, by rambling to Assistant or (better) a photo of the receipt read by OCR. Feeds the budget, a rough food inventory, price tracking over time, and meal planning.
 - **Trash and recycling day:** set the day(s) once; it shows on the calendar and can become a chore for someone.
 - **Pets:** each pet as a note: feeding and walking schedules (as routines or chores), medications, vet visits and vaccinations as reminders; prints as one page for a sitter.
 - **Profiles (everyone):** allergies, medications, sleep and nap schedule, likes and dislikes (foods, activities), sizes, birthday, doctor, parents' names and phone numbers, emergency contacts. Prints as a one-page sheet for babysitters and grandparents.
 - **Home (owners and renters):** recurring upkeep like air filters, smoke alarm batteries, gutters, HVAC service, water heater flush, with sensible defaults to pick from, as calendar reminders and chores; warranties and manuals linked.
-- **Contacts:** the family's address book as Markdown, two-way with phones through CardDAV (like Datebook's CalDAV); linked to profiles, pets (the vet), cars (the mechanic) and the home (the plumber).
+- **Contacts:** the family's address book as Markdown, two-way with phones through CardDAV (like Calendar's CalDAV); linked to profiles, pets (the vet), cars (the mechanic) and the home (the plumber).
 
 ### ⏳ Later and parked
 - **Voice, beyond chat:** the Pebble (hold to talk), the TV and Control Deck, read-aloud with quiet hours.
@@ -386,7 +386,7 @@ Possible, with real limits. The server and its API already work for any client, 
 
 A sensible first step would be a smaller iPhone app (map, chat, SOS, check-in, push alerts), after the core three are polished on Android.
 
-## History: location sharing (the Thereabouts module)
+## History: location sharing (the Map module)
 
 Location sharing came first; these versions built it:
 

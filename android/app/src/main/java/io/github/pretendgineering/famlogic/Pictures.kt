@@ -29,7 +29,7 @@ object Pictures {
     fun Map(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { tinyMap() }
 
     @Composable
-    /** Chitchat: a paper airplane carrying a message (not a face, so it can't be mixed up with the talk button). */
+    /** Chat: a paper airplane carrying a message (not a face, so it can't be mixed up with the talk button). */
     fun Talk(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { envelopeAndPencil() }
 
     @Composable
@@ -41,28 +41,28 @@ object Pictures {
     @Composable
     fun HereIAm(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { wavingHand() }
 
-    /** Upkeep: a cream to-do scroll with a green tick, rolled at both ends. */
+    /** Chores: a cream to-do scroll with a green tick, rolled at both ends. */
     @Composable
-    fun Upkeep(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { broom() }
+    fun ChoreBoard(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { broom() }
 
     @Composable
     fun Camera(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { camera() }
 
-    /** Datebook: a calendar page with a red top and a circled day. */
+    /** Calendar: a calendar page with a red top and a circled day. */
     @Composable
     fun Calendar(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { calendarPage() }
 
-    /** Docket: a yellow notepad with coloured ticks. */
+    /** Lists: a yellow notepad with coloured ticks. */
     @Composable
-    fun Docket(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { notepad() }
+    fun Todos(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { notepad() }
 
-    /** Rhythms: a clock face with a little sun and moon. */
+    /** Routines: a clock face with a little sun and moon. */
     @Composable
-    fun Rhythms(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { dayClock() }
+    fun RoutinePlans(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { dayClock() }
 
-    /** Pantry: a plate with a fork and spoon. */
+    /** Meals: a plate with a fork and spoon. */
     @Composable
-    fun Pantry(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { plate() }
+    fun MealBook(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { plate() }
 
     /** Nudges: a big pink heart with a little sparkle. */
     @Composable
@@ -72,13 +72,13 @@ object Pictures {
     @Composable
     fun Pickup(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { car() }
 
-    @Composable fun Dossier(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { idCard() }
-    @Composable fun Driveway(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { carAndPump() }
-    @Composable fun Vitals(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { sneaker() }
-    @Composable fun Ledger(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { piggyBank() }
-    @Composable fun Huddle(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { speechBubbles() }
-    @Composable fun Corkboard(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { tvWithPin() }
-    @Composable fun Steward(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { helperStar() }
+    @Composable fun ProfileBook(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { idCard() }
+    @Composable fun VehicleLog(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { carAndPump() }
+    @Composable fun Health(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { sneaker() }
+    @Composable fun Budget(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { piggyBank() }
+    @Composable fun MeetingRoom(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { speechBubbles() }
+    @Composable fun FamilyDisplay(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { tvWithPin() }
+    @Composable fun Assistant(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { helperStar() }
     @Composable fun Pets(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { paw() }
     @Composable fun Contacts(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { addressBook() }
     @Composable fun Feed(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { newspaper() }
@@ -97,21 +97,21 @@ object Pictures {
         "chat" -> { d -> Talk(d) }
         "sos" -> { d -> Sos(d) }
         "checkin" -> { d -> HereIAm(d) }
-        "chores" -> { d -> Upkeep(d) }
+        "chores" -> { d -> ChoreBoard(d) }
         "calendar" -> { d -> Calendar(d) }
-        "todos" -> { d -> Docket(d) }
-        "routines" -> { d -> Rhythms(d) }
-        "meals" -> { d -> Pantry(d) }
+        "todos" -> { d -> Todos(d) }
+        "routines" -> { d -> RoutinePlans(d) }
+        "meals" -> { d -> MealBook(d) }
         "homestead" -> { d -> Home(d) }
         "nudges" -> { d -> Nudge(d) }
         "ride" -> { d -> Pickup(d) }
-        "profiles" -> { d -> Dossier(d) }
-        "garage" -> { d -> Driveway(d) }
-        "outings" -> { d -> Vitals(d) }
-        "ledger" -> { d -> Ledger(d) }
-        "meetings" -> { d -> Huddle(d) }
-        "display" -> { d -> Corkboard(d) }
-        "steward", "agents" -> { d -> Steward(d) }
+        "profiles" -> { d -> ProfileBook(d) }
+        "garage" -> { d -> VehicleLog(d) }
+        "outings" -> { d -> Health(d) }
+        "ledger" -> { d -> Budget(d) }
+        "meetings" -> { d -> MeetingRoom(d) }
+        "display" -> { d -> FamilyDisplay(d) }
+        "steward", "agents" -> { d -> Assistant(d) }
         "pets" -> { d -> Pets(d) }
         "contacts" -> { d -> Contacts(d) }
         "feed" -> { d -> Feed(d) }
@@ -122,7 +122,7 @@ object Pictures {
         "note" -> { d -> Note(d) }
         "quickadd" -> { d -> QuickAdd(d) }
         "quiet" -> { d -> Quiet(d) }
-        "startroutine" -> { d -> Rhythms(d) }
+        "startroutine" -> { d -> RoutinePlans(d) }
         "whoshome" -> { d -> WhosHome(d) }
         else -> null
     }
@@ -132,10 +132,10 @@ object Pictures {
 @Composable
 fun PictureGallery() {
     val all = listOf(
-        "map" to "Thereabouts", "chat" to "Chitchat", "sos" to "SOS", "checkin" to "Check in", "ride" to "Pickup",
-        "nudges" to "Nudges", "chores" to "Upkeep", "calendar" to "Datebook", "todos" to "Docket", "routines" to "Rhythms",
-        "meals" to "Pantry", "homestead" to "Homestead", "profiles" to "Dossier", "pets" to "Pets", "contacts" to "Contacts",
-        "garage" to "Driveway", "outings" to "Vitals", "ledger" to "Ledger", "meetings" to "Huddle", "display" to "Corkboard",
+        "map" to "Map", "chat" to "Chat", "sos" to "SOS", "checkin" to "Check in", "ride" to "Pickup",
+        "nudges" to "Nudges", "chores" to "Chores", "calendar" to "Calendar", "todos" to "Lists", "routines" to "Schedules",
+        "meals" to "Meals", "homestead" to "Home care", "profiles" to "Profiles", "pets" to "Pets", "contacts" to "Contacts",
+        "garage" to "Vehicles", "outings" to "Health & activity", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family display",
         "steward" to "Assistant", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
         "countdown" to "Countdown", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "whoshome" to "Who's home",
     )
@@ -377,7 +377,7 @@ private fun DrawScope.car() {
 
 // ---- 0.51's pictures
 
-/** Chitchat: a plain envelope with a yellow pencil across it: writing a message. */
+/** Chat: a plain envelope with a yellow pencil across it: writing a message. */
 private fun DrawScope.envelopeAndPencil() {
     val s = size.minDimension
     val env = Color(0xFFF7F3EA)
@@ -396,7 +396,7 @@ private fun DrawScope.envelopeAndPencil() {
     } }
 }
 
-/** Upkeep: a broom, sweeping up a little grey puff of dust. */
+/** Chores: a broom, sweeping up a little grey puff of dust. */
 private fun DrawScope.broom() {
     val s = size.minDimension
     // Dust, behind the bristles.
@@ -431,7 +431,7 @@ private fun DrawScope.cosyHouse() {
     drawCircle(Color(0xFF3DBE6A), s * .06f, Offset(s * .88f, s * .87f))
 }
 
-/** Dossier: an ID card with a face and a few lines. */
+/** Profiles: an ID card with a face and a few lines. */
 private fun DrawScope.idCard() {
     val s = size.minDimension
     drawRoundRect(Color(0xFFE8F1FF), Offset(s * .06f, s * .2f), Size(s * .88f, s * .6f), CornerRadius(s * .08f))
@@ -442,7 +442,7 @@ private fun DrawScope.idCard() {
     for ((i, w) in listOf(.38f, .3f, .34f).withIndex()) drawRoundRect(INK.copy(alpha = .4f), Offset(s * .48f, s * (.44f + i * .1f)), Size(s * w, s * .045f), CornerRadius(s * .02f))
 }
 
-/** Driveway: a little blue car beside a fuel pump. */
+/** Vehicles: a little blue car beside a fuel pump. */
 private fun DrawScope.carAndPump() {
     val s = size.minDimension
     drawRoundRect(Color(0xFF3DBE6A), Offset(s * .7f, s * .22f), Size(s * .2f, s * .56f), CornerRadius(s * .04f))
@@ -455,7 +455,7 @@ private fun DrawScope.carAndPump() {
     listOf(.17f, .5f).forEach { x -> drawCircle(INK, s * .08f, Offset(s * x, s * .72f)); drawCircle(Color(0xFFBDBDBD), s * .035f, Offset(s * x, s * .72f)) }
 }
 
-/** Vitals: a running shoe, with a little heartbeat line. */
+/** Health & activity: a running shoe, with a little heartbeat line. */
 private fun DrawScope.sneaker() {
     val s = size.minDimension
     val beat = Path().apply { moveTo(s * .08f, s * .26f); lineTo(s * .3f, s * .26f); lineTo(s * .38f, s * .12f); lineTo(s * .46f, s * .38f); lineTo(s * .54f, s * .26f); lineTo(s * .92f, s * .26f) }
@@ -469,7 +469,7 @@ private fun DrawScope.sneaker() {
     for (i in 0..2) drawLine(Color.White, Offset(s * (.26f + i * .07f), s * .52f), Offset(s * (.32f + i * .07f), s * .58f), s * .025f, cap = StrokeCap.Round)
 }
 
-/** Ledger: a pink piggy bank with a coin going in. */
+/** Budget: a pink piggy bank with a coin going in. */
 private fun DrawScope.piggyBank() {
     val s = size.minDimension
     val pink = Color(0xFFF59AB5)
@@ -483,7 +483,7 @@ private fun DrawScope.piggyBank() {
     drawCircle(Color(0xFFE0A820), s * .1f, Offset(s * .46f, s * .2f), style = Stroke(s * .025f))
 }
 
-/** Huddle: two speech bubbles, talking it over. */
+/** Meetings: two speech bubbles, talking it over. */
 private fun DrawScope.speechBubbles() {
     val s = size.minDimension
     drawRoundRect(Color(0xFF6F5AA8), Offset(s * .06f, s * .14f), Size(s * .56f, s * .38f), CornerRadius(s * .14f))
@@ -494,7 +494,7 @@ private fun DrawScope.speechBubbles() {
     listOf(.55f, .66f, .77f).forEach { x -> drawCircle(Color.White, s * .035f, Offset(s * x, s * .6f)) }
 }
 
-/** Corkboard: the family's TV, with a red pin in the corner. */
+/** Family display: the family's TV, with a red pin in the corner. */
 private fun DrawScope.tvWithPin() {
     val s = size.minDimension
     drawRoundRect(INK, Offset(s * .06f, s * .16f), Size(s * .88f, s * .58f), CornerRadius(s * .08f))
@@ -507,7 +507,7 @@ private fun DrawScope.tvWithPin() {
     drawCircle(Color.White.copy(alpha = .6f), s * .02f, Offset(s * .8f, s * .18f))
 }
 
-/** Steward: a friendly yellow sparkle in a purple circle. */
+/** Assistant: a friendly yellow sparkle in a purple circle. */
 private fun DrawScope.helperStar() {
     val s = size.minDimension
     drawCircle(Color(0xFF6F5AA8), s * .44f, Offset(s * .5f, s * .5f))

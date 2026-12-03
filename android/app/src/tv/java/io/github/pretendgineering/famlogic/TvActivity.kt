@@ -170,9 +170,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Corkboard on the TV: one dashboard for the family's day, read from across the
- * room. Routines, Upkeep and the Docket fill the screen; buttons down the right
- * open the map, the feed, the calendar, meals and Steward (by the remote's
+ * Family display on the TV: one dashboard for the family's day, read from across the
+ * room. Routines, Chores and the Lists fill the screen; buttons down the right
+ * open the map, the feed, the calendar, meals and Assistant (by the remote's
  * microphone); the launcher along the bottom starts the TV's apps. The look
  * follows the sun. Parents can start quiet time and send a message from their phones.
  */
@@ -189,12 +189,12 @@ class TvActivity : ComponentActivity() {
         takeOpen(intent)
     }
 
-    /** The remote helper (or Home) asking for the board, or for Steward. */
+    /** The remote helper (or Home) asking for the board, or for Assistant. */
     private fun takeOpen(i: Intent?) { i?.getStringExtra("open")?.let { TvNav.request(it) } }
 
     /**
      * Every button press: the TV isn't idle. While the screen saver is up, the first press
-     * only wakes it; holding OK asks Steward straight away.
+     * only wakes it; holding OK asks Assistant straight away.
      */
     // (Overriding Activity.dispatchKeyEvent is ordinary API; lint flags ComponentActivity's copy as restricted.)
     @SuppressLint("RestrictedApi")
@@ -369,7 +369,7 @@ private class TvConfig(context: Context) {
 private val DEFAULT_SIDE = listOf("map", "feed", "steward", "calendar")
 
 /** Every Quick Access Module (the buttons down the right side): id, name, icon. Names follow the
- *  family's choice of module names (Thereabouts, Datebook…) or plain ones (Map, Calendar…). */
+ *  family's choice of module names (Map, Calendar…) or plain ones (Map, Calendar…). */
 private val SIDE_BUTTONS: List<Triple<String, String, ImageVector>>
     get() = listOf(
         Triple("map", Access.name("map"), Icons.Filled.LocationOn),
@@ -511,13 +511,13 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
             .onFailure { problem = "Can't reach FamLogic right now" }
     }
     LaunchedEffect(Unit) {
-        // What the server can do (its voices, for Steward's answers).
+        // What the server can do (its voices, for Assistant's answers).
         runCatching { api.members(0) }.onSuccess { prefs.serverFeatures = it.features }
         // So the console knows this is a TV (and names it "Living room", not someone's phone).
         runCatching { api.sendStatus(BuildConfig.VERSION_NAME, emptyList(), "tv") }
         while (true) { load(); delay(20_000) }
     }
-    // Home (with the remote helper) closes whatever is open; a remapped button can ask Steward.
+    // Home (with the remote helper) closes whatever is open; a remapped button can ask Assistant.
     LaunchedEffect(TvNav.seq) {
         if (TvNav.open != null) TvSaver.on = false
         when (TvNav.open) {
@@ -588,15 +588,15 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 }
                 if (problem.isNotEmpty()) Text(problem, color = look.soft, fontSize = 16.sp)
                 Spacer(Modifier.height(12.dp))
-                // Routines, Upkeep and the Docket: the family's day at a glance.
+                // Routines, Chores and the Lists: the family's day at a glance.
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (b != null) {
                         val routines = b.optJSONObject("routines")
                         val chores = b.optJSONObject("chores")
                         val lists = b.optJSONObject("lists")
                         if (routines != null) Panel("Routines", look, 1.35f) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
-                        if (chores != null) Panel("Upkeep", look) { ChoreLines(chores, names, look) }
-                        if (lists != null) Panel("Docket", look) { DocketLines(lists, names, look) }
+                        if (chores != null) Panel("Chores", look) { ChoreLines(chores, names, look) }
+                        if (lists != null) Panel("Lists", look) { TodosLines(lists, names, look) }
                         if (routines == null && chores == null && lists == null) Panel("Today", look) { FeedLines(b.optJSONObject("feed"), look) }
                     }
                 }
@@ -604,7 +604,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 Launcher(api, config, installed, b?.optJSONArray("apps"), look, onMenu = { nav.menuFor = it })
             }
             Spacer(Modifier.width(20.dp))
-            // Buttons down the right side, then the app drawer and Settings; Steward always
+            // Buttons down the right side, then the app drawer and Settings; Assistant always
             // has its own round button at the bottom right.
             Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The buttons share the height: with many switched on they get shorter, then lose their labels.
@@ -622,7 +622,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 }
                 if (b?.optBoolean("steward") == true) {
                     Spacer(Modifier.height(10.dp))
-                    StewardOrb(look) { nav.view = "steward" }
+                    AssistantOrb(look) { nav.view = "steward" }
                 }
             }
         }
@@ -672,9 +672,9 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
     }
 }
 
-/** The views that open over the board (map, lists, Steward, the app drawer, Settings, an app's menu). */
+/** The views that open over the board (map, lists, Assistant, the app drawer, Settings, an app's menu). */
 private class BoardNav {
-    var view by mutableStateOf<String?>(null) // map, feed, steward, calendar, meals, apps, settings
+    var view by mutableStateOf<String?>(null) // map, feed, assistant, calendar, meals, apps, settings
     var pickFor by mutableStateOf<Int?>(null) // choosing an app for this empty tile
     var menuFor by mutableStateOf<String?>(null) // an app's long-press menu
     var person by mutableStateOf<String?>(null) // the map zoomed to someone (from the feed)
@@ -713,7 +713,7 @@ private fun BoardViews(nav: BoardNav, prefs: Prefs, api: Api, config: TvConfig, 
         "chores" -> ListView(Access.name("chores"), look, { nav.view = null }) { board?.optJSONObject("chores")?.let { ChoreLines(it, emptyMap(), look) } }
         "calendar" -> CalendarView(api, look) { nav.view = null }
         "meals" -> ListView(Access.name("meals"), look, { nav.view = null }) { board?.optJSONObject("meals")?.let { MealLines(it, look) } }
-        "steward" -> StewardView(prefs, api, look) { nav.view = null; reload() }
+        "steward" -> AssistantView(prefs, api, look) { nav.view = null; reload() }
         "meetings" -> MeetingsView(api, look, objs(board?.optJSONObject("members")?.optJSONArray("members"))
             .filter { it.optString("access") != "display" && it.optString("role") != "dependent" }) { nav.view = null }
         "apps" -> AppDrawer(installed.filter { it.pkg !in config.hidden && it !in launcherApps(config, installed) }, look, nav.pickFor, onPick = { pkg -> nav.pickFor?.let { config.setApp(it, pkg) }; nav.pickFor = null; nav.view = null }, onMenu = { nav.menuFor = it }) { nav.pickFor = null; nav.view = null }
@@ -727,7 +727,7 @@ private fun BoardViews(nav: BoardNav, prefs: Prefs, api: Api, config: TvConfig, 
     }
 }
 
-// ---- Huddle: family meetings, clicked through together on the TV
+// ---- Meetings: family meetings, clicked through together on the TV
 
 /** Someone who can take a job: id, name, colour. */
 private data class Person(val id: String, val name: String, val color: String)
@@ -893,7 +893,7 @@ private fun shrinkPicture(context: Context, uri: Uri): ByteArray {
     return java.io.ByteArrayOutputStream().also { scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
 }
 
-/** What happened today, across the screen: choose an entry to open where it happened (the map, Upkeep). */
+/** What happened today, across the screen: choose an entry to open where it happened (the map, Chores). */
 @Composable
 private fun FeedView(feed: JSONObject?, look: Look, onOpen: (JSONObject) -> Unit, onBack: () -> Unit) {
     val items = objs(feed?.optJSONArray("items")).reversed()
@@ -944,7 +944,7 @@ private fun FeedRow(e: JSONObject, look: Look, modifier: Modifier, onClick: () -
     }
 }
 
-/** Datebook on the TV: the list, or the calendar (3 days, work week, week, month). */
+/** Calendar on the TV: the list, or the calendar (3 days, work week, week, month). */
 @Composable
 private fun CalendarView(api: Api, look: Look, onBack: () -> Unit) {
     var mode by remember { mutableStateOf(CalMode.Week) }
@@ -991,7 +991,7 @@ private fun CalendarView(api: Api, look: Look, onBack: () -> Unit) {
     }
 }
 
-/** Whether a side button can work here: its module is on (and Steward is set up for the TV). */
+/** Whether a side button can work here: its module is on (and Assistant is set up for the TV). */
 private fun available(id: String, modules: Set<String>, board: JSONObject?) = when (id) {
     "map" -> "thereabouts" in modules
     "calendar" -> "calendar" in modules
@@ -1100,7 +1100,7 @@ private fun ChoreLines(c: JSONObject, names: Map<String, String>, look: Look) {
 }
 
 @Composable
-private fun DocketLines(l: JSONObject, names: Map<String, String>, look: Look) {
+private fun TodosLines(l: JSONObject, names: Map<String, String>, look: Look) {
     val lists = objs(l.optJSONArray("lists"))
     val todos = lists.filter { it.optString("kind") == "todos" }
         .flatMap { list -> objs(list.optJSONArray("items")).filter { !it.optBoolean("done") }.map { list.optString("title") to it } }
@@ -1182,9 +1182,9 @@ private fun SideButton(label: String, icon: ImageVector, look: Look, height: Dp 
     }
 }
 
-/** Steward's own button, always at the bottom right: round, in the accent colour. */
+/** Assistant's own button, always at the bottom right: round, in the accent colour. */
 @Composable
-private fun StewardOrb(look: Look, onClick: () -> Unit) {
+private fun AssistantOrb(look: Look, onClick: () -> Unit) {
     Box(
         Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink).clickable(onClickLabel = "Ask the assistant", onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1393,11 +1393,11 @@ private fun PersonRow(name: String, sub: String, p: Member?, look: Look, chosen:
 }
 
 /**
- * Steward by voice: the remote's microphone (the TV's own speech recogniser), then
- * Steward's answer, on screen and read aloud. It acts as the TV, with a display's permissions.
+ * Assistant by voice: the remote's microphone (the TV's own speech recogniser), then
+ * Assistant's answer, on screen and read aloud. It acts as the TV, with a display's permissions.
  */
 @Composable
-private fun StewardView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit) {
+private fun AssistantView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var heard by remember { mutableStateOf("") }
@@ -1407,7 +1407,7 @@ private fun StewardView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit) 
         if (text.isBlank()) { state = "ready"; return }
         heard = text; answer = ""; state = "thinking"
         scope.launch {
-            runCatching { api.stewardSay(text, "display") }
+            runCatching { api.assistantSay(text, "display") }
                 .onSuccess { st ->
                     answer = st.msgs.lastOrNull { it.role == "assistant" }?.text.orEmpty()
                     state = "answered"
@@ -1427,7 +1427,7 @@ private fun StewardView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit) 
         try { listen.launch(i) } catch (_: ActivityNotFoundException) { state = "nomic" }
     }
     LaunchedEffect(Unit) {
-        runCatching { api.stewardClear() } // each question on the TV starts fresh
+        runCatching { api.assistantClear() } // each question on the TV starts fresh
         start()
     }
     val focus = remember { FocusRequester() }
@@ -1640,7 +1640,7 @@ private fun Stepper(look: Look, canLess: Boolean, canMore: Boolean, less: () -> 
     }
 }
 
-/** What a remapped button does: FamLogic, Steward, or an app. */
+/** What a remapped button does: FamLogic, Assistant, or an app. */
 @Composable
 private fun ActionPicker(key: String, installed: List<TvApp>, look: Look, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val options = listOf<Pair<String, () -> Unit>>("Open FamLogic" to { onPick("home") }, "Ask the assistant" to { onPick("steward") }) +

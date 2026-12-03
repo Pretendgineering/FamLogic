@@ -55,7 +55,7 @@ suspend fun Api.barterAction(id: String, action: String) { call("POST", "/api/ba
 
 private val GOLD = Color(0xFFE0A82E)
 
-/** A child's own points at the top of Upkeep: how many, this week, and the next reward. */
+/** A child's own points at the top of Chores: how many, this week, and the next reward. */
 @Composable
 fun KidPointsCard(points: Int, doneThisWeek: Int, next: Reward?, big: Boolean) {
     ElevatedCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {

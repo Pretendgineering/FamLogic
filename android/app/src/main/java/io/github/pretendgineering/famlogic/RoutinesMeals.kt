@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-// ---- Rhythms: routines that come round, and which one is on now.
+// ---- Routines: routines that come round, and which one is on now.
 
 data class Routine(val list: FamilyList, val starts: String, val days: List<String>, val paused: Boolean = false)
 /** [active]: every routine on for each person now (the timed one, and any started by hand). */
@@ -92,7 +92,7 @@ suspend fun Api.routines(): RoutinesData {
     )
 }
 
-object Rhythms {
+object RoutinePlans {
     var data by mutableStateOf<RoutinesData?>(null)
     suspend fun refresh(prefs: Prefs) { data = runCatching { Api(prefs.serverUrl, prefs.token).routines() }.getOrDefault(data) }
 }
@@ -105,8 +105,8 @@ fun RoutinesScreen(prefs: Prefs) {
     var starting by remember { mutableStateOf<Routine?>(null) }
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
     LaunchedEffect(Unit) { runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members } }
-    LaunchedEffect(Unit) { while (true) { Rhythms.refresh(prefs); delay(30_000) } }
-    val data = Rhythms.data
+    LaunchedEffect(Unit) { while (true) { RoutinePlans.refresh(prefs); delay(30_000) } }
+    val data = RoutinePlans.data
     val big = Access.big || Access.younger
     Scaffold(
         topBar = { TopAppBar(title = { Text(Access.name("routines")) }) },
@@ -140,15 +140,15 @@ fun RoutinesScreen(prefs: Prefs) {
             if (data.routines.isEmpty()) item { Text("No routines yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    if (adding) NewRoutineDialog(prefs, people) { adding = false; scope.launch { Rhythms.refresh(prefs) } }
+    if (adding) NewRoutineDialog(prefs, people) { adding = false; scope.launch { RoutinePlans.refresh(prefs) } }
     starting?.let { r ->
         if (data?.canEdit != true) {
-            LaunchedEffect(r) { runCatching { Api(prefs.serverUrl, prefs.token).startRoutine(r.list.id, listOf(prefs.memberId)) }; starting = null; Rhythms.refresh(prefs) }
-        } else StartRoutineDialog(prefs, listOf(r), people) { starting = null; scope.launch { Rhythms.refresh(prefs) } }
+            LaunchedEffect(r) { runCatching { Api(prefs.serverUrl, prefs.token).startRoutine(r.list.id, listOf(prefs.memberId)) }; starting = null; RoutinePlans.refresh(prefs) }
+        } else StartRoutineDialog(prefs, listOf(r), people) { starting = null; scope.launch { RoutinePlans.refresh(prefs) } }
     }
 }
 
-/** Start a routine now for someone, or on a family display (the home tile, and Rhythms). */
+/** Start a routine now for someone, or on a family display (the home tile, and Routines). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StartRoutineDialog(prefs: Prefs, routines: List<Routine>, people: List<Member>, onDone: () -> Unit) {
@@ -157,7 +157,7 @@ fun StartRoutineDialog(prefs: Prefs, routines: List<Routine>, people: List<Membe
     var pick by remember { mutableStateOf(routines.singleOrNull()) }
     var who by remember { mutableStateOf(emptySet<String>()) }
     // The family's TVs and wall displays too, so a routine can go up on the TV.
-    LaunchedEffect(Unit) { if (Corkboard.mayControl(prefs)) Corkboard.refresh(prefs) }
+    LaunchedEffect(Unit) { if (FamilyDisplay.mayControl(prefs)) FamilyDisplay.refresh(prefs) }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(pick?.let { "Start ${it.list.title}" } ?: "Start a routine") },
@@ -172,7 +172,7 @@ fun StartRoutineDialog(prefs: Prefs, routines: List<Routine>, people: List<Membe
                         FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id },
                             label = { Text(if (p.display) "${p.name} (TV)" else p.name) })
                     }
-                    Corkboard.displays.forEach { (id, n) ->
+                    FamilyDisplay.displays.forEach { (id, n) ->
                         FilterChip(selected = id in who, onClick = { who = if (id in who) who - id else who + id }, label = { Text("$n (TV)") })
                     }
                 }
@@ -197,7 +197,7 @@ private fun RoutineStep(prefs: Prefs, r: Routine, it: ListItem, big: Boolean) {
     val scope = rememberCoroutineScope()
     Row(
         Modifier.fillMaxWidth().clickable {
-            scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).call("POST", "/api/routines/${r.list.id}/items/${it.id}", JSONObject().put("done", !it.done)) }; Rhythms.refresh(prefs) }
+            scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).call("POST", "/api/routines/${r.list.id}/items/${it.id}", JSONObject().put("done", !it.done)) }; RoutinePlans.refresh(prefs) }
         }.padding(vertical = if (big) 12.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -262,8 +262,8 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
 /** The home tile: your routine right now, ticked right here when big enough. */
 @Composable
 fun RoutinesTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
-    LaunchedEffect(Unit) { while (true) { Rhythms.refresh(prefs); delay(60_000) } }
-    val data = Rhythms.data
+    LaunchedEffect(Unit) { while (true) { RoutinePlans.refresh(prefs); delay(60_000) } }
+    val data = RoutinePlans.data
     val mine = data?.routines?.find { it.list.id == data.now[prefs.memberId] }
     Column(Modifier.fillMaxWidth().height(height).clickable(onClickLabel = "Open ${Access.name("routines")}", onClick = onOpen).padding(14.dp)) {
         TileHead(wide, big, mine?.list?.title ?: Access.name("routines"), icon = { ModuleIcon("routines", if (big) 32.dp else 26.dp) })
@@ -297,7 +297,7 @@ fun RoutinesTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
     }
 }
 
-// ---- Pantry: the week's meals and recipes.
+// ---- Meals: the week's meals and recipes.
 
 data class MealDay(val date: String, val meals: Map<String, String>)
 data class RecipeInfo(val id: String, val title: String, val ingredients: List<String>, val method: String)
@@ -315,7 +315,7 @@ suspend fun Api.meals(week: String = ""): MealsData {
     )
 }
 
-object Pantry {
+object MealBook {
     var data by mutableStateOf<MealsData?>(null)
     /** Which Meals tab to open on (2: what's in, after a shop). */
     var openTab by mutableStateOf(-1)
@@ -336,12 +336,12 @@ fun MealsScreen(prefs: Prefs) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Pantry.openTab) { if (Pantry.openTab >= 0) { tab = Pantry.openTab; Pantry.openTab = -1 } }
+    LaunchedEffect(MealBook.openTab) { if (MealBook.openTab >= 0) { tab = MealBook.openTab; MealBook.openTab = -1 } }
     var week by remember { mutableStateOf("") }
     var setting by remember { mutableStateOf<Pair<String, String>?>(null) }
     var addingRecipe by remember { mutableStateOf(false) }
-    LaunchedEffect(week) { Pantry.refresh(prefs, week) }
-    val data = Pantry.data
+    LaunchedEffect(week) { MealBook.refresh(prefs, week) }
+    val data = MealBook.data
     Scaffold(topBar = { TopAppBar(title = { Text(Access.name("meals")) }) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             TabRow(tab) {
@@ -349,7 +349,7 @@ fun MealsScreen(prefs: Prefs) {
                 Tab(tab == 1, { tab = 1 }, text = { Text("Recipes") })
                 Tab(tab == 2, { tab = 2 }, text = { Text("What's in") })
             }
-            if (tab == 2) { PantryStockList(prefs); return@Column }
+            if (tab == 2) { MealBookStockList(prefs); return@Column }
             if (data == null) { Text("Loading…", Modifier.padding(16.dp)); return@Column }
             if (tab == 0) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -412,7 +412,7 @@ fun MealsScreen(prefs: Prefs) {
                 TextButton(onClick = {
                     val wk = data!!.week
                     setting = null
-                    scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).call("POST", "/api/meals/$wk", JSONObject().put("date", date).put("meal", meal).put("dish", dish.trim())) }; Pantry.refresh(prefs, wk) }
+                    scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).call("POST", "/api/meals/$wk", JSONObject().put("date", date).put("meal", meal).put("dish", dish.trim())) }; MealBook.refresh(prefs, wk) }
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { setting = null }) { Text("Cancel") } },
@@ -437,7 +437,7 @@ fun MealsScreen(prefs: Prefs) {
                     addingRecipe = false
                     scope.launch {
                         runCatching { Api(prefs.serverUrl, prefs.token).call("POST", "/api/recipes", JSONObject().put("title", title.trim()).put("method", method.trim()).put("ingredients", JSONArray(ingredients.lines().map { it.trim() }.filter { it.isNotEmpty() }))) }
-                        Pantry.refresh(prefs, data?.week.orEmpty())
+                        MealBook.refresh(prefs, data?.week.orEmpty())
                     }
                 }) { Text("Save") }
             },
@@ -449,9 +449,9 @@ fun MealsScreen(prefs: Prefs) {
 /** The home tile: what's for dinner (the week's meals when big). */
 @Composable
 fun MealsTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
-    LaunchedEffect(Unit) { while (true) { Pantry.refresh(prefs); delay(10 * 60_000) } }
+    LaunchedEffect(Unit) { while (true) { MealBook.refresh(prefs); delay(10 * 60_000) } }
     val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-    val days = Pantry.data?.days.orEmpty().filter { it.date >= today }
+    val days = MealBook.data?.days.orEmpty().filter { it.date >= today }
     Column(Modifier.fillMaxWidth().height(height).clickable(onClickLabel = "Open ${Access.name("meals")}", onClick = onOpen).padding(14.dp)) {
         TileHead(wide, big, Access.name("meals"), icon = { ModuleIcon("meals", if (big) 32.dp else 26.dp) })
         val dayName = { d: MealDay -> java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(d.date)!!) }

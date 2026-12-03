@@ -3,7 +3,7 @@ package main
 // The server's log, kept as readable Markdown in the vault, but out of the way: a
 // folder whose name starts with a dot (.logs), one note a day, the newest 14 kept.
 // It is what an admin (or an agent asked to look into a problem) reads. Errors from
-// Steward and the rest land here too, as well as on the console the container shows.
+// Assistant and the rest land here too, as well as on the console the container shows.
 
 import (
 	"fmt"

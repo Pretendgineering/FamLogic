@@ -56,25 +56,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Steward: the family's own AI helper, in the app. You say (or type) "tell Sam to
+ * Assistant: the family's own AI helper, in the app. You say (or type) "tell Sam to
  * unload the dishwasher" or "I finished the dishwasher"; the server asks the
  * family's model, which acts as you, with your permissions. Replies are read aloud
  * when you spoke to it.
  */
-object Steward {
-    /** The Steward sheet is open (from the corner button or the Home tile). */
+object Assistant {
+    /** The Assistant sheet is open (from the corner button or the Home tile). */
     var sheetOpen by mutableStateOf(false)
 
-    /** After Steward changes something, every screen's data catches up. */
+    /** After Assistant changes something, every screen's data catches up. */
     suspend fun refreshAll(prefs: Prefs) {
-        runCatching { Upkeep.refresh(prefs) }
+        runCatching { ChoreBoard.refresh(prefs) }
         runCatching { OddsEnds.refresh(prefs) }
-        runCatching { Datebook.refresh(prefs) }
-        runCatching { Rhythms.refresh(prefs) }
-        runCatching { Pantry.refresh(prefs, Pantry.data?.week.orEmpty()) }
+        runCatching { Agenda.refresh(prefs) }
+        runCatching { RoutinePlans.refresh(prefs) }
+        runCatching { MealBook.refresh(prefs, MealBook.data?.week.orEmpty()) }
     }
 
-    /** Bumped when the server's features change (Steward switched on or off in the console). */
+    /** Bumped when the server's features change (Assistant switched on or off in the console). */
     var featuresSeen by androidx.compose.runtime.mutableIntStateOf(0)
 
     /** Keeps the server's features up to date, from any screen that hears them. */
@@ -92,29 +92,29 @@ object Steward {
     }
 }
 
-data class StewardMsg(val role: String, val text: String, val time: Long)
+data class AssistantMsg(val role: String, val text: String, val time: Long)
 
-/** The conversation, and what Steward's latest answer changed (which can be undone). */
-data class StewardState(val msgs: List<StewardMsg>, val changed: List<String> = emptyList(), val canUndo: Boolean = false)
+/** The conversation, and what Assistant's latest answer changed (which can be undone). */
+data class AssistantState(val msgs: List<AssistantMsg>, val changed: List<String> = emptyList(), val canUndo: Boolean = false)
 
-private fun parseSteward(o: JSONObject): StewardState {
+private fun parseAssistant(o: JSONObject): AssistantState {
     val arr = o.optJSONArray("messages") ?: JSONArray()
     val ch = o.optJSONArray("changed") ?: JSONArray()
-    return StewardState(
-        (0 until arr.length()).map { arr.getJSONObject(it).let { m -> StewardMsg(m.optString("role"), m.optString("text"), m.optLong("time")) } },
+    return AssistantState(
+        (0 until arr.length()).map { arr.getJSONObject(it).let { m -> AssistantMsg(m.optString("role"), m.optString("text"), m.optLong("time")) } },
         (0 until ch.length()).map { ch.getString(it) }, o.optBoolean("canUndo"),
     )
 }
 
-suspend fun Api.steward(): StewardState = parseSteward(call("GET", "/api/steward"))
+suspend fun Api.assistant(): AssistantState = parseAssistant(call("GET", "/api/steward"))
 // A small model on a small home server can take a few minutes; the server waits up to five.
-suspend fun Api.stewardSay(text: String, page: String = ""): StewardState = parseSteward(call("POST", "/api/steward", JSONObject().put("text", text).put("page", page), timeoutMs = 360_000))
-suspend fun Api.stewardUndo(): StewardState = parseSteward(call("POST", "/api/steward/undo"))
-suspend fun Api.stewardClear() { call("DELETE", "/api/steward") }
+suspend fun Api.assistantSay(text: String, page: String = ""): AssistantState = parseAssistant(call("POST", "/api/steward", JSONObject().put("text", text).put("page", page), timeoutMs = 360_000))
+suspend fun Api.assistantUndo(): AssistantState = parseAssistant(call("POST", "/api/steward/undo"))
+suspend fun Api.assistantClear() { call("DELETE", "/api/steward") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StewardScreen(prefs: Prefs, onBack: () -> Unit) {
+fun AssistantScreen(prefs: Prefs, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     var clear by remember { mutableStateOf(0) }
@@ -124,51 +124,51 @@ fun StewardScreen(prefs: Prefs, onBack: () -> Unit) {
                 title = { Text(Access.name("steward")) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
                 actions = {
-                    IconButton(onClick = { scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).stewardClear() }; clear++ } }) {
+                    IconButton(onClick = { scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).assistantClear() }; clear++ } }) {
                         Icon(Icons.Filled.Delete, contentDescription = "Start over")
                     }
                 },
             )
         },
     ) { padding ->
-        androidx.compose.runtime.key(clear) { StewardChat(prefs, "", Modifier.padding(padding).fillMaxSize().imePadding()) }
+        androidx.compose.runtime.key(clear) { AssistantChat(prefs, "", Modifier.padding(padding).fillMaxSize().imePadding()) }
     }
 }
 
 /**
- * The conversation with Steward: messages, a box to type in and the talk button.
+ * The conversation with Assistant: messages, a box to type in and the talk button.
  * [page] says where it was opened from ("meals", "chores"...), so "this" makes sense to it.
  * After each answer the screens' data is refreshed, so changes show at once.
  */
 @Composable
-fun StewardChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
+fun AssistantChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var msgs by remember { mutableStateOf<List<StewardMsg>>(emptyList()) }
+    var msgs by remember { mutableStateOf<List<AssistantMsg>>(emptyList()) }
     var changed by remember { mutableStateOf<List<String>>(emptyList()) }
     var canUndo by remember { mutableStateOf(false) }
-    fun show(st: StewardState) { msgs = st.msgs; changed = st.changed; canUndo = st.canUndo }
+    fun show(st: AssistantState) { msgs = st.msgs; changed = st.changed; canUndo = st.canUndo }
     var draft by remember { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val api = { Api(prefs.serverUrl, prefs.token) }
-    LaunchedEffect(Unit) { runCatching { show(api().steward()) } }
+    LaunchedEffect(Unit) { runCatching { show(api().assistant()) } }
     LaunchedEffect(msgs.size, thinking) { if (msgs.isNotEmpty()) list.animateScrollToItem(0) }
 
     fun say(text: String, spoken: Boolean) {
         val t = text.trim()
         if (t.isEmpty() || thinking) return
         draft = ""
-        msgs = msgs + StewardMsg("user", t, System.currentTimeMillis())
+        msgs = msgs + AssistantMsg("user", t, System.currentTimeMillis())
         canUndo = false
         thinking = true
         scope.launch {
             try {
-                show(api().stewardSay(t, page))
+                show(api().assistantSay(t, page))
                 if (spoken || Access.younger) msgs.lastOrNull()?.takeIf { it.role == "assistant" }?.let { Voice.speak(context, prefs, it.text) }
-                Steward.refreshAll(prefs)
+                Assistant.refreshAll(prefs)
             } catch (e: Exception) {
-                Toast.makeText(context, "Couldn't reach ${Access.name("steward")}: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Couldn't reach ${Access.name("assistant")}: ${e.message}", Toast.LENGTH_LONG).show()
             }
             thinking = false
         }
@@ -182,7 +182,7 @@ fun StewardChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
                     Text("Changed: " + changed.joinToString(", "), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.material3.TextButton(onClick = {
                         scope.launch {
-                            runCatching { api().stewardUndo() }.onSuccess { show(it); Steward.refreshAll(prefs) }
+                            runCatching { api().assistantUndo() }.onSuccess { show(it); Assistant.refreshAll(prefs) }
                                 .onFailure { Toast.makeText(context, it.message ?: "Couldn't undo", Toast.LENGTH_SHORT).show() }
                         }
                     }) { Text("Undo") }
@@ -218,7 +218,7 @@ fun StewardChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * What's at the bottom of the screen, so Steward's button keeps out of its way: a
+ * What's at the bottom of the screen, so Assistant's button keeps out of its way: a
  * screen's own button ("Add a chore") it moves over to sit beside, and things it
  * sits above (the message box in a chat, the map's pull-up sheet).
  */
@@ -229,7 +229,7 @@ object FabSpot {
     var orbOnRight by androidx.compose.runtime.mutableStateOf(false)
 }
 
-/** On a screen's own floating button (kept for pages that want to tell others its width; Steward no longer moves for it). */
+/** On a screen's own floating button (kept for pages that want to tell others its width; Assistant no longer moves for it). */
 @Composable
 fun Modifier.pageFab(): Modifier {
     val key = androidx.compose.runtime.remember { Any() }
@@ -237,27 +237,27 @@ fun Modifier.pageFab(): Modifier {
     return this.padding(bottom = if (FabSpot.orbOnRight) 72.dp else 0.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
 }
 
-/** On something along the bottom (a message box, a sheet): Steward's button sits above it. */
+/** On something along the bottom (a message box, a sheet): Assistant's button sits above it. */
 @Composable
-fun Modifier.liftsSteward(): Modifier {
+fun Modifier.liftsAssistant(): Modifier {
     val key = androidx.compose.runtime.remember { Any() }
     androidx.compose.runtime.DisposableEffect(key) { onDispose { FabSpot.tops.remove(key) } }
     return this.onGloballyPositioned { FabSpot.tops[key] = it.boundsInRoot().top }
 }
 
 /**
- * Steward from any screen: a round button in the bottom-left corner, over
+ * Assistant from any screen: a round button in the bottom-left corner, over
  * everything (the page scrolls by under it), always in the same place. It only steps
- * up above a chat's message box or the map's sheet. Only when Steward is
+ * up above a chat's message box or the map's sheet. Only when Assistant is
  * switched on and set up for this person; a family doing everything by hand never
  * sees it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page: String) {
-    Steward.featuresSeen // read, so the button comes and goes when the server's features change
-    if (!Steward.available(prefs)) return
-    if (Access.isChild) { StewardSheet(prefs, page); return } // children have it in their side bar
+fun androidx.compose.foundation.layout.BoxScope.AssistantButton(prefs: Prefs, page: String) {
+    Assistant.featuresSeen // read, so the button comes and goes when the server's features change
+    if (!Assistant.available(prefs)) return
+    if (Access.isChild) { AssistantSheet(prefs, page); return } // children have it in their side bar
     val density = androidx.compose.ui.platform.LocalDensity.current
     var boxBottom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var boxHeight by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -273,11 +273,11 @@ fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page
         visible = !away,
         // Only when there's no bar to sit in (a hidden bar, a display): in the same corner every time,
         // stepping up only for something along the bottom (a message box, a sheet).
-        modifier = Modifier.align(if (prefs.stewardSide == "left") Alignment.BottomStart else Alignment.BottomEnd).padding(16.dp).offset(y = dy),
+        modifier = Modifier.align(if (prefs.assistantSide == "left") Alignment.BottomStart else Alignment.BottomEnd).padding(16.dp).offset(y = dy),
         enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
     ) {
-    // Steward's own look, so it's never mistaken for a page's button or a microphone:
+    // Assistant's own look, so it's never mistaken for a page's button or a microphone:
     // a round orb in the theme's two colours with a white sparkle.
     val size = if (Access.pictures || Access.big) 64.dp else 56.dp
     Box(
@@ -285,14 +285,14 @@ fun androidx.compose.foundation.layout.BoxScope.StewardButton(prefs: Prefs, page
             .shadow(8.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
-            .clickable(onClickLabel = "Ask ${Access.name("steward")}") { Steward.sheetOpen = true }
-            .semantics { contentDescription = "Ask ${Access.name("steward")}" },
+            .clickable(onClickLabel = "Ask ${Access.name("assistant")}") { Assistant.sheetOpen = true }
+            .semantics { contentDescription = "Ask ${Access.name("assistant")}" },
         contentAlignment = Alignment.Center,
     ) {
         Icon(FamIcons.Spark, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * .48f))
     }
     }
-    StewardSheet(prefs, page)
+    AssistantSheet(prefs, page)
 }
 
 /**
@@ -310,7 +310,7 @@ fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp, peeking: Boolean = f
             .padding(4.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
-            .clickable(onClickLabel = "Ask the assistant") { Steward.sheetOpen = true }
+            .clickable(onClickLabel = "Ask the assistant") { Assistant.sheetOpen = true }
             .semantics { contentDescription = "Ask the assistant" },
         contentAlignment = Alignment.Center,
     ) {
@@ -321,14 +321,14 @@ fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp, peeking: Boolean = f
     }
 }
 
-/** The bottom sheet Steward's chat opens in. */
+/** The bottom sheet Assistant's chat opens in. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StewardSheet(prefs: Prefs, page: String) {
-    if (Steward.sheetOpen) {
-        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { Steward.sheetOpen = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+fun AssistantSheet(prefs: Prefs, page: String) {
+    if (Assistant.sheetOpen) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { Assistant.sheetOpen = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Text(Access.name("steward"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
-            StewardChat(prefs, page, Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * .7f).imePadding())
+            AssistantChat(prefs, page, Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * .7f).imePadding())
         }
     }
 }

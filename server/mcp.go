@@ -1,6 +1,6 @@
 package main
 
-// FamLogic for outside AI agents: the same skills and actions Steward uses, over
+// FamLogic for outside AI agents: the same skills and actions Assistant uses, over
 // the Model Context Protocol (MCP), so an agent like Hermes, Claude Desktop or any
 // MCP client can look after the family's chores, calendar and lists with an API
 // key (Settings → AI). It's small on purpose: the agent sees three tools (the skill
@@ -55,7 +55,7 @@ func rpcError(id json.RawMessage, code int, msg string) map[string]any {
 // skillIndex: the skills a key may use, one line each.
 func skillIndex(scopes []string) string {
 	var b strings.Builder
-	for _, sk := range stewardSkills {
+	for _, sk := range assistantSkills {
 		ok := false
 		for _, a := range sk.Actions {
 			ok = ok || slices.Contains(scopes, actionScope[a])
@@ -67,7 +67,7 @@ func skillIndex(scopes []string) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-const mcpInstructions = `FamLogic is this family's self-hosted app: chores (Upkeep), the calendar (Datebook), lists and to-dos (Docket), meals and recipes (Pantry), profiles, the home, the TV and family meetings. Open a skill with open_skill to get its rules and actions, then use act. Everything you do is logged under your key's name and goes through the family's permissions. Keep what you tell the family short.`
+const mcpInstructions = `FamLogic is this family's self-hosted app: chores (Chores), the calendar (Calendar), lists and to-dos (Lists), meals and recipes (Meals), profiles, the home, the TV and family meetings. Open a skill with open_skill to get its rules and actions, then use act. Everything you do is logged under your key's name and goes through the family's permissions. Keep what you tell the family short.`
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

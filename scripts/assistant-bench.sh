@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Steward's model bench: runs Steward's test set (about 20 real family requests,
+# Assistant's model bench: runs Assistant's test set (about 20 real family requests,
 # each checked by what actually changed) against several small open models, and
 # prints how many each got right and how quick it was.
 #
 # Needs Docker. For a graphics card (NVIDIA), the NVIDIA Container Toolkit too.
 #
-#   scripts/steward-bench.sh                      # every model, on the graphics card
-#   scripts/steward-bench.sh --cpu                # on the CPU only
-#   scripts/steward-bench.sh --cpu --cpus 4 --memory 8g   # like a small home server
-#   scripts/steward-bench.sh --models "qwen3.5-2b qwen3.5-4b" --levels quick
-#   scripts/steward-bench.sh --url http://localhost:11434/v1 --model qwen3.5:4b   # a server you already run (Ollama...)
-#   scripts/steward-bench.sh --famlogic ./server/famlogic   # use a FamLogic you built, not the image
+#   scripts/assistant-bench.sh                      # every model, on the graphics card
+#   scripts/assistant-bench.sh --cpu                # on the CPU only
+#   scripts/assistant-bench.sh --cpu --cpus 4 --memory 8g   # like a small home server
+#   scripts/assistant-bench.sh --models "qwen3.5-2b qwen3.5-4b" --levels quick
+#   scripts/assistant-bench.sh --url http://localhost:11434/v1 --model qwen3.5:4b   # a server you already run (Ollama...)
+#   scripts/assistant-bench.sh --famlogic ./server/famlogic   # use a FamLogic you built, not the image
 #
 # Reports go to ./steward-bench/<model>.json (and a summary at the end).
 
@@ -57,7 +57,7 @@ repo_for() {
   esac
 }
 
-# Run Steward's test set against a model server.
+# Run Assistant's test set against a model server.
 run_eval() { # url model report
   local args=(-steward-eval -url "$1" -model "$2" -mode "$MODE" -source server -out "/out/$(basename "$3")")
   [ -n "$LEVELS" ] && args+=(-levels "$LEVELS")

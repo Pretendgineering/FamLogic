@@ -1,6 +1,6 @@
 package main
 
-// Pantry's inventory: what the family has in, by category (Fridge, Freezer,
+// Meals's inventory: what the family has in, by category (Fridge, Freezer,
 // Cupboard…), when each thing was added, what it costs over time, and (by barcode,
 // from Open Food Facts, free and open) what's in it. Plus the reminders around food
 // and fuel: a question after leaving a shop or a fuel station, and an end-of-day
@@ -21,14 +21,14 @@ import (
 	"unicode/utf8"
 )
 
-type PantryPrice struct {
+type MealBookPrice struct {
 	Date  string  `json:"date"`
 	Cost  float64 `json:"cost"`
 	Store string  `json:"store,omitempty"`
 }
 
-// PantryHealth is a few facts from Open Food Facts, per 100 g.
-type PantryHealth struct {
+// MealsHealth is a few facts from Open Food Facts, per 100 g.
+type MealBookHealth struct {
 	NutriScore string  `json:"nutriScore,omitempty"` // a…e
 	NovaGroup  int     `json:"nova,omitempty"`       // 1…4: how processed
 	Kcal       float64 `json:"kcal,omitempty"`
@@ -39,35 +39,35 @@ type PantryHealth struct {
 	Image      string  `json:"image,omitempty"`
 }
 
-type PantryItem struct {
-	ID       string        `json:"id"`
-	Name     string        `json:"name"`
-	Brand    string        `json:"brand,omitempty"`
-	Category string        `json:"category"`
-	Qty      float64       `json:"qty"`
-	Unit     string        `json:"unit,omitempty"`
-	Added    string        `json:"added"` // YYYY-MM-DD
-	Barcode  string        `json:"barcode,omitempty"`
-	Health   *PantryHealth `json:"health,omitempty"`
-	Prices   []PantryPrice `json:"prices"`
-	By       string        `json:"by,omitempty"`
+type MealBookItem struct {
+	ID       string          `json:"id"`
+	Name     string          `json:"name"`
+	Brand    string          `json:"brand,omitempty"`
+	Category string          `json:"category"`
+	Qty      float64         `json:"qty"`
+	Unit     string          `json:"unit,omitempty"`
+	Added    string          `json:"added"` // YYYY-MM-DD
+	Barcode  string          `json:"barcode,omitempty"`
+	Health   *MealBookHealth `json:"health,omitempty"`
+	Prices   []MealBookPrice `json:"prices"`
+	By       string          `json:"by,omitempty"`
 }
 
-var pantryCategories = []string{"Fridge", "Freezer", "Cupboard", "Fruit and veg", "Bread and bakery", "Drinks", "Snacks", "Household", "Other"}
+var mealBookCategories = []string{"Fridge", "Freezer", "Cupboard", "Fruit and veg", "Bread and bakery", "Drinks", "Snacks", "Household", "Other"}
 
 var barcodeRe = regexp.MustCompile(`^[0-9]{6,14}$`)
 
-func (s *Store) PantryItems() []PantryItem {
+func (s *Store) MealBookItems() []MealBookItem {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	out := make([]PantryItem, 0, len(s.d.Pantry))
-	for _, it := range s.d.Pantry {
+	out := make([]MealBookItem, 0, len(s.d.MealBook))
+	for _, it := range s.d.MealBook {
 		out = append(out, *it)
 	}
 	return out
 }
 
-func (s *Server) pantrySetup(w http.ResponseWriter, me *Member) bool {
+func (s *Server) mealBookSetup(w http.ResponseWriter, me *Member) bool {
 	if !s.store.Modules().Enabled["meals"] || me.level("meals") == LevelOff {
 		writeError(w, http.StatusForbidden, "Meals isn't switched on for you")
 		return false
@@ -75,28 +75,28 @@ func (s *Server) pantrySetup(w http.ResponseWriter, me *Member) bool {
 	return true
 }
 
-func canEditPantry(me *Member) bool {
+func canEditMealBook(me *Member) bool {
 	return !me.Display && me.role() != RoleDependent && (isAdult(me) || levelAtLeast(me.level("meals"), LevelAdd))
 }
 
 // GET /api/pantry: everything in, the categories, and whether you may change it.
-func (s *Server) handlePantry(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.pantrySetup(w, me) {
+func (s *Server) handleMealBook(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.mealBookSetup(w, me) {
 		return
 	}
-	items := s.store.PantryItems()
-	slices.SortFunc(items, func(a, b PantryItem) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "categories": pantryCategories, "canEdit": canEditPantry(me)})
+	items := s.store.MealBookItems()
+	slices.SortFunc(items, func(a, b MealBookItem) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "categories": mealBookCategories, "canEdit": canEditMealBook(me)})
 }
 
-type pantryBody struct {
-	Name     *string       `json:"name"`
-	Brand    *string       `json:"brand"`
-	Category *string       `json:"category"`
-	Qty      *float64      `json:"qty"`
-	Unit     *string       `json:"unit"`
-	Barcode  *string       `json:"barcode"`
-	Health   *PantryHealth `json:"health"`
+type mealBookBody struct {
+	Name     *string         `json:"name"`
+	Brand    *string         `json:"brand"`
+	Category *string         `json:"category"`
+	Qty      *float64        `json:"qty"`
+	Unit     *string         `json:"unit"`
+	Barcode  *string         `json:"barcode"`
+	Health   *MealBookHealth `json:"health"`
 	// A purchase: its cost (and where), added to the price history.
 	Cost  *float64 `json:"cost"`
 	Store string   `json:"store"`
@@ -111,7 +111,7 @@ func clip(s string, n int) string {
 	return s
 }
 
-func (b pantryBody) apply(it *PantryItem) error {
+func (b mealBookBody) apply(it *MealBookItem) error {
 	if b.Name != nil {
 		if n := clip(*b.Name, 80); n != "" {
 			it.Name = n
@@ -152,7 +152,7 @@ func (b pantryBody) apply(it *PantryItem) error {
 		if !dateRe.MatchString(d) {
 			d = today()
 		}
-		it.Prices = append(it.Prices, PantryPrice{Date: d, Cost: math.Round(*b.Cost*100) / 100, Store: clip(b.Store, 40)})
+		it.Prices = append(it.Prices, MealBookPrice{Date: d, Cost: math.Round(*b.Cost*100) / 100, Store: clip(b.Store, 40)})
 		if len(it.Prices) > 200 {
 			it.Prices = it.Prices[len(it.Prices)-200:]
 		}
@@ -162,15 +162,15 @@ func (b pantryBody) apply(it *PantryItem) error {
 
 // POST /api/pantry {name, category, qty, unit, barcode, health, cost, store}: something
 // new in. Bought again (same barcode, or same name and category): it's topped up instead.
-func (s *Server) handleAddPantry(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.pantrySetup(w, me) {
+func (s *Server) handleAddMealBook(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.mealBookSetup(w, me) {
 		return
 	}
-	if !canEditPantry(me) {
+	if !canEditMealBook(me) {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
-	var body pantryBody
+	var body mealBookBody
 	if !readJSON(w, r, &body) {
 		return
 	}
@@ -179,8 +179,8 @@ func (s *Server) handleAddPantry(w http.ResponseWriter, r *http.Request, me *Mem
 		return
 	}
 	s.store.mu.Lock()
-	var it *PantryItem
-	for _, x := range s.store.d.Pantry {
+	var it *MealBookItem
+	for _, x := range s.store.d.MealBook {
 		sameCode := body.Barcode != nil && *body.Barcode != "" && x.Barcode == *body.Barcode
 		sameName := strings.EqualFold(x.Name, clip(*body.Name, 80)) && (body.Category == nil || strings.EqualFold(x.Category, *body.Category))
 		if sameCode || sameName {
@@ -189,7 +189,7 @@ func (s *Server) handleAddPantry(w http.ResponseWriter, r *http.Request, me *Mem
 	}
 	isNew := it == nil
 	if isNew {
-		it = &PantryItem{ID: plainID(), Added: today(), Prices: []PantryPrice{}, By: me.ID, Qty: 1}
+		it = &MealBookItem{ID: plainID(), Added: today(), Prices: []MealBookPrice{}, By: me.ID, Qty: 1}
 	} else if body.Qty == nil {
 		q := it.Qty + 1
 		body.Qty = &q
@@ -203,7 +203,7 @@ func (s *Server) handleAddPantry(w http.ResponseWriter, r *http.Request, me *Mem
 		return
 	}
 	if isNew {
-		s.store.d.Pantry = append(s.store.d.Pantry, it)
+		s.store.d.MealBook = append(s.store.d.MealBook, it)
 	}
 	out := *it
 	err := s.store.saveLocked()
@@ -216,27 +216,27 @@ func (s *Server) handleAddPantry(w http.ResponseWriter, r *http.Request, me *Mem
 }
 
 // PUT /api/pantry/{id} (any field, and a purchase with cost); DELETE /api/pantry/{id}.
-func (s *Server) handlePantryItem(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.pantrySetup(w, me) {
+func (s *Server) handleMealBookItem(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.mealBookSetup(w, me) {
 		return
 	}
-	if !canEditPantry(me) {
+	if !canEditMealBook(me) {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
-	var body pantryBody
+	var body mealBookBody
 	if r.Method != http.MethodDelete && !readJSON(w, r, &body) {
 		return
 	}
 	s.store.mu.Lock()
-	i := slices.IndexFunc(s.store.d.Pantry, func(x *PantryItem) bool { return x.ID == r.PathValue("id") })
+	i := slices.IndexFunc(s.store.d.MealBook, func(x *MealBookItem) bool { return x.ID == r.PathValue("id") })
 	if i < 0 {
 		s.store.mu.Unlock()
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
 	if r.Method == http.MethodDelete {
-		s.store.d.Pantry = slices.Delete(s.store.d.Pantry, i, i+1)
+		s.store.d.MealBook = slices.Delete(s.store.d.MealBook, i, i+1)
 		err := s.store.saveLocked()
 		s.store.mu.Unlock()
 		if err != nil {
@@ -246,7 +246,7 @@ func (s *Server) handlePantryItem(w http.ResponseWriter, r *http.Request, me *Me
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	it := s.store.d.Pantry[i]
+	it := s.store.d.MealBook[i]
 	if err := body.apply(it); err != nil {
 		s.store.mu.Unlock()
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -273,8 +273,8 @@ var (
 
 // GET /api/pantry/lookup?barcode=…: the product's name, brand, category guess and
 // health facts, from Open Food Facts (only the barcode is sent).
-func (s *Server) handlePantryLookup(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.pantrySetup(w, me) {
+func (s *Server) handleMealBookLookup(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.mealBookSetup(w, me) {
 		return
 	}
 	code := r.URL.Query().Get("barcode")
@@ -331,7 +331,7 @@ func openFoodFacts(ctx context.Context, code string) (map[string]any, error) {
 		}
 		return 0
 	}
-	h := PantryHealth{NutriScore: strings.ToLower(p.NutriScore), NovaGroup: p.Nova, Kcal: f("energy-kcal_100g"), Sugar: f("sugars_100g"),
+	h := MealBookHealth{NutriScore: strings.ToLower(p.NutriScore), NovaGroup: p.Nova, Kcal: f("energy-kcal_100g"), Sugar: f("sugars_100g"),
 		Salt: f("salt_100g"), Fat: f("fat_100g"), Protein: f("proteins_100g"), Image: p.Image}
 	if len(h.NutriScore) != 1 {
 		h.NutriScore = ""

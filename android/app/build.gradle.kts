@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.pretendgineering.famlogic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 96
-        versionName = "0.63.0"
+        versionCode = 97
+        versionName = "0.64.0"
     }
 
     // Release signing comes from environment variables so no secrets live in the repo
@@ -49,7 +49,7 @@ android {
             dimension = "build"
             versionNameSuffix = "-google"
         }
-        // The TV app (Corkboard): the family's TV home screen. Its own app id, so it
+        // The TV app (Family display): the family's TV home screen. Its own app id, so it
         // installs beside the phone app; shares the FOSS build's code.
         create("tv") {
             dimension = "build"

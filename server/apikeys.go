@@ -1,10 +1,10 @@
 package main
 
-// Steward: API keys for AI agents (a Hermes agent, a local Ollama tool, a script).
+// Assistant: API keys for AI agents (a Hermes agent, a local Ollama tool, a script).
 // An admin makes a key in the console with a name and the scopes it may use; the
 // key is shown once and stored hashed; every use is logged and it can be revoked
 // at any time. An agent sends it as "Authorization: Bearer fl_...". It acts as a
-// grown-up of the family called by the key's name ("Steward asked Sam to unload
+// grown-up of the family called by the key's name ("Assistant asked Sam to unload
 // the dishwasher"), limited to its scopes. The rules agents should follow are in
 // the vault guide (AGENTS.md), and the API is described at /api/v1/openapi.json.
 

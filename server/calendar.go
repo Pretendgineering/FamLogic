@@ -1,6 +1,6 @@
 package main
 
-// Datebook: the family calendar. Each event is a Markdown note in the vault's
+// Calendar: the family calendar. Each event is a Markdown note in the vault's
 // Calendar/ folder ("2026-12-05 Dentist (Sam).md"):
 //
 //	---
@@ -450,7 +450,7 @@ func (c *calendar) toICS(ev CalEvent, members []Member) *ical.Calendar {
 	if cal == nil {
 		cal = ical.NewCalendar()
 		cal.Props.SetText(ical.PropVersion, "2.0")
-		cal.Props.SetText(ical.PropProductID, "-//FamLogic//Datebook//EN")
+		cal.Props.SetText(ical.PropProductID, "-//FamLogic//Calendar//EN")
 	}
 	var ve *ical.Component
 	for _, child := range cal.Children {

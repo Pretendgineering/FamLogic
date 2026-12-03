@@ -39,7 +39,7 @@ func TestParentPIN(t *testing.T) {
 func TestKidSettings(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
-	// Presets: the younger child has Thereabouts and Chitchat in full, and looks at the rest; the older child everything.
+	// Presets: the younger child has Map and Chat in full, and looks at the rest; the older child everything.
 	_, m := e.do("GET", "/api/members", f.kid, nil)
 	kid := m["settings"].(map[string]any)["kid"].(map[string]any)
 	mods := kid["modules"].(map[string]any)
@@ -146,7 +146,7 @@ func TestChatModeration(t *testing.T) {
 func TestAccessLevelsAndGrandparents(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
-	// Chitchat "view only": the child reads but can't post.
+	// Chat "view only": the child reads but can't post.
 	e.do("PUT", "/api/members/"+f.teenID+"/kid", f.mom, map[string]any{"modules": map[string]string{"chat": "view"}})
 	if st, _ := e.status("GET", "/api/chat/family/messages", f.teen, nil); st != 200 {
 		t.Fatalf("view only can't read: %d", st)

@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(HomeEditor.requested) { if (HomeEditor.requested) tab = Tab.Home }
                         when (current) {
                             Tab.Home -> HomePager(prefs, onOpen = { e ->
-                                // A feed item opens where it happened: Upkeep for chores and
+                                // A feed item opens where it happened: Chores for chores and
                                 // rewards, the map (on that person) for everything else.
                                 if (e.type == "chore_done" || e.type == "reward_spent") {
                                     if (Tab.Chores in visibleTabs(features, prefs)) tab = Tab.Chores
@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenChat = { id -> openChat = id; tab = Tab.Chat },
                             )
                             }
-                            Tab.Chores -> UpkeepScreen(prefs)
+                            Tab.Chores -> ChoreBoardScreen(prefs)
                             Tab.Lists -> ListsScreen(prefs)
                             Tab.Calendar -> CalendarScreen(prefs)
                             Tab.Routines -> RoutinesScreen(prefs)
@@ -182,8 +182,8 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(Alerts.EXTRA_OPEN_UPKEEP, false) == true) tab = Tab.Chores
         intent?.getStringExtra(ChatNotify.EXTRA_OPEN_CHAT)?.let { openChat = it; tab = Tab.Chat }
         when (intent?.getStringExtra(Alerts.EXTRA_OPEN_SCREEN)) {
-            "pantry" -> { Pantry.openTab = 2; tab = Tab.Meals }
-            "fillup" -> { Driveway.fillNow = true; Driveway.open = true; tab = Tab.Home }
+            "pantry" -> { MealBook.openTab = 2; tab = Tab.Meals }
+            "fillup" -> { VehicleLog.fillNow = true; VehicleLog.open = true; tab = Tab.Home }
         }
         val data: Uri = intent?.data ?: return
         if (data.scheme != "famlogic" || data.host != "join") return

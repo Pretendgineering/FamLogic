@@ -6,13 +6,13 @@ A self-hosted family hub. These pages come with FamLogic and are replaced when i
 - [Architecture](Architecture.md): how it fits together, server settings, credits
 - [API](API.md): the HTTP API (and the API keys for AI agents)
 - [Vault guide](Vault-Guide.md): how notes in this vault are written (for people and AI agents)
-- [Map](Thereabouts.md): location sharing, SOS, fences, trips
-- [Chat](Chitchat.md): chat
+- [Map](Map.md): location sharing, SOS, fences, trips
+- [Chat](Chat.md): chat
 - [Pebble](Pebble.md): the watch
-- [Family display](Corkboard.md): FamLogic on the TV
-- [Meetings](Huddle.md): family meetings, clicked through together
-- [Profiles](Dossier.md): people, pets and the family's contacts
-- [Home care](Homestead.md): the home's upkeep, for one place or several
-- [Assistant](Steward.md): the family's AI helper, and the models it can use
+- [Family display](Family-display.md): FamLogic on the TV
+- [Meetings](Meetings.md): family meetings, clicked through together
+- [Profiles](Profiles.md): people, pets and the family's contacts
+- [Home care](Home-care.md): the home's upkeep, for one place or several
+- [Assistant](Assistant.md): the family's AI helper, and the models it can use
 
 Source: https://github.com/Pretendgineering/FamLogic

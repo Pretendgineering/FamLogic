@@ -1,6 +1,6 @@
 package main
 
-// Docket: shared lists (shopping, packing) and to-dos, as Markdown notes in
+// Lists: shared lists (shopping, packing) and to-dos, as Markdown notes in
 // the vault (Lists/ and To-dos/), so the app, the console, Obsidian and AI agents
 // all see the same thing. A note is front matter (type: list or todos, famlogic_id,
 // who) and task lines, optionally under "## Section" headings:
@@ -69,7 +69,7 @@ func newLists(v *Vault) *lists {
 	return &lists{root: v.dir, folders: map[string]string{"list": "Lists", "todos": "To-dos"}}
 }
 
-// newRoutines: Rhythms' routines are checklists too (Routines/, type routine).
+// newRoutines: Routines' routines are checklists too (Routines/, type routine).
 func newRoutines(v *Vault) *lists {
 	if v == nil {
 		return nil

@@ -143,7 +143,7 @@ where: Smile Dental
 
 ## API and AI agents (keys built in 0.27.0, Assistant in the app in 0.30.0)
 
-**Assistant in the app:** the console points FamLogic at any OpenAI-compatible model. People talk to it from a pinned "Assistant" row in Chat (voice or text). The server runs the conversation with a few tools (people, chores, rewards, feed); each tool call goes through the app's own handler as the person talking, so permissions are exactly the app's. History: the last 40 messages per person in `DATA_DIR/steward/`. Keys can expire (30, 90, 365 days).
+**Assistant in the app:** the console points FamLogic at any OpenAI-compatible model. People talk to it from a pinned "Assistant" row in Chat (voice or text). The server runs the conversation with a few tools (people, chores, rewards, feed); each tool call goes through the app's own handler as the person talking, so permissions are exactly the app's. History: the last 40 messages per person in `DATA_DIR/assistant/`. Keys can expire (30, 90, 365 days).
 
 **Built:** keys (Settings → AI & API in the console) with a name and scopes `people`, `chores`, `feed`, `location`; shown once, stored as SHA-256, every use logged (the last 300), revocable; the `agents` module switches them all off at once. A key acts as a parent named after it (`agent:<id>`, 🤖). `GET /api/v1/people`, the chores and stars endpoints, `GET /api/feed`, and `GET /api/v1/openapi.json` (embedded `server/openapi.json`). Agents' rules live in the vault guide. The design below is the fuller plan.
 
@@ -205,7 +205,7 @@ who: ["[[Sam]]", "[[Mia]]"]
 - [ ] Two stories
 ```
 
-- A **daily rhythm** (set in the console; stored as `Rhythms/<name>.md`) is a mini schedule saying which routine is current when, per day and per person or group:
+- A **daily rhythm** (set in the console; stored as `Schedules/<name>.md`) is a mini schedule saying which routine is current when, per day and per person or group:
 
 ```markdown
 ---

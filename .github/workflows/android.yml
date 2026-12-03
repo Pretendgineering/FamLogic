@@ -91,7 +91,7 @@ jobs:
           # famlogic.apk is the FOSS build (no Google); famlogic-google.apk adds Google Play services.
           mv app/build/outputs/apk/foss/release/app-foss-release.apk famlogic.apk
           mv app/build/outputs/apk/google/release/app-google-release.apk famlogic-google.apk
-          # famlogic-tv.apk is the TV app (Corkboard): installs beside the phone app.
+          # famlogic-tv.apk is the TV app (Family display): installs beside the phone app.
           mv app/build/outputs/apk/tv/release/app-tv-release.apk famlogic-tv.apk
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
           "$apksigner" verify --print-certs famlogic.apk | tee certs.txt
@@ -123,7 +123,7 @@ jobs:
             exit 0
           fi
           cat > notes.md <<NOTES
-          Install \`famlogic.apk\` on your Android phone. \`famlogic-google.apk\` is the same app with Google Play services for quicker location fixes and driving detection from motion sensors; either installs over the other as an update. \`famlogic-tv.apk\` is the TV app (Corkboard), for an Android or Google TV; it installs beside the phone app. The server image is \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/famlogic:latest\`. See the README for setup.
+          Install \`famlogic.apk\` on your Android phone. \`famlogic-google.apk\` is the same app with Google Play services for quicker location fixes and driving detection from motion sensors; either installs over the other as an update. \`famlogic-tv.apk\` is the TV app (Family display), for an Android or Google TV; it installs beside the phone app. The server image is \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/famlogic:latest\`. See the README for setup.
 
           Signing certificate SHA-256 (every official FamLogic APK has this same fingerprint):
           \`$CERT_SHA256\`

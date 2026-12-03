@@ -1,9 +1,9 @@
 package main
 
-// Driveway: the family's vehicles. Each one is a note in the vault's Vehicles
+// Vehicles: the family's vehicles. Each one is a note in the vault's Vehicles
 // folder, with its fuel log and service history as Markdown tables, so it reads well
 // in Obsidian and an agent can add a fill-up. Service jobs that come round again
-// (an oil change every 6 months) become chores in Upkeep, for the vehicle.
+// (an oil change every 6 months) become chores in Chores, for the vehicle.
 
 import (
 	"fmt"
@@ -230,7 +230,7 @@ func (s *Server) writeVehicle(v Vehicle) error {
 	return nil
 }
 
-func (s *Server) drivewaySetup(w http.ResponseWriter, me *Member) bool {
+func (s *Server) vehicleLogSetup(w http.ResponseWriter, me *Member) bool {
 	if s.vault == nil {
 		writeError(w, http.StatusServiceUnavailable, "Vehicles needs the notes vault, which isn't available on this server")
 		return false
@@ -246,14 +246,14 @@ func canEditVehicles(me *Member) bool {
 	return me.role() != RoleDependent && me.access() != AccessYoungerChild && me.level("garage") != LevelView
 }
 
-func (s *Server) drivewayUnits() string {
+func (s *Server) vehicleLogUnits() string {
 	s.store.mu.RLock()
 	defer s.store.mu.RUnlock()
-	return s.store.d.DrivewayUnits
+	return s.store.d.VehicleLogUnits
 }
 
 func (s *Server) findVehicle(id string) (Vehicle, bool) {
-	for _, v := range s.vehicles(s.drivewayUnits()) {
+	for _, v := range s.vehicles(s.vehicleLogUnits()) {
 		if v.ID == id {
 			return v, true
 		}
@@ -264,10 +264,10 @@ func (s *Server) findVehicle(id string) (Vehicle, bool) {
 // GET /api/vehicles?units=mi|km: every vehicle, worked out in the family's units (or
 // the ones asked for, when the family hasn't chosen).
 func (s *Server) handleVehicles(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.drivewaySetup(w, me) {
+	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	units := s.drivewayUnits()
+	units := s.vehicleLogUnits()
 	chosen := units != ""
 	if !chosen {
 		units = r.URL.Query().Get("units")
@@ -280,7 +280,7 @@ func (s *Server) handleVehicles(w http.ResponseWriter, r *http.Request, me *Memb
 
 // PUT /api/vehicles/units {units: mi|km|""}: the family's units (a parent).
 func (s *Server) handleVehicleUnits(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.drivewaySetup(w, me) {
+	if !s.vehicleLogSetup(w, me) {
 		return
 	}
 	if me.role() != RoleParent {
@@ -297,7 +297,7 @@ func (s *Server) handleVehicleUnits(w http.ResponseWriter, r *http.Request, me *
 		body.Units = ""
 	}
 	s.store.mu.Lock()
-	s.store.d.DrivewayUnits = body.Units
+	s.store.d.VehicleLogUnits = body.Units
 	err := s.store.saveLocked()
 	s.store.mu.Unlock()
 	if err != nil {
@@ -348,7 +348,7 @@ func (b vehicleBody) apply(v *Vehicle) {
 
 // POST /api/vehicles {name, make, model, year, plate}
 func (s *Server) handleAddVehicle(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.drivewaySetup(w, me) {
+	if !s.vehicleLogSetup(w, me) {
 		return
 	}
 	if !canEditVehicles(me) {
@@ -383,7 +383,7 @@ func (s *Server) handleAddVehicle(w http.ResponseWriter, r *http.Request, me *Me
 
 // PUT /api/vehicles/{id} (details), DELETE /api/vehicles/{id} (and its reminders retire).
 func (s *Server) handleVehicle(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.drivewaySetup(w, me) {
+	if !s.vehicleLogSetup(w, me) {
 		return
 	}
 	if !canEditVehicles(me) {
@@ -427,7 +427,7 @@ func (s *Server) handleVehicle(w http.ResponseWriter, r *http.Request, me *Membe
 
 // POST /api/vehicles/{id}/fuel {date?, odometer, amount, cost, full?}: a fill-up.
 func (s *Server) handleAddFuel(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.drivewaySetup(w, me) {
+	if !s.vehicleLogSetup(w, me) {
 		return
 	}
 	if !canEditVehicles(me) {
@@ -471,9 +471,9 @@ func (s *Server) handleAddFuel(w http.ResponseWriter, r *http.Request, me *Membe
 }
 
 // POST /api/vehicles/{id}/service {date?, odometer?, what, cost?, every?}: a job done
-// (an oil change, new tyres). With every ("6 months"), it's also a reminder in Upkeep.
+// (an oil change, new tyres). With every ("6 months"), it's also a reminder in ChoreBoard.
 func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.drivewaySetup(w, me) {
+	if !s.vehicleLogSetup(w, me) {
 		return
 	}
 	if !canEditVehicles(me) {
@@ -528,7 +528,7 @@ func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Me
 
 // DELETE /api/vehicles/{id}/{fuel|service}/{i}: take back an entry (by its place in the list).
 func (s *Server) handleDeleteVehicleEntry(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.drivewaySetup(w, me) {
+	if !s.vehicleLogSetup(w, me) {
 		return
 	}
 	if !canEditVehicles(me) {

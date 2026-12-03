@@ -64,12 +64,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Upkeep: the family's chores. Each is a Markdown note in the vault (the server
+ * Chores: the family's chores. Each is a Markdown note in the vault (the server
  * keeps them), so the list here, the console, Obsidian and an AI agent all see the
  * same thing. Children see theirs first, big, with a tick to press; parents also
  * see everyone's and add chores. Stars, when a chore has some, go to whoever did it.
  */
-object Upkeep {
+object ChoreBoard {
     /** The last list loaded, shared by the screen and the home tile. */
     var list by mutableStateOf<ChoreList?>(null)
 
@@ -100,7 +100,7 @@ private val REPEATS = listOf("" to "Once", "day" to "Every day", "weekdays" to "
 private suspend fun tick(context: android.content.Context, prefs: Prefs, c: Chore, by: String = "") {
     try {
         val after = Api(prefs.serverUrl, prefs.token).choreDone(c.id, by = by)
-        Upkeep.refresh(prefs)
+        ChoreBoard.refresh(prefs)
         val stars = if (after.stars > 0) "  +${after.stars} ★" else ""
         Toast.makeText(context, "Done: ${c.title}$stars", Toast.LENGTH_SHORT).show()
         if (Access.younger) Voice.sent(context)
@@ -111,7 +111,7 @@ private suspend fun tick(context: android.content.Context, prefs: Prefs, c: Chor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun UpkeepScreen(prefs: Prefs) {
+fun ChoreBoardScreen(prefs: Prefs) {
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
     LaunchedEffect(Unit) { runCatching { people = Api(prefs.serverUrl, prefs.token).members(0).members } }
     val context = LocalContext.current
@@ -124,7 +124,7 @@ fun UpkeepScreen(prefs: Prefs) {
     var barters by remember { mutableStateOf<List<Barter>>(emptyList()) }
     var trading by remember { mutableStateOf(false) }
     val refreshAll: suspend () -> Unit = {
-        Upkeep.refresh(prefs)
+        ChoreBoard.refresh(prefs)
         rewards = runCatching { Api(prefs.serverUrl, prefs.token).rewards() }.getOrDefault(rewards)
         if (Access.isChild) barters = runCatching { Api(prefs.serverUrl, prefs.token).barters() }.getOrDefault(barters)
     }
@@ -137,14 +137,14 @@ fun UpkeepScreen(prefs: Prefs) {
     val api = { Api(prefs.serverUrl, prefs.token) }
     // A parent's menu on a chore: change it, or retire it (its note stays in the vault).
     val manage: (Chore) -> Pair<() -> Unit, () -> Unit>? = { c ->
-        if (Upkeep.list?.canEdit == true) ({ editing = c } to {
+        if (ChoreBoard.list?.canEdit == true) ({ editing = c } to {
             scope.launch {
                 runCatching { api().retireChore(c.id) }.onFailure { Toast.makeText(context, "Couldn't retire it: ${it.message}", Toast.LENGTH_LONG).show() }
                 refreshAll()
             }
         }) else null
     }
-    val data = Upkeep.list
+    val data = ChoreBoard.list
     val me = prefs.memberId
     val big = Access.big || Access.younger
     Scaffold(
@@ -168,8 +168,8 @@ fun UpkeepScreen(prefs: Prefs) {
             return@Scaffold
         }
         val today = data.today
-        val mineNow = data.chores.filter { Upkeep.isMine(it, me) && Upkeep.dueNow(it, today) }
-        val othersNow = data.chores.filter { !Upkeep.isMine(it, me) && Upkeep.dueNow(it, today) }
+        val mineNow = data.chores.filter { ChoreBoard.isMine(it, me) && ChoreBoard.dueNow(it, today) }
+        val othersNow = data.chores.filter { !ChoreBoard.isMine(it, me) && ChoreBoard.dueNow(it, today) }
         val doneToday = data.chores.filter { c -> c.done.any { it.first == today } }
         val later = data.chores.filter { !it.finished && it.due > today && it.done.none { d -> d.first == today } }
         val myPoints = data.stars[me] ?: 0
@@ -305,8 +305,8 @@ fun UpkeepScreen(prefs: Prefs) {
         }
     }
     if (trading) {
-        val d = Upkeep.list
-        val mineOpen = d?.chores.orEmpty().filter { Upkeep.isMine(it, prefs.memberId) && !it.finished && barters.none { b -> b.choreId == it.id && (b.status == "offered" || b.status == "accepted") } }
+        val d = ChoreBoard.list
+        val mineOpen = d?.chores.orEmpty().filter { ChoreBoard.isMine(it, prefs.memberId) && !it.finished && barters.none { b -> b.choreId == it.id && (b.status == "offered" || b.status == "accepted") } }
         TradeDialog(mineOpen, people.filter { it.role == "child" && it.id != prefs.memberId }, d?.stars?.get(prefs.memberId) ?: 0,
             onDismiss = { trading = false }) { c, who, pts ->
             trading = false
@@ -441,7 +441,7 @@ private fun ChoreCard(
                 val who = c.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ").ifEmpty { "Anyone" }
                 val sub = listOfNotNull(
                     if (!Access.younger) who else null,
-                    Upkeep.repeatText(c.every),
+                    ChoreBoard.repeatText(c.every),
                     c.whenOfDay.takeIf { it.isNotEmpty() },
                     if (late) "late (${c.due})" else if (!done && c.due > today) "from ${c.due}" else null,
                 ).joinToString(" · ")
@@ -542,22 +542,22 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
  * tile: a shortcut when small, a little live version when big.)
  */
 @Composable
-fun UpkeepTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+fun ChoreBoardTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         while (true) {
-            Upkeep.refresh(prefs)
+            ChoreBoard.refresh(prefs)
             delay(60_000)
         }
     }
-    val data = Upkeep.list
+    val data = ChoreBoard.list
     val me = prefs.memberId
-    val due = data?.chores?.filter { Upkeep.isMine(it, me) && Upkeep.dueNow(it, data.today) }.orEmpty()
+    val due = data?.chores?.filter { ChoreBoard.isMine(it, me) && ChoreBoard.dueNow(it, data.today) }.orEmpty()
     Column(Modifier.fillMaxWidth().height(height).clickable(onClickLabel = "Open ${Access.name("chores")}", onClick = onOpen).padding(14.dp)) {
         val stars = data?.stars?.get(me) ?: 0
         TileHead(wide, big, Access.name("chores"),
-            icon = { if (Access.pictures) Pictures.Upkeep(if (big) 38.dp else 32.dp) else Icon(tileIcon("chores"), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 32.dp else 26.dp)) },
+            icon = { if (Access.pictures) Pictures.ChoreBoard(if (big) 38.dp else 32.dp) else Icon(tileIcon("chores"), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 32.dp else 26.dp)) },
             trailing = if (stars > 0) { { Text("★ $stars", color = Color(0xFFE0A82E), fontWeight = FontWeight.Bold) } } else null)
         val tickBox: @Composable (Chore) -> Unit = { c ->
             Box(
@@ -583,7 +583,7 @@ fun UpkeepTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onO
             }
             // Four or five wide and tall: a column for each person, with what they've left to do.
             wide >= 4 && tall >= 2 -> {
-                val all = data?.chores?.filter { Upkeep.dueNow(it, data.today) }.orEmpty()
+                val all = data?.chores?.filter { ChoreBoard.dueNow(it, data.today) }.orEmpty()
                 val names = Directory.names
                 val people = all.flatMap { it.who }.distinct().filter { it in names }.sortedBy { if (it == me) 0 else 1 }
                 if (people.isEmpty()) { Spacer(Modifier.weight(1f)); Text("All done", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -597,7 +597,7 @@ fun UpkeepTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onO
                                 Column {
                                     theirs.take(fit).forEach { c ->
                                         Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            if (Upkeep.isMine(c, me)) tickBox(c) else Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
+                                            if (ChoreBoard.isMine(c, me)) tickBox(c) else Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
                                             Text(c.title, Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                                         }
                                     }

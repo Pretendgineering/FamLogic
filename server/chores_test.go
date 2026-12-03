@@ -190,7 +190,7 @@ func TestAgentKeys(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.cookie = f.owner
-	// Keys only work once the family switches Steward on.
+	// Keys only work once the family switches Assistant on.
 	_, k := e.status("POST", "/api/admin/keys", "", map[string]any{"name": "Hermes", "scopes": []string{"chores", "people"}})
 	key, _ := k["key"].(string)
 	if !strings.HasPrefix(key, "fl_") {
@@ -198,7 +198,7 @@ func TestAgentKeys(t *testing.T) {
 	}
 	e.cookie = nil
 	if st, _ := e.status("GET", "/api/v1/people", key, nil); st != 403 {
-		t.Fatalf("Steward off: %d", st)
+		t.Fatalf("Assistant off: %d", st)
 	}
 	e.cookie = f.owner
 	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "chores": true, "agents": true}, "setupDone": true})
@@ -297,7 +297,7 @@ func TestWhenClock(t *testing.T) {
 }
 
 // A fake model: first it asks for add_chore, then it answers.
-func TestSteward(t *testing.T) {
+func TestAssistant(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	calls := 0

@@ -1,6 +1,6 @@
 package main
 
-// Dossier: each person's profile (birthday, allergies, medicines, sleep, likes,
+// Profiles: each person's profile (birthday, allergies, medicines, sleep, likes,
 // sizes, doctor, emergency contacts...), kept in their People note in the vault
 // as plain sections, so it reads well in Obsidian and prints as a page for a
 // babysitter. Everyone in the family can see profiles (it's emergency
@@ -161,7 +161,7 @@ func (s *Server) handleProfiles(w http.ResponseWriter, r *http.Request, me *Memb
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"people": people, "sections": profileSections, "parents": parents,
-		"pets": s.dossierCards("pet"), "contacts": s.dossierCards("contact"), "petSections": cardSections["pet"],
+		"pets": s.profileBookCards("pet"), "contacts": s.profileBookCards("contact"), "petSections": cardSections["pet"],
 		"contactSections": cardSections["contact"], "canEditCards": canEditCards(me)})
 }
 

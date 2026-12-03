@@ -64,7 +64,7 @@ import java.util.Calendar
 import java.util.Date
 
 /**
- * Datebook: the family calendar. Events are Markdown notes in the vault's Calendar/
+ * Calendar: the family calendar. Events are Markdown notes in the vault's Calendar/
  * folder, and phones can sync them both ways over CalDAV (DAVx5, iPhone Calendar).
  */
 data class CalOccurrence(val id: String, val title: String, val start: Long, val end: Long, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val recurring: Boolean,
@@ -93,7 +93,7 @@ suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id")
 suspend fun Api.saveEvent(id: String?, body: JSONObject) { call("POST", if (id == null) "/api/events" else "/api/events/$id", body) }
 suspend fun Api.deleteEvent(id: String) { call("POST", "/api/events/$id/delete") }
 
-object Datebook {
+object Agenda {
     var data by mutableStateOf<CalData?>(null)
     fun midnight(daysFromToday: Int = 0): Long = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -117,17 +117,17 @@ fun CalendarScreen(prefs: Prefs) {
     LaunchedEffect(Unit) { runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members } }
     LaunchedEffect(Unit) {
         while (true) {
-            Datebook.refresh(prefs)
+            Agenda.refresh(prefs)
             delay(30_000)
         }
     }
-    val data = Datebook.data
+    val data = Agenda.data
     // The view: the list (the next few weeks), or a calendar (3 days, work week, week, month).
     // Younger children: the 7 day view to begin with, and only the other views a parent switched on.
     val modes = if (Access.younger) listOfNotNull(CalMode.Week, CalMode.Three.takeIf { Access.can("cal_3day") }, CalMode.Month.takeIf { Access.can("cal_month") }) else CalMode.entries.toList()
     var mode by rememberSaveable { mutableStateOf(if (Access.younger) CalMode.Week else CalMode.List) }
-    var anchor by rememberSaveable { mutableStateOf(Datebook.midnight()) }
-    var picked by rememberSaveable { mutableStateOf(Datebook.midnight()) }
+    var anchor by rememberSaveable { mutableStateOf(Agenda.midnight()) }
+    var picked by rememberSaveable { mutableStateOf(Agenda.midnight()) }
     var range by remember { mutableStateOf<List<CalOccurrence>>(emptyList()) }
     LaunchedEffect(mode, anchor, data) {
         if (mode != CalMode.List) {
@@ -159,7 +159,7 @@ fun CalendarScreen(prefs: Prefs) {
                     TextButton(onClick = { anchor = CalDays.step(mode, anchor, -1) }) { Text("‹", style = MaterialTheme.typography.titleLarge) }
                     Text(CalDays.title(mode, anchor), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     TextButton(onClick = { anchor = CalDays.step(mode, anchor, 1) }) { Text("›", style = MaterialTheme.typography.titleLarge) }
-                    TextButton(onClick = { anchor = Datebook.midnight(); picked = anchor }) { Text("Today") }
+                    TextButton(onClick = { anchor = Agenda.midnight(); picked = anchor }) { Text("Today") }
                 }
                 val pick: @Composable (Long) -> Modifier = { d -> Modifier.clickable { picked = d } }
                 if (mode == CalMode.Month) {
@@ -171,13 +171,13 @@ fun CalendarScreen(prefs: Prefs) {
             }
             return@Scaffold
         }
-        val byDay = data.events.groupBy { o -> ((maxOf(o.start, Datebook.midnight()) - Datebook.midnight()) / 86_400_000L).toInt() }
+        val byDay = data.events.groupBy { o -> ((maxOf(o.start, Agenda.midnight()) - Agenda.midnight()) / 86_400_000L).toInt() }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (data.events.isEmpty()) item { Text("Nothing on the calendar for the next few weeks.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             byDay.toSortedMap().forEach { (d, evs) ->
                 item(key = "d$d") {
                     Text(
-                        when (d) { 0 -> "Today"; 1 -> "Tomorrow"; else -> DateFormat.getDateInstance(DateFormat.FULL).format(Date(Datebook.midnight(d))) },
+                        when (d) { 0 -> "Today"; 1 -> "Tomorrow"; else -> DateFormat.getDateInstance(DateFormat.FULL).format(Date(Agenda.midnight(d))) },
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp),
                     )
                 }
@@ -191,7 +191,7 @@ fun CalendarScreen(prefs: Prefs) {
                             if (o.calendar.isNotEmpty()) androidx.compose.foundation.layout.Box(Modifier.width(4.dp).fillMaxHeight()
                                 .background(runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(o.color)) }.getOrDefault(MaterialTheme.colorScheme.outline)))
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(Datebook.timeText(o), Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge, color = Accent2)
+                            Text(Agenda.timeText(o), Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge, color = Accent2)
                             Column(Modifier.weight(1f)) {
                                 Text(o.title, style = MaterialTheme.typography.titleMedium)
                                 val sub = listOfNotNull(o.calendar.ifEmpty { null }, o.where.ifEmpty { null }, o.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ").ifEmpty { null }).joinToString(" · ")
@@ -206,7 +206,7 @@ fun CalendarScreen(prefs: Prefs) {
     }
     if (adding || editing != null) EventDialog(prefs, people, editing) {
         adding = false; editing = null
-        scope.launch { Datebook.refresh(prefs) }
+        scope.launch { Agenda.refresh(prefs) }
     }
 }
 
@@ -286,12 +286,12 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
 fun CalendarTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
-            Datebook.refresh(prefs)
+            Agenda.refresh(prefs)
             delay(5 * 60_000)
         }
     }
     val now = System.currentTimeMillis()
-    val next = Datebook.data?.events?.filter { it.end > now }.orEmpty()
+    val next = Agenda.data?.events?.filter { it.end > now }.orEmpty()
     Column(Modifier.fillMaxWidth().height(height).clickable(onClickLabel = "Open ${Access.name("calendar")}", onClick = onOpen).padding(14.dp)) {
         TileHead(wide, big, Access.name("calendar"), icon = { ModuleIcon("calendar", if (big) 32.dp else 26.dp) })
         if (next.isEmpty()) {
@@ -301,7 +301,7 @@ fun CalendarTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
             // Three or more wide: a column a day (as many days as columns), each event in its colour.
             Row(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (d in 0 until wide) {
-                    val from = Datebook.midnight(d); val to = Datebook.midnight(d + 1)
+                    val from = Agenda.midnight(d); val to = Agenda.midnight(d + 1)
                     val today = next.filter { it.start < to && it.end > from }
                     Column(Modifier.weight(1f)) {
                         Text(when (d) { 0 -> "Today"; 1 -> "Tomorrow"; else -> java.text.SimpleDateFormat("EEE d", java.util.Locale.getDefault()).format(Date(from)) },
@@ -313,7 +313,7 @@ fun CalendarTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
                                     val tint = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(o.color)) }.getOrDefault(Accent2)
                                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(tint.copy(alpha = .16f)).padding(horizontal = 6.dp, vertical = 3.dp)) {
                                         Text(o.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                                        Text(Datebook.timeText(o), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Text(Agenda.timeText(o), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                     }
                                 }
                                 if (today.size > fit) Text("+${today.size - fit}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -328,11 +328,11 @@ fun CalendarTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
                 Column {
                     next.take(fit).forEach { o ->
                         Column(Modifier.height(40.dp)) {
-                            val day = when (((maxOf(o.start, Datebook.midnight()) - Datebook.midnight()) / 86_400_000L).toInt()) {
+                            val day = when (((maxOf(o.start, Agenda.midnight()) - Agenda.midnight()) / 86_400_000L).toInt()) {
                                 0 -> "Today"; 1 -> "Tomorrow"; else -> DateFormat.getDateInstance(DateFormat.SHORT).format(Date(o.start))
                             }
                             Text(o.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                            Text("$day · ${Datebook.timeText(o)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$day · ${Agenda.timeText(o)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -340,7 +340,7 @@ fun CalendarTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
         } else {
             Spacer(Modifier.weight(1f))
             Text(next.first().title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            Text(Datebook.timeText(next.first()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Agenda.timeText(next.first()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

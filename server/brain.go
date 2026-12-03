@@ -1,13 +1,13 @@
 package main
 
-// Steward's built-in brain: a small open model that runs right here, inside
+// Assistant's built-in brain: a small open model that runs right here, inside
 // FamLogic, so a family needs nothing else (no cloud account, no second computer).
 //
 // The image carries llama.cpp's llama-server (/brain/llama-server, built for every
 // x86-64 and ARM64 CPU, like voice's whisper.cpp). An admin picks a model in the
 // console, after a quick look at this computer (the spec check): FamLogic downloads
 // it into DATA_DIR/models (checking it against Hugging Face's checksum), starts
-// llama-server on 127.0.0.1 with it, and points Steward at it. If it stops, it's
+// llama-server on 127.0.0.1 with it, and points Assistant at it. If it stops, it's
 // started again. A graphics card is for a model server on another computer (the
 // console shows how), or a llama.cpp CUDA container beside this one.
 
@@ -492,9 +492,9 @@ func brainReady() bool {
 	return res.StatusCode == http.StatusOK
 }
 
-// startBrainIfChosen: at start-up, run the built-in model if Steward uses one.
+// startBrainIfChosen: at start-up, run the built-in model if Assistant uses one.
 func (s *Server) startBrainIfChosen() {
-	c := s.store.Steward()
+	c := s.store.Assistant()
 	if c.Source != "builtin" {
 		return
 	}
@@ -531,7 +531,7 @@ func (s *Server) brainStatus() map[string]any {
 	return map[string]any{"spec": sp, "models": models, "installed": s.installedModels(), "brain": st, "turns": turns, "eval": ev}
 }
 
-// POST /api/admin/steward/brain {action: download|cancel|use|stop|delete, model}
+// POST /api/admin/assistant/brain {action: download|cancel|use|stop|delete, model}
 func (s *Server) handleAdminBrain(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Action string `json:"action"`
@@ -556,14 +556,14 @@ func (s *Server) handleAdminBrain(w http.ResponseWriter, r *http.Request) {
 		}
 		brain.mu.Unlock()
 	case "use":
-		// Steward thinks with this model, here, from now on.
+		// Assistant thinks with this model, here, from now on.
 		if err = s.startBrain(m); err == nil {
-			c := s.store.Steward()
+			c := s.store.Assistant()
 			c.URL, c.Model, c.Key, c.Source, c.Enabled = brainURL(), m.ID, "", "builtin", true
 			if c.Mode == "" {
 				c.Mode = "skills"
 			}
-			err = s.store.SetSteward(c)
+			err = s.store.SetAssistant(c)
 		}
 	case "stop":
 		s.stopBrain()
@@ -587,14 +587,14 @@ func (s *Server) handleAdminBrain(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.brainStatus())
 }
 
-// POST /api/admin/steward/eval {levels}: run the test set on Steward's model (in the
+// POST /api/admin/assistant/eval {levels}: run the test set on Assistant's model (in the
 // background, on a throwaway family); the AI page shows it as it goes.
 func (s *Server) handleAdminEval(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Levels []string `json:"levels"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	c := s.store.Steward()
+	c := s.store.Assistant()
 	if c.URL == "" || c.Model == "" {
 		writeError(w, http.StatusBadRequest, "choose a model first")
 		return
@@ -615,11 +615,11 @@ func (s *Server) handleAdminEval(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"started": true})
 }
 
-// GET /api/admin/steward/models?url=&key=: the models a model server offers (to pick one).
+// GET /api/admin/assistant/models?url=&key=: the models a model server offers (to pick one).
 func (s *Server) handleAdminServerModels(w http.ResponseWriter, r *http.Request) {
 	u := strings.TrimRight(strings.TrimSpace(r.URL.Query().Get("url")), "/")
 	if u == "" {
-		u = strings.TrimRight(s.store.Steward().URL, "/")
+		u = strings.TrimRight(s.store.Assistant().URL, "/")
 	}
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, u+"/models", nil)
 	if err != nil || !(strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")) {
@@ -627,8 +627,8 @@ func (s *Server) handleAdminServerModels(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	key := r.URL.Query().Get("key")
-	if key == "" && u == strings.TrimRight(s.store.Steward().URL, "/") {
-		key = s.store.Steward().Key
+	if key == "" && u == strings.TrimRight(s.store.Assistant().URL, "/") {
+		key = s.store.Assistant().Key
 	}
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)

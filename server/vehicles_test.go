@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestDriveway(t *testing.T) {
+func TestVehicleLog(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
@@ -47,7 +47,7 @@ func TestDriveway(t *testing.T) {
 	}
 }
 
-func TestDrivewayTrailer(t *testing.T) {
+func TestVehicleLogTrailer(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})

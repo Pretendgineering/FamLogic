@@ -62,13 +62,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Dossier: everyone's profile (birthday, allergies, medicines, sleep, likes,
+ * Profiles: everyone's profile (birthday, allergies, medicines, sleep, likes,
  * sizes, doctor, emergency contacts), kept in their People note. Everyone sees
  * them; parents change anyone's, older children and grandparents their own.
  * Share or print one as a page for a babysitter.
  */
 object Profiles {
-    /** The Dossier screen is open (from its home tile). */
+    /** The Profiles screen is open (from its home tile). */
     var open by mutableStateOf(false)
 }
 
@@ -139,7 +139,7 @@ private fun printProfile(context: Context, p: Profile, d: ProfilesData) {
     web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
 }
 
-/** Dossier, full screen (opened from its home tile). */
+/** Profiles, full screen (opened from its home tile). */
 @Composable
 fun ProfilesDialog(prefs: Prefs) {
     Dialog(onDismissRequest = { Profiles.open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -154,7 +154,7 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<ProfilesData?>(null) }
     var editing by remember { mutableStateOf<Profile?>(null) }
-    // People, pets or contacts (Menagerie and the address book live in Dossier now).
+    // People, pets or contacts (Pets and the address book live in Profiles now).
     var tab by rememberSaveable { mutableStateOf("person") }
     var adding by remember { mutableStateOf(false) }
     val api = { Api(prefs.serverUrl, prefs.token) }

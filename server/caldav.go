@@ -1,6 +1,6 @@
 package main
 
-// CalDAV for Datebook: phones and computers sync the family calendar both ways.
+// CalDAV for Calendar: phones and computers sync the family calendar both ways.
 // One shared calendar, the family's, at /dav/<person>/calendars/family/. Sign in with your
 // FamLogic username and password (Basic auth, so use it over HTTPS). Setting up:
 // DAVx5 on Android, Settings → Calendar → Accounts on an iPhone, or Thunderbird,
@@ -122,7 +122,7 @@ func (b *davBackend) feedObjects(ctx context.Context, id string) []caldav.Calend
 			if !ok {
 				cal = ical.NewCalendar()
 				cal.Props.SetText(ical.PropVersion, "2.0")
-				cal.Props.SetText(ical.PropProductID, "-//FamLogic//Datebook//EN")
+				cal.Props.SetText(ical.PropProductID, "-//FamLogic//Calendar//EN")
 				byUID[uid] = cal
 				order = append(order, uid)
 			}

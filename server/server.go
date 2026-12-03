@@ -51,7 +51,7 @@ type Server struct {
 	chat      *ChatStore       // nil if the chat database couldn't be opened
 	voice     *Voice           // speech to text and reading aloud, when the tools are there
 	vault     *Vault           // the family's Markdown notes (nil in tests that don't need it)
-	chores    *chores          // Upkeep: chores as notes in the vault (nil without a vault)
+	chores    *chores          // Chores: chores as notes in the vault (nil without a vault)
 }
 
 func NewServer(cfg Config, store *Store, static fs.FS) *Server {
@@ -154,7 +154,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/voice/transcribe", s.choreAuth(s.handleTranscribe))
 	mux.HandleFunc("POST /api/voice/speak", s.device(s.handleSpeak))
 	mux.HandleFunc("GET /api/v1/vault/guide", s.handleVaultGuide)
-	// Upkeep (chores) and the family feed.
+	// Chores (chores) and the family feed.
 	mux.HandleFunc("GET /api/chores", s.choreAuth(s.handleChores))
 	mux.HandleFunc("POST /api/chores", s.choreAuth(s.handleCreateChore))
 	mux.HandleFunc("PATCH /api/chores/{id}", s.choreAuth(s.handleUpdateChore))
@@ -193,11 +193,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/vehicles/{id}/fuel", s.choreAuth(s.handleAddFuel))
 	mux.HandleFunc("POST /api/vehicles/{id}/service", s.choreAuth(s.handleAddService))
 	mux.HandleFunc("DELETE /api/vehicles/{id}/{kind}/{i}", s.choreAuth(s.handleDeleteVehicleEntry))
-	mux.HandleFunc("GET /api/pantry", s.choreAuth(s.handlePantry))
-	mux.HandleFunc("POST /api/pantry", s.choreAuth(s.handleAddPantry))
-	mux.HandleFunc("GET /api/pantry/lookup", s.choreAuth(s.handlePantryLookup))
-	mux.HandleFunc("PUT /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
-	mux.HandleFunc("DELETE /api/pantry/{id}", s.choreAuth(s.handlePantryItem))
+	mux.HandleFunc("GET /api/pantry", s.choreAuth(s.handleMealBook))
+	mux.HandleFunc("POST /api/pantry", s.choreAuth(s.handleAddMealBook))
+	mux.HandleFunc("GET /api/pantry/lookup", s.choreAuth(s.handleMealBookLookup))
+	mux.HandleFunc("PUT /api/pantry/{id}", s.choreAuth(s.handleMealBookItem))
+	mux.HandleFunc("DELETE /api/pantry/{id}", s.choreAuth(s.handleMealBookItem))
 	mux.HandleFunc("GET /api/wrapup", s.choreAuth(s.handleWrapUp))
 	mux.HandleFunc("GET /api/places/nearby", s.choreAuth(s.handleNearbyPlaces))
 	mux.HandleFunc("POST /api/report", s.choreAuth(s.handleReport))
@@ -259,13 +259,13 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/checkplans", s.choreAuth(s.handleAddCheckPlan))
 	mux.HandleFunc("DELETE /api/checkplans/{id}", s.choreAuth(s.handleDeleteCheckPlan))
 	mux.HandleFunc("POST /api/checkplans/{id}/delete", s.choreAuth(s.handleDeleteCheckPlan))
-	mux.HandleFunc("GET /api/steward", s.choreAuth(s.handleStewardGet))
-	mux.HandleFunc("POST /api/steward", s.choreAuth(s.handleStewardSay))
-	mux.HandleFunc("DELETE /api/steward", s.choreAuth(s.handleStewardClear))
-	mux.HandleFunc("POST /api/steward/undo", s.choreAuth(s.handleStewardUndo))
-	mux.HandleFunc("GET /api/admin/steward", s.admin(s.handleAdminSteward))
-	mux.HandleFunc("PUT /api/admin/steward", s.admin(s.handleAdminSetSteward))
-	mux.HandleFunc("POST /api/admin/steward/test", s.admin(s.handleAdminTestSteward))
+	mux.HandleFunc("GET /api/steward", s.choreAuth(s.handleAssistantGet))
+	mux.HandleFunc("POST /api/steward", s.choreAuth(s.handleAssistantSay))
+	mux.HandleFunc("DELETE /api/steward", s.choreAuth(s.handleAssistantClear))
+	mux.HandleFunc("POST /api/steward/undo", s.choreAuth(s.handleAssistantUndo))
+	mux.HandleFunc("GET /api/admin/steward", s.admin(s.handleAdminAssistant))
+	mux.HandleFunc("PUT /api/admin/steward", s.admin(s.handleAdminSetAssistant))
+	mux.HandleFunc("POST /api/admin/steward/test", s.admin(s.handleAdminTestAssistant))
 	mux.HandleFunc("POST /api/admin/steward/brain", s.admin(s.handleAdminBrain))
 	mux.HandleFunc("POST /api/admin/steward/eval", s.admin(s.handleAdminEval))
 	mux.HandleFunc("GET /api/admin/steward/models", s.admin(s.handleAdminServerModels))
@@ -277,7 +277,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/rewards/asks/{id}/approve", s.choreAuth(s.handleAnswerAsk(true)))
 	mux.HandleFunc("POST /api/rewards/asks/{id}/decline", s.choreAuth(s.handleAnswerAsk(false)))
 	mux.HandleFunc("GET /api/feed", s.choreAuth(s.handleFeed))
-	// Steward: AI agents' keys and what they can use.
+	// Assistant: AI agents' keys and what they can use.
 	mux.HandleFunc("GET /api/v1/people", s.device(s.handlePeople))
 	mux.HandleFunc("GET /api/v1/openapi.json", s.handleOpenAPI)
 	mux.HandleFunc("POST /mcp", s.handleMCP)
@@ -445,9 +445,9 @@ func (s *Server) serverInfo() map[string]any {
 	}
 	features = append(features, s.store.moduleFeatures()...)
 	features = append(features, s.voice.features()...)
-	if s.stewardReady() {
+	if s.assistantReady() {
 		features = append(features, "steward")
-		if s.store.Steward().Everyone {
+		if s.store.Assistant().Everyone {
 			features = append(features, "steward-kids")
 		}
 	}
@@ -493,7 +493,7 @@ func (s *Server) device(h deviceHandler) http.HandlerFunc {
 			writeError(w, http.StatusUnauthorized, "missing token")
 			return
 		}
-		// An AI agent's API key (Steward), limited to its scopes.
+		// An AI agent's API key (Assistant), limited to its scopes.
 		if s.agentRequest(w, r, strings.TrimSpace(token), h) {
 			return
 		}

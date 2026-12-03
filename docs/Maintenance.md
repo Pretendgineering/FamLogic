@@ -25,9 +25,9 @@ what couldn't be checked.
 
 Check everything against the [Style guide](Style-Guide.md).
 
-- Build and run a test server, sign in, and screenshot every page (Home, Thereabouts and its
+- Build and run a test server, sign in, and screenshot every page (Home, Map and its
   tabs, Chat, every module page, Family, Access & Control, Devices, Settings and its tabs, a
-  coming-soon page, the Steward panel, setup) in **light and dark**, and at **phone width
+  coming-soon page, the Assistant panel, setup) in **light and dark**, and at **phone width
   (390 px)**.
 - Look for: labels or fields that don't line up, boxes not clearly separated from one another,
   stray or missing dividers, outlines that don't follow rounded corners, text cut off or
@@ -45,11 +45,11 @@ Check everything against the [Style guide](Style-Guide.md).
 ## Log
 
 - 2026-11-25 (0.39.1): first run. Field heights and label alignment, switches, backup buttons,
-  PIN divider, phone layouts (chores, Pantry, Home), Home map refit; dead console code; one
-  backup helper; Steward people helper; Pantry date formatting.
+  PIN divider, phone layouts (chores, Meals, Home), Home map refit; dead console code; one
+  backup helper; Assistant people helper; Meals date formatting.
 - 2026-12-02 (0.58.1): second run, after a busy week (0.55 to 0.58). Dead console code
   (the old meeting-agenda converters; styles for the pre-tile Home, the old kid dialog, the
-  Pantry header rows); the rail's Family, Devices and Settings now stay pinned at the bottom
+  Meals header rows); the rail's Family, Devices and Settings now stay pinned at the bottom
   however many modules are on (Settings was scrolled out of view with all 15 on at 900 px);
   the backup help now points at the Notes folder setting; a test no longer writes report
   files into the repo (and the ones it had left were removed). Checked and left alone: gofmt,

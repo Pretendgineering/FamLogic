@@ -30,7 +30,7 @@ var allModules = []ModuleInfo{
 	{"meals", "Meals", "Meal plans and recipes.", true, false},
 	{"display", "Family display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false},
 	{"agents", "Assistant", "Your family's assistant, and API keys for your own agent.", true, false},
-	// Coming soon: they can be switched on now (a placeholder, and Steward can keep
+	// Coming soon: they can be switched on now (a placeholder, and Assistant can keep
 	// their notes in the vault already) and fill in as each is built.
 	{"outings", "Health & activity", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false},
 	{"garage", "Vehicles", "Fuel, mileage and maintenance for each vehicle, with reminders.", true, false},

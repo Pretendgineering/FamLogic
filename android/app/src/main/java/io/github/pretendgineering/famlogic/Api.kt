@@ -308,7 +308,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
         val o = request("GET", "/api/members?since=$since")
         val arr = o.getJSONArray("members")
         val meID = o.getString("me")
-        // Family displays (Corkboard) aren't people: not on the map or in lists.
+        // Family displays (Family display) aren't people: not on the map or in lists.
         val list = (0 until arr.length()).map { parseMember(arr.getJSONObject(it)) }.filter { it.access != "display" || it.id == meID }
         Directory.phones = list.filter { it.phone.isNotEmpty() }.associate { it.id to it.phone }
         Directory.names = list.associate { it.id to it.name }
@@ -553,7 +553,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
         request("POST", "/api/me", JSONObject().put("name", name))
     }
 
-    // ---- Upkeep (chores) and the family feed
+    // ---- Chores (chores) and the family feed
 
     suspend fun chores(): ChoreList {
         val o = request("GET", "/api/chores")
@@ -923,7 +923,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
         return wrapped.getJSONArray("items")
     }
 
-    /** Any call, for features kept in their own files (Steward). */
+    /** Any call, for features kept in their own files (Assistant). */
     suspend fun call(method: String, path: String, body: JSONObject? = null, timeoutMs: Int = 130_000): JSONObject = request(method, path, body, readTimeoutMs = timeoutMs)
 
     private suspend fun request(
@@ -1092,10 +1092,10 @@ data class ChatThread(
     val typing: List<String> = emptyList(),
 )
 
-/** A FamLogic module (Thereabouts, Chitchat…): whether it's built yet, and whether the family has it on. */
+/** A FamLogic module (Map, Chat…): whether it's built yet, and whether the family has it on. */
 data class ModuleInfo(val id: String, val name: String, val plain: String, val description: String, val available: Boolean, val enabled: Boolean)
 
-/** A chore (Upkeep): kept as a Markdown note in the family's vault. */
+/** A chore (Chores): kept as a Markdown note in the family's vault. */
 data class Chore(
     val id: String,
     val title: String,

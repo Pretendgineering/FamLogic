@@ -288,10 +288,10 @@ object PebbleBridge {
                 .take(8)
             fences.forEachIndexed { i, (p, d) -> send(context, APP_UUID, fenceMessage(p, d, i, fences.size)) }
             if (fences.isEmpty()) send(context, APP_UUID, mapOf(K_CMD to C_FENCE, K_IDX to 0, K_COUNT to 0))
-            // Your chores due now (Upkeep), to tick off from the wrist.
+            // Your chores due now (Chores), to tick off from the wrist.
             val chores = if (res.server.features?.contains("module:chores") == true) runCatching {
                 val all = Api(prefs.serverUrl, prefs.token).chores()
-                all.chores.filter { io.github.pretendgineering.famlogic.Upkeep.isMine(it, prefs.memberId) && io.github.pretendgineering.famlogic.Upkeep.dueNow(it, all.today) }.take(8)
+                all.chores.filter { io.github.pretendgineering.famlogic.ChoreBoard.isMine(it, prefs.memberId) && io.github.pretendgineering.famlogic.ChoreBoard.dueNow(it, all.today) }.take(8)
             }.getOrDefault(emptyList()) else emptyList()
             chores.forEachIndexed { i, c ->
                 send(context, APP_UUID, mapOf(K_CMD to C_CHORE, K_IDX to i, K_COUNT to chores.size, K_ID to c.id.take(15), K_NAME to c.title.take(31), K_NUM to c.stars))

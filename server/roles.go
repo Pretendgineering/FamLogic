@@ -37,7 +37,7 @@ const (
 	AccessYoungerChild = "younger_child"
 	AccessDependent    = "dependent"
 	AccessGrandparent  = "grandparent"
-	AccessDisplay      = "display" // a family display (Corkboard): looks, doesn't share a location
+	AccessDisplay      = "display" // a family display (Family display): looks, doesn't share a location
 )
 
 var ErrNeedsOwner = errors.New("only the main admin can change who is an admin")

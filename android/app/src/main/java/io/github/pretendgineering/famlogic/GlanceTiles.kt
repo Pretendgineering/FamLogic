@@ -97,15 +97,15 @@ private fun BigFact(text: String, color: Color = MaterialTheme.colorScheme.onSur
 
 @Composable
 fun TodayTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: (Tab) -> Unit) {
-    LaunchedEffect(Unit) { while (true) { Upkeep.refresh(prefs); Rhythms.refresh(prefs); Datebook.refresh(prefs); delay(60_000) } }
+    LaunchedEffect(Unit) { while (true) { ChoreBoard.refresh(prefs); RoutinePlans.refresh(prefs); Agenda.refresh(prefs); delay(60_000) } }
     val me = prefs.memberId
-    val up = Upkeep.list
-    val due = up?.chores?.filter { Upkeep.isMine(it, me) && Upkeep.dueNow(it, up.today) }.orEmpty()
-    val rh = Rhythms.data
+    val up = ChoreBoard.list
+    val due = up?.chores?.filter { ChoreBoard.isMine(it, me) && ChoreBoard.dueNow(it, up.today) }.orEmpty()
+    val rh = RoutinePlans.data
     val routine = rh?.routines?.find { it.list.id == rh.now[me] }
     val now = System.currentTimeMillis()
-    val tonight = Datebook.midnight(1)
-    val events = Datebook.data?.events?.filter { it.end > now && it.start < tonight }.orEmpty()
+    val tonight = Agenda.midnight(1)
+    val events = Agenda.data?.events?.filter { it.end > now && it.start < tonight }.orEmpty()
     GlanceFrame("Today", Icons.Filled.WbSunny, height, wide, big, onClick = null, tall = tall) {
         if (wide == 1 && tall == 1) {
             // One square: how much is left today, all told.
@@ -128,14 +128,14 @@ fun TodayTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOp
         val sections = @Composable { m: Modifier ->
             Section(routine?.list?.title ?: "", Tab.Routines, routine?.list?.items?.filter { !it.done }?.map { it.text }.orEmpty(), per)
             Section("Chores", Tab.Chores, due.map { it.title }, per)
-            Section("On today", Tab.Calendar, events.map { Datebook.timeText(it) + "  " + it.title }, per)
+            Section("On today", Tab.Calendar, events.map { Agenda.timeText(it) + "  " + it.title }, per)
             if (routine == null && due.isEmpty() && events.isEmpty()) Text("A clear day.", color = muted)
         }
         // Wide: the three side by side; otherwise one under another.
         if (wide >= 4) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f)) { Section(routine?.list?.title ?: "Routine", Tab.Routines, routine?.list?.items?.filter { !it.done }?.map { it.text }.orEmpty(), per * 2) }
             Column(Modifier.weight(1f)) { Section("Chores", Tab.Chores, due.map { it.title }, per * 2) }
-            Column(Modifier.weight(1f)) { Section("On today", Tab.Calendar, events.map { Datebook.timeText(it) + "  " + it.title }, per * 2) }
+            Column(Modifier.weight(1f)) { Section("On today", Tab.Calendar, events.map { Agenda.timeText(it) + "  " + it.title }, per * 2) }
         } else Column { sections(Modifier) }
     }
 }
@@ -147,7 +147,7 @@ fun FeedTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpe
     var events by remember { mutableStateOf<List<AppEvent>>(emptyList()) }
     LaunchedEffect(Unit) {
         while (true) {
-            events = runCatching { Api(prefs.serverUrl, prefs.token).feed(Datebook.midnight(), System.currentTimeMillis() + 60_000) }.getOrDefault(events)
+            events = runCatching { Api(prefs.serverUrl, prefs.token).feed(Agenda.midnight(), System.currentTimeMillis() + 60_000) }.getOrDefault(events)
             delay(60_000)
         }
     }
@@ -209,7 +209,7 @@ private data class Countdown(val title: String, val date: Calendar)
 fun CountdownTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
     var birthdays by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     LaunchedEffect(Unit) {
-        Datebook.refresh(prefs)
+        Agenda.refresh(prefs)
         birthdays = runCatching { Api(prefs.serverUrl, prefs.token).profiles().people.mapNotNull { p -> p.fields["Birthday"]?.takeIf { it.length >= 10 }?.let { p.name to it } } }.getOrDefault(emptyList())
     }
     val today = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
@@ -224,7 +224,7 @@ fun CountdownTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, 
             }
         }
         // All-day things ahead (holidays, trips, a day out) count down too.
-        Datebook.data?.events?.filter { it.allDay && it.start > today.timeInMillis }?.distinctBy { it.title }?.forEach { e ->
+        Agenda.data?.events?.filter { it.allDay && it.start > today.timeInMillis }?.distinctBy { it.title }?.forEach { e ->
             add(Countdown(e.title, Calendar.getInstance().apply { timeInMillis = e.start }))
         }
     }.sortedBy { it.date.timeInMillis }
@@ -413,7 +413,7 @@ fun QuickAddPopup(prefs: Prefs, onDone: () -> Unit) {
 fun QuietPopup(prefs: Prefs, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { Corkboard.refresh(prefs) }
+    LaunchedEffect(Unit) { FamilyDisplay.refresh(prefs) }
     fun send(minutes: Int?) = scope.launch {
         val api = Api(prefs.serverUrl, prefs.token)
         runCatching { if (minutes == null) api.call("DELETE", "/api/display/quiet") else api.call("POST", "/api/display/quiet", JSONObject().put("minutes", minutes)) }
@@ -426,9 +426,9 @@ fun QuietPopup(prefs: Prefs, onDone: () -> Unit) {
         title = { Text("Quiet time") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (Corkboard.quietOn) "Quiet time is on now." else "The TV and family displays show a calm quiet-time screen.", color = muted)
+                Text(if (FamilyDisplay.quietOn) "Quiet time is on now." else "The TV and family displays show a calm quiet-time screen.", color = muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (Corkboard.quietOn) OutlinedButton(onClick = { send(null) }, shape = RoundedCornerShape(16.dp)) { Text("End it") }
+                    if (FamilyDisplay.quietOn) OutlinedButton(onClick = { send(null) }, shape = RoundedCornerShape(16.dp)) { Text("End it") }
                     else listOf(30 to "30 min", 60 to "1 hour", 120 to "2 hours", 0 to "Until I end it").forEach { (m, t) ->
                         OutlinedButton(onClick = { send(m) }, shape = RoundedCornerShape(16.dp)) { Text(t) }
                     }
@@ -449,10 +449,10 @@ private fun ModuleGlance(id: String, height: Dp, wide: Int, big: Boolean, onOpen
     }
 }
 
-/** Dossier: everyone's face, with what matters in a hurry (allergies, medicines) as badges. */
+/** Profiles: everyone's face, with what matters in a hurry (allergies, medicines) as badges. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DossierTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+fun ProfileBookTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
     var people by remember { mutableStateOf<List<Profile>>(emptyList()) }
     LaunchedEffect(Unit) { people = runCatching { Api(prefs.serverUrl, prefs.token).profiles().people }.getOrDefault(emptyList()) }
     ModuleGlance("profiles", height, wide, big, onOpen) {
@@ -491,11 +491,11 @@ fun DossierTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, on
     }
 }
 
-/** Homestead: the home's next jobs, and bin day. */
+/** Home care: the home's next jobs, and bin day. */
 @Composable
-fun HomesteadTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
-    LaunchedEffect(Unit) { Homestead.refresh(prefs) }
-    val d = Homestead.data
+fun HomeCareTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+    LaunchedEffect(Unit) { HomeCare.refresh(prefs) }
+    val d = HomeCare.data
     val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     ModuleGlance("homestead", height, wide, big, onOpen) {
         if (d == null) return@ModuleGlance
@@ -517,11 +517,11 @@ fun HomesteadTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, 
     }
 }
 
-/** Huddle: the next family meeting, and its topics. */
+/** Meetings: the next family meeting, and its topics. */
 @Composable
-fun HuddleTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
-    LaunchedEffect(Unit) { Huddle.refresh(prefs) }
-    val m = Huddle.data?.meetings?.firstOrNull()
+fun MeetingRoomTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+    LaunchedEffect(Unit) { MeetingRoom.refresh(prefs) }
+    val m = MeetingRoom.data?.meetings?.firstOrNull()
     ModuleGlance("meetings", height, wide, big, onOpen) {
         if (m == null) { Text("No meetings yet.", color = muted); return@ModuleGlance }
         Text(m.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -533,19 +533,19 @@ fun HuddleTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onO
     }
 }
 
-/** Corkboard: whether it's quiet time on the TV, and its newest message. */
+/** Family display: whether it's quiet time on the TV, and its newest message. */
 @Composable
-fun CorkboardTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
-    LaunchedEffect(Unit) { while (true) { Corkboard.refresh(prefs); delay(60_000) } }
+fun FamilyDisplayTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+    LaunchedEffect(Unit) { while (true) { FamilyDisplay.refresh(prefs); delay(60_000) } }
     ModuleGlance("display", height, wide, big, onOpen) {
-        Text(if (Corkboard.quietOn) "Quiet time is on" else "No quiet time", style = MaterialTheme.typography.titleMedium,
-            color = if (Corkboard.quietOn) Accent2 else MaterialTheme.colorScheme.onSurface)
-        if (Corkboard.quietOn && Corkboard.quietUntil > 0) Text("until " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(Corkboard.quietUntil)), color = muted, style = MaterialTheme.typography.labelMedium)
+        Text(if (FamilyDisplay.quietOn) "Quiet time is on" else "No quiet time", style = MaterialTheme.typography.titleMedium,
+            color = if (FamilyDisplay.quietOn) Accent2 else MaterialTheme.colorScheme.onSurface)
+        if (FamilyDisplay.quietOn && FamilyDisplay.quietUntil > 0) Text("until " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(FamilyDisplay.quietUntil)), color = muted, style = MaterialTheme.typography.labelMedium)
         Spacer(Modifier.height(6.dp))
-        if (Corkboard.lastMessage.isNotEmpty()) {
+        if (FamilyDisplay.lastMessage.isNotEmpty()) {
             Text("On the TV:", color = muted, style = MaterialTheme.typography.labelSmall)
-            Text("“${Corkboard.lastMessage}”", maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-            if (Corkboard.lastFrom.isNotEmpty()) Text("from ${Corkboard.lastFrom}", color = muted, style = MaterialTheme.typography.labelSmall)
+            Text("“${FamilyDisplay.lastMessage}”", maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            if (FamilyDisplay.lastFrom.isNotEmpty()) Text("from ${FamilyDisplay.lastFrom}", color = muted, style = MaterialTheme.typography.labelSmall)
         } else Text("Tap for quiet time and messages.", color = muted, style = MaterialTheme.typography.bodySmall)
     }
 }

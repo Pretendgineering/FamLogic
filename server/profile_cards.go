@@ -1,8 +1,8 @@
 package main
 
-// Dossier's pets and contacts: a note each in the vault's Pets and Contacts folders,
-// with plain "## Section" blocks like the People notes. (They were the Menagerie and
-// Rolodex modules; now they live in Dossier, beside the people.)
+// Profiles's pets and contacts: a note each in the vault's Pets and Contacts folders,
+// with plain "## Section" blocks like the People notes. (They were the Pets and
+// Contacts modules; now they live in Profiles, beside the people.)
 
 import (
 	"net/http"
@@ -22,7 +22,7 @@ var cardFolder = map[string]string{"pet": "Pets", "contact": "Contacts"}
 
 var cardID = regexp.MustCompile(`^[a-z0-9]{6,16}$`)
 
-type dossierCard struct {
+type profileBookCard struct {
 	ID      string            `json:"id"`
 	Kind    string            `json:"kind"`
 	Name    string            `json:"name"`
@@ -89,10 +89,10 @@ func writeSections(body string, p map[string]string, list []string) string {
 }
 
 // dossierCards reads every pet or contact note (a note without our id gets one).
-func (s *Server) dossierCards(kind string) []dossierCard {
+func (s *Server) profileBookCards(kind string) []profileBookCard {
 	dir := filepath.Join(s.vault.dir, cardFolder[kind])
 	entries, _ := os.ReadDir(dir)
-	out := []dossierCard{}
+	out := []profileBookCard{}
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") || strings.HasPrefix(e.Name(), ".") {
 			continue
@@ -104,28 +104,28 @@ func (s *Server) dossierCards(kind string) []dossierCard {
 		}
 		id := frontValue("---\n"+strings.Join(n.front, "\n")+"\n---\n", "famlogic_id")
 		if !cardID.MatchString(id) {
-			// Written by hand (or by Steward): give it an id so it can be edited here.
+			// Written by hand (or by Assistant): give it an id so it can be edited here.
 			id = plainID()
 			n.front = append(n.front, "famlogic_id: "+id)
 			writeAtomic(path, []byte("---\n"+strings.Join(n.front, "\n")+"\n---\n"+n.body))
 		}
 		name := strings.TrimSuffix(e.Name(), ".md")
 		front := "---\n" + strings.Join(n.front, "\n") + "\n---\n"
-		out = append(out, dossierCard{ID: id, Kind: kind, Name: name, Emoji: frontValue(front, "emoji"),
+		out = append(out, profileBookCard{ID: id, Kind: kind, Name: name, Emoji: frontValue(front, "emoji"),
 			Profile: readSections(n.body, cardSections[kind]), path: path})
 	}
 	return out
 }
 
-func (s *Server) findCard(id string) (dossierCard, bool) {
+func (s *Server) findCard(id string) (profileBookCard, bool) {
 	for kind := range cardFolder {
-		for _, c := range s.dossierCards(kind) {
+		for _, c := range s.profileBookCards(kind) {
 			if c.ID == id {
 				return c, true
 			}
 		}
 	}
-	return dossierCard{}, false
+	return profileBookCard{}, false
 }
 
 // Anyone but younger children (and the TV) looks after the pets and the address book.

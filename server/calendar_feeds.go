@@ -1,6 +1,6 @@
 package main
 
-// Outside calendars for Datebook: a parent pastes a calendar's link (an .ics or
+// Outside calendars for Calendar: a parent pastes a calendar's link (an .ics or
 // webcal:// address, like a school's term dates, a sports club's fixtures or
 // public holidays); everyone sees its events, read-only, beside the family's own.
 // The server fetches each link every few hours and keeps the last good copy in

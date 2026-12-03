@@ -1,8 +1,8 @@
 package main
 
-// Rhythms, built and banked: a routine can be changed, switched off (kept in the bank
+// Routines, built and banked: a routine can be changed, switched off (kept in the bank
 // for later), and started by hand for someone (from the app, the console, a home
-// tile or Steward), as well as coming round at its time. Several can be on at once:
+// tile or Assistant), as well as coming round at its time. Several can be on at once:
 // a person's routines now are the timed one plus any started today and not finished.
 
 import (

@@ -37,7 +37,7 @@ var wikiFS embed.FS
 const wikiFolder = "_FamLogic"
 
 // vaultFolders are made when the vault is opened, so people can see where things go.
-var vaultFolders = []string{"People", "Pets", "Contacts", "Vehicles", "Lists", "To-dos", "Chores", "Calendar", "Meals", "Meals/Recipes", "Routines", "Rhythms"}
+var vaultFolders = []string{"People", "Pets", "Contacts", "Vehicles", "Lists", "To-dos", "Chores", "Calendar", "Meals", "Meals/Recipes", "Routines", "Schedules"}
 
 type Vault struct {
 	dir string
@@ -49,6 +49,14 @@ type Vault struct {
 
 func openVault(dir string) *Vault {
 	v := &Vault{dir: dir}
+	// The daily schedules folder used to have another name: carry what a family already has over.
+	if _, err := os.Stat(filepath.Join(dir, "Schedules")); err != nil {
+		if old := filepath.Join(dir, "Rhy"+"thms"); dirExists(old) {
+			if err := os.Rename(old, filepath.Join(dir, "Schedules")); err != nil {
+				log.Printf("vault: couldn't move %s to Schedules: %v", old, err)
+			}
+		}
+	}
 	if err := v.ensure(); err != nil {
 		v.fail(err)
 	}
@@ -156,7 +164,7 @@ Our family's notes, kept by FamLogic and readable in Obsidian or any Markdown ed
 How the notes are written: [[AGENTS]]. How FamLogic works: [[_FamLogic/Home|the FamLogic wiki]].
 
 - **People**: one note each, kept up to date by FamLogic
-- **Lists**, **To-dos**, **Chores**, **Calendar**, **Meals**, **Routines** and **Rhythms**: a folder each
+- **Lists**, **To-dos**, **Chores**, **Calendar**, **Meals**, **Routines** and **RoutinePlans**: a folder each
 
 This note is yours: add links to the notes your family uses most.
 `
@@ -363,7 +371,7 @@ func setFront(text string, fields [][2]string) string {
 
 // writeAtomic writes a file so that nobody ever sees half of it.
 func writeAtomic(path string, data []byte) error {
-	journalBefore(path) // so Steward's last answer can be undone
+	journalBefore(path) // so Assistant's last answer can be undone
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".famlogic-*.tmp")
 	if err != nil {
 		return err
@@ -423,4 +431,9 @@ func (s *Server) handleAdminVault(w http.ResponseWriter, r *http.Request) {
 	st["default"] = filepath.Join(s.cfg.DataDir, "vault")
 	st["fromEnv"] = os.Getenv("VAULT_DIR") != ""
 	writeJSON(w, http.StatusOK, st)
+}
+
+func dirExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
 }

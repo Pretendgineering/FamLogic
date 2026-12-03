@@ -1,12 +1,12 @@
 package main
 
-// Undo for Steward: while Steward answers, every file it changes (notes, chores,
+// Undo for Assistant: while Assistant answers, every file it changes (notes, chores,
 // events, lists, meals, recipes...) is remembered as it was before. The person can
 // then undo that answer: each file goes back to how it was, unless someone has
 // changed it again since (then it's left alone and named).
 //
-// Only the latest answer can be undone. Steward turns run one at a time, and the
-// journal only listens while one of Steward's tools is running (milliseconds, not
+// Only the latest answer can be undone. Assistant turns run one at a time, and the
+// journal only listens while one of Assistant's tools is running (milliseconds, not
 // the seconds spent waiting for the model), so other people's changes aren't caught.
 
 import (
@@ -27,14 +27,14 @@ type fileJournal struct {
 	mu   sync.Mutex
 	on   bool               // a turn is being journaled
 	live bool               // ...and one of its tools is running now
-	skip string             // a folder never journaled (Steward's own history)
+	skip string             // a folder never journaled (Assistant's own history)
 	old  map[string]*string // path → contents before (nil: the file didn't exist)
 }
 
 var journal fileJournal
 
-// stewardTurns makes Steward answers run one at a time, so a journal belongs to one answer.
-var stewardTurns sync.Mutex
+// assistantTurns makes Assistant answers run one at a time, so a journal belongs to one answer.
+var assistantTurns sync.Mutex
 
 // journalBefore notes a file's contents before it's written or removed (once per turn).
 func journalBefore(path string) {
@@ -68,7 +68,7 @@ func journalStop() map[string]*string {
 	return out
 }
 
-// journalLive turns listening on while a Steward tool runs, and off again after.
+// journalLive turns listening on while a Assistant tool runs, and off again after.
 func journalLive(on bool) {
 	journal.mu.Lock()
 	journal.live = on && journal.on
@@ -90,42 +90,42 @@ func fileHash(path string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// stewardUndo is what the latest answer changed, saved next to the conversation.
-type stewardUndo struct {
-	Time  int64             `json:"time"`
-	Files []stewardUndoFile `json:"files"`
+// assistantUndo is what the latest answer changed, saved next to the conversation.
+type assistantUndo struct {
+	Time  int64               `json:"time"`
+	Files []assistantUndoFile `json:"files"`
 }
 
-type stewardUndoFile struct {
+type assistantUndoFile struct {
 	Path   string  `json:"path"`
 	Before *string `json:"before"` // nil: didn't exist
 	After  string  `json:"after"`  // hash after the answer ("" if removed)
 }
 
-func (s *Server) stewardUndoPath(id string) string {
+func (s *Server) assistantUndoPath(id string) string {
 	return filepath.Join(filepath.Dir(s.store.path), "steward", id+".undo.json")
 }
 
-func (s *Server) loadStewardUndo(id string) *stewardUndo {
-	b, err := os.ReadFile(s.stewardUndoPath(id))
+func (s *Server) loadAssistantUndo(id string) *assistantUndo {
+	b, err := os.ReadFile(s.assistantUndoPath(id))
 	if err != nil {
 		return nil
 	}
-	var u stewardUndo
+	var u assistantUndo
 	if json.Unmarshal(b, &u) != nil || len(u.Files) == 0 {
 		return nil
 	}
 	return &u
 }
 
-// saveStewardUndo keeps what an answer changed (or forgets the last one if it changed nothing).
-func (s *Server) saveStewardUndo(id string, changed map[string]*string) *stewardUndo {
-	p := s.stewardUndoPath(id)
+// saveAssistantUndo keeps what an answer changed (or forgets the last one if it changed nothing).
+func (s *Server) saveAssistantUndo(id string, changed map[string]*string) *assistantUndo {
+	p := s.assistantUndoPath(id)
 	if len(changed) == 0 {
 		os.Remove(p)
 		return nil
 	}
-	u := stewardUndo{Time: time.Now().UnixMilli()}
+	u := assistantUndo{Time: time.Now().UnixMilli()}
 	for path, before := range changed {
 		after := fileHash(path)
 		if before != nil {
@@ -136,7 +136,7 @@ func (s *Server) saveStewardUndo(id string, changed map[string]*string) *steward
 		} else if after == "" {
 			continue
 		}
-		u.Files = append(u.Files, stewardUndoFile{Path: path, Before: before, After: after})
+		u.Files = append(u.Files, assistantUndoFile{Path: path, Before: before, After: after})
 	}
 	if len(u.Files) == 0 {
 		os.Remove(p)
@@ -150,7 +150,7 @@ func (s *Server) saveStewardUndo(id string, changed map[string]*string) *steward
 }
 
 // changedNames says what an answer changed, for people: "Shopping", "2026-11-26 Dentist".
-func changedNames(u *stewardUndo) []string {
+func changedNames(u *assistantUndo) []string {
 	if u == nil {
 		return []string{}
 	}
@@ -167,15 +167,15 @@ func changedNames(u *stewardUndo) []string {
 	return out
 }
 
-// POST /api/steward/undo: put back what the latest answer changed.
-func (s *Server) handleStewardUndo(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.mayTalkToSteward(me) {
+// POST /api/assistant/undo: put back what the latest answer changed.
+func (s *Server) handleAssistantUndo(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.mayTalkToAssistant(me) {
 		writeError(w, http.StatusForbidden, "The assistant isn't set up for you")
 		return
 	}
-	stewardTurns.Lock()
-	defer stewardTurns.Unlock()
-	u := s.loadStewardUndo(me.ID)
+	assistantTurns.Lock()
+	defer assistantTurns.Unlock()
+	u := s.loadAssistantUndo(me.ID)
 	if u == nil {
 		writeError(w, http.StatusConflict, "there's nothing to undo")
 		return
@@ -201,7 +201,7 @@ func (s *Server) handleStewardUndo(w http.ResponseWriter, r *http.Request, me *M
 			done = append(done, name)
 		}
 	}
-	os.Remove(s.stewardUndoPath(me.ID))
+	os.Remove(s.assistantUndoPath(me.ID))
 	text := "Undone."
 	if len(done) > 0 {
 		text = "Undone: " + strings.Join(done, ", ") + "."
@@ -209,7 +209,7 @@ func (s *Server) handleStewardUndo(w http.ResponseWriter, r *http.Request, me *M
 	if len(kept) > 0 {
 		text += " Left as they are (changed since): " + strings.Join(kept, ", ") + "."
 	}
-	hist := append(s.stewardHistory(me.ID), StewardMsg{Role: "assistant", Text: text, Time: time.Now().UnixMilli()})
-	s.saveStewardHistory(me.ID, hist)
-	writeJSON(w, http.StatusOK, map[string]any{"messages": s.stewardHistory(me.ID), "reply": text, "undone": done, "kept": kept})
+	hist := append(s.assistantHistory(me.ID), AssistantMsg{Role: "assistant", Text: text, Time: time.Now().UnixMilli()})
+	s.saveAssistantHistory(me.ID, hist)
+	writeJSON(w, http.StatusOK, map[string]any{"messages": s.assistantHistory(me.ID), "reply": text, "undone": done, "kept": kept})
 }

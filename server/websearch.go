@@ -16,7 +16,7 @@ import (
 var searchClient = &http.Client{Timeout: 12 * time.Second}
 
 func (s *Server) webSearch(query string) any {
-	cfg := s.store.Steward()
+	cfg := s.store.Assistant()
 	if cfg.SearchURL == "" {
 		return map[string]any{"error": "web search isn't set up on this server"}
 	}

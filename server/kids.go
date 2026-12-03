@@ -25,7 +25,7 @@ type KidSettings struct {
 	Preset string `json:"preset"` // "younger" or "older"
 	// Each module's access level: off, view, add or full (see levels).
 	Modules map[string]string `json:"modules,omitempty"`
-	// Before 0.20: "map" and "chat" on or off (read as the Thereabouts and Chitchat modules).
+	// Before 0.20: "map" and "chat" on or off (read as the Map and Chat modules).
 	Sections map[string]bool `json:"sections,omitempty"`
 	Features map[string]bool `json:"features,omitempty"`
 }
@@ -189,7 +189,7 @@ func (m *Member) level(module string) string {
 }
 
 // can says whether this person may use a module ("map" and "chat" are the
-// Thereabouts and Chitchat modules) or a feature. Adults can use everything.
+// Map and Chat modules) or a feature. Adults can use everything.
 func (m *Member) can(id string) bool {
 	if m.role() != RoleChild {
 		return true

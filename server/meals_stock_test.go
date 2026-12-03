@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestPantryStock(t *testing.T) {
+func TestMealBookStock(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})

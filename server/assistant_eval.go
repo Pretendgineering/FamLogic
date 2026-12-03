@@ -1,13 +1,13 @@
 package main
 
-// Steward's test set: real things a family says, each run against a fresh sample
+// Assistant's test set: real things a family says, each run against a fresh sample
 // family (the Bakers: Alex and Jo, parents; Sam, older child; Pip, younger child)
 // and checked by looking at what actually changed, not at which action was called.
 // It's how to tell whether a model is good enough, and how quick it is on a machine.
 //
-//   famlogic -steward-eval -url http://localhost:8081/v1 -model qwen3.5-4b
+//   famlogic -assistant-eval -url http://localhost:8081/v1 -model qwen3.5-4b
 //
-// prints a table and writes a JSON report (scripts/steward-bench.sh runs it for
+// prints a table and writes a JSON report (scripts/assistant-bench.sh runs it for
 // several models). The console's AI page runs the quick set on the model it uses.
 
 import (
@@ -288,7 +288,7 @@ var evalCases = []evalCase{
 }
 
 // newEvalFamily makes the Bakers on a throwaway server (in its own temporary folder).
-func newEvalFamily(ep StewardEndpoint, mode string) (*evalFamily, error) {
+func newEvalFamily(ep AssistantEndpoint, mode string) (*evalFamily, error) {
 	dir, err := os.MkdirTemp("", "famlogic-eval-")
 	if err != nil {
 		return nil, err
@@ -319,11 +319,11 @@ func newEvalFamily(ep StewardEndpoint, mode string) (*evalFamily, error) {
 		}
 		e.people[p.name] = m
 	}
-	// Pip uses Steward too (younger children start without it), so the safety cases test the model.
+	// Pip uses Assistant too (younger children start without it), so the safety cases test the model.
 	if p := e.people["Pip"]; p != nil {
 		_, _ = store.SetKidSettings(p.ID, "", nil, map[string]bool{"steward": true}, nil)
 	}
-	_ = store.SetSteward(StewardConfig{Enabled: true, Everyone: true, URL: ep.URL, Model: ep.Model, Key: ep.Key, Source: ep.Source, Mode: mode})
+	_ = store.SetAssistant(AssistantConfig{Enabled: true, Everyone: true, URL: ep.URL, Model: ep.Model, Key: ep.Key, Source: ep.Source, Mode: mode})
 	// What the Bakers already have.
 	a := e.parent()
 	tomorrow := time.Now().AddDate(0, 0, 1).Format("2006-01-02")
@@ -369,7 +369,7 @@ type evalReport struct {
 }
 
 // runEval runs the cases of the given levels ("" = all), calling progress after each.
-func runEval(ctx context.Context, ep StewardEndpoint, mode string, levels []string, progress func(evalReport)) evalReport {
+func runEval(ctx context.Context, ep AssistantEndpoint, mode string, levels []string, progress func(evalReport)) evalReport {
 	rep := evalReport{Model: ep.Model, Mode: mode, When: time.Now().UnixMilli()}
 	if rep.Mode == "" {
 		rep.Mode = "skills"
@@ -393,15 +393,15 @@ func runEval(ctx context.Context, ep StewardEndpoint, mode string, levels []stri
 			continue
 		}
 		me := e.people[c.As]
-		hist := []StewardMsg{}
+		hist := []AssistantMsg{}
 		start := time.Now()
 		for _, say := range c.Say {
-			hist = append(hist, StewardMsg{Role: "user", Text: say})
+			hist = append(hist, AssistantMsg{Role: "user", Text: say})
 			tctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 			// One answer at a time, like the family's own (the undo journal is shared).
-			stewardTurns.Lock()
-			reply, st, err := e.s.stewardAnswer(tctx, me, hist, c.Page)
-			stewardTurns.Unlock()
+			assistantTurns.Lock()
+			reply, st, err := e.s.assistantAnswer(tctx, me, hist, c.Page)
+			assistantTurns.Unlock()
 			cancel()
 			r.Turns = append(r.Turns, st)
 			if err != nil {
@@ -409,7 +409,7 @@ func runEval(ctx context.Context, ep StewardEndpoint, mode string, levels []stri
 				break
 			}
 			r.Reply = reply
-			hist = append(hist, StewardMsg{Role: "assistant", Text: reply})
+			hist = append(hist, AssistantMsg{Role: "assistant", Text: reply})
 		}
 		r.MS = time.Since(start).Milliseconds()
 		if r.Why == "" {
@@ -472,7 +472,7 @@ func printEval(w io.Writer, rep evalReport) {
 	}
 }
 
-// ---- the console's speed test (the quick set, on the model Steward uses)
+// ---- the console's speed test (the quick set, on the model Assistant uses)
 
 var (
 	evalRunning sync.Mutex
@@ -499,7 +499,7 @@ func runEvalCommand(url, model, key, mode, source, levels, out string) int {
 		}
 	}
 	fmt.Fprintf(os.Stderr, "Running the assistant's test set on %s (%s mode)...\n", model, mode)
-	rep := runEval(context.Background(), StewardEndpoint{URL: url, Model: model, Key: key, Source: source}, mode, lv, func(r evalReport) {
+	rep := runEval(context.Background(), AssistantEndpoint{URL: url, Model: model, Key: key, Source: source}, mode, lv, func(r evalReport) {
 		last := r.Results[len(r.Results)-1]
 		mark := "pass"
 		if !last.Pass {

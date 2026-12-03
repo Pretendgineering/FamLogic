@@ -8,17 +8,17 @@ import (
 	"testing"
 )
 
-// Steward's prompt stays small: the part sent with every request, and each skill.
+// Assistant's prompt stays small: the part sent with every request, and each skill.
 // If this fails, something grew; trim it or move it into a skill.
-func TestStewardPromptBudget(t *testing.T) {
+func TestAssistantPromptBudget(t *testing.T) {
 	f := newChatFamily(t)
 	s := f.e.app
 	tools, _ := json.Marshal(skillTools())
-	every := len(s.stewardCore(false)) + len(tools)
+	every := len(s.assistantCore(false)) + len(tools)
 	if every > 3600 { // about 900 tokens
 		t.Errorf("the prompt sent every time is %d characters (budget 3600)", every)
 	}
-	for _, sk := range stewardSkills {
+	for _, sk := range assistantSkills {
 		if n := len(skillText(&sk)); n > 2200 {
 			t.Errorf("skill %s is %d characters (budget 2200)", sk.Name, n)
 		}
@@ -29,9 +29,9 @@ func TestStewardPromptBudget(t *testing.T) {
 		}
 	}
 	// Every action is in some skill, so a model in skills mode can find it.
-	for _, tool := range stewardTools {
+	for _, tool := range assistantTools {
 		found := false
-		for _, sk := range stewardSkills {
+		for _, sk := range assistantSkills {
 			for _, a := range sk.Actions {
 				found = found || a == tool.name
 			}
@@ -41,7 +41,7 @@ func TestStewardPromptBudget(t *testing.T) {
 		}
 	}
 	// The system prompt doesn't change from one minute to the next (so it can be cached).
-	if strings.Contains(s.stewardCore(false), ":") && strings.Contains(s.stewardCore(false), "2026") {
+	if strings.Contains(s.assistantCore(false), ":") && strings.Contains(s.assistantCore(false), "2026") {
 		t.Error("the system prompt shouldn't hold the time")
 	}
 }
@@ -102,7 +102,7 @@ func TestRunCallForgiving(t *testing.T) {
 	}
 }
 
-func TestStewardAddRoutine(t *testing.T) {
+func TestAssistantAddRoutine(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.cookie = f.owner
@@ -146,24 +146,24 @@ func TestWebSearchTool(t *testing.T) {
 	if out := tool.run(e.app, mom, map[string]any{"query": "joe's diner"}); out.(map[string]any)["error"] == nil {
 		t.Fatalf("search without a server: %v", out)
 	}
-	if strings.Contains(e.app.stewardCore(false), "- web:") {
+	if strings.Contains(e.app.assistantCore(false), "- web:") {
 		t.Fatal("the web skill is offered with no search server")
 	}
-	c := e.app.store.Steward()
+	c := e.app.store.Assistant()
 	c.SearchURL = fake.URL
-	e.app.store.SetSteward(c)
+	e.app.store.SetAssistant(c)
 	out := tool.run(e.app, mom, map[string]any{"query": "  joe's   diner hours "})
 	res := out.(map[string]any)["results"].([]map[string]string)
 	if gotQuery != "joe's diner hours" || len(res) != 2 || res[0]["title"] != "Joe's Diner" {
 		t.Fatalf("search: %q %v", gotQuery, out)
 	}
-	if !strings.Contains(e.app.stewardCore(false), "- web:") {
+	if !strings.Contains(e.app.assistantCore(false), "- web:") {
 		t.Fatal("the web skill should be offered once search is set up")
 	}
 }
 
 func TestRouteByPart(t *testing.T) {
-	c := StewardConfig{URL: "http://local", Model: "m", Source: "server", Fallback: &StewardEndpoint{URL: "https://cloud", Model: "big", Source: "cloud"},
+	c := AssistantConfig{URL: "http://local", Model: "m", Source: "server", Fallback: &AssistantEndpoint{URL: "https://cloud", Model: "big", Source: "cloud"},
 		Routes: map[string]string{"profiles": "local", "meals": "cloud"}}
 	if eps, _ := c.route([]string{"chores"}); len(eps) != 2 {
 		t.Fatalf("no rule: both: %v", eps)

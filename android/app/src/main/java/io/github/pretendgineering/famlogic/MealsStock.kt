@@ -52,7 +52,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /*
- * Pantry's "What's in": the family's food and household stock, a short list per
+ * Meals's "What's in": the family's food and household stock, a short list per
  * category on a phone. Tap a thing for its health facts (from Open Food Facts, by
  * barcode) and what it has cost over time; − and + change how many.
  */
@@ -96,7 +96,7 @@ private fun NutriBadge(score: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PantryStockList(prefs: Prefs) {
+fun MealBookStockList(prefs: Prefs) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<Stock?>(null) }

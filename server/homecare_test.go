@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestHomestead(t *testing.T) {
+func TestHomeCare(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
@@ -73,7 +73,7 @@ func TestHomestead(t *testing.T) {
 	}
 }
 
-func TestHomesteadProperties(t *testing.T) {
+func TestHomeCareProperties(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
@@ -132,7 +132,7 @@ func TestHomesteadProperties(t *testing.T) {
 	}
 }
 
-func TestHomesteadNeverAndStart(t *testing.T) {
+func TestHomeCareNeverAndStart(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})

@@ -50,7 +50,7 @@ func (s *Store) ChoreEvents(to []string, e Event) {
 
 // ---- who may do what
 
-// choresLevel is this person's access to Upkeep ("off" if the family doesn't have it).
+// choresLevel is this person's access to Chores ("off" if the family doesn't have it).
 func (s *Server) choresLevel(me *Member) string {
 	if !s.store.Modules().Enabled["chores"] {
 		return LevelOff

@@ -1,6 +1,6 @@
 package main
 
-// Steward's skills: what keeps its prompt small enough for a small model on a small
+// Assistant's skills: what keeps its prompt small enough for a small model on a small
 // computer (and cheaper and quicker for big ones).
 //
 // The old way sent every action, fully typed, with every request (about 4,500 tokens
@@ -30,21 +30,21 @@ import (
 	"time"
 )
 
-// stewardSkill groups actions with the rules for using them.
-type stewardSkill struct {
+// assistantSkill groups actions with the rules for using them.
+type assistantSkill struct {
 	Name    string   // open_skill's name for it
 	Summary string   // one line for the index
 	Rules   string   // what to know when using it (only sent when it's opened)
-	Actions []string // the actions it unlocks (names in stewardTools)
+	Actions []string // the actions it unlocks (names in assistantTools)
 	Words   []string // words in a request that mean it's probably needed
 }
 
-var stewardSkills = []stewardSkill{
+var assistantSkills = []assistantSkill{
 	{"chores", "Chores: chores (jobs done again and again), ticking them off, stars and rewards",
 		`- Only tick off a chore for the person who says they did it, or when a parent says so. A child can't tick off a sibling's chore.
 - Keep chore names short ("Unload the dishwasher"); put details in notes.
 - Only give stars when a parent asks. Never retire chores or change who they're for unless a parent asks.
-- Upkeep for the home, cars and pets is ordinary chores. When someone says they did one ("changed the furnace filter"), tick that chore; don't make a new one.
+- Chores for the home, cars and pets is ordinary chores. When someone says they did one ("changed the furnace filter"), tick that chore; don't make a new one.
 - Find a chore's id with list_chores before ticking it.`,
 		[]string{"list_chores", "add_chore", "complete_chore", "list_rewards"},
 		[]string{"chore", "upkeep", "dishwasher", "dishes", "bins", "trash", "rubbish", "laundry", "vacuum", "hoover", "sweep", "tidy", "clean", "feed the", "walk the", "star", "reward", "i did", "i've done", "i finished", "done with"}},
@@ -117,26 +117,26 @@ var stewardSkills = []stewardSkill{
 		[]string{"i need to", "i have to", "need to do", "today i", "this week i", "and then", "also need"}},
 }
 
-// pageSkill: the skill a page of the app is about (asking from Upkeep opens chores).
+// pageSkill: the skill a page of the app is about (asking from Chores opens chores).
 var pageSkill = map[string]string{
 	"chores": "chores", "calendar": "calendar", "todos": "lists", "meals": "meals", "profiles": "profiles",
 	"homestead": "home", "display": "tv", "meetings": "meetings", "routines": "lists",
 }
 
-func skillByName(name string) *stewardSkill {
+func skillByName(name string) *assistantSkill {
 	name = strings.ToLower(strings.TrimSpace(name))
-	for i := range stewardSkills {
-		if stewardSkills[i].Name == name {
-			return &stewardSkills[i]
+	for i := range assistantSkills {
+		if assistantSkills[i].Name == name {
+			return &assistantSkills[i]
 		}
 	}
 	return nil
 }
 
-func toolByName(name string) *stewardTool {
-	for i := range stewardTools {
-		if stewardTools[i].name == name {
-			return &stewardTools[i]
+func toolByName(name string) *assistantTool {
+	for i := range assistantTools {
+		if assistantTools[i].name == name {
+			return &assistantTools[i]
 		}
 	}
 	return nil
@@ -154,7 +154,7 @@ func guessSkills(text, page string) []string {
 		n    int
 	}
 	hits := []hit{}
-	for _, sk := range stewardSkills {
+	for _, sk := range assistantSkills {
 		n := 0
 		for _, w := range sk.Words {
 			if strings.Contains(t, w) {
@@ -178,7 +178,7 @@ func guessSkills(text, page string) []string {
 }
 
 // signature writes an action as one short block: its name, what it does, its arguments.
-func signature(t *stewardTool) string {
+func signature(t *assistantTool) string {
 	var b strings.Builder
 	b.WriteString(t.name + ": " + t.desc)
 	props, _ := t.params["properties"].(map[string]any)
@@ -229,7 +229,7 @@ func signature(t *stewardTool) string {
 }
 
 // skillText is what open_skill gives back: the rules, then the actions.
-func skillText(sk *stewardSkill) string {
+func skillText(sk *assistantSkill) string {
 	var b strings.Builder
 	b.WriteString("Skill " + sk.Name + ": " + sk.Summary + ".\n")
 	if sk.Rules != "" {
@@ -244,9 +244,9 @@ func skillText(sk *stewardSkill) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// stewardCore is the system prompt: the same for every request in a family (until
+// assistantCore is the system prompt: the same for every request in a family (until
 // someone joins or the family is renamed), so a model server can keep it cached.
-func (s *Server) stewardCore(full bool) string {
+func (s *Server) assistantCore(full bool) string {
 	people := []string{}
 	for _, m := range s.store.Members() {
 		if m.Display {
@@ -259,7 +259,7 @@ func (s *Server) stewardCore(full bool) string {
 	if !strings.HasSuffix(strings.ToLower(fam), "family") {
 		fam += " family"
 	}
-	fmt.Fprintf(&b, `You are Steward, the helper inside FamLogic, the %s's self-hosted app.
+	fmt.Fprintf(&b, `You are Assistant, the helper inside FamLogic, the %s's self-hosted app.
 Family: %s.
 
 Keep replies short and plain: one or two sentences, no emoji, no markdown. Children may be listening.
@@ -270,7 +270,7 @@ Each message starts with a note in square brackets: the time, who's talking and 
 `, fam, strings.Join(people, ", "))
 	if full {
 		b.WriteString("\nRules for each part of the app:\n")
-		for _, sk := range stewardSkills {
+		for _, sk := range assistantSkills {
 			if sk.Rules != "" {
 				b.WriteString(sk.Name + ":\n" + sk.Rules + "\n")
 			}
@@ -282,8 +282,8 @@ Chore: a job done again and again. Routine: steps in order at a time of day. Lis
 How to work: open the skill you need with open_skill (it gives you its rules and actions), then use act with an action's name and its arguments. Open more skills when you need them. A skill shown in the note is already open.
 Skills:
 `)
-	for _, sk := range stewardSkills {
-		if sk.Name == "web" && s.store.Steward().SearchURL == "" {
+	for _, sk := range assistantSkills {
+		if sk.Name == "web" && s.store.Assistant().SearchURL == "" {
 			continue // no search server set up
 		}
 		b.WriteString("- " + sk.Name + ": " + sk.Summary + "\n")
@@ -291,10 +291,10 @@ Skills:
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// stewardNote is the note on the newest message: what changes from one request to the next.
-func (s *Server) stewardNote(me *Member, page string, open []string) string {
+// assistantNote is the note on the newest message: what changes from one request to the next.
+func (s *Server) assistantNote(me *Member, page string, open []string) string {
 	where := ""
-	if desc, ok := stewardPages[strings.ToLower(strings.TrimSpace(page))]; ok {
+	if desc, ok := assistantPages[strings.ToLower(strings.TrimSpace(page))]; ok {
 		where = "; they're on " + desc + ` ("this" means something there)`
 	}
 	who := me.Name + " (" + strings.ReplaceAll(me.access(), "_", " ") + ")"
@@ -313,10 +313,10 @@ func (s *Server) stewardNote(me *Member, page string, open []string) string {
 // The two tools in skills mode. The names are listed, so a model's grammar can't make one up.
 func skillTools() []map[string]any {
 	skills, actions := []string{}, []string{}
-	for _, sk := range stewardSkills {
+	for _, sk := range assistantSkills {
 		skills = append(skills, sk.Name)
 	}
-	for _, t := range stewardTools {
+	for _, t := range assistantTools {
 		actions = append(actions, t.name)
 	}
 	sort.Strings(actions)
@@ -336,7 +336,7 @@ func skillTools() []map[string]any {
 // fullTools: every action as its own typed tool (the old way, for big models).
 func fullTools() []map[string]any {
 	tools := []map[string]any{}
-	for _, t := range stewardTools {
+	for _, t := range assistantTools {
 		tools = append(tools, map[string]any{"type": "function", "function": map[string]any{"name": t.name, "description": t.desc, "parameters": t.params}})
 	}
 	return tools
@@ -395,7 +395,7 @@ func (s *Server) runCall(me *Member, name, rawArgs string) (result any, action s
 	return out, action
 }
 
-func missingArgs(t *stewardTool, args map[string]any) []string {
+func missingArgs(t *assistantTool, args map[string]any) []string {
 	req, _ := t.params["required"].([]string)
 	out := []string{}
 	for _, k := range req {

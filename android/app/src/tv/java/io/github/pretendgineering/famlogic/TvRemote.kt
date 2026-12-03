@@ -23,7 +23,7 @@ import androidx.compose.runtime.setValue
  *   doesn't let you change or uninstall the stock home screen.
  * - **Start when the TV turns on.**
  * - **Remap remote buttons:** a button (the Netflix or YouTube button, say) opens an app
- *   of your choice, FamLogic, or Steward.
+ *   of your choice, FamLogic, or Assistant.
  *
  * It reads no screen content: only which app's window came to the front, and key presses.
  */
@@ -140,7 +140,7 @@ object TvRemoteSettings {
 
 /** Between the remote helper and the screen: what to open, and a button being learned. */
 object TvNav {
-    /** What the helper asked for ("home" closes whatever is open; "steward" asks Steward). */
+    /** What the helper asked for ("home" closes whatever is open; "steward" asks Assistant). */
     var open by mutableStateOf<String?>(null)
     /** Bumped on each request, so the same one twice still counts. */
     var seq by mutableIntStateOf(0)

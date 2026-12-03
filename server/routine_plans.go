@@ -1,6 +1,6 @@
 package main
 
-// Rhythms: routines (checklists that come round again: Morning, After school,
+// Routines: routines (checklists that come round again: Morning, After school,
 // Bedtime) and which one is current for each person now. A routine is a note in
 // Routines/ (type: routine), with when it starts and on which days:
 //
@@ -15,10 +15,10 @@ package main
 //	- [ ] Bath
 //	- [ ] Brush teeth
 //
-// Rhythm notes in Rhythms/ (type: rhythm, "- 07:00 [[Morning]]" lines) can set
+// Routine notes in Schedules/ (type: rhythm, "- 07:00 [[Morning]]" lines) can set
 // the times too. When a routine comes round again, its ticks are cleared.
 //
-// Pantry: the week's meals (Meals/2026-W49.md: "## Mon 2026-11-30" then
+// Meals: the week's meals (Meals/2026-W49.md: "## Mon 2026-11-30" then
 // "- Dinner: Lasagne") and recipes (Meals/Recipes/, with "## Ingredients" as task
 // lines), whose ingredients can go straight onto the shopping list.
 
@@ -44,9 +44,9 @@ type routineSlot struct {
 	who       []string // member ids (empty: everyone)
 }
 
-var rhythmLineRe = regexp.MustCompile(`^\s*-\s*(\d{1,2}:\d{2})\s+\[\[([^\]|]+)`)
+var routinePlanLineRe = regexp.MustCompile(`^\s*-\s*(\d{1,2}:\d{2})\s+\[\[([^\]|]+)`)
 
-// slots: every time a routine comes round, from routines' own "starts" and from rhythm notes.
+// slots: every time a routine comes round, from routines' own "starts" and from routinePlan notes.
 func (s *Server) routineSlots(routines []List, members []Member) []routineSlot {
 	out := []routineSlot{}
 	byTitle := map[string]List{}
@@ -59,7 +59,7 @@ func (s *Server) routineSlots(routines []List, members []Member) []routineSlot {
 			out = append(out, routineSlot{r.ID, clockMinutes(r.Starts), lower(r.Days), r.Who})
 		}
 	}
-	dir := filepath.Join(s.vault.dir, "Rhythms")
+	dir := filepath.Join(s.vault.dir, "Schedules")
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".md") {
@@ -81,7 +81,7 @@ func (s *Server) routineSlots(routines []List, members []Member) []routineSlot {
 			}
 		}
 		for _, line := range strings.Split(n.body, "\n") {
-			m := rhythmLineRe.FindStringSubmatch(line)
+			m := routinePlanLineRe.FindStringSubmatch(line)
 			if m == nil {
 				continue
 			}
@@ -300,7 +300,7 @@ func (s *Server) moduleOn(w http.ResponseWriter, me *Member, module string, read
 	return true
 }
 
-// ---- Pantry: meals and recipes
+// ---- Meals: meals and recipes
 
 type MealDay struct {
 	Date  string            `json:"date"`
@@ -320,7 +320,7 @@ type Recipe struct {
 }
 
 // The meal slots a day can have, in order. The family picks which show (Settings
-// on the Pantry page); "Breakfast, Lunch, Dinner" to start.
+// on the Meals page); "Breakfast, Lunch, Dinner" to start.
 var mealSlots = []string{"Morning snack", "Breakfast", "Brunch", "Lunch", "Afternoon snack", "Dinner", "Midnight snack"}
 
 var mealLineRe = regexp.MustCompile(`^\s*-\s*([^:]{1,40}):\s*(.*)$`)

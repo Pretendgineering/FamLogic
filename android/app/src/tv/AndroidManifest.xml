@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The TV build (Corkboard): FamLogic as the family's TV home screen. -->
+<!-- The TV build (Family display): FamLogic as the family's TV home screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- To show and open the TV's other apps (Jellyfin, Spotify, SmartTube...), find the
-         TV's own home screen (to override it), and its speech recogniser (for Steward). -->
+         TV's own home screen (to override it), and its speech recogniser (for Assistant). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
