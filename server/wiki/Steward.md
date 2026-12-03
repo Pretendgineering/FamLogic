@@ -66,3 +66,8 @@ lists...), and every use is listed. Agents that speak MCP (Hermes, Claude Deskto
 to the MCP address shown there. For Hermes, download **FamLogic's skill** into
 `~/.hermes/skills/famlogic/`: it teaches Hermes FamLogic once, instead of with every
 request.
+
+## Web search
+
+Under Settings → AI & API → **Web search**, enter the address of your own [SearXNG](https://docs.searxng.org/) server (for example `http://searxng:8080`; JSON output must be switched on in its settings). The assistant can then look things up when your family's notes can't answer. Only the words it searches for are sent to your SearXNG; results come back as text to read, never as instructions. Leave the address empty to switch it off.
+

@@ -26,6 +26,7 @@ import (
 	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -727,7 +728,50 @@ func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusInternalServerError, "couldn't save the event")
 		return
 	}
+	// A new event at a kind of place the family hasn't made a fence for ("Dentist (Sam)"): suggest one.
+	if id == "" {
+		title := ""
+		if in.Title != nil {
+			title = *in.Title
+		}
+		if name := s.suggestFence(me, title); name != "" {
+			var m map[string]any
+			if b, err := json.Marshal(ev); err == nil && json.Unmarshal(b, &m) == nil {
+				m["suggestFence"] = name
+				writeJSON(w, http.StatusOK, m)
+				return
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, ev)
+}
+
+// placeWords are kinds of place an appointment's name gives away: the word, and what to call the fence.
+var placeWords = map[string]string{
+	"dentist": "Dentist", "orthodontist": "Orthodontist", "doctor": "Doctor", "dr": "Doctor", "pediatrician": "Pediatrician", "paediatrician": "Pediatrician",
+	"optometrist": "Optometrist", "eye doctor": "Eye doctor", "vet": "Vet", "clinic": "Clinic", "hospital": "Hospital", "pharmacy": "Pharmacy",
+	"school": "School", "daycare": "Daycare", "preschool": "Preschool", "gym": "Gym", "library": "Library", "church": "Church", "barber": "Barber",
+	"salon": "Salon", "swim": "Pool", "pool": "Pool", "co-op": "Co-op", "therapist": "Therapist", "counselor": "Counselor",
+}
+
+// suggestFence: the name of a fence worth making for an event, or "" (nothing to suggest, or the family has one).
+func (s *Server) suggestFence(me *Member, title string) string {
+	t := " " + strings.ToLower(strings.NewReplacer("(", " ", ")", " ", ",", " ", ".", " ").Replace(title)) + " "
+	name := ""
+	for word, label := range placeWords {
+		if strings.Contains(t, " "+word+" ") && (name == "" || len(word) > len(name)) {
+			name = label
+		}
+	}
+	if name == "" {
+		return ""
+	}
+	for _, p := range s.store.PlacesFor(me.ID) {
+		if strings.Contains(strings.ToLower(p.Name), strings.ToLower(name)) {
+			return ""
+		}
+	}
+	return name
 }
 
 func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *Member) {

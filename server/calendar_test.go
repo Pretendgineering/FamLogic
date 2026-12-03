@@ -93,3 +93,19 @@ func TestCalendarAndCalDAV(t *testing.T) {
 		t.Fatal("a wrong password must not get in")
 	}
 }
+
+func TestEventSuggestsAFence(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "calendar": true}, "setupDone": true})
+	e.cookie = nil
+	st, out := e.status("POST", "/api/events", f.mom, map[string]any{"title": "Dentist appointment (Sam)", "start": "2030-05-01T10:00", "end": "2030-05-01T11:00"})
+	if st != 200 || out["suggestFence"] != "Dentist" {
+		t.Fatalf("expected a Dentist suggestion: %d %v", st, out)
+	}
+	_, out = e.status("POST", "/api/events", f.mom, map[string]any{"title": "Birthday party", "start": "2030-05-02", "end": ""})
+	if out["suggestFence"] != nil {
+		t.Fatalf("nothing to suggest for a party: %v", out)
+	}
+}

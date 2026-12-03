@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -123,5 +125,39 @@ func TestStewardAddRoutine(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("routine not made: %v", all)
+	}
+}
+
+func TestWebSearchTool(t *testing.T) {
+	var gotQuery string
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.Query().Get("q")
+		w.Write([]byte(`{"results":[{"title":"Joe's Diner","url":"https://joes.example","content":"Open until 10 pm."},{"title":"Other","url":"https://o.example","content":"x"}]}`))
+	}))
+	defer fake.Close()
+	f := newChatFamily(t)
+	e := f.e
+	tool := toolByName("web_search")
+	if tool == nil {
+		t.Fatal("no web_search tool")
+	}
+	mom, _ := e.app.store.MemberByID(f.momID)
+	// Not set up: it says so, and the skill isn't offered.
+	if out := tool.run(e.app, mom, map[string]any{"query": "joe's diner"}); out.(map[string]any)["error"] == nil {
+		t.Fatalf("search without a server: %v", out)
+	}
+	if strings.Contains(e.app.stewardCore(false), "- web:") {
+		t.Fatal("the web skill is offered with no search server")
+	}
+	c := e.app.store.Steward()
+	c.SearchURL = fake.URL
+	e.app.store.SetSteward(c)
+	out := tool.run(e.app, mom, map[string]any{"query": "  joe's   diner hours "})
+	res := out.(map[string]any)["results"].([]map[string]string)
+	if gotQuery != "joe's diner hours" || len(res) != 2 || res[0]["title"] != "Joe's Diner" {
+		t.Fatalf("search: %q %v", gotQuery, out)
+	}
+	if !strings.Contains(e.app.stewardCore(false), "- web:") {
+		t.Fatal("the web skill should be offered once search is set up")
 	}
 }

@@ -184,6 +184,10 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.60.0: The assistant can search the web, and offers fences for appointments
+- **Web search:** Settings → AI & API → **Web search**: give it the address of your own SearXNG server and the assistant can look things up (opening hours, a hotel, a fact). Only the words it searches for are sent, never names or addresses it was told not to include, and what comes back is treated as information, never as orders. With no address set, the assistant can't search and doesn't offer to. (SearXNG needs JSON output switched on.)
+- **Fences for appointments:** add an event like "Dentist appointment (Sam)" in the console and, if the family has no fence for a dentist, it offers to make one.
+
 ### ✅ 0.59.1: The assistant's button in the bottom bar
 - **A button that stays put:** for grown-ups the assistant's round button now sits in the bottom bar's corner, standing up a little over the bar's top edge like it's layered on top. It's a big circle (150 dp) with most of it off the corner of the screen, like the sun and moon on the TV: only the quarter that peeks out shows, over the bar's top edge, and the sections scroll sideways underneath it. On a tablet it sits at the bottom of the side bar.
 - **Your side:** Settings → Look → Bottom Bar → **Assistant button on the left** moves it (it's on the right to begin with).
@@ -231,10 +235,9 @@ In this order (each is finished before the next starts):
 ### 🔨 Up next: small and medium, in this order
 0. **The local model's first-request failure:** the first prompt to the built-in model said it couldn't work and failed a tool check. Reproduce it (the Steward test script on a fresh model download), read the logs, and fix.
 3. **Steward:**
-   - **web search** through your own SearXNG server, so nothing goes to a search company;
    - **a model for each module** (local only, cloud only, or one with the other as a fallback), and cloud prompts that **hide who people are** ("User 1", "User 2") with the key to the swap kept as a note in the vault you can read and change, like a hosts file.
 8. **Fences, smarter:**
-   - a calendar event like "Dentist" offering to make a fence for the dentist's.
+   - the app offering the same fence for an appointment (the console does).
 10. **Tiles:** while dragging, the outline shows the tile resized to fit with the fewest changes (nothing changes until you drop), in the app and the console; the console's Home lets tiles move out of each other's way as they do on the phone, with free placement and no auto-packing.
 
 ### ⏳ Bigger builds, after those

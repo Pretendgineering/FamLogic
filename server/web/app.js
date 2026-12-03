@@ -2585,14 +2585,14 @@ function aiPage(d, full, redraw) {
   const parts = [];
   if (full) {
     const on = (moduleInfo("agents") || {}).enabled;
-    if (!on) parts.push(el("p", { class: "banner" }, "Switch on ", el("strong", {}, "Steward"), " in Modules for any of this to work."));
+    if (!on) parts.push(el("p", { class: "banner" }, "Switch on ", el("strong", {}, "Assistant"), " in Modules for any of this to work."));
   }
   // 1. On or off, and who.
   const [en, enRow] = aiSwitch(c.enabled, "Let the family use the assistant", "The round button in the corner of each page, in the app and here.");
   const [ev, evRow] = aiSwitch(c.everyone, "Children too", "They can only do what they could with a tap.");
   en.addEventListener("change", () => save({ enabled: en.checked }));
   ev.addEventListener("change", () => save({ everyone: ev.checked }));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Steward"), enRow, evRow));
+  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Assistant"), enRow, evRow));
 
   // 2. Where it thinks.
   const where = c.source || (c.url ? (/127\.0\.0\.1|localhost|:11434|:8080/.test(c.url) ? "server" : "cloud") : "builtin");
@@ -2617,6 +2617,7 @@ function aiPage(d, full, redraw) {
 
   // 3. Fallback.
   parts.push(fallbackCard(d, save));
+  parts.push(webSearchCard(d, save));
   // 4. Test.
   parts.push(testCard(d, redraw));
   // 5. Advanced.
@@ -2740,6 +2741,15 @@ function cloudPane(d, save, which) {
     el("div", { class: "row" }, el("label", { class: "grow" }, "Model", model), el("label", { class: "grow" }, "Key", key)),
     which === "main" ? el("p", { class: "muted small" }, "What the family asks, and what the assistant reads to answer it (lists, chores, the calendar), goes to the provider.") : null,
     el("div", { class: "row" }, go)];
+}
+
+// Web search for the assistant, through the family's own SearXNG (nothing goes to a search company they didn't pick).
+function webSearchCard(d, save) {
+  const url = el("input", { value: d.config.searchUrl || "", placeholder: "http://searxng:8080", "aria-label": "SearXNG address" });
+  const go = el("button", { type: "button", onclick: () => save({ searchUrl: url.value.trim() }, url.value.trim() ? "The assistant can search the web" : "Web search off") }, "Save");
+  return el("section", { class: "ai-card" }, el("h2", {}, "Web search"),
+    el("p", { class: "muted small" }, "Let the assistant look things up (opening hours, a hotel, a fact) through your own SearXNG server. Only the words it searches for are sent there, and what comes back is treated as information, never as orders. SearXNG needs JSON output switched on (search: formats: [html, json] in its settings). Leave empty for no web search."),
+    el("div", { class: "row" }, el("label", { class: "grow" }, "Search server", url), go));
 }
 
 function fallbackCard(d, save) {
@@ -3003,8 +3013,15 @@ async function renderCalendar(box, force = false) {
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (!title.value.trim()) return;
-    act("POST", "/api/events", { title: title.value.trim(), start: allDay.checked ? day.value : `${day.value}T${t1.value}`, end: allDay.checked ? "" : `${day.value}T${t2.value}`,
-      where: where.value.trim(), every: every.value, who: who.chosen() });
+    (async () => {
+      try {
+        const made = await api("POST", "/api/events", { title: title.value.trim(), start: allDay.checked ? day.value : `${day.value}T${t1.value}`, end: allDay.checked ? "" : `${day.value}T${t2.value}`,
+          where: where.value.trim(), every: every.value, who: who.chosen() });
+        renderCalendar(box, true);
+        // A kind of place the family has no fence for (a dentist, the vet): offer one.
+        if (made.suggestFence && confirm(`Make a fence for the ${made.suggestFence.toLowerCase()}? Then FamLogic knows when someone gets there.`)) openPlaceDialog({ name: made.suggestFence });
+      } catch (err) { alert(err.message); }
+    })();
   });
   // Outside calendars (school, sports, holidays): parents add a link; everyone sees them.
   const feedRows = feeds.feeds.map((f) => {
