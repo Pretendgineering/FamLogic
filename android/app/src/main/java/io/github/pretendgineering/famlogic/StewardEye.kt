@@ -23,6 +23,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -52,7 +53,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -205,11 +209,19 @@ fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, o
             else -> { bump.animateTo(.93f, tween(90)); bump.animateTo(1f, spring(dampingRatio = .3f, stiffness = 380f)) }
         }
     }
+    // The bow tie swings a little whenever the mood changes, and settles.
+    val tie = remember { Animatable(0f) }
+    LaunchedEffect(mood) {
+        tie.snapTo(if (mood == StewardEye.Mood.Listening) 9f else -12f)
+        tie.animateTo(0f, spring(dampingRatio = .22f, stiffness = 260f))
+    }
     val beat = rememberInfiniteTransition(label = "steward")
     val breath by beat.animateFloat(0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "breath")
     val glow by animateFloatAsState(if (mood == StewardEye.Mood.Listening) 1f else 0f, tween(200), label = "glow")
     val pulse = if (mood == StewardEye.Mood.Thinking) 1f + .045f * breath else 1f
     val scale = bump.value * pulse
+    // The eye and tie are white on a dark orb and ink on a light one, so they show in every theme.
+    val ink = if (primary.luminance() > .2f) EyeInk else Color.White
     Box(
         Modifier.size(size)
             .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin.Center }
@@ -229,30 +241,42 @@ fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, o
             .background(Brush.linearGradient(listOf(primary, Accent2)))
             .stewardPress(prefs, page),
     ) {
-        StewardFace(Modifier.fillMaxSize(), if (peeking) Offset(if (onRight) -30f else 30f, -30f) else Offset.Zero, if (peeking) 17.dp else size * .27f)
+        if (peeking) StewardFace(Modifier.fillMaxSize(), Offset(if (onRight) -30f else 30f, -30f), 13.dp, Offset(if (onRight) -30f else 30f, 0f), 14.dp, ink, tie.value, inward = if (onRight) -1f else 1f)
+        else StewardFace(Modifier.fillMaxSize(), Offset(0f, -size.value * .04f), size * .2f, Offset(0f, size.value * .31f), size * .21f, ink, tie.value, inward = -1f)
     }
 }
 
-/** The eye itself, drawn at [at] dp from the middle of its box, [radius] across. */
+/**
+ * Steward's face: one round dot for an eye at [at] dp from the middle ([radius] across), and a small bow tie
+ * at [tieAt] ([tieWidth] wide, swinging by [tieAngle] degrees). The dot's top edge can be cut off by a straight
+ * "brow" line: lowered for a blink, slanted for a frown while it thinks. [inward] is the side facing the screen's
+ * middle (-1 left, 1 right), where a frown dips.
+ */
 @Composable
-private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp) {
+private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, tieAt: Offset, tieWidth: Dp, ink: Color, tieAngle: Float, inward: Float) {
     val density = LocalDensity.current
     var eyeInRoot by remember { mutableStateOf(Offset.Zero) }
     val gaze = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val lid = remember { Animatable(0f) }  // how much of the dot the brow hides from the top, 0 to 1
+    val frown = remember { Animatable(0f) } // the brow's slant: 1 dips on the inward side, -1 the other way
     val mood = StewardEye.mood
     val seq = StewardEye.touchSeq
+    // An animation another one takes over from ends quietly; the loop goes on.
+    suspend fun soft(block: suspend () -> Unit) {
+        try { block() } catch (e: kotlinx.coroutines.CancellationException) { if (!kotlin.coroutines.coroutineContext.isActive) throw e }
+    }
     LaunchedEffect(seq, mood) {
         when (mood) {
-            // Listening: looking up at you, attentive.
+            // Listening: looking up at you, wide open.
             StewardEye.Mood.Listening -> gaze.animateTo(Offset(0f, -.35f), spring(dampingRatio = .6f, stiffness = 200f))
-            // Thinking: the pupil circles slowly, like it's working something out.
+            // Thinking: the dot circles slowly, like it's working something out.
             StewardEye.Mood.Thinking -> {
                 var a = kotlin.math.atan2(gaze.value.y, gaze.value.x)
-                gaze.animateTo(Offset(cos(a) * .7f, sin(a) * .7f), tween(250))
+                gaze.animateTo(Offset(cos(a) * .55f, sin(a) * .55f), tween(250))
                 while (isActive) {
                     androidx.compose.runtime.withFrameNanos { }
-                    a += .07f
-                    gaze.snapTo(Offset(cos(a) * .7f, sin(a) * .7f))
+                    a += .05f
+                    gaze.snapTo(Offset(cos(a) * .55f, sin(a) * .55f))
                 }
             }
             StewardEye.Mood.Idle -> {
@@ -279,28 +303,99 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp) {
             }
         }
     }
+    // The brow follows the mood: wide open to listen, a frown to think, relaxed otherwise.
+    LaunchedEffect(mood) {
+        when (mood) {
+            StewardEye.Mood.Listening -> { launch { soft { frown.animateTo(0f, tween(150)) } }; soft { lid.animateTo(0f, spring(dampingRatio = .5f, stiffness = 500f)) } }
+            StewardEye.Mood.Thinking -> { launch { soft { frown.animateTo(.9f, spring(dampingRatio = .6f, stiffness = 220f)) } }; soft { lid.animateTo(.34f, spring(dampingRatio = .6f, stiffness = 220f)) } }
+            StewardEye.Mood.Idle -> { launch { soft { frown.animateTo(0f, tween(300)) } }; soft { lid.animateTo(0f, tween(300)) } }
+        }
+    }
+    // Idle life: a blink every few seconds (sometimes two), and now and then a raised or skeptical brow.
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(2500L + Random.nextLong(4000))
+            if (StewardEye.mood != StewardEye.Mood.Idle) continue
+            if (Random.nextFloat() < .78f) {
+                repeat(if (Random.nextFloat() < .2f) 2 else 1) {
+                    soft { lid.animateTo(1f, tween(70)) }
+                    soft { lid.animateTo(0f, tween(130)) }
+                    delay(90)
+                }
+            } else {
+                val side = if (Random.nextBoolean()) 1f else -1f
+                launch { soft { frown.animateTo(.6f * side, spring(dampingRatio = .7f, stiffness = 120f)) } }
+                soft { lid.animateTo(.2f, spring(dampingRatio = .7f, stiffness = 120f)) }
+                delay(900L + Random.nextLong(900))
+                if (StewardEye.mood == StewardEye.Mood.Idle) {
+                    launch { soft { frown.animateTo(0f, tween(260)) } }
+                    soft { lid.animateTo(0f, tween(260)) }
+                }
+            }
+        }
+    }
     val listening = mood == StewardEye.Mood.Listening
+    val thinking by animateFloatAsState(if (mood == StewardEye.Mood.Thinking) 1f else 0f, tween(300), label = "thinking")
+    val spin = rememberInfiniteTransition(label = "spin")
+    val turn by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "turn")
     val grow by animateFloatAsState(if (listening) 1.15f else 1f, spring(dampingRatio = .45f, stiffness = 400f), label = "eye")
     Canvas(modifier.onGloballyPositioned {
         eyeInRoot = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) + with(density) { Offset(at.x.dp.toPx(), at.y.dp.toPx()) }
     }) {
         val r = radius.toPx() * grow
-        val base = center + Offset(at.x.dp.toPx(), at.y.dp.toPx())
-        eye(base, r, gaze.value)
+        val c = center + Offset(at.x.dp.toPx(), at.y.dp.toPx()) + gaze.value * (r * .9f)
+        if (thinking > 0f) workingGlow(c, r, ink, thinking, turn)
+        eyeDot(c, r, ink, lid.value, frown.value * inward)
+        bowTie(center + Offset(tieAt.x.dp.toPx(), tieAt.y.dp.toPx()), tieWidth.toPx(), ink, tieAngle)
     }
 }
 
 private val EyeInk = Color(0xFF1C1830)
 
-/** A round white eye with a dark pupil and a catchlight. No lids, no brow: the whole eye leans a little toward where it looks. */
-private fun DrawScope.eye(base: Offset, r: Float, gaze: Offset) {
-    val c = base + gaze * (r * .32f)
-    // A soft light around it, so it reads as glowing a little.
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), center = c, radius = r * 1.6f), radius = r * 1.6f, center = c)
-    drawCircle(Color.White, radius = r, center = c)
-    val p = c + gaze * (r * .4f)
-    drawCircle(EyeInk, radius = r * .5f, center = p)
-    drawCircle(Color.White, radius = r * .15f, center = p + Offset(-r * .17f, -r * .19f))
+/** The eye: one dot with a soft glow, its top cut off by a straight brow ([lid] of the way down, slanted by [slant]: >0 lower on the right). */
+private fun DrawScope.eyeDot(c: Offset, r: Float, ink: Color, lid: Float, slant: Float) {
+    drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = if (ink == Color.White) .28f else .12f), Color.Transparent), center = c, radius = r * 1.7f), radius = r * 1.7f, center = c)
+    val y = c.y - r + lid.coerceIn(0f, 1f) * 2f * r
+    if (lid <= .001f && kotlin.math.abs(slant) < .001f) { drawCircle(ink, radius = r, center = c); return }
+    val dy = slant * r * .55f
+    val brow = androidx.compose.ui.graphics.Path().apply {
+        moveTo(c.x - r * 1.3f, y - dy)
+        lineTo(c.x + r * 1.3f, y + dy)
+        lineTo(c.x + r * 1.3f, c.y + r * 1.3f)
+        lineTo(c.x - r * 1.3f, c.y + r * 1.3f)
+        close()
+    }
+    clipPath(brow) { drawCircle(ink, radius = r, center = c) }
+}
+
+/** While it thinks: a light that runs round and round the eye. */
+private fun DrawScope.workingGlow(c: Offset, r: Float, ink: Color, alpha: Float, turn: Float) {
+    rotate(turn, pivot = c) {
+        drawCircle(
+            Brush.sweepGradient(listOf(Color.Transparent, ink.copy(alpha = .05f * alpha), ink.copy(alpha = .75f * alpha), Color.Transparent), center = c),
+            radius = r * 1.75f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * .32f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+        )
+    }
+}
+
+/** A tiny bow tie: two rounded wings and a knot, [w] wide, tilted [angle] degrees. */
+private fun DrawScope.bowTie(c: Offset, w: Float, ink: Color, angle: Float) {
+    val h = w * .52f
+    val k = w * .1f
+    rotate(angle, pivot = c) {
+        for (side in listOf(-1f, 1f)) {
+            val wing = androidx.compose.ui.graphics.Path().apply {
+                moveTo(c.x + side * k, c.y - h * .16f)
+                quadraticTo(c.x + side * w * .3f, c.y - h * .62f, c.x + side * w * .5f, c.y - h * .46f)
+                quadraticTo(c.x + side * w * .56f, c.y, c.x + side * w * .5f, c.y + h * .46f)
+                quadraticTo(c.x + side * w * .3f, c.y + h * .62f, c.x + side * k, c.y + h * .16f)
+                close()
+            }
+            drawPath(wing, ink)
+        }
+        drawRoundRect(ink, topLeft = Offset(c.x - k * 1.25f, c.y - h * .24f), size = androidx.compose.ui.geometry.Size(k * 2.5f, h * .48f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(k * .9f))
+    }
 }
 
 /**
@@ -333,9 +428,12 @@ fun BoxScope.StewardBubble(alignment: Alignment, bottom: Dp, side: Dp = 16.dp) {
             Modifier.widthIn(max = 280.dp)
                 .shadow(6.dp, shape)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = .55f), shape)
                 .clickable(onClickLabel = "Open ${Access.name("steward")}") { StewardEye.bubble = null; Assistant.sheetOpen = true }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
+            // Its own text color: outside a Surface the default is black, unreadable on dark themes.
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = if (Access.big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
             maxLines = 8,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
