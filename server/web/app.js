@@ -2618,6 +2618,7 @@ function aiPage(d, full, redraw) {
   // 3. Fallback.
   parts.push(fallbackCard(d, save));
   parts.push(webSearchCard(d, save));
+  parts.push(routesCard(d, save));
   {
     const [sn, snRow] = aiSwitch(!!c.showNames, "Send real names to a cloud model", "Off (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Assistant names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school).");
     sn.addEventListener("change", () => save({ showNames: sn.checked }, sn.checked ? "Real names are sent to a cloud model" : "Names are kept from the cloud"));
@@ -2746,6 +2747,22 @@ function cloudPane(d, save, which) {
     el("div", { class: "row" }, el("label", { class: "grow" }, "Model", model), el("label", { class: "grow" }, "Key", key)),
     which === "main" ? el("p", { class: "muted small" }, "What the family asks, and what the assistant reads to answer it (lists, chores, the calendar), goes to the provider.") : null,
     el("div", { class: "row" }, go)];
+}
+
+// Which kind of model each part of the assistant may use: only one on your own computer, only a cloud one, or either.
+const ROUTE_PARTS = [["profiles", "Profiles (allergies, medicines, contacts)"], ["family", "The family (who's where, the feed)"], ["places", "Fences and reminders"], ["chores", "Chores"], ["calendar", "Calendar"],
+  ["lists", "Lists and to-dos"], ["meals", "Meals and recipes"], ["routines", "Routines"], ["vehicles", "Vehicles"], ["home", "Home care"], ["meetings", "Meetings"], ["notes", "Notes"]];
+function routesCard(d, save) {
+  const routes = d.config.routes || {};
+  const rows = ROUTE_PARTS.map(([id, label]) => {
+    const sel = el("select", { "aria-label": label }, el("option", { value: "" }, "Either"), el("option", { value: "local" }, "Only a model on my own computer"), el("option", { value: "cloud" }, "Only a cloud model"));
+    sel.value = routes[id] || "";
+    sel.addEventListener("change", () => { const next = { ...(d.config.routes || {}) }; if (sel.value) next[id] = sel.value; else delete next[id]; save({ routes: next }, "Saved"); });
+    return el("label", { class: "route-row" }, el("span", { class: "grow" }, label), sel);
+  });
+  return el("section", { class: "ai-card" }, el("h2", {}, "Which model for what"),
+    el("p", { class: "muted small" }, "Keep some parts on your own computer (say, Profiles and the family) and let others use the cloud. A request about a part set to \"only local\" never goes to the cloud; if no model of that kind is set up, the assistant says so. If a request touches two parts, local wins."),
+    ...rows);
 }
 
 // Web search for the assistant, through the family's own SearXNG (nothing goes to a search company they didn't pick).

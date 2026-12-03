@@ -1255,3 +1255,5 @@ button.link.danger, .link.danger { background: none; color: var(--danger); box-s
 #fence-reminders { margin-top: 18px; }
 .nearby-list { list-style: none; padding: 0; margin: 8px 0; max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .nearby-list label { display: flex; gap: 10px; align-items: center; margin: 0; }
+.route-row { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+.route-row select { width: auto; }

@@ -184,6 +184,9 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.62.0: Which model for what
+- **Per part of the assistant:** Settings → AI & API → **Which model for what** lets you keep some parts (Profiles, the family, Fences...) on a model on your own computer only, send others to the cloud only, or leave either. A request about a part set to "only local" never reaches the cloud, and if no model of that kind is set up the assistant says so. If a request touches two parts, local wins.
+
 ### ✅ 0.61.0: Names kept from the cloud
 - **When the assistant uses a model in the cloud,** people's names go out as "Person 1", "Person 2" and turn back into names when the answer comes, like NAT for a network. The table is a note in your notes (`_FamLogic/Assistant names.md`): read it, rename an alias, or add a row for anything else to keep private (a street, a school) with the word to send instead. It's on by default; Settings → AI & API → **Names and the cloud** turns it off. Models on your own computer see real names, as before.
 
@@ -238,7 +241,6 @@ In this order (each is finished before the next starts):
 ### 🔨 Up next: small and medium, in this order
 0. **The local model's first-request failure:** the first prompt to the built-in model said it couldn't work and failed a tool check. Reproduce it (the Steward test script on a fresh model download), read the logs, and fix.
 3. **Steward:**
-   - **a model for each module** (local only, cloud only, or one with the other as a fallback), in an order you set.
 8. **Fences, smarter:**
    - the app offering the same fence for an appointment (the console does).
 10. **Tiles:** while dragging, the outline shows the tile resized to fit with the fewest changes (nothing changes until you drop), in the app and the console; the console's Home lets tiles move out of each other's way as they do on the phone, with free placement and no auto-packing.

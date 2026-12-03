@@ -56,6 +56,37 @@ type StewardConfig struct {
 	// ShowNames: send real names to a cloud model. Off by default: names go out as "Person 1", "Person 2"
 	// (the table is a note in the vault, which can be read and edited).
 	ShowNames bool `json:"showNames,omitempty"`
+	// Routes: for a part of the assistant (a skill: "profiles", "meals"...), "local" (only a model on this
+	// computer or network) or "cloud" (only a cloud one). Missing: whichever is set up, main first.
+	Routes map[string]string `json:"routes,omitempty"`
+}
+
+// route picks the models a request may use, in order: the main one and the fallback, narrowed by the
+// family's choices for the parts of the assistant the request is about. Local wins over cloud if two
+// parts disagree (privacy first).
+func (c StewardConfig) route(skills []string) (eps []StewardEndpoint, only string) {
+	for _, sk := range skills {
+		switch c.Routes[sk] {
+		case "local":
+			only = "local"
+		case "cloud":
+			if only == "" {
+				only = "cloud"
+			}
+		}
+	}
+	all := []StewardEndpoint{c.main()}
+	if c.hasFallback() {
+		all = append(all, *c.Fallback)
+	}
+	for _, ep := range all {
+		isCloud := ep.Source == "cloud"
+		if only == "local" && isCloud || only == "cloud" && !isCloud {
+			continue
+		}
+		eps = append(eps, ep)
+	}
+	return eps, only
 }
 
 // StewardEndpoint is one model to talk to.
@@ -659,6 +690,27 @@ func (s *Server) stewardReply(ctx context.Context, me *Member, history []Steward
 
 func (s *Server) stewardAnswer(ctx context.Context, me *Member, history []StewardMsg, page string) (string, turnStats, error) {
 	c := s.store.Steward()
+	// Which models this request may use, by what it's about.
+	lastText := ""
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Role == "user" {
+			lastText = history[i].Text
+			break
+		}
+	}
+	eps, only := c.route(guessSkills(lastText, page))
+	if len(eps) == 0 {
+		err := fmt.Errorf("this part of the assistant is set to use only %s models, and none is set up", only)
+		st := turnStats{Time: time.Now().UnixMilli(), OK: false, Error: err.Error()}
+		noteTurn(st)
+		return "", st, err
+	}
+	c.URL, c.Model, c.Key, c.Source = eps[0].URL, eps[0].Model, eps[0].Key, eps[0].Source
+	if len(eps) > 1 {
+		c.Fallback = &eps[1]
+	} else {
+		c.Fallback = nil
+	}
 	timeout := time.Duration(c.Timeout) * time.Second
 	if timeout <= 0 {
 		timeout = 90 * time.Second
@@ -935,6 +987,16 @@ func (s *Server) handleAdminSetSteward(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	clean := map[string]string{}
+	for k, v := range c.Routes {
+		if (v == "local" || v == "cloud") && skillByName(k) != nil {
+			clean[k] = v
+		}
+	}
+	if len(clean) == 0 {
+		clean = nil
+	}
+	c.Routes = clean
 	c.SearchURL = strings.TrimRight(strings.TrimSpace(c.SearchURL), "/")
 	if c.SearchURL != "" {
 		if u, err := url.Parse(c.SearchURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

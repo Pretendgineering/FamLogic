@@ -161,3 +161,24 @@ func TestWebSearchTool(t *testing.T) {
 		t.Fatal("the web skill should be offered once search is set up")
 	}
 }
+
+func TestRouteByPart(t *testing.T) {
+	c := StewardConfig{URL: "http://local", Model: "m", Source: "server", Fallback: &StewardEndpoint{URL: "https://cloud", Model: "big", Source: "cloud"},
+		Routes: map[string]string{"profiles": "local", "meals": "cloud"}}
+	if eps, _ := c.route([]string{"chores"}); len(eps) != 2 {
+		t.Fatalf("no rule: both: %v", eps)
+	}
+	if eps, only := c.route([]string{"profiles"}); only != "local" || len(eps) != 1 || eps[0].Source != "server" {
+		t.Fatalf("profiles local: %v %v", eps, only)
+	}
+	if eps, only := c.route([]string{"meals", "profiles"}); only != "local" || len(eps) != 1 {
+		t.Fatalf("local wins: %v %v", eps, only)
+	}
+	if eps, _ := c.route([]string{"meals"}); len(eps) != 1 || eps[0].Source != "cloud" {
+		t.Fatalf("meals cloud: %v", eps)
+	}
+	c.Fallback = nil
+	if eps, _ := c.route([]string{"meals"}); len(eps) != 0 {
+		t.Fatalf("no cloud model set up: %v", eps)
+	}
+}
