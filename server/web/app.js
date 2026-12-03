@@ -2618,6 +2618,11 @@ function aiPage(d, full, redraw) {
   // 3. Fallback.
   parts.push(fallbackCard(d, save));
   parts.push(webSearchCard(d, save));
+  {
+    const [sn, snRow] = aiSwitch(!!c.showNames, "Send real names to a cloud model", "Off (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Assistant names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school).");
+    sn.addEventListener("change", () => save({ showNames: sn.checked }, sn.checked ? "Real names are sent to a cloud model" : "Names are kept from the cloud"));
+    parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Names and the cloud"), snRow));
+  }
   // 4. Test.
   parts.push(testCard(d, redraw));
   // 5. Advanced.

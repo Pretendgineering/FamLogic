@@ -53,6 +53,9 @@ type StewardConfig struct {
 	// SearchURL: the address of the family's own SearXNG, so the assistant can search the web (empty: it can't).
 	// Only the words being searched for are sent there.
 	SearchURL string `json:"searchUrl,omitempty"`
+	// ShowNames: send real names to a cloud model. Off by default: names go out as "Person 1", "Person 2"
+	// (the table is a note in the vault, which can be read and edited).
+	ShowNames bool `json:"showNames,omitempty"`
 }
 
 // StewardEndpoint is one model to talk to.
@@ -750,6 +753,12 @@ func (s *Server) converse(ctx context.Context, ep StewardEndpoint, mode string, 
 // callModel sends one request and reads the answer (and how many tokens it took).
 func (s *Server) callModel(ctx context.Context, ep StewardEndpoint, req map[string]any, st *turnStats) (llmMsg, error) {
 	body, _ := json.Marshal(req)
+	// A cloud model never sees the family's names: they go out as aliases and come back as names.
+	var hide *aliasSet
+	if ep.Source == "cloud" && !s.store.Steward().ShowNames {
+		hide = s.aliases()
+		body = hide.scrub(body)
+	}
 	hr, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(ep.URL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return llmMsg{}, err
@@ -767,6 +776,9 @@ func (s *Server) callModel(ctx context.Context, ep StewardEndpoint, req map[stri
 	}
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	res.Body.Close()
+	if hide != nil {
+		raw = hide.restore(raw)
+	}
 	if res.StatusCode != http.StatusOK {
 		return llmMsg{}, fmt.Errorf("the model answered %d: %.200s", res.StatusCode, raw)
 	}
