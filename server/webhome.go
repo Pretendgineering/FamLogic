@@ -2,14 +2,17 @@ package main
 
 // The web console's home: a grid of tiles each person arranges for themselves, like
 // the app's home screen. Stored on their member record (or, for the admin password
-// login, on the family's data), as "id:WxH" in order.
+// login, on the family's data), as "id:WxH@X,Y": a tile stays where it's put on a
+// 6-column grid. "4/id:..." and "2/id:..." are the same person's layouts for
+// narrower screens, once they've arranged one there. Older "id:WxH" tiles (no
+// place) are laid out in order by the console.
 
 import (
 	"net/http"
 	"regexp"
 )
 
-var webTile = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,40}:[1-6]x[1-4]$`)
+var webTile = regexp.MustCompile(`^((?:[24]/)?[a-z][a-z0-9_.-]{0,40}):[1-6]x[1-5](?:@[0-5],[0-9]{1,3})?$`)
 
 const maxWebTiles = 500
 
@@ -67,11 +70,12 @@ func (s *Server) handleWebHome(w http.ResponseWriter, r *http.Request) {
 	}
 	seen := map[string]bool{}
 	for _, t := range body.Tiles {
-		if !webTile.MatchString(t) {
-			writeError(w, http.StatusBadRequest, "a tile is \"name:WxH\"")
+		m := webTile.FindStringSubmatch(t)
+		if m == nil {
+			writeError(w, http.StatusBadRequest, "a tile is \"name:WxH@X,Y\"")
 			return
 		}
-		id := t[:len(t)-4]
+		id := m[1]
 		if seen[id] {
 			writeError(w, http.StatusBadRequest, "each tile once")
 			return

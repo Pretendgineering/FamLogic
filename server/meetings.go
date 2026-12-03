@@ -61,7 +61,7 @@ type MeetingOption struct {
 
 var meetingKindRe = regexp.MustCompile(`^<!--\s*kind:\s*([a-z]+)\s*-->$`)
 
-var meetingKinds = map[string]bool{"": true, "wins": true, "coming": true, "jobs": true, "vote": true}
+var meetingKinds = map[string]bool{"custom": true, "": true, "wins": true, "coming": true, "jobs": true, "vote": true}
 
 type Meeting struct {
 	ID     string         `json:"id"`

@@ -39,6 +39,8 @@ type ListItem struct {
 	DoneOn  string `json:"doneOn,omitempty"`
 	Section string `json:"section,omitempty"`
 	Emoji   string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
+	// Fence: a fence's name (📍 Name in the note). Arriving there while it's not done sends a reminder.
+	Fence string `json:"fence,omitempty"`
 }
 
 type List struct {
@@ -81,7 +83,9 @@ var (
 	taskLineRe = regexp.MustCompile(`^(\s*)- \[( |x|X)\] (.*)$`)
 	dueMarkRe  = regexp.MustCompile(`\s*📅\s*(\d{4}-\d{2}-\d{2})`)
 	doneMarkRe = regexp.MustCompile(`\s*✅\s*(\d{4}-\d{2}-\d{2})`)
-	whoMarkRe  = regexp.MustCompile(`\s@([\p{L}\p{N}_\-]+)`)
+	// 📍 Grocery_store: a fence, spaces written as underscores (like @who).
+	fenceMarkRe = regexp.MustCompile(`\s*📍\s*(\S+)`)
+	whoMarkRe   = regexp.MustCompile(`\s@([\p{L}\p{N}_\-]+)`)
 )
 
 func (l *lists) dirs() []string {
@@ -199,6 +203,10 @@ func parseItem(raw string, members []Member) ListItem {
 		it.Due = m[1]
 		text = dueMarkRe.ReplaceAllString(text, "")
 	}
+	if m := fenceMarkRe.FindStringSubmatch(text); m != nil {
+		it.Fence = strings.ReplaceAll(m[1], "_", " ")
+		text = fenceMarkRe.ReplaceAllString(text, "")
+	}
 	if m := whoMarkRe.FindStringSubmatch(" " + text); m != nil {
 		if p := memberByName(members, m[1]); p != nil {
 			it.Who = p.ID
@@ -314,7 +322,7 @@ func lineOf(lines []string, itemIDWanted string) int {
 var errNoItem = errors.New("no such item")
 
 // itemLine writes an item as a task line.
-func itemLine(text, whoID, due string, members []Member) string {
+func itemLine(text, whoID, due, fence string, members []Member) string {
 	s := "- [ ] " + strings.TrimSpace(text)
 	if whoID != "" {
 		for _, m := range members {
@@ -326,12 +334,15 @@ func itemLine(text, whoID, due string, members []Member) string {
 	if due != "" {
 		s += " 📅 " + due
 	}
+	if f := strings.Join(strings.Fields(fence), "_"); f != "" {
+		s += " 📍 " + f
+	}
 	return s
 }
 
-func (l *lists) addItem(id, text, whoID, due, section string, members []Member) (List, error) {
+func (l *lists) addItem(id, text, whoID, due, section string, members []Member, fence ...string) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
-		line := itemLine(text, whoID, due, members)
+		line := itemLine(text, whoID, due, strings.Join(fence, ""), members)
 		// At the end of its section (or the end of the note).
 		at := len(lines)
 		if section != "" {
@@ -376,6 +387,22 @@ func (l *lists) setDone(id, item string, done bool, members []Member) (List, err
 		} else {
 			lines[i] = m[1] + "- [ ] " + text
 		}
+		return lines, nil
+	})
+}
+
+// setFence sets (or, with "", clears) an item's fence.
+func (l *lists) setFence(id, item, fence string, members []Member) (List, error) {
+	return l.edit(id, members, func(lines []string) ([]string, error) {
+		i := lineOf(lines, item)
+		if i < 0 {
+			return nil, errNoItem
+		}
+		ln := strings.TrimRight(fenceMarkRe.ReplaceAllString(lines[i], ""), " ")
+		if f := strings.Join(strings.Fields(fence), "_"); f != "" {
+			ln += " 📍 " + f
+		}
+		lines[i] = ln
 		return lines, nil
 	})
 }
@@ -569,6 +596,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		Who     string `json:"who"`
 		Due     string `json:"due"`
 		Section string `json:"section"`
+		Fence   string `json:"fence"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -582,7 +610,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
 		return
 	}
-	got, err := s.lists.addItem(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), s.store.Members())
+	got, err := s.lists.addItem(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), s.store.Members(), body.Fence)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
@@ -590,7 +618,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 	writeJSON(w, http.StatusOK, got)
 }
 
-// PATCH /api/lists/{id}/items/{item} {done}; DELETE removes it.
+// PATCH /api/lists/{id}/items/{item} {done} or {fence}; DELETE removes it.
 func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.listsSetup(w, me) {
 		return
@@ -600,12 +628,23 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		return
 	}
 	var body struct {
-		Done bool `json:"done"`
+		Done  bool    `json:"done"`
+		Fence *string `json:"fence"`
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
-	got, err := s.lists.setDone(l.ID, r.PathValue("item"), body.Done, s.store.Members())
+	var got List
+	var err error
+	if body.Fence != nil {
+		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
+			return
+		}
+		got, err = s.lists.setFence(l.ID, r.PathValue("item"), *body.Fence, s.store.Members())
+	} else {
+		got, err = s.lists.setDone(l.ID, r.PathValue("item"), body.Done, s.store.Members())
+	}
 	if errors.Is(err, errNoItem) {
 		writeError(w, http.StatusNotFound, "that item isn't there any more")
 		return

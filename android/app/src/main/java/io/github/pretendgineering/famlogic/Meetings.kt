@@ -216,7 +216,7 @@ private class DraftSlide(kind: String, title: String, text: String = "", jobs: L
     val options = androidx.compose.runtime.mutableStateListOf<String>().apply { addAll(options) }
 }
 
-private val SECTIONS = listOf("wins" to "Wins and thank-yous", "coming" to "Coming up", "jobs" to "Jobs to hand out", "vote" to "A vote", "" to "A topic")
+private val SECTIONS = listOf("custom" to "Custom", "wins" to "Wins and thank-yous", "coming" to "Coming up", "jobs" to "Jobs to hand out", "vote" to "A vote", "" to "A topic")
 
 /** The meeting builder: sections added with buttons and filled in by tapping. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -266,7 +266,7 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
                             TextButton(onClick = { slides.removeAt(i) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                         }
                         OutlinedTextField(sl.title, { sl.title = it.take(80) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        if (sl.kind == "" || sl.kind == "coming") OutlinedTextField(sl.text, { sl.text = it.take(2000) }, label = { Text("What to talk about") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                        if (sl.kind == "" || sl.kind == "coming" || sl.kind == "custom") OutlinedTextField(sl.text, { sl.text = it.take(2000) }, label = { Text(if (sl.kind == "custom") "Text" else "What to talk about") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                         if (sl.kind == "jobs" || sl.kind == "") {
                             sl.jobs.forEachIndexed { k, (jt, who) ->
                                 var menu by remember { mutableStateOf(false) }
@@ -362,7 +362,7 @@ private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>,
                     }
                 }
             }
-            if (s.jobs.isNotEmpty() || canRun) Text("Jobs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            if (s.kind != "custom" && (s.jobs.isNotEmpty() || canRun)) Text("Jobs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             s.jobs.forEachIndexed { k, j ->
                 var pick by remember(at, k) { mutableStateOf(false) }
                 Row(Modifier.fillMaxWidth().clickable(enabled = canRun) { pick = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -379,13 +379,13 @@ private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>,
                     }
                 }
             }
-            if (canRun) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (canRun && s.kind != "custom") Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(newJob, { newJob = it.take(120) }, placeholder = { Text("Add a job") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp))
                 TextButton(enabled = newJob.isNotBlank(), onClick = { val t = newJob.trim(); newJob = ""; act { addMeetingJob(m.id, at, t) } }) { Text("Add") }
             }
-            if (s.notes.isNotEmpty() || canRun) Text("Notes", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            if (s.kind != "custom" && (s.notes.isNotEmpty() || canRun)) Text("Notes", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             s.notes.forEach { Text("• $it") }
-            if (canRun) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (canRun && s.kind != "custom") Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(newNote, { newNote = it.take(300) }, placeholder = { Text("Add a note") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp))
                 TalkButton(prefs, 44.dp, onText = { if (it.isNotBlank()) newNote = it.trim() })
                 TextButton(enabled = newNote.isNotBlank(), onClick = { val t = newNote.trim(); newNote = ""; act { addMeetingNote(m.id, at, t) } }) { Text("Add") }

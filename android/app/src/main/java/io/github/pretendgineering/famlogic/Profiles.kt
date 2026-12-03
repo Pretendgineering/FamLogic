@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,7 +76,28 @@ object Profiles {
 }
 
 /** A person, a pet or a contact ([kind]: "person", "pet" or "contact"). */
-data class Profile(val id: String, val name: String, val color: String, val emoji: String, val fields: Map<String, String>, val canEdit: Boolean, val kind: String = "person")
+data class Profile(val id: String, val name: String, val color: String, val emoji: String, val fields: Map<String, String>, val canEdit: Boolean, val kind: String = "person",
+    /** A contact the family can pick as someone's emergency contact. */
+    val emergency: Boolean = false)
+
+/** Sections kept as lists: one field per item in the editor, "- item" lines in the note. */
+private val profileLists = setOf("Allergies", "Medicines", "Likes", "Dislikes", "Sizes", "Food")
+private fun profileHas(v: String?) = !v.isNullOrBlank() && !v.trim().equals("N/A", ignoreCase = true)
+private fun listItems(v: String?): List<String> = if (!profileHas(v)) emptyList()
+    else v!!.lines().map { it.trim().removePrefix("- ").removePrefix("* ").removePrefix("• ").trim() }.filter { it.isNotEmpty() }
+private val linkRe = Regex("""^\[\[(.+?)]]$""")
+/** "[[Grandma Rose]]" becomes "Grandma Rose (Mom's mom): 555 0123". */
+private fun emergencyText(t: String, d: ProfilesData): String {
+    val name = linkRe.find(t)?.groupValues?.get(1) ?: return t
+    val c = d.contacts.firstOrNull { it.name == name } ?: return name
+    return name + c.fields["Relationship"].orEmpty().let { if (it.isNotBlank()) " ($it)" else "" } + c.fields["Phone"].orEmpty().let { if (it.isNotBlank()) ": $it" else "" }
+}
+/** A section as shown and shared: lists one item per line, emergency contacts spelled out. */
+private fun shownText(sec: String, v: String, d: ProfilesData): String = when {
+    sec == "Emergency contacts" -> listItems(v).joinToString("\n") { "• " + emergencyText(it, d) }
+    sec in profileLists -> listItems(v).joinToString("\n") { "• $it" }
+    else -> v.trim()
+}
 data class ProfilesData(
     val people: List<Profile>, val sections: List<String>, val parents: List<Pair<String, String>>,
     val pets: List<Profile> = emptyList(), val contacts: List<Profile> = emptyList(),
@@ -94,7 +118,7 @@ suspend fun Api.profiles(): ProfilesData {
             a.getJSONObject(i).let { p ->
                 val f = p.optJSONObject("profile") ?: JSONObject()
                 Profile(p.optString("id"), p.optString("name"), if (kind == "pet") "#B0773F" else "#3DBE6A", p.optString("emoji"),
-                    f.keys().asSequence().associateWith { f.optString(it) }, canCards, kind)
+                    f.keys().asSequence().associateWith { f.optString(it) }, canCards, kind, p.optBoolean("emergency"))
             }
         }
     }
@@ -115,7 +139,7 @@ suspend fun Api.profiles(): ProfilesData {
 /** A profile as plain text (for sharing), with the parents' numbers. */
 private fun profileText(p: Profile, d: ProfilesData): String = buildString {
     appendLine(p.name)
-    d.sectionsFor(p.kind).filter { !p.fields[it].isNullOrBlank() }.forEach { appendLine(); appendLine(it.uppercase()); appendLine(p.fields[it]!!.trim()) }
+    d.sectionsFor(p.kind).filter { profileHas(p.fields[it]) }.forEach { appendLine(); appendLine(it.uppercase()); appendLine(shownText(it, p.fields[it]!!, d)) }
     val parents = d.parents.filter { it.first.isNotBlank() }
     if (parents.isNotEmpty()) { appendLine(); appendLine("PARENTS"); parents.forEach { appendLine(it.first + if (it.second.isNotBlank()) ": ${it.second}" else "") } }
 }
@@ -123,7 +147,7 @@ private fun profileText(p: Profile, d: ProfilesData): String = buildString {
 /** Prints a profile as one plain page (through Android's print screen: a printer or a PDF). */
 private fun printProfile(context: Context, p: Profile, d: ProfilesData) {
     fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    val rows = d.sectionsFor(p.kind).filter { !p.fields[it].isNullOrBlank() }.joinToString("") { "<h2>${esc(it)}</h2><p>${esc(p.fields[it]!!.trim()).replace("\n", "<br>")}</p>" }
+    val rows = d.sectionsFor(p.kind).filter { profileHas(p.fields[it]) }.joinToString("") { "<h2>${esc(it)}</h2><p>${esc(shownText(it, p.fields[it]!!, d)).replace("\n", "<br>")}</p>" }
     val parents = d.parents.filter { it.first.isNotBlank() }.joinToString("") { "<li>${esc(it.first)}${if (it.second.isNotBlank()) ": " + esc(it.second) else ""}</li>" }
     val html = """<!doctype html><meta charset="utf-8"><style>body{font:15px/1.45 sans-serif;margin:32px;color:#222}
         h1{font-family:serif;margin:0 0 4px}h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#555;margin:18px 0 2px}p{margin:0}
@@ -196,11 +220,12 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
                             OutlinedButton(onClick = { printProfile(context, p, d) }) { Text("Print") }
                             if (p.canEdit) { Spacer(Modifier.width(6.dp)); FilledTonalButton(onClick = { editing = p }) { Text("Change") } }
                         }
-                        val shown = d.sectionsFor(p.kind).filter { !p.fields[it].isNullOrBlank() }
+                        val shown = d.sectionsFor(p.kind).filter { profileHas(p.fields[it]) }
+                        if (p.emergency) Text("Emergency contact", style = MaterialTheme.typography.labelMedium, color = Accent2, modifier = Modifier.padding(top = 4.dp))
                         if (shown.isEmpty()) Text("Nothing yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         shown.forEach { sec ->
                             Text(sec.uppercase(), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = Accent2, fontWeight = FontWeight.SemiBold)
-                            Text(p.fields[sec]!!.trim(), style = MaterialTheme.typography.bodyLarge)
+                            Text(shownText(sec, p.fields[sec]!!, d), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -211,6 +236,7 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
         var name by remember { mutableStateOf("") }
         var emoji by remember { mutableStateOf("") }
         var extra by remember { mutableStateOf("") }
+        var emerg by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { adding = false },
             title = { Text(if (tab == "pet") "A new pet" else "A new contact") },
@@ -219,11 +245,12 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
                     OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(emoji, { emoji = it.take(8) }, label = { Text("Picture (an emoji)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(extra, { extra = it.take(200) }, label = { Text(if (tab == "pet") "What kind" else "Phone") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (tab == "contact") SwitchRow("Emergency contact", emerg) { emerg = it }
                 }
             },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
-                    val body = JSONObject().put("kind", tab).put("name", name.trim()).put("emoji", emoji.trim())
+                    val body = JSONObject().put("kind", tab).put("name", name.trim()).put("emoji", emoji.trim()).put("emergency", emerg)
                         .put("profile", JSONObject().put(if (tab == "pet") "Kind" else "Phone", extra.trim()))
                     adding = false
                     scope.launch {
@@ -237,32 +264,53 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
     }
     editing?.let { p ->
         val secs = data?.sectionsFor(p.kind).orEmpty()
-        val values = remember(p.id) { mutableStateMapOf<String, String>().apply { secs.forEach { put(it, p.fields[it] ?: "") } } }
+        val values = remember(p.id) { mutableStateMapOf<String, String>().apply { secs.forEach { put(it, p.fields[it].takeIf { v -> profileHas(v) } ?: "") } } }
+        // List sections: one field per item.
+        val lists = remember(p.id) { secs.filter { it in profileLists }.associateWith { sec -> listItems(p.fields[sec]).toMutableStateList() } }
+        // Emergency contacts: contacts marked as such, switched on, plus anyone written by hand.
+        val emergencyPicks = data?.contacts.orEmpty().filter { it.emergency }
+        val picked = remember(p.id) { listItems(p.fields["Emergency contacts"]).mapNotNull { linkRe.find(it)?.groupValues?.get(1) }.toMutableStateList() }
+        val others = remember(p.id) { listItems(p.fields["Emergency contacts"]).filter { !linkRe.matches(it) }.toMutableStateList() }
         var newName by remember(p.id) { mutableStateOf(p.name) }
+        var emergency by remember(p.id) { mutableStateOf(p.emergency) }
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(p.name) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Leave anything blank and it won't be listed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (p.kind != "person") OutlinedTextField(newName, { newName = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (p.kind == "contact") SwitchRow("Emergency contact", emergency) { emergency = it }
                     secs.forEach { sec ->
-                        val na = values[sec].orEmpty().trim().equals("N/A", ignoreCase = true)
-                        // N/A: this doesn't apply to them, so nobody has to write "no".
-                        if (p.kind == "person" && sec != "Birthday") Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(sec, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                            Text("N/A", style = MaterialTheme.typography.labelMedium)
-                            androidx.compose.material3.Switch(na, { on -> values[sec] = if (on) "N/A" else "" }, Modifier.padding(start = 8.dp))
+                        when {
+                            p.kind == "person" && sec == "Emergency contacts" -> {
+                                Text(sec, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                                if (emergencyPicks.isEmpty()) Text("Mark a contact as an emergency contact on the Contacts tab to pick them here.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                emergencyPicks.forEach { c ->
+                                    SwitchRow(c.name + c.fields["Relationship"].orEmpty().let { if (it.isNotBlank()) " ($it)" else "" }, c.name in picked) { on ->
+                                        if (on) picked.add(c.name) else picked.remove(c.name)
+                                    }
+                                }
+                                ItemsEditor("Someone else", others, "Add someone else")
+                            }
+                            sec in profileLists -> ItemsEditor(sec, lists.getValue(sec))
+                            else -> OutlinedTextField(values[sec] ?: "", { values[sec] = it.take(4000) }, label = { Text(sec) },
+                                placeholder = { if (sec == "Birthday") Text("YYYY-MM-DD") },
+                                singleLine = sec == "Birthday" || sec == "Phone" || sec == "Email", minLines = if (sec in setOf("Notes", "Address")) 2 else 1, modifier = Modifier.fillMaxWidth())
                         }
-                        if (!na) OutlinedTextField(values[sec] ?: "", { values[sec] = it.take(4000) }, label = { Text(sec) },
-                            placeholder = { Text(if (sec == "Birthday") "YYYY-MM-DD" else "One per line") },
-                            singleLine = sec == "Birthday", minLines = if (sec == "Birthday") 1 else 2, modifier = Modifier.fillMaxWidth())
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val body = JSONObject().put("profile", JSONObject(values.mapValues { it.value.trim() }))
+                    val out = values.mapValues { it.value.trim() }.toMutableMap()
+                    lists.forEach { (sec, l) -> out[sec] = l.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n") { "- $it" } }
+                    if (p.kind == "person" && "Emergency contacts" in secs) out["Emergency contacts"] =
+                        (picked.map { "- [[$it]]" } + others.map { it.trim() }.filter { it.isNotEmpty() }.map { "- $it" }).joinToString("\n")
+                    val body = JSONObject().put("profile", JSONObject(out as Map<*, *>))
                     if (p.kind != "person" && newName.isNotBlank()) body.put("name", newName.trim())
+                    if (p.kind == "contact") body.put("emergency", emergency)
                     editing = null
                     scope.launch {
                         runCatching { api().call("PUT", if (p.kind == "person") "/api/profiles/${p.id}" else "/api/profiles/cards/${p.id}", body) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
@@ -283,5 +331,31 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
                 }
             },
         )
+    }
+}
+
+/** A switch with its words, the whole row tappable. */
+@Composable
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        androidx.compose.material3.Switch(on, onChange)
+    }
+}
+
+/** A list edited one item per field: "+ Add" makes a new field, the cross removes one. */
+@Composable
+private fun ItemsEditor(label: String, items: androidx.compose.runtime.snapshots.SnapshotStateList<String>, addText: String = "Add") {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+        items.forEachIndexed { i, v ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(v, { items[i] = it.take(200) }, singleLine = true, modifier = Modifier.weight(1f))
+                IconButton(onClick = { items.removeAt(i) }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, "Remove") }
+            }
+        }
+        TextButton(onClick = { items.add("") }) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = null); Text(addText, Modifier.padding(start = 6.dp))
+        }
     }
 }

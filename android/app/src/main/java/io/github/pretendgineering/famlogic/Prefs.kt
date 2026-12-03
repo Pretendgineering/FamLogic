@@ -197,6 +197,11 @@ class Prefs(context: Context) {
         get() = sp.getString("app_theme", "dracula") ?: "dracula"
         set(v) = sp.edit { putString("app_theme", v) }
 
+    /** Hobbit Door's secret: the hobbits' seven meals in place of the usual meal names. */
+    var hobbitMeals: Boolean
+        get() = sp.getBoolean("hobbit_meals", false)
+        set(v) = sp.edit { putBoolean("hobbit_meals", v) }
+
     /** "system", "light" or "dark". */
     var darkMode: String
         get() = sp.getString("dark_mode", "system") ?: "system"

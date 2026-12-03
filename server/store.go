@@ -224,6 +224,9 @@ type Store struct {
 	watchStart int64
 	// Extra daily backups (see backup.go).
 	backupHooks []func(dir string, keep int) error
+	// Called (in its own goroutine) when someone arrives at a fence: chores and
+	// to-dos tied to it send reminders (see fence_tasks.go).
+	onArrive func(memberID, placeID, placeName string)
 }
 
 var palette = []string{"#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#9a6324", "#469990", "#808000"}

@@ -1262,7 +1262,7 @@ private fun MapTile(
         if (!compact) Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (Access.pictures) Pictures.Map(28.dp) else Icon(Icons.Filled.LocationOn, contentDescription = null, tint = Accent2)
             Text(Access.name("map"), Modifier.padding(start = 6.dp, end = 10.dp), style = MaterialTheme.typography.titleMedium)
-            // Faces of who's where, in a row: easy to read at a glance.
+            // Faces of locations, in a row: easy to read at a glance.
             members.take(if (big) 6 else 5).forEach { m ->
                 Box(Modifier.padding(end = 4.dp)) { Avatar(m.name, m.emoji, m.color, if (big) 32 else 26) }
             }

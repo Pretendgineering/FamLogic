@@ -284,11 +284,10 @@ var assistantTools = []assistantTool{
 			return s.callAs(me, s.handleListReminders, "GET", "/api/reminders?all=1", nil, nil)
 		}},
 	{"add_reminder", "Remind someone when they arrive at or leave a place (a fence).", obj(map[string]any{
-		"place":  str("The place's name or id, e.g. Home or the Co-op"),
-		"text":   str("What to remind them of, short"),
-		"when":   str("arrive (the default) or leave"),
-		"who":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names, or [\"everyone\"]; empty for whoever is talking"},
-		"repeat": map[string]any{"type": "boolean", "description": "True to remind every time, not just once"},
+		"place": str("The place's name or id, e.g. Home or the Co-op"),
+		"text":  str("What to remind them of, short"),
+		"when":  str("arrive (the default) or leave"),
+		"who":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names, or [\"everyone\"]; empty for whoever is talking"},
 	}, "place", "text"),
 		func(s *Server, me *Member, a map[string]any) any {
 			placeID := ""
@@ -302,9 +301,6 @@ var assistantTools = []assistantTool{
 				return map[string]any{"error": "no fence with that name; check the name"}
 			}
 			body := map[string]any{"placeId": placeID, "text": argStr(a, "text"), "onLeave": strings.HasPrefix(strings.ToLower(argStr(a, "when")), "leav")}
-			if r, ok := a["repeat"].(bool); ok {
-				body["repeat"] = r
-			}
 			if list, ok := a["who"].([]any); ok && len(list) > 0 {
 				who := []string{}
 				for _, w := range list {
@@ -383,9 +379,13 @@ var assistantTools = []assistantTool{
 		"when":  str("Optional time of day: morning, afternoon, after school, evening, bedtime or HH:MM"),
 		"stars": map[string]any{"type": "integer", "description": "Optional stars (only if a parent asked)"},
 		"notes": str("Optional details"),
+		"fence": str("Optional fence name: remind them on arriving there"),
 	}, "title"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{"title": argStr(a, "title"), "every": argStr(a, "every"), "when": argStr(a, "when"), "notes": argStr(a, "notes")}
+			if f := argStr(a, "fence"); f != "" {
+				body["fence"] = f
+			}
 			if d := argStr(a, "due"); d != "" {
 				body["due"] = d
 			}
@@ -443,10 +443,11 @@ var assistantTools = []assistantTool{
 		"list_id": str("The list's id (from list_lists)"),
 		"text":    str("The item, short"),
 		"who":     str("Optional: name or id of who it's for"),
+		"fence":   str("Optional fence name: remind them on arriving there"),
 	}, "list_id", "text"),
 		func(s *Server, me *Member, a map[string]any) any {
 			id := argStr(a, "list_id")
-			body := map[string]any{"text": argStr(a, "text")}
+			body := map[string]any{"text": argStr(a, "text"), "fence": argStr(a, "fence")}
 			if w := argStr(a, "who"); w != "" {
 				body["who"] = s.personID(w)
 			}

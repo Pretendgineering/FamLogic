@@ -59,7 +59,7 @@ The app's first screen offers two paths:
    - **Signing in** with username and password works for parents (and for older children whose parents gave them a password).
 2. **Use as a family display / TV launcher**: for a wall tablet, kitchen console or Android TV.
    - The device shows a 6-character **pairing code** (and a QR linking to the console's approval page).
-   - In the console: **Devices → Pending → Approve**, choose a name ("Kitchen") and what it shows (calendar, chores, menus, who's where, chat). Until approved it shows nothing but the code.
+   - In the console: **Devices → Pending → Approve**, choose a name ("Kitchen") and what it shows (calendar, chores, menus, locations, chat). Until approved it shows nothing but the code.
    - A display has **no personal account** and limited, read-mostly rights (it may tick off chores if allowed). It's unpaired from the console at any time.
 
 Every device gets its own token, stored hashed on the server, listed in **Devices** with: who (or which display), role, app version, last seen, and actions (rename, revoke, re-pair). Today each person has one token (one phone); Phase 1 moves tokens into a device list so a person can have a phone and a tablet.
@@ -251,7 +251,7 @@ Logged from the family's own wish list (0.38). A separate APK for Android TV tha
 - **Naptime / quiet time:** a mode with its own unmistakable look (calm colors, a sleeping symbol, quiet clock), so everyone knows to keep it down. Started from a parent's phone (or on a schedule); ends the same way.
 - **Push a message to a screen:** from a phone, send a short message to the TV or any display tablet ("Inside voices please, baby's asleep"). It shows big over whatever is on, with who sent it, until dismissed or after a while; optionally read aloud. For the parent stuck in the nursery while the others get loud.
 - **A launcher for a few apps:** a small row of app shortcuts picked on the TV. Some households use only a few (Jellyfin, Spotify, SmartTube); others use many: the design handles both, a short row of big tiles for a few apps and a scrolling grid when there are more.
-- **Layout:** a horizontally scrolling row of rounded cards, three in view, moved with the D-pad (agenda, who's where, the current routine, this week's menu, recent chat), chosen and ordered in the console per screen; app shortcuts below.
+- **Layout:** a horizontally scrolling row of rounded cards, three in view, moved with the D-pad (agenda, locations, the current routine, this week's menu, recent chat), chosen and ordered in the console per screen; app shortcuts below.
 - **Talk:** a remote button (via a button remapper) or an on-screen button opens press-to-talk to Steward.
 - Low-motion, slowly shifting layout to avoid burn-in; serif headings that read well from the sofa.
 

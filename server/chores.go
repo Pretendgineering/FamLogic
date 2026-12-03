@@ -55,6 +55,8 @@ type Chore struct {
 	Unknown  []string    `json:"unknownWho,omitempty"` // names in who that aren't anyone in the family
 	For      string      `json:"for,omitempty"`        // the thing it looks after: a home, a car, a pet ("Home", "Sienna")
 	Source   string      `json:"source,omitempty"`     // the rule that made it ("home:furnace-filter"); "" if made by hand
+	// Fence: a fence's name. Arriving there while the chore is due sends whoever it's for a reminder.
+	Fence string `json:"fence,omitempty"`
 }
 
 // ChoreDone is one time it was done.
@@ -224,7 +226,8 @@ func (c *chores) parse(n *note, members []Member) Chore {
 	}
 	forS, _ := n.field("for")
 	source, _ := n.field("source")
-	ch := Chore{ID: id, Every: every, Due: due, When: when, Stars: max(stars, 0), Who: []string{}, Done: []ChoreDone{},
+	fence, _ := n.field("fence")
+	ch := Chore{Fence: fence, ID: id, Every: every, Due: due, When: when, Stars: max(stars, 0), Who: []string{}, Done: []ChoreDone{},
 		For: linkName(forS), Source: source,
 		File: filepath.ToSlash(filepath.Join("Chores", filepath.Base(n.path)))}
 	for _, w := range whoL {
@@ -336,6 +339,7 @@ type ChoreInput struct {
 	When   *string   `json:"when"`
 	Stars  *int      `json:"stars"`
 	Notes  *string   `json:"notes"`
+	Fence  *string   `json:"fence"` // a fence's name; "" for none
 }
 
 // validEvery checks a repeat rule.
@@ -454,6 +458,9 @@ func (c *chores) create(in ChoreInput, members []Member) (Chore, error) {
 	if src := deref(in.Source); src != "" {
 		fields = append(fields, [2]string{"source", src})
 	}
+	if f := strings.TrimSpace(deref(in.Fence)); f != "" {
+		fields = append(fields, [2]string{"fence", yamlString(f)})
+	}
 	body := "# " + title + "\n\n"
 	if n := strings.TrimSpace(deref(in.Notes)); n != "" {
 		body += n + "\n\n"
@@ -492,6 +499,9 @@ func (c *chores) update(id string, in ChoreInput, members []Member) (Chore, erro
 	}
 	if in.Stars != nil {
 		fields = append(fields, [2]string{"stars", strconv.Itoa(max(*in.Stars, 0))})
+	}
+	if in.Fence != nil {
+		fields = append(fields, [2]string{"fence", yamlString(strings.TrimSpace(*in.Fence))})
 	}
 	if len(fields) > 0 {
 		if err := c.writeFront(n, fields); err != nil {

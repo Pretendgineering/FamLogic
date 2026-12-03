@@ -454,7 +454,8 @@ private fun ChoreCard(
             if (done && canUndo) DropdownMenuItem(text = { Text("Not really done: undo") }, onClick = { menu = false; onUndo() })
             manage?.let { (edit, retire) ->
                 DropdownMenuItem(text = { Text("Change") }, onClick = { menu = false; edit() })
-                DropdownMenuItem(text = { Text("Retire") }, onClick = { menu = false; retire() })
+                // Home care owns these: switching it off there retires it.
+                if (!c.fromHome) DropdownMenuItem(text = { Text("Retire") }, onClick = { menu = false; retire() })
             }
         }
     }
@@ -474,13 +475,16 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
     var stars by remember { mutableIntStateOf(existing?.stars ?: 0) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var whenOfDay by remember { mutableStateOf(existing?.whenOfDay ?: "") }
+    var fence by remember { mutableStateOf(existing?.fence ?: "") }
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(if (existing == null) "Add a chore" else "Change chore") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it.take(80) }, label = { Text("What needs doing") }, placeholder = { Text("e.g. Unload the dishwasher") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val fromHome = existing?.fromHome == true
+                if (fromHome) Text("From Home care: change its name or how often it repeats there.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(title, { title = it.take(80) }, enabled = !fromHome, label = { Text("What needs doing") }, placeholder = { Text("e.g. Unload the dishwasher") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (!ownOnly) {
                     Text("For", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -492,16 +496,25 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                 }
                 Text("Repeats", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    REPEATS.forEach { (id, label) -> FilterChip(selected = every == id, onClick = { every = id }, label = { Text(label) }) }
+                    REPEATS.forEach { (id, label) -> FilterChip(selected = every == id, onClick = { every = id }, enabled = !fromHome, label = { Text(label) }) }
                 }
                 // A time of day: the chore's reminder goes out then.
                 Text("Reminder", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     WHENS.forEach { (id, label) -> FilterChip(selected = whenOfDay == id, onClick = { whenOfDay = id }, label = { Text(label) }) }
                 }
+                // A fence: arriving there while it's due sends a reminder.
+                val fences = (prefs.fenceNames.values.distinct().sorted() + listOfNotNull(fence.ifEmpty { null })).distinct()
+                if (fences.isNotEmpty()) {
+                    Text("Remind at a fence", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = fence == "", onClick = { fence = "" }, label = { Text("None") })
+                        fences.forEach { f -> FilterChip(selected = fence == f, onClick = { fence = f }, label = { Text(f) }) }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("From ", style = MaterialTheme.typography.labelLarge)
-                    TextButton(onClick = {
+                    TextButton(enabled = existing?.fromHome != true, onClick = {
                         val parts = due.split("-").mapNotNull { it.toIntOrNull() }
                         val now = java.util.Calendar.getInstance()
                         DatePickerDialog(context, { _, y, m, d -> due = "%04d-%02d-%02d".format(y, m + 1, d) },
@@ -522,8 +535,9 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                 scope.launch {
                     try {
                         val api = Api(prefs.serverUrl, prefs.token)
-                        if (existing == null) api.addChore(title.trim(), who.toList(), every, due, stars, notes, whenOfDay)
-                        else api.updateChore(existing.id, title.trim(), who.toList(), every, due, stars, notes, whenOfDay)
+                        if (existing == null) api.addChore(title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence)
+                        else if (existing.fromHome) api.updateChore(existing.id, existing.title, who.toList(), existing.every, existing.due, stars, notes, whenOfDay, fence)
+                        else api.updateChore(existing.id, title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence)
                         onDone()
                     } catch (e: Exception) {
                         Toast.makeText(context, "Couldn't save it: ${e.message}", Toast.LENGTH_LONG).show()

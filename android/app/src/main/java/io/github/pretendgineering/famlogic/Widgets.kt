@@ -35,7 +35,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
 /**
- * Home-screen widgets. "Family": who's where, at a glance. "Check in": a one-tap
+ * Home-screen widgets. "Family": locations, at a glance. "Check in": a one-tap
  * check-in, and a button that opens the app's SOS. They refresh when the app does,
  * and every half hour.
  */

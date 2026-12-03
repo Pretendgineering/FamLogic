@@ -164,7 +164,7 @@ In this order (each is finished before the next starts):
 - Vehicles (vehicles) and Pets (pets) will work the same way: a profile and a log for each, feeding chores, the calendar and, later, the budget.
 
 ### ✅ 0.43.0: Family display, the TV app
-- **A FamLogic app for Google TV** (its own download, famlogic-tv.apk): the family's day on the big screen. Today's feed, what's coming up, routines on now, meals, chores and who's where, moved through with the remote, plus shortcuts to your TV apps (Jellyfin, Spotify, SmartTube or any you pick).
+- **A FamLogic app for Google TV** (its own download, famlogic-tv.apk): the family's day on the big screen. Today's feed, what's coming up, routines on now, meals, chores and locations, moved through with the remote, plus shortcuts to your TV apps (Jellyfin, Spotify, SmartTube or any you pick).
 - **Follows the sun:** light in the morning, dimming towards evening, dark at night, from sunrise and sunset at home.
 - **Quiet time:** parents and grandparents start it from the TV tile on their phone or the console's TV page (30 minutes, an hour, two, or until ended); the TV shows a calm quiet-time screen until it ends.
 - **Messages to the TV:** type or say one ("Inside voices please, the baby's asleep") and it shows big on the TV until someone presses OK.

@@ -226,13 +226,13 @@ internal fun RemindersCard(prefs: Prefs, places: List<Place>, members: List<Memb
     }
     LaunchedEffect(Unit) { load() }
     SettingsCard("My reminders") {
-        Hint(if (grownUp) "A note for when someone arrives at or leaves a fence: for you, for one person or for everyone. Once, or every time." else "A note to yourself for when you arrive at or leave a fence. Only you see it, and it goes off once.")
+        Hint(if (grownUp) "A note for when someone arrives at or leaves a fence: for you, for one person or for everyone. It goes off once." else "A note to yourself for when you arrive at or leave a fence. Only you see it, and it goes off once.")
         val names = places.associate { it.id to it.name }
         reminders?.forEach { r ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(r.text, style = MaterialTheme.typography.bodyLarge)
-                    Hint((if (grownUp && r.name.isNotEmpty()) r.name + " · " else "") + (if (r.onLeave) "Leaving " else "Arriving at ") + (names[r.placeId] ?: "a fence") + if (r.repeat) " · every time" else "")
+                    Hint((if (grownUp && r.name.isNotEmpty()) r.name + " · " else "") + (if (r.onLeave) "Leaving " else "Arriving at ") + (names[r.placeId] ?: "a fence"))
                 }
                 TextButton(onClick = {
                     scope.launch {
@@ -251,7 +251,6 @@ internal fun RemindersCard(prefs: Prefs, places: List<Place>, members: List<Memb
         var placeId by remember { mutableStateOf(places.firstOrNull()?.id ?: "") }
         var onLeave by remember { mutableStateOf(false) }
         var text by remember { mutableStateOf("") }
-        var repeat by remember { mutableStateOf(false) }
         var who by remember { mutableStateOf("") } // "": me; "everyone"; or a member id
         AlertDialog(
             onDismissRequest = { adding = false },
@@ -274,14 +273,13 @@ internal fun RemindersCard(prefs: Prefs, places: List<Place>, members: List<Memb
                         members.filter { it.id != prefs.memberId && !it.paused.let { false } && it.access != "display" }.forEach { m -> FilterChip(selected = who == m.id, onClick = { who = m.id }, label = { Text(m.name) }) }
                     }
                     OutlinedTextField(value = text, onValueChange = { text = it.take(140) }, label = { Text(if (who == "") "Remind me to…" else "Remind them to…") }, modifier = Modifier.fillMaxWidth())
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(repeat, { repeat = it }, colors = accentSwitch()); Text("  Every time, not just once") }
                 }
             },
             confirmButton = {
                 TextButton(enabled = text.isNotBlank() && placeId.isNotEmpty(), onClick = {
                     scope.launch {
                         try {
-                            Api(prefs.serverUrl, prefs.token).addReminder(placeId, text.trim(), onLeave, repeat, if (who.isEmpty()) emptyList() else listOf(who))
+                            Api(prefs.serverUrl, prefs.token).addReminder(placeId, text.trim(), onLeave, false, if (who.isEmpty()) emptyList() else listOf(who))
                             adding = false
                             load()
                         } catch (e: IOException) {

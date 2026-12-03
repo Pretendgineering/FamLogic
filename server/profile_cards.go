@@ -23,12 +23,14 @@ var cardFolder = map[string]string{"pet": "Pets", "contact": "Contacts"}
 var cardID = regexp.MustCompile(`^[a-z0-9]{6,16}$`)
 
 type profileBookCard struct {
-	ID      string            `json:"id"`
-	Kind    string            `json:"kind"`
-	Name    string            `json:"name"`
-	Emoji   string            `json:"emoji,omitempty"`
-	Profile map[string]string `json:"profile"`
-	path    string
+	ID    string `json:"id"`
+	Kind  string `json:"kind"`
+	Name  string `json:"name"`
+	Emoji string `json:"emoji,omitempty"`
+	// Emergency: a contact the family can name as someone's emergency contact.
+	Emergency bool              `json:"emergency,omitempty"`
+	Profile   map[string]string `json:"profile"`
+	path      string
 }
 
 func sectionIn(list []string, h string) string {
@@ -112,7 +114,7 @@ func (s *Server) profileBookCards(kind string) []profileBookCard {
 		name := strings.TrimSuffix(e.Name(), ".md")
 		front := "---\n" + strings.Join(n.front, "\n") + "\n---\n"
 		out = append(out, profileBookCard{ID: id, Kind: kind, Name: name, Emoji: frontValue(front, "emoji"),
-			Profile: readSections(n.body, cardSections[kind]), path: path})
+			Emergency: kind == "contact" && frontValue(front, "emergency") == "true", Profile: readSections(n.body, cardSections[kind]), path: path})
 	}
 	return out
 }
@@ -153,10 +155,11 @@ func (s *Server) handleAddCard(w http.ResponseWriter, r *http.Request, me *Membe
 		return
 	}
 	var body struct {
-		Kind    string            `json:"kind"`
-		Name    string            `json:"name"`
-		Emoji   string            `json:"emoji"`
-		Profile map[string]string `json:"profile"`
+		Kind      string            `json:"kind"`
+		Name      string            `json:"name"`
+		Emoji     string            `json:"emoji"`
+		Emergency bool              `json:"emergency"`
+		Profile   map[string]string `json:"profile"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -176,6 +179,9 @@ func (s *Server) handleAddCard(w http.ResponseWriter, r *http.Request, me *Membe
 	front := []string{"famlogic_id: " + id, "type: " + body.Kind}
 	if e := strings.TrimSpace(body.Emoji); e != "" && utf8.RuneCountInString(e) <= 8 {
 		front = append(front, "emoji: "+e)
+	}
+	if body.Emergency && body.Kind == "contact" {
+		front = append(front, "emergency: true")
 	}
 	text := "---\n" + strings.Join(front, "\n") + "\n---\n" + writeSections("# "+name+"\n", body.Profile, cardSections[body.Kind])
 	if err := writeAtomic(path, []byte(text)); err != nil {
@@ -213,9 +219,10 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request, me *Member) 
 		return
 	}
 	var body struct {
-		Name    *string           `json:"name"`
-		Emoji   *string           `json:"emoji"`
-		Profile map[string]string `json:"profile"`
+		Name      *string           `json:"name"`
+		Emoji     *string           `json:"emoji"`
+		Emergency *bool             `json:"emergency"`
+		Profile   map[string]string `json:"profile"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -248,6 +255,18 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request, me *Member) 
 		}
 		n.front = front
 	}
+	if body.Emergency != nil && c.Kind == "contact" {
+		var front []string
+		for _, l := range n.front {
+			if !strings.HasPrefix(l, "emergency:") {
+				front = append(front, l)
+			}
+		}
+		if *body.Emergency {
+			front = append(front, "emergency: true")
+		}
+		n.front = front
+	}
 	path := c.path
 	if body.Name != nil {
 		name := cleanCardName(*body.Name)
@@ -271,7 +290,28 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request, me *Member) 
 	if path != c.path {
 		journalBefore(c.path)
 		os.Remove(c.path)
+		if c.Kind == "contact" {
+			s.relinkPeople(c.Name, strings.TrimSuffix(filepath.Base(path), ".md"))
+		}
 	}
 	out, _ := s.findCard(c.ID)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// relinkPeople follows a renamed contact in everyone's emergency contacts ([[Name]]).
+// The caller holds peopleNotes.
+func (s *Server) relinkPeople(from, to string) {
+	dir := filepath.Join(s.vault.dir, "People")
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		b, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(b), "[["+from+"]]") {
+			continue
+		}
+		writeAtomic(path, []byte(strings.ReplaceAll(string(b), "[["+from+"]]", "[["+to+"]]")))
+	}
 }

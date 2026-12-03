@@ -975,6 +975,17 @@ private fun LookCards(prefs: Prefs) {
                 }
             }
         }
+        // Hobbit Door's secret, only offered while it's the colors.
+        if (ThemeState.palette == Palette.Forest) {
+            Row(Modifier.fillMaxWidth().clickable { prefs.hobbitMeals = !MealNames.hobbit; MealNames.hobbit = prefs.hobbitMeals }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Hobbit mealtimes", style = MaterialTheme.typography.titleMedium)
+                    Hint("Second breakfast, elevenses, afternoon tea and supper, in place of the usual meal names.")
+                }
+                Switch(MealNames.hobbit, { prefs.hobbitMeals = it; MealNames.hobbit = it }, colors = accentSwitch())
+            }
+        }
         Hint("Only changes this device.")
     }
     SettingsCard("Light or Dark") {

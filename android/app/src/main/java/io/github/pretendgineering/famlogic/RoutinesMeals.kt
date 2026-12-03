@@ -324,6 +324,13 @@ object MealBook {
 
 private val MEALS = listOf("Breakfast", "Lunch", "Dinner")
 
+/** The hobbits' seven meals, for the usual seven (Hobbit Door's secret; the plan keeps the usual names). */
+private val HOBBIT_MEALS = mapOf("Morning snack" to "Breakfast", "Breakfast" to "Second breakfast", "Brunch" to "Elevenses", "Lunch" to "Luncheon",
+    "Afternoon snack" to "Afternoon tea", "Dinner" to "Dinner", "Midnight snack" to "Supper")
+object MealNames { var hobbit by androidx.compose.runtime.mutableStateOf(false) }
+/** A meal's name as shown: the hobbits' name when that's switched on with Hobbit Door. */
+fun mealName(slot: String): String = if (MealNames.hobbit && ThemeState.palette == Palette.Forest) HOBBIT_MEALS[slot] ?: slot else slot
+
 private fun shiftWeek(week: String, by: Int): String {
     val (y, w) = week.split("-W").map { it.toInt() }
     val c = java.util.Calendar.getInstance().apply { minimalDaysInFirstWeek = 4; firstDayOfWeek = java.util.Calendar.MONDAY; set(java.util.Calendar.YEAR, y); set(java.util.Calendar.WEEK_OF_YEAR, w); set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY); add(java.util.Calendar.WEEK_OF_YEAR, by) }
@@ -370,7 +377,7 @@ fun MealsScreen(prefs: Prefs) {
                                 Text(runCatching { show.format(parse.parse(d.date)!!) }.getOrDefault(d.date), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                                 MEALS.forEach { meal ->
                                     Row(Modifier.fillMaxWidth().clickable(enabled = data.canEdit) { setting = d.date to meal }.padding(vertical = 4.dp)) {
-                                        Text(meal, Modifier.width(90.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(mealName(meal), Modifier.width(110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(d.meals[meal].orEmpty().ifEmpty { if (data.canEdit) "Tap to plan" else "" }, color = if (d.meals[meal].isNullOrEmpty()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface)
                                     }
                                 }
@@ -477,7 +484,7 @@ fun MealsTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOp
             val first = days.first()
             MEALS.forEach { m ->
                 Row(Modifier.padding(top = 4.dp)) {
-                    Text(m, Modifier.width(76.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(mealName(m), Modifier.width(76.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(first.meals[m].orEmpty().ifEmpty { "–" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

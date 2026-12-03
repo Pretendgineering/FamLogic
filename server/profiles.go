@@ -4,8 +4,7 @@ package main
 // sizes, doctor, emergency contacts...), kept in their People note in the vault
 // as plain sections, so it reads well in Obsidian and prints as a page for a
 // babysitter. Everyone in the family can see profiles (it's emergency
-// information); parents can change anyone's, older children and grandparents
-// their own, younger children none.
+// information); see canEditProfile for who changes which.
 
 import (
 	"net/http"
@@ -108,14 +107,19 @@ func (s *Server) personNote(id string) (string, bool) {
 	return "", false
 }
 
+// canEditProfile: everyone but younger children changes their own. Parents also
+// change children's and non-users' profiles, but not another adult's: grown-ups who
+// use the app keep their own. (The admin password, for recovery, changes any.)
 func (s *Server) canEditProfile(me, of *Member) bool {
 	switch {
-	case me.ID == "admin" || me.role() == RoleParent:
+	case me.ID == "admin":
 		return true
-	case me.access() == AccessYoungerChild || me.role() == RoleDependent:
+	case me.ID == of.ID:
+		return me.access() != AccessYoungerChild && me.role() != RoleDependent
+	case me.role() == RoleParent:
+		return of.role() == RoleChild || of.role() == RoleDependent
+	default:
 		return false
-	default: // older children and grandparents: their own
-		return me.ID == of.ID
 	}
 }
 
@@ -184,7 +188,7 @@ func (s *Server) handleSetProfile(w http.ResponseWriter, r *http.Request, me *Me
 		return
 	}
 	if !s.canEditProfile(me, of) {
-		writeError(w, http.StatusForbidden, "only a parent can change this profile")
+		writeError(w, http.StatusForbidden, "only they can change their profile")
 		return
 	}
 	var body struct {

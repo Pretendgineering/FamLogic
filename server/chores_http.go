@@ -214,6 +214,16 @@ func (s *Server) handleUpdateChore(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	// A chore Home care keeps: its name and how often it comes round belong to Home
+	// care (changing them here would drift out of step); who does it, points,
+	// reminders and notes can still change here.
+	if c, ok := s.choreByID(r.PathValue("id")); ok && fromHomeCare(c) {
+		if (in.Title != nil && *in.Title != c.Title) || (in.Every != nil && *in.Every != c.Every) || (in.Due != nil && *in.Due != c.Due) {
+			writeError(w, http.StatusConflict, "this chore comes from Home care: change its name or how often it repeats there")
+			return
+		}
+		in.Title, in.Every, in.Due = nil, nil, nil
+	}
 	ch, err := s.chores.update(r.PathValue("id"), in, people)
 	if errors.Is(err, errNoChore) {
 		writeError(w, http.StatusNotFound, "no such chore")
@@ -235,11 +245,33 @@ func (s *Server) handleArchiveChore(w http.ResponseWriter, r *http.Request, me *
 		writeError(w, http.StatusForbidden, "only a parent can remove chores")
 		return
 	}
+	if c, ok := s.choreByID(r.PathValue("id")); ok && fromHomeCare(c) {
+		writeError(w, http.StatusConflict, "this chore comes from Home care: switch it off there")
+		return
+	}
 	if err := s.chores.archive(r.PathValue("id")); err != nil {
 		writeError(w, http.StatusNotFound, "no such chore")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// fromHomeCare: a chore Home care made and keeps in step with the home's profile.
+func fromHomeCare(c Chore) bool {
+	return strings.HasPrefix(c.Source, "home:") || strings.HasPrefix(c.Source, "home/")
+}
+
+func (s *Server) choreByID(id string) (Chore, bool) {
+	all, err := s.chores.list(s.chorePeople(), false)
+	if err != nil {
+		return Chore{}, false
+	}
+	for _, c := range all {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return Chore{}, false
 }
 
 // POST /api/chores/{id}/done {date?, by?}: ticked off. By someone it's for (or

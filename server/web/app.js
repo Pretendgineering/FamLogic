@@ -6,7 +6,7 @@ const $ = (sel) => document.querySelector(sel);
 // ---- appearance: this browser's palette and light/dark (the same palettes as the app) ----
 const THEMES = [["dracula", "Default"], ["hannah", "Hannah's Theme"], ["forest", "Hobbit Door"], ["ocean", "Boring Blue"], ["paper", "Lofi Cabin"], ["noir", "Logic Noir"], ["orange", "Suspicious Orange"], ["chill", "And Chill"], ["nightshift", "Night Shift"], ["gamer", "Gamer Mode"], ["couch", "Grandma's Couch"], ["contrast", "High contrast"]];
 // Each theme's little story and its look in three colors (dark background, main, second), for the picker.
-const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#5faf6e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and grays. Only what needs color keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark gray and a bright traffic-cone orange.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a web-slinging red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
+const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#4f9a5e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and grays. Only what needs color keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark gray and a bright traffic-cone orange.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a web-slinging red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 let themeId = "dracula", themeMode = "system";
 try { themeId = localStorage.getItem("theme") || "dracula"; themeMode = localStorage.getItem("themeMode") || "system"; } catch (_) {}
@@ -1095,6 +1095,9 @@ const ICONS = {
   camera: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/>',
+  print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6.5H7z"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/>',
   gear: '<path d="M19.21 10.34 L21.70 10.64 L21.70 13.36 L19.21 13.66 L18.28 15.92 L19.83 17.90 L17.90 19.83 L15.92 18.28 L13.66 19.21 L13.36 21.70 L10.64 21.70 L10.34 19.21 L8.08 18.28 L6.10 19.83 L4.17 17.90 L5.72 15.92 L4.79 13.66 L2.30 13.36 L2.30 10.64 L4.79 10.34 L5.72 8.08 L4.17 6.10 L6.10 4.17 L8.08 5.72 L10.34 4.79 L10.64 2.30 L13.36 2.30 L13.66 4.79 L15.92 5.72 L17.90 4.17 L19.83 6.10 L18.28 8.08Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/>',
 };
@@ -1218,7 +1221,7 @@ function renderView() {
   else if (moduleInfo(view) && view !== "thereabouts") renderModulePage(view);
 }
 
-// Home: a dashboard of everything at once (who's where, today, what's coming,
+// Home: a dashboard of everything at once (locations, today, what's coming,
 // chores, lists, meals, routines, chats, devices); each panel opens its page.
 let homeDrawn = "";
 async function renderHome() {
@@ -1259,7 +1262,7 @@ async function renderHome() {
     const mapTile = el("div", { class: "dash-panel dash-map" }, homeMapBox, el("a", { class: "dash-map-open", href: "#/thereabouts" }, "Open the map"));
     out.map = mapTile;
     const sos = people.filter((m) => m.sosSince);
-    out.people = (panel("#/thereabouts", sos.length ? "sos" : "pin", sos.length ? "SOS" : "Who's where",
+    out.people = (panel("#/thereabouts", sos.length ? "sos" : "pin", sos.length ? "SOS" : "Locations",
       rows(people.map((m) => el("li", {}, avatarOf(m), el("div", { class: "grow" }, el("div", { class: "dash-main" }, m.name), el("div", { class: "dash-sub" }, describe(m))))), "Nobody's sharing yet."),
       sos.length ? "sos" : "dash-people"));
   }
@@ -1289,7 +1292,7 @@ async function renderHome() {
     const n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
     out.meals = (panel("#/meals", "meal", displayName(moduleInfo("meals")),
       rows(meals.days.filter((d) => d.date >= today).map((d) => el("li", {}, el("span", { class: "dash-day" }, new Date(d.date + "T12:00").toLocaleDateString([], { weekday: "short" })),
-        el("div", { class: "grow dash-main" + (Object.keys(d.meals).length ? "" : " muted") }, Object.entries(d.meals).map(([k, v]) => `${k}: ${v}`).join(" · ") || "Not planned"))), "This week's done.")));
+        el("div", { class: "grow dash-main" + (Object.keys(d.meals).length ? "" : " muted") }, Object.entries(d.meals).map(([k, v]) => `${mealName(k)}: ${v}`).join(" · ") || "Not planned"))), "This week's done.")));
   }
   // Home care: the home's upkeep coming up.
   if (home) {
@@ -1320,44 +1323,107 @@ async function renderHome() {
 }
 
 
-// ---- the web home: tiles each person arranges (Arrange), like the app's home screen
+// ---- the web home: tiles each person places where they like, like the app's home screen.
+// A tile stays exactly where it's put (nothing packs up to fill a gap). Dropping or
+// stretching one over others pushes them out of the way, away from the side it came
+// in from. Each tile is "id:WxH@X,Y" on a 6-column grid; narrower screens (4 or 2
+// columns) start from that layout and keep their own once arranged ("4/id:...").
 const homeMapBox = el("div", { id: "home-map" });
 const HOME_TILES = {
-  map: { name: () => "Map", size: "4x3", ok: () => moduleOn("thereabouts") },
-  people: { name: () => "Who's where", size: "2x3", ok: () => moduleOn("thereabouts") },
-  today: { name: () => "Today", size: "2x2", ok: () => true },
-  calendar: { name: () => modName("calendar"), size: "2x2", ok: () => moduleOn("calendar") },
-  chores: { name: () => modName("chores"), size: "2x2", ok: () => moduleOn("chores") },
-  todos: { name: () => modName("todos"), size: "2x2", ok: () => moduleOn("todos") },
-  chat: { name: () => modName("chat"), size: "2x2", ok: () => moduleOn("chat") },
-  meals: { name: () => modName("meals"), size: "2x2", ok: () => moduleOn("meals") },
-  routines: { name: () => modName("routines"), size: "2x2", ok: () => moduleOn("routines") },
-  homestead: { name: () => modName("homestead"), size: "2x2", ok: () => moduleOn("homestead") },
-  profiles: { name: () => modName("profiles"), size: "2x2", ok: () => moduleOn("profiles") },
-  devices: { name: () => "Devices", size: "2x2", ok: () => isAdmin() },
-  weather: { name: () => "Weather", size: "2x1", ok: () => !!me.member },
-  note: { name: () => "Sticky note", size: "2x1", ok: () => !!me.member },
-  clock: { name: () => "Clock", size: "1x1", ok: () => true },
+  map: { name: () => "Map", size: "4x3", icon: "pin", ok: () => moduleOn("thereabouts") },
+  people: { name: () => "Locations", size: "2x3", icon: "people", ok: () => moduleOn("thereabouts") },
+  today: { name: () => "Today", size: "2x2", icon: "spark", ok: () => true },
+  calendar: { name: () => modName("calendar"), size: "2x2", icon: "calendar", ok: () => moduleOn("calendar") },
+  chores: { name: () => modName("chores"), size: "2x2", icon: "chores", ok: () => moduleOn("chores") },
+  todos: { name: () => modName("todos"), size: "2x2", icon: "check", ok: () => moduleOn("todos") },
+  chat: { name: () => modName("chat"), size: "2x2", icon: "chat", ok: () => moduleOn("chat") },
+  meals: { name: () => modName("meals"), size: "2x2", icon: "meal", ok: () => moduleOn("meals") },
+  routines: { name: () => modName("routines"), size: "2x2", icon: "cycle", ok: () => moduleOn("routines") },
+  homestead: { name: () => modName("homestead"), size: "2x2", icon: "house", ok: () => moduleOn("homestead") },
+  profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
+  devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
+  weather: { name: () => "Weather", size: "2x1", icon: "sun", ok: () => !!me.member },
+  note: { name: () => "Sticky note", size: "2x1", icon: "note", ok: () => !!me.member },
+  clock: { name: () => "Clock", size: "1x1", icon: "home", ok: () => true },
 };
-const HOME_DEFAULT = ["map", "people", "today", "calendar", "chores", "todos", "chat", "meals", "routines", "homestead", "profiles", "devices", "weather", "note"];
+// The usual home, in order of importance: laid out fresh for whatever this person
+// can see (so a child, a parent and the admin each get a tidy one with no holes).
+const HOME_DEFAULT = ["map", "people", "today", "calendar", "chores", "todos", "chat", "meals", "routines", "homestead", "profiles", "devices", "weather", "note", "clock"];
 function modName(id) { const m = moduleInfo(id); return m ? displayName(m) : id; }
-let homeLayout = null, homeEditing = false;
-const homeDefault = () => HOME_DEFAULT.map((id) => ({ id, w: +HOME_TILES[id].size[0], h: +HOME_TILES[id].size[2] }));
+const HOME_MAX_H = 5;
+let homeLayout = null;    // {6: [tiles], 4: [tiles] or null, 2: ...}; a tile is {id, w, h, x, y}
+let homeEditing = false;
+const homeOverlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const homeShown = (t) => HOME_TILES[t.id] && HOME_TILES[t.id].ok();
+// Puts tiles without a place in the first free spot each fits, reading row by row.
+function homePack(tiles, cols, placed = []) {
+  const out = placed.slice();
+  for (const t of tiles) {
+    const w = Math.min(t.w, cols);
+    for (let y = 0, found = false; !found; y++) {
+      for (let x = 0; x + w <= cols; x++) {
+        const c = { ...t, w, x, y };
+        if (!out.some((o) => homeOverlap(o, c))) { out.push(c); found = true; break; }
+      }
+    }
+  }
+  return out;
+}
+function homeDefault(cols = 6) {
+  return homePack(HOME_DEFAULT.filter((id) => HOME_TILES[id].ok()).map((id) => ({ id, w: +HOME_TILES[id].size[0], h: +HOME_TILES[id].size[2] })), cols);
+}
+// Nothing may sit on anything else: later tiles move down just enough (only ever
+// needed when a module comes back on and its tile's old spot has been used).
+function homeSettle(tiles, fixed = null) {
+  const order = tiles.slice().sort((a, b) => (b === fixed) - (a === fixed) || a.y - b.y || a.x - b.x);
+  const done = [];
+  for (const t of order) {
+    for (let hit = done.find((o) => homeOverlap(o, t)); hit; hit = done.find((o) => homeOverlap(o, t))) t.y = hit.y + hit.h;
+    done.push(t);
+  }
+  return tiles;
+}
+function homeCols() { return Math.max(1, parseInt(getComputedStyle($("#home-grid")).getPropertyValue("--cols")) || 6); }
+// This screen's tiles: its own arrangement, or the wide one squeezed to fit.
+function homeTilesFor(cols) {
+  if (!homeLayout) homeLayout = { 6: homeDefault(6) };
+  if (homeLayout[cols]) return homeLayout[cols];
+  const wide = homeLayout[6].slice().sort((a, b) => a.y - b.y || a.x - b.x);
+  if (cols >= 6) return homeLayout[6];
+  return homePack(wide.map((t) => ({ ...t, w: Math.min(t.w, cols) })), cols);
+}
 async function loadHomeLayout() {
+  homeLayout = null;
   try {
     const { tiles } = await api("GET", "/api/console/home");
-    homeLayout = tiles.length ? tiles.map((t) => { const [id, sz] = t.split(":"); return { id, w: +sz[0], h: +sz[2] }; }).filter((t) => HOME_TILES[t.id]) : homeDefault();
-  } catch (_) { homeLayout = homeDefault(); }
+    const by = { 6: [], 4: [], 2: [] }, loose = { 6: [], 4: [], 2: [] };
+    for (const s of tiles) {
+      const m = /^(?:([24])\/)?([a-z][a-z0-9_.-]*):(\d)x(\d)(?:@(\d),(\d+))?$/.exec(s);
+      if (!m || !HOME_TILES[m[2]]) continue;
+      const cols = +(m[1] || 6);
+      const t = { id: m[2], w: Math.min(+m[3], cols), h: Math.min(+m[4], HOME_MAX_H) };
+      if (m[5] !== undefined) by[cols].push({ ...t, x: Math.min(+m[5], cols - t.w), y: +m[6] });
+      else loose[cols].push(t); // saved before tiles had places: laid out in order
+    }
+    if (by[6].length || loose[6].length) {
+      homeLayout = {};
+      for (const c of [6, 4, 2]) if (by[c].length || loose[c].length) homeLayout[c] = homeSettle(homePack(loose[c], c, by[c]));
+    }
+  } catch (_) { /* the usual home */ }
+  if (!homeLayout) homeLayout = { 6: homeDefault(6) };
 }
 async function saveHomeLayout(reset = false) {
-  try { await api("PUT", "/api/console/home", { tiles: reset ? [] : homeLayout.map((t) => `${t.id}:${t.w}x${t.h}`) }); }
+  if (reset) homeLayout = null;
+  const enc = (c, t) => `${c === 6 ? "" : c + "/"}${t.id}:${t.w}x${t.h}@${t.x},${t.y}`;
+  const tiles = reset ? [] : [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => enc(c, t)));
+  try { await api("PUT", "/api/console/home", { tiles }); }
   catch (err) { toast(err.message); }
-  if (reset) homeLayout = homeDefault();
+  if (reset) homeLayout = { 6: homeDefault(6) };
   homeDrawn = ""; renderHome();
 }
 // Weather, the sticky note and the clock: small tiles that need a little data of their own.
 async function homeGlance() {
-  const want = (id) => homeLayout && homeLayout.some((t) => t.id === id) && HOME_TILES[id].ok();
+  const want = (id) => homeLayout && homeTilesFor(homeCols()).some((t) => t.id === id) && HOME_TILES[id].ok();
   const [weather, note] = await Promise.all([
     want("weather") ? api("GET", "/api/weather?unit=" + (navigator.language === "en-US" ? "f" : "c")).catch((e) => ({ error: e.message })) : null,
     want("note") ? api("GET", "/api/fridge").catch(() => null) : null,
@@ -1385,70 +1451,315 @@ function glanceTiles(x) {
     el("div", { class: "dash-sub" }, now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })));
   return t;
 }
+// Where each tile sits on screen, in pixels, for a grid this wide.
+const HOME_UNIT = 120, HOME_GAP = 14;
+function homeGeom(cols) {
+  const width = $("#home-grid").clientWidth;
+  const colW = (width - HOME_GAP * (cols - 1)) / cols;
+  return {
+    colW,
+    rect: (t) => ({ left: t.x * (colW + HOME_GAP), top: t.y * (HOME_UNIT + HOME_GAP), width: t.w * colW + (t.w - 1) * HOME_GAP, height: t.h * HOME_UNIT + (t.h - 1) * HOME_GAP }),
+    cell: (left, top, w) => ({ x: Math.max(0, Math.min(cols - w, Math.round(left / (colW + HOME_GAP)))), y: Math.max(0, Math.round(top / (HOME_UNIT + HOME_GAP))) }),
+  };
+}
+// Pushes every tile the mover sits on out of its way: away from the side it came in
+// from (`dir` r, l, u or d), and those tiles push the ones they land on the same way.
+// Where there's no room that way (the grid's edge), down instead.
+function homePush(list, mover, cols, dirOf) {
+  const queue = [[mover, null]];
+  for (let guard = 0; queue.length && guard < 400; guard++) {
+    const [m, inherited] = queue.shift();
+    for (const t of list) {
+      if (t === m || t.pinned || !homeOverlap(m, t)) continue;
+      const d = inherited || dirOf(t, m);
+      const room = (d) => d === "r" ? (m.x + m.w + t.w <= cols ? { x: m.x + m.w } : null)
+        : d === "l" ? (m.x - t.w >= 0 ? { x: m.x - t.w } : null)
+        : d === "u" ? (m.y - t.h >= 0 ? { y: m.y - t.h } : null)
+        : { y: m.y + m.h };
+      const to = room(d) || room("d");
+      Object.assign(t, to);
+      queue.push([t, room(d) ? d : "d"]);
+    }
+  }
+  return homeSettle(list, mover);
+}
+// Which way a tile is pushed by one landing on it: from the side the mover's middle is on.
+function homeSide(t, m) {
+  const dx = (m.x + m.w / 2) - (t.x + t.w / 2), dy = (m.y + m.h / 2) - (t.y + t.h / 2);
+  if (Math.abs(dx) / Math.max(t.w, 1) > Math.abs(dy) / Math.max(t.h, 1)) return dx < 0 ? "r" : "l";
+  return dy < 0 ? "d" : "u";
+}
+
+let homeDrag = null;   // a tile being carried or stretched (redraws wait for it)
+let homeSelected = null;
 function drawHomeGrid(content) {
-  if (!homeLayout) homeLayout = homeDefault();
   const grid = $("#home-grid");
+  if (homeDrag) return; // the next refresh after it's put down draws it
   grid.classList.toggle("editing", homeEditing);
-  let dragging = null;
-  const tiles = homeLayout.filter((t) => HOME_TILES[t.id].ok() && content[t.id]).map((t) => {
+  const cols = homeCols();
+  const all = homeTilesFor(cols);
+  const shown = homeSettle(all.filter((t) => homeShown(t) && content[t.id]).map((t) => ({ ...t, w: Math.min(t.w, cols) })));
+  const boxes = {};
+  for (const t of shown) {
     const box = content[t.id];
     box.classList.add("home-tile");
-    box.style.setProperty("--w", t.w); box.style.setProperty("--h", t.h);
     box.dataset.tile = t.id;
-    if (homeEditing) {
-      box.setAttribute("draggable", "true");
-      const change = (dw, dh) => { t.w = Math.min(6, Math.max(1, t.w + dw)); t.h = Math.min(4, Math.max(1, t.h + dh)); saveHomeLayout(); };
-      const bar = el("div", { class: "tile-tools" },
-        el("span", { class: "handle", title: "Drag to move" }, "☰"),
-        el("button", { type: "button", title: "Narrower", onclick: (e) => { e.preventDefault(); change(-1, 0); } }, "←"),
-        el("button", { type: "button", title: "Wider", onclick: (e) => { e.preventDefault(); change(1, 0); } }, "→"),
-        el("button", { type: "button", title: "Shorter", onclick: (e) => { e.preventDefault(); change(0, -1); } }, "↑"),
-        el("button", { type: "button", title: "Taller", onclick: (e) => { e.preventDefault(); change(0, 1); } }, "↓"),
-        el("span", { class: "size" }, `${t.w} × ${t.h}`),
-        el("button", { type: "button", class: "remove", title: "Take it off", onclick: (e) => { e.preventDefault(); homeLayout = homeLayout.filter((x) => x !== t); saveHomeLayout(); } }, "✕"));
-      box.append(bar);
-      box.addEventListener("click", (e) => { if (!e.target.closest(".tile-tools")) e.preventDefault(); }, true);
-      box.addEventListener("dragstart", () => { dragging = t; box.classList.add("dragging"); });
-      box.addEventListener("dragend", () => { box.classList.remove("dragging"); });
-      const cols = () => Math.max(1, parseInt(getComputedStyle(grid).getPropertyValue("--cols")) || 6);
-      box.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        if (!dragging || dragging === t) return;
-        // A dashed outline marks where it will land (too wide for the row, it is made only as narrow as it must be
-        // when dropped). Nothing changes until the drop.
-        box.classList.add("drop-here");
-      });
-      box.addEventListener("dragleave", () => { box.classList.remove("drop-here"); });
-      box.addEventListener("drop", (e) => {
-        e.preventDefault();
-        box.classList.remove("drop-here");
-        if (!dragging || dragging === t) return;
-        dragging.w = Math.min(dragging.w, cols()); // too wide for the room here: made to fit as it lands
-        homeLayout.splice(homeLayout.indexOf(dragging), 1);
-        homeLayout.splice(homeLayout.indexOf(t), 0, dragging);
-        saveHomeLayout();
-      });
-    }
-    return box;
-  });
-  grid.replaceChildren(...tiles);
-  if (!tiles.length) grid.append(el("p", { class: "muted" }, "No tiles. Press Arrange to add some."));
-  // The drawer: tiles not on the home yet.
-  $("#home-drawer").hidden = !homeEditing;
-  if (homeEditing) {
-    const missing = Object.keys(HOME_TILES).filter((id) => HOME_TILES[id].ok() && !homeLayout.some((t) => t.id === id));
-    $("#home-drawer-list").replaceChildren(...missing.map((id) => el("li", {},
-      el("div", { class: "grow title" }, HOME_TILES[id].name()),
-      el("button", { type: "button", class: "tonal", onclick: () => { const [w, , h] = HOME_TILES[id].size; homeLayout.push({ id, w: +w, h: +h }); saveHomeLayout(); } }, "Add"))));
-    if (!missing.length) $("#home-drawer-list").replaceChildren(el("li", { class: "muted" }, "Every tile is on your home."));
+    boxes[t.id] = box;
   }
+  grid.replaceChildren(...shown.map((t) => boxes[t.id]));
+  if (!shown.length) grid.append(el("p", { class: "muted" }, "No tiles. Press Arrange to add some."));
+  // Puts every tile in its place (they glide there, see the CSS) and sizes the grid.
+  const place = (list, extraRows = 0) => {
+    const g = homeGeom(cols);
+    for (const t of list) {
+      const b = boxes[t.id]; if (!b || b.classList.contains("carried")) continue;
+      const r = g.rect(t);
+      Object.assign(b.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+    }
+    const rows = Math.max(0, ...list.map((t) => t.y + t.h)) + extraRows;
+    grid.style.height = rows ? rows * (HOME_UNIT + HOME_GAP) - HOME_GAP + "px" : "";
+  };
+  place(shown, homeEditing ? 2 : 0);
+  grid._place = () => place(shown, homeEditing ? 2 : 0);
+  setTimeout(() => homeMap && homeMap.invalidateSize(), 340);
+  homeDrawer(content, cols);
+  if (!homeEditing) { homeSelected = null; return; }
+
+  // Saving: the hidden tiles (a module that's off) keep their spots; this screen keeps its own layout.
+  const commit = (list) => {
+    const hidden = all.filter((t) => !list.some((s) => s.id === t.id) && !(t.id in content && homeShown(t)));
+    homeLayout[cols] = list.map(({ id, w, h, x, y }) => ({ id, w, h, x, y })).concat(hidden);
+    saveHomeLayout();
+  };
+  const select = (id) => {
+    homeSelected = id;
+    for (const [tid, b] of Object.entries(boxes)) b.classList.toggle("selected", tid === id);
+  };
+
+  for (const t of shown) {
+    const box = boxes[t.id];
+    box.tabIndex = 0;
+    // Tiles are links: stop the browser's own link dragging so the tile can be carried.
+    box.setAttribute("draggable", "false");
+    box.addEventListener("dragstart", (e) => e.preventDefault());
+    box.setAttribute("aria-label", `${HOME_TILES[t.id].name()}, ${t.w} by ${t.h}. Arrow keys move it, Delete takes it off.`);
+    // The selected tile's handles: edges to stretch, a cross to take it off.
+    const bars = ["l", "r", "b", "c"].map((e) => el("span", { class: "tile-edge edge-" + e, "data-edge": e }));
+    const off = el("button", { type: "button", class: "tile-off", title: "Take it off", "aria-label": "Take it off" });
+    off.innerHTML = icon("close");
+    off.addEventListener("click", (e) => { e.stopPropagation(); commit(shown.filter((x) => x.id !== t.id)); });
+    box.append(...bars, off);
+    box.addEventListener("click", (e) => e.preventDefault(), true);
+    box.addEventListener("keydown", (e) => {
+      const mv = { ArrowLeft: [-1, 0, "l"], ArrowRight: [1, 0, "r"], ArrowUp: [0, -1, "u"], ArrowDown: [0, 1, "d"] }[e.key];
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); commit(shown.filter((x) => x.id !== t.id)); return; }
+      if (!mv) return;
+      e.preventDefault();
+      const list = shown.map((x) => ({ ...x }));
+      const me2 = list.find((x) => x.id === t.id);
+      if (e.shiftKey) { me2.w = Math.max(1, Math.min(cols, me2.w + mv[0])); me2.h = Math.max(1, Math.min(HOME_MAX_H, me2.h + mv[1])); }
+      else { me2.x = Math.max(0, Math.min(cols - me2.w, me2.x + mv[0])); me2.y = Math.max(0, me2.y + mv[1]); }
+      me2.pinned = true;
+      homePush(list, me2, cols, () => mv[2]);
+      homeSelected = t.id;
+      commit(list);
+      setTimeout(() => { const b = $(`#home-grid [data-tile="${t.id}"]`); if (b) b.focus(); }, 0);
+    });
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest(".tile-off")) return;
+      const edge = e.target.closest(".tile-edge")?.dataset.edge;
+      const start = { x: e.clientX, y: e.clientY };
+      const startRect = box.getBoundingClientRect();
+      const gridRect = grid.getBoundingClientRect();
+      const touch = e.pointerType !== "mouse";
+      let mode = null, timer = null;
+      const base = shown.map((x) => ({ ...x }));
+      const self = base.find((x) => x.id === t.id);
+      let last = { x: t.x, y: t.y, w: t.w, h: t.h }, entry = {}, current = base;
+      const ghost = el("div", { class: "tile-ghost" });
+      // Every step is worked out from where things were when this started, so tiles a
+      // carried tile has passed over go back to where they were.
+      const layoutFor = (spot, dirOf) => {
+        const list = base.map((x) => ({ ...x }));
+        const m = list.find((x) => x.id === t.id);
+        Object.assign(m, spot, { pinned: true });
+        return homePush(list, m, cols, dirOf);
+      };
+      const show = (list) => {
+        current = list;
+        const g = homeGeom(cols);
+        for (const x of list) {
+          const b = boxes[x.id]; if (!b || x.id === t.id) continue; // it follows the pointer; the outline shows where it lands
+          const r = g.rect(x);
+          Object.assign(b.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+        }
+        const r = g.rect(list.find((x) => x.id === t.id));
+        Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+        const rows = Math.max(0, ...list.map((x) => x.y + x.h)) + 2;
+        grid.style.height = rows * (HOME_UNIT + HOME_GAP) - HOME_GAP + "px";
+      };
+      const begin = (m) => {
+        mode = m;
+        homeDrag = t.id;
+        select(t.id);
+        box.setPointerCapture?.(e.pointerId);
+        grid.append(ghost);
+        if (m === "carry") { box.classList.add("carried"); homeDrawerOpen(true); }
+        else box.classList.add("stretching");
+        if (navigator.vibrate && touch) navigator.vibrate(12);
+        show(base);
+      };
+      const move = (ev) => {
+        if (!mode) {
+          const far = Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > (touch ? 10 : 5);
+          if (far && touch) { cleanup(); return; } // moving straight away on a touch screen scrolls
+          if (far) begin(edge ? "stretch" : "carry"); else return;
+        }
+        ev.preventDefault();
+        const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+        const g = homeGeom(cols);
+        if (mode === "carry") {
+          const left = startRect.left - gridRect.left + dx, top = startRect.top - gridRect.top + dy;
+          Object.assign(box.style, { left: left + "px", top: top + "px" });
+          box.classList.toggle("leaving", homeOverDrawer(ev));
+          const cell = homeOverDrawer(ev) ? { x: t.x, y: t.y } : g.cell(left, top, t.w);
+          if (cell.x === last.x && cell.y === last.y) return;
+          // The way it's moving says which side it comes into a tile from.
+          const mdx = cell.x - last.x, mdy = cell.y - last.y;
+          const way = Math.abs(mdx) >= Math.abs(mdy) ? (mdx > 0 ? "r" : "l") : (mdy > 0 ? "d" : "u");
+          const spot = { ...self, ...cell };
+          for (const o of base) if (o.id !== t.id) { if (!homeOverlap(o, spot)) delete entry[o.id]; else if (!entry[o.id]) entry[o.id] = way; }
+          last = { ...last, ...cell };
+          show(layoutFor(cell, (o, m) => entry[o.id] || homeSide(o, m)));
+        } else {
+          // Stretching: the outline follows the pointer; the tile takes the nearest whole size.
+          let { x, w, h } = self;
+          if (edge === "r" || edge === "c") w = Math.round((startRect.width + dx + HOME_GAP) / (g.colW + HOME_GAP));
+          if (edge === "l") { w = Math.round((startRect.width - dx + HOME_GAP) / (g.colW + HOME_GAP)); }
+          if (edge === "b" || edge === "c") h = Math.round((startRect.height + dy + HOME_GAP) / (HOME_UNIT + HOME_GAP));
+          w = Math.max(1, Math.min(edge === "l" ? self.x + self.w : cols - self.x, w));
+          h = Math.max(1, Math.min(HOME_MAX_H, h));
+          if (edge === "l") x = self.x + self.w - w;
+          const live = { left: startRect.left - gridRect.left + (edge === "l" ? dx : 0), top: startRect.top - gridRect.top,
+            width: Math.max(60, startRect.width + (edge === "l" ? -dx : edge === "b" ? 0 : dx)), height: Math.max(60, startRect.height + (edge === "r" || edge === "l" ? 0 : dy)) };
+          Object.assign(box.style, { left: live.left + "px", width: live.width + "px", height: live.height + "px" });
+          if (x === last.x && w === last.w && h === last.h) return;
+          last = { x, y: self.y, w, h };
+          const way = edge === "l" ? "l" : edge === "r" ? "r" : "d";
+          show(layoutFor({ x, w, h }, () => way));
+        }
+      };
+      const up = (ev) => {
+        const was = mode;
+        cleanup();
+        if (!was) { select(homeSelected === t.id ? null : t.id); return; }
+        box.classList.remove("carried", "stretching", "leaving");
+        if (was === "carry" && homeOverDrawer(ev)) { homeDrag = null; commit(shown.filter((x) => x.id !== t.id)); return; }
+        homeDrag = null;
+        commit(current);
+      };
+      const cancel = () => { const was = mode; cleanup(); if (!was) return; box.classList.remove("carried", "stretching", "leaving"); homeDrag = null; homeDrawn = ""; renderHome(); };
+      const noScroll = (ev) => { if (mode) ev.preventDefault(); };
+      function cleanup() {
+        clearTimeout(timer);
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", cancel);
+        window.removeEventListener("touchmove", noScroll);
+        ghost.remove();
+        if (!mode) return;
+        if (!homeEditing) return;
+        homeDrawerOpen(false);
+      }
+      // A touch holds a moment to pick a tile up (a quick swipe scrolls); a mouse just drags.
+      if (touch) timer = setTimeout(() => begin(edge ? "stretch" : "carry"), edge ? 0 : 380);
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
+      window.addEventListener("touchmove", noScroll, { passive: false });
+    });
+  }
+  if (homeSelected) select(homeSelected);
+}
+
+// The drawer: slides up over the bottom of the screen while arranging, with every
+// tile that isn't on the home. Drag one up onto the home, or click it to add it in
+// the first gap it fits. Drag a tile down into it to take that tile off.
+function homeDrawerOpen(carrying) { $("#home-drawer").classList.toggle("drop", !!carrying); }
+function homeOverDrawer(ev) {
+  const d = $("#home-drawer"); if (d.hidden) return false;
+  const r = d.getBoundingClientRect();
+  return ev.clientY >= r.top && ev.clientX >= r.left && ev.clientX <= r.right;
+}
+function homeDrawer(content, cols) {
+  const drawer = $("#home-drawer");
+  drawer.hidden = !homeEditing;
+  // Over the page, beside the side bar (the full width where the bar sits at the bottom).
+  const rail = $("#rail"), rr = rail && rail.getBoundingClientRect();
+  drawer.style.left = rr && rr.width < 200 && rr.height > innerHeight / 2 ? rr.right + "px" : "0px";
+  document.body.classList.toggle("home-arranging", homeEditing);
+  if (!homeEditing) return;
+  const on = homeTilesFor(cols);
+  const missing = Object.keys(HOME_TILES).filter((id) => HOME_TILES[id].ok() && !on.some((t) => t.id === id));
+  const add = (id, spot) => {
+    const [w, , h] = HOME_TILES[id].size;
+    const shownNow = on.filter((t) => homeShown(t) && content[t.id]);
+    let list;
+    if (spot) {
+      const t = { id, w: Math.min(+w, cols), h: +h, x: Math.min(spot.x, cols - Math.min(+w, cols)), y: spot.y, pinned: true };
+      list = homePush(shownNow.map((x) => ({ ...x })).concat(t), t, cols, homeSide);
+    } else list = homePack([{ id, w: +w, h: +h }], cols, shownNow);
+    homeLayout[cols] = list.map(({ id, w, h, x, y }) => ({ id, w, h, x, y })).concat(on.filter((t) => !shownNow.includes(t)));
+    homeSelected = id;
+    saveHomeLayout();
+  };
+  const cards = missing.map((id) => {
+    const [w, , h] = HOME_TILES[id].size;
+    const shape = el("span", { class: "drawer-shape", style: `--w:${w};--h:${h}` });
+    shape.innerHTML = icon(HOME_TILES[id].icon);
+    const card = el("button", { type: "button", class: "drawer-tile", title: "Drag it onto your home, or click to add it" },
+      shape, el("span", { class: "drawer-name" }, HOME_TILES[id].name()), el("span", { class: "dash-sub" }, `${w} × ${h}`));
+    card.addEventListener("click", () => { if (!card._dragged) add(id); card._dragged = false; });
+    // Dragging a tile up out of the drawer: an outline shows where it will land.
+    card.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const start = { x: e.clientX, y: e.clientY };
+      const grid = $("#home-grid");
+      const ghost = el("div", { class: "tile-ghost" });
+      let going = false, spot = null;
+      const move = (ev) => {
+        if (!going && start.y - ev.clientY > 12) { going = true; card._dragged = true; grid.append(ghost); }
+        if (!going) return;
+        ev.preventDefault();
+        const g = homeGeom(cols), gr = grid.getBoundingClientRect();
+        const tw = Math.min(+w, cols);
+        const r0 = g.rect({ x: 0, y: 0, w: tw, h: +h });
+        spot = homeOverDrawer(ev) ? null : g.cell(ev.clientX - gr.left - r0.width / 2, ev.clientY - gr.top - Math.min(r0.height / 2, 60), tw);
+        ghost.hidden = !spot;
+        if (spot) { const r = g.rect({ ...spot, w: tw, h: +h }); Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+        ghost.remove();
+        if (going && spot) add(id, spot);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    return card;
+  });
+  $("#home-drawer-list").replaceChildren(...(cards.length ? cards : [el("p", { class: "muted small" }, "Every tile is on your home.")]));
 }
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
+  homeSelected = null;
   $("#home-arrange").textContent = homeEditing ? "Done" : "Arrange";
   homeDrawn = ""; renderHome();
 });
+$("#home-done").addEventListener("click", () => $("#home-arrange").click());
 $("#home-reset").addEventListener("click", () => { if (confirm("Put your home back to the usual tiles?")) saveHomeLayout(true); });
+// A wider or narrower window: the tiles take their places for it at once.
+new ResizeObserver(() => { const g = $("#home-grid"); if (!g._cols || g._cols !== homeCols()) { g._cols = homeCols(); if (view === "home") { homeDrawn = ""; renderHome(); } } else if (!homeDrag && g._place) g._place(); }).observe($("#home-grid"));
 
 // The home map: everyone sharing, fitted to them, a click away from the full map.
 let homeMap = null, homeTiles = "", homeMarkers = [], homeFitFor = "";
@@ -1988,6 +2299,23 @@ function themeSwatch(id) {
   const [bg, a, b] = (THEME_INFO[id] || THEME_INFO.dracula).c;
   return el("span", { class: "theme-swatch", style: `background:${bg}` }, el("i", { style: `background:${a}` }), el("i", { style: `background:${b}` }));
 }
+// Hobbit Door's secret: the seven mealtimes become the hobbits' seven meals. Only offered
+// (and only shown) while Hobbit Door is the colors; the plan keeps the usual names.
+const HOBBIT_MEALS = { "Morning snack": "Breakfast", "Breakfast": "Second breakfast", "Brunch": "Elevenses", "Lunch": "Luncheon",
+  "Afternoon snack": "Afternoon tea", "Dinner": "Dinner", "Midnight snack": "Supper" };
+let hobbitMeals = false;
+try { hobbitMeals = localStorage.getItem("hobbitMeals") === "1"; } catch (_) {}
+const mealName = (slot) => themeId === "forest" && hobbitMeals ? HOBBIT_MEALS[slot] || slot : slot;
+function drawHobbitSwitch() {
+  const box = $("#hobbit-meals");
+  if (!box) return;
+  if (themeId !== "forest") { box.replaceChildren(); return; }
+  const sw = el("input", { type: "checkbox", class: "switch", role: "switch", ...(hobbitMeals ? { checked: "" } : {}) });
+  sw.addEventListener("change", () => { hobbitMeals = sw.checked; try { localStorage.setItem("hobbitMeals", hobbitMeals ? "1" : "0"); } catch (_) {} mealsDrawnReset(); });
+  box.replaceChildren(el("label", { class: "switch-label hobbit-switch" }, sw, "Hobbit mealtimes"),
+    el("p", { class: "muted small" }, "Second breakfast, elevenses, afternoon tea and supper, in place of the usual meal names."));
+}
+const mealsDrawnReset = () => { const box = document.querySelector('[data-module="meals"]'); if (box && typeof renderMeals === "function") renderMeals(box, true); };
 let themeOpen = false;
 function drawThemePicker() {
   const cur = THEMES.find(([id]) => id === themeId) || THEMES[0];
@@ -1998,11 +2326,12 @@ function drawThemePicker() {
   const list = themeOpen ? el("ul", { class: "theme-list", role: "listbox" }, ...THEMES.map(([id, name]) => el("li", {},
     el("button", { type: "button", role: "option", "aria-selected": String(id === themeId), onclick: () => {
       themeId = id; try { localStorage.setItem("theme", themeId); } catch (_) {}
-      themeOpen = false; applyAppearance(); drawThemePicker();
+      themeOpen = false; applyAppearance(); drawThemePicker(); drawHobbitSwitch();
     } }, themeSwatch(id), el("span", { class: "grow" }, el("span", { class: "title" }, name), el("span", { class: "sub" }, THEME_INFO[id].d)))))) : null;
   $("#theme-picker").replaceChildren(head, ...(list ? [list] : []));
 }
 drawThemePicker();
+drawHobbitSwitch();
 $("#mode-select").value = themeMode;
 $("#mode-select").addEventListener("change", (e) => { themeMode = e.target.value; try { localStorage.setItem("themeMode", themeMode); } catch (_) {} applyAppearance(); });
 
@@ -2700,6 +3029,14 @@ const REPEATS = [["", "Once"], ["day", "Every day"], ["weekdays", "Weekdays"], [
 const repeatText = (e) => (REPEATS.find(([k]) => k === e) || [e, e ? "Every " + e : "Once"])[1];
 let choreBoardDrawn = "";
 let choreBoardEdit = null; // the chore being changed in the form, if any
+// A fence to remind at: arriving there while it's still to do sends a reminder.
+function fencePicker(value = "", label = "No fence") {
+  const names = [...new Set(places.map((p) => p.name))].sort((a, b) => a.localeCompare(b));
+  if (value && !names.includes(value)) names.push(value);
+  const f = el("select", { "aria-label": "Remind at a fence" }, el("option", { value: "" }, label), ...names.map((n) => el("option", { value: n }, n)));
+  f.value = value;
+  return f;
+}
 const WHENS = [["", "No reminder"], ["morning", "Morning"], ["after school", "Afternoon"], ["evening", "Evening"], ["bedtime", "Bedtime"]];
 
 async function renderChoreBoard(box, force = false) {
@@ -2731,7 +3068,11 @@ async function renderChoreBoard(box, force = false) {
   const every = el("select", {}, ...REPEATS.map(([k, v]) => el("option", { value: k }, v)));
   const when = el("select", {}, ...WHENS.map(([k, v]) => el("option", { value: k }, v)));
   if (ed) { every.value = ed.every || ""; when.value = WHENS.some(([k]) => k === ed.when) ? ed.when : ""; }
+  // Home care keeps its chores' names and how often they come round.
+  const fromHome = ed && /^home[:/]/.test(ed.source || "");
+  if (fromHome) { title.disabled = true; every.disabled = true; }
   const due = el("input", { type: "date", value: ed && ed.due ? ed.due : today });
+  const fence = fencePicker(ed ? ed.fence || "" : "");
   const stars = el("input", { type: "number", min: "0", max: "100", value: ed ? String(ed.stars || 0) : "0", style: "width:4.5em" });
   const nudge = (n) => { const b = el("button", { type: "button", class: "secondary small" }, (n > 0 ? "+" : "−") + Math.abs(n));
     b.addEventListener("click", () => { stars.value = Math.max(0, Math.min(100, (Number(stars.value) || 0) + n)); }); return b; };
@@ -2741,14 +3082,16 @@ async function renderChoreBoard(box, force = false) {
   const cancel = el("button", { type: "button", class: "secondary" }, "Cancel");
   cancel.addEventListener("click", () => { choreBoardEdit = null; renderChoreBoard(box, true); });
   const add = el("form", { class: "upkeep-add" },
-    el("label", {}, "Chore ", title), el("div", { class: "muted small" }, "For"), who,
-    el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when)), starPicker,
+    el("label", {}, "Chore ", title), fromHome ? el("div", { class: "muted small" }, "From Home care: change its name or how often it repeats there.") : null,
+    el("div", { class: "muted small" }, "For"), who,
+    el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when), el("label", {}, "Remind at ", fence)), starPicker,
     notes, el("div", { class: "row" }, el("button", { type: "submit" }, ed ? "Save changes" : "Add chore"), ed ? cancel : null));
   add.addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (!title.value.trim()) return;
     const body = { title: title.value.trim(), who: who.chosen(),
-      every: every.value, due: due.value, when: when.value, stars: Number(stars.value) || 0, notes: notes.value };
+      every: every.value, due: due.value, when: when.value, stars: Number(stars.value) || 0, notes: notes.value, fence: fence.value };
+    if (fromHome) { delete body.title; delete body.every; delete body.due; }
     if (ed) { choreBoardEdit = null; act("PATCH", `/api/chores/${ed.id}`, body); } else act("POST", "/api/chores", body);
   });
 
@@ -2781,10 +3124,10 @@ async function renderChoreBoard(box, force = false) {
       el("div", { class: "faces" }, ...faces),
       el("div", { class: "grow" },
         el("div", { class: "title" }, c.title, c.stars ? el("span", { class: "badge" }, c.stars + " pts") : null),
-        el("div", { class: "sub" }, [repeatText(c.every), c.finished ? "done" : (c.due ? (late ? "late: " : "due ") + c.due : ""),
+        el("div", { class: "sub" }, [repeatText(c.every), c.finished ? "done" : (c.due ? (late ? "late: " : "due ") + c.due : ""), c.fence ? "at " + c.fence : "", /^home[:/]/.test(c.source || "") ? "from Home care" : "",
           last ? `last done ${last.date}${last.by ? " by " + name(last.by) : ""}` : ""].filter(Boolean).join(" · ")),
         c.notes ? el("div", { class: "muted small" }, c.notes) : null),
-      c.finished ? null : done, last ? undo : null, data.canEdit ? change : null, data.canEdit ? retire : null);
+      c.finished ? null : done, last ? undo : null, data.canEdit ? change : null, data.canEdit && !/^home[:/]/.test(c.source || "") ? retire : null);
   };
   const now = data.chores.filter((c) => !c.finished && (!c.due || c.due <= today));
   const later = data.chores.filter((c) => !c.finished && c.due && c.due > today);
@@ -3074,7 +3417,7 @@ function cloudPane(d, save, which) {
 }
 
 // Which kind of model each part of the assistant may use: only one on your own computer, only a cloud one, or either.
-const ROUTE_PARTS = [["profiles", "Profiles (allergies, medicines, contacts)"], ["family", "The family (who's where, the feed)"], ["places", "Fences and reminders"], ["chores", "Chores"], ["calendar", "Calendar"],
+const ROUTE_PARTS = [["profiles", "Profiles (allergies, medicines, contacts)"], ["family", "The family (locations, the feed)"], ["places", "Fences and reminders"], ["chores", "Chores"], ["calendar", "Calendar"],
   ["lists", "Lists and to-dos"], ["meals", "Meals and recipes"], ["routines", "Routines"], ["vehicles", "Vehicles"], ["home", "Home care"], ["meetings", "Meetings"], ["notes", "Notes"]];
 function routesCard(d, save) {
   const routes = d.config.routes || {};
@@ -3211,12 +3554,15 @@ async function renderLists(box, force = false) {
       const rm = el("button", { type: "button", class: "link" }, "Remove");
       rm.addEventListener("click", () => act("DELETE", `/api/lists/${l.id}/items/${it.id}`));
       const who = people.find((p) => p.id === it.who);
+      const fenceTag = it.fence ? el("button", { type: "button", class: "fence-tag", title: "Remove the fence reminder",
+        onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, icon("pin"), it.fence, icon("close")) : null;
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)),
-        el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), rm);
+        el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag, rm);
     });
     const input = el("input", { placeholder: "Add an item", maxlength: "200" });
-    const add = el("form", { class: "row list-add" }, input, el("button", { type: "submit" }, "Add"));
-    add.addEventListener("submit", (ev) => { ev.preventDefault(); if (input.value.trim()) act("POST", `/api/lists/${l.id}/items`, { text: input.value.trim() }); });
+    const fence = places.length ? fencePicker("", "Remind at a fence…") : null;
+    const add = el("form", { class: "row list-add" }, input, fence, el("button", { type: "submit" }, "Add"));
+    add.addEventListener("submit", (ev) => { ev.preventDefault(); if (input.value.trim()) act("POST", `/api/lists/${l.id}/items`, { text: input.value.trim(), fence: fence ? fence.value : "" }); });
     const clear = el("button", { type: "button", class: "secondary" }, "Clear ticked");
     clear.addEventListener("click", () => act("POST", `/api/lists/${l.id}/clear`));
     const retire = el("button", { type: "button", class: "link" }, "Retire list");
@@ -3431,13 +3777,23 @@ function whoPicker(people, picked = []) {
 // "- Job @Name", "> note"); the family clicks through it, hands out jobs and keeps notes;
 // then the jobs go onto the Lists.
 let meetingOpen = null; // the meeting being presented: { m, at }
+// The meeting being built or changed, kept here so the page's refresh never loses it.
+let meetingDraft = null, meetingsDrawn = "";
 async function renderMeetings(box, editingId = null) {
   if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
   let d;
   try { d = await api("GET", "/api/meetings"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "meetings") return;
   const people = lastMembers.filter((p) => p.role !== "dependent" && p.access !== "display");
-  if (meetingOpen) { presentMeeting(box, d, people); return; }
+  if (meetingOpen) { meetingsDrawn = ""; presentMeeting(box, d, people); return; }
+  if (editingId) {
+    const m = d.meetings.find((x) => x.id === editingId);
+    if (m) meetingDraft = { id: m.id, title: m.title, date: m.date, slides: m.slides.map((sl) => ({ ...sl, jobs: sl.jobs.map((j) => ({ ...j })), notes: [...(sl.notes || [])], options: (sl.options || []).map((o) => o.text) })) };
+  }
+  // The refresh comes by every few seconds: redraw only when something changed.
+  const sig = JSON.stringify([d, meetingDraft && meetingDraft.id, !!meetingDraft]);
+  if (!editingId && sig === meetingsDrawn && box.childElementCount) return;
+  meetingsDrawn = sig;
   const parts = [];
   if (!d.meetings.length) parts.push(el("p", { class: "muted" }, d.canEdit ? "No meetings yet. Make one below, or ask Steward (\"set up a family meeting about the holidays and chores\")." : "No meetings yet."));
   parts.push(el("ul", { class: "list" }, ...d.meetings.map((m) => {
@@ -3447,65 +3803,71 @@ async function renderMeetings(box, editingId = null) {
     const edit = d.canEdit ? el("button", { type: "button", class: "secondary" }, "Edit") : null;
     if (edit) edit.addEventListener("click", () => renderMeetings(box, m.id));
     return el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, m.title),
-      el("div", { class: "sub" }, [m.date, `${m.slides.length} ${m.slides.length === 1 ? "topic" : "topics"}`, jobs ? `${jobs} ${jobs === 1 ? "job" : "jobs"}` : null].filter(Boolean).join(" · ") + " — " + m.slides.map((s) => s.title).join(", "))), start, edit);
+      el("div", { class: "sub" }, [m.date, `${m.slides.length} ${m.slides.length === 1 ? "slide" : "slides"}`, jobs ? `${jobs} ${jobs === 1 ? "job" : "jobs"}` : null].filter(Boolean).join(" · ") + " — " + m.slides.map((s) => s.title).join(", "))), start, edit);
   })));
   if (d.canEdit) {
-    const editing = d.meetings.find((m) => m.id === editingId);
-    parts.push(el("h2", {}, editing ? "Edit the meeting" : "New meeting"), meetingBuilder(box, editing, people));
+    if (!meetingDraft) meetingDraft = { id: "", title: "Family meeting", date: new Date().toISOString().slice(0, 10), slides: [] };
+    parts.push(el("h2", {}, meetingDraft.id ? "Edit the meeting" : "New meeting"), meetingBuilder(box, meetingDraft, people));
   }
   box.replaceChildren(...parts);
 }
+const meetingRedraw = (box) => { meetingsDrawn = ""; renderMeetings(box); };
 
-// The meeting builder: sections added with buttons and filled in by tapping, no Markdown.
+// The meeting builder: slides added from the list on the left, the deck on the right.
+// Presets fill themselves in (the calendar, jobs, a vote); Custom is just a heading and text.
 const MEETING_SECTIONS = [
+  ["custom", "Custom", "A heading and some text, nothing else."],
   ["wins", "Wins and thank-yous", "Go round the family: something good from the week, or a thank-you."],
   ["coming", "Coming up", "Next week's events from the calendar, to talk through."],
   ["jobs", "Jobs to hand out", "Give each job to someone, or ask for a volunteer. They go to Lists at the end."],
   ["vote", "A vote", "A question with choices; everyone taps their pick."],
-  ["", "A topic", "Anything else to talk about."],
+  ["", "A topic", "Something to talk about, with jobs if any come up."],
 ];
-function meetingBuilder(box, editing, people) {
-  const slides = editing ? editing.slides.map((sl) => ({ ...sl, jobs: sl.jobs.map((j) => ({ ...j })), options: (sl.options || []).map((o) => o.text) })) : [];
-  const title = el("input", { maxlength: "80", value: editing ? editing.title : "Family meeting" });
-  const date = el("input", { type: "date", value: editing ? editing.date : new Date().toISOString().slice(0, 10) });
+function meetingBuilder(box, draft, people) {
+  const slides = draft.slides;
+  const title = el("input", { maxlength: "80", value: draft.title });
+  title.addEventListener("input", () => { draft.title = title.value; });
+  const date = el("input", { type: "date", value: draft.date });
+  date.addEventListener("input", () => { draft.date = date.value; });
   const list = el("div", { class: "meeting-slides" });
   const sectionName = (k) => (MEETING_SECTIONS.find(([id]) => id === (k || "")) || [, "A topic"])[1];
-  const draw = () => list.replaceChildren(...slides.map((sl, i) => {
-    const t = el("input", { value: sl.title, maxlength: "80", "aria-label": "Title" });
+  const draw = () => list.replaceChildren(...(slides.length ? [] : [el("div", { class: "panel muted meeting-empty" }, "Add slides from the list. They show here in order.")]), ...slides.map((sl, i) => {
+    const t = el("input", { value: sl.title, maxlength: "80", "aria-label": "Heading" });
     t.addEventListener("input", () => { sl.title = t.value; });
     const move = (by) => { const j = i + by; if (j < 0 || j >= slides.length) return; [slides[i], slides[j]] = [slides[j], slides[i]]; draw(); };
     const body = [];
-    if (sl.kind === "" || sl.kind === "coming" || !sl.kind) {
-      const tx = el("textarea", { rows: sl.kind === "coming" ? "5" : "3", placeholder: "What to talk about (optional)" }, sl.text || "");
+    if (!sl.kind || sl.kind === "coming" || sl.kind === "custom") {
+      const tx = el("textarea", { rows: sl.kind === "coming" ? "5" : "3", placeholder: sl.kind === "custom" ? "The text on the slide" : "What to talk about (optional)" }, sl.text || "");
       tx.addEventListener("input", () => { sl.text = tx.value; });
       body.push(tx);
     }
     if (sl.kind === "jobs" || !sl.kind) {
       body.push(el("div", { class: "muted small" }, "Jobs"), ...sl.jobs.map((j, k) => {
-        const jt = el("input", { value: j.text, placeholder: "e.g. Hoover the stairs", maxlength: "120" });
+        const jt = el("input", { value: j.text, placeholder: "e.g. Vacuum the stairs", maxlength: "120" });
         jt.addEventListener("input", () => { j.text = jt.value; });
         const who = el("select", {}, el("option", { value: "" }, "Ask for a volunteer"), ...people.map((p) => el("option", { value: p.id }, p.name)));
         who.value = j.who || "";
         who.addEventListener("change", () => { j.who = who.value; });
-        return el("div", { class: "row job-row" }, jt, who, el("button", { type: "button", class: "link", onclick: () => { sl.jobs.splice(k, 1); draw(); } }, "✕"));
-      }), el("button", { type: "button", class: "link", onclick: () => { sl.jobs.push({ text: "", who: "" }); draw(); } }, "+ Add a job"));
+        return el("div", { class: "row job-row" }, jt, who, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.jobs.splice(k, 1); draw(); } }, icon("close")));
+      }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.jobs.push({ text: "", who: "" }); draw(); } }, "+ Add a job"));
     }
     if (sl.kind === "vote") {
       body.push(el("div", { class: "muted small" }, "Choices"), ...sl.options.map((o, k) => {
         const ot = el("input", { value: o, placeholder: `Choice ${k + 1}`, maxlength: "80" });
         ot.addEventListener("input", () => { sl.options[k] = ot.value; });
-        return el("div", { class: "row" }, ot, el("button", { type: "button", class: "link", onclick: () => { sl.options.splice(k, 1); draw(); } }, "✕"));
-      }), el("button", { type: "button", class: "link", onclick: () => { sl.options.push(""); draw(); } }, "+ Add a choice"));
+        return el("div", { class: "row" }, ot, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.options.splice(k, 1); draw(); } }, icon("close")));
+      }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.options.push(""); draw(); } }, "+ Add a choice"));
     }
     if (sl.kind === "wins") body.push(el("p", { class: "muted small" }, "During the meeting, each person's win or thank-you is added here: " + people.map((p) => p.name).join(", ") + "."));
     return el("div", { class: "panel meeting-slide-edit" },
-      el("div", { class: "row" }, el("span", { class: "badge" }, sectionName(sl.kind)), el("span", { class: "grow" }),
-        el("button", { type: "button", class: "link", title: "Earlier", onclick: () => move(-1) }, "↑"), el("button", { type: "button", class: "link", title: "Later", onclick: () => move(1) }, "↓"),
-        el("button", { type: "button", class: "link danger", onclick: () => { slides.splice(i, 1); draw(); } }, "Remove")),
+      el("div", { class: "row" }, el("span", { class: "muted small" }, String(i + 1)), el("span", { class: "badge" }, sectionName(sl.kind)), el("span", { class: "grow" }),
+        el("button", { type: "button", class: "link", title: "Earlier", disabled: i === 0 ? "" : null, onclick: () => move(-1) }, "↑"),
+        el("button", { type: "button", class: "link", title: "Later", disabled: i === slides.length - 1 ? "" : null, onclick: () => move(1) }, "↓"),
+        el("button", { type: "button", class: "icon-btn", title: "Remove this slide", "aria-label": "Remove this slide", onclick: () => { slides.splice(i, 1); draw(); } }, icon("trash"))),
       t, ...body);
   }));
-  const addButtons = el("div", { class: "meeting-add" }, ...MEETING_SECTIONS.map(([kind, name, hint]) => el("button", { type: "button", class: "secondary", title: hint, onclick: async () => {
-    const sl = { title: name, kind, text: "", jobs: [], notes: [], options: kind === "vote" ? ["", ""] : [] };
+  const addButtons = el("div", { class: "meeting-add" }, ...MEETING_SECTIONS.map(([kind, name, hint]) => el("button", { type: "button", class: "meeting-add-btn", onclick: async () => {
+    const sl = { title: kind === "custom" ? "" : name, kind, text: "", jobs: [], notes: [], options: kind === "vote" ? ["", ""] : [] };
     if (kind === "coming") {
       // Next week's events, from the Calendar.
       const from = new Date(); from.setHours(0, 0, 0, 0);
@@ -3516,19 +3878,23 @@ function meetingBuilder(box, editing, people) {
     }
     if (kind === "jobs") sl.jobs.push({ text: "", who: "" });
     slides.push(sl); draw();
-  } }, "+ " + name)));
+    const last = list.lastElementChild; if (last) { last.scrollIntoView({ block: "nearest", behavior: "smooth" }); last.querySelector("input")?.focus(); }
+  } }, el("span", { class: "title" }, "+ " + name), el("span", { class: "sub" }, hint))));
   draw();
-  const form = el("form", { class: "upkeep-add" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Title", title), el("label", {}, "Date", date)),
-    el("div", { class: "muted small" }, "Add sections with the buttons, in any order:"), addButtons, list,
-    el("div", { class: "row" }, el("button", { type: "submit" }, editing ? "Save meeting" : "Make the meeting"),
-      editing ? el("button", { type: "button", class: "secondary", onclick: () => renderMeetings(box) }, "Cancel") : null,
-      editing ? el("button", { type: "button", class: "link danger", onclick: async () => { if (confirm(`Remove "${editing.title}"?`)) { await api("POST", `/api/meetings/${editing.id}/delete`).catch(() => {}); renderMeetings(box); } } }, "Remove") : null));
+  const done = () => { meetingDraft = null; meetingRedraw(box); };
+  const side = el("div", { class: "panel meeting-side" },
+    el("label", {}, "Title", title), el("label", {}, "Date", date),
+    el("div", { class: "muted small" }, "Add a slide"), addButtons,
+    el("button", { type: "submit" }, draft.id ? "Save meeting" : "Make the meeting"),
+    draft.id || slides.length ? el("button", { type: "button", class: "secondary", onclick: done }, draft.id ? "Cancel" : "Start over") : null,
+    draft.id ? el("button", { type: "button", class: "link danger", onclick: async () => { if (confirm(`Remove "${draft.title}"?`)) { await api("POST", `/api/meetings/${draft.id}/delete`).catch(() => {}); done(); } } }, "Remove meeting") : null);
+  const form = el("form", { class: "meeting-build" }, side, list);
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    if (!slides.length) { alert("Add a section first."); return; }
-    const body = { title: title.value.trim(), date: date.value, slides: slides.map((sl) => ({ title: sl.title.trim() || sectionName(sl.kind), kind: sl.kind || "", text: sl.text || "",
+    if (!slides.length) { alert("Add a slide first."); return; }
+    const body = { title: draft.title.trim() || "Family meeting", date: draft.date, slides: slides.map((sl) => ({ title: (sl.title || "").trim() || sectionName(sl.kind), kind: sl.kind || "", text: sl.text || "",
       jobs: sl.jobs.filter((j) => j.text.trim()), options: (sl.options || []).filter((o) => o.trim()), notes: sl.notes || [] })) };
-    try { await api(editing ? "PUT" : "POST", editing ? `/api/meetings/${editing.id}` : "/api/meetings", body); renderMeetings(box); } catch (err) { alert(err.message); }
+    try { await api(draft.id ? "PUT" : "POST", draft.id ? `/api/meetings/${draft.id}` : "/api/meetings", body); done(); } catch (err) { alert(err.message); }
   });
   return form;
 }
@@ -3541,7 +3907,7 @@ async function presentMeeting(box, d, people) {
     const s = m.slides[at];
     const act = async (method, path, body) => { try { m = (await api(method, path, body)).meeting; draw(); } catch (err) { alert(err.message); } };
     const back = el("button", { type: "button", class: "secondary" }, "Close");
-    back.addEventListener("click", () => { meetingOpen = null; renderMeetings(box); });
+    back.addEventListener("click", () => { meetingOpen = null; meetingRedraw(box); });
     if (!s) { box.replaceChildren(el("p", {}, "This meeting has no topics yet."), back); return; }
     const jobs = el("ul", { class: "list" }, ...s.jobs.map((j, k) => {
       const pick = el("select", { class: "who" }, el("option", { value: "" }, "Needs a volunteer"), ...people.map((p) => el("option", { value: p.id }, p.name)));
@@ -3589,8 +3955,8 @@ async function presentMeeting(box, d, people) {
     box.replaceChildren(
       el("div", { class: "row" }, el("h2", { class: "grow" }, m.title), back),
       el("div", { class: "panel slide" }, el("div", { class: "muted small" }, `${at + 1} of ${m.slides.length}`), el("h1", { class: "slide-title" }, s.title), s.text ? el("p", { class: "slide-text" }, s.text) : null, voteBox, winBox),
-      el("h2", {}, "Jobs"), s.jobs.length ? jobs : el("p", { class: "muted small" }, "None yet."), d.canRun ? add("jobs", "Add a job") : null,
-      el("h2", {}, "Notes"), ...(s.notes.length ? s.notes.map((n) => el("p", {}, "• " + n)) : [el("p", { class: "muted small" }, "None yet.")]), d.canRun ? add("notes", "Add a note") : null,
+      ...(s.kind === "custom" ? [] : [el("h2", {}, "Jobs"), s.jobs.length ? jobs : el("p", { class: "muted small" }, "None yet."), d.canRun ? add("jobs", "Add a job") : null,
+        el("h2", {}, "Notes"), ...(s.notes.length ? s.notes.map((n) => el("p", {}, "• " + n)) : [el("p", { class: "muted small" }, "None yet.")]), d.canRun ? add("notes", "Add a note") : null]),
       el("div", { class: "row" }, prev, next, send));
   };
   draw();
@@ -3736,7 +4102,7 @@ function mealWeek(d, redraw) {
   const shown = d.shownSlots || ["Breakfast", "Lunch", "Dinner"];
   // Which meals the family plans (a toggle each).
   const slotToggles = el("div", { class: "toggles" }, el("span", { class: "muted small" }, "Meals to plan:"), ...(d.slots || shown).map((sl) => {
-    const b = el("button", { type: "button", class: "toggle", "aria-pressed": String(shown.includes(sl)), disabled: d.canEdit ? null : "" }, sl);
+    const b = el("button", { type: "button", class: "toggle", "aria-pressed": String(shown.includes(sl)), disabled: d.canEdit ? null : "" }, mealName(sl));
     b.addEventListener("click", async () => {
       const next = shown.includes(sl) ? shown.filter((x) => x !== sl) : [...shown, sl];
       try { await api("PUT", "/api/meals/slots", { slots: next }); redraw(); } catch (err) { alert(err.message); }
@@ -3758,8 +4124,8 @@ function mealWeek(d, redraw) {
     el("div", { class: "meal-corner" }),
     ...d.days.map((day) => el("div", { class: "meal-dayhead" + (day.date === today ? " today" : "") },
       el("strong", {}, new Date(day.date + "T12:00").toLocaleDateString([], { weekday: "short" })), el("span", { class: "muted small" }, " " + new Date(day.date + "T12:00").getDate()))),
-    ...shown.flatMap((sl) => [el("div", { class: "meal-slot muted small" }, sl), ...d.days.map((day) => {
-      const inp = el("input", { value: day.meals[sl] || "", "aria-label": `${sl}, ${day.date}`, maxlength: "100", list: "recipe-titles", ...(d.canEdit ? {} : { readonly: "" }) });
+    ...shown.flatMap((sl) => [el("div", { class: "meal-slot muted small" }, mealName(sl)), ...d.days.map((day) => {
+      const inp = el("input", { value: day.meals[sl] || "", "aria-label": `${mealName(sl)}, ${day.date}`, maxlength: "100", list: "recipe-titles", ...(d.canEdit ? {} : { readonly: "" }) });
       inp.addEventListener("change", async () => { try { await api("PUT", `/api/meals/${d.week}`, { date: day.date, meal: sl, dish: inp.value }); } catch (err) { alert(err.message); } });
       return el("div", { class: "meal-cell" + (day.date === today ? " today" : "") }, inp);
     })]));
@@ -3910,20 +4276,31 @@ async function mealBookStock(redraw) {
     el("div", { class: "panel" }, detail));
 }
 
-// Recipes to paper: each on its own page.
-function printRecipes(list) {
-  if (!list.length) return;
-  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+// Print-friendly pages: one shared paper look for everything FamLogic prints
+// (recipes and profiles now; invites, car and house sheets later). Each page
+// is a <section>; a new section starts a new sheet.
+const escHtml = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function printPage(title, sections, extraCss = "") {
+  if (!sections.length) return;
   const w = window.open("", "_blank");
   if (!w) { alert("Allow pop-ups to print."); return; }
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(list.length === 1 ? list[0].title : "Recipes")}</title><style>
-    body{font:15px/1.5 system-ui,sans-serif;margin:32px;color:#222;max-width:680px}h1{font-family:"Liberation Serif",Georgia,serif;margin:0 0 4px}
-    h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:#555;margin:18px 0 4px}h4{margin:12px 0 4px}section+section{break-before:page;margin-top:32px}
-    </style>${list.map((r) => `<section><h1>${esc(r.title)}</h1><div style="color:#555">${esc([r.serves && "Serves " + r.serves, (r.tags || []).join(", ")].filter(Boolean).join(" · "))}</div>
-    <h2>Ingredients</h2><ul>${r.ingredients.map((i) => `<li>${esc(i)}</li>`).join("")}</ul><h2>Method</h2>${mdLite(r.method)}</section>`).join("")}`);
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${escHtml(title)}</title><style>
+    body{font:15px/1.45 system-ui,sans-serif;margin:32px;color:#222;max-width:680px}
+    h1{font-family:"Liberation Serif",Georgia,serif;margin:0 0 4px}h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:#555;margin:18px 0 4px}
+    h4{margin:12px 0 4px}p{margin:0}ul{margin:4px 0;padding-left:18px}.sub{color:#555}
+    .box{border:2px solid #222;border-radius:12px;padding:10px 14px;margin-top:20px}
+    section+section{break-before:page;margin-top:32px}@page{margin:14mm}${extraCss}
+    </style>${sections.map((h) => `<section>${h}</section>`).join("")}`);
   w.document.close();
   w.focus();
   setTimeout(() => w.print(), 200);
+}
+
+// Recipes to paper: each on its own page.
+function printRecipes(list) {
+  const esc = escHtml;
+  printPage(list.length === 1 ? list[0].title : "Recipes", list.map((r) => `<h1>${esc(r.title)}</h1><div class="sub">${esc([r.serves && "Serves " + r.serves, (r.tags || []).join(", ")].filter(Boolean).join(" · "))}</div>
+    <h2>Ingredients</h2><ul>${r.ingredients.map((i) => `<li>${esc(i)}</li>`).join("")}</ul><h2>Method</h2>${mdLite(r.method)}`));
 }
 
 // Pairing a family display: a one-time code for the display's FamLogic app.
@@ -4112,7 +4489,7 @@ async function renderProfiles(box, force = false) {
   const face = (x) => kind === "person" ? avatarOf(personById(x.id) || x)
     : el("div", { class: "avatar emoji", style: `background:${kind === "pet" ? "#b0773f" : "#3dbe6a"}` }, x.emoji || (kind === "pet" ? "🐾" : initial(x.name)));
   const subOf = (x) => kind === "person" ? [x.profile.Allergies && "Allergies", x.profile.Birthday && birthdayText(x.profile.Birthday)].filter(Boolean).join(" · ")
-    : kind === "pet" ? (x.profile.Kind || "") : (x.profile.Relationship || x.profile.Phone || "");
+    : kind === "pet" ? (x.profile.Kind || "") : [x.profile.Relationship || x.profile.Phone || "", x.emergency && "Emergency contact"].filter(Boolean).join(" · ");
   // The tabs
   const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...DOSSIER_TABS.map(([id, label]) => el("button", { role: "tab", "aria-selected": String(profileBookTab === id),
     onclick: () => { profileBookTab = id; profileOpen = ""; profileEditing = false; redraw(); } }, label,
@@ -4131,24 +4508,19 @@ async function renderProfiles(box, force = false) {
   if (!open) right = el("div", { class: "panel dossier-right muted" }, "Pick someone on the left.");
   else if (profileEditing) {
     const fields = sections.map((sec) => {
-      const f = sec === "Birthday" ? el("input", { type: "date", value: open.profile[sec] || "" })
-        : el("textarea", { rows: ["Notes", "Emergency contacts", "Address"].includes(sec) ? "3" : "2",
-          placeholder: sec === "Emergency contacts" ? "- Grandma (Mom's mom): 07700 900123" : sec === "Phone" || sec === "Email" || sec === "Kind" || sec === "Relationship" ? "" : "One per line" }, open.profile[sec] || "");
+      if (sec === "Birthday") { const f = el("input", { type: "date", value: open.profile[sec] || "" }); f.dataset.sec = sec; return el("label", {}, sec, f); }
+      if (kind === "person" && sec === "Emergency contacts") return emergencyField(open.profile[sec], d.contacts || []);
+      if (PROFILE_LISTS.has(sec)) return itemsField(sec, open.profile[sec]);
+      const v = (open.profile[sec] || "").trim().toUpperCase() === "N/A" ? "" : open.profile[sec] || "";
+      const f = ["Phone", "Email", "Kind", "Relationship"].includes(sec) ? el("input", { value: v, type: sec === "Email" ? "email" : sec === "Phone" ? "tel" : "text" })
+        : el("textarea", { rows: ["Notes", "Address"].includes(sec) ? "3" : "2" }, v);
       f.dataset.sec = sec;
-      // N/A: this doesn't apply to them (no allergies, no medicines), so nobody has to write "no".
-      if (sec === "Birthday" || kind !== "person") return el("label", {}, sec, f);
-      const na = el("input", { type: "checkbox", class: "tick", "aria-label": `${sec} doesn't apply` });
-      const isNA = (open.profile[sec] || "").trim().toUpperCase() === "N/A";
-      na.checked = isNA;
-      let before = isNA ? "" : f.value;
-      const sync = () => { f.disabled = na.checked; if (na.checked) { before = f.value === "N/A" ? before : f.value; f.value = "N/A"; } else if (f.value === "N/A") f.value = before; };
-      sync();
-      na.addEventListener("change", sync);
-      return el("div", { class: "profile-field" }, el("div", { class: "row" }, el("span", { class: "grow" }, sec), el("label", { class: "na-label" }, na, "N/A")), f);
+      return el("label", {}, sec, f);
     });
+    const emergencySwitch = kind === "contact" ? el("label", { class: "switch-label" }, el("input", { type: "checkbox", class: "switch", role: "switch", id: "card-emergency", ...(open.emergency ? { checked: "" } : {}) }), "Emergency contact (can be picked on someone's profile)") : null;
     const nameField = kind !== "person" ? el("label", {}, "Name", el("input", { id: "card-name", value: open.name, maxlength: "60" })) : null;
     const emojiField = kind !== "person" ? el("label", {}, "Picture (an emoji)", el("input", { id: "card-emoji", value: open.emoji || "", maxlength: "8" })) : null;
-    const form = el("form", { class: "upkeep-add" }, nameField, emojiField, ...fields,
+    const form = el("form", { class: "upkeep-add" }, el("p", { class: "muted small" }, "Leave anything blank and it won't be listed."), nameField, emojiField, emergencySwitch, ...fields,
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "link", onclick: () => { profileEditing = false; redraw(); } }, "Cancel"),
         kind !== "person" ? el("button", { type: "button", class: "link danger", onclick: async () => {
           if (!confirm(`Remove ${open.name}?`)) return;
@@ -4156,24 +4528,79 @@ async function renderProfiles(box, force = false) {
         } }, "Remove") : null));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const profile = Object.fromEntries([...form.querySelectorAll("[data-sec]")].map((f) => [f.dataset.sec, f.value.trim()]));
+      const profile = Object.fromEntries([...form.querySelectorAll("[data-sec]")].map((f) => [f.dataset.sec, f.dataset.list !== undefined ? f.listValue() : f.value.trim()]));
       try {
         if (kind === "person") await api("PUT", `/api/profiles/${open.id}`, { profile });
-        else await api("PUT", `/api/profiles/cards/${open.id}`, { profile, name: $("#card-name").value, emoji: $("#card-emoji").value });
+        else await api("PUT", `/api/profiles/cards/${open.id}`, { profile, name: $("#card-name").value, emoji: $("#card-emoji").value,
+          ...(kind === "contact" ? { emergency: $("#card-emergency").checked } : {}) });
         profileEditing = false; redraw();
       } catch (err) { alert(err.message); }
     });
     right = el("div", { class: "panel dossier-right" }, el("div", { class: "profile-head" }, face(open), el("div", { class: "name" }, open.name)), form);
   } else {
-    const shown = sections.filter((sec) => open.profile[sec]);
+    const shown = sections.filter((sec) => profileHas(open.profile[sec]));
     right = el("div", { class: "panel dossier-right" },
       el("div", { class: "profile-head" }, face(open), el("div", { class: "name" }, open.name),
         el("button", { type: "button", class: "secondary", onclick: () => printProfiles([open], d, sections) }, "Print"),
         canEdit(open) ? el("button", { type: "button", class: "tonal", onclick: () => { profileEditing = true; redraw(); } }, "Change") : null),
-      shown.length ? el("dl", { class: "profile" }, ...shown.flatMap((sec) => [el("dt", {}, sec), el("dd", { class: open.profile[sec].trim().toUpperCase() === "N/A" ? "muted" : null }, sec === "Birthday" ? birthdayText(open.profile[sec]) : open.profile[sec])]))
+      kind === "contact" && open.emergency ? el("div", { class: "chips" }, el("span", { class: "chip" }, "Emergency contact")) : null,
+      shown.length ? el("dl", { class: "profile" }, ...shown.flatMap((sec) => [el("dt", {}, sec), profileValue(sec, open.profile[sec], d)]))
         : el("p", { class: "muted small" }, canEdit(open) ? "Nothing yet. Press Change to fill it in." : "Nothing yet."));
   }
   box.replaceChildren(tabs, el("div", { class: "dossier" }, left, right));
+}
+
+// Profile lists: one field per item ("click to add"), kept in the note as "- item" lines,
+// so nobody has to format a list by hand.
+const PROFILE_LISTS = new Set(["Allergies", "Medicines", "Likes", "Dislikes", "Sizes", "Food"]);
+const profileHas = (v) => !!(v && v.trim() && v.trim().toUpperCase() !== "N/A");
+const listItems = (v) => profileHas(v) ? v.split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean) : [];
+function itemsField(sec, value, label = sec, addText = "+ Add") {
+  const rows = el("div", { class: "items-rows" });
+  const addRow = (v = "", focus = false) => {
+    const inp = el("input", { value: v, maxlength: "200" });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) addRow("", true); } });
+    const row = el("div", { class: "item-row" }, inp, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", title: "Remove", onclick: () => row.remove() }, icon("close")));
+    rows.append(row);
+    if (focus) inp.focus();
+  };
+  listItems(value).forEach((v) => addRow(v));
+  const box = el("div", { class: "profile-field" }, el("span", {}, label), rows,
+    el("button", { type: "button", class: "link add-item", onclick: () => addRow("", true) }, addText));
+  box.dataset.sec = sec; box.dataset.list = "";
+  box.listValue = () => [...rows.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean).map((t) => "- " + t).join("\n");
+  return box;
+}
+// Emergency contacts: picked from the family's contacts marked as emergency contacts
+// (kept as [[links]] in the note), plus anyone else written by hand.
+function emergencyField(value, contacts) {
+  const picks = contacts.filter((c) => c.emergency);
+  const linked = new Set(listItems(value).map((t) => (t.match(/^\[\[(.+?)\]\]$/) || [])[1]).filter(Boolean));
+  const others = listItems(value).filter((t) => !/^\[\[.+\]\]$/.test(t)).map((t) => "- " + t).join("\n");
+  const sw = picks.map((c) => el("label", { class: "switch-label" }, el("input", { type: "checkbox", class: "switch", role: "switch", value: c.name, ...(linked.has(c.name) ? { checked: "" } : {}) }),
+    c.name + (c.profile.Relationship ? ` (${c.profile.Relationship})` : "")));
+  const more = itemsField("", others, "Someone else", "+ Add someone else");
+  more.removeAttribute("data-sec"); delete more.dataset.list;
+  const box = el("div", { class: "profile-field" }, el("span", {}, "Emergency contacts"),
+    picks.length ? el("div", { class: "emergency-picks" }, ...sw) : el("p", { class: "muted small" }, "Mark a contact as an emergency contact on the Contacts tab to pick them here."), more);
+  box.dataset.sec = "Emergency contacts"; box.dataset.list = "";
+  box.listValue = () => [...sw.filter((l) => l.firstChild.checked).map((l) => "- [[" + l.firstChild.value + "]]"), more.listValue()].filter(Boolean).join("\n");
+  return box;
+}
+// emergencyText: "[[Grandma Rose]]" becomes "Grandma Rose (Mom's mom): 555 0123".
+function emergencyText(t, d) {
+  const name = (t.match(/^\[\[(.+?)\]\]$/) || [])[1];
+  if (!name) return t;
+  const c = (d.contacts || []).find((x) => x.name === name);
+  return c ? name + (c.profile.Relationship ? ` (${c.profile.Relationship})` : "") + (c.profile.Phone ? ": " + c.profile.Phone : "") : name;
+}
+function profileValue(sec, v, d) {
+  if (sec === "Birthday") return el("dd", {}, birthdayText(v));
+  if (sec === "Emergency contacts" || PROFILE_LISTS.has(sec)) {
+    const items = listItems(v).map((t) => sec === "Emergency contacts" ? emergencyText(t, d) : t);
+    return el("dd", {}, el("ul", { class: "profile-items" }, ...items.map((t) => el("li", {}, t))));
+  }
+  return el("dd", {}, v);
 }
 
 // The quick pop-up for a new pet or contact: a name (and a picture), then it opens to fill in.
@@ -4181,15 +4608,17 @@ function quickAddCard(kind, done) {
   const dlg = el("dialog", { class: "quick-add" });
   const name = el("input", { maxlength: "60", placeholder: kind === "pet" ? "e.g. Biscuit" : "e.g. Grandma Rose", required: "" });
   const emoji = el("input", { maxlength: "8", placeholder: kind === "pet" ? "🐕" : "", style: "max-width:6em" });
-  const extra = kind === "pet" ? el("input", { placeholder: "Dog, cat, hamster…" }) : el("input", { placeholder: "Phone number" });
+  const extra = kind === "pet" ? el("input", { placeholder: "Dog, cat, hamster…" }) : el("input", { placeholder: "Phone number", type: "tel" });
+  const emerg = kind === "contact" ? el("input", { type: "checkbox", class: "switch", role: "switch" }) : null;
   const form = el("form", { method: "dialog" }, el("h2", {}, kind === "pet" ? "A new pet" : "A new contact"),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Name", name), el("label", {}, "Picture", emoji)),
     el("label", {}, kind === "pet" ? "What kind" : "Phone", extra),
+    emerg ? el("label", { class: "switch-label" }, emerg, "Emergency contact") : null,
     el("div", { class: "row" }, el("span", { class: "grow" }), el("button", { type: "button", class: "link", onclick: () => dlg.close() }, "Cancel"), el("button", { type: "submit" }, "Add")));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     try {
-      const made = await api("POST", "/api/profiles/cards", { kind, name: name.value, emoji: emoji.value, profile: kind === "pet" ? { Kind: extra.value } : { Phone: extra.value } });
+      const made = await api("POST", "/api/profiles/cards", { kind, name: name.value, emoji: emoji.value, emergency: !!(emerg && emerg.checked), profile: kind === "pet" ? { Kind: extra.value } : { Phone: extra.value } });
       dlg.close(); dlg.remove(); done(made);
     } catch (err) { alert(err.message); }
   });
@@ -4282,25 +4711,17 @@ async function renderVehicleLog(box, force = false) {
 
 // Plain pages for a babysitter: each profile on its own page, with the parents' numbers.
 function printProfiles(list, d, sections = d.sections) {
-  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const esc = escHtml;
   const parents = d.parents.filter((x) => x.name).map((x) => `<li>${esc(x.name)}${x.phone ? ": " + esc(x.phone) : ""}</li>`).join("");
   const page = (p) => {
     const secs = p.access !== undefined ? d.sections : sections;
-    const rows = secs.filter((s) => p.profile[s]).map((s) => `<h2>${esc(s)}</h2><p>${esc(s === "Birthday" ? birthdayText(p.profile[s]) : p.profile[s]).replace(/\n/g, "<br>")}</p>`).join("");
-    return `<section><h1>${esc(p.name)}</h1><div style="color:#555">${esc($("#family-name").textContent || "")}</div>${rows || "<p>No details yet.</p>"}
-      ${parents ? `<div class="box"><h2 style="margin-top:0">Parents</h2><ul>${parents}</ul></div>` : ""}</section>`;
+    const rows = secs.filter((s) => profileHas(p.profile[s])).map((s) => `<h2>${esc(s)}</h2>` + (s === "Emergency contacts" || PROFILE_LISTS.has(s)
+      ? `<ul>${listItems(p.profile[s]).map((t) => `<li>${esc(s === "Emergency contacts" ? emergencyText(t, d) : t)}</li>`).join("")}</ul>`
+      : `<p>${esc(s === "Birthday" ? birthdayText(p.profile[s]) : p.profile[s]).replace(/\n/g, "<br>")}</p>`)).join("");
+    return `<h1>${esc(p.name)}</h1><div style="color:#555">${esc($("#family-name").textContent || "")}</div>${rows || "<p>No details yet.</p>"}
+      ${parents ? `<div class="box"><h2 style="margin-top:0">Parents</h2><ul>${parents}</ul></div>` : ""}`;
   };
-  const w = window.open("", "_blank");
-  if (!w) { alert("Allow pop-ups to print."); return; }
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(list.length === 1 ? list[0].name : "Profiles")}</title><style>
-    body{font:15px/1.45 system-ui,sans-serif;margin:32px;color:#222;max-width:640px}
-    h1{font-family:"Liberation Serif",Georgia,serif;margin:0 0 4px}h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:#555;margin:18px 0 2px}
-    p{margin:0}.box{border:2px solid #222;border-radius:12px;padding:10px 14px;margin-top:20px}ul{margin:4px 0;padding-left:18px}
-    section+section{break-before:page;margin-top:32px}
-    </style>${list.map(page).join("")}`);
-  w.document.close();
-  w.focus();
-  setTimeout(() => w.print(), 200);
+  printPage(list.length === 1 ? list[0].name : "Profiles", list.map(page));
 }
 
 // Home care: the home's profile (what it has, trash day). FamLogic keeps the upkeep
@@ -4632,22 +5053,21 @@ async function renderFenceReminders() {
   const who = el("select", { "aria-label": "Who" }, el("option", { value: "everyone" }, "Everyone in the group"),
     ...lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display").map((m) => el("option", { value: m.id }, m.name)));
   const text = el("input", { placeholder: "Remind them to…", maxlength: "140" });
-  const repeat = el("input", { type: "checkbox", class: "switch", role: "switch" });
   const form = el("form", { class: "upkeep-add" }, el("h2", {}, "Fence reminders"),
-    el("p", { class: "muted small" }, "A note that goes off when someone gets to a fence or leaves it. Once, or every time."),
+    el("p", { class: "muted small" }, "A note that goes off once, when someone gets to a fence or leaves it. Chores and to-dos can have a fence too: they remind on each visit until done."),
     el("div", { class: "row" }, el("label", {}, "Fence", place), el("label", {}, "When", when), el("label", {}, "Who", who)),
-    el("label", {}, "Remind them", text), el("label", { class: "switch-label" }, repeat, "Every time, not just once"),
+    el("label", {}, "Remind them", text),
     el("div", { class: "row" }, el("button", { type: "submit" }, "Add reminder")));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!text.value.trim()) return;
     try {
-      await api("POST", "/api/reminders", { placeId: place.value, text: text.value.trim(), onLeave: when.value === "leave", repeat: repeat.checked, who: [who.value] });
+      await api("POST", "/api/reminders", { placeId: place.value, text: text.value.trim(), onLeave: when.value === "leave", who: [who.value] });
       remindersDrawn = ""; toast("Reminder set"); renderFenceReminders();
     } catch (err) { alert(err.message); }
   });
   const rows = list.map((r) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, r.text),
-    el("div", { class: "sub" }, `${r.name} · ${r.onLeave ? "leaving" : "arriving at"} ${r.place}${r.repeat ? " · every time" : " · once"}`)),
+    el("div", { class: "sub" }, `${r.name} · ${r.onLeave ? "leaving" : "arriving at"} ${r.place}`)),
     el("button", { type: "button", class: "link danger", onclick: async () => { try { await api("POST", `/api/reminders/${r.id}/delete`); remindersDrawn = ""; renderFenceReminders(); } catch (err) { alert(err.message); } } }, "Delete")));
   box.replaceChildren(form, rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "No reminders yet."));
 }

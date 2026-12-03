@@ -349,6 +349,7 @@ var (
 // link", and keyboard mashes left out. "" when nothing is left worth saying.
 func speakable(text string) string {
 	text = urlRe.ReplaceAllString(text, " a link ")
+	text = markShushes(text) // "shhhh" is hissed, not spelled (voice_shush.go)
 	var b strings.Builder
 	for _, r := range text {
 		if isEmojiRune(r) {
@@ -475,7 +476,7 @@ func (s *Server) handleSpeak(w http.ResponseWriter, r *http.Request, me *Member)
 		body.Voice = ""
 	}
 	// Younger children always hear it a little slower.
-	wav, err := s.voice.Speak(r.Context(), text, body.Voice, body.Slow || me.access() == AccessYoungerChild)
+	wav, err := s.voice.speakWithShushes(r.Context(), text, body.Voice, body.Slow || me.access() == AccessYoungerChild)
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "couldn't read that aloud right now")
 		return

@@ -188,6 +188,9 @@ func (s *Store) DeleteReminder(memberID, id string) error {
 // fireRemindersLocked sends (and removes) m's reminders for arriving at or
 // leaving p. They're private, so they ignore alert hours and sharing settings.
 func (s *Store) fireRemindersLocked(m *Member, p *Place, leaving bool) {
+	if !leaving && s.onArrive != nil {
+		go s.onArrive(m.ID, p.ID, p.Name)
+	}
 	for id, r := range s.d.Reminders {
 		if r.MemberID != m.ID || r.PlaceID != p.ID || r.OnLeave != leaving {
 			continue

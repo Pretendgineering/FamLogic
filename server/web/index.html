@@ -59,10 +59,11 @@
       <div class="home-wrap">
         <div class="home-grid" id="home-grid"></div>
         <aside class="home-drawer" id="home-drawer" hidden>
-          <h2>Tiles</h2>
-          <p class="muted small">Add a tile, then drag it into place. Use the arrows on a tile to make it wider or taller.</p>
-          <ul class="list" id="home-drawer-list"></ul>
-          <button type="button" class="link" id="home-reset">Back to the usual home</button>
+          <div class="drawer-head"><h2>Tiles</h2>
+            <p class="muted small grow">Drag a tile up onto your home, or click it. Drag one down here to take it off. Click a tile on your home to stretch it by its edges.</p>
+            <button type="button" class="link" id="home-reset">Reset to default</button>
+            <button type="button" id="home-done">Done</button></div>
+          <div class="drawer-list" id="home-drawer-list"></div>
         </aside>
       </div>
     </main>
@@ -135,6 +136,7 @@
         <div id="theme-picker"></div>
         <h2>Light or dark</h2>
         <select id="mode-select" aria-label="Light or dark"><option value="system">Same as this device</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        <div id="hobbit-meals"></div>
         </div><div class="set-group">
         <h2>The bar on the left</h2>
         <p class="muted small">Drag to put the sections in your order. This browser only.</p>

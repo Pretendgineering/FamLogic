@@ -139,7 +139,7 @@ var assistantNoteTools = []assistantTool{
 // "this" means ("add eggs to this", "move this to Friday").
 var assistantPages = map[string]string{
 	"home":        "the Home screen",
-	"thereabouts": "Map (who's where, fences)",
+	"thereabouts": "Map (locations, fences)",
 	"chores":      "Chores (chores and stars)",
 	"todos":       "Lists (to-dos: one-off jobs, errands and projects; and shared lists like Shopping)",
 	"calendar":    "Calendar (the family calendar)",

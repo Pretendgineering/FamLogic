@@ -121,9 +121,9 @@ html[data-theme="forest"][data-dark="0"] {
   --text: #14261a;
   --muted: #52665a;
   --line: #a7bea7;
-  --accent: #1e5631;
+  --accent: #1a4a2a;
   --accent-text: #ffffff;
-  --accent-soft: #cde5d1;
+  --accent-soft: #c4dcc8;
   --accent-soft-text: #0e3019;
   --secondary: #8a6a1f;
   --danger: #b3261e;
@@ -139,9 +139,9 @@ html[data-theme="forest"][data-dark="1"] {
   --text: #e3efe4;
   --muted: #98b39c;
   --line: #36583e;
-  --accent: #5faf6e;
+  --accent: #4f9a5e;
   --accent-text: #08200f;
-  --accent-soft: #1f4a2a;
+  --accent-soft: #1c4226;
   --accent-soft-text: #c9f0d2;
   --secondary: #d4a64a;
   --danger: #e57a7a;
@@ -1121,24 +1121,51 @@ button.small { padding: .35rem .8rem; font-size: .85rem; border-radius: 999px; }
 
 /* The web home: a grid of tiles each person arranges */
 .home-tools { display: flex; justify-content: flex-end; margin: -8px 0 10px; }
-.home-wrap { display: flex; gap: 16px; align-items: flex-start; }
-.home-grid { --cols: 6; flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: 120px; grid-auto-flow: dense; gap: 14px; }
+.home-wrap { display: block; }
+/* Tiles sit exactly where they're put (JS sets left, top, width and height) and glide when moved. */
+.home-grid { --cols: 6; position: relative; min-height: 120px; transition: height .25s ease; }
 @media (max-width: 1300px) { .home-grid { --cols: 4; } }
-@media (max-width: 800px) { .home-grid { --cols: 2; } .home-wrap { flex-direction: column-reverse; } .home-drawer { width: 100% !important; } }
-.home-grid .home-tile { grid-column: span min(var(--w), var(--cols)); grid-row: span var(--h); min-height: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+@media (max-width: 800px) { .home-grid { --cols: 2; } }
+.home-grid .home-tile { position: absolute; margin: 0 !important; min-height: 0; overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box;
+  transition: left .28s cubic-bezier(.2,.8,.3,1), top .28s cubic-bezier(.2,.8,.3,1), width .28s cubic-bezier(.2,.8,.3,1), height .28s cubic-bezier(.2,.8,.3,1), box-shadow .2s, opacity .2s; }
 .home-grid .home-tile .dash-list { overflow-y: auto; min-height: 0; }
 .home-grid .dash-map { padding: 0; }
 .home-grid #home-map { position: absolute; inset: 0; }
-.home-grid.editing .home-tile { outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -2px; cursor: grab; }
-.home-grid.editing .home-tile.dragging { opacity: .4; }
-.home-grid.editing .home-tile > *:not(.tile-tools) { pointer-events: none; }
-.tile-tools { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 500; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
-.tile-tools button { padding: 2px 9px; min-height: 0; background: var(--surface-2); color: var(--text); border: 0; box-shadow: none; border-radius: 8px; }
-.tile-tools .handle { cursor: grab; color: var(--muted); padding: 0 4px; }
-.tile-tools .size { color: var(--muted); font-size: .8rem; margin-left: 4px; }
-.tile-tools .remove { margin-left: auto; color: var(--danger); }
-.home-drawer { width: 280px; flex: none; position: sticky; top: 12px; padding: 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
-.home-drawer h2 { margin-top: 0; }
+.home-grid.editing { background-image: radial-gradient(circle, color-mix(in srgb, var(--muted) 35%, transparent) 1.5px, transparent 2px); background-size: calc((100% + 14px) / var(--cols)) 134px; background-position: -7px -7px; }
+.home-grid.editing .home-tile { cursor: grab; touch-action: manipulation; user-select: none; overflow: visible; }
+.home-grid.editing .home-tile > *:not(.tile-edge):not(.tile-off) { pointer-events: none; }
+.home-grid.editing .home-tile.selected { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 5; }
+.home-grid .home-tile.carried { transition: box-shadow .2s, opacity .2s; z-index: 50; cursor: grabbing; box-shadow: 0 18px 40px rgba(0,0,0,.28); opacity: .92; }
+.home-grid .home-tile.stretching { transition: none; z-index: 40; opacity: .85; }
+.home-grid .home-tile.leaving { opacity: .45; }
+.tile-ghost { position: absolute; border: 2px dashed var(--accent); border-radius: 22px; background: color-mix(in srgb, var(--accent) 10%, transparent); pointer-events: none; z-index: 1;
+  transition: left .15s, top .15s, width .15s, height .15s; }
+/* The selected tile's grab bars (left, right, bottom, corner) and its cross, like the app. */
+.tile-edge, .tile-off { display: none; }
+.home-grid.editing .home-tile.selected .tile-edge, .home-grid.editing .home-tile.selected .tile-off { display: block; }
+.tile-edge { position: absolute; z-index: 6; background: var(--accent); border-radius: 99px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.tile-edge.edge-l, .tile-edge.edge-r { top: 50%; width: 6px; height: 44px; margin-top: -22px; cursor: ew-resize; }
+.tile-edge.edge-l { left: -5px; } .tile-edge.edge-r { right: -5px; }
+.tile-edge.edge-b { left: 50%; bottom: -5px; width: 44px; height: 6px; margin-left: -22px; cursor: ns-resize; }
+.tile-edge.edge-c { right: -7px; bottom: -7px; width: 16px; height: 16px; cursor: nwse-resize; }
+.tile-edge::before { content: ""; position: absolute; inset: -12px; } /* bigger to grab than to see */
+.tile-off { position: absolute; z-index: 6; top: -10px; right: -10px; width: 28px; height: 28px; min-height: 0; padding: 4px; border-radius: 50%; background: var(--danger); color: #fff; border: 0; box-shadow: var(--shadow); }
+.tile-off svg { width: 18px; height: 18px; display: block; }
+/* The drawer flies up over the bottom of the screen while arranging. */
+.home-drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; width: auto; display: block !important; overflow: visible; gap: 0; padding: 12px 18px 14px; border-radius: 22px 22px 0 0; background: var(--surface); box-shadow: 0 -8px 30px rgba(0,0,0,.18);
+  animation: drawer-in .3s cubic-bezier(.2,.8,.3,1); transition: background .2s; }
+.home-drawer[hidden] { display: none !important; }
+.home-drawer.drop { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
+@keyframes drawer-in { from { transform: translateY(100%); } }
+.drawer-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.drawer-head h2 { margin: 0; }
+.drawer-head .grow { flex: 1; min-width: 200px; margin: 0; }
+.drawer-list { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 4px; }
+.drawer-tile { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 118px; padding: 10px 8px; border-radius: 16px; background: var(--surface-2); color: var(--text); border: 0; box-shadow: none; cursor: grab; touch-action: none; }
+.drawer-shape { display: grid; place-items: center; width: calc(var(--w) * 16px); height: calc(var(--h) * 16px); border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.drawer-shape svg { width: 18px; height: 18px; }
+.drawer-name { font-weight: 600; font-size: .9rem; text-align: center; }
+body.home-arranging main[data-page="home"] { padding-bottom: 200px; }
 .glance-big { font-family: var(--serif); font-size: 2rem; font-weight: 700; line-height: 1.1; }
 .glance-note { font-size: 1.05rem; white-space: pre-wrap; flex: 1; overflow: hidden; }
 .note-tile { background: color-mix(in srgb, #ffe07a 40%, var(--surface)); cursor: pointer; }
@@ -1163,7 +1190,7 @@ dialog.quick-add h2 { margin-top: 0; }
 .custom-jobs li { display: flex; gap: 8px; align-items: center; }
 .custom-jobs input { flex: 1; }
 /* Module pages with two panes use the whole width */
-#module-soon:has(.two-pane), #module-soon:has(.dossier) { max-width: 1400px; background: transparent; box-shadow: none; padding: 18px; }
+#module-soon:has(.two-pane), #module-soon:has(.dossier), #module-soon:has(.meeting-build) { max-width: 1400px; background: transparent; box-shadow: none; padding: 18px; }
 .quiz li:has(.feat-jobs) { flex-wrap: wrap; }
 .quiz li .feat-jobs { flex-basis: 100%; }
 .upkeep-add .feat-jobs label.feat-job { flex-direction: row; align-items: center; justify-content: space-between; text-align: left; }
@@ -1257,7 +1284,6 @@ button.link.danger, .link.danger { background: none; color: var(--danger); box-s
 .nearby-list label { display: flex; gap: 10px; align-items: center; margin: 0; }
 .route-row { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
 .route-row select { width: auto; }
-.home-grid .home-tile.drop-here { outline: 2px dashed var(--accent); outline-offset: 3px; }
 
 /* Themed checkboxes (the per-person access switches): rounded, filled with the accent when ticked. */
 input.tick { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border-radius: 6px;
@@ -1281,8 +1307,6 @@ input.tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 
 /* Profiles: a field marked N/A (doesn't apply to this person). */
 .profile-field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); font-weight: 500; }
-.profile-field .na-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; font-size: .8rem; }
-.profile-field textarea:disabled { opacity: .55; }
 
 /* Home screen layout builder: a pretend phone, tiles as stand-ins. */
 .layout-dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px 22px; border: 0; border-radius: 24px; background: var(--surface); color: var(--text); }
@@ -1366,3 +1390,39 @@ button, .button, a.button { text-align: center; justify-content: center; }
 .reorder-lifted { position: relative; z-index: 20; box-shadow: 0 10px 26px rgba(0, 0, 0, .3); cursor: grabbing; transition: box-shadow .15s; }
 .veh-tab, .nav-row { touch-action: none; user-select: none; }
 .veh-tab { cursor: grab; }
+
+/* Profiles: one field per list item, and the emergency contact picks */
+.items-rows { display: flex; flex-direction: column; gap: 6px; }
+.item-row { display: flex; align-items: center; gap: 6px; }
+.item-row input { flex: 1; }
+.item-row .icon-btn { background: none; border: 0; box-shadow: none; color: var(--muted); padding: 4px 6px; min-width: 0; }
+.item-row .icon-btn svg { width: 18px; height: 18px; }
+.profile-field .add-item { align-self: flex-start; padding: 2px 0; }
+.emergency-picks { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 4px; }
+.emergency-picks .switch-label, .profile-field .switch-label { color: var(--text); font-size: .92rem; white-space: normal; }
+ul.profile-items { margin: 0; padding-left: 1.1em; }
+ul.profile-items li { margin: 1px 0; }
+/* A to-do's fence: tap to take it off */
+.fence-tag { display: inline-flex; align-items: center; gap: 3px; background: var(--accent-soft); color: var(--accent-soft-text); border: 0; box-shadow: none; border-radius: 999px; padding: 2px 8px; font-size: .78rem; min-height: 0; }
+.fence-tag svg { width: 13px; height: 13px; }
+.list-add select { max-width: 11em; }
+
+/* Meetings: a skinny list of slides to add on the left, the deck on the right */
+.meeting-build { display: grid; grid-template-columns: minmax(200px, 250px) 1fr; gap: 16px; align-items: start; }
+.meeting-side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 12px; }
+.meeting-side label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); font-weight: 500; }
+.meeting-add { display: flex; flex-direction: column; gap: 6px; }
+.meeting-add-btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 1px; background: var(--surface-2); color: var(--text); border: 0; box-shadow: none; border-radius: 12px; padding: 8px 12px; }
+.meeting-add-btn .title { font-weight: 600; font-size: .92rem; }
+.meeting-add-btn .sub { color: var(--muted); font-size: .76rem; font-weight: 400; line-height: 1.3; }
+.meeting-add-btn:hover { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); }
+.meeting-empty { padding: 28px; text-align: center; }
+.meeting-slide-edit .icon-btn, .job-row .icon-btn { background: none; border: 0; box-shadow: none; color: var(--muted); padding: 4px 6px; min-width: 0; }
+.meeting-slide-edit .icon-btn svg { width: 18px; height: 18px; }
+@media (max-width: 760px) { .meeting-build { grid-template-columns: 1fr; } .meeting-side { position: static; } }
+
+/* Panels stacked in a column never touch (their shadows read as overlapping) */
+.panel + .panel { margin-top: 14px; }
+.two-pane > .panel + .panel, .dossier > .panel + .panel, .driveway > .panel + .panel, .meeting-build > .panel + .panel,
+.set-groups > .panel + .panel, .home-grid > .panel + .panel, .chat-layout > .panel + .panel, .page > .panel + .panel { margin-top: 0; }
+.upkeep-add > span:empty { display: none; }

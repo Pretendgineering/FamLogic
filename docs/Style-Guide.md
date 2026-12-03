@@ -98,6 +98,15 @@ picture icons). Each theme has light and dark versions.
   Checkboxes only for ticking items off a list.
 - **Forms:** the label above its field; fields in a row are one height so their labels line
   up; fields and text boxes look alike (`surface-2`, no outline until focused).
+- **Lists people type in are "click to add":** one field per item, a "+ Add" under them and
+  a cross beside each to remove it; Enter in a field adds the next one. Never one big text box
+  where people have to type their own line breaks or dashes: we can't expect anyone to format
+  anything by hand. Stored as plain "- item" lines so the notes stay readable.
+- **Blank means hidden:** an empty field or section isn't listed, so nobody has to write "none"
+  or tick "doesn't apply". Say so once on the form ("Leave anything blank and it won't be
+  listed.") instead of adding a switch for it.
+- **Pick, don't retype:** when a value already exists somewhere (a contact, a fence, a person),
+  choose it from a list (switches or chips) rather than writing it again.
 - **Chips:** pill-shaped, a soft outline in Accent2; chosen chips filled softly in Accent2.
 - **Tiles (app home):** a shortcut when small (icon, name, a count); a live mini version at
   2×2 or larger; one wide or tall, a strip of its newest items. All tiles use the same card

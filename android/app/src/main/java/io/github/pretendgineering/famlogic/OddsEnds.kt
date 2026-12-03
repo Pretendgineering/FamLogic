@@ -72,7 +72,9 @@ import org.json.JSONObject
  */
 data class ListItem(val id: String, val text: String, val done: Boolean, val who: String, val due: String, val section: String,
     /** Routines: the item's picture (an emoji), for children who don't read yet. */
-    val emoji: String = "")
+    val emoji: String = "",
+    /** A fence's name: arriving there while it's not done sends a reminder. */
+    val fence: String = "")
 data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>)
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean)
 
@@ -83,7 +85,7 @@ private fun parseList(o: JSONObject): FamilyList {
         o.optString("id"), o.optString("title"), o.optString("kind"),
         (0 until who.length()).map { who.getString(it) },
         (0 until items.length()).map { i ->
-            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji")) }
+            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence")) }
         },
     )
 }
@@ -95,8 +97,10 @@ suspend fun Api.lists(): ListsData {
 }
 suspend fun Api.createList(title: String, kind: String, who: List<String>): FamilyList =
     parseList(call("POST", "/api/lists", JSONObject().put("title", title).put("kind", kind).put("who", JSONArray(who))))
-suspend fun Api.addListItem(id: String, text: String, who: String = "", section: String = ""): FamilyList =
-    parseList(call("POST", "/api/lists/$id/items", JSONObject().put("text", text).put("who", who).put("section", section)))
+suspend fun Api.addListItem(id: String, text: String, who: String = "", section: String = "", fence: String = ""): FamilyList =
+    parseList(call("POST", "/api/lists/$id/items", JSONObject().put("text", text).put("who", who).put("section", section).put("fence", fence)))
+suspend fun Api.setItemFence(id: String, item: String, fence: String): FamilyList =
+    parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("fence", fence)))
 suspend fun Api.tickListItem(id: String, item: String, done: Boolean): FamilyList =
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("done", done)))
 suspend fun Api.removeListItem(id: String, item: String): FamilyList = parseList(call("POST", "/api/lists/$id/items/$item/delete"))
@@ -220,11 +224,16 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                     Text(it.text, style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
                                         textDecoration = if (it.done) TextDecoration.LineThrough else null,
                                         color = if (it.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                                    val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.due.ifEmpty { null }).joinToString(" · ")
+                                    val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.due.ifEmpty { null }, it.fence.ifEmpty { null }?.let { f -> "at $f" }).joinToString(" · ")
                                     if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
+                                // A fence: arriving there while it's not done sends a reminder.
+                                prefs.fenceNames.values.distinct().sorted().forEach { f ->
+                                    if (f != it.fence) DropdownMenuItem(text = { Text("Remind at $f") }, onClick = { itemMenu = false; act { api().setItemFence(l.id, it.id, f) } })
+                                }
+                                if (it.fence.isNotEmpty()) DropdownMenuItem(text = { Text("No fence reminder") }, onClick = { itemMenu = false; act { api().setItemFence(l.id, it.id, "") } })
                                 DropdownMenuItem(text = { Text("Remove") }, onClick = { itemMenu = false; act { api().removeListItem(l.id, it.id) } })
                             }
                         }

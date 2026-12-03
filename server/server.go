@@ -64,6 +64,7 @@ func NewServer(cfg Config, store *Store, static fs.FS) *Server {
 		s.cal = newCalendar(s.vault, filepath.Dir(store.path))
 		s.routines = newRoutines(s.vault)
 		s.meetings = newMeetings(s.vault)
+		store.onArrive = s.fenceTasks
 	}
 	s.voice = openVoice(env("VOICE_DIR", "/voice"), filepath.Join(filepath.Dir(store.path), "tmp"))
 	if s.chat = openChatNextTo(store.path); s.chat != nil {
