@@ -81,7 +81,7 @@ func (c AssistantConfig) route(skills []string) (eps []AssistantEndpoint, only s
 		all = append(all, *c.Fallback)
 	}
 	for _, ep := range all {
-		isCloud := ep.Source == "cloud"
+		isCloud := ep.Source == "cloud" || ep.Source == "chatgpt"
 		if only == "local" && isCloud || only == "cloud" && !isCloud {
 			continue
 		}
@@ -638,9 +638,10 @@ type llmMsg struct {
 }
 
 type llmToolCall struct {
-	ID       string `json:"id"`
-	Type     string `json:"type"`
-	Function struct {
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+	Namespace string `json:"-"` // the Responses API's tool group, sent back with the call
+	Function  struct {
 		Name      string `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
@@ -837,6 +838,9 @@ func (s *Server) converse(ctx context.Context, ep AssistantEndpoint, mode string
 
 // callModel sends one request and reads the answer (and how many tokens it took).
 func (s *Server) callModel(ctx context.Context, ep AssistantEndpoint, req map[string]any, st *turnStats) (llmMsg, error) {
+	if ep.Source == "chatgpt" { // the family's ChatGPT plan: its own sign-in and the Responses API
+		return s.callResponses(ctx, ep, req, st)
+	}
 	body, _ := json.Marshal(req)
 	// A cloud model never sees the family's names: they go out as aliases and come back as names.
 	var hide *aliasSet
@@ -1013,6 +1017,13 @@ func (s *Server) handleAdminSetAssistant(w http.ResponseWriter, r *http.Request)
 	}
 	c := body.AssistantConfig
 	c.URL = strings.TrimSpace(c.URL)
+	if c.Source == "chatgpt" { // the ChatGPT plan: OpenAI's address, and the sign-in instead of a key
+		if !s.loadChatGPT().signedIn() {
+			writeError(w, http.StatusBadRequest, "sign in with ChatGPT first")
+			return
+		}
+		c.URL, c.Key, body.ClearKey = siwcAPI, "", true
+	}
 	if c.URL != "" {
 		u, err := url.Parse(c.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

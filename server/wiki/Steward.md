@@ -39,6 +39,15 @@ graphics card: llama.cpp, Ollama or LM Studio. The console shows the command to 
 and finds its models for you. On a 12 GB graphics card, even the 9B models answer in a
 second or two.
 
+**Your ChatGPT plan.** If you pay for ChatGPT Plus or Pro, Steward can use it instead of
+an API key: its requests count against your plan's usage, with no extra bill. Press
+**Continue with ChatGPT**, sign in and allow FamLogic. Your browser then lands on a page
+that won't load (its address starts with `http://127.0.0.1:1455`); that's expected. Copy
+the whole address, paste it into the console and press **Finish**, then pick a model.
+Everyone in the family who uses Steward shares this one plan. To see or limit FamLogic's
+usage, use **Manage usage** (ChatGPT's settings). Claude Pro and Max plans can't be used
+this way: Anthropic only allows them in its own apps, so use an API key for Claude.
+
 **In the cloud.** A provider's model (OpenRouter, OpenAI, Anthropic, or any
 OpenAI-compatible address) with your own key. Quickest and cleverest, but what the family
 asks, and what Steward reads to answer it, goes to the provider.

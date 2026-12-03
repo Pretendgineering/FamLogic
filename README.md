@@ -4,15 +4,18 @@ A self-hosted family hub: location sharing, chat, chores and more, on your own s
 
 ## Features
 
-- **Map:** family map, SOS, check-ins, fences, trips ([guide](server/wiki/Map.md))
+- **Map:** live family map, SOS, check-ins, fences and trips ([guide](server/wiki/Map.md))
 - **Chat:** family, group and one-to-one chat with photos and voice ([guide](server/wiki/Chat.md))
-- **Chores:** chores with optional stars, stored as Markdown (Obsidian-friendly)
-- **Family feed:** the day's timeline, one swipe from Home
-- **Steward:** a family assistant, and scoped API keys for your own AI agent ([guide](server/wiki/Vault-Guide.md))
-- **Roles:** parents, grandparents, older and younger children, each with their own controls. A younger child sees only the chores given to them by name: "everyone" on a chore leaves younger children out (so their list isn't full of the family's jobs), and chores for them are assigned directly
-- **Devices:** Android phones and tablets, Pebble watches, Index 01 ring, web console
+- **Calendar:** day, week and month views, recurring events, and two-way sync with your phone's calendar
+- **Chores, lists and routines:** with optional stars and rewards, all kept as Markdown notes (Obsidian-friendly)
+- **Meals:** a week planner, recipes and a pantry
+- **Home care and vehicles:** upkeep reminders for the house and the cars
+- **Family meetings:** a simple agenda and slides ([guide](server/wiki/Meetings.md))
+- **Steward:** a family assistant you can type or talk to. Run a model on your own server or a computer at home, use your ChatGPT plan, or pick a cloud provider ([guide](server/wiki/Steward.md))
+- **Roles:** parents, grandparents and children, each with age-appropriate controls
+- **Devices:** Android phones and tablets, a TV home screen ([guide](server/wiki/Family-display.md)), Pebble watches ([guide](server/wiki/Pebble.md)) and a web console
 
-Coming: calendar, lists, routines, meals, TV launcher. See the [roadmap](server/wiki/Roadmap.md).
+See the [roadmap](server/wiki/Roadmap.md) for what's next.
 
 ## Install
 
@@ -61,7 +64,6 @@ cd android && ./gradlew assembleFossRelease
 ## Docs
 
 For developers: [Style guide](docs/Style-Guide.md), the [weekly look-over](docs/Maintenance.md), [Releasing](docs/Releasing.md) and the [Pebble App Store listing](docs/Pebble-App-Store.md), and how modules connect: [Connected design](docs/Connected-Design.md).
-
 
 The [wiki](server/wiki/Home.md). Every server also writes it into the notes vault as `_FamLogic/`, so it opens in Obsidian.
 

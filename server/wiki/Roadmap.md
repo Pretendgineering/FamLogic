@@ -184,6 +184,11 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.70.0: Steward on your ChatGPT plan
+
+- Steward can use a ChatGPT Plus or Pro plan you already pay for, with no API key: AI Integration → Where Steward thinks → Your ChatGPT plan. Sign in, allow FamLogic, paste back the address your browser lands on, and pick a model. Requests count against the plan; Manage usage opens ChatGPT's settings.
+- The README is up to date.
+
 ### ✅ 0.69.0: Steward gets an eye, a bug inbox, and calendar events you can open anywhere
 
 - Steward on phones: the corner button is now a small round eye. It looks around idly and glances wherever you touch. Hold it to talk (it glows and pops up), let go to send (it bounces), and it pulses while it thinks. The answer comes up in a speech bubble from the button; tap the bubble or the button for the full chat.

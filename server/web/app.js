@@ -3400,6 +3400,7 @@ function aiPage(d, full, redraw) {
   let shown = aiTab || where;
   const choices = [["builtin", "On this server", "Built in. Nothing else to set up; speed depends on this computer."],
     ["server", "On a computer at home", "A model server on a stronger computer (a gaming PC's graphics card): Ollama, llama.cpp, LM Studio."],
+    ["chatgpt", "Your ChatGPT plan", "Sign in with ChatGPT Plus or Pro. No API key or extra bill; it counts against your plan."],
     ["cloud", "In the cloud", "A provider's model. Quickest and cleverest; needs an account and sends requests out."]];
   const pane = el("div", { class: "ai-pane" });
   const grid = el("div", { class: "ai-choices", role: "radiogroup" }, ...choices.map(([id, title, sub]) => {
@@ -3408,10 +3409,10 @@ function aiPage(d, full, redraw) {
     b.addEventListener("click", () => { shown = aiTab = id; grid.querySelectorAll(".ai-choice").forEach((x) => x.setAttribute("aria-checked", String(x === b))); pane.replaceChildren(...paneFor(id)); });
     return b;
   }));
-  const paneFor = (id) => id === "builtin" ? builtinPane(d, redraw) : id === "server" ? serverPane(d, save) : cloudPane(d, save, "main");
+  const paneFor = (id) => id === "builtin" ? builtinPane(d, redraw) : id === "server" ? serverPane(d, save) : id === "chatgpt" ? chatgptPane(d, save, redraw) : cloudPane(d, save, "main");
   pane.replaceChildren(...paneFor(shown));
   const whereCard = el("section", { class: "ai-card span" }, el("h2", {}, "Where Steward thinks"),
-    c.model ? el("p", { class: "muted small" }, "Now: ", el("strong", {}, c.model), " ", { builtin: "(built in)", server: "(on a model server)", cloud: "(in the cloud)" }[where] || "") : el("p", { class: "muted small" }, "Not chosen yet."),
+    c.model ? el("p", { class: "muted small" }, "Now: ", el("strong", {}, c.model), " ", { builtin: "(built in)", server: "(on a model server)", chatgpt: "(using your ChatGPT plan)", cloud: "(in the cloud)" }[where] || "") : el("p", { class: "muted small" }, "Not chosen yet."),
     grid, pane);
   if (!full) return [...parts, whereCard];
 
@@ -3528,6 +3529,70 @@ function serverPane(d, save) {
     el("div", { class: "row" }, el("label", { class: "grow" }, "Its address", url), find), opts, status,
     el("label", {}, "Model", model),
     el("div", { class: "row" }, use)];
+}
+
+// The family's ChatGPT plan (Plus or Pro) through Sign in with ChatGPT: no API key. OpenAI sends the
+// browser back to 127.0.0.1 (the browser's own computer), so the person pastes that address here.
+function chatgptPane(d, save, redraw) {
+  const box = el("div", { class: "ai-pane" });
+  const msg = el("p", { class: "muted small", role: "status" });
+  const manage = () => el("a", { href: "https://chatgpt.com/settings/usage", target: "_blank", rel: "noopener" }, "Manage usage");
+  const draw = async () => {
+    let st;
+    try { st = await api("GET", "/api/admin/chatgpt"); } catch (err) { box.replaceChildren(el("p", { class: "banner" }, err.message)); return; }
+    if (!st.signedIn) {
+      const go = el("button", { type: "button", class: "chatgpt-btn" }, "Continue with ChatGPT");
+      const back = el("input", { placeholder: "http://127.0.0.1:1455/auth/callback?code=…", autocomplete: "off", "aria-label": "The address your browser landed on" });
+      const finish = el("button", { type: "button" }, "Finish");
+      const step2 = el("div", { class: "chatgpt-step", hidden: "" },
+        el("p", {}, "2. After you allow FamLogic, your browser lands on a page that won't load. That's expected: copy its whole address (it starts with http://127.0.0.1:1455) and paste it here."),
+        el("div", { class: "row" }, el("label", { class: "grow" }, "Address", back), finish));
+      go.addEventListener("click", async () => {
+        try { const r = await api("POST", "/api/admin/chatgpt/start"); window.open(r.url, "_blank", "noopener"); step2.hidden = false; back.focus(); msg.textContent = ""; }
+        catch (err) { msg.textContent = err.message; }
+      });
+      finish.addEventListener("click", async () => {
+        finish.disabled = true; msg.textContent = "Checking…";
+        try {
+          const r = await api("POST", "/api/admin/chatgpt/finish", { url: back.value.trim() });
+          if (!r.plan) { msg.textContent = "Signed in, but using your ChatGPT plan wasn't allowed. Sign out and try again, and allow it."; }
+          draw();
+        } catch (err) { msg.textContent = err.message; finish.disabled = false; }
+      });
+      box.replaceChildren(
+        el("p", {}, "Use the ChatGPT Plus or Pro plan you already pay for. Steward's requests count against your plan's usage, like using ChatGPT itself, so there's no API key and no extra bill."),
+        el("p", {}, "1. Sign in, and allow FamLogic to use your plan."), el("div", { class: "row" }, go), step2, msg,
+        el("p", { class: "muted small" }, "What the family asks, and what Steward reads to answer it, goes to OpenAI. Names are swapped out unless you turn that off under Privacy. Everyone in the family who uses Steward uses this one plan, so choose the account whose limits you're happy to share."));
+      return;
+    }
+    const model = el("select", { "aria-label": "Model" }, el("option", { value: d.config.source === "chatgpt" ? d.config.model : "" }, d.config.source === "chatgpt" ? d.config.model : "Loading models…"));
+    api("GET", "/api/admin/chatgpt/models").then((r) => {
+      const cur = d.config.source === "chatgpt" ? d.config.model : "";
+      model.replaceChildren(...r.models.map((m) => el("option", { value: m.id }, m.name)));
+      if (cur && r.models.some((m) => m.id === cur)) model.value = cur;
+      else if (cur) model.prepend(el("option", { value: cur }, cur)), model.value = cur;
+    }).catch((err) => { msg.textContent = "Couldn't list the models: " + err.message; });
+    const use = el("button", { type: "button" }, st.inUse ? "Save" : "Use it");
+    use.addEventListener("click", async () => {
+      const first = !st.inUse;
+      await save({ source: "chatgpt", model: model.value, key: "", clearKey: true, enabled: true }, first ? "" : "Saved");
+      if (first) alert("You're using your ChatGPT plan.\n\nSteward's requests now count against it. You can see and limit FamLogic's usage in ChatGPT's settings (Manage usage).");
+    });
+    const out = el("button", { type: "button", class: "secondary" }, "Sign out");
+    out.addEventListener("click", async () => {
+      if (!confirm("Sign out of ChatGPT? Steward stops using the plan until you sign in again.")) return;
+      try { const r = await api("DELETE", "/api/admin/chatgpt"); if (!r.revoked) alert("Signed out here, but ChatGPT didn't confirm it. You can also disconnect FamLogic in ChatGPT's settings."); redraw(); }
+      catch (err) { msg.textContent = err.message; }
+    });
+    box.replaceChildren(
+      el("p", {}, "Signed in", ...(st.email ? [" as ", el("strong", {}, st.email)] : []), ". ", st.inUse ? el("span", { class: "chip" }, "Using ChatGPT plan") : null),
+      st.plan ? null : el("p", { class: "banner" }, "Using your plan wasn't allowed at sign-in. Sign out, sign in again, and allow it."),
+      el("label", {}, "Model", model),
+      el("div", { class: "row" }, use, out, manage()), msg,
+      el("p", { class: "muted small" }, "If the plan's limit is reached, Steward says so (or the fallback answers, if you set one). Limits are in ChatGPT's settings: Manage usage."));
+  };
+  draw();
+  return [box];
 }
 
 // The cloud form, for the main model (which = "main") or the fallback.
