@@ -184,6 +184,10 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Steward, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.63.0: Old names scrubbed, and tiles that fit as they land
+- **The last of the old names** (Steward, Docket, Datebook, Pantry and the rest) are gone from every message, label and guide people can read, in the app, console, server and wiki. (Folder names in the notes, like `Rhythms/`, and internal code names stay, so nothing already saved breaks.)
+- **Dragging a tile in the console's Home:** a dashed outline shows where it will land, and if it is too wide for the row it says how wide it will be; it only changes size when dropped, and only as much as it has to. The app already makes room for a tile as you drag it (the others flow around) and keeps resizing within the screen.
+
 ### ✅ 0.62.0: Which model for what
 - **Per part of the assistant:** Settings → AI & API → **Which model for what** lets you keep some parts (Profiles, the family, Fences...) on a model on your own computer only, send others to the cloud only, or leave either. A request about a part set to "only local" never reaches the cloud, and if no model of that kind is set up the assistant says so. If a request touches two parts, local wins.
 
@@ -243,7 +247,7 @@ In this order (each is finished before the next starts):
 3. **Steward:**
 8. **Fences, smarter:**
    - the app offering the same fence for an appointment (the console does).
-10. **Tiles:** while dragging, the outline shows the tile resized to fit with the fewest changes (nothing changes until you drop), in the app and the console; the console's Home lets tiles move out of each other's way as they do on the phone, with free placement and no auto-packing.
+10. **Console Home:** tiles that move out of each other's way as they do on the phone, with free placement and no auto-packing.
 
 ### ⏳ Bigger builds, after those
 1. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).

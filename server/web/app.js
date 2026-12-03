@@ -1032,7 +1032,7 @@ const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 
 // What's coming in each module, for its placeholder page.
 const MODULE_PLANS = {
-  outings: ["Family walks, and each person's runs and bike rides: route, distance, time and pace.", "Steps from the phone or Pebble, for anyone who wants them shown (on Home, tiles, the watch).", "Meals and macros: log what you ate by voice or from Pantry's recipes; ties into groceries and the meal plan.", "Health data from the phone (Health Connect) and Pebble: sleep, heart rate, weight, and whatever else you choose to track.", "Each part switches on or off, per person."],
+  outings: ["Family walks, and each person's runs and bike rides: route, distance, time and pace.", "Steps from the phone or Pebble, for anyone who wants them shown (on Home, tiles, the watch).", "Meals and macros: log what you ate by voice or from Meals' recipes; ties into groceries and the meal plan.", "Health data from the phone (Health Connect) and Pebble: sleep, heart rate, weight, and whatever else you choose to track.", "Each part switches on or off, per person."],
   garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell the assistant \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
   ledger: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
   pets: ["Feeding and walks as routines or chores, medicines, vet visits and shots as reminders.", "One printable page for a pet sitter."],
@@ -1334,10 +1334,22 @@ function drawHomeGrid(content) {
       box.addEventListener("click", (e) => { if (!e.target.closest(".tile-tools")) e.preventDefault(); }, true);
       box.addEventListener("dragstart", () => { dragging = t; box.classList.add("dragging"); });
       box.addEventListener("dragend", () => { box.classList.remove("dragging"); });
-      box.addEventListener("dragover", (e) => e.preventDefault());
-      box.addEventListener("drop", (e) => {
+      const cols = () => Math.max(1, parseInt(getComputedStyle(grid).getPropertyValue("--cols")) || 6);
+      box.addEventListener("dragover", (e) => {
         e.preventDefault();
         if (!dragging || dragging === t) return;
+        // A dashed outline marks where it will land; if it's too wide for the row it shows the smaller size it
+        // will have (the fewest changes: only as much narrower as it needs to be). Nothing changes until the drop.
+        box.classList.add("drop-here");
+        const fit = Math.min(dragging.w, cols());
+        if (fit < dragging.w) box.dataset.fit = `will be ${fit} wide`; else delete box.dataset.fit;
+      });
+      box.addEventListener("dragleave", () => { box.classList.remove("drop-here"); delete box.dataset.fit; });
+      box.addEventListener("drop", (e) => {
+        e.preventDefault();
+        box.classList.remove("drop-here"); delete box.dataset.fit;
+        if (!dragging || dragging === t) return;
+        dragging.w = Math.min(dragging.w, cols()); // too wide for the room here: made to fit as it lands
         homeLayout.splice(homeLayout.indexOf(dragging), 1);
         homeLayout.splice(homeLayout.indexOf(t), 0, dragging);
         saveHomeLayout();
@@ -1580,7 +1592,7 @@ function drawAccess(m, body) {
   if (child) {
     const s = d.settings;
     // Preset
-    const preset = el("div", { class: "preset-row" }, ...[["younger", "Younger child", "Can't read yet: Thereabouts and Chitchat with big pictures, and SOS"], ["older", "Older child", "Everything except family settings"]].map(([id, title, text]) => {
+    const preset = el("div", { class: "preset-row" }, ...[["younger", "Younger child", "Can't read yet: Map and Chat with big pictures, and SOS"], ["older", "Older child", "Everything except family settings"]].map(([id, title, text]) => {
       const r = el("input", { type: "radio", name: "preset-" + m.id, value: id });
       r.checked = s.preset === id;
       r.addEventListener("change", () => {
@@ -3135,8 +3147,8 @@ async function renderMeetings(box, editingId = null) {
 // The meeting builder: sections added with buttons and filled in by tapping, no Markdown.
 const MEETING_SECTIONS = [
   ["wins", "Wins and thank-yous", "Go round the family: something good from the week, or a thank-you."],
-  ["coming", "Coming up", "Next week's events from the Datebook, to talk through."],
-  ["jobs", "Jobs to hand out", "Give each job to someone, or ask for a volunteer. They go to the Docket at the end."],
+  ["coming", "Coming up", "Next week's events from the calendar, to talk through."],
+  ["jobs", "Jobs to hand out", "Give each job to someone, or ask for a volunteer. They go to Lists at the end."],
   ["vote", "A vote", "A question with choices; everyone taps their pick."],
   ["", "A topic", "Anything else to talk about."],
 ];
@@ -3240,7 +3252,7 @@ async function presentMeeting(box, d, people) {
     const next = el("button", { type: "button" }, "Next ›");
     next.disabled = at >= m.slides.length - 1;
     next.addEventListener("click", () => { meetingOpen.at = at + 1; draw(); });
-    const send = d.canRun ? el("button", { type: "button", class: "tonal" }, "Send jobs to the Docket") : null;
+    const send = d.canRun ? el("button", { type: "button", class: "tonal" }, "Send jobs to Lists") : null;
     if (send) send.addEventListener("click", async () => {
       try { const r = await api("POST", `/api/meetings/${m.id}/send`); m = r.meeting; draw(); alert(r.sent ? `${r.sent} ${r.sent === 1 ? "job" : "jobs"} on the Docket` : "Nothing new to send (jobs need someone first)."); } catch (err) { alert(err.message); }
     });
@@ -3685,7 +3697,7 @@ function stewardDraw(msgs, undo) {
     });
     list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + stewardUndo.changed.join(", ")), btn));
   }
-  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell the assistant what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and the Docket."));
+  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell the assistant what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and Lists."));
   list.scrollTop = list.scrollHeight;
 }
 $("#steward-fab")?.addEventListener("click", async () => {
@@ -3942,7 +3954,7 @@ async function renderDriveway(box, force = false) {
           stat(v.costPerDist ? money(v.costPerDist) : "", "fuel per " + U.dist), stat(v.spend30 ? money(v.spend30) : "", "fuel, last 30 days")), chart,
         d.canEdit ? el("div", { class: "row" }, el("button", { type: "button", class: "secondary", onclick: () => vehicleDialog(v, (b) => act("PUT", `/api/vehicles/${v.id}`, b)) }, "Details"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove ${v.name} and its reminders?`)) { vehicleOpen = ""; act("DELETE", `/api/vehicles/${v.id}`); } } }, "Remove")) : null),
       el("div", { class: "panel" }, el("h2", {}, "Maintenance"), d.canEdit ? sForm : null,
-        ...(remRows.length ? [el("h3", {}, "Coming up (in Upkeep)"), el("ul", { class: "list" }, ...remRows)] : []),
+        ...(remRows.length ? [el("h3", {}, "Coming up (in Chores)"), el("ul", { class: "list" }, ...remRows)] : []),
         el("h3", {}, "Done"), svcRows.length ? el("ul", { class: "list" }, ...svcRows) : el("p", { class: "muted" }, "Nothing logged yet."))));
 }
 
@@ -4030,8 +4042,8 @@ async function renderHomestead(box, force = false) {
     return el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, c.title),
       el("div", { class: "sub" }, [EVERY_TEXT(c.every), c.due && (c.due <= new Date().toISOString().slice(0, 10) ? "due now" : "next " + c.due), last ? "last done " + last.date : "not done yet"].filter(Boolean).join(" · "))), done);
   });
-  const left = [el("h2", {}, "Upkeep for " + (p.id === "home" ? "the home" : p.name)), jobRows.length ? el("ul", { class: "list" }, ...jobRows)
-    : el("p", { class: "muted small" }, d.canEdit ? "Tick what it has, and its upkeep appears here, in Upkeep and on the calendar." : "Nothing set up yet.")];
+  const left = [el("h2", {}, "Chores for " + (p.id === "home" ? "the home" : p.name)), jobRows.length ? el("ul", { class: "list" }, ...jobRows)
+    : el("p", { class: "muted small" }, d.canEdit ? "Tick what it has, and its upkeep appears here, in Chores and on the calendar." : "Nothing set up yet.")];
   const right = [];
   if (d.canEdit) {
     const choices = d.everyChoices || ["week", "month", "3 months", "6 months", "12 months"];
@@ -4249,7 +4261,7 @@ async function renderCorkboard(box, force = false) {
     })));
   }
   if (b.canControl) parts.push(...screensaverPanel(box, b));
-  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install famlogic-tv.apk on the TV (with Obtainium or a file manager). On the Devices page, choose Pair a family display, then type the server address and the code on the TV. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Corkboard)."));
+  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install famlogic-tv.apk on the TV (with Obtainium or a file manager). On the Devices page, choose Pair a family display, then type the server address and the code on the TV. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
   box.replaceChildren(...parts.filter(Boolean));
 }
 

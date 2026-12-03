@@ -398,10 +398,10 @@ private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>,
                     scope.launch {
                         runCatching { api().sendMeeting(m.id) }.onSuccess { (mm, n) ->
                             m = mm
-                            Toast.makeText(context, if (n == 0) "Nothing new to send" else "$n ${if (n == 1) "job" else "jobs"} on the Docket", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, if (n == 0) "Nothing new to send" else "$n ${if (n == 1) "job" else "jobs"} on Lists", Toast.LENGTH_SHORT).show()
                         }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                     }
-                }) { Text("Send jobs to the Docket") }
+                }) { Text("Send jobs to Lists") }
             }
         }
     }

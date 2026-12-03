@@ -28,11 +28,11 @@ Plan: list the watchapp and watchface around the same time as the phone app goes
 
 **Screenshots:** we can make them all in the emulator with the scripts used during development (a fake phone sends sample people; `pebble screenshot` per platform). Per platform: the list, the radar, a street map, the hold-to-SOS countdown, and the person menu. For the face: dark, light and an SOS.
 
-**Companion app:** both need the FamLogic phone app. `package.json` already names the Android package (`io.github.pretendgineering.famlogic`) under `companionApp`, so the Pebble app knows which app to talk to and can prompt users to get it. The store's companion link was built for Google Play / App Store URLs. **Open question:** whether it accepts an F-Droid, IzzyOnDroid or GitHub link. If not, describe it in the text ("Needs the free Thereabouts app for Android: get it from IzzyOnDroid or GitHub") and keep the URL to the GitHub releases page. There's no iOS app, so the listing should say Android only.
+**Companion app:** both need the FamLogic phone app. `package.json` already names the Android package (`io.github.pretendgineering.famlogic`) under `companionApp`, so the Pebble app knows which app to talk to and can prompt users to get it. The store's companion link was built for Google Play / App Store URLs. **Open question:** whether it accepts an F-Droid, IzzyOnDroid or GitHub link. If not, describe it in the text ("Needs the free Map app for Android: get it from IzzyOnDroid or GitHub") and keep the URL to the GitHub releases page. There's no iOS app, so the listing should say Android only.
 
 ## Draft listing text
 
-> **FamLogic: your family, on your wrist.** For families using FamLogic, the self-hosted family hub (Android), with its Thereabouts location module.
+> **FamLogic: your family, on your wrist.** For families using FamLogic, the self-hosted family hub (Android), with its Map location module.
 >
 > - Everyone at a glance: where they are, and whether they're driving, moving or staying put.
 > - Hold SELECT for an SOS from anywhere in the app: it counts 3-2-1, then alerts your family.

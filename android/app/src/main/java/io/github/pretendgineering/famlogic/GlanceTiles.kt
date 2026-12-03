@@ -231,7 +231,7 @@ fun CountdownTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, 
     fun days(c: Calendar) = ((c.timeInMillis - today.timeInMillis) / 86_400_000L).toInt()
     GlanceFrame("Countdown", Icons.Filled.WbSunny, height, wide, big, onOpen, tall = tall) {
         val next = items.firstOrNull()
-        if (next == null) { Text("Add birthdays in Dossier, or all-day events in Datebook.", color = muted, style = MaterialTheme.typography.bodySmall); return@GlanceFrame }
+        if (next == null) { Text("Add birthdays in Profiles, or all-day events in Calendar.", color = muted, style = MaterialTheme.typography.bodySmall); return@GlanceFrame }
         val d = days(next.date)
         if (wide == 1 && tall == 1) {
             Column { BigFact(if (d == 0) "Today" else "${d}d", Accent2, max = 24); Text(next.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp, lineHeight = 11.sp, color = muted) }

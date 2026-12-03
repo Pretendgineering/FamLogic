@@ -91,7 +91,7 @@ var kidFeatures = []kidSwitch{
 	{"cal_3day", "Calendar: the 3 day view (younger children start on the 7 day view)", "calendar", false, true},
 	{"cal_month", "Calendar: the month view", "calendar", false, true},
 	{"feed", "The family feed, to the left of Home", "", false, true},
-	{"steward", "Steward, the AI helper (only what they could do with a tap; bigger things it asks a parent)", "", false, true},
+	{"steward", "The assistant (only what they could do with a tap; bigger things it asks a parent)", "", false, true},
 }
 
 // Home screen tiles. Module tiles show once the module is available and on.

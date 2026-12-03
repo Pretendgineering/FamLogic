@@ -812,11 +812,11 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
                 TvButton("‹ Back", look, enabled = i > 0) { at = i - 1 }
                 TvButton("Next ›", look, Modifier.focusRequester(next), enabled = i < m.slides.size - 1) { at = i + 1 }
                 Spacer(Modifier.weight(1f))
-                if (canRun) TvButton("Send jobs to the Docket", look) {
+                if (canRun) TvButton("Send jobs to Lists", look) {
                     scope.launch {
                         runCatching { api.sendMeeting(m.id) }.onSuccess { (mm, n) ->
                             m = mm
-                            Toast.makeText(context, if (n == 0) "Nothing new to send (jobs need someone first)" else "$n ${if (n == 1) "job" else "jobs"} on the Docket", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, if (n == 0) "Nothing new to send (jobs need someone first)" else "$n ${if (n == 1) "job" else "jobs"} on Lists", Toast.LENGTH_LONG).show()
                         }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                     }
                 }

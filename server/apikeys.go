@@ -169,7 +169,7 @@ func (s *Server) agentRequest(w http.ResponseWriter, r *http.Request, token stri
 		return false
 	}
 	if !s.store.Modules().Enabled["agents"] {
-		writeError(w, http.StatusForbidden, "AI & API access (Steward) is switched off for this family")
+		writeError(w, http.StatusForbidden, "AI & API access is switched off for this family")
 		return true
 	}
 	k := s.store.useKey(token, r)

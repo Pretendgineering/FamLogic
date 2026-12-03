@@ -17,9 +17,9 @@ FamLogic.
   descriptions, titles or empty states.
 - **Don't assume one kind of family.** No school, two parents or Monday-to-Friday by default.
   Examples rotate: "Co-op", "Grandma's", "Practice", "Work".
-- **Names:** every module has its own name and a plain name (Thereabouts / Map, Chitchat / Chat,
-  Datebook / Calendar, Docket / Lists, Upkeep / Chores, Rhythms / Routines, Pantry / Meals,
-  Steward / AI). Show whichever the person chose ("Plain Labels"). Use the same pair everywhere.
+- **Names:** every module has its own name and a plain name (Map / Map, Chat / Chat,
+  Calendar / Calendar, Lists / Lists, Chores / Chores, Routines / Routines, Meals / Meals,
+  Assistant / AI). Show whichever the person chose ("Plain Labels"). Use the same pair everywhere.
 - **Sentence case** for buttons and headings ("Add a chore"), except section labels in the
   console, which are small caps-style uppercase (`DUE NOW`).
 - **Numbers and dates:** "2 min ago", "Thu 26", "3:30 PM" in the person's locale; `YYYY-MM-DD`
@@ -38,7 +38,7 @@ picture icons). Each theme has light and dark versions.
 | `text` / `muted` | words / secondary words (times, hints) |
 | `line` | dividers and outlines |
 | `accent` (Material `primary`) | **actions**: the main button, the selected tab, links |
-| `accent-soft` (`primaryContainer`) | tonal buttons, selected rows, the Steward button |
+| `accent-soft` (`primaryContainer`) | tonal buttons, selected rows, the Assistant button |
 | `secondary` (**Accent2**) | **small accents only**: section and tile icons, the family name and crest ring, switches that are on, chosen chips, the dot on coming-soon items |
 | `sos` | SOS only (and "late") |
 | `danger` | deleting and removing |
@@ -69,7 +69,7 @@ picture icons). Each theme has light and dark versions.
 - **Spacing:** a 4px grid. 12px between cards and between form rows, 8px inside tight groups,
   16–24px page margins (16 at phone width).
 - **Boxes are clearly separate:** every card, panel or row group has its own background or
-  divider; things that belong together line up on a shared grid (like the Pantry week).
+  divider; things that belong together line up on a shared grid (like the Meals week).
 - **Dividers:** `line` colour, 1px, *between* items, never above the first or below the last.
 - **Lists:** rows 44px or taller (touch), the avatar or icon on the left, the main text in the
   serif or sans as the page uses, the secondary line muted, actions on the right (they wrap
@@ -82,8 +82,8 @@ picture icons). Each theme has light and dark versions.
   does.
 - **FamLogic's own:**
   - SOS: a round beacon with an exclamation mark and signal waves.
-  - Upkeep: a small scroll with two lines.
-  - Steward: two sparkles.
+  - Chores: a small scroll with two lines.
+  - Assistant: two sparkles.
 - **Minimal:** an icon must read at 16px. If it doesn't, simplify it.
 - **Colour:** icons in Accent2 (or `muted`), except in the selected state.
 - **Picture icons** (for children who can't read yet, and grandparents): literal, colourful
@@ -102,22 +102,22 @@ picture icons). Each theme has light and dark versions.
 - **Tiles (app home):** a shortcut when small (icon, name, a count); a live mini version at
   2×2 or larger; one wide or tall, a strip of its newest items. All tiles use the same card
   and radius; the edit outline follows it.
-- **The Steward button:** a small round tonal button in a bottom corner of every screen except
-  Chat and the map, opening Steward in a sheet or panel that knows the page. Only when Steward
+- **The Assistant button:** a small round tonal button in a bottom corner of every screen except
+  Chat and the map, opening Assistant in a sheet or panel that knows the page. Only when Assistant
   is on.
 - **Empty states:** one muted line, no picture, no emoji ("Nothing due.").
 - **Coming soon:** a muted dot on the nav item, a "Coming soon" page or tile with the plan in a
-  short list, and a line saying Steward can keep notes for it already.
+  short list, and a line saying Assistant can keep notes for it already.
 - **SOS:** red, unmistakable, held (never tapped) to send; the beacon icon; bold sans.
 
 ### Every new module needs its UI everywhere
 When a module is built (or added as coming soon), it gets all of these in the same change:
 - **App:** a home tile (shortcut when small, mini version at 2×2 or larger, a name that never
   cuts off), its icon in `tileIcon`, a picture icon for children and grandparents, its own and
-  plain names in `Access.NAMES`, the Steward button on its screen, and an entry in the
+  plain names in `Access.NAMES`, the Assistant button on its screen, and an entry in the
   home-tile list so its tile joins Home once when it's switched on.
 - **Server:** its tile id in `homeTiles` (kids.go), its module entry and description, a level
-  for children if they can use it, and its page in Steward's page list.
+  for children if they can use it, and its page in Assistant's page list.
 - **Console:** a rail link with its icon, a page, a panel on the Home dashboard, its plans
   while coming soon, and a "Help me choose" question that suggests it.
 
@@ -168,7 +168,7 @@ on the server as images; refresh rarely (minutes), so show times as "at 3:30" ra
 
 ### PWA (planned)
 The console's look and tokens, installable, with the app's tab layout at phone width. It should
-feel like the Android app, not a website: no hover-only controls, 44px targets, the Steward
+feel like the Android app, not a website: no hover-only controls, 44px targets, the Assistant
 button, and offline-friendly empty states.
 
 ## 10. Before you ship something visual

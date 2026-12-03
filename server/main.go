@@ -91,7 +91,7 @@ func loadConfig() (Config, error) {
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "check that a server on LISTEN is healthy, then exit (used by Docker)")
-	evalRun := flag.Bool("steward-eval", false, "run Steward's test set against a model, print the results, then exit")
+	evalRun := flag.Bool("steward-eval", false, "run the assistant's test set against a model, print the results, then exit")
 	evalURL := flag.String("url", "", "steward-eval: the model server's OpenAI-compatible address, e.g. http://localhost:8081/v1")
 	evalModel := flag.String("model", "", "steward-eval: the model's name on that server")
 	evalKey := flag.String("key", os.Getenv("STEWARD_EVAL_KEY"), "steward-eval: an API key, if the server needs one (or STEWARD_EVAL_KEY)")

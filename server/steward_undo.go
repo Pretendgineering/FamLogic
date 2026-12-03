@@ -170,7 +170,7 @@ func changedNames(u *stewardUndo) []string {
 // POST /api/steward/undo: put back what the latest answer changed.
 func (s *Server) handleStewardUndo(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.mayTalkToSteward(me) {
-		writeError(w, http.StatusForbidden, "Steward isn't set up for you")
+		writeError(w, http.StatusForbidden, "The assistant isn't set up for you")
 		return
 	}
 	stewardTurns.Lock()

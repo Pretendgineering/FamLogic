@@ -77,7 +77,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.store.Modules().Enabled["agents"] {
-		writeError(w, http.StatusForbidden, "AI & API access (Steward) is switched off for this family")
+		writeError(w, http.StatusForbidden, "AI & API access is switched off for this family")
 		return
 	}
 	k := s.store.useKey(strings.TrimSpace(token), r)

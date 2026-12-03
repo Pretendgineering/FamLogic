@@ -655,7 +655,7 @@ fun MapScreen(
             }
             when {
                 !Modules.on(features, Modules.THEREABOUTS) -> Banner(
-                    "Location sharing (Thereabouts) is switched off for your family, so this phone isn't sharing. Alerts still arrive.",
+                    "Location sharing (Map) is switched off for your family, so this phone isn't sharing. Alerts still arrive.",
                     "OK",
                 ) {}
                 !perms.location -> Banner(

@@ -1,6 +1,6 @@
-# Steward and models (developer notes)
+# Assistant and models (developer notes)
 
-How Steward talks to a model, how it stays small enough for small local models, and how
+How Assistant talks to a model, how it stays small enough for small local models, and how
 to test models. User-facing docs: `server/wiki/Steward.md`.
 
 ## The prompt: skills, not every tool every time
@@ -21,7 +21,7 @@ Now (`server/steward_skills.go`), following Hermes Agent's skills:
 - **The note**: the time, who's talking and the page they're on go in square brackets on
   the newest message. Earlier messages stay as they were, so the cached prefix grows
   instead of being thrown away.
-- **Skills opened up front**: `guessSkills` opens the page's skill (Upkeep → chores) and
+- **Skills opened up front**: `guessSkills` opens the page's skill (Chores → chores) and
   up to one more matched from the words in the message, which saves a round trip.
 - **Compact results** (`compactResult`): no empty fields, colours or bookkeeping, and
   times as words ("Fri 27 Nov 2026 14:05") instead of milliseconds.
@@ -80,7 +80,7 @@ Run it from the command line:
     famlogic -steward-eval -url http://localhost:8081/v1 -model qwen3.5-4b [-mode skills|full] [-levels quick,more,safety] [-out report.json]
 
 or from the console (Settings → AI → Test it), which runs it in the background on the
-model Steward uses now.
+model Assistant uses now.
 
 ## Benchmarking models: scripts/steward-bench.sh
 
@@ -100,5 +100,5 @@ you built instead of the published image (for testing prompt changes before rele
 
 `server/mcp.go`: `POST /mcp` speaks MCP's streamable HTTP transport (JSON answers), with
 an API key as the bearer token. It offers `list_skills`, `open_skill` and `act`, the same
-layer Steward uses, limited to the key's scopes. `GET /api/v1/agent-skill` is a SKILL.md
+layer Assistant uses, limited to the key's scopes. `GET /api/v1/agent-skill` is a SKILL.md
 (agentskills.io format) that tells Hermes how to connect.

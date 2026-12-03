@@ -121,8 +121,8 @@ fun HomesteadScreen(prefs: Prefs, onBack: () -> Unit) {
     }) { pad ->
         if (d == null) { Text("Loading…", Modifier.padding(pad).padding(16.dp)); return@Scaffold }
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Text("Upkeep for the home", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
-            if (d.jobs.isEmpty()) item { Text(if (d.canEdit) "Tick what your home has below, and its upkeep appears here, in Upkeep and on the calendar." else "Nothing set up yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Chores for the home", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+            if (d.jobs.isEmpty()) item { Text(if (d.canEdit) "Tick what your home has below, and its upkeep appears here, in Chores and on the calendar." else "Nothing set up yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(d.jobs, key = { it.id }) { j ->
                 ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

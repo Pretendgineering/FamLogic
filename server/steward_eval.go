@@ -498,7 +498,7 @@ func runEvalCommand(url, model, key, mode, source, levels, out string) int {
 			lv = append(lv, l)
 		}
 	}
-	fmt.Fprintf(os.Stderr, "Running Steward's test set on %s (%s mode)...\n", model, mode)
+	fmt.Fprintf(os.Stderr, "Running the assistant's test set on %s (%s mode)...\n", model, mode)
 	rep := runEval(context.Background(), StewardEndpoint{URL: url, Model: model, Key: key, Source: source}, mode, lv, func(r evalReport) {
 		last := r.Results[len(r.Results)-1]
 		mark := "pass"

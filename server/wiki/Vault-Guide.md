@@ -42,7 +42,7 @@ Calendar/              one note per event: 2026-12-05 Dentist (Sam).md
 Meals/                 one note per week: 2026-W49.md
 Meals/Recipes/         one note per recipe: Lasagne.md
 Routines/              recurring checklists: Bedtime.md
-Meetings/              family meetings (Huddle): 2026-11-29 Sunday family meeting.md
+Meetings/              family meetings (Meetings): 2026-11-29 Sunday family meeting.md
 Rhythms/               which routine is current when: School days.md
 ```
 
@@ -288,11 +288,11 @@ Budget/      Bills.md (type: bills; one line per bill: "- Electric: $120, day 15
              Debts.md (type: debts; "- Car loan: $8,400 at 6.9%, $310 a month"), Spending/2026-11.md (type: spending; dated lines)
 Pets/        one note per pet: Biscuit.md                    type: pet     (species, born, vet: "[[Dr Lee]]")
              body: "## Feeding", "## Walks", "## Medicines", "## Vet" (dated lines for visits and shots)
-People/      profiles (Dossier) are sections in each person's note, below the title: "## Birthday",
+People/      profiles (Profiles) are sections in each person's note, below the title: "## Birthday",
              "## Allergies", "## Medicines", "## Sleep", "## Likes", "## Dislikes", "## Sizes", "## Doctor",
              "## Emergency contacts", "## Notes" (one item per line)
 Home/        Home.md (type: home): the home's profile (tenure: own|rent, features: [hvac, smoke, ...],
-             bins: thu, recycling: thu, recycling_every: week|2 weeks). Homestead (built) keeps its upkeep
+             bins: thu, recycling: thu, recycling_every: week|2 weeks). Home care (built) keeps its upkeep
              as ordinary chores in Chores/ with for: "[[Home]]" and source: home:<job>, and bin days
              in Calendar/ the same way. Change the profile, not those chores' source.
 Contacts/    one note per person or business: Dr Lee.md     type: contact (phone, email, address, for: "[[Biscuit]]")

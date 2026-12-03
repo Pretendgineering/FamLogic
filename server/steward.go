@@ -892,7 +892,7 @@ func (s *Server) callModel(ctx context.Context, ep StewardEndpoint, req map[stri
 // GET /api/steward: your conversation.
 func (s *Server) handleStewardGet(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.mayTalkToSteward(me) {
-		writeError(w, http.StatusForbidden, "Steward isn't set up for you")
+		writeError(w, http.StatusForbidden, "The assistant isn't set up for you")
 		return
 	}
 	undo := s.loadStewardUndo(me.ID)
@@ -902,7 +902,7 @@ func (s *Server) handleStewardGet(w http.ResponseWriter, r *http.Request, me *Me
 // POST /api/steward {text}: say something; the answer comes back with the conversation.
 func (s *Server) handleStewardSay(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.mayTalkToSteward(me) {
-		writeError(w, http.StatusForbidden, "Steward isn't set up for you")
+		writeError(w, http.StatusForbidden, "The assistant isn't set up for you")
 		return
 	}
 	var body struct {
