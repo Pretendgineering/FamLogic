@@ -314,6 +314,27 @@ In this order (each is finished before the next starts):
 8. **Fences, smarter:**
    - the app offering the same fence for an appointment (the console does).
 
+### ⏳ Steward's wardrobe (queued, not started)
+
+**First, small:** the bow tie wiggles while Steward talks (while an answer is read aloud, and while a reply bubble is rising), not only when it starts and stops listening.
+
+**Cosmetics bought with points.** Steward's corner button can wear things, and family members spend their chore points on them in the rewards shop.
+- **Slots:** one per spot, so they stack sensibly: head (hats), eye (over or around the dot), neck (in place of the bow tie), face (below the eye), extra (a little effect around the button), and finish (the button's own surface).
+- **Whose Steward:** each person dresses their own Steward on their own devices (a child's propeller beanie doesn't show up on a parent's phone). The TV and family displays get a family outfit a grown-up picks.
+- **Prices:** each item has a suggested price in points; grown-ups can change prices, hide items, or give one as a gift in the console. Seasonal items appear in their season; anything bought stays owned.
+- **Design rules:** very minimal, flat shapes in the eye's ink color (white on a dark button, dark on a light one) with at most one accent color; drawn small enough to fit the visible quarter of the corner button; nothing that copies a real character, team or brand.
+- **Life:** items react with Steward: a propeller spins while it thinks, a top hat lifts off for a moment when it greets you, a monocle pops when the brow goes up, a party hat bobs with the bounce.
+- **Where:** a "Steward" shelf in the rewards list (app and console), a preview that shows Steward wearing the item before you buy, and an "Outfit" page to swap what's owned. Steward can mention new items now and then, never pushily.
+
+**Ideas so far** (more to come; add freely):
+- **Hats:** top hat, tiny top hat tilted, bowler, propeller beanie, party cone, chef's toque, wizard hat with stars, pirate tricorn, cowboy hat, sombrero, beret, newsboy cap, baseball cap (forward or backwards), bucket hat, beanie with pom-pom, ushanka, fez with tassel, crown, tiara, viking horns, knight's helmet with a plume, astronaut bubble, deerstalker, captain's cap, graduation cap, hard hat, firefighter's helmet, safari hat, straw boater, jester's cap with bells, halo, devil horns, cat ears, bunny ears, antennae with bobbles, a tiny sprout or flower growing out of the top, a mushroom cap, a little cloud that rains when it's sad, a birthday candle, a propeller on a stick, a lampshade
+- **Eye:** monocle (with chain), round glasses, aviators, ski goggles, swim goggles, 3D glasses, an eyepatch, a jeweler's loupe, a magnifying glass that follows the dot, a heart-shaped lens, star-shaped sunglasses, night-vision goggles, a periscope
+- **Neck (instead of the bow tie):** bow ties in colors and patterns (polka dot, plaid, stripes, rainbow), clip-on necktie, cravat, scarf, bandana, lei, medal on a ribbon, bell collar, sailor collar, cape that flutters, superhero-style plain cape, chain with a tiny pendant, lanyard with a name badge, stethoscope
+- **Face:** handlebar mustache, pencil mustache, curly mustache, beard, freckles, rosy cheeks, a tiny smile line, a band-aid, a bubble-gum bubble that grows while it thinks, a pacifier (for the babies of the house)
+- **Extras:** sparkles, a small orbiting moon, a ring like a planet, hearts that float up while it listens, musical notes while it talks, a thought cloud with dots while it thinks, snowflakes, autumn leaves, confetti when a chore gets done, a tiny bird that lands on top now and then, a butterfly, a firefly glow at night, a little lantern
+- **Seasonal:** Santa hat, reindeer antlers, elf hat, snowman scarf, pumpkin hat, witch hat, bat wings, bunny ears with an egg, shamrock, heart glasses, fireworks, a graduation tassel in June, a sun hat and shades in summer, a turkey-feather headband, a birthday hat on each person's birthday (free)
+- **Finish (the button itself):** brushed metal, wood grain, marble, galaxy with stars, frosted glass, polka dots, stripes, plaid, a gradient sunset, a planet surface, a tennis ball, a disco ball that glints, a gumball, a snow globe that shakes when you hold it
+
 ### ⏳ Bigger builds, after those
 1. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).
 2. **FamLogic Launcher:** the TV app grows into one launcher for every kind of screen. First run asks what it is (TV, a counter or wall display, a phone, a tablet); the signed-in person decides easy or adult viewing; a better app drawer, a tile that opens another launcher (so launchers can sit on top of each other), and what's in the console to match. This reshapes every version of the app, so a short design (setup screens, how layering works, what changes in each app and the console) comes first, for approval before any building.
