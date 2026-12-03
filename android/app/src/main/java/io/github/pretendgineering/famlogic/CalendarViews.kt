@@ -34,13 +34,13 @@ import java.util.Locale
 
 /**
  * Calendar views shared by the phone app and the TV: 3 days, the work week, the
- * week (days side by side, each day's events as coloured chips) and the month (a
- * grid with a coloured mark per event). Each event's colour is its outside
+ * week (days side by side, each day's events as colored chips) and the month (a
+ * grid with a colored mark per event). Each event's color is its outside
  * calendar's, or its person's; otherwise the accent.
  */
 enum class CalMode(val label: String) { List("List"), Three("3 days"), WorkWeek("Work week"), Week("Week"), Month("Month") }
 
-/** The colours a calendar view draws with (each app passes its own). */
+/** The colors a calendar view draws with (each app passes its own). */
 data class CalColors(val card: Color, val ink: Color, val soft: Color, val accent: Color, val onAccent: Color = Color.White)
 
 object CalDays {
@@ -140,7 +140,7 @@ private fun DayHeading(d: Long, colors: CalColors) {
     }
 }
 
-/** An event as a small chip: a stripe in its colour, its time and title. */
+/** An event as a small chip: a stripe in its color, its time and title. */
 @Composable
 fun EventChip(o: CalOccurrence, colors: CalColors, modifier: Modifier = Modifier) {
     val c = calColor(o, colors.accent)
@@ -154,7 +154,7 @@ fun EventChip(o: CalOccurrence, colors: CalColors, modifier: Modifier = Modifier
 }
 
 /**
- * The month: weeks in rows, each day with a coloured mark per event (with titles
+ * The month: weeks in rows, each day with a colored mark per event (with titles
  * when the cells are big enough). [selected] is the chosen day, highlighted.
  */
 @Composable
@@ -201,7 +201,7 @@ fun CalMonthGrid(
                                 }
                                 if (list.size > shown.size) Text("+${list.size - shown.size}", color = colors.soft, fontSize = 10.sp)
                             } else if (list.isNotEmpty()) {
-                                // Small cells: a dot per event, in its colour.
+                                // Small cells: a dot per event, in its color.
                                 Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     list.take(4).forEach { o -> Box(Modifier.size(6.dp).clip(CircleShape).background(calColor(o, colors.accent))) }
                                 }
@@ -220,7 +220,7 @@ fun CalDayList(day: Long, events: List<CalOccurrence>, colors: CalColors, modifi
     Column(modifier) {
         Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date(day)), color = colors.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val list = CalDays.on(events, day)
-        if (list.isEmpty()) Text("Nothing on.", color = colors.soft, fontSize = 14.sp)
+        if (list.isEmpty()) Text("No events.", color = colors.soft, fontSize = 14.sp)
         list.forEach { o -> EventChip(o, colors) }
     }
 }

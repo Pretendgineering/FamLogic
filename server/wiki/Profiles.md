@@ -8,4 +8,4 @@ Everything you'd want a babysitter, a grandparent or a pet sitter to know, in on
 
 In the web console the list is on the left and the one you picked on the right: **Change** to fill it in, **Print** for a one-page sheet. **Print everyone** prints each person on their own page. **+ Add a pet** and **+ Add a contact** ask for a name (and a picture) and then open it to fill in. In the app, Profiles has the same three tabs.
 
-Each one is a note in the vault (People, Pets and Contacts folders), so Assistant and Obsidian can read and change them too.
+Each one is a note in the vault (People, Pets and Contacts folders), so Steward and Obsidian can read and change them too.

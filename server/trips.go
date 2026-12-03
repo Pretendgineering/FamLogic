@@ -9,9 +9,9 @@ const EventTrip = "trip" // someone finished a trip
 // points whenever asked, so nothing extra is stored.
 
 const (
-	stayRadius   = 150.0           // metres: staying within this counts as one place...
+	stayRadius   = 150.0           // meters: staying within this counts as one place...
 	stayMinTime  = 5 * time.Minute // ...for at least this long
-	tripMinMoved = 300.0           // metres: shorter "trips" are just wandering about
+	tripMinMoved = 300.0           // meters: shorter "trips" are just wandering about
 	// A trip whose last point is newer than this may still be under way.
 	tripOngoing = 15 * time.Minute
 	// No points for this long (phone off, paused): we don't know how they got
@@ -23,7 +23,7 @@ const (
 type Trip struct {
 	Start    int64   `json:"start"` // unix ms
 	End      int64   `json:"end"`
-	Distance float64 `json:"distance"` // metres along the way
+	Distance float64 `json:"distance"` // meters along the way
 	From     string  `json:"from,omitempty"`
 	To       string  `json:"to,omitempty"` // fence names, when it started or ended in one
 	// Nearest street, when it didn't start or end in a fence (filled in by the server's geocoder).

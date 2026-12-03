@@ -86,7 +86,7 @@ suspend fun Api.vehicles(units: String): Vehicles {
     }, o.optString("units", "mi"), o.optBoolean("canEdit"))
 }
 
-/** Miles and gallons in the US (and a couple of others), km and litres elsewhere, unless the family chose. */
+/** Miles and gallons in the US (and a couple of others), km and liters elsewhere, unless the family chose. */
 private fun localUnits(): String = java.util.Locale.getDefault().country.let { if (it in setOf("US", "LR", "MM")) "mi" else "km" }
 
 @Composable
@@ -129,7 +129,7 @@ fun VehicleLogScreen(prefs: Prefs, onBack: () -> Unit) {
                 }
             }
             if (v == null) {
-                item { Text("No vehicles yet. Add them in the web console (Vehicles), or tell the assistant.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("No vehicles yet. Add them in the web console (Vehicles), or tell Steward.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 return@LazyColumn
             }
             item {

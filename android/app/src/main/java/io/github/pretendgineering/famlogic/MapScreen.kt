@@ -703,7 +703,7 @@ fun MapScreen(
                 ) {
                     val choices = listOf("" to "Everyone") + circles.map { it.id to it.name }
                     items(choices, key = { it.first }) { (id, name) ->
-                        // Over the map: solid chips that stand out (the main colour when selected).
+                        // Over the map: solid chips that stand out (the main color when selected).
                         androidx.compose.material3.FilterChip(
                             selected = circleFilter == id,
                             onClick = {

@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 // friendly", in one of a few palettes, each with a light and a dark version. Muted
 // Dracula is the default. The same palettes are in the web console (style.css).
 
-/** The few colours a palette is made from; the rest of Material's scheme is derived. */
+/** The few colors a palette is made from; the rest of Material's scheme is derived. */
 private data class Tokens(
     val background: Long, val surface: Long, val surface2: Long, val text: Long, val muted: Long,
     val line: Long, val accent: Long, val onAccent: Long, val accentSoft: Long, val onAccentSoft: Long,
@@ -39,8 +39,8 @@ enum class Palette(val id: String, val title: String, val description: String) {
     Forest("forest", "Hobbit Door", "Deep round-door green with a brass knob."),
     Ocean("ocean", "Boring Blue", "Cool, calm, perfectly sensible blues."),
     Paper("paper", "Lofi Cabin", "Cream, wood and a deep red: beats to relax to."),
-    Noir("noir", "Logic Noir", "Black, white and greys. Only what needs colour keeps it."),
-    Orange("orange", "Suspicious Orange", "Dark grey and a bright traffic-cone orange."),
+    Noir("noir", "Logic Noir", "Black, white and grays. Only what needs color keeps it."),
+    Orange("orange", "Suspicious Orange", "Dark gray and a bright traffic-cone orange."),
     Chill("chill", "And Chill", "Near-black and a web-slinging red."),
     NightShift("nightshift", "Night Shift", "Warm amber on deep brown, easy on the eyes at 2 am."),
     Gamer("gamer", "Gamer Mode", "Black with magenta and cyan: RGB keyboard energy."),
@@ -55,13 +55,13 @@ enum class Palette(val id: String, val title: String, val description: String) {
         else -> title
     }
 
-    /** Its main colour, for the picker. */
+    /** Its main color, for the picker. */
     val swatch: Long get() = tokens(this, false).accent
 
-    /** The text colour that reads on [swatch]. */
+    /** The text color that reads on [swatch]. */
     val swatchInk: Long get() = tokens(this, false).onAccent
 
-    /** Its look in three colours (dark background, main and second colour), for the picker. */
+    /** Its look in three colors (dark background, main and second color), for the picker. */
     val swatches: Triple<Long, Long, Long> get() = tokens(this, true).let { Triple(it.background, it.accent, it.secondary) }
 
     companion object {
@@ -70,7 +70,7 @@ enum class Palette(val id: String, val title: String, val description: String) {
 }
 
 /**
- * The palette, with its background, cards and lines washed with its main colour so the
+ * The palette, with its background, cards and lines washed with its main color so the
  * whole screen changes with the theme (low saturation, but visible). Noir and High
  * contrast stay neutral on purpose. The console (style.css) has the same mixes.
  */
@@ -227,12 +227,12 @@ fun FamLogicTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * The theme's second colour (Hannah's gold, Hobbit Door's brass…), used for small
+ * The theme's second color (Hannah's gold, Hobbit Door's brass…), used for small
  * accents: home tile icons, the family name and crest, selected chips and switches.
  */
 val Accent2: Color @Composable get() = MaterialTheme.colorScheme.secondary
 
-/** A selected chip: a soft wash of the second colour. */
+/** A selected chip: a soft wash of the second color. */
 @Composable
 fun FilterChip(
     selected: Boolean,
@@ -258,7 +258,7 @@ fun FilterChip(
     )
 }
 
-/** Switches: on in the second colour. */
+/** Switches: on in the second color. */
 @Composable
 fun accentSwitch() = androidx.compose.material3.SwitchDefaults.colors(
     checkedTrackColor = Accent2,

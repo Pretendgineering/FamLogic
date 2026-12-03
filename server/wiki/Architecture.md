@@ -107,7 +107,7 @@ points: 2
 ---
 # Bins out
 
-Put the green and black bins at the kerb on Sunday evening.
+Put the green and black bins at the curb on Sunday evening.
 
 - [x] 2026-11-24 done by [[Sam]]
 - [ ] 2026-12-01
@@ -141,9 +141,9 @@ where: Smile Dental
 - Writes are atomic (write to a temp file, then rename) and every change is also kept in `backups/`.
 - Conflicts: if a file changed on disk since FamLogic last read it, FamLogic re-reads it before applying an edit, and never overwrites an edit it hasn't seen.
 
-## API and AI agents (keys built in 0.27.0, Assistant in the app in 0.30.0)
+## API and AI agents (keys built in 0.27.0, Steward in the app in 0.30.0)
 
-**Assistant in the app:** the console points FamLogic at any OpenAI-compatible model. People talk to it from a pinned "Assistant" row in Chat (voice or text). The server runs the conversation with a few tools (people, chores, rewards, feed); each tool call goes through the app's own handler as the person talking, so permissions are exactly the app's. History: the last 40 messages per person in `DATA_DIR/assistant/`. Keys can expire (30, 90, 365 days).
+**Steward in the app:** the console points FamLogic at any OpenAI-compatible model. People talk to it from a pinned "Steward" row in Chat (voice or text). The server runs the conversation with a few tools (people, chores, rewards, feed); each tool call goes through the app's own handler as the person talking, so permissions are exactly the app's. History: the last 40 messages per person in `DATA_DIR/assistant/`. Keys can expire (30, 90, 365 days).
 
 **Built:** keys (Settings → AI & API in the console) with a name and scopes `people`, `chores`, `feed`, `location`; shown once, stored as SHA-256, every use logged (the last 300), revocable; the `agents` module switches them all off at once. A key acts as a parent named after it (`agent:<id>`, 🤖). `GET /api/v1/people`, the chores and stars endpoints, `GET /api/feed`, and `GET /api/v1/openapi.json` (embedded `server/openapi.json`). Agents' rules live in the vault guide. The design below is the fuller plan.
 
@@ -248,11 +248,11 @@ Logged from the family's own wish list (0.38). A separate APK for Android TV tha
 - **Home screen app:** registers as the TV's launcher (`HOME` intent, leanback). The settings screen connects it to your server; a parent approves it in the console (no personal account).
 - **What it shows:** the family **feed**, **what's coming up** on the calendar, and the **daily rhythms**: once set, the screen changes with the time of day on its own (the morning routine in the morning, the evening routine in the evening).
 - **Light to dark through the day:** the background slowly shifts from a light "morning mode" to a darker "night mode" as the day goes on, so it suits the room and is easy on the eyes at night.
-- **Naptime / quiet time:** a mode with its own unmistakable look (calm colours, a sleeping symbol, quiet clock), so everyone knows to keep it down. Started from a parent's phone (or on a schedule); ends the same way.
+- **Naptime / quiet time:** a mode with its own unmistakable look (calm colors, a sleeping symbol, quiet clock), so everyone knows to keep it down. Started from a parent's phone (or on a schedule); ends the same way.
 - **Push a message to a screen:** from a phone, send a short message to the TV or any display tablet ("Inside voices please, baby's asleep"). It shows big over whatever is on, with who sent it, until dismissed or after a while; optionally read aloud. For the parent stuck in the nursery while the others get loud.
 - **A launcher for a few apps:** a small row of app shortcuts picked on the TV. Some households use only a few (Jellyfin, Spotify, SmartTube); others use many: the design handles both, a short row of big tiles for a few apps and a scrolling grid when there are more.
 - **Layout:** a horizontally scrolling row of rounded cards, three in view, moved with the D-pad (agenda, who's where, the current routine, this week's menu, recent chat), chosen and ordered in the console per screen; app shortcuts below.
-- **Talk:** a remote button (via a button remapper) or an on-screen button opens press-to-talk to Assistant.
+- **Talk:** a remote button (via a button remapper) or an on-screen button opens press-to-talk to Steward.
 - Low-motion, slowly shifting layout to avoid burn-in; serif headings that read well from the sofa.
 
 ## Tablets

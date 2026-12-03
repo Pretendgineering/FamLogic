@@ -1,7 +1,7 @@
-# Assistant and models (developer notes)
+# Steward and models (developer notes)
 
-How Assistant talks to a model, how it stays small enough for small local models, and how
-to test models. User-facing docs: `server/wiki/Assistant.md`.
+How Steward talks to a model, how it stays small enough for small local models, and how
+to test models. User-facing docs: `server/wiki/Steward.md`.
 
 ## The prompt: skills, not every tool every time
 
@@ -23,7 +23,7 @@ Now (`server/assistant_skills.go`), following Hermes Agent's skills:
   instead of being thrown away.
 - **Skills opened up front**: `guessSkills` opens the page's skill (Chores → chores) and
   up to one more matched from the words in the message, which saves a round trip.
-- **Compact results** (`compactResult`): no empty fields, colours or bookkeeping, and
+- **Compact results** (`compactResult`): no empty fields, colors or bookkeeping, and
   times as words ("Fri 27 Nov 2026 14:05") instead of milliseconds.
 - **Forgiving calls** (`runCall`): an action called by name (skipping `act`), arguments
   next to `action` instead of inside `args`, and Hermes-style `<tool_call>` text in the
@@ -52,8 +52,8 @@ something, the error comes back instead, so nothing is done twice.
 ## The built-in model
 
 `server/brain.go`: the spec check (`/proc/cpuinfo`, `/proc/meminfo`, cgroup memory limit,
-free disk, `/dev/nvidia0` or `/dev/dri`), the catalogue (`brainModels`: Hugging Face
-repo, file, size, memory, licence), rough speed estimates, downloading (resumable,
+free disk, `/dev/nvidia0` or `/dev/dri`), the catalog (`brainModels`: Hugging Face
+repo, file, size, memory, license), rough speed estimates, downloading (resumable,
 checked against Hugging Face's SHA-256), and running `/brain/llama-server` on
 127.0.0.1:18090 under a supervisor that restarts it with backoff.
 
@@ -80,11 +80,11 @@ Run it from the command line:
     famlogic -assistant-eval -url http://localhost:8081/v1 -model qwen3.5-4b [-mode skills|full] [-levels quick,more,safety] [-out report.json]
 
 or from the console (Settings → AI → Test it), which runs it in the background on the
-model Assistant uses now.
+model Steward uses now.
 
 ## Benchmarking models: scripts/assistant-bench.sh
 
-Runs llama.cpp's official container for each model in the catalogue and the test set
+Runs llama.cpp's official container for each model in the catalog and the test set
 against it, then prints a summary (right answers, median time, prompt tokens).
 
     scripts/assistant-bench.sh                          # every model, on an NVIDIA card (CUDA)
@@ -100,5 +100,5 @@ you built instead of the published image (for testing prompt changes before rele
 
 `server/mcp.go`: `POST /mcp` speaks MCP's streamable HTTP transport (JSON answers), with
 an API key as the bearer token. It offers `list_skills`, `open_skill` and `act`, the same
-layer Assistant uses, limited to the key's scopes. `GET /api/v1/agent-skill` is a SKILL.md
+layer Steward uses, limited to the key's scopes. `GET /api/v1/agent-skill` is a SKILL.md
 (agentskills.io format) that tells Hermes how to connect.

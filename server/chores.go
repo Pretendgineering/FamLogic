@@ -17,7 +17,7 @@ package main
 //	---
 //	# Bins out
 //
-//	Green and black bins to the kerb on Sunday evening.
+//	Green and black bins to the curb on Sunday evening.
 //
 //	- [x] 2026-11-24 done by [[Sam]]
 //	- [ ] 2026-12-01

@@ -48,7 +48,7 @@ type brainModel struct {
 	Tag     string  `json:"tag"`  // Ollama's name for it, for model servers
 }
 
-// The catalogue: small open models that can use tools, Q4_K_M (a good size for quality).
+// The catalog: small open models that can use tools, Q4_K_M (a good size for quality).
 var brainModels = []brainModel{
 	{"qwen3.5-0.8b", "Qwen3.5 0.8B", "unsloth/Qwen3.5-0.8B-GGUF", "Qwen3.5-0.8B-Q4_K_M.gguf", 0.53, 1.2, 0.8, "Apache 2.0",
 		"Tiny and quick. Simple one-step requests only (\"add milk\"); fine for children's assistant.", "qwen3.5:0.8b"},
@@ -57,9 +57,9 @@ var brainModels = []brainModel{
 	{"qwen3.5-2b", "Qwen3.5 2B", "unsloth/Qwen3.5-2B-GGUF", "Qwen3.5-2B-Q4_K_M.gguf", 1.28, 2.2, 2, "Apache 2.0",
 		"Small. Everyday requests; shaky on long rambles.", "qwen3.5:2b"},
 	{"phi-4-mini", "Phi-4 mini 3.8B", "unsloth/Phi-4-mini-instruct-GGUF", "Phi-4-mini-instruct-Q4_K_M.gguf", 2.49, 4.0, 3.8, "MIT",
-		"Mid-size. Handles most of what the assistant does.", "phi4-mini"},
+		"Mid-size. Handles most of what Steward does.", "phi4-mini"},
 	{"qwen3.5-4b", "Qwen3.5 4B", "unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf", 2.74, 4.2, 4, "Apache 2.0",
-		"Mid-size, the best all-rounder for a home server. Handles most of what the assistant does.", "qwen3.5:4b"},
+		"Mid-size, the best all-rounder for a home server. Handles most of what Steward does.", "qwen3.5:4b"},
 	{"gemma-4-e4b", "Gemma 4 E4B", "unsloth/gemma-4-E4B-it-GGUF", "gemma-4-E4B-it-Q4_K_M.gguf", 4.98, 6.5, 4, "Apache 2.0",
 		"Mid-size, careful writer. Needs more memory than its speed suggests.", "gemma4:e4b"},
 	{"qwen3.5-9b", "Qwen3.5 9B", "unsloth/Qwen3.5-9B-GGUF", "Qwen3.5-9B-Q4_K_M.gguf", 5.68, 8.0, 9, "Apache 2.0",
@@ -234,7 +234,7 @@ func brainURL() string { return "http://127.0.0.1:" + brainPort + "/v1" }
 
 func (s *Server) modelPath(m *brainModel) string { return filepath.Join(s.modelsDir(), m.File) }
 
-// installedModels: the catalogue's models that are downloaded.
+// installedModels: the catalog's models that are downloaded.
 func (s *Server) installedModels() []string {
 	out := []string{}
 	for i := range brainModels {
@@ -572,7 +572,7 @@ func (s *Server) handleAdminBrain(w http.ResponseWriter, r *http.Request) {
 		inUse := brain.wantRunning == m.ID
 		brain.mu.Unlock()
 		if inUse {
-			err = errors.New("The assistant is using this model; choose another first")
+			err = errors.New("Steward is using this model; choose another first")
 		} else {
 			os.Remove(s.modelPath(m))
 			os.Remove(s.modelPath(m) + ".part")

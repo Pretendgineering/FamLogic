@@ -367,7 +367,7 @@ func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) er
 			if c, ok := have[w.Source]; ok {
 				key := strings.TrimPrefix(w.Source, homeSource(p.ID))
 				_, starting := startOn[key]
-				if c.Every != w.Every || starting { // trash day moved, recycling went fortnightly, or a new start date
+				if c.Every != w.Every || starting { // trash day moved, recycling went biweekly, or a new start date
 					every := w.Every
 					if _, err := s.chores.update(c.ID, ChoreInput{Every: &every, Due: &due}, members); err != nil {
 						return err

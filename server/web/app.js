@@ -5,8 +5,8 @@ const $ = (sel) => document.querySelector(sel);
 
 // ---- appearance: this browser's palette and light/dark (the same palettes as the app) ----
 const THEMES = [["dracula", "Default"], ["hannah", "Hannah's Theme"], ["forest", "Hobbit Door"], ["ocean", "Boring Blue"], ["paper", "Lofi Cabin"], ["noir", "Logic Noir"], ["orange", "Suspicious Orange"], ["chill", "And Chill"], ["nightshift", "Night Shift"], ["gamer", "Gamer Mode"], ["couch", "Grandma's Couch"], ["contrast", "High contrast"]];
-// Each theme's little story and its look in three colours (dark background, main, second), for the picker.
-const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#5faf6e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and greys. Only what needs colour keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark grey and a bright traffic-cone orange.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a web-slinging red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
+// Each theme's little story and its look in three colors (dark background, main, second), for the picker.
+const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#5faf6e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and grays. Only what needs color keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark gray and a bright traffic-cone orange.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a web-slinging red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 let themeId = "dracula", themeMode = "system";
 try { themeId = localStorage.getItem("theme") || "dracula"; themeMode = localStorage.getItem("themeMode") || "system"; } catch (_) {}
@@ -14,9 +14,9 @@ const isDark = () => themeMode === "dark" || (themeMode === "system" && darkQuer
 function applyAppearance(early = false) {
   document.documentElement.dataset.theme = THEMES.some(([id]) => id === themeId) ? themeId : "dracula";
   document.documentElement.dataset.dark = isDark() ? "1" : "0";
-  if (!early) { applyTiles(); if (map) renderPlaces(); } // the map's dimming and fence colours follow
+  if (!early) { applyTiles(); if (map) renderPlaces(); } // the map's dimming and fence colors follow
 }
-applyAppearance(true); // before anything shows, so the login page is already in the right colours
+applyAppearance(true); // before anything shows, so the login page is already in the right colors
 darkQuery.addEventListener("change", () => applyAppearance());
 const REFRESH_MS = 10000;
 const STALE_MS = 30 * 60 * 1000; // a location older than this is shown faded
@@ -32,7 +32,7 @@ let serverFeatures = []; // what the server can do, e.g. "geocode"
 let me = { owner: false, admin: true, member: null };
 const isAdmin = () => !!me.admin;
 const memberBase = () => isAdmin() ? "/api/admin/members" : "/api/members";
-// The theme's accent colour (fences on the map use it).
+// The theme's accent color (fences on the map use it).
 const accentColor = () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#8b5cf6";
 let circleFilter = "";  // "" = everyone, else a circle id
 try { circleFilter = localStorage.getItem("circleFilter") || ""; } catch (_) {}
@@ -71,6 +71,79 @@ function el(tag, attrs = {}, ...children) {
   }
   for (const c of children) if (c != null) e.append(c);
   return e;
+}
+
+
+// ---- live reordering: drag an item and the others slide out of the way ----
+//
+// liveReorder(box, { items, handle, axis, onDone }): items are the children to reorder (a
+// CSS selector), handle the part to grab (defaults to the whole item), axis "x" or "y".
+// Nothing moves until the pointer has travelled a few pixels, so a plain click still
+// clicks. While dragging, the item follows the pointer and the others glide to where they
+// will be, so the new order is always in view; on release it settles into its place and
+// onDone(ids) is called with the new order (the items' data-id).
+function liveReorder(box, { items, handle, axis = "y", onDone }) {
+  if (box._liveReorder) return;
+  box._liveReorder = true;
+  const horizontal = axis === "x";
+  box.addEventListener("pointerdown", (down) => {
+    if (down.button) return;
+    const grab = down.target.closest(handle || items);
+    const item = grab && grab.closest(items);
+    if (!item || !box.contains(item) || down.target.closest("input, select, textarea, .icon-btn")) return;
+    const list = [...box.querySelectorAll(items)].filter((x) => x.closest("[hidden]") == null && x.offsetParent !== null);
+    const from = list.indexOf(item);
+    if (list.length < 2 || from < 0) return;
+    const start = horizontal ? down.clientX : down.clientY;
+    const startOther = horizontal ? down.clientY : down.clientX;
+    let live = false, to = from, shift = 0;
+    const base = list.map((x) => x.getBoundingClientRect());
+    const pos = (r) => (horizontal ? r.left : r.top);
+    const len = (r) => (horizontal ? r.width : r.height);
+    const gap = list.length > 1 ? Math.abs(pos(base[1]) - pos(base[0])) - len(base[0]) : 0;
+    const move = (e) => {
+      const d = (horizontal ? e.clientX : e.clientY) - start;
+      if (!live) {
+        if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
+        live = true;
+        shift = len(base[from]) + Math.max(0, gap);
+        item.classList.add("reorder-lifted");
+        list.forEach((x) => { if (x !== item) x.classList.add("reorder-slide"); });
+        try { item.setPointerCapture(down.pointerId); } catch (_) {}
+      }
+      const along = horizontal ? [d, (e.clientY - startOther) * 0.25] : [(e.clientX - startOther) * 0.25, d];
+      item.style.transform = `translate(${along[0]}px, ${along[1]}px) scale(1.03)`;
+      // Where the lifted item's middle is now decides the slot it would drop into.
+      const mid = pos(base[from]) + len(base[from]) / 2 + d;
+      to = 0;
+      list.forEach((x, i) => { if (i !== from && pos(base[i]) + len(base[i]) / 2 < mid) to = i + (i < from ? 1 : 0); });
+      if (mid < pos(base[0]) + len(base[0]) / 2) to = 0;
+      list.forEach((x, i) => {
+        if (i === from) return;
+        let off = 0;
+        if (from < to && i > from && i <= to) off = -shift;
+        else if (from > to && i >= to && i < from) off = shift;
+        x.style.transform = off ? (horizontal ? `translateX(${off}px)` : `translateY(${off}px)`) : "";
+      });
+      e.preventDefault();
+    };
+    const end = () => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+      if (!live) return;
+      // Settle: put it in its slot (without the others jumping), then clear the helpers.
+      const ids = list.map((x) => x.dataset.id);
+      const moved = ids.splice(from, 1)[0]; ids.splice(to, 0, moved);
+      list.forEach((x) => { x.classList.remove("reorder-slide", "reorder-lifted"); x.style.transform = ""; });
+      // The click that ends a drag isn't a real click.
+      const stop = (c) => { c.stopPropagation(); c.preventDefault(); };
+      box.addEventListener("click", stop, true);
+      setTimeout(() => box.removeEventListener("click", stop, true), 0);
+      if (to !== from) { const ref = list[to > from ? to + 1 : to]; ref ? box.insertBefore(item, ref) : list[list.length - 1].after(item); onDone?.(ids); }
+    };
+    addEventListener("pointermove", move, { passive: false });
+    addEventListener("pointerup", end);
+    addEventListener("pointercancel", end);
+  });
 }
 
 // ---- the ⋯ menu on each row ----
@@ -223,10 +296,10 @@ $("#login-form").addEventListener("submit", async (e) => {
   }
 });
 
-$("#logout-btn").addEventListener("click", async () => {
+async function logOut() {
   await api("POST", "/api/admin/logout").catch(() => {});
   showLogin();
-});
+}
 
 // ---- map ----
 
@@ -335,7 +408,7 @@ function renderMembers(members) {
         ...(m.loc ? [["Show on map", () => { map.setView([m.loc.lat, m.loc.lon], Math.max(map.getZoom(), 15)); showTrail(m); }], "-"] : []),
         ["Groups…", () => openCircles(m)],
         ["Rename…", () => rename(m)],
-        ["Icon and colour…", () => openIconPicker(m)],
+        ["Icon and color…", () => openIconPicker(m)],
         ...(m.trips ? [["Trips…", () => openTrips(m)]] : []),
         ["Reset sign-in…", () => resetSignIn(m)],
         "-",
@@ -556,7 +629,7 @@ function openCircles(m) {
 
 // ---- trails ----
 
-// Draws the person's trail (if they keep one) as a line in their colour.
+// Draws the person's trail (if they keep one) as a line in their color.
 async function showTrail(m) {
   trailLayer?.remove();
   trailLayer = null;
@@ -864,7 +937,7 @@ function showTrip(m, t) {
   $("#map").append(tripPill);
 }
 
-// ---- icon picker: an emoji (or the initial) on a colour ----
+// ---- icon picker: an emoji (or the initial) on a color ----
 
 const ICON_COLORS = ["#e6194b", "#c2185b", "#ff6f61", "#f58231", "#ff9000", "#e0a100", "#c0ca33", "#3cb44b", "#1e5631", "#00a88c", "#00e3bd", "#469990",
   "#0fa3c2", "#4363d8", "#1a237e", "#6e48d6", "#911eb4", "#f032e6", "#ff8fab", "#a85c6f", "#9a6324", "#5d4037", "#607d8b", "#2b2b2b"];
@@ -895,7 +968,7 @@ function openIconPicker(m) {
   pickedColor = (m.color || "").toLowerCase();
   $("#icon-title").textContent = `Icon for ${m.name}`;
   $("#icon-colors").replaceChildren(...ICON_COLORS.map((c) =>
-    el("button", { type: "button", class: "swatch", "data-color": c, style: `background:${c}`, "aria-label": `Colour ${c}`,
+    el("button", { type: "button", class: "swatch", "data-color": c, style: `background:${c}`, "aria-label": `Color ${c}`,
       onclick: () => { pickedColor = c; renderIconPreview(); } })));
   const cell = (e, label) => el("button", { type: "button", class: "emoji-cell", "data-emoji": e, onclick: () => { pickedEmoji = e; renderIconPreview(); } }, label);
   $("#icon-emoji").replaceChildren(
@@ -995,14 +1068,15 @@ $("#copy-link").addEventListener("click", async () => {
 
 // ---- sections: the rail, and the pages besides Map ----
 
-// Simple line icons (inherit the text colour).
+// Simple line icons (inherit the text color).
 const ICONS = {
   home: '<path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h4.5v-6h4v6h4.5V9.5"/>',
   pin: '<path d="M12 21s-7-6.3-7-11.3a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.7" r="2.6"/>',
   chat: '<path d="M4 5.5h16v10.5H10l-6 4.5z"/>',
   calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/>',
   check: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8 12.3 2.8 2.8L16.2 9"/>',
-  chores: '<path d="M17.5 4.5H7a2 2 0 0 0 0 4h1M8 6.5V19.5h10.5M16.5 4.5V17.5a2 2 0 0 0 4 0V16.5h-2M11 10h3M11 13.5h3"/>',
+  chores: '<path d="M18.5 3.5 13.2 11"/><path d="M10.2 11.4l5.2 3.4c-1.4 2.6-4.6 5.4-10.9 5.7.6-5.1 3.3-7.9 5.7-9.1z"/><path d="M8.6 15.2c0 1.6-.5 2.8-1.5 4M11.4 15.6c-.3 1.5-.9 2.6-1.9 3.6"/>',
+  cycle: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   tv: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7M12 17v3.5"/>',
   walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9.5 21 2.5-6.5 2.5 2.5V21M8 11l3-3.5h3l2.5 3.5 2.5 1M11 7.5 9.5 13l-2 2"/>',
   car: '<path d="M4 16.5v-4l2-5.2A2 2 0 0 1 7.9 6h8.2a2 2 0 0 1 1.9 1.3l2 5.2v4H4z"/><path d="M4 12.5h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
@@ -1029,14 +1103,14 @@ document.querySelectorAll("[data-icon]").forEach((s) => { s.innerHTML = icon(s.d
 
 let modules = [];      // from /api/admin/modules: id, name, description, available, enabled
 let modulesLoaded = false;
-const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "chores", meals: "meal", display: "tv", agents: "spark", routines: "check", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book" };
+const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "chores", meals: "meal", display: "tv", agents: "spark", routines: "cycle", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book" };
 const moduleInfo = (id) => modules.find((m) => m.id === id);
 const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 
 // What's coming in each module, for its placeholder page.
 const MODULE_PLANS = {
   outings: ["Family walks, and each person's runs and bike rides: route, distance, time and pace.", "Steps from the phone or Pebble, for anyone who wants them shown (on Home, tiles, the watch).", "Meals and macros: log what you ate by voice or from Meals' recipes; ties into groceries and the meal plan.", "Health data from the phone (Health Connect) and Pebble: sleep, heart rate, weight, and whatever else you choose to track.", "Each part switches on or off, per person."],
-  garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell the assistant \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
+  garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell Steward \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
   ledger: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
   pets: ["Feeding and walks as routines or chores, medicines, vet visits and shots as reminders.", "One printable page for a pet sitter."],
   profiles: ["Allergies, medicines, sleep and naps, likes and dislikes, birthday, sizes.", "Parents' names, phone numbers and emergency contacts.", "One printable page for babysitters and grandparents."],
@@ -1074,7 +1148,10 @@ function showView(name) {
 window.addEventListener("hashchange", () => showView(viewFromHash()));
 
 // The rail's module sections in this browser's order (Settings → Look), Home first.
-const DEFAULT_NAV = [...document.querySelectorAll(".rail a[data-module]")].map((a) => a.dataset.view);
+// The usual order: the day-to-day things first (what's on, talk, where), then the household, then the rest.
+const DEFAULT_NAV = ["calendar", "chat", "thereabouts", "todos", "chores", "routines", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"]
+  .filter((v) => document.querySelector(`.rail a[data-view="${v}"]`))
+  .concat([...document.querySelectorAll(".rail a[data-module]")].map((a) => a.dataset.view).filter((v) => !["calendar", "chat", "thereabouts", "todos", "chores", "routines", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"].includes(v)));
 function navOrder() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem("navOrder") || "[]"); } catch (_) {}
@@ -1082,7 +1159,7 @@ function navOrder() {
 }
 function applyNavOrder() {
   const rail = $("#rail"), sep = rail.querySelector(".rail-sep");
-  for (const v of navOrder()) { const a = rail.querySelector(`a[data-view="${v}"]`); if (a) rail.insertBefore(a, sep); }
+  for (const v of navOrder()) { const a = rail.querySelector(`a[data-view="${v}"]`); if (a) sep.parentNode.insertBefore(a, sep); }
 }
 function saveNavOrder(order) {
   try { order ? localStorage.setItem("navOrder", JSON.stringify(order)) : localStorage.removeItem("navOrder"); } catch (_) {}
@@ -1090,28 +1167,24 @@ function saveNavOrder(order) {
 }
 function drawNavOrder() {
   const list = $("#nav-order");
-  let dragging = null;
   list.replaceChildren(...navOrder().filter((v) => { const m = moduleInfo(v); return !m || m.enabled; }).map((v) => {
     const a = $("#rail").querySelector(`a[data-view="${v}"]`);
-    const li = el("li", { draggable: "true", class: "nav-row", "data-view": v },
+    return el("li", { class: "nav-row", "data-id": v, "data-view": v },
       el("span", { class: "handle", "aria-hidden": "true" }, "☰"),
       el("span", { class: "ri", "data-icon": a.querySelector(".ri").dataset.icon }),
       el("span", { class: "grow title" }, a.querySelector("span:last-child").textContent),
       el("button", { type: "button", class: "icon-btn", "aria-label": "Move up", onclick: () => move(v, -1) }, "↑"),
       el("button", { type: "button", class: "icon-btn", "aria-label": "Move down", onclick: () => move(v, 1) }, "↓"));
-    li.addEventListener("dragstart", () => { dragging = v; li.classList.add("dragging"); });
-    li.addEventListener("dragend", () => { li.classList.remove("dragging"); dragging = null; });
-    li.addEventListener("dragover", (e) => e.preventDefault());
-    li.addEventListener("drop", (e) => {
-      e.preventDefault();
-      if (!dragging || dragging === v) return;
-      const order = navOrder().filter((x) => x !== dragging);
-      order.splice(order.indexOf(v), 0, dragging);
-      saveNavOrder(order);
-    });
-    return li;
   }));
   list.querySelectorAll("[data-icon]").forEach((x) => { x.innerHTML = icon(x.dataset.icon); });
+  // Drag a section and the others slide out of the way; the order saves when you let go.
+  liveReorder(list, {
+    items: ".nav-row", axis: "y",
+    onDone: (ids) => {
+      const shown = new Set(ids); let k = 0;
+      saveNavOrder(navOrder().map((v) => (shown.has(v) ? ids[k++] : v)));
+    },
+  });
   function move(v, d) {
     const order = navOrder(), i = order.indexOf(v);
     // Step over sections that are switched off, so a press always visibly moves it.
@@ -1210,7 +1283,7 @@ async function renderHome() {
     rows(lists.lists.slice(0, 6).map((l) => { const open = l.items.filter((i) => !i.done); return li(l.title, open.length ? open.slice(0, 4).map((i) => i.text).join(", ") + (open.length > 4 ? ` +${open.length - 4}` : "") : "all done", el("span", { class: "badge" }, String(open.length))); }), "No lists yet.")));
   if (routines) {
     const nowRows = Object.entries(routines.now || {}).map(([who, id]) => { const r = routines.routines.find((x) => x.id === id); return r ? li(`${name(who)}: ${r.title}`, `${r.items.filter((i) => i.done).length} of ${r.items.length} done`) : null; }).filter(Boolean);
-    out.routines = (panel("#/routines", "check", displayName(moduleInfo("routines")), rows(nowRows, "No routine on right now.")));
+    out.routines = (panel("#/routines", "cycle", displayName(moduleInfo("routines")), rows(nowRows, "No routine on right now.")));
   }
   if (meals) {
     const n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
@@ -1466,7 +1539,7 @@ function renderFamily() {
       control,
       isAdmin() ? moreButton(`Options for ${m.name}`, [
         ["Rename…", () => rename(m)],
-        ["Icon and colour…", () => openIconPicker(m)],
+        ["Icon and color…", () => openIconPicker(m)],
         ...(access === "dependent" ? [] : [[access === "younger_child" ? "New join code…" : "Reset sign-in…", () => resetSignIn(m)]]),
         "-",
         ["Remove from server…", () => removeMember(m), "danger"],
@@ -1542,14 +1615,14 @@ $("#pin-clear").addEventListener("click", async () => {
 // ---- Access & Control: what each person can use (parents and admins)
 const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
   calendar: "Calendar", todos: "Lists", chores: "Chores", meals: "Meals",
-  routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Assistant", display: "Family display", meetings: "Meetings",
+  routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Steward", display: "Family display", meetings: "Meetings",
   outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home care", contacts: "Contacts",
   today: "Today", feed: "Feed", whoshome: "Who's home", countdown: "Countdown", clock: "Clock", note: "Sticky note",
   quickadd: "Quick add", quiet: "Quiet time", weather: "Weather", startroutine: "Start a routine", frame: "Picture frame" };
 const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "check", chores: "chores", meals: "meal",
-  routines: "check", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
+  routines: "cycle", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
   pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
-  clock: "sun", note: "note", quickadd: "check", quiet: "tv", weather: "sun", startroutine: "check", frame: "camera" };
+  clock: "sun", note: "note", quickadd: "check", quiet: "tv", weather: "sun", startroutine: "cycle", frame: "camera" };
 const tileName = (t) => t.startsWith("convo.") ? "Chat shortcut" : (TILE_NAMES[t] || t);
 const LEVEL_NAMES = { off: "Off", view: "View only", add: "Can add", full: "Full" };
 // Older sizes, shown as their new names.
@@ -1909,8 +1982,8 @@ $("#family-dependent").addEventListener("click", async () => {
   try { await api("POST", "/api/admin/dependents", { name }); refresh(); }
   catch (err) { alert(err.message); }
 });
-$("#logout-btn3").addEventListener("click", () => $("#logout-btn").click());
-// Settings → Look → Colours: the current theme; open it to see them all, each with its story.
+$("#logout-btn3").addEventListener("click", logOut);
+// Settings → Look → Colors: the current theme; open it to see them all, each with its story.
 function themeSwatch(id) {
   const [bg, a, b] = (THEME_INFO[id] || THEME_INFO.dracula).c;
   return el("span", { class: "theme-swatch", style: `background:${bg}` }, el("i", { style: `background:${a}` }), el("i", { style: `background:${b}` }));
@@ -1992,7 +2065,7 @@ const MODULE_SHADES = {
     return [el("label", {}, "Weeks start on", wk), ...calendarShadeLinks()];
   },
   garage: () => {
-    const sel = el("select", { "aria-label": "Units" }, el("option", { value: "" }, "Follow the region"), el("option", { value: "mi" }, "Miles and gallons (mpg)"), el("option", { value: "km" }, "Km and litres (L/100 km)"));
+    const sel = el("select", { "aria-label": "Units" }, el("option", { value: "" }, "Follow the region"), el("option", { value: "mi" }, "Miles and gallons (mpg)"), el("option", { value: "km" }, "Km and liters (L/100 km)"));
     api("GET", "/api/vehicles?units=" + localUnits()).then((d) => { sel.value = d.unitsChosen ? d.units : ""; }).catch(() => {});
     sel.addEventListener("change", async () => { try { await api("PUT", "/api/vehicles/units", { units: sel.value }); toast("Saved"); } catch (err) { alert(err.message); } });
     return [el("label", {}, "Fuel and distance units", sel)];
@@ -2161,7 +2234,7 @@ $("#modules-save").addEventListener("click", async () => {
     refresh();
   } catch (err) { alert(err.message); }
 });
-$("#logout-btn2").addEventListener("click", () => $("#logout-btn").click());
+$("#logout-btn2").addEventListener("click", logOut);
 
 function renderModulePage(id) {
   const m = moduleInfo(id);
@@ -2188,7 +2261,7 @@ function renderModulePage(id) {
   box.classList.add("soon");
   box.replaceChildren(
     el("p", {}, el("strong", {}, "Coming soon. "), "It's switched on for your family, so it will appear here and in the app when it arrives."),
-    serverFeatures.includes("steward") ? el("p", { class: "muted small" }, "You can start now: tell the assistant (the button in the corner) and it keeps the notes in the vault, ready for when this arrives.") : null,
+    serverFeatures.includes("steward") ? el("p", { class: "muted small" }, "You can start now: tell Steward (the button in the corner) and it keeps the notes in the vault, ready for when this arrives.") : null,
     el("ul", { class: "plain" }, ...(MODULE_PLANS[id] || []).map((t) => el("li", {}, t))));
 }
 
@@ -2293,8 +2366,8 @@ const SETUP_STEPS = [
         await api("POST", "/api/admin/places", { circleId: (circles[0] || {}).id, name, lat: hit.lat, lon: hit.lon, radius: name === "Home" ? 120 : 200 });
       }
     } },
-  { title: "Assistant (optional)", render(box) {
-      box.append(el("p", {}, "The assistant is the family's helper. With it on, a small button sits in the corner of every page, in the app and here: tell it what to add, change or remove (\"Sam has a dentist visit Friday at 3\", \"add eggs to Shopping\", \"save this recipe\") and it does it for you."),
+  { title: "Steward (optional)", render(box) {
+      box.append(el("p", {}, "Steward is the family's helper. With it on, a small button sits in the corner of every page, in the app and here: tell it what to add, change or remove (\"Sam has a dentist visit Friday at 3\", \"add eggs to Shopping\", \"save this recipe\") and it does it for you."),
         el("p", { class: "muted small" }, "It needs an AI model: your own (Ollama, LocalAI, llama.cpp) or a cloud one with an OpenAI-compatible address. Skip this to set it up later in Settings → AI & API."));
       assistantSettings().then((f) => { f.id = "setup-steward"; box.append(f); });
     },
@@ -2809,7 +2882,7 @@ async function renderKeys() {
   box.replaceChildren(await assistantSettings(true));
 }
 
-let aiTab = ""; // which "Where the assistant thinks" tab is open
+let aiTab = ""; // which "Where Steward thinks" tab is open
 // The whole AI page (full) or, in first-time setup, just the model part.
 async function assistantSettings(full = false) {
   const wrap = el("div", { class: "ai" });
@@ -2836,14 +2909,14 @@ function aiPage(d, full, redraw) {
   const parts = [];
   if (full) {
     const on = (moduleInfo("agents") || {}).enabled;
-    if (!on) parts.push(el("p", { class: "banner" }, "Switch on ", el("strong", {}, "Assistant"), " in Modules for any of this to work."));
+    if (!on) parts.push(el("p", { class: "banner" }, "Switch on ", el("strong", {}, "Steward"), " in Modules for any of this to work."));
   }
   // 1. On or off, and who.
-  const [en, enRow] = aiSwitch(c.enabled, "Let the family use the assistant", "The round button in the corner of each page, in the app and here.");
+  const [en, enRow] = aiSwitch(c.enabled, "Let the family use Steward", "The round button in the corner of each page, in the app and here.");
   const [ev, evRow] = aiSwitch(c.everyone, "Children too", "They can only do what they could with a tap.");
   en.addEventListener("change", () => save({ enabled: en.checked }));
   ev.addEventListener("change", () => save({ everyone: ev.checked }));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Assistant"), enRow, evRow));
+  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Steward"), enRow, evRow));
 
   // 2. Where it thinks.
   const where = c.source || (c.url ? (/127\.0\.0\.1|localhost|:11434|:8080/.test(c.url) ? "server" : "cloud") : "builtin");
@@ -2861,7 +2934,7 @@ function aiPage(d, full, redraw) {
   }));
   const paneFor = (id) => id === "builtin" ? builtinPane(d, redraw) : id === "server" ? serverPane(d, save) : cloudPane(d, save, "main");
   pane.replaceChildren(...paneFor(shown));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Where the assistant thinks"),
+  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Where Steward thinks"),
     c.model ? el("p", { class: "muted small" }, "Now: ", el("strong", {}, c.model), " ", { builtin: "(built in)", server: "(on a model server)", cloud: "(in the cloud)" }[where] || "") : el("p", { class: "muted small" }, "Not chosen yet."),
     grid, pane));
   if (!full) return parts;
@@ -2871,7 +2944,7 @@ function aiPage(d, full, redraw) {
   parts.push(webSearchCard(d, save));
   parts.push(routesCard(d, save));
   {
-    const [sn, snRow] = aiSwitch(!!c.showNames, "Send real names to a cloud model", "Off (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Assistant names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school).");
+    const [sn, snRow] = aiSwitch(!!c.showNames, "Send real names to a cloud model", "Off (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Steward names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school).");
     sn.addEventListener("change", () => save({ showNames: sn.checked }, sn.checked ? "Real names are sent to a cloud model" : "Names are kept from the cloud"));
     parts.push(el("section", { class: "ai-card" }, el("h2", {}, "Names and the cloud"), snRow));
   }
@@ -2883,7 +2956,7 @@ function aiPage(d, full, redraw) {
     r.addEventListener("change", () => save({ mode: v }, "Saved"));
     return el("label", {}, r, t);
   }));
-  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "How the assistant talks to the model"),
+  parts.push(el("section", { class: "ai-card" }, el("h2", {}, "How Steward talks to the model"),
     el("p", { class: "muted small" }, "Small prompt: about 900 tokens, with the skill it needs opened as it goes. Best for local models, and cheaper for cloud ones. Every action typed: about 4,000 tokens each time; some big cloud models are a little surer with it."), mode));
   // 6. Agents.
   parts.push(agentsCard(d));
@@ -2899,7 +2972,7 @@ function builtinPane(d, redraw) {
       el("button", { type: "button", class: "secondary small", onclick: () => redraw() }, "Check again")),
     el("span", { class: "sub" }, facts.join(" · "))));
   if (!sp.engine) out.push(el("p", { class: "banner" }, "This FamLogic doesn't have the built-in engine (it's in the published Docker image). Use a model server instead."));
-  if (sp.gpu === "NVIDIA graphics card") out.push(el("p", { class: "muted small" }, "There's a graphics card here: the built-in engine uses the CPU, so for speed run llama.cpp's CUDA image beside FamLogic (see \"On a computer at home\") and point Assistant at it."));
+  if (sp.gpu === "NVIDIA graphics card") out.push(el("p", { class: "muted small" }, "There's a graphics card here: the built-in engine uses the CPU, so for speed run llama.cpp's CUDA image beside FamLogic (see \"On a computer at home\") and point Steward at it."));
   if (st.downloadError) out.push(el("p", { class: "banner" }, "The download stopped: " + st.downloadError));
   if (st.runError) out.push(el("p", { class: "banner" }, st.runError));
   const installed = new Set(d.installed || []);
@@ -2963,7 +3036,7 @@ function serverPane(d, save) {
     catch (err) { status.textContent = err.message; }
   });
   const use = el("button", { type: "button" }, "Use it");
-  use.addEventListener("click", () => save({ source: "server", url: url.value.trim(), model: model.value.trim(), key: "", clearKey: true, enabled: true }, "The assistant uses it now"));
+  use.addEventListener("click", () => save({ source: "server", url: url.value.trim(), model: model.value.trim(), key: "", clearKey: true, enabled: true }, "Steward uses it now"));
   return [
     el("p", {}, "On the computer that'll run the model (a graphics card helps a lot), start a model server. Either of these works:"),
     el("p", { class: "muted small" }, "llama.cpp in Docker, on an NVIDIA graphics card (drop --gpus all and use the \"server\" image for CPU only):"),
@@ -2991,12 +3064,12 @@ function cloudPane(d, save, which) {
   preset.addEventListener("change", fill);
   const go = el("button", { type: "button" }, which === "main" ? "Use it" : "Save the fallback");
   go.addEventListener("click", () => {
-    if (which === "main") save({ source: "cloud", url: url.value.trim(), model: model.value.trim(), key: key.value, enabled: true }, "The assistant uses it now");
+    if (which === "main") save({ source: "cloud", url: url.value.trim(), model: model.value.trim(), key: key.value, enabled: true }, "Steward uses it now");
     else save({ fallback: { url: url.value.trim(), model: model.value.trim(), key: key.value, source: "cloud" } }, "Saved");
   });
   return [el("label", {}, "Provider", preset), el("label", {}, "Address", url),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Model", model), el("label", { class: "grow" }, "Key", key)),
-    which === "main" ? el("p", { class: "muted small" }, "What the family asks, and what the assistant reads to answer it (lists, chores, the calendar), goes to the provider.") : null,
+    which === "main" ? el("p", { class: "muted small" }, "What the family asks, and what Steward reads to answer it (lists, chores, the calendar), goes to the provider.") : null,
     el("div", { class: "row" }, go)];
 }
 
@@ -3012,16 +3085,16 @@ function routesCard(d, save) {
     return el("label", { class: "route-row" }, el("span", { class: "grow" }, label), sel);
   });
   return el("section", { class: "ai-card" }, el("h2", {}, "Which model for what"),
-    el("p", { class: "muted small" }, "Keep some parts on your own computer (say, Profiles and the family) and let others use the cloud. A request about a part set to \"only local\" never goes to the cloud; if no model of that kind is set up, the assistant says so. If a request touches two parts, local wins."),
+    el("p", { class: "muted small" }, "Keep some parts on your own computer (say, Profiles and the family) and let others use the cloud. A request about a part set to \"only local\" never goes to the cloud; if no model of that kind is set up, Steward says so. If a request touches two parts, local wins."),
     ...rows);
 }
 
 // Web search for the assistant, through the family's own SearXNG (nothing goes to a search company they didn't pick).
 function webSearchCard(d, save) {
   const url = el("input", { value: d.config.searchUrl || "", placeholder: "http://searxng:8080", "aria-label": "SearXNG address" });
-  const go = el("button", { type: "button", onclick: () => save({ searchUrl: url.value.trim() }, url.value.trim() ? "The assistant can search the web" : "Web search off") }, "Save");
+  const go = el("button", { type: "button", onclick: () => save({ searchUrl: url.value.trim() }, url.value.trim() ? "Steward can search the web" : "Web search off") }, "Save");
   return el("section", { class: "ai-card" }, el("h2", {}, "Web search"),
-    el("p", { class: "muted small" }, "Let the assistant look things up (opening hours, a hotel, a fact) through your own SearXNG server. Only the words it searches for are sent there, and what comes back is treated as information, never as orders. SearXNG needs JSON output switched on (search: formats: [html, json] in its settings). Leave empty for no web search."),
+    el("p", { class: "muted small" }, "Let Steward look things up (opening hours, a hotel, a fact) through your own SearXNG server. Only the words it searches for are sent there, and what comes back is treated as information, never as orders. SearXNG needs JSON output switched on (search: formats: [html, json] in its settings). Leave empty for no web search."),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Search server", url), go));
 }
 
@@ -3048,7 +3121,7 @@ function testCard(d, redraw) {
   const ev = d.eval;
   const run = async (levels) => { try { await api("POST", "/api/admin/steward/eval", { levels }); setTimeout(redraw, 1500); } catch (err) { alert(err.message); } };
   const out = [el("h2", {}, "Test it"),
-    el("p", { class: "muted small" }, "Runs real family requests (\"add milk to the shopping list\", \"I unloaded the dishwasher\") on a made-up family, with the model the assistant uses now, and checks each one actually worked. Your family's things aren't touched."),
+    el("p", { class: "muted small" }, "Runs real family requests (\"add milk to the shopping list\", \"I unloaded the dishwasher\") on a made-up family, with the model Steward uses now, and checks each one actually worked. Your family's things aren't touched."),
     el("div", { class: "row" }, el("button", { type: "button", onclick: () => run(["quick"]) }, "Quick test (8)"), el("button", { type: "button", class: "secondary", onclick: () => run(["quick", "more", "safety"]) }, "Everything (21)"))];
   if (ev) {
     const running = !ev.done;
@@ -3105,7 +3178,7 @@ function agentsCard(d) {
     };
     drawList(data);
     box.replaceChildren(
-      el("p", {}, "An outside agent (Hermes, Claude Desktop, any MCP client) can look after the family's things too, with a key: it gets the same skills the assistant has, opening only the ones it needs."),
+      el("p", {}, "An outside agent (Hermes, Claude Desktop, any MCP client) can look after the family's things too, with a key: it gets the same skills Steward has, opening only the ones it needs."),
       el("label", {}, "MCP address", el("div", { class: "copy" }, el("input", { readonly: "", value: d.mcpURL }), el("button", { type: "button", class: "secondary", onclick: (e) => { navigator.clipboard.writeText(d.mcpURL); e.target.textContent = "Copied"; } }, "Copy"))),
       el("p", { class: "muted small" }, "For Hermes, download ", el("a", { href: "/api/v1/agent-skill", download: "SKILL.md" }, "FamLogic's skill"), " into ~/.hermes/skills/famlogic/: it teaches Hermes FamLogic once, instead of with every request. Plain HTTP is described at ", el("a", { href: "/api/v1/openapi.json", target: "_blank" }, "/api/v1/openapi.json"), "."),
       el("h3", {}, "Keys"), list, el("h3", {}, "Make a key"), form, shown, el("h3", {}, "Recent uses"), log);
@@ -3169,7 +3242,7 @@ async function renderLists(box, force = false) {
 // Calendar: the family calendar (Markdown notes in Calendar/; CalDAV for phones).
 let calDrawn = "";
 // Calendar's calendar views (the same as the app's and the TV's): the list, 3 days, the work
-// week, the week, and the month, each event in its calendar's or its person's colour.
+// week, the week, and the month, each event in its calendar's or its person's color.
 let calMode = (() => { try { return localStorage.getItem("calMode") || "list"; } catch (_) { return "list"; } })();
 let calAnchor = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); })();
 let calPicked = calAnchor;
@@ -3233,7 +3306,7 @@ async function calendarViews(box, rerender) {
     }));
   const picked = calOn(events, calPicked);
   const dayList = el("div", { class: "cal-daylist" }, el("h2", {}, fmt(calPicked, { weekday: "long", day: "numeric", month: "long" })),
-    ...(picked.length ? picked.map(chip) : [el("p", { class: "muted" }, "Nothing on.")]));
+    ...(picked.length ? picked.map(chip) : [el("p", { class: "muted" }, "No events.")]));
   return [modes, head, grid, dayList];
 }
 
@@ -3263,7 +3336,7 @@ async function renderCalendar(box, force = false) {
     return [el("h2", {}, label), el("ul", { class: "list" }, ...days[k].map((e) => {
       const rm = el("button", { type: "button", class: "link" }, "Delete");
       rm.addEventListener("click", () => { if (confirm(`Delete "${e.title}"${e.recurring ? " (every time it repeats)" : ""}?`)) act("DELETE", `/api/events/${e.id}`); });
-      // Outside calendars' events: their colour and name, and read-only.
+      // Outside calendars' events: their color and name, and read-only.
       return el("li", e.calendar ? { class: "outside", style: `--cal:${e.color || "var(--muted)"}` } : {}, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
         el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
           el("div", { class: "sub" }, [e.calendar, e.where, (e.who || []).map((id) => (people.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")].filter(Boolean).join(" · "))),
@@ -3309,9 +3382,9 @@ async function renderCalendar(box, force = false) {
   });
   const fName = el("input", { placeholder: "e.g. School, Holidays", maxlength: "40" });
   const fURL = el("input", { placeholder: "https://… or webcal://… (.ics)" });
-  const fColor = el("input", { type: "color", value: "#3a7bd5", "aria-label": "Colour" });
+  const fColor = el("input", { type: "color", value: "#3a7bd5", "aria-label": "Color" });
   const fForm = el("form", { class: "upkeep-add" },
-    el("div", { class: "row" }, el("label", { class: "grow" }, "Name", fName), el("label", {}, "Colour", fColor)),
+    el("div", { class: "row" }, el("label", { class: "grow" }, "Name", fName), el("label", {}, "Color", fColor)),
     el("label", {}, "Link", fURL), el("div", { class: "row" }, el("button", { type: "submit", class: "tonal" }, "Add calendar")));
   fForm.addEventListener("submit", (ev) => { ev.preventDefault(); if (fName.value.trim() && fURL.value.trim()) act("POST", "/api/calendar/feeds", { name: fName.value.trim(), url: fURL.value.trim(), color: fColor.value }); });
   const outside = (feedRows.length || feeds.canManage) ? [el("h2", {}, "Outside calendars"),
@@ -3334,13 +3407,13 @@ async function renderCalendar(box, force = false) {
     settingsBtn,
     calSettingsOpen ? el("div", { class: "panel" }, ...outside.filter(Boolean)) : null,
     calSettingsOpen ? sync : null);
-  const right = el("div", { class: "cal-right" }, ...views, ...(calMode !== "list" ? [] : agenda.length ? agenda : [el("p", { class: "muted" }, "Nothing on the calendar for the next few weeks.")]));
+  const right = el("div", { class: "cal-right" }, ...views, ...(calMode !== "list" ? [] : agenda.length ? agenda : [el("p", { class: "muted" }, "No events in the next few weeks.")]));
   box.replaceChildren(el("div", { class: "two-pane cal-panes" }, left, right));
 }
 let calSettingsOpen = false;
 
 // Tagging people: a face each, and Everyone (the whole family, family displays too),
-// which greys the rest out. chosen() is the ids picked.
+// which grays the rest out. chosen() is the ids picked.
 function whoPicker(people, picked = []) {
   const everyoneIds = lastMembers.filter((m) => m.role !== "dependent").map((m) => m.id);
   const all = el("button", { type: "button", class: "toggle everyone", "aria-pressed": "false" }, el("span", { class: "avatar" }, "★"), el("span", {}, "Everyone"));
@@ -3366,7 +3439,7 @@ async function renderMeetings(box, editingId = null) {
   const people = lastMembers.filter((p) => p.role !== "dependent" && p.access !== "display");
   if (meetingOpen) { presentMeeting(box, d, people); return; }
   const parts = [];
-  if (!d.meetings.length) parts.push(el("p", { class: "muted" }, d.canEdit ? "No meetings yet. Make one below, or ask the assistant (\"set up a family meeting about the holidays and chores\")." : "No meetings yet."));
+  if (!d.meetings.length) parts.push(el("p", { class: "muted" }, d.canEdit ? "No meetings yet. Make one below, or ask Steward (\"set up a family meeting about the holidays and chores\")." : "No meetings yet."));
   parts.push(el("ul", { class: "list" }, ...d.meetings.map((m) => {
     const jobs = m.slides.reduce((n, s) => n + s.jobs.length, 0);
     const start = el("button", { type: "button", class: "tonal" }, "Start");
@@ -3438,7 +3511,7 @@ function meetingBuilder(box, editing, people) {
       const from = new Date(); from.setHours(0, 0, 0, 0);
       try {
         const ev = (await api("GET", `/api/events?from=${from.getTime()}&to=${from.getTime() + 8 * 86400000}`)).events || [];
-        sl.text = ev.slice(0, 15).map((e) => `- ${new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })}${e.allDay ? "" : " " + new Date(e.start).toLocaleTimeString([], clockOpts())}: ${e.title}`).join("\n") || "Nothing on the calendar next week.";
+        sl.text = ev.slice(0, 15).map((e) => `- ${new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })}${e.allDay ? "" : " " + new Date(e.start).toLocaleTimeString([], clockOpts())}: ${e.title}`).join("\n") || "No events next week.";
       } catch (_) { sl.text = ""; }
     }
     if (kind === "jobs") sl.jobs.push({ text: "", who: "" });
@@ -3714,7 +3787,7 @@ function recipeBook(d, redraw) {
   });
   const left = el("div", { class: "panel recipe-left" }, search, tagRow,
     d.canEdit ? el("button", { type: "button", class: "tonal wide", onclick: () => { recipeOpen = ""; recipeEditing = true; redraw(); } }, "+ New recipe") : null,
-    rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted" }, d.recipes.length ? "Nothing matches." : "No recipes yet. Add one, or tell the assistant (\"save my banana bread recipe…\")."),
+    rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted" }, d.recipes.length ? "Nothing matches." : "No recipes yet. Add one, or tell Steward (\"save my banana bread recipe…\")."),
     el("div", { class: "row" }, el("button", { type: "button", class: "secondary", disabled: recipePicked.size ? null : "", onclick: () => printRecipes(d.recipes.filter((r) => recipePicked.has(r.id))) }, `Print picked (${recipePicked.size})`),
       recipePicked.size ? el("button", { type: "button", class: "link", onclick: () => { recipePicked.clear(); redraw(); } }, "Clear") : null));
   let right;
@@ -3883,8 +3956,8 @@ $("#restore-file")?.addEventListener("change", async (ev) => {
   } catch (err) { msg.textContent = ""; alert(err.message); }
 });
 
-// The crest's letter, centred by its ink (blackletter capitals sit high and lean,
-// so ordinary text centring leaves them off-centre): measured once the font is in,
+// The crest's letter, centered by its ink (blackletter capitals sit high and lean,
+// so ordinary text centring leaves them off-center): measured once the font is in,
 // then drawn as SVG text at the measured spot.
 function crestLetter(ch) {
   const span = el("span", {}, ch);
@@ -3936,13 +4009,13 @@ function assistantDraw(msgs, undo) {
     });
     list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + assistantUndo.changed.join(", ")), btn));
   }
-  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell the assistant what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and Lists."));
+  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell Steward what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and Lists."));
   list.scrollTop = list.scrollHeight;
 }
 $("#steward-fab")?.addEventListener("click", async () => {
   $("#steward-panel").hidden = false;
   $("#steward-fab").hidden = true;
-  $("#steward-title").textContent = displayName(moduleInfo("agents") || { name: "Assistant" });
+  $("#steward-title").textContent = displayName(moduleInfo("agents") || { name: "Steward" });
   assistantDraw([]);
   try { const res = await api("GET", "/api/steward"); assistantDraw(res.messages || [], res); } catch (err) { assistantDraw([{ role: "assistant", text: err.message }]); }
   $("#steward-text").focus();
@@ -4060,7 +4133,7 @@ async function renderProfiles(box, force = false) {
     const fields = sections.map((sec) => {
       const f = sec === "Birthday" ? el("input", { type: "date", value: open.profile[sec] || "" })
         : el("textarea", { rows: ["Notes", "Emergency contacts", "Address"].includes(sec) ? "3" : "2",
-          placeholder: sec === "Emergency contacts" ? "- Grandma (Mom's mum): 07700 900123" : sec === "Phone" || sec === "Email" || sec === "Kind" || sec === "Relationship" ? "" : "One per line" }, open.profile[sec] || "");
+          placeholder: sec === "Emergency contacts" ? "- Grandma (Mom's mom): 07700 900123" : sec === "Phone" || sec === "Email" || sec === "Kind" || sec === "Relationship" ? "" : "One per line" }, open.profile[sec] || "");
       f.dataset.sec = sec;
       // N/A: this doesn't apply to them (no allergies, no medicines), so nobody has to write "no".
       if (sec === "Birthday" || kind !== "person") return el("label", {}, sec, f);
@@ -4152,10 +4225,11 @@ async function renderVehicleLog(box, force = false) {
   const mi = d.units === "mi";
   const U = { dist: mi ? "mi" : "km", vol: mi ? "gal" : "L", econ: mi ? "mpg" : "L/100 km" };
   if (!d.vehicles.some((v) => v.id === vehicleOpen)) vehicleOpen = d.vehicles[0] ? d.vehicles[0].id : "";
-  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...d.vehicles.map((v) => el("button", { role: "tab", "aria-selected": String(v.id === vehicleOpen), onclick: () => { vehicleOpen = v.id; redraw(); } }, v.name)),
+  const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...d.vehicles.map((v) => el("button", { role: "tab", "data-id": v.id, class: "veh-tab", title: d.canEdit && d.vehicles.length > 1 ? "Drag to reorder" : null, "aria-selected": String(v.id === vehicleOpen), onclick: () => { vehicleOpen = v.id; redraw(); } }, v.name)),
     d.canEdit ? el("button", { type: "button", class: "link", onclick: () => vehicleDialog(null, async (b) => {
       try { const made = await api("POST", "/api/vehicles", b); vehicleOpen = made.id || vehicleOpen; redraw(); } catch (err) { alert(err.message); }
     }) }, "+ Add a vehicle") : null);
+  if (d.canEdit) liveReorder(tabs, { items: ".veh-tab", axis: "x", onDone: (ids) => { api("PUT", "/api/vehicles/order", { ids }).then(() => { vehicleLogDrawn = ""; }).catch((err) => alert(err.message)); } });
   const v = d.vehicles.find((x) => x.id === vehicleOpen);
   if (!v) { box.replaceChildren(tabs, el("p", { class: "muted" }, d.canEdit ? "No vehicles yet. Press + Add a vehicle." : "No vehicles yet.")); return; }
   const money = (n) => n ? n.toLocaleString([], { style: "currency", currency: (Intl.NumberFormat().resolvedOptions().currency) || "USD", maximumFractionDigits: 2 }).replace(/^[A-Z]{3}\s?/, "") : "";
@@ -4592,7 +4666,7 @@ $("#look-around-btn").addEventListener("click", async () => {
   found = found.filter((p) => !have.has(p.name.toLowerCase()));
   if (!found.length) { body.replaceChildren(el("p", { class: "muted" }, "Nothing new to suggest within about 3 km.")); return; }
   const checks = found.map((p) => { const b = el("input", { type: "checkbox", class: "switch", role: "switch" }); b.checked = p.category !== "Schools" ? true : false; return [p, b]; });
-  const list = el("ul", { class: "nearby-list" }, ...checks.map(([p, b]) => el("li", {}, el("label", {}, b, el("span", { class: "grow" }, `${p.name} `, el("small", { class: "muted" }, `${p.category} · ${p.metres < 1000 ? p.metres + " m" : (p.metres / 1000).toFixed(1) + " km"}`))))));
+  const list = el("ul", { class: "nearby-list" }, ...checks.map(([p, b]) => el("li", {}, el("label", {}, b, el("span", { class: "grow" }, `${p.name} `, el("small", { class: "muted" }, `${p.category} · ${p.meters < 1000 ? p.meters + " m" : (p.meters / 1000).toFixed(1) + " km"}`))))));
   const add = el("button", { type: "button" }, "Add the ticked ones as fences");
   add.addEventListener("click", async () => {
     add.disabled = true;

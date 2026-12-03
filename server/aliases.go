@@ -26,7 +26,7 @@ type aliasSet struct {
 }
 
 func aliasPath(vaultDir string) string {
-	return filepath.Join(vaultDir, "_FamLogic", "Assistant names.md")
+	return filepath.Join(vaultDir, "_FamLogic", "Steward names.md")
 }
 
 // aliases reads the table, adding a row for everyone who isn't in it yet, and builds the replacers.
@@ -90,7 +90,7 @@ func parseAliasRows(text string) []aliasRow {
 
 func renderAliasRows(rows []aliasRow) string {
 	var b strings.Builder
-	b.WriteString("# Names kept from the cloud\n\nWhen the assistant uses a model in the cloud, each real word in the right column is sent as the word in the left, and turned back when the answer comes. Add a row to keep anything else private (a street, a school). Change a left word to rename an alias.\n\n| Sent instead | Real |\n|---|---|\n")
+	b.WriteString("# Names kept from the cloud\n\nWhen Steward uses a model in the cloud, each real word in the right column is sent as the word in the left, and turned back when the answer comes. Add a row to keep anything else private (a street, a school). Change a left word to rename an alias.\n\n| Sent instead | Real |\n|---|---|\n")
 	for _, r := range rows {
 		fmt.Fprintf(&b, "| %s | %s |\n", r.Alias, r.Real)
 	}

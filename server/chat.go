@@ -61,7 +61,7 @@ type Conversation struct {
 	// "pending" (a child's new group, waiting for a parent's OK), "paused" (read
 	// only) or "blocked" (hidden from the children in it).
 	Status string `json:"status,omitempty"`
-	// The chat's icon (family chat and groups): an emoji and a colour; "" = the default.
+	// The chat's icon (family chat and groups): an emoji and a color; "" = the default.
 	Emoji string `json:"emoji,omitempty"`
 	Color string `json:"color,omitempty"`
 }
@@ -135,7 +135,7 @@ INSERT OR IGNORE INTO conversations (id, kind, name, created_at) VALUES ('family
 		db.Close()
 		return nil, err
 	}
-	// Added in 0.20: an icon (emoji and colour) for the family chat and groups.
+	// Added in 0.20: an icon (emoji and color) for the family chat and groups.
 	for _, col := range []string{"emoji", "color"} {
 		if _, err := db.Exec(`ALTER TABLE conversations ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
@@ -325,7 +325,7 @@ func (c *ChatStore) ForgetMember(member string) error {
 	return err
 }
 
-// SetIcon sets a family or group chat's emoji and colour.
+// SetIcon sets a family or group chat's emoji and color.
 func (c *ChatStore) SetIcon(id, emoji, color string) error {
 	_, err := c.db.Exec(`UPDATE conversations SET emoji = ?, color = ? WHERE id = ? AND kind != 'direct'`, emoji, color, id)
 	return err

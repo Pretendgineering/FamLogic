@@ -51,7 +51,7 @@ Schedules/               which routine is current when: School days.md
 - A note's kind comes from its `type` field, not its folder, but please use the folders
   above so people can find things.
 - Make a missing folder if you need it. Other folders and files are fine too; FamLogic
-  ignores what it doesn't recognise.
+  ignores what it doesn't recognize.
 
 ## Every note: front matter, then the body
 
@@ -150,7 +150,7 @@ stars: 2
 ---
 # Bins out
 
-Green and black bins to the kerb on Sunday evening.
+Green and black bins to the curb on Sunday evening.
 
 - [x] 2026-11-24 done by [[Sam]]
 - [ ] 2026-12-01
@@ -275,7 +275,7 @@ a group or tag.
 
 ### Coming soon: Health, Vehicles, Budget, Pets, Contacts (Profiles and Home care are built)
 These modules aren't built yet, but a family can switch them on and keep their notes now
-(by hand, or by telling Assistant). FamLogic will read these notes when each module arrives,
+(by hand, or by telling Steward). FamLogic will read these notes when each module arrives,
 so use the folders and fields below. Logs are dated lines in the body, newest last.
 
 ```

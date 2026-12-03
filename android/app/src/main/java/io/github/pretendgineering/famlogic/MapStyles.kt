@@ -24,7 +24,7 @@ object MapStyles {
             "https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors",
         ),
         MapStyle(
-            "hot", "Humanitarian", "Softer colours with fewer labels, so people stand out.",
+            "hot", "Humanitarian", "Softer colors with fewer labels, so people stand out.",
             "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
             "© OpenStreetMap contributors · tiles by HOT, hosted by OSM France",
         ),

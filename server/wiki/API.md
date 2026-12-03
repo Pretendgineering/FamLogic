@@ -67,15 +67,15 @@ FamLogic's HTTP API, used by the Android app, the web console, the Pebble bridge
 | `PUT /api/admin/vault {path, copy}` | the console | Use another folder for the notes, then restart |
 | `POST /api/report {kind: bug or feature, text, app?, device?}`; `GET /api/report` | `Bearer <token>` | Report a problem or send an idea: saved on the server (`reports/`), emailed to the address built into the image if one is set, and the admin is told. Only the words and versions are sent |
 | `GET /api/feed?from=<ms>&to=<ms>` | `Bearer <token>`, a key with `feed` | The family feed (default the last 24 hours, at most 8 days): `{items:[event]}` newest first, the same visibility as alerts |
-| `GET /api/assistant`; `POST /api/assistant {text}`; `DELETE /api/assistant` | `Bearer <token>` (grown-ups, or everyone if the admin allows) | Talk to Assistant: the server asks the family's model (Settings → AI & API), which acts as you through the same handlers and permissions. Feature `assistant` (and `assistant-kids`) |
-| `GET`/`PUT /api/admin/assistant {enabled, url, model, key?, everyone}`; `POST /api/admin/assistant/test` | admin session | The model Assistant talks through: any OpenAI-compatible address (Ollama, a Hermes server, a cloud provider). The key is never sent back |
+| `GET /api/assistant`; `POST /api/assistant {text}`; `DELETE /api/assistant` | `Bearer <token>` (grown-ups, or everyone if the admin allows) | Talk to Steward: the server asks the family's model (Settings → AI & API), which acts as you through the same handlers and permissions. Feature `assistant` (and `assistant-kids`) |
+| `GET`/`PUT /api/admin/assistant {enabled, url, model, key?, everyone}`; `POST /api/admin/assistant/test` | admin session | The model Steward talks through: any OpenAI-compatible address (Ollama, a Hermes server, a cloud provider). The key is never sent back |
 | `GET /api/checkplans`; `POST /api/checkplans {memberId, placeId, days, from, until}`; `DELETE /api/checkplans/{id}` | parents set them; a child sees their own | Check-in times: a reminder at `from`, parents told (`checkin_missed`) if the child hasn't arrived or checked in by `until` |
 | `POST /api/requests {to, kind: "coming"}` | `Bearer <token>` | "On my way": you show as driving to them (`rideTo`) until you're within 150 m or 90 minutes pass |
 | `GET /api/v1/people` | a key with `people` | Everyone's id, name, role, access, stars and voice (no locations) |
 | `GET /api/v1/openapi.json` | none | The OpenAPI description of what keys can use |
-| `GET`/`POST /api/admin/keys` `{name, scopes, days?}`, `DELETE /api/admin/keys/{id}` | admin session | Assistant keys: list (with the recent-use log), make one (the key is returned once), revoke |
+| `GET`/`POST /api/admin/keys` `{name, scopes, days?}`, `DELETE /api/admin/keys/{id}` | admin session | Steward keys: list (with the recent-use log), make one (the key is returned once), revoke |
 
-**API keys** (`Authorization: Bearer fl_…`) work only while the family's `agents` module (Assistant) is on, and only for their scopes.
+**API keys** (`Authorization: Bearer fl_…`) work only while the family's `agents` module (Steward) is on, and only for their scopes.
 
 Device tokens are stored only as SHA-256 hashes, and member passwords as PBKDF2-SHA256 hashes. The console cookie is HMAC-signed, `HttpOnly` and `SameSite=Strict`. Wrong passwords (console and app) are slowed down to stop guessing, and a member's username locks for 15 minutes after 5 wrong tries.
 

@@ -173,7 +173,7 @@ fun feedText(prefs: Prefs, e: AppEvent): Pair<String, String> {
     }
 }
 
-/** One moment on the timeline: the time, a dot in the person's colour, and what happened. */
+/** One moment on the timeline: the time, a dot in the person's color, and what happened. */
 @Composable
 private fun FeedRow(prefs: Prefs, e: AppEvent, onClick: () -> Unit) {
     val (text, sub) = feedText(prefs, e)

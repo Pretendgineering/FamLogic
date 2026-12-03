@@ -43,7 +43,7 @@ Plan: list the watchapp and watchface around the same time as the phone app goes
 >
 > Needs the FamLogic Android app and your family's own FamLogic server. Nothing goes through anyone else's cloud.
 
-Watchface: "The time, and your family in a grid: where everyone is in one word, coloured by what they're doing. Turns red with a name and place during an SOS."
+Watchface: "The time, and your family in a grid: where everyone is in one word, colored by what they're doing. Turns red with a name and place during an SOS."
 
 ## Before submitting
 

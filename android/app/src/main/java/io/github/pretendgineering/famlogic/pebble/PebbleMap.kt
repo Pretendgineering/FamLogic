@@ -19,7 +19,7 @@ import kotlin.math.tan
 
 /**
  * Small street maps for the watch: the phone downloads the same map tiles the app
- * uses, crops them around a person, and converts them to the watch's 64 colours
+ * uses, crops them around a person, and converts them to the watch's 64 colors
  * (or black and white) as raw Pebble bitmap bytes.
  */
 object PebbleMap {
@@ -83,9 +83,9 @@ object PebbleMap {
     }
 
     /**
-     * Map colours are pale; squeezed into 64 colours they'd all turn white. Stretch
-     * lightness (so the background turns light grey and streets stay white) and
-     * boost colour, keeping near-greys grey.
+     * Map colors are pale; squeezed into 64 colors they'd all turn white. Stretch
+     * lightness (so the background turns light gray and streets stay white) and
+     * boost color, keeping near-grays gray.
      */
     private fun adjust(c: Int): FloatArray {
         val hsl = FloatArray(3)

@@ -672,7 +672,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 	}
 	members := s.store.Members()
 	events := append(s.cal.occurrences(members, from, to), s.feedOccurrences(from, to)...)
-	// A family event for one person takes their colour (calendar views draw it as a dot).
+	// A family event for one person takes their color (calendar views draw it as a dot).
 	colors := map[string]string{}
 	for _, m := range members {
 		colors[m.ID] = m.Color

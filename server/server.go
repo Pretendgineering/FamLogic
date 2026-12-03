@@ -189,6 +189,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/home/properties", s.choreAuth(s.handleAddProperty))
 	mux.HandleFunc("GET /api/vehicles", s.choreAuth(s.handleVehicles))
 	mux.HandleFunc("PUT /api/vehicles/units", s.choreAuth(s.handleVehicleUnits))
+	mux.HandleFunc("PUT /api/vehicles/order", s.choreAuth(s.handleVehicleOrder))
 	mux.HandleFunc("POST /api/vehicles", s.choreAuth(s.handleAddVehicle))
 	mux.HandleFunc("PUT /api/vehicles/{id}", s.choreAuth(s.handleVehicle))
 	mux.HandleFunc("DELETE /api/vehicles/{id}", s.choreAuth(s.handleVehicle))
@@ -491,6 +492,12 @@ func (s *Server) device(h deviceHandler) http.HandlerFunc {
 			if sess := s.session(r); sess.Member != nil {
 				h(w, r, sess.Member)
 				return
+			} else if sess.Valid() && sess.Owner {
+				// The admin password acts as the main admin's own member, once linked.
+				if m := s.ownerAsMember(); m != nil {
+					h(w, r, m)
+					return
+				}
 			}
 			writeError(w, http.StatusUnauthorized, "missing token")
 			return

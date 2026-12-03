@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             FamLogicTheme {
                 // The system bars follow the app's light/dark choice, not the phone's, so a light app on
-                // a dark phone doesn't get dark blocks (or the wrong clock colour) at the top.
+                // a dark phone doesn't get dark blocks (or the wrong clock color) at the top.
                 val dark = LocalDarkTheme.current
                 androidx.compose.runtime.LaunchedEffect(dark) {
                     val clear = android.graphics.Color.TRANSPARENT

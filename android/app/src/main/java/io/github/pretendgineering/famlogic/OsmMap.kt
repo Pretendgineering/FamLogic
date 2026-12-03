@@ -138,7 +138,7 @@ fun OsmMap(
     statusOf: (Member) -> String,
     modifier: Modifier = Modifier,
     places: List<Place> = emptyList(),
-    /** A trail to draw (someone's recent path), and its colour. */
+    /** A trail to draw (someone's recent path), and its color. */
     trail: List<TrailPoint> = emptyList(),
     trailColor: String = "#4363d8",
     onLongPress: (lat: Double, lon: Double) -> Unit = { _, _ -> },
@@ -254,7 +254,7 @@ fun OsmMap(
             state.dim = tiles.dim
         }
         if (state.dark != dark) {
-            // While tiles load: a plain background in the theme, not a grey grid.
+            // While tiles load: a plain background in the theme, not a gray grid.
             val bg = if (dark) Color.rgb(38, 39, 53) else Color.rgb(241, 236, 250)
             map.overlayManager.tilesOverlay.loadingBackgroundColor = bg
             map.overlayManager.tilesOverlay.loadingLineColor = bg
@@ -424,7 +424,7 @@ private fun fenceDotBitmap(context: Context, accent: Int, dark: Boolean): Bitmap
     return bmp
 }
 
-/** A fence's name as a small rounded pill in the theme's colours, with a soft shadow. */
+/** A fence's name as a small rounded pill in the theme's colors, with a soft shadow. */
 private fun fenceLabelBitmap(context: Context, text: String, accent: Int, dark: Boolean): Bitmap {
     val d = context.resources.displayMetrics.density
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -446,7 +446,7 @@ private fun fenceLabelBitmap(context: Context, text: String, accent: Int, dark: 
         setShadowLayer(2.5f * d, 0f, d, Color.argb(if (dark) 120 else 60, 0, 0, 0))
     }
     c.drawRoundRect(r, h / 2, h / 2, bg)
-    // A thin ring in the fence colour ties it to its circle.
+    // A thin ring in the fence color ties it to its circle.
     val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = d
@@ -461,7 +461,7 @@ fun parseColor(hex: String): Int = runCatching { Color.parseColor(hex) }.getOrDe
 
 fun initialOf(name: String) = name.trim().take(1).uppercase().ifEmpty { "?" }
 
-/** A coloured circle with the person's emoji or initial, used as their map pin. */
+/** A colored circle with the person's emoji or initial, used as their map pin. */
 fun avatarBitmap(
     context: Context,
     name: String,
@@ -670,7 +670,7 @@ internal fun shortAgo(time: Long, now: Long = System.currentTimeMillis()): Strin
     }
 }
 
-/** A pin's picture and where its point is (the face's centre, as a fraction of the height). */
+/** A pin's picture and where its point is (the face's center, as a fraction of the height). */
 internal class Pin(val bitmap: Bitmap, val anchorY: Float)
 
 /** One person's pin: their face, a direction arrow, an SOS ring, a driving badge and a time tag. */
@@ -688,7 +688,7 @@ internal fun pinBitmap(
     val cx = w / 2f
     val cy = w / 2f
     if (heading > 0) {
-        // An arrow just outside the circle, pointing the way they're going: in their colour with a
+        // An arrow just outside the circle, pointing the way they're going: in their color with a
         // thick white edge and a soft shadow, so it stands out on any map.
         val r = 20 * d
         val path = android.graphics.Path().apply {
@@ -778,7 +778,7 @@ internal class SosPulseOverlay(private val d: Float) : org.osmdroid.views.overla
 }
 
 
-/** A point moved south so that, centred on it, the real point sits in the middle of the part of the map not covered. */
+/** A point moved south so that, centered on it, the real point sits in the middle of the part of the map not covered. */
 private fun aboveInset(p: GeoPoint, zoom: Double, inset: Int): GeoPoint {
     if (inset <= 0) return p
     val ts = MapView.getTileSystem()

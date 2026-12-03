@@ -115,6 +115,10 @@ func (s *Server) choreAuth(h deviceHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 			if sess := s.session(r); sess.Valid() && sess.Member == nil && sess.Admin() {
+				if m := s.ownerAsMember(); m != nil {
+					h(w, r, m)
+					return
+				}
 				h(w, r, &Member{ID: "admin", Name: "Admin", Role: RoleParent})
 				return
 			}

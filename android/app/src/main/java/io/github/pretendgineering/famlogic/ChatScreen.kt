@@ -155,7 +155,7 @@ fun ChatScreen(prefs: Prefs, openRequest: String?, onOpenHandled: () -> Unit) {
             onOpenHandled()
         }
     }
-    // Everyone's names and colours (refreshed now and then).
+    // Everyone's names and colors (refreshed now and then).
     val people by produceState(initialValue = emptyList<Member>()) {
         while (true) {
             runCatching { Api(prefs.serverUrl, prefs.token).members(since = Long.MAX_VALUE / 2).members }.getOrNull()?.let { value = it }
@@ -443,7 +443,7 @@ private fun ConversationRow(c: ChatConversation, people: List<Member>, me: Strin
     ) {
         when {
             // A chosen icon (the family chat's, or a group's).
-            // The family chat: its emoji if it has one, else the family's crest (in its colour).
+            // The family chat: its emoji if it has one, else the family's crest (in its color).
             c.kind == "family" && c.emoji.isEmpty() -> FamilyCrest(size, color = c.color)
             c.kind != "direct" && (c.emoji.isNotEmpty() || c.color.isNotEmpty()) ->
                 Avatar(c.title, c.emoji, c.color.ifEmpty { "#6F5AA8" }, size)
@@ -815,7 +815,7 @@ private fun ConversationView(
                         }
                     }
                 },
-                // Easy viewing: a strong bar in the theme colour, so it's plain which chat you're in.
+                // Easy viewing: a strong bar in the theme color, so it's plain which chat you're in.
                 colors = if (voiceUi) androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary, titleContentColor = MaterialTheme.colorScheme.onPrimary,
                     navigationIconContentColor = MaterialTheme.colorScheme.onPrimary, actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -1162,7 +1162,7 @@ private fun Bubble(
         verticalAlignment = Alignment.Bottom,
     ) {
     if (!mine) {
-        // Their picture (emoji or initial, in their colour) so you can tell who wrote it without reading.
+        // Their picture (emoji or initial, in their color) so you can tell who wrote it without reading.
         val face = if (Access.big || Access.younger) 52 else 36
         Box(Modifier.padding(end = 8.dp, bottom = 18.dp).size(face.dp)) {
             if (showAvatar) Avatar(sender?.name ?: "?", sender?.emoji.orEmpty(), sender?.color ?: "#888888", face)
@@ -1229,15 +1229,15 @@ private fun Bubble(
     }
 }
 
-/** A chat colour ("#rrggbb"), or null. */
+/** A chat color ("#rrggbb"), or null. */
 private fun chatColour(hex: String?): Color? = hex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
 
 /** Black or white, whichever reads better on [bg]. */
 private fun readableOn(bg: Color): Color = if (bg.luminance() > 0.45f) Color(0xFF111111) else Color.White
 
 /**
- * A message in Easy viewing: your own on the right in the theme colour, everyone else's
- * on the left in their own colour, with their picture and name, so who said what is
+ * A message in Easy viewing: your own on the right in the theme color, everyone else's
+ * on the left in their own color, with their picture and name, so who said what is
  * plain from across the room. The bubble stays inside its lane (never the whole width)
  * so the words wrap before they reach the other side, and the read-aloud button sits in
  * its own column at the outer edge instead of between the bubbles.

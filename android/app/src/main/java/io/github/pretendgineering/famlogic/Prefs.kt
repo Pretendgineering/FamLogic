@@ -192,7 +192,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("pebble_timeline", true)
         set(v) = sp.edit { putBoolean("pebble_timeline", v) }
 
-    /** This device's colour palette (see Theme.kt): dracula, purple, paper, forest, ocean or contrast. */
+    /** This device's color palette (see Theme.kt): dracula, purple, paper, forest, ocean or contrast. */
     var appTheme: String
         get() = sp.getString("app_theme", "dracula") ?: "dracula"
         set(v) = sp.edit { putString("app_theme", v) }

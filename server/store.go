@@ -20,8 +20,8 @@ import (
 type Location struct {
 	Lat      float64 `json:"lat"`
 	Lon      float64 `json:"lon"`
-	Accuracy float64 `json:"acc"`             // metres
-	Speed    float64 `json:"speed,omitempty"` // metres per second
+	Accuracy float64 `json:"acc"`             // meters
+	Speed    float64 `json:"speed,omitempty"` // meters per second
 	// Direction of travel in degrees (1-360, 360 = north), 0 if unknown or standing still.
 	Heading  int   `json:"heading,omitempty"`
 	Battery  int   `json:"battery"` // 0-100, -1 if unknown
@@ -164,8 +164,10 @@ type data struct {
 	// The family displays\' quiet time and messages (see display.go).
 	Display *DisplayState `json:"display,omitempty"`
 	Fridge  *FridgeNote   `json:"fridge,omitempty"` // the family's sticky note
-	// VehiclesUnits: "mi" (miles and gallons) or "km" (km and litres); "" = each device's region.
+	// VehiclesUnits: "mi" (miles and gallons) or "km" (km and liters); "" = each device's region.
 	VehicleLogUnits string `json:"drivewayUnits,omitempty"`
+	// VehicleOrder: the family's order for the vehicle tabs (ids); vehicles not listed follow, by name.
+	VehicleOrder []string `json:"vehicleOrder,omitempty"`
 	// MealSlots: which meal slots the Meals week shows (nil: Breakfast, Lunch, Dinner).
 	MealSlots []string `json:"mealSlots,omitempty"`
 	// Meals: what the family has in, with prices over time.

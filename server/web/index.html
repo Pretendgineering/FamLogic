@@ -25,6 +25,7 @@
    <div class="shell">
     <!-- The rail: FamLogic's sections. Modules that are switched off are hidden (Settings → Modules). -->
     <nav class="rail" id="rail" aria-label="Sections">
+      <div class="rail-scroll">
       <a class="rail-brand" href="#/home" title="FamLogic"><img src="/icon.svg" alt="FamLogic"></a>
       <a href="#/home" data-view="home"><span class="ri" data-icon="home"></span><span>Home</span></a>
       <a href="#/thereabouts" data-view="thereabouts" data-module="thereabouts"><span class="ri" data-icon="pin"></span><span>Map</span></a>
@@ -32,7 +33,7 @@
       <a href="#/calendar" data-view="calendar" data-module="calendar"><span class="ri" data-icon="calendar"></span><span>Calendar</span></a>
       <a href="#/todos" data-view="todos" data-module="todos"><span class="ri" data-icon="check"></span><span>To-dos</span></a>
       <a href="#/chores" data-view="chores" data-module="chores"><span class="ri" data-icon="chores"></span><span>Chores</span></a>
-      <a href="#/routines" data-view="routines" data-module="routines"><span class="ri" data-icon="check"></span><span>Routines</span></a>
+      <a href="#/routines" data-view="routines" data-module="routines"><span class="ri" data-icon="cycle"></span><span>Routines</span></a>
       <a href="#/meals" data-view="meals" data-module="meals"><span class="ri" data-icon="meal"></span><span>Meals</span></a>
       <a href="#/display" data-view="display" data-module="display" hidden><span class="ri" data-icon="tv"></span><span>TV</span></a>
       <a href="#/outings" data-view="outings" data-module="outings" hidden><span class="ri" data-icon="walk"></span><span>Walks</span></a>
@@ -42,6 +43,7 @@
       <a href="#/meetings" data-view="meetings" data-module="meetings" hidden><span class="ri" data-icon="people"></span><span>Meetings</span></a>
       <a href="#/homestead" data-view="homestead" data-module="homestead" hidden><span class="ri" data-icon="house"></span><span>Home care</span></a>
       <span class="rail-sep"></span>
+      </div>
       <div class="rail-foot">
       <a href="#/family" data-view="family"><span class="ri" data-icon="people"></span><span>Family</span></a>
       <a href="#/devices" data-view="devices" class="admin-only"><span class="ri" data-icon="device"></span><span>Devices</span></a>
@@ -129,7 +131,7 @@
       <section class="panel wide-panel" data-sub-panel="look" hidden>
         <p class="muted">How the console looks in this browser. Each person's phone has its own choice.</p>
         <div class="set-groups"><div class="set-group">
-        <h2>Colours</h2>
+        <h2>Colors</h2>
         <div id="theme-picker"></div>
         <h2>Light or dark</h2>
         <select id="mode-select" aria-label="Light or dark"><option value="system">Same as this device</option><option value="light">Light</option><option value="dark">Dark</option></select>
@@ -137,7 +139,7 @@
         <h2>The bar on the left</h2>
         <p class="muted small">Drag to put the sections in your order. This browser only.</p>
         <ul class="list nav-order" id="nav-order"></ul>
-        <button type="button" class="link" id="nav-order-reset">Back to the usual order</button>
+        <button type="button" class="link" id="nav-order-reset">Reset to default order</button>
         </div><div class="set-group">
         <h2>Something wrong, or an idea?</h2>
         <p class="muted small">Tell the people who make FamLogic. Only your words and the version go; no names, places or family details.</p>
@@ -256,7 +258,6 @@
             <select id="map-style"></select>
           </label>
           <label class="filter check-row switch-label" hidden><input type="checkbox" class="switch" role="switch" id="dim-map"> Soften the map in dark mode</label>
-          <button id="logout-btn" class="secondary wide">Log out</button>
         </div>
       </aside>
       <div id="map"></div>
@@ -319,7 +320,7 @@
         <button type="button" id="place-pick" class="link">…or pick a spot on the map</button>
       </div>
       <label>Name <input id="place-name" maxlength="40" required placeholder="e.g. Home, Co-op, Work"></label>
-      <label>Size (radius in metres) <input id="place-radius" type="number" min="30" max="5000" step="10" value="150" required></label>
+      <label>Size (radius in meters) <input id="place-radius" type="number" min="30" max="5000" step="10" value="150" required></label>
       <label id="place-circle-label">Group <select id="place-circle"></select></label>
       <label>What it is <select id="place-kind"><option value="">An ordinary place</option><option value="grocery">A shop (after leaving: "just been shopping?")</option><option value="fuel">A fuel station (after leaving: "did you just fill up?")</option></select></label>
       <label>Group <input id="place-category" list="place-categories" maxlength="24" placeholder="e.g. Shops, Fuel, Schools, Family"><datalist id="place-categories"></datalist></label>
@@ -340,7 +341,7 @@
 
   <dialog id="icon-dialog">
     <div class="icon-head"><div id="icon-preview" class="avatar big"></div><h2 id="icon-title">Icon</h2></div>
-    <h3 class="muted small">Colour</h3>
+    <h3 class="muted small">Color</h3>
     <div id="icon-colors" class="swatches"></div>
     <div id="icon-emoji" class="emoji-scroll"></div>
     <div class="row"><button type="button" id="icon-save">Save</button><button type="button" class="secondary" data-close>Cancel</button></div>
@@ -363,8 +364,8 @@
 
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/vendor/qrcode/qrcode.js"></script>
-  <button type="button" id="steward-fab" class="steward-fab" hidden aria-label="Ask the assistant" title="Ask the assistant"></button>
-  <section id="steward-panel" class="steward-panel" hidden aria-label="Assistant">
+  <button type="button" id="steward-fab" class="steward-fab" hidden aria-label="Ask Steward" title="Ask Steward"></button>
+  <section id="steward-panel" class="steward-panel" hidden aria-label="Steward">
     <header><span class="ri" id="steward-icon"></span><strong id="steward-title">Assistant</strong><span class="muted small" id="steward-where"></span>
       <button type="button" class="link" id="steward-clear" title="Start over">Start over</button>
       <button type="button" class="link" id="steward-close" aria-label="Close">✕</button></header>

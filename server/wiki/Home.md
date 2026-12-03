@@ -13,6 +13,6 @@ A self-hosted family hub. These pages come with FamLogic and are replaced when i
 - [Meetings](Meetings.md): family meetings, clicked through together
 - [Profiles](Profiles.md): people, pets and the family's contacts
 - [Home care](Home-care.md): the home's upkeep, for one place or several
-- [Assistant](Assistant.md): the family's AI helper, and the models it can use
+- [Steward](Steward.md): the family's AI helper, and the models it can use
 
 Source: https://github.com/Pretendgineering/FamLogic

@@ -20,7 +20,7 @@ import (
 type FuelEntry struct {
 	Date     string  `json:"date"`     // YYYY-MM-DD
 	Odometer float64 `json:"odometer"` // miles or km
-	Amount   float64 `json:"amount"`   // gallons or litres
+	Amount   float64 `json:"amount"`   // gallons or liters
 	Cost     float64 `json:"cost"`
 	Full     bool    `json:"full"` // filled to the top (economy is worked out between full fills)
 	Economy  float64 `json:"economy,omitempty"`
@@ -132,7 +132,21 @@ func (s *Server) vehicles(units string) []Vehicle {
 		v.work(units)
 		out = append(out, v)
 	}
-	slices.SortFunc(out, func(a, b Vehicle) int { return strings.Compare(a.Name, b.Name) })
+	s.store.mu.RLock()
+	order := slices.Clone(s.store.d.VehicleOrder)
+	s.store.mu.RUnlock()
+	rank := func(id string) int {
+		if i := slices.Index(order, id); i >= 0 {
+			return i
+		}
+		return len(order)
+	}
+	slices.SortFunc(out, func(a, b Vehicle) int {
+		if ra, rb := rank(a.ID), rank(b.ID); ra != rb {
+			return ra - rb
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
 	return out
 }
 
@@ -178,7 +192,7 @@ func (v *Vehicle) work(units string) {
 	v.Spend30 = math.Round(v.Spend30*100) / 100
 }
 
-// economy: miles per gallon, or litres per 100 km.
+// economy: miles per gallon, or liters per 100 km.
 func economy(dist, amount float64, units string) float64 {
 	if units == "km" {
 		return math.Round(1000*amount/dist) / 10
@@ -298,6 +312,32 @@ func (s *Server) handleVehicleUnits(w http.ResponseWriter, r *http.Request, me *
 	}
 	s.store.mu.Lock()
 	s.store.d.VehicleLogUnits = body.Units
+	err := s.store.saveLocked()
+	s.store.mu.Unlock()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't save")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/vehicles/order {ids}: the order of the vehicle tabs (a parent, or anyone who can edit vehicles).
+func (s *Server) handleVehicleOrder(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.vehicleLogSetup(w, me) {
+		return
+	}
+	if !canEditVehicles(me) {
+		writeError(w, http.StatusForbidden, "ask a parent to reorder them")
+		return
+	}
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	s.store.mu.Lock()
+	s.store.d.VehicleOrder = body.IDs
 	err := s.store.saveLocked()
 	s.store.mu.Unlock()
 	if err != nil {
@@ -471,7 +511,7 @@ func (s *Server) handleAddFuel(w http.ResponseWriter, r *http.Request, me *Membe
 }
 
 // POST /api/vehicles/{id}/service {date?, odometer?, what, cost?, every?}: a job done
-// (an oil change, new tyres). With every ("6 months"), it's also a reminder in ChoreBoard.
+// (an oil change, new tires). With every ("6 months"), it's also a reminder in ChoreBoard.
 func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.vehicleLogSetup(w, me) {
 		return

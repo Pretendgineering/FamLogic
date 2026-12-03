@@ -19,7 +19,7 @@ type Place struct {
 	Name      string  `json:"name"`
 	Lat       float64 `json:"lat"`
 	Lon       float64 `json:"lon"`
-	Radius    float64 `json:"radius"` // metres
+	Radius    float64 `json:"radius"` // meters
 	CreatedBy string  `json:"createdBy,omitempty"`
 	// When alerts are on (nil = always). See schedule.go.
 	Schedule *Schedule `json:"schedule,omitempty"`

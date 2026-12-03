@@ -192,7 +192,7 @@ object Voice {
         null -> null
     }
 
-    /** Android's own recogniser: it listens while held. */
+    /** Android's own recognizer: it listens while held. */
     private class PhoneTake(context: Context) : Take {
         private val result = CompletableDeferred<String>()
         private val recognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {

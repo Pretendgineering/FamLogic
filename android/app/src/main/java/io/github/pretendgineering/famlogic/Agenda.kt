@@ -68,7 +68,7 @@ import java.util.Date
  * folder, and phones can sync them both ways over CalDAV (DAVx5, iPhone Calendar).
  */
 data class CalOccurrence(val id: String, val title: String, val start: Long, val end: Long, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val recurring: Boolean,
-    /** An outside calendar's name (school, holidays...) and colour; "" for the family's own events, which can be changed. */
+    /** An outside calendar's name (school, holidays...) and color; "" for the family's own events, which can be changed. */
     val calendar: String = "", val color: String = "")
 data class CalData(val events: List<CalOccurrence>, val canEdit: Boolean)
 data class CalEventFull(val id: String, val title: String, val start: String, val end: String, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val rrule: String)
@@ -173,7 +173,7 @@ fun CalendarScreen(prefs: Prefs) {
         }
         val byDay = data.events.groupBy { o -> ((maxOf(o.start, Agenda.midnight()) - Agenda.midnight()) / 86_400_000L).toInt() }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (data.events.isEmpty()) item { Text("Nothing on the calendar for the next few weeks.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (data.events.isEmpty()) item { Text("No events in the next few weeks.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             byDay.toSortedMap().forEach { (d, evs) ->
                 item(key = "d$d") {
                     Text(
@@ -187,7 +187,7 @@ fun CalendarScreen(prefs: Prefs) {
                         shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                            // An outside calendar's events: a stripe in its colour (they're read-only).
+                            // An outside calendar's events: a stripe in its color (they're read-only).
                             if (o.calendar.isNotEmpty()) androidx.compose.foundation.layout.Box(Modifier.width(4.dp).fillMaxHeight()
                                 .background(runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(o.color)) }.getOrDefault(MaterialTheme.colorScheme.outline)))
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -298,7 +298,7 @@ fun CalendarTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
             Spacer(Modifier.weight(1f)); Text("Nothing coming up", color = MaterialTheme.colorScheme.onSurfaceVariant); return@Column
         }
         if (wide >= 3 && tall >= 2) {
-            // Three or more wide: a column a day (as many days as columns), each event in its colour.
+            // Three or more wide: a column a day (as many days as columns), each event in its color.
             Row(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (d in 0 until wide) {
                     val from = Agenda.midnight(d); val to = Agenda.midnight(d + 1)

@@ -13,7 +13,7 @@ and gone at sunset; the moon and a few stars come out soon after, brightest arou
 Down the right side are buttons for the **Map** (where everyone is), the **Feed** (today so far),
 **Calendar** (what's coming up) and **Meals**
 (meals) and **Meetings** ([family meetings](Meetings.md)), then **Apps** (every app on the TV) and **Settings**. These are the
-**Quick Access Modules**: choose which show in **Settings → Quick Access Modules**. Assistant has
+**Quick Access Modules**: choose which show in **Settings → Quick Access Modules**. Steward has
 its own round button at the bottom right, always there. Each button shows its name beside it
 while it's selected.
 
@@ -21,7 +21,7 @@ while it's selected.
 - **Feed:** today so far, newest first, across the screen. Choose an entry to go where it
   happened (the map, zoomed to that person, or Chores).
 - **Calendar:** the list, or the calendar as 3 days, the work week, the week or the month, each
-  event in its person's (or its calendar's) colour. Press OK on a day to open it, then on an event
+  event in its person's (or its calendar's) color. Press OK on a day to open it, then on an event
   to see where, who and its notes. It keeps itself up to date while open.
 
 Routine steps show a picture next to them (a toothbrush for "Brush teeth"), so younger
@@ -58,7 +58,7 @@ over its old listing and settings. Signing a display out removes it from the lis
 ## The TV's apps
 
 The launcher along the bottom holds up to 1 to 6 apps (choose how many in **Settings**), each shown as
-one big picture and centred as a group. It starts with Jellyfin, Spotify and SmartTube if they're
+one big picture and centered as a group. It starts with Jellyfin, Spotify and SmartTube if they're
 installed. To add one, open **Apps**, hold OK on it and choose **Add to the launcher**. Apps on the
 launcher aren't listed in Apps again.
 
@@ -77,7 +77,7 @@ lists them with their pictures; choose one to open it, show it in Apps again, or
 ## The screen saver
 
 When the TV sits idle (5, 10, 15 or 30 minutes; or Off), the screen saver comes up. Any button
-wakes the TV; **hold OK to ask Assistant**, even from the screen saver. Choose it in **Settings →
+wakes the TV; **hold OK to ask Steward**, even from the screen saver. Choose it in **Settings →
 Screen saver**:
 
 - **Family clock:** a big clock that drifts slowly round the screen (so nothing burns in), with
@@ -94,11 +94,11 @@ corner for a few seconds. Switch them on for the screen saver, the home screen, 
 **Settings**. They only pop up while FamLogic is on screen; what happened while you were watching
 something else stays in the Feed rather than popping up later.
 
-## Assistant on the TV
+## Steward on the TV
 
-If Assistant is set up, the round button at the bottom right (always there) listens through the
+If Steward is set up, the round button at the bottom right (always there) listens through the
 remote's microphone and answers
-on screen and out loud. On the TV, Assistant acts as the TV (a family display), so it can only do
+on screen and out loud. On the TV, Steward acts as the TV (a family display), so it can only do
 what the TV is allowed to; ask on your phone for anything more.
 
 ## Making it the TV's home screen, and the remote's buttons
@@ -119,7 +119,7 @@ screen. FamLogic gets round that the way other launchers do, with an accessibili
    - **Start when the TV turns on**, if you like.
 4. **Remote buttons:** open it, choose **Add a button**, press a button on the remote (the Netflix
    or YouTube button, say), then pick what it should do: open an app, open FamLogic, or ask
-   Assistant. The buttons you've changed are listed there too, to remove. The arrows, OK and Back
+   Steward. The buttons you've changed are listed there too, to remove. The arrows, OK and Back
    can't be changed, so the remote always works.
 
 If the switch in Accessibility settings is greyed out ("restricted setting"), open the TV's

@@ -185,7 +185,7 @@ fun MeetingRoomScreen(prefs: Prefs, onBack: () -> Unit) {
         if (d == null) { Text("Loading…", Modifier.padding(pad).padding(16.dp)); return@Scaffold }
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (d.meetings.isEmpty()) item {
-                Text(if (d.canEdit) "No meetings yet. Make one here, or ask the assistant (\"set up a family meeting about the holidays and chores\")." else "No meetings yet.",
+                Text(if (d.canEdit) "No meetings yet. Make one here, or ask Steward (\"set up a family meeting about the holidays and chores\")." else "No meetings yet.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(d.meetings, key = { it.id }) { m ->
@@ -308,7 +308,7 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
                                         val ev = Api(prefs.serverUrl, prefs.token).call("GET", "/api/events?from=${cal.timeInMillis}&to=${cal.timeInMillis + 8 * 86_400_000L}").optJSONArray("events") ?: JSONArray()
                                         val fmt = java.text.SimpleDateFormat("EEE d, h:mm a", java.util.Locale.getDefault())
                                         sl.text = (0 until minOf(ev.length(), 15)).joinToString("\n") { k -> ev.getJSONObject(k).let { "- ${fmt.format(java.util.Date(it.optLong("start")))}: ${it.optString("title")}" } }
-                                            .ifEmpty { "Nothing on the calendar next week." }
+                                            .ifEmpty { "No events next week." }
                                     }
                                 }
                             }

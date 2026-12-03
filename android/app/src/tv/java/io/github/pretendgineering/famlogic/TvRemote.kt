@@ -33,7 +33,7 @@ class TvRemoteService : AccessibilityService() {
     override fun onServiceConnected() {
         running = true
         // Ask for the remote's buttons (set here as well as in the service's XML: some
-        // Android versions only honour it when set in code).
+        // Android versions only honor it when set in code).
         serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS }
         // Shortly after the TV starts, open FamLogic if asked to.
         if (TvRemoteSettings.boot(this) && SystemClock.elapsedRealtime() < 5 * 60_000) open(null)

@@ -659,7 +659,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
         request("POST", "/api/me", JSONObject().put("voice", voice))
     }
 
-    /** Your map pin: an emoji ("" = your initial) on a colour like #6e48d6. */
+    /** Your map pin: an emoji ("" = your initial) on a color like #6e48d6. */
     suspend fun setIcon(emoji: String, color: String) {
         request("POST", "/api/me", JSONObject().put("emoji", emoji).put("color", color))
     }

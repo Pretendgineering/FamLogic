@@ -184,6 +184,15 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.67.0: Tidy-up round
+
+- The assistant is called Steward everywhere again.
+- Chores get a broom icon and Routines a cycle icon; lists keep the checkbox.
+- The left bar keeps Family, Devices and Settings fixed at the bottom, and its order slides live as you drag. Vehicle tabs can be reordered by dragging.
+- Buttons centre their text; American spelling throughout; "No events" wording.
+- Signing in with the admin password now acts as the main admin's own family member, so chats are no longer view-only.
+- Log out removed from the map page.
+
 ### ✅ 0.66.0: A TV you can use from the sofa
 - **Tick things off on the TV:** select Routines, Chores or Lists on the board and press OK to open them full screen, then tick steps, chores and list items. A chore for one person is ticked for them; a shared one asks who did it. Other routines open from there too.
 - **Calendar on the TV:** press OK on a day to open it, then on an event for where, who and its notes. It refreshes itself every half minute, so changes show without leaving.

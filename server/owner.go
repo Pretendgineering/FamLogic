@@ -123,3 +123,18 @@ func (s *Server) handleOwner(w http.ResponseWriter, r *http.Request) {
 	s.setSession(w, r, "m-"+m.ID)
 	writeJSON(w, http.StatusOK, toPublic([]Member{*m})[0])
 }
+
+// ownerAsMember is the main admin's own family member, or nil if not linked yet.
+// A console login with the admin password acts as them, so chats, the map and
+// everything else treat the main admin like any other parent.
+func (s *Server) ownerAsMember() *Member {
+	id := s.store.OwnerMember()
+	if id == "" {
+		return nil
+	}
+	m, ok := s.store.MemberByID(id)
+	if !ok || m.role() != RoleParent {
+		return nil
+	}
+	return m
+}

@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- To show and open the TV's other apps (Jellyfin, Spotify, SmartTube...), find the
-         TV's own home screen (to override it), and its speech recogniser (for Assistant). -->
+         TV's own home screen (to override it), and its speech recognizer (for Assistant). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

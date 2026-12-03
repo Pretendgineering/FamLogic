@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Colours to pick for your circle (the same list as the dashboard). */
+/** Colors to pick for your circle (the same list as the dashboard). */
 val ICON_COLORS = listOf(
     "#e6194b", "#c2185b", "#ff6f61", "#f58231", "#ff9000", "#e0a100",
     "#c0ca33", "#3cb44b", "#1e5631", "#00a88c", "#00e3bd", "#469990",
@@ -62,7 +62,7 @@ val ICON_EMOJI = listOf(
 ).map { (title, list) -> title to list.split(" ") }
 
 /**
- * Pick an emoji and a colour for your map pin. Nothing to type: tap one of each,
+ * Pick an emoji and a color for your map pin. Nothing to type: tap one of each,
  * see the preview, then Save.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -87,16 +87,16 @@ fun IconPickerDialog(name: String, emoji: String, color: String, onSave: (emoji:
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) { Section("Colour") }
+                item(span = { GridItemSpan(maxLineSpan) }) { Section("Color") }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Your own colour: tap the rainbow to mix one.
+                        // Your own color: tap the rainbow to mix one.
                         Box(
                             Modifier.size(34.dp).clip(CircleShape)
                                 .background(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
                                 .then(if (mixing) Modifier.border(BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface), CircleShape) else Modifier)
                                 .clickable { mixing = !mixing }
-                                .semantics { contentDescription = "Mix your own colour" },
+                                .semantics { contentDescription = "Mix your own color" },
                         )
                         ICON_COLORS.forEach { c ->
                             val selected = c.equals(pickedColor, ignoreCase = true)
@@ -107,7 +107,7 @@ fun IconPickerDialog(name: String, emoji: String, color: String, onSave: (emoji:
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         pickedColor = c
                                     }
-                                    .semantics { contentDescription = "Colour $c" },
+                                    .semantics { contentDescription = "Color $c" },
                             )
                         }
                     }
@@ -160,7 +160,7 @@ private fun Cell(selected: Boolean, onClick: () -> Unit, content: @Composable ()
     ) { content() }
 }
 
-/** Someone's circle: their emoji (or initial) on their colour. */
+/** Someone's circle: their emoji (or initial) on their color. */
 @Composable
 fun Avatar(name: String, emoji: String, color: String, size: Int = 36) {
     Box(
@@ -172,7 +172,7 @@ fun Avatar(name: String, emoji: String, color: String, size: Int = 36) {
     }
 }
 
-/** Mix any colour: a hue, then how light and how strong it is. Gives "#rrggbb". */
+/** Mix any color: a hue, then how light and how strong it is. Gives "#rrggbb". */
 @Composable
 private fun ColorMixer(current: String, onChange: (String) -> Unit) {
     val start = remember {
@@ -188,7 +188,7 @@ private fun ColorMixer(current: String, onChange: (String) -> Unit) {
         onChange("#%06x".format(argb and 0xFFFFFF))
     }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text("Colour", style = MaterialTheme.typography.labelMedium)
+        Text("Color", style = MaterialTheme.typography.labelMedium)
         androidx.compose.material3.Slider(value = hue, onValueChange = { hue = it; emit() }, valueRange = 0f..360f)
         Text("Strength", style = MaterialTheme.typography.labelMedium)
         androidx.compose.material3.Slider(value = sat, onValueChange = { sat = it; emit() }, valueRange = .15f..1f)

@@ -142,7 +142,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         return
     }
     // The selected tab is unmistakable, even for someone who can't read yet: a solid filled icon on a
-    // bold coloured pill, a bold underlined label; the others are outlines in a muted colour.
+    // bold colored pill, a bold underlined label; the others are outlines in a muted color.
     val colors = NavigationBarItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.onPrimary,
         indicatorColor = MaterialTheme.colorScheme.primary,
@@ -231,7 +231,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         AnimatedVisibility(
             showNav,
             // A big circle with most of it off the screen's corner, like the sun and moon on the TV: only a
-            // quarter or so shows, standing up over the bar's top edge. Its centre is 30 dp in from the corner.
+            // quarter or so shows, standing up over the bar's top edge. Its center is 30 dp in from the corner.
             modifier = Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).offset(x = if (orbRight) 45.dp else (-45).dp, y = 45.dp),
             enter = slideInVertically(tween(260)) { it } + androidx.compose.animation.fadeIn(tween(260)),
             exit = slideOutVertically(tween(220)) { it } + androidx.compose.animation.fadeOut(tween(220)),

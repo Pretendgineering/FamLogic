@@ -27,7 +27,7 @@ object Alerts {
     const val CHANNEL_ALERTS = "alerts"
     const val CHANNEL_SOS = "sos"
 
-    /** Intent extra: open the map centred on this member. */
+    /** Intent extra: open the map centered on this member. */
     const val EXTRA_FOCUS_MEMBER = "focus_member"
     const val EXTRA_OPEN_UPKEEP = "open_upkeep"
     /** "pantry" or "fillup": what a shop or fuel-station question opens. */
@@ -254,7 +254,7 @@ object Alerts {
         )
     }
 
-    /** Opens the map centred on [memberId]. */
+    /** Opens the map centered on [memberId]. */
     fun clearChat(context: Context, conv: String) = ChatNotify.clear(context, conv)
 
     fun openMapIntent(context: Context, memberId: String?, requestCode: Int, choreBoard: Boolean = false, open: String = ""): PendingIntent =

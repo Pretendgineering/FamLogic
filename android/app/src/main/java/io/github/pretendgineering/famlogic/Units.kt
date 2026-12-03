@@ -22,7 +22,7 @@ object Units {
         }
     }
 
-    /** "48 km/h" or "30 mph", from metres per second. */
+    /** "48 km/h" or "30 mph", from meters per second. */
     fun speed(mps: Double): String = if (imperial) "${(mps * 2.23694).toInt()} mph" else "${(mps * 3.6).toInt()} km/h"
 
     /** "12 min", "1 h 5 min" */

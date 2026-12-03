@@ -18,7 +18,7 @@ module follows the same shape, so everything is aware of everything else and sta
    new; unticking retires what the rule made.
 4. **One input, everywhere it belongs.** A receipt (by voice or photo) becomes a Budget
    transaction *and* a Vehicles fuel entry or Meals stock; a vet visit is a Pets log entry,
-   the next shot in Calendar and a bill in Budget. Assistant does the sorting; the server's rules
+   the next shot in Calendar and a bill in Budget. Steward does the sorting; the server's rules
    do the rest.
 
 ## The links that make it reliable
@@ -26,7 +26,7 @@ module follows the same shape, so everything is aware of everything else and sta
 Everything a rule or input makes carries two front-matter fields:
 
 - `for: "[[Home]]"`: the thing it's about (a home, a car, a pet, a person). Lets any module and
-  Assistant see what belongs to what.
+  Steward see what belongs to what.
 - `source: home:furnace-filter`: the rule (or input) that made it. Lets the rule find, update and
   retire exactly its own items, never anyone else's, and never duplicate them.
 
@@ -39,10 +39,10 @@ Chores and calendar events support both today (`Chore.For/Source`, `CalEvent.Sou
   fits.
 - **Automatic, assigned to anyone:** rule-made chores are created without asking (the family chose
   the profile) and are for anyone unless a person is named.
-- **Undoable:** anything Assistant makes goes through Assistant's undo journal; anything a rule makes
+- **Undoable:** anything Steward makes goes through Steward's undo journal; anything a rule makes
   is retired by changing the profile back.
 - **Every module gets its UI everywhere** (see the Style guide): app tile and screen, console page
-  and Home panel, Assistant tools and page context, the vault guide, setup question.
+  and Home panel, Steward tools and page context, the vault guide, setup question.
 
 ## Built so far
 

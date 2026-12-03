@@ -50,7 +50,7 @@ type Event struct {
 	Kind string `json:"kind,omitempty"`
 	// sos: heart rate from the watch, if the person allows it (beats per minute).
 	HeartRate int     `json:"heartRate,omitempty"`
-	Distance  float64 `json:"distance,omitempty"` // metres
+	Distance  float64 `json:"distance,omitempty"` // meters
 	Duration  int64   `json:"duration,omitempty"` // ms
 	Place     string  `json:"place,omitempty"`    // place name, for "Sam arrived at School"
 	// Where it happened (sos, checkin), when the phone knew.

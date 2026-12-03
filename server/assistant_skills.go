@@ -259,7 +259,7 @@ func (s *Server) assistantCore(full bool) string {
 	if !strings.HasSuffix(strings.ToLower(fam), "family") {
 		fam += " family"
 	}
-	fmt.Fprintf(&b, `You are Assistant, the helper inside FamLogic, the %s's self-hosted app.
+	fmt.Fprintf(&b, `You are Steward, the helper inside FamLogic, the %s's self-hosted app.
 Family: %s.
 
 Keep replies short and plain: one or two sentences, no emoji, no markdown. Children may be listening.

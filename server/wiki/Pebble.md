@@ -10,8 +10,8 @@ Status: **built in 0.12.0** (November 2026). Everything in "Feature ideas" below
 - Messages use small integer keys (listed at the top of `PebbleBridge.kt` and `main.c`; keep them in sync).
 - The Index 01 ring calls the server directly (`POST /api/index/{token}/{sos|checkin|remind}`), so it works without the watchapp. Requests are checked with the HMAC signature when present, and repeats are ignored.
 - Tested in the Pebble emulators (basalt, gabbro). Still to try on real hardware: the phone↔watch bridge, fall detection tuning, heart rate.
-- 0.20.0 added: the watchface renamed **FamLogic Face**, with serif type (Liberation Serif, rasterised at build time from `pebble/face/resources/fonts`, OFL) and the app's colour themes (Default, Warm paper, Forest, Ocean, High contrast; black and white on monochrome watches; the phone sends the theme as `K_NUM`); more nudges from a person's menu (thumbs up, heart, wave, smile, come home, cowboy, alien, demon mask, and eggplant and peach between grown-ups, flagged per person with `F_ADULT`); a check-in pops up a reply menu on the watch when the app is open.
-- 0.14.0 added: protocol v2 (movement state, one-word labels, bearing and distance from you, fences, light/dark, miles), hold-Select SOS everywhere (an overlay layer moved onto whichever window is showing, timed by the clock rather than timer ticks), Quick Launch → SOS screen, the radar (log scale, far outliers pinned to the rim) and street maps (`pebble/PebbleMap.kt` renders the user's tiles, stretches their pale colours and converts them to the watch's 64 colours or dithered black and white; sent in pieces of about 2 KB), nudges, and the redesigned watchface (2-column grid, per-label layers so long names can scroll inside their slot).
+- 0.20.0 added: the watchface renamed **FamLogic Face**, with serif type (Liberation Serif, rasterised at build time from `pebble/face/resources/fonts`, OFL) and the app's color themes (Default, Warm paper, Forest, Ocean, High contrast; black and white on monochrome watches; the phone sends the theme as `K_NUM`); more nudges from a person's menu (thumbs up, heart, wave, smile, come home, cowboy, alien, demon mask, and eggplant and peach between grown-ups, flagged per person with `F_ADULT`); a check-in pops up a reply menu on the watch when the app is open.
+- 0.14.0 added: protocol v2 (movement state, one-word labels, bearing and distance from you, fences, light/dark, miles), hold-Select SOS everywhere (an overlay layer moved onto whichever window is showing, timed by the clock rather than timer ticks), Quick Launch → SOS screen, the radar (log scale, far outliers pinned to the rim) and street maps (`pebble/PebbleMap.kt` renders the user's tiles, stretches their pale colors and converts them to the watch's 64 colors or dithered black and white; sent in pieces of about 2 KB), nudges, and the redesigned watchface (2-column grid, per-label layers so long names can scroll inside their slot).
 
 ---
 
@@ -22,8 +22,8 @@ The original research follows.
 | Watch | SDK platform | Screen | Input | Mic | Speaker | Other |
 |---|---|---|---|---|---|---|
 | Pebble 2 Duo | `flint` | 1.26" black & white e-paper (144×168, as on Pebble 2: *verify*) | 4 buttons | yes | yes | no Alloy (JavaScript) apps yet |
-| Pebble Time 2 | `emery` | 1.5" 64-colour e-paper, 200×228 | 4 buttons + touch (watchapps only) | yes | yes | heart rate |
-| Pebble Round 2 | `gabbro` | 1.3" 64-colour e-paper, round, 260×260 | buttons + touch (watchapps only) | yes | no (per one source: *verify*) | no heart rate, thin |
+| Pebble Time 2 | `emery` | 1.5" 64-color e-paper, 200×228 | 4 buttons + touch (watchapps only) | yes | yes | heart rate |
+| Pebble Round 2 | `gabbro` | 1.3" 64-color e-paper, round, 260×260 | buttons + touch (watchapps only) | yes | no (per one source: *verify*) | no heart rate, thin |
 | Older Pebbles | `aplite` / `basalt` / `chalk` / `diorite` | 144×168 or round 180×180 | 4 buttons | diorite only | no | still common second-hand |
 
 **Pebble Index 01** (a ring, not a watch): one button, a short-range microphone, Bluetooth and an RGB LED. It has no screen, no vibration and no health sensors, and a non-rechargeable battery that lasts about 2 years.
@@ -60,7 +60,7 @@ The original research follows.
 ## Feature ideas
 
 ### Watch: core (first version)
-1. **Family at a glance:** a scrolling list of everyone with their emoji or initial and a short status ("At Home", "Driving", "12 min ago · 40%"). It's colour-coded on colour screens; touch scrolls on Time 2 and Round 2.
+1. **Family at a glance:** a scrolling list of everyone with their emoji or initial and a short status ("At Home", "Driving", "12 min ago · 40%"). It's color-coded on color screens; touch scrolls on Time 2 and Round 2.
 2. **Person detail:** where they are (fence name or "1.2 mi NE"), last update and battery, plus actions: "Call", which hands off to the phone, and "Directions on phone".
 3. **Check in from the wrist:** canned notes ("On my way", "Made it", "Running late") or **dictation** with the watch microphone on Duo, Time 2 and Round 2.
 4. **SOS from the watch:**

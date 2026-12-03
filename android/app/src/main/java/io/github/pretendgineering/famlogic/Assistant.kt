@@ -278,7 +278,7 @@ fun androidx.compose.foundation.layout.BoxScope.AssistantButton(prefs: Prefs, pa
         exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
     ) {
     // Assistant's own look, so it's never mistaken for a page's button or a microphone:
-    // a round orb in the theme's two colours with a white sparkle.
+    // a round orb in the theme's two colors with a white sparkle.
     val size = if (Access.pictures || Access.big) 64.dp else 56.dp
     Box(
         Modifier.size(size)
@@ -297,7 +297,7 @@ fun androidx.compose.foundation.layout.BoxScope.AssistantButton(prefs: Prefs, pa
 
 /**
  * The assistant's round button as it sits in the bottom bar: a large touch target in the theme's two
- * colours with the butler, ringed in the bar's own colour so it looks layered on top of the bar.
+ * colors with the butler, ringed in the bar's own color so it looks layered on top of the bar.
  */
 @Composable
 fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp, peeking: Boolean = false, onRight: Boolean = true) {
@@ -310,8 +310,8 @@ fun AssistantOrb(size: androidx.compose.ui.unit.Dp = 68.dp, peeking: Boolean = f
             .padding(4.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
-            .clickable(onClickLabel = "Ask the assistant") { Assistant.sheetOpen = true }
-            .semantics { contentDescription = "Ask the assistant" },
+            .clickable(onClickLabel = "Ask Steward") { Assistant.sheetOpen = true }
+            .semantics { contentDescription = "Ask Steward" },
         contentAlignment = Alignment.Center,
     ) {
         // Peeking: most of the circle is off the corner of the screen, so the picture sits in the part you can see.

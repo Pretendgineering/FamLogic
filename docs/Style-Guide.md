@@ -19,15 +19,15 @@ FamLogic.
   Examples rotate: "Co-op", "Grandma's", "Practice", "Work".
 - **Names:** every module has its own name and a plain name (Map / Map, Chat / Chat,
   Calendar / Calendar, Lists / Lists, Chores / Chores, Routines / Routines, Meals / Meals,
-  Assistant / AI). Show whichever the person chose ("Plain Labels"). Use the same pair everywhere.
+  Steward / AI). Show whichever the person chose ("Plain Labels"). Use the same pair everywhere.
 - **Sentence case** for buttons and headings ("Add a chore"), except section labels in the
   console, which are small caps-style uppercase (`DUE NOW`).
 - **Numbers and dates:** "2 min ago", "Thu 26", "3:30 PM" in the person's locale; `YYYY-MM-DD`
   only in files.
 
-## 2. Colour
+## 2. Color
 
-Every surface takes its colours from the theme's tokens, never fixed values (except SOS red and
+Every surface takes its colors from the theme's tokens, never fixed values (except SOS red and
 picture icons). Each theme has light and dark versions.
 
 | Token | Use |
@@ -38,13 +38,13 @@ picture icons). Each theme has light and dark versions.
 | `text` / `muted` | words / secondary words (times, hints) |
 | `line` | dividers and outlines |
 | `accent` (Material `primary`) | **actions**: the main button, the selected tab, links |
-| `accent-soft` (`primaryContainer`) | tonal buttons, selected rows, the Assistant button |
+| `accent-soft` (`primaryContainer`) | tonal buttons, selected rows, the Steward button |
 | `secondary` (**Accent2**) | **small accents only**: section and tile icons, the family name and crest ring, switches that are on, chosen chips, the dot on coming-soon items |
 | `sos` | SOS only (and "late") |
 | `danger` | deleting and removing |
 
-- One main-colour action per area. Everything else is tonal, outlined or a link.
-- Never use the main colour for decoration, or Accent2 for a big fill.
+- One main-color action per area. Everything else is tonal, outlined or a link.
+- Never use the main color for decoration, or Accent2 for a big fill.
 - Check every new screen in **light and dark** and in at least one non-default theme.
 
 ## 3. Type
@@ -52,7 +52,7 @@ picture icons). Each theme has light and dark versions.
 - **Headings and names:** Liberation Serif (bold for titles, people's names and card titles).
 - **Body, labels, buttons, fields:** the system sans (Roboto on Android, `system-ui` on the web).
 - **SOS:** bold sans everywhere ("Hold for SOS", the SOS screen), never the serif.
-- **The family crest:** UnifrakturMaguntia, the family's initial, centred by its ink (not its
+- **The family crest:** UnifrakturMaguntia, the family's initial, centered by its ink (not its
   line box) in a circle ringed in Accent2.
 - **Watch:** Gothic for text, the serif faces bundled with the watchface for the time and date.
 - **Sizes:** page title ≈ 1.85rem / `headlineSmall`; card title 1.1–1.2rem / `titleMedium`;
@@ -70,7 +70,7 @@ picture icons). Each theme has light and dark versions.
   16–24px page margins (16 at phone width).
 - **Boxes are clearly separate:** every card, panel or row group has its own background or
   divider; things that belong together line up on a shared grid (like the Meals week).
-- **Dividers:** `line` colour, 1px, *between* items, never above the first or below the last.
+- **Dividers:** `line` color, 1px, *between* items, never above the first or below the last.
 - **Lists:** rows 44px or taller (touch), the avatar or icon on the left, the main text in the
   serif or sans as the page uses, the secondary line muted, actions on the right (they wrap
   below the text at phone width rather than squeezing it).
@@ -83,10 +83,10 @@ picture icons). Each theme has light and dark versions.
 - **FamLogic's own:**
   - SOS: a round beacon with an exclamation mark and signal waves.
   - Chores: a small scroll with two lines.
-  - Assistant: two sparkles.
+  - Steward: two sparkles.
 - **Minimal:** an icon must read at 16px. If it doesn't, simplify it.
-- **Colour:** icons in Accent2 (or `muted`), except in the selected state.
-- **Picture icons** (for children who can't read yet, and grandparents): literal, colourful
+- **Color:** icons in Accent2 (or `muted`), except in the selected state.
+- **Picture icons** (for children who can't read yet, and grandparents): literal, colorful
   drawings (a tiny map, a paper plane, a red alarm, a cream scroll). Every new section needs
   one.
 
@@ -102,22 +102,22 @@ picture icons). Each theme has light and dark versions.
 - **Tiles (app home):** a shortcut when small (icon, name, a count); a live mini version at
   2×2 or larger; one wide or tall, a strip of its newest items. All tiles use the same card
   and radius; the edit outline follows it.
-- **The Assistant button:** a small round tonal button in a bottom corner of every screen except
-  Chat and the map, opening Assistant in a sheet or panel that knows the page. Only when Assistant
+- **The Steward button:** a small round tonal button in a bottom corner of every screen except
+  Chat and the map, opening Steward in a sheet or panel that knows the page. Only when Steward
   is on.
 - **Empty states:** one muted line, no picture, no emoji ("Nothing due.").
 - **Coming soon:** a muted dot on the nav item, a "Coming soon" page or tile with the plan in a
-  short list, and a line saying Assistant can keep notes for it already.
+  short list, and a line saying Steward can keep notes for it already.
 - **SOS:** red, unmistakable, held (never tapped) to send; the beacon icon; bold sans.
 
 ### Every new module needs its UI everywhere
 When a module is built (or added as coming soon), it gets all of these in the same change:
 - **App:** a home tile (shortcut when small, mini version at 2×2 or larger, a name that never
   cuts off), its icon in `tileIcon`, a picture icon for children and grandparents, its own and
-  plain names in `Access.NAMES`, the Assistant button on its screen, and an entry in the
+  plain names in `Access.NAMES`, the Steward button on its screen, and an entry in the
   home-tile list so its tile joins Home once when it's switched on.
 - **Server:** its tile id in `homeTiles` (kids.go), its module entry and description, a level
-  for children if they can use it, and its page in Assistant's page list.
+  for children if they can use it, and its page in Steward's page list.
 - **Console:** a rail link with its icon, a page, a panel on the Home dashboard, its plans
   while coming soon, and a "Help me choose" question that suggests it.
 
@@ -131,13 +131,13 @@ When a module is built (or added as coming soon), it gets all of these in the sa
 - Contrast of at least 4.5:1 for text in every theme, light and dark.
 - Touch targets 44px or larger; the big view makes them larger still.
 - Every icon-only button has a label for screen readers.
-- Colour is never the only signal (SOS also says "SOS"; stale people are greyed *and* say how
+- Color is never the only signal (SOS also says "SOS"; stale people are greyed *and* say how
   long ago).
 
 ## 9. Per surface
 
 ### Android app (phones and tablets)
-Material 3 with the theme's colours and `AppShapes` (8 / 12 / 18 / 24 / 30). Tabs at the
+Material 3 with the theme's colors and `AppShapes` (8 / 12 / 18 / 24 / 30). Tabs at the
 bottom on phones, a rail on the right on tablets. Screens have their own top bar. Edge to edge,
 with system bars tinted to the surface.
 
@@ -147,9 +147,9 @@ The same tokens as CSS variables (`--accent`, `--secondary`...). A rail of secti
 a dashboard (map and feed on top, panels in a row below). Must work at 390px wide.
 
 ### Pebble (watchapp and watchface)
-Colour watches use the person's colour and emoji; black-and-white ones the initial with rings
+Color watches use the person's color and emoji; black-and-white ones the initial with rings
 for state. Keep 6px or more from the screen's edges and a few pixels between stacked text. The
-time and date in the serif, everything else in Gothic, SOS in bold sans. Round watches centre
+time and date in the serif, everything else in Gothic, SOS in bold sans. Round watches center
 everything.
 
 ### TV launcher and display tablets (planned)
@@ -160,7 +160,7 @@ own calm look. Messages pushed to the screen appear large, in a card, with who s
 motion; shift the layout slowly to avoid burn-in.
 
 ### TRMNL and other e-ink screens (planned)
-Black and white (or a few greys): no colour can carry meaning, so use weight, size, outlines and
+Black and white (or a few grays): no color can carry meaning, so use weight, size, outlines and
 icons instead. The serif for headings, a crisp sans for the rest, nothing under ~14px. No
 motion, no shadows; cards become 2px outlines with the same radii. Layouts are fixed and rendered
 on the server as images; refresh rarely (minutes), so show times as "at 3:30" rather than
@@ -168,7 +168,7 @@ on the server as images; refresh rarely (minutes), so show times as "at 3:30" ra
 
 ### PWA (planned)
 The console's look and tokens, installable, with the app's tab layout at phone width. It should
-feel like the Android app, not a website: no hover-only controls, 44px targets, the Assistant
+feel like the Android app, not a website: no hover-only controls, 44px targets, the Steward
 button, and offline-friendly empty states.
 
 ## 10. Before you ship something visual

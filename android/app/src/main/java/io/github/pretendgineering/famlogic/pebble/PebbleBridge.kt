@@ -52,7 +52,7 @@ object PebbleBridge {
     const val K_INITIAL = 11
     const val K_STATE = 12 // "s" SOS, "d" driving, "m" moving, "t" still, "a" away (paused or not heard from)
     const val K_BEARING = 13 // degrees from you, 0 = north
-    const val K_DIST = 14 // metres from you, -1 unknown
+    const val K_DIST = 14 // meters from you, -1 unknown
     const val K_LABEL = 15 // one word for where they are: a fence name, "Driving", "Out", "Paused", "3h"
     const val K_DATA = 16 // map bytes
     const val K_W = 17
@@ -82,7 +82,7 @@ object PebbleBridge {
     const val C_SHARING = 26
     const val C_BATTERY = 27
     const val C_CHORE_DONE = 29 // K_ID: you did this chore
-    const val C_MAP_REQ = 28 // K_ID person, K_W/K_H/K_STRIDE, K_KIND "c" colour or "b" black and white, K_NUM zoom
+    const val C_MAP_REQ = 28 // K_ID person, K_W/K_H/K_STRIDE, K_KIND "c" color or "b" black and white, K_NUM zoom
 
     // Person flags
     const val F_ME = 1
@@ -109,7 +109,7 @@ object PebbleBridge {
 
     private fun adult(role: String?) = role == "parent" || role == "grandparent"
 
-    /** The app's colour theme, as the watchface's number for it. */
+    /** The app's color theme, as the watchface's number for it. */
     private fun themeNumber(prefs: Prefs) = when (prefs.appTheme) {
         "paper", "nightshift", "couch" -> 1 // the watch has five; newer themes use the closest
         "forest" -> 2
@@ -147,7 +147,7 @@ object PebbleBridge {
                 when (cmd) {
                     C_HELLO, C_BATTERY -> {
                         if (num in 1..100) { prefs.watchBattery = num; prefs.watchBatteryAt = System.currentTimeMillis() }
-                        // A colour watch with this version of the watchapp: send everyone's emoji as pictures.
+                        // A color watch with this version of the watchapp: send everyone's emoji as pictures.
                         if (cmd == C_HELLO && app == APP_UUID) colorWatch = d[K_KIND] == "c"
                         if (cmd == C_HELLO) push(context, app)
                     }
@@ -308,7 +308,7 @@ object PebbleBridge {
         K_BEARING to ((d[1].toInt() % 360 + 360) % 360), K_DIST to d[0].toInt(), K_RADIUS to p.radius.toInt(),
     )
 
-    /** The watchapp said it has a colour screen (and can draw pictures of people's emoji). */
+    /** The watchapp said it has a color screen (and can draw pictures of people's emoji). */
     @Volatile private var colorWatch = false
 
     private fun personMessage(m: Member, idx: Int, count: Int, isMe: Boolean, me: Member?): Map<Int, Any> {
@@ -342,7 +342,7 @@ object PebbleBridge {
 
     /**
      * Someone's emoji as a 22×22 picture for the watch: one byte a pixel, Pebble's
-     * 8-bit colour (0bAARRGGBB), see-through around the emoji.
+     * 8-bit color (0bAARRGGBB), see-through around the emoji.
      */
     private fun emojiIcon(emoji: String): ByteArray = synchronized(iconCache) {
         iconCache.getOrPut(emoji) {
@@ -447,7 +447,7 @@ object PebbleBridge {
         return dirs[(((bearing % 360 + 360) % 360 + 22.5f) / 45f).toInt() % 8]
     }
 
-    /** For the watchface: "S,ff8800,t,Home;M,3355ff,d,Driving;" initial, colour, state, label (up to 8 people). */
+    /** For the watchface: "S,ff8800,t,Home;M,3355ff,d,Driving;" initial, color, state, label (up to 8 people). */
     private fun faceLine(list: List<Member>): String = list.take(8).joinToString("") { m ->
         val initial = m.name.trim().take(1).uppercase().ifEmpty { "?" }
         val label = labelOf(m).replace(Regex("[,;]"), " ").take(20)

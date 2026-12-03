@@ -1483,7 +1483,7 @@ private fun IconTile(id: String, height: Dp, onClick: () -> Unit) {
     }
 }
 
-/** A tile that does one thing: the whole tile is the button, in the theme's colour. */
+/** A tile that does one thing: the whole tile is the button, in the theme's color. */
 @Composable
 private fun ButtonTile(
     title: String, height: Dp, big: Boolean,

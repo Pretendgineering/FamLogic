@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Picture icons: literal, colourful drawings for people who can't read yet (or
+ * Picture icons: literal, colorful drawings for people who can't read yet (or
  * prefer pictures): a tiny map instead of a pin, a paper airplane instead of an
  * envelope, a red alarm for SOS. On by default for younger children, an option for
  * grandparents (Customize → Easier to Use, or Access & Control in the console).
@@ -52,7 +52,7 @@ object Pictures {
     @Composable
     fun Calendar(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { calendarPage() }
 
-    /** Lists: a yellow notepad with coloured ticks. */
+    /** Lists: a yellow notepad with colored ticks. */
     @Composable
     fun Todos(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { notepad() }
 
@@ -136,7 +136,7 @@ fun PictureGallery() {
         "nudges" to "Nudges", "chores" to "Chores", "calendar" to "Calendar", "todos" to "Lists", "routines" to "Schedules",
         "meals" to "Meals", "homestead" to "Home care", "profiles" to "Profiles", "pets" to "Pets", "contacts" to "Contacts",
         "garage" to "Vehicles", "outings" to "Health", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family display",
-        "steward" to "Assistant", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
+        "steward" to "Steward", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
         "countdown" to "Countdown", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "whoshome" to "Who's home",
     )
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
@@ -301,7 +301,7 @@ private fun DrawScope.calendarPage() {
     drawRoundRect(INK.copy(alpha = .25f), Offset(s * .1f, s * .16f), Size(s * .8f, s * .74f), r, style = Stroke(s * .035f))
 }
 
-/** A yellow notepad with three lines, each with a coloured tick or box. */
+/** A yellow notepad with three lines, each with a colored tick or box. */
 private fun DrawScope.notepad() {
     val s = size.minDimension
     drawRoundRect(Color(0xFFFFE07A), Offset(s * .16f, s * .1f), Size(s * .68f, s * .82f), CornerRadius(s * .1f))
@@ -396,7 +396,7 @@ private fun DrawScope.envelopeAndPencil() {
     } }
 }
 
-/** Chores: a broom, sweeping up a little grey puff of dust. */
+/** Chores: a broom, sweeping up a little gray puff of dust. */
 private fun DrawScope.broom() {
     val s = size.minDimension
     // Dust, behind the bristles.
@@ -411,7 +411,7 @@ private fun DrawScope.broom() {
     }
 }
 
-/** Home: a cosy house: roof with a chimney, two windows with frames, a door with a knob, a bush. */
+/** Home: a cozy house: roof with a chimney, two windows with frames, a door with a knob, a bush. */
 private fun DrawScope.cosyHouse() {
     val s = size.minDimension
     drawRect(Color(0xFF8A3A28), Offset(s * .66f, s * .08f), Size(s * .11f, s * .26f)) // chimney

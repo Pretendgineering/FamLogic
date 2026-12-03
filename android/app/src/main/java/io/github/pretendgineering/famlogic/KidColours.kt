@@ -41,16 +41,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 // Younger children have no settings at all (a parent still gets in by holding the family
-// name). The one thing they can change is the colours: a paint-palette button in the top
-// bar opens a list of bars, each bar painted in its theme's own main colour.
+// name). The one thing they can change is the colors: a paint-palette button in the top
+// bar opens a list of bars, each bar painted in its theme's own main color.
 
-/** The top bar's colour button for younger children. */
+/** The top bar's color button for younger children. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KidColourButton(prefs: Prefs) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }) {
-        if (Access.pictures) PalettePicture(30) else Icon(Icons.Filled.Palette, contentDescription = "Colours", tint = Accent2)
+        if (Access.pictures) PalettePicture(30) else Icon(Icons.Filled.Palette, contentDescription = "Colors", tint = Accent2)
     }
     if (open) ModalBottomSheet(onDismissRequest = { open = false }) {
         val haptics = LocalHapticFeedback.current
@@ -58,7 +58,7 @@ fun KidColourButton(prefs: Prefs) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Colours", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp))
+            Text("Colors", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp))
             Palette.entries.forEach { p ->
                 val on = ThemeState.palette == p
                 val ink = Color(p.swatchInk)
@@ -84,7 +84,7 @@ fun KidColourButton(prefs: Prefs) {
     }
 }
 
-/** A painter's palette with blobs of colour, for the picture icons. */
+/** A painter's palette with blobs of color, for the picture icons. */
 @Composable
 private fun PalettePicture(size: Int) = Canvas(Modifier.size(size.dp)) {
     val s = this.size.minDimension

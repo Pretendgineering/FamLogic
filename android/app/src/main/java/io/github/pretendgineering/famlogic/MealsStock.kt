@@ -82,7 +82,7 @@ suspend fun Api.stock(): Stock {
 
 private fun qtyText(q: Double) = if (q == Math.floor(q)) q.toLong().toString() else "%.1f".format(q)
 
-/** The Nutri-Score letter in its usual colour. */
+/** The Nutri-Score letter in its usual color. */
 @Composable
 private fun NutriBadge(score: String) {
     if (score.isEmpty()) return

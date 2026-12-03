@@ -234,7 +234,7 @@ private fun menuSummary(
     ).joinToString(", ")
     SettingsPage.Places -> (circles.map { it.name } + places.map { it.name }).joinToString(", ").ifEmpty { "Who sees whom, and alerts when people arrive or leave" }
     SettingsPage.Alerts -> prefs.mutedPeople.size.let { if (it == 0) "SOS, check-ins, driving, low battery" else "$it ${if (it == 1) "person" else "people"} muted" }
-    SettingsPage.Look -> "Colours, names, home screen, voice"
+    SettingsPage.Look -> "Colors, names, home screen, voice"
     SettingsPage.Pebble -> "Pebble watch app, timeline, Index 01 ring"
     SettingsPage.You -> when (hasPassword) {
         false -> "Your icon · no password yet: set one"
@@ -353,7 +353,7 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
         }
         SwitchRow(title = "Keep it on the home screen", detail = "Off: the bar slides away on Home, where the tiles lead everywhere.", checked = onHome, onChange = { onHome = it; prefs.navOnHome = it })
         var left by remember { mutableStateOf(prefs.assistantSide == "left") }
-        SwitchRow(title = "Assistant button on the left", detail = "The round button that stands up over the bar. Off: it's on the right.", checked = left, onChange = { left = it; prefs.assistantSide = if (it) "left" else "right" })
+        SwitchRow(title = "Steward button on the left", detail = "The round button that stands up over the bar. Off: it's on the right.", checked = left, onChange = { left = it; prefs.assistantSide = if (it) "left" else "right" })
     }
 }
 
@@ -392,7 +392,7 @@ private fun ReadingVoiceCard(prefs: Prefs, current: String, onChanged: () -> Uni
     }
 }
 
-/** A theme's look in a dot: its background, with its main and second colours as a split inside. */
+/** A theme's look in a dot: its background, with its main and second colors as a split inside. */
 @Composable
 private fun ThemeSwatch(p: Palette, size: Int = 28) {
     val (bg, accent, second) = p.swatches
@@ -928,7 +928,7 @@ private fun LookCards(prefs: Prefs) {
         }
     }
 
-    SettingsCard("Colours") {
+    SettingsCard("Colors") {
         // The current theme; tap to pull open the whole collection (each with its little story),
         // like a shade, and pick one to watch the app recolour.
         var open by remember { mutableStateOf(false) }
@@ -944,7 +944,7 @@ private fun LookCards(prefs: Prefs) {
                 Text(ThemeState.palette.label(Access.isChild), style = MaterialTheme.typography.titleMedium)
                 Hint(if (open) "Pick one: the whole app changes at once." else ThemeState.palette.description)
             }
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Close" else "See all the colours", modifier = Modifier.graphicsLayer { rotationZ = turn })
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Close" else "See all the colors", modifier = Modifier.graphicsLayer { rotationZ = turn })
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = open,
@@ -1094,7 +1094,7 @@ private fun AccountPage(
     }
 }
 
-/** Your icon (an emoji and a colour), at the top of Customize. */
+/** Your icon (an emoji and a color), at the top of Customize. */
 @Composable
 private fun IconCard(prefs: Prefs, me: Member?, canEmoji: Boolean, onProfileChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -1123,7 +1123,7 @@ private fun IconCard(prefs: Prefs, me: Member?, canEmoji: Boolean, onProfileChan
                 Avatar(me.name, me.emoji, me.color, 56)
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Text("Change your icon", style = MaterialTheme.typography.bodyLarge)
-                    Hint("Pick a colour and an emoji for your map pin.")
+                    Hint("Pick a color and an emoji for your map pin.")
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1135,7 +1135,7 @@ private fun IconCard(prefs: Prefs, me: Member?, canEmoji: Boolean, onProfileChan
     }
 }
 
-/** A small coloured circle with someone's emoji or initial. */
+/** A small colored circle with someone's emoji or initial. */
 @Composable
 internal fun MiniAvatar(m: Member, size: Int = 36) = Avatar(m.name, m.emoji, m.color, size)
 

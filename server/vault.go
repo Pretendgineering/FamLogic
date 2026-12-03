@@ -170,7 +170,7 @@ This note is yours: add links to the notes your family uses most.
 `
 
 // Keep brings the vault up to date now and then (people join, rename themselves,
-// change their colour).
+// change their color).
 func (v *Vault) Keep(ctx context.Context, store *Store) {
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()

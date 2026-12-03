@@ -4,7 +4,7 @@ package main
 // a Home fence, FamLogic can offer fences for the places around it. It asks
 // OpenStreetMap's Overpass service (OVERPASS_URL, or "off") for named shops, fuel
 // stations and schools within a few kilometres; only the coordinates of the search
-// centre are sent. The family ticks the ones they want and each becomes a fence.
+// center are sent. The family ticks the ones they want and each becomes a fence.
 
 import (
 	"encoding/json"

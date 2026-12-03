@@ -544,7 +544,7 @@ private val NIGHT_BG = Color(0xFF15141F)
 private val NIGHT_CARD = Color(0xFF242233)
 private val NIGHT_TEXT = Color(0xFFECEAF4)
 
-/** The board's colours right now. */
+/** The board's colors right now. */
 private data class Look(val bg: Color, val card: Color, val ink: Color, val soft: Color, val accent: Color, val onAccent: Color = Color.White)
 
 /** The message card's look (cream, whatever the time of day) and quiet time's (dark). */
@@ -615,11 +615,11 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
 
     val (rise, set) = sunToday(board)
     val dark = darkness(now, rise, set)
-    // The sun moves slowly, so the colours change in small steps every 15 seconds (no animation:
+    // The sun moves slowly, so the colors change in small steps every 15 seconds (no animation:
     // redrawing the whole board every frame would be wasted work for the TV).
     val bg = lerp(DAY_BG, NIGHT_BG, dark)
     val card = lerp(DAY_CARD, NIGHT_CARD, dark)
-    // The text switches between dark and light rather than fading through grey, so it always reads.
+    // The text switches between dark and light rather than fading through gray, so it always reads.
     val ink by animateColorAsState(if (dark < .5f) DAY_TEXT else NIGHT_TEXT, tween(4000), label = "ink")
     // The accent: a deep purple on the light daytime board, a soft lavender at night.
     val accent by animateColorAsState(if (dark < .5f) Color(0xFF5B4596) else Color(0xFFB8A9E8), tween(4000), label = "accent")
@@ -794,7 +794,7 @@ private fun BoardViews(nav: BoardNav, prefs: Prefs, api: Api, config: TvConfig, 
 
 // ---- Meetings: family meetings, clicked through together on the TV
 
-/** Someone who can take a job: id, name, colour. */
+/** Someone who can take a job: id, name, color. */
 private data class Person(val id: String, val name: String, val color: String)
 
 @Composable
@@ -810,7 +810,7 @@ private fun MeetingsView(api: Api, look: Look, members: List<JSONObject>, onBack
     ViewFrame(Access.name("meetings"), look, onBack, start = if (d?.meetings?.isNotEmpty() == true) first else null) {
         when {
             d == null -> Empty("Loading…", look)
-            d.meetings.isEmpty() -> Empty("No meetings yet. A parent can make one in the app or the console, or ask the assistant.", look)
+            d.meetings.isEmpty() -> Empty("No meetings yet. A parent can make one in the app or the console, or ask Steward.", look)
             else -> LazyColumn(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
                 itemsIndexed(d.meetings) { i, m ->
                     MenuRow("${m.title}   ·   ${listOfNotNull(m.date.ifEmpty { null }, "${m.slides.size} topics").joinToString(" · ")}", look,
@@ -1051,7 +1051,7 @@ private fun CalendarView(api: Api, look: Look, names: Map<String, String>, onBac
                 CalMode.List -> {
                     val days = CalDays.days(CalMode.List, anchor).filter { CalDays.on(events, it).isNotEmpty() }
                     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(6.dp)) {
-                        if (days.isEmpty()) item { Empty("Nothing on the calendar for the next month.", look) }
+                        if (days.isEmpty()) item { Empty("No events in the next month.", look) }
                         items(days) { d -> CalDayList(d, events, colors, Modifier.fillMaxWidth().then(day(d)).clip(RoundedCornerShape(14.dp)).background(look.card).padding(14.dp)) }
                     }
                 }
@@ -1221,7 +1221,7 @@ private fun FeedLines(feed: JSONObject?, look: Look, all: Boolean = false) {
 @Composable
 private fun EventLines(ev: JSONObject, look: Look) {
     val list = objs(ev.optJSONArray("events"))
-    if (list.isEmpty()) { Empty("Nothing on the calendar.", look); return }
+    if (list.isEmpty()) { Empty("No events.", look); return }
     val today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
     list.forEach { e ->
         val start = e.optLong("start")
@@ -1251,7 +1251,7 @@ private fun MealLines(m: JSONObject, look: Look) {
 private fun SideButton(label: String, icon: ImageVector, look: Look, height: Dp = 58.dp, compact: Boolean = false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val tint = if (focused) look.onAccent else look.ink
-    // The selected button is drawn above its neighbours, so its ring and grown size are never covered.
+    // The selected button is drawn above its neighbors, so its ring and grown size are never covered.
     Box(Modifier.zIndex(if (focused) 1f else 0f)) {
         Column(
             Modifier.width(68.dp).height(height).tvFocus(look, look.card, 18.dp, fill = true) { focused = it }.clickable(onClickLabel = label, onClick = onClick),
@@ -1283,24 +1283,24 @@ private fun SideBubble(label: String, shown: Boolean, look: Look) {
     }
 }
 
-/** Places a popup just to the left of what it's attached to, centred beside it. */
+/** Places a popup just to the left of what it's attached to, centered beside it. */
 private val LeftOfAnchor = object : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
         IntOffset(anchorBounds.left - popupContentSize.width - anchorBounds.width / 8, anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2)
 }
 
-/** Assistant's own button, always at the bottom right: round, in the accent colour. */
+/** Assistant's own button, always at the bottom right: round, in the accent color. */
 @Composable
 private fun AssistantOrb(look: Look, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(Modifier.zIndex(if (focused) 1f else 0f)) {
         Box(
-            Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink) { focused = it }.clickable(onClickLabel = "Ask the assistant", onClick = onClick),
+            Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink) { focused = it }.clickable(onClickLabel = "Ask Steward", onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(FamIcons.Spark, "Ask the assistant", tint = look.onAccent, modifier = Modifier.size(32.dp))
+            Icon(FamIcons.Spark, "Ask Steward", tint = look.onAccent, modifier = Modifier.size(32.dp))
         }
-        SideBubble("Assistant", focused, look)
+        SideBubble("Steward", focused, look)
     }
 }
 
@@ -1451,7 +1451,7 @@ private fun MapView(prefs: Prefs, api: Api, look: Look, focusOn: String? = null,
     val res by produceState<MembersResponse?>(null) {
         while (true) { value = runCatching { api.members(0) }.getOrDefault(value); delay(30_000) }
     }
-    // Who the map is zoomed to ("" = everyone), and a counter so choosing again re-centres.
+    // Who the map is zoomed to ("" = everyone), and a counter so choosing again re-centers.
     var chosen by remember { mutableStateOf(focusOn.orEmpty()) }
     var seq by remember { mutableIntStateOf(1) }
     val first = remember { FocusRequester() }
@@ -1506,7 +1506,7 @@ private fun PersonRow(name: String, sub: String, p: Member?, look: Look, chosen:
 }
 
 /**
- * Assistant by voice: the remote's microphone (the TV's own speech recogniser), then
+ * Assistant by voice: the remote's microphone (the TV's own speech recognizer), then
  * Assistant's answer, on screen and read aloud. It acts as the TV, with a display's permissions.
  */
 @Composable
@@ -1526,7 +1526,7 @@ private fun AssistantView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit
                     state = "answered"
                     launch { Voice.speak(context, prefs, answer) }
                 }
-                .onFailure { answer = it.message ?: "Assistant couldn't answer"; state = "answered" }
+                .onFailure { answer = it.message ?: "Steward couldn't answer"; state = "answered" }
         }
     }
     val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -1536,7 +1536,7 @@ private fun AssistantView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit
         Voice.stop()
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask the assistant")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Steward")
         try { listen.launch(i) } catch (_: ActivityNotFoundException) { state = "nomic" }
     }
     LaunchedEffect(Unit) {
@@ -1544,13 +1544,13 @@ private fun AssistantView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit
         start()
     }
     val focus = remember { FocusRequester() }
-    ViewFrame("Assistant", look, { Voice.stop(); onBack() }) {
+    ViewFrame("Steward", look, { Voice.stop(); onBack() }) {
         Column(Modifier.widthIn(max = 1000.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (heard.isNotEmpty()) Text("“$heard”", color = look.soft, fontSize = 24.sp, fontFamily = Serif)
             when (state) {
                 "thinking" -> Text("Thinking…", color = look.soft, fontSize = 24.sp)
                 "answered" -> Text(answer, color = look.ink, fontSize = 30.sp, lineHeight = 40.sp, fontFamily = Serif)
-                "nomic" -> Text("This TV has no speech recogniser for the assistant to listen with.", color = look.soft, fontSize = 22.sp)
+                "nomic" -> Text("This TV has no speech recognizer for Steward to listen with.", color = look.soft, fontSize = 22.sp)
                 else -> Text("Press Ask, then speak into the remote.", color = look.soft, fontSize = 22.sp)
             }
             if (state != "nomic") TvButton(if (heard.isEmpty()) "Ask" else "Ask again", look, Modifier.focusRequester(focus), icon = Icons.Filled.Mic) { start() }
@@ -1625,7 +1625,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
                 }
             }
             item {
-                OpenRow("Remote buttons", if (!helperOn) "Needs the remote helper." else if (keys.isEmpty()) "Give a remote button a new job: an app, FamLogic or Assistant." else keys.entries.joinToString(", ") { TvRemoteSettings.keyName(it.key) + ": " + actionName(it.value, installed).lowercase() } + ".",
+                OpenRow("Remote buttons", if (!helperOn) "Needs the remote helper." else if (keys.isEmpty()) "Give a remote button a new job: an app, FamLogic or Steward." else keys.entries.joinToString(", ") { TvRemoteSettings.keyName(it.key) + ": " + actionName(it.value, installed).lowercase() } + ".",
                     look, Icons.Filled.Accessibility, enabled = helperOn) { sheet = "buttons" }
             }
             item {
@@ -1698,7 +1698,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
 
 private fun actionName(action: String, installed: List<TvApp>) = when {
     action == "home" -> "Opens FamLogic"
-    action == "steward" -> "Asks the assistant"
+    action == "steward" -> "Asks Steward"
     else -> "Opens " + (installed.find { it.pkg == action.removePrefix("app:") }?.label ?: action.removePrefix("app:"))
 }
 
@@ -1780,7 +1780,7 @@ private fun Stepper(look: Look, canLess: Boolean, canMore: Boolean, less: () -> 
 /** What a remapped button does: FamLogic, Assistant, or an app. */
 @Composable
 private fun ActionPicker(key: String, installed: List<TvApp>, look: Look, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val options = listOf<Pair<String, () -> Unit>>("Open FamLogic" to { onPick("home") }, "Ask the assistant" to { onPick("steward") }) +
+    val options = listOf<Pair<String, () -> Unit>>("Open FamLogic" to { onPick("home") }, "Ask Steward" to { onPick("steward") }) +
         installed.map { app -> "Open ${app.label}" to { onPick("app:" + app.pkg) } }
     TvMenu(key, options, look, onDismiss)
 }
@@ -1969,7 +1969,7 @@ private fun Launcher(api: Api, config: TvConfig, installed: List<TvApp>, serverA
                 Text("Add apps here from Apps: hold OK on one and choose Add to the launcher.", color = look.soft, fontSize = 15.sp)
             }
         } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
-            // Centred as a group, however many there are.
+            // Centered as a group, however many there are.
             apps.forEach { app ->
                 AppTile(api, app, pictures[app.pkg] ?: 0L, w, look, onClick = { launch(context, app.pkg) }, onLongClick = { onMenu(app.pkg) })
             }
@@ -2089,7 +2089,7 @@ private fun SaverSheet(config: TvConfig, board: JSONObject?, look: Look, onTry: 
         }
         item { Spacer(Modifier.height(8.dp)) }
         item { TvButton("Try it now", look, onClick = onTry) }
-        item { Text("Any button wakes the TV. Hold OK to ask the assistant, even from the screen saver.", Modifier.padding(top = 6.dp), color = look.soft, fontSize = 14.sp) }
+        item { Text("Any button wakes the TV. Hold OK to ask Steward, even from the screen saver.", Modifier.padding(top = 6.dp), color = look.soft, fontSize = 14.sp) }
     }
 }
 
@@ -2127,7 +2127,7 @@ private fun ScreenSaver(config: TvConfig, board: JSONObject?, api: Api, names: M
             }
             if (kind != "clock") Text(time(System.currentTimeMillis()), Modifier.align(Alignment.TopEnd).padding(36.dp), color = Color.White.copy(alpha = .8f),
                 fontFamily = Serif, fontSize = 44.sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 12f)))
-            Text("Hold OK to ask the assistant", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), color = Color.White.copy(alpha = .35f), fontSize = 13.sp)
+            Text("Hold OK to ask Steward", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), color = Color.White.copy(alpha = .35f), fontSize = 13.sp)
         }
     }
 }
@@ -2259,7 +2259,7 @@ private fun ThemeSaver(theme: String) {
                 }
             }
             else -> {
-                // The season: snow in winter, petals in spring, fireflies in summer, leaves in autumn.
+                // The season: snow in winter, petals in spring, fireflies in summer, leaves in fall.
                 val (bg, colors) = when (month) {
                     11, 0, 1 -> listOf(Color(0xFF10172A), Color(0xFF263A5C)) to listOf(Color.White)
                     2, 3, 4 -> listOf(Color(0xFF1E1830), Color(0xFF3A2948)) to listOf(Color(0xFFF7C6D9), Color(0xFFFFE3EC))
@@ -2523,7 +2523,7 @@ private fun CalDayTv(day: Long, events: List<CalOccurrence>, names: Map<String, 
     var open by remember { mutableStateOf<CalOccurrence?>(null) }
     val first = remember { FocusRequester() }
     ViewFrame(DateFormat.getDateInstance(DateFormat.FULL).format(Date(day)), look, onBack, start = if (list.isNotEmpty()) first else null, bleed = true) {
-        if (list.isEmpty()) { Empty("Nothing on this day.", look); return@ViewFrame }
+        if (list.isEmpty()) { Empty("No events this day.", look); return@ViewFrame }
         CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
             LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
                 itemsIndexed(list) { i, o ->

@@ -348,7 +348,7 @@ var assistantTools = []assistantTool{
 		}},
 	{"log_fuel", "Log a fill-up.", obj(map[string]any{
 		"vehicle":  str("The vehicle's id"),
-		"amount":   map[string]any{"type": "number", "description": "Gallons or litres"},
+		"amount":   map[string]any{"type": "number", "description": "Gallons or liters"},
 		"cost":     map[string]any{"type": "number", "description": "What it cost"},
 		"odometer": map[string]any{"type": "number", "description": "The odometer reading, if said"},
 		"date":     str("YYYY-MM-DD if not today"),
@@ -356,7 +356,7 @@ var assistantTools = []assistantTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleAddFuel, "POST", "/api/vehicles/{id}/fuel", map[string]string{"id": argStr(a, "vehicle")}, a)
 		}},
-	{"log_service", "Log a service or repair (oil change, tyres); every makes it a reminder.", obj(map[string]any{
+	{"log_service", "Log a service or repair (oil change, tires); every makes it a reminder.", obj(map[string]any{
 		"vehicle":  str("The vehicle's id"),
 		"what":     str("e.g. Oil change"),
 		"cost":     map[string]any{"type": "number"},
@@ -700,7 +700,7 @@ func (s *Server) assistantAnswer(ctx context.Context, me *Member, history []Assi
 	}
 	eps, only := c.route(guessSkills(lastText, page))
 	if len(eps) == 0 {
-		err := fmt.Errorf("this part of the assistant is set to use only %s models, and none is set up", only)
+		err := fmt.Errorf("this part of Steward is set to use only %s models, and none is set up", only)
 		st := turnStats{Time: time.Now().UnixMilli(), OK: false, Error: err.Error()}
 		noteTurn(st)
 		return "", st, err
@@ -892,7 +892,7 @@ func (s *Server) callModel(ctx context.Context, ep AssistantEndpoint, req map[st
 // GET /api/assistant: your conversation.
 func (s *Server) handleAssistantGet(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.mayTalkToAssistant(me) {
-		writeError(w, http.StatusForbidden, "The assistant isn't set up for you")
+		writeError(w, http.StatusForbidden, "Steward isn't set up for you")
 		return
 	}
 	undo := s.loadAssistantUndo(me.ID)
@@ -902,7 +902,7 @@ func (s *Server) handleAssistantGet(w http.ResponseWriter, r *http.Request, me *
 // POST /api/assistant {text}: say something; the answer comes back with the conversation.
 func (s *Server) handleAssistantSay(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.mayTalkToAssistant(me) {
-		writeError(w, http.StatusForbidden, "The assistant isn't set up for you")
+		writeError(w, http.StatusForbidden, "Steward isn't set up for you")
 		return
 	}
 	var body struct {

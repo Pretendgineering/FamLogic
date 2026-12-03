@@ -60,7 +60,7 @@ func (s *Store) prunePointsLocked(m *Member) {
 
 const (
 	// A point is kept when someone has moved this far since the last one...
-	trailMinMove = 30.0 // metres
+	trailMinMove = 30.0 // meters
 	// ...or this long has passed (so time spent in one spot still shows).
 	trailMinGap = 10 * time.Minute
 	// Fixes less precise than this are left out of trails.

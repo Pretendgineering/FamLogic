@@ -165,7 +165,7 @@ fun TalkButton(
     }
     Box(modifier.size(size).then(press), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size).scale(pop)) {
-            // The glow: a soft halo in the theme's colour while held.
+            // The glow: a soft halo in the theme's color while held.
             if (glow > 0f) {
                 drawCircle(
                     Brush.radialGradient(

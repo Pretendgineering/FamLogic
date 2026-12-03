@@ -58,8 +58,8 @@ fun FamilyCrest(size: Int, modifier: Modifier = Modifier, color: String = "") {
         if (initial == null) {
             Icon(Icons.Filled.Star, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size((size / 2).dp))
         } else {
-            // Centre the letter by its ink, not its line box: blackletter capitals sit
-            // high and lean, so text centring leaves them visibly off-centre.
+            // Center the letter by its ink, not its line box: blackletter capitals sit
+            // high and lean, so text centring leaves them visibly off-center.
             val ink = MaterialTheme.colorScheme.onPrimary
             val context = LocalContext.current
             val face = androidx.compose.runtime.remember { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.unifraktur_maguntia) }

@@ -482,7 +482,7 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 		}
 		if body.Color != nil {
 			if *body.Color != "" && !colorRe.MatchString(*body.Color) {
-				writeError(w, http.StatusBadRequest, "colour must look like #6f5aa8")
+				writeError(w, http.StatusBadRequest, "color must look like #6f5aa8")
 				return
 			}
 			color = *body.Color
