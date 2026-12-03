@@ -246,7 +246,14 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (p.kind != "person") OutlinedTextField(newName, { newName = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     secs.forEach { sec ->
-                        OutlinedTextField(values[sec] ?: "", { values[sec] = it.take(4000) }, label = { Text(sec) },
+                        val na = values[sec].orEmpty().trim().equals("N/A", ignoreCase = true)
+                        // N/A: this doesn't apply to them, so nobody has to write "no".
+                        if (p.kind == "person" && sec != "Birthday") Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(sec, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                            Text("N/A", style = MaterialTheme.typography.labelMedium)
+                            androidx.compose.material3.Switch(na, { on -> values[sec] = if (on) "N/A" else "" }, Modifier.padding(start = 8.dp))
+                        }
+                        if (!na) OutlinedTextField(values[sec] ?: "", { values[sec] = it.take(4000) }, label = { Text(sec) },
                             placeholder = { Text(if (sec == "Birthday") "YYYY-MM-DD" else "One per line") },
                             singleLine = sec == "Birthday", minLines = if (sec == "Birthday") 1 else 2, modifier = Modifier.fillMaxWidth())
                     }

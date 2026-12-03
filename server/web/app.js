@@ -178,7 +178,7 @@ function renderSOS(list) {
   banner.hidden = list.length === 0;
   banner.replaceChildren(...list.map((m) =>
     el("button", { class: "sos-item", onclick: () => m.loc && map.setView([m.loc.lat, m.loc.lon], 17) },
-      sosMark(), `SOS from ${m.name} since ${new Date(m.sosSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` +
+      sosMark(), `SOS from ${m.name} since ${new Date(m.sosSince).toLocaleTimeString([], clockOpts())}` +
       (m.sosSeenBy && m.sosSeenBy.length ? ` · seen by ${m.sosSeenBy.join(", ")}` : "") +
       (m.loc ? ` · last seen ${ago(m.loc.time)}, click to show` : " · no location yet"))));
 }
@@ -193,7 +193,7 @@ function describe(m) {
   if (m.place && !m.sosSince && !m.paused && m.loc) {
     return `At ${m.place} · ${ago(m.loc.time)}` + (m.loc.battery >= 0 ? ` · ${m.loc.battery}%${m.loc.charging ? ", charging" : ""}` : "");
   }
-  if (m.sosSince) return `SOS since ${new Date(m.sosSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` + (m.loc ? ` · ${ago(m.loc.time)}` : "");
+  if (m.sosSince) return `SOS since ${new Date(m.sosSince).toLocaleTimeString([], clockOpts())}` + (m.loc ? ` · ${ago(m.loc.time)}` : "");
   if (m.paused) return "Sharing paused";
   if (!m.loc) return "No location yet";
   const parts = [ago(m.loc.time)];
@@ -565,7 +565,7 @@ async function showTrail(m) {
     const { points } = await api("GET", `${memberBase()}/${encodeURIComponent(m.id)}/trail`);
     if (points.length < 2) return;
     trailLayer = L.polyline(points.map((p) => [p.lat, p.lon]), { color: m.color, weight: 4, opacity: 0.8 }).addTo(map);
-    trailLayer.bindTooltip(`${m.name}'s trail since ${new Date(points[0].time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+    trailLayer.bindTooltip(`${m.name}'s trail since ${new Date(points[0].time).toLocaleTimeString([], clockOpts())}`);
   } catch (err) {
     console.error(err);
   }
@@ -808,7 +808,10 @@ function tripTitle(t) {
   const b = t.ongoing ? "on the way" : t.to || (t.toNear ? `near ${t.toNear}` : "a stop");
   return `${a} → ${b}`;
 }
-const hm = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+// The family's clock: "12", "24" or "" (this browser's region).
+let familyClock = "";
+function clockOpts() { return { hour: "numeric", minute: "2-digit", ...(familyClock ? { hour12: familyClock === "12" } : {}) }; }
+const hm = (ms) => new Date(ms).toLocaleTimeString([], clockOpts());
 function dayOf(ms) {
   const d = new Date(ms), today = new Date();
   const y = new Date(); y.setDate(today.getDate() - 1);
@@ -999,7 +1002,7 @@ const ICONS = {
   chat: '<path d="M4 5.5h16v10.5H10l-6 4.5z"/>',
   calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/>',
   check: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8 12.3 2.8 2.8L16.2 9"/>',
-  choreBoard: '<path d="M17.5 4.5H7a2 2 0 0 0 0 4h1M8 6.5V19.5h10.5M16.5 4.5V17.5a2 2 0 0 0 4 0V16.5h-2M11 10h3M11 13.5h3"/>',
+  chores: '<path d="M17.5 4.5H7a2 2 0 0 0 0 4h1M8 6.5V19.5h10.5M16.5 4.5V17.5a2 2 0 0 0 4 0V16.5h-2M11 10h3M11 13.5h3"/>',
   tv: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7M12 17v3.5"/>',
   walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9.5 21 2.5-6.5 2.5 2.5V21M8 11l3-3.5h3l2.5 3.5 2.5 1M11 7.5 9.5 13l-2 2"/>',
   car: '<path d="M4 16.5v-4l2-5.2A2 2 0 0 1 7.9 6h8.2a2 2 0 0 1 1.9 1.3l2 5.2v4H4z"/><path d="M4 12.5h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
@@ -1026,7 +1029,7 @@ document.querySelectorAll("[data-icon]").forEach((s) => { s.innerHTML = icon(s.d
 
 let modules = [];      // from /api/admin/modules: id, name, description, available, enabled
 let modulesLoaded = false;
-const MODULE_ICONS = { mapShare: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "upkeep", meals: "meal", display: "tv", agents: "spark", routines: "check", outings: "walk", garage: "car", budget: "wallet", pets: "paw", profiles: "idcard", homeCare: "house", meetings: "people", contacts: "book" };
+const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "chores", meals: "meal", display: "tv", agents: "spark", routines: "check", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book" };
 const moduleInfo = (id) => modules.find((m) => m.id === id);
 const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 
@@ -1034,10 +1037,10 @@ const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 const MODULE_PLANS = {
   outings: ["Family walks, and each person's runs and bike rides: route, distance, time and pace.", "Steps from the phone or Pebble, for anyone who wants them shown (on Home, tiles, the watch).", "Meals and macros: log what you ate by voice or from Meals' recipes; ties into groceries and the meal plan.", "Health data from the phone (Health Connect) and Pebble: sleep, heart rate, weight, and whatever else you choose to track.", "Each part switches on or off, per person."],
   garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell the assistant \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
-  budget: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
+  ledger: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
   pets: ["Feeding and walks as routines or chores, medicines, vet visits and shots as reminders.", "One printable page for a pet sitter."],
   profiles: ["Allergies, medicines, sleep and naps, likes and dislikes, birthday, sizes.", "Parents' names, phone numbers and emergency contacts.", "One printable page for babysitters and grandparents."],
-  homeCare: ["Trash and recycling day on the calendar, and as a chore if you like.", "Air filters, smoke alarms, gutters and the other upkeep a home needs, owned or rented, as reminders."],
+  homestead: ["Trash and recycling day on the calendar, and as a chore if you like.", "Air filters, smoke alarms, gutters and the other upkeep a home needs, owned or rented, as reminders."],
   contacts: ["The family's address book as notes, synced with phones over CardDAV.", "Linked to people, pets, cars and the home (the vet, the mechanic, the plumber)."],
 };
 
@@ -1167,7 +1170,7 @@ async function renderHome() {
   if (sig === homeDrawn && $("#home-grid").childElementCount) return;
   homeDrawn = sig;
   const name = (id) => (personById(id) || {}).name || "?";
-  const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const time = (ms) => new Date(ms).toLocaleTimeString([], clockOpts());
   const panel = (href, ic, title, body, cls = "") => {
     const a = el("a", { class: "dash-panel " + cls, href });
     const h = el("div", { class: "dash-head" }); h.innerHTML = `<span class="ri">${ic ? icon(ic) : ""}</span>`;
@@ -1199,7 +1202,7 @@ async function renderHome() {
     rows(events.events.slice(0, 8).map((e) => li(e.title, (new Date(e.start) < new Date(midnight.getTime() + 86400000) ? "Today" : new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })) + " · " + (e.allDay ? "all day" : time(e.start)) + (e.where ? " · " + e.where : ""))), "Nothing in the next week.")));
   if (chores) {
     const due = chores.chores.filter((c) => !c.finished && (!c.due || c.due <= chores.today));
-    out.chores = (panel("#/chores", "upkeep", displayName(moduleInfo("chores")),
+    out.chores = (panel("#/chores", "chores", displayName(moduleInfo("chores")),
       el("div", {}, rows(due.slice(0, 8).map((c) => li(c.title, c.who.length ? c.who.map(name).join(", ") : "Anyone", c.stars ? el("span", { class: "badge" }, c.stars + " pts") : null)), "Nothing due."),
         Object.keys(chores.stars || {}).length ? el("p", { class: "dash-sub" }, "Points: " + Object.entries(chores.stars).map(([id, n]) => `${name(id)} ${n}`).join(" · ")) : null)));
   }
@@ -1218,7 +1221,7 @@ async function renderHome() {
   // Home care: the home's upkeep coming up.
   if (home) {
     const soon = home.jobs.slice().sort((a, b) => (a.due || "").localeCompare(b.due || "")).slice(0, 6);
-    out.homeCare = (panel("#/homestead", "house", displayName(moduleInfo("homestead")),
+    out.homestead = (panel("#/homestead", "house", displayName(moduleInfo("homestead")),
       rows(soon.map((c) => li(c.title, (c.due && c.due <= new Date().toISOString().slice(0, 10) ? "Due now" : "Next " + c.due) + " · " + EVERY_TEXT(c.every))), "Set up your home to see its upkeep here.")));
   }
   // Profiles: allergies at a glance, and whose birthday is next.
@@ -1227,7 +1230,7 @@ async function renderHome() {
     const nextBday = (v) => { const d = new Date(v + "T12:00"); if (isNaN(d)) return null; const n = new Date(today.getFullYear(), d.getMonth(), d.getDate()); if (n < today) n.setFullYear(n.getFullYear() + 1); return n; };
     const rowsP = profiles.people.filter((p) => p.profile.Allergies || p.profile.Birthday).map((p) => {
       const b = p.profile.Birthday ? nextBday(p.profile.Birthday) : null;
-      const allergy = (p.profile.Allergies || "").split("\n").map((l) => l.replace(/^[-*]\s*/, "").trim()).filter(Boolean).join(", ");
+      const allergy = (p.profile.Allergies || "").split("\n").map((l) => l.replace(/^[-*]\s*/, "").trim()).filter((l) => l && l.toUpperCase() !== "N/A").join(", ");
       return li(p.name, [allergy && "Allergies: " + allergy, b && "Birthday " + b.toLocaleDateString([], { day: "numeric", month: "short" })].filter(Boolean).join(" · "));
     });
     out.profiles = (panel("#/profiles", "idcard", displayName(moduleInfo("profiles")), rows(rowsP, "No profiles filled in yet.")));
@@ -1256,7 +1259,7 @@ const HOME_TILES = {
   chat: { name: () => modName("chat"), size: "2x2", ok: () => moduleOn("chat") },
   meals: { name: () => modName("meals"), size: "2x2", ok: () => moduleOn("meals") },
   routines: { name: () => modName("routines"), size: "2x2", ok: () => moduleOn("routines") },
-  homeCare: { name: () => modName("homestead"), size: "2x2", ok: () => moduleOn("homestead") },
+  homestead: { name: () => modName("homestead"), size: "2x2", ok: () => moduleOn("homestead") },
   profiles: { name: () => modName("profiles"), size: "2x2", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", ok: () => isAdmin() },
   weather: { name: () => "Weather", size: "2x1", ok: () => !!me.member },
@@ -1305,7 +1308,7 @@ function glanceTiles(x) {
     t.note = box;
   }
   const now = new Date();
-  t.clock = el("div", { class: "dash-panel glance clock-tile" }, el("div", { class: "glance-big" }, now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })),
+  t.clock = el("div", { class: "dash-panel glance clock-tile" }, el("div", { class: "glance-big" }, now.toLocaleTimeString([], clockOpts())),
     el("div", { class: "dash-sub" }, now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })));
   return t;
 }
@@ -1429,7 +1432,7 @@ function renderFamily() {
   const meRow = me.owner && !me.member && !me.ownerInFamily ? el("li", { class: "acc you-row" },
     el("div", { class: "acc-head" }, el("div", { class: "grow" }, el("div", { class: "title" }, "You're not in the family list yet"),
       el("div", { class: "sub" }, "Make your own account so you're on the map and in chats. The admin password stays, for recovery.")),
-      el("button", { type: "button", class: "tonal", onclick: () => { setupStep = SETUP_STEPS.findIndex((x) => x.title === "You"); setupMade.length = 0; renderSetup(); setupDialog.showModal(); } }, "Add yourself"))) : null;
+      el("button", { type: "button", class: "tonal", onclick: () => openSetupStep("You") }, "Add yourself"))) : null;
   $("#family-list").replaceChildren(...(meRow ? [meRow] : []), ...people.map((m) => {
     const access = m.access || (m.role === "child" ? "younger_child" : m.role === "dependent" ? "dependent" : "parent");
     let control;
@@ -1539,10 +1542,16 @@ $("#pin-clear").addEventListener("click", async () => {
 // ---- Access & Control: what each person can use (parents and admins)
 const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
   calendar: "Calendar", todos: "Lists", chores: "Chores", meals: "Meals",
-  routines: "Routines", nudges: "Nudges", ride: "Pickup", assistant: "Assistant" };
+  routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Assistant", display: "Family display", meetings: "Meetings",
+  outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home care", contacts: "Contacts",
+  today: "Today", feed: "Feed", whoshome: "Who's home", countdown: "Countdown", clock: "Clock", note: "Sticky note",
+  quickadd: "Quick add", quiet: "Quiet time", weather: "Weather", startroutine: "Start a routine", frame: "Picture frame" };
+const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "check", chores: "chores", meals: "meal",
+  routines: "check", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
+  pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
+  clock: "sun", note: "note", quickadd: "check", quiet: "tv", weather: "sun", startroutine: "check", frame: "camera" };
 const tileName = (t) => t.startsWith("convo.") ? "Chat shortcut" : (TILE_NAMES[t] || t);
 const LEVEL_NAMES = { off: "Off", view: "View only", add: "Can add", full: "Full" };
-const SIZE_NAMES = { "1x1": "1 column", "2x1": "2 columns", "3x1": "3 columns", "1x2": "1 column, tall", "2x2": "2 columns, tall", "3x2": "3 columns, tall" };
 // Older sizes, shown as their new names.
 const OLD_SIZES = { half: "1x1", wide: "3x1", big: "3x2" };
 const accessData = new Map();   // id -> their settings from the server
@@ -1589,19 +1598,15 @@ function drawAccess(m, body) {
   const parts = [];
   if (child) {
     const s = d.settings;
-    // Preset
-    const preset = el("div", { class: "preset-row" }, ...[["younger", "Younger child", "Can't read yet: Map and Chat with big pictures, and SOS"], ["older", "Older child", "Everything except family settings"]].map(([id, title, text]) => {
-      const r = el("input", { type: "radio", name: "preset-" + m.id, value: id });
-      r.checked = s.preset === id;
-      r.addEventListener("change", () => {
-        if (!confirm(`Switch ${m.name} to the ${title} preset? Their switches start again from it.`)) { drawAccess(m, body); return; }
-        saveAccess(m, body, { preset: id });
-      });
-      return el("label", {}, r, el("strong", {}, title), el("span", { class: "sub" }, text));
-    }));
-    parts.push(el("h3", {}, "Starting point", el("span", { class: "acc-saved" })), preset);
+    // Their switches start from their role's defaults (set with the role above).
+    const roleName = s.preset === "younger" ? "younger child" : "older child";
+    const restart = el("button", { type: "button", class: "link" }, "Start again from the defaults");
+    restart.addEventListener("click", () => {
+      if (confirm(`Put ${m.name}'s switches back to the ${roleName} defaults?`)) saveAccess(m, body, { preset: s.preset }, "Back to the defaults");
+    });
+    parts.push(el("h3", {}, "What they can use", el("span", { class: "acc-saved" })),
+      el("p", { class: "acc-note" }, `Starts from the ${roleName} defaults; change the role above to switch. `, restart));
     // Modules, each with its level and its own features underneath
-    parts.push(el("h3", {}, "What they can use"));
     for (const mod of d.modules) {
       const info = moduleInfo(mod.id);
       const lvl = s.modules[mod.id];
@@ -1617,7 +1622,7 @@ function drawAccess(m, body) {
         el("div", { class: "name" }, mod.name, note ? el("small", {}, note) : null),
         seg,
         feats.length && lvl !== "off" ? el("div", { class: "acc-feats" }, ...feats.map((f) => {
-          const box = el("input", { type: "checkbox", class: "switch", role: "switch" });
+          const box = el("input", { type: "checkbox", class: "tick" });
           box.checked = !!s.features[f.id];
           box.addEventListener("change", () => saveAccess(m, body, { features: { [f.id]: box.checked } }));
           return el("label", {}, box, f.name);
@@ -1628,7 +1633,7 @@ function drawAccess(m, body) {
     if (general.length) parts.push(el("div", { class: "acc-mod" },
       el("div", { class: "name" }, "Home"),
       el("div", { class: "acc-feats" }, ...general.map((f) => {
-        const box = el("input", { type: "checkbox", class: "switch", role: "switch" });
+        const box = el("input", { type: "checkbox", class: "tick" });
         box.checked = !!s.features[f.id];
         box.addEventListener("change", () => saveAccess(m, body, { features: { [f.id]: box.checked } }));
         return el("label", {}, box, f.name);
@@ -1640,7 +1645,7 @@ function drawAccess(m, body) {
   }
   // Look
   const opt = (key, text) => {
-    const box = el("input", { type: "checkbox", class: "switch", role: "switch" });
+    const box = el("input", { type: "checkbox", class: "tick" });
     box.checked = !!d[key];
     box.addEventListener("change", () => saveAccess(m, body, { [key]: box.checked }));
     return el("label", {}, box, text);
@@ -1659,9 +1664,10 @@ function drawAccess(m, body) {
   parts.push(el("h3", {}, "Reading voice"),
     el("p", { class: "acc-note" }, "When someone has their messages read aloud, they hear this voice."), voice);
   // Home screen: drag to order, tick to show, choose a size
+  const homeCount = d.home.length;
   parts.push(el("h3", {}, "Home screen"),
-    el("p", { class: "acc-note" }, "Drag ☰ to reorder, tick what to show and pick a size (in columns: phones show 2 to 5 across, as each person chooses). Nothing ticked: the app's default."),
-    homeEditor(d, (home) => saveAccess(m, body, { home })));
+    el("p", { class: "acc-note" }, homeCount ? `${homeCount} ${homeCount === 1 ? "tile" : "tiles"}, laid out by you.` : "The app's usual layout for their role."),
+    el("button", { type: "button", class: "tonal", onclick: () => layoutBuilder(m, d, (home) => saveAccess(m, body, { home }, "Home screen saved")) }, "Home screen layout"));
   // Their device
   parts.push(el("h3", {}, "Their device"), el("div", { class: "row" },
     el("button", { type: "button", class: "secondary", onclick: async () => {
@@ -1669,45 +1675,232 @@ function drawAccess(m, body) {
       catch (err) { alert(err.message); }
     } }, "Open their settings for 10 minutes")),
     el("p", { class: "acc-note" }, "For when you're helping on their device. On the device itself: hold the family name at the top for 5 seconds, then type the parent PIN."));
+  // Redrawn after every change: keep the page where it was, and the focus on the same control.
+  const scroller = document.scrollingElement, y = scroller.scrollTop, main = $("main"), my = main ? main.scrollTop : 0;
+  const focusName = document.activeElement && body.contains(document.activeElement) ? (document.activeElement.name || document.activeElement.getAttribute("aria-label")) : null;
+  const focusVal = document.activeElement && document.activeElement.value;
+  body.style.minHeight = body.offsetHeight + "px";
   body.replaceChildren(...parts);
+  body.style.minHeight = "";
+  scroller.scrollTop = y;
+  if (main) main.scrollTop = my;
+  if (focusName) {
+    const again = [...body.querySelectorAll("input, select, button")].find((x) => (x.name || x.getAttribute("aria-label")) === focusName && (x.type !== "radio" || x.value === focusVal));
+    if (again) again.focus({ preventScroll: true });
+  }
 }
 
-function homeEditor(d, save) {
-  // "2x1@0" keeps its column (set in the app) but the menu shows the size part.
-  const parse = (t) => { const [id, size] = t.split(":"); const sz = size || (id === "map" || id === "chat" ? "wide" : "half"); const [dims, col] = (OLD_SIZES[sz] || sz).split("@"); return { id, size: dims, col }; };
-  let on = d.home.map(parse);
-  const all = () => on.concat(d.tiles.filter((t) => !on.some((x) => x.id === t)).map((t) => ({ ...parse(t), off: true })));
-  const commit = () => save(on.map((t) => `${t.id}:${t.size}${t.col !== undefined ? "@" + t.col : ""}`));
-  const list = el("ul", { class: "tiles" });
-  let dragging = null;
-  const draw = () => list.replaceChildren(...all().map((t) => {
-    const box = el("input", { type: "checkbox", "aria-label": `Show ${tileName(t.id)}` });
-    box.checked = !t.off;
-    box.addEventListener("change", () => {
-      on = box.checked ? on.concat({ id: t.id, size: t.size }) : on.filter((x) => x.id !== t.id);
-      commit();
+// ---- Home screen layout builder: a child's home screen laid out on a pretend phone ----
+// The same rules as the app: tiles go in order, each in the first free spot it fits; a
+// tile dragged to a column stays in it. Tiles here are stand-ins (an icon and a name).
+const BUTTON_TILE_IDS = new Set(["sos", "checkin", "ride", "nudges", "steward", "quickadd", "quiet", "startroutine"]);
+const isButtonTile = (id) => BUTTON_TILE_IDS.has(id) || id.startsWith("convo.");
+const tileMaxW = (id, cols) => isButtonTile(id) ? Math.min(2, cols) : cols;
+const tileMaxH = (id) => isButtonTile(id) ? 1 : 5;
+const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function parseHomeTile(str) {
+  const [id, size0] = str.split(":");
+  const size = OLD_SIZES[size0] ? size0 : (size0 || (["map", "chat", "sos"].includes(id) ? "wide" : "half"));
+  const [dims, col] = size.split("@");
+  return { id, dims, col: col === undefined || col === "" ? null : +col };
+}
+const encodeHomeTile = (t) => `${t.id}:${t.dims}${t.col !== null ? "@" + t.col : ""}`;
+function homeTileW(t, cols) {
+  const w = t.dims === "half" ? 1 : (t.dims === "wide" || t.dims === "big") ? cols : (+t.dims.split("x")[0] || 1);
+  return clampN(w, 1, tileMaxW(t.id, cols));
+}
+function homeTileH(t) {
+  const h = t.dims === "big" ? 2 : (t.dims === "half" || t.dims === "wide") ? 1 : (+t.dims.split("x")[1] || 1);
+  return clampN(h, 1, tileMaxH(t.id));
+}
+function packHomeTiles(tiles, cols) {
+  const taken = [];
+  const free = (r, c) => r >= taken.length || !taken[r][c];
+  return tiles.map((t) => {
+    const w = homeTileW(t, cols), h = homeTileH(t);
+    const only = t.col === null ? null : clampN(t.col, 0, cols - w);
+    for (let r = 0; ; r++) {
+      for (let c = only ?? 0; c <= (only ?? cols - w); c++) {
+        let fits = true;
+        for (let rr = r; rr < r + h && fits; rr++) for (let cc = c; cc < c + w; cc++) if (!free(rr, cc)) { fits = false; break; }
+        if (!fits) continue;
+        while (taken.length < r + h) taken.push(new Array(cols).fill(false));
+        for (let rr = r; rr < r + h; rr++) for (let cc = c; cc < c + w; cc++) taken[rr][cc] = true;
+        return { t, row: r, col: c, w, h };
+      }
+    }
+  });
+}
+// What a child's home shows when nobody has laid it out (as the app does).
+function defaultKidHome(d) {
+  if (d.settings && d.settings.preset === "younger") return ["map:wide", "chat:wide", "sos:wide"];
+  return ["map:wide", "chat:wide", "checkin:2x1", "sos:2x1", "calendar:half", "todos:half", "chores:half", "meals:half"];
+}
+
+function layoutBuilder(m, d, save) {
+  const allowed = d.tiles.filter((id) => !id.startsWith("convo."));
+  let tiles = (d.home.length ? d.home : defaultKidHome(d)).map(parseHomeTile).filter((t) => allowed.includes(t.id) || t.id.startsWith("convo."));
+  let cols = 3, selected = null, drag = null;
+  const ROW = 64, GAP = 8;
+  const dlg = el("dialog", { class: "layout-dialog" });
+  const colsSel = el("select", { "aria-label": "Columns on their phone" }, ...[2, 3, 4, 5].map((n) => el("option", { value: String(n) }, `${n} across`)));
+  colsSel.value = "3";
+  colsSel.addEventListener("change", () => { cols = +colsSel.value; draw(); });
+  const drawer = el("ul", { class: "lb-drawer" });
+  const grid = el("div", { class: "lb-grid" });
+  const ghost = el("div", { class: "lb-ghost" });
+  const phone = el("div", { class: "lb-phone" }, el("div", { class: "lb-bar" }, m.name), grid);
+  const tileFace = (id) => { const ic = el("span", { class: "lb-icon" }); ic.innerHTML = icon(TILE_ICONS[id] || "home"); return [ic, el("span", { class: "lb-name" }, tileName(id))]; };
+
+  // Where the pointer is on the grid, in cells (the tile's top-left, given where it was grabbed).
+  const cellAt = (x, y, grab, w, h) => {
+    const r = grid.getBoundingClientRect();
+    const cw = (r.width - GAP * (cols - 1)) / cols;
+    const col = clampN(Math.round((x - r.left - grab.x) / (cw + GAP)), 0, cols - w);
+    const row = Math.max(0, Math.round((y - r.top - grab.y) / (ROW + GAP)));
+    return { row, col, inside: x >= r.left - 40 && x <= r.right + 40 && y >= r.top - 40 && y <= r.bottom + 120 };
+  };
+  // Put t at (row, col): it keeps that column, and goes in the order where that spot falls.
+  const placeAt = (t, row, col) => {
+    const others = tiles.filter((x) => x !== t);
+    const spots = packHomeTiles(others, cols);
+    const before = spots.filter((p) => p.row * cols + p.col < row * cols + col).length;
+    t.col = col;
+    others.splice(before, 0, t);
+    tiles = others;
+  };
+
+  function draw() {
+    const placed = packHomeTiles(tiles, cols);
+    const rows = Math.max(4, ...placed.map((p) => p.row + p.h)) + 1;
+    grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    grid.style.gridTemplateRows = `repeat(${rows}, ${ROW}px)`;
+    const cells = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push(el("div", { class: "lb-cell", style: `grid-row:${r + 1};grid-column:${c + 1}` }));
+    const boxes = placed.map((p) => {
+      const box = el("div", { class: "lb-tile" + (p.t === selected ? " sel" : "") + (drag && drag.t === p.t && drag.moved ? " lifting" : "") + (p.w === 1 ? " narrow" : ""),
+        style: `grid-row:${p.row + 1} / span ${p.h};grid-column:${p.col + 1} / span ${p.w}`, tabindex: "0", "aria-label": `${tileName(p.t.id)}, ${p.w} by ${p.h}` }, ...tileFace(p.t.id));
+      box.addEventListener("pointerdown", (e) => startDrag(e, p.t, box));
+      box.addEventListener("keydown", (e) => keyMove(e, p.t));
+      if (p.t === selected) {
+        for (const edge of ["r", "b", "c"]) {
+          const h = el("span", { class: "lb-handle lb-h-" + edge, title: edge === "r" ? "Drag to make it wider or narrower" : edge === "b" ? "Drag to make it taller or shorter" : "Drag to resize" });
+          h.addEventListener("pointerdown", (e) => startResize(e, p, edge));
+          box.append(h);
+        }
+        box.append(el("button", { type: "button", class: "lb-remove", title: "Take it off", onclick: (e) => { e.stopPropagation(); tiles = tiles.filter((x) => x !== p.t); selected = null; draw(); } }, "✕"));
+      }
+      return box;
     });
-    const size = el("select", { "aria-label": `${tileName(t.id)} size` }, ...Object.entries(SIZE_NAMES).map(([k, v]) => el("option", { value: k }, v)));
-    size.value = t.size;
-    size.disabled = !!t.off;
-    size.addEventListener("change", () => { on = on.map((x) => x.id === t.id ? { ...x, size: size.value } : x); commit(); });
-    const li = el("li", { class: t.off ? "off" : "", draggable: t.off ? "false" : "true" }, el("span", { class: "grip", title: "Drag to reorder" }, "☰"), box, el("span", { class: "grow" }, tileName(t.id)), size);
-    li.addEventListener("dragstart", () => { dragging = t.id; li.classList.add("dragging"); });
-    li.addEventListener("dragend", () => li.classList.remove("dragging"));
-    li.addEventListener("dragover", (e) => { if (dragging && !t.off) e.preventDefault(); });
-    li.addEventListener("drop", (e) => {
-      e.preventDefault();
-      if (!dragging || dragging === t.id) return;
-      const from = on.findIndex((x) => x.id === dragging), to = on.findIndex((x) => x.id === t.id);
-      const [moved] = on.splice(from, 1);
-      on.splice(to, 0, moved);
-      dragging = null;
-      commit();
-    });
-    return li;
-  }));
+    grid.replaceChildren(...cells, ...boxes, ghost);
+    ghost.hidden = !(drag && drag.moved && drag.target);
+    if (!ghost.hidden) ghost.style.cssText = `grid-row:${drag.target.row + 1} / span ${drag.h};grid-column:${drag.target.col + 1} / span ${drag.w}`;
+    // The drawer: what's not on their home yet.
+    const missing = allowed.filter((id) => !tiles.some((t) => t.id === id));
+    drawer.replaceChildren(...missing.map((id) => {
+      const li = el("li", { tabindex: "0", title: "Drag onto the phone, or click to add it at the end" }, ...tileFace(id));
+      li.addEventListener("pointerdown", (e) => startDrag(e, { id, dims: isButtonTile(id) ? "1x1" : (["map", "chat"].includes(id) ? "wide" : "1x1"), col: null }, li, true));
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tiles.push({ id, dims: "1x1", col: null }); draw(); } });
+      return li;
+    }));
+    if (!missing.length) drawer.append(el("li", { class: "muted lb-empty" }, "Everything is on their home."));
+  }
+
+  // Drag a tile (or a new one from the drawer) to a spot. A press without a drag selects it.
+  function startDrag(e, t, from, isNew = false) {
+    if (e.button !== 0 || e.target.closest(".lb-handle, .lb-remove")) return;
+    e.preventDefault();
+    const r = from.getBoundingClientRect();
+    const g = grid.getBoundingClientRect();
+    const cw = (g.width - GAP * (cols - 1)) / cols;
+    const w = homeTileW(t, cols), h = homeTileH(t);
+    drag = { t, isNew, x0: e.clientX, y0: e.clientY, moved: false, w, h, target: null,
+      grab: isNew ? { x: cw / 2, y: ROW / 2 } : { x: Math.min(e.clientX - r.left, cw / 2), y: Math.min(e.clientY - r.top, ROW / 2) } };
+    const float = el("div", { class: "lb-float" }, ...tileFace(t.id));
+    const move = (ev) => {
+      if (!drag.moved && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) < 5) return;
+      if (!drag.moved) { drag.moved = true; dlg.append(float); } // inside the dialog, so it's drawn above it
+      float.style.left = ev.clientX - drag.grab.x + "px";
+      float.style.top = ev.clientY - drag.grab.y + "px";
+      float.style.width = (cw * w + GAP * (w - 1)) + "px";
+      float.style.height = (ROW * h + GAP * (h - 1)) + "px";
+      const at = cellAt(ev.clientX, ev.clientY, drag.grab, w, h);
+      const before = drag.target;
+      drag.target = at.inside ? at : null;
+      if (!before || !drag.target || before.row !== drag.target.row || before.col !== drag.target.col) draw();
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      float.remove();
+      const d0 = drag;
+      drag = null;
+      if (!d0.moved) {
+        if (d0.isNew) tiles.push(t); // a click on the drawer adds it at the end
+        else selected = selected === t ? null : t;
+      } else if (d0.target) {
+        if (d0.isNew) tiles.push(t);
+        placeAt(t, d0.target.row, d0.target.col);
+        selected = t;
+      }
+      draw();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  // Drag an edge or the corner of the selected tile: the outline follows, a cell at a time.
+  function startResize(e, p, edge) {
+    e.preventDefault(); e.stopPropagation();
+    const g = grid.getBoundingClientRect();
+    const cw = (g.width - GAP * (cols - 1)) / cols;
+    const left = g.left + p.col * (cw + GAP), top = g.top + p.row * (ROW + GAP);
+    const t = p.t;
+    const move = (ev) => {
+      let w = homeTileW(t, cols), h = homeTileH(t);
+      if (edge !== "b") w = clampN(Math.round((ev.clientX - left + GAP) / (cw + GAP)), 1, Math.min(tileMaxW(t.id, cols), cols - p.col));
+      if (edge !== "r") h = clampN(Math.round((ev.clientY - top + GAP) / (ROW + GAP)), 1, tileMaxH(t.id));
+      const dims = `${w}x${h}`;
+      if (dims !== t.dims) { t.dims = dims; if (t.col === null) t.col = p.col; draw(); }
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  // Keys, for the selected tile: arrows move it, shift + arrows resize, Delete takes it off.
+  function keyMove(e, t) {
+    const p = packHomeTiles(tiles, cols).find((x) => x.t === t);
+    if (!p) return;
+    const k = e.key;
+    if (k === "Enter" || k === " ") { e.preventDefault(); selected = selected === t ? null : t; draw(); return; }
+    if (k === "Delete" || k === "Backspace") { e.preventDefault(); tiles = tiles.filter((x) => x !== t); selected = null; draw(); return; }
+    const dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, dy = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    if (e.shiftKey) t.dims = `${clampN(p.w + dx, 1, tileMaxW(t.id, cols))}x${clampN(p.h + dy, 1, tileMaxH(t.id))}`;
+    else placeAt(t, Math.max(0, p.row + dy), clampN(p.col + dx, 0, cols - p.w));
+    selected = t;
+    draw();
+    grid.querySelector(".lb-tile.sel")?.focus();
+  }
+
+  const done = el("button", { type: "button" }, "Save");
+  done.addEventListener("click", () => { save(tiles.map(encodeHomeTile)); dlg.close(); });
+  dlg.append(
+    el("div", { class: "lb-head" }, el("h2", {}, `${m.name}'s home screen`),
+      el("p", { class: "muted small" }, "Drag tiles from the list onto the phone. Click a tile to choose it, then drag its edges to resize it or ✕ to take it off. Arrow keys move it; Shift and the arrows resize it.")),
+    el("div", { class: "lb-body" },
+      el("div", { class: "lb-side" }, el("h3", {}, "Tiles"), drawer),
+      el("div", { class: "lb-main" }, phone, el("label", { class: "lb-cols" }, "Their phone shows ", colsSel))),
+    el("div", { class: "lb-foot" },
+      el("button", { type: "button", class: "link", onclick: () => { if (confirm(`Go back to the app's usual layout for ${m.name}?`)) { save([]); dlg.close(); } } }, "Use the usual layout"),
+      el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"), done));
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", (e) => { if (!e.target.closest(".lb-tile, .lb-drawer li") && grid.contains(e.target) && selected) { selected = null; draw(); } });
+  document.body.append(dlg);
   draw();
-  return list;
+  dlg.showModal();
 }
 
 $("#family-dependent").addEventListener("click", async () => {
@@ -1783,7 +1976,7 @@ document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.addEvent
 const calendarShadeLinks = () => [el("p", { class: "muted small" }, "Outside calendars and phone sync (CalDAV) live on the Calendar page."),
   el("button", { type: "button", class: "secondary", onclick: () => { calSettingsOpen = true; location.hash = "#/calendar"; } }, "Open calendar settings")];
 const MODULE_SHADES = {
-  mapShare: () => {
+  thereabouts: () => {
     const style = el("select", { "aria-label": "Map style" });
     for (const o of $("#map-style").options) style.append(el("option", { value: o.value, selected: o.selected ? "" : null }, o.textContent));
     style.addEventListener("change", () => { $("#map-style").value = style.value; $("#map-style").dispatchEvent(new Event("change")); });
@@ -1869,7 +2062,43 @@ function renderSettings() {
       ["Address search", serverFeatures.includes("geocode") ? "on" : "off"], ["Quiet-phone alerts", serverFeatures.includes("silence") ? "on" : "off"]];
     $("#server-facts").replaceChildren(...facts.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
     renderVault();
+    renderFamilyTime();
   }
+}
+
+// The family's time zone (events are kept as local times) and 12 or 24 hour clock.
+const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
+async function renderFamilyTime() {
+  const box = $("#family-time");
+  if (box.contains(document.activeElement)) return;
+  let t;
+  try { t = await api("GET", "/api/family/time"); } catch { return; }
+  const zone = el("select", { "aria-label": "Time zone" });
+  let zones = [];
+  try { zones = Intl.supportedValuesOf("timeZone"); } catch {}
+  if (!zones.includes(t.timeZone)) zones.unshift(t.timeZone);
+  for (const z of zones) zone.append(el("option", { value: z, selected: z === t.timeZone ? "" : null }, z.replace(/_/g, " ")));
+  zone.disabled = t.fromEnv;
+  zone.addEventListener("change", async () => { try { await api("PUT", "/api/family/time", { timeZone: zone.value }); toast("Saved"); } catch (err) { alert(err.message); } });
+  const clock = el("select", { "aria-label": "Clock" }, el("option", { value: "" }, "Follow each device's region"), el("option", { value: "12" }, "12 hour (3:30 PM)"), el("option", { value: "24" }, "24 hour (15:30)"));
+  clock.value = t.clock || "";
+  clock.addEventListener("change", async () => { try { await api("PUT", "/api/family/time", { clock: clock.value }); familyClock = clock.value; toast("Saved"); } catch (err) { alert(err.message); } });
+  box.replaceChildren(el("label", {}, "Time zone", zone),
+    el("p", { class: "muted small" }, t.fromEnv ? "Set by TZ in the container's settings; change it there." : "Event times are read in this zone." + (browserZone() && browserZone() !== t.timeZone ? ` This browser is in ${browserZone().replace(/_/g, " ")}.` : "")),
+    el("label", {}, "Clock", clock));
+}
+
+// A server with no zone of its own (Docker on UTC, no TZ) takes the first grown-up's browser zone.
+async function adoptBrowserZone() {
+  try {
+    const t = await api("GET", "/api/family/time");
+    familyClock = t.clock || "";
+    const z = browserZone();
+    if (!t.fromEnv && !t.saved && z && z !== t.timeZone) {
+      await api("PUT", "/api/family/time", { timeZone: z });
+      toast("Time zone set to " + z.replace(/_/g, " "));
+    }
+  } catch {}
 }
 
 // Where the family's Markdown notes are, and whether FamLogic can write there.
@@ -1984,6 +2213,7 @@ async function loadModules() {
 // from Settings → Server → Run setup again). Every step can be changed later.
 const setupDialog = $("#setup-dialog");
 let setupStep = 0;
+let setupOneStep = false; // opened for one step only (say "Add yourself"): close after it
 const setupMade = []; // invites made along the way, shown at the end
 let setupSuggested = null; // modules the first questions suggested
 const SETUP_STEPS = [
@@ -2098,12 +2328,22 @@ function renderSetup() {
   const box = $("#setup-step");
   box.replaceChildren(el("h2", {}, st.title));
   st.render(box);
-  $("#setup-step-count").textContent = `Step ${setupStep + 1} of ${SETUP_STEPS.length}`;
-  $("#setup-back").hidden = setupStep === 0;
-  $("#setup-later").hidden = setupStep === 0 || setupStep === SETUP_STEPS.length - 1;
-  $("#setup-next").textContent = setupStep === SETUP_STEPS.length - 1 ? "Done" : "Next";
+  $("#setup-step-count").textContent = setupOneStep ? "" : `Step ${setupStep + 1} of ${SETUP_STEPS.length}`;
+  $("#setup-back").hidden = setupOneStep || setupStep === 0;
+  $("#setup-later").hidden = !setupOneStep && (setupStep === 0 || setupStep === SETUP_STEPS.length - 1);
+  $("#setup-later").textContent = setupOneStep ? "Cancel" : "Finish later";
+  $("#setup-next").textContent = setupOneStep || setupStep === SETUP_STEPS.length - 1 ? "Done" : "Next";
+}
+// One step of the guide on its own (from Family, Settings and so on).
+function openSetupStep(title) {
+  setupStep = Math.max(0, SETUP_STEPS.findIndex((x) => x.title === title));
+  setupOneStep = true;
+  setupMade.length = 0;
+  renderSetup();
+  if (!setupDialog.open) setupDialog.showModal();
 }
 function openSetup() {
+  setupOneStep = false;
   setupStep = 0;
   setupMade.length = 0;
   renderSetup();
@@ -2116,7 +2356,7 @@ $("#setup-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
     await SETUP_STEPS[setupStep].save();
-    if (setupStep === SETUP_STEPS.length - 1) { setupDialog.close(); showView(view === "home" ? "home" : view); refresh(); return; }
+    if (setupOneStep || setupStep === SETUP_STEPS.length - 1) { setupDialog.close(); setupOneStep = false; showView(view === "home" ? "home" : view); refresh(); return; }
     do { setupStep++; } while (setupStep < SETUP_STEPS.length - 1 && stepSkipped(setupStep));
     renderSetup();
   } catch (err) { alert(err.message); }
@@ -2248,7 +2488,7 @@ function renderThread(data) {
     nodes.push(el("div", { class: "msg" + (isMine ? " mine" : "") },
       isMine || conv.kind === "direct" && !conv.oversight ? null : el("div", { class: "who" }, nameOf(m.sender)),
       bubble,
-      el("div", { class: "meta" }, new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
+      el("div", { class: "meta" }, new Date(m.time).toLocaleTimeString([], clockOpts()) +
         (myLast && m.id === myLast.id && seenBy.length ? ` · Seen by ${seenBy.join(", ")}` : ""),
         canDelete ? el("button", { type: "button", class: "del", onclick: () => deleteMessage(conv, m) }, "Delete") : null)));
   }
@@ -2365,6 +2605,7 @@ async function start() {
   $("#login").hidden = true;
   $("#app").hidden = false;
   await loadModules();
+  await adoptBrowserZone();
   await refresh();
   showView(viewFromHash());
   if (map) map.invalidateSize();
@@ -2818,7 +3059,7 @@ function testCard(d, redraw) {
   }
   if (d.turns && d.turns.length) {
     out.push(el("h3", {}, "Recent answers"), el("ul", { class: "list compact" }, ...d.turns.slice(-8).reverse().map((t) => el("li", { class: "small" },
-      el("span", { class: t.ok ? "ok-dot" : "bad-dot" }), el("span", { class: "grow" }, `${new Date(t.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${t.model}${t.fallback ? " (fallback: " + t.why + ")" : ""}`, t.error ? el("span", { class: "sub" }, " · " + t.error) : null),
+      el("span", { class: t.ok ? "ok-dot" : "bad-dot" }), el("span", { class: "grow" }, `${new Date(t.time).toLocaleTimeString([], clockOpts())} · ${t.model}${t.fallback ? " (fallback: " + t.why + ")" : ""}`, t.error ? el("span", { class: "sub" }, " · " + t.error) : null),
       el("span", { class: "muted" }, `${(t.ms / 1000).toFixed(1)} s · ${t.prompt} read${t.cached ? ` (${t.cached} kept)` : ""} · ${t.completion} written`)))));
   }
   return el("section", { class: "ai-card" }, ...out);
@@ -2972,7 +3213,7 @@ async function calendarViews(box, rerender) {
   const head = el("div", { class: "cal-head" }, nav(-1, "‹"), el("h2", { class: "grow" }, title), nav(1, "›"), nav(0, "Today"));
   const today = calDay(Date.now());
   const chip = (e) => el("div", { class: "cal-chip", style: `--cal:${calColor(e)}` },
-    el("span", { class: "muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })), el("span", {}, e.title));
+    el("span", { class: "muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())), el("span", {}, e.title));
   if (calMode !== "month") {
     const cols = el("div", { class: "cal-cols", style: `--n:${days.length}` }, ...days.map((d) => el("div", { class: "cal-col" + (d === today ? " today" : "") },
       el("div", { class: "cal-colhead" }, el("span", { class: "muted small" }, fmt(d, { weekday: "short" })), el("span", { class: "cal-num" }, String(new Date(d).getDate()))),
@@ -3023,7 +3264,7 @@ async function renderCalendar(box, force = false) {
       const rm = el("button", { type: "button", class: "link" }, "Delete");
       rm.addEventListener("click", () => { if (confirm(`Delete "${e.title}"${e.recurring ? " (every time it repeats)" : ""}?`)) act("DELETE", `/api/events/${e.id}`); });
       // Outside calendars' events: their colour and name, and read-only.
-      return el("li", e.calendar ? { class: "outside", style: `--cal:${e.color || "var(--muted)"}` } : {}, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })),
+      return el("li", e.calendar ? { class: "outside", style: `--cal:${e.color || "var(--muted)"}` } : {}, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
         el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
           el("div", { class: "sub" }, [e.calendar, e.where, (e.who || []).map((id) => (people.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")].filter(Boolean).join(" · "))),
         data.canEdit && !e.calendar ? rm : null);
@@ -3197,7 +3438,7 @@ function meetingBuilder(box, editing, people) {
       const from = new Date(); from.setHours(0, 0, 0, 0);
       try {
         const ev = (await api("GET", `/api/events?from=${from.getTime()}&to=${from.getTime() + 8 * 86400000}`)).events || [];
-        sl.text = ev.slice(0, 15).map((e) => `- ${new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })}${e.allDay ? "" : " " + new Date(e.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}: ${e.title}`).join("\n") || "Nothing on the calendar next week.";
+        sl.text = ev.slice(0, 15).map((e) => `- ${new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })}${e.allDay ? "" : " " + new Date(e.start).toLocaleTimeString([], clockOpts())}: ${e.title}`).join("\n") || "Nothing on the calendar next week.";
       } catch (_) { sl.text = ""; }
     }
     if (kind === "jobs") sl.jobs.push({ text: "", who: "" });
@@ -3516,7 +3757,7 @@ function recipeBook(d, redraw) {
   return el("div", { class: "two-pane recipe-panes" }, left, right);
 }
 
-// Meals's inventory: categories that open up, each item with when it was added, what's
+// Meals' inventory: categories that open up, each item with when it was added, what's
 // in it (Open Food Facts, by barcode) and its price over time.
 const stockOpen = new Set(["Fridge"]);
 let stockPicked = "";
@@ -3821,7 +4062,16 @@ async function renderProfiles(box, force = false) {
         : el("textarea", { rows: ["Notes", "Emergency contacts", "Address"].includes(sec) ? "3" : "2",
           placeholder: sec === "Emergency contacts" ? "- Grandma (Mom's mum): 07700 900123" : sec === "Phone" || sec === "Email" || sec === "Kind" || sec === "Relationship" ? "" : "One per line" }, open.profile[sec] || "");
       f.dataset.sec = sec;
-      return el("label", {}, sec, f);
+      // N/A: this doesn't apply to them (no allergies, no medicines), so nobody has to write "no".
+      if (sec === "Birthday" || kind !== "person") return el("label", {}, sec, f);
+      const na = el("input", { type: "checkbox", class: "tick", "aria-label": `${sec} doesn't apply` });
+      const isNA = (open.profile[sec] || "").trim().toUpperCase() === "N/A";
+      na.checked = isNA;
+      let before = isNA ? "" : f.value;
+      const sync = () => { f.disabled = na.checked; if (na.checked) { before = f.value === "N/A" ? before : f.value; f.value = "N/A"; } else if (f.value === "N/A") f.value = before; };
+      sync();
+      na.addEventListener("change", sync);
+      return el("div", { class: "profile-field" }, el("div", { class: "row" }, el("span", { class: "grow" }, sec), el("label", { class: "na-label" }, na, "N/A")), f);
     });
     const nameField = kind !== "person" ? el("label", {}, "Name", el("input", { id: "card-name", value: open.name, maxlength: "60" })) : null;
     const emojiField = kind !== "person" ? el("label", {}, "Picture (an emoji)", el("input", { id: "card-emoji", value: open.emoji || "", maxlength: "8" })) : null;
@@ -3847,7 +4097,7 @@ async function renderProfiles(box, force = false) {
       el("div", { class: "profile-head" }, face(open), el("div", { class: "name" }, open.name),
         el("button", { type: "button", class: "secondary", onclick: () => printProfiles([open], d, sections) }, "Print"),
         canEdit(open) ? el("button", { type: "button", class: "tonal", onclick: () => { profileEditing = true; redraw(); } }, "Change") : null),
-      shown.length ? el("dl", { class: "profile" }, ...shown.flatMap((sec) => [el("dt", {}, sec), el("dd", {}, sec === "Birthday" ? birthdayText(open.profile[sec]) : open.profile[sec])]))
+      shown.length ? el("dl", { class: "profile" }, ...shown.flatMap((sec) => [el("dt", {}, sec), el("dd", { class: open.profile[sec].trim().toUpperCase() === "N/A" ? "muted" : null }, sec === "Birthday" ? birthdayText(open.profile[sec]) : open.profile[sec])]))
         : el("p", { class: "muted small" }, canEdit(open) ? "Nothing yet. Press Change to fill it in." : "Nothing yet."));
   }
   box.replaceChildren(tabs, el("div", { class: "dossier" }, left, right));
@@ -3980,7 +4230,7 @@ function printProfiles(list, d, sections = d.sections) {
 }
 
 // Home care: the home's profile (what it has, trash day). FamLogic keeps the upkeep
-// chores and bin days in Chores and Calendar from it; each chore's history is the log.
+// chores and trash days in Chores and Calendar from it; each chore's history is the log.
 let homeDrawnH = "";
 const DAYS = [["", "None"], ["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 const EVERY_TEXT = (e) => (/^\d+ (days|weeks|months)$/.test(e || "") && !["2 weeks", "3 months", "6 months", "12 months", "36 months"].includes(e) ? "every " + e : null) || ({ week: "every week", "2 months": "every 2 months", "24 months": "every 2 years", month: "every month", "2 weeks": "every 2 weeks", "3 months": "every 3 months", "6 months": "every 6 months", "12 months": "every year", "36 months": "every 3 years" }[e]
@@ -4093,9 +4343,13 @@ async function renderHomeCare(box, force = false) {
     };
     (p.custom || []).forEach(addCustom);
     const save = el("button", { type: "submit" }, "Save");
+    const binsOut = el("input", { type: "checkbox", class: "switch", role: "switch" }), binsIn = el("input", { type: "checkbox", class: "switch", role: "switch" });
+    binsOut.checked = !!p.binsOut; binsIn.checked = !!p.binsIn;
     const form = el("form", { class: "upkeep-add" },
       el("div", { class: "row" }, el("label", {}, "It's", kind), el("label", {}, "Owned or rented", tenure)),
       el("div", { class: "row" }, el("label", {}, "Trash day", bins), el("label", {}, "Recycling day", recycling), el("label", {}, "How often", recEvery)),
+      el("label", { class: "switch-label" }, binsOut, "Remind the evening before to take the cans out"),
+      el("label", { class: "switch-label" }, binsIn, "Remind on the day to bring them back in"),
       el("h3", {}, "What it has"), el("div", { class: "muted small" }, "Each adds its upkeep as a chore for anyone. Change how often if the usual doesn't suit."), feats,
       el("h3", {}, "Your own jobs"), customList, el("button", { type: "button", class: "link", onclick: () => addCustom() }, "+ Add a job"),
       el("div", { class: "row" }, save,
@@ -4116,7 +4370,7 @@ async function renderHomeCare(box, force = false) {
         const day = li.querySelector("input.start-on")?.value, name = li.querySelector("input").value.trim();
         if (day && name) startOn["custom-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")] = day;
       }
-      const body = { kind: kind.value, tenure: tenure.value, bins: bins.value, recycling: recycling.value, recyclingEvery: recEvery.value, features, every, custom, startOn };
+      const body = { kind: kind.value, tenure: tenure.value, bins: bins.value, recycling: recycling.value, recyclingEvery: recEvery.value, binsOut: binsOut.checked, binsIn: binsIn.checked, features, every, custom, startOn };
       save.disabled = true;
       try { await api("PUT", "/api/home?property=" + encodeURIComponent(homeProperty), body); redraw(); } catch (err) { alert(err.message); save.disabled = false; }
     });
@@ -4216,7 +4470,7 @@ async function renderFamilyDisplay(box, force = false) {
   if (b.quiet.on && (!b.quiet.for || !to || b.quiet.for === to)) {
     const end = el("button", { type: "button", class: "tonal" }, "End quiet time");
     end.addEventListener("click", () => act("DELETE", "/api/display/quiet"));
-    parts.push(el("p", {}, b.quiet.until ? `On until ${new Date(b.quiet.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "On until someone ends it", b.quiet.by ? `, started by ${b.quiet.by}.` : "."), b.canControl ? end : null);
+    parts.push(el("p", {}, b.quiet.until ? `On until ${new Date(b.quiet.until).toLocaleTimeString([], clockOpts())}` : "On until someone ends it", b.quiet.by ? `, started by ${b.quiet.by}.` : "."), b.canControl ? end : null);
   } else {
     parts.push(el("p", { class: "muted small" }, "The TV and family displays show a calm quiet-time screen (nap time)."));
     if (b.canControl) parts.push(el("div", { class: "row" }, ...[[30, "30 min"], [60, "1 hour"], [120, "2 hours"], [0, "Until I end it"]].map(([m, t]) => {
@@ -4234,7 +4488,7 @@ async function renderFamilyDisplay(box, force = false) {
     parts.push(form);
   }
   if (b.messages && b.messages.length) parts.push(el("ul", { class: "list" }, ...b.messages.map((m) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, m.text),
-    el("div", { class: "sub" }, `${m.from} · ${new Date(m.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · showing until someone presses OK`))))));
+    el("div", { class: "sub" }, `${m.from} · ${new Date(m.time).toLocaleTimeString([], clockOpts())} · showing until someone presses OK`))))));
   if (b.canControl && b.apps && b.apps.length) {
     parts.push(el("h2", {}, "Pictures for the TV's apps"),
       el("p", { class: "muted small" }, "Each app on a TV's launcher shows its own banner. Upload a picture to use instead (it fills the tile, 16:9, like 1280 × 720)."));

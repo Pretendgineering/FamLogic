@@ -175,8 +175,8 @@ fun Trip.mode(): String = when {
 
 /** A trip as one line of text, for sharing: "🚗 Home → School · 8:05–8:27 · 6.2 km". */
 fun Trip.shareText(context: android.content.Context, who: String): String {
-    val times = DateUtils.formatDateTime(context, start, DateUtils.FORMAT_SHOW_TIME) +
-        if (ongoing) " (still going)" else "–" + DateUtils.formatDateTime(context, end, DateUtils.FORMAT_SHOW_TIME)
+    val times = Clock.time(start) +
+        if (ongoing) " (still going)" else "–" + Clock.time(end)
     return "${mode()} $who: ${title()} · $times · ${Units.distance(distance)} in ${Units.duration(end - start)}"
 }
 
@@ -204,7 +204,7 @@ private fun TripTimeline(trips: List<Trip>, onShowTrip: (Trip) -> Unit) {
     }
     val today = trips.filter { dayOf(it.start) == day }.sortedByDescending { it.start }
     val line = MaterialTheme.colorScheme.outlineVariant
-    fun time(t: Long) = DateUtils.formatDateTime(context, t, DateUtils.FORMAT_SHOW_TIME)
+    fun time(t: Long) = Clock.time(t)
     LazyColumn(Modifier.heightIn(max = 420.dp)) {
         today.forEachIndexed { i, t ->
             // The stop after this trip (until the next trip, or now).

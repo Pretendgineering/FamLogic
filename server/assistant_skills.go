@@ -80,11 +80,11 @@ var assistantSkills = []assistantSkill{
 		`- Read a profile before changing it, and keep what's there unless asked to remove it.`,
 		[]string{"list_profiles", "set_profile"},
 		[]string{"allerg", "medicine", "medication", "birthday", "shoe size", "size", "doctor", "emergency contact", "profile", "dossier", "likes", "dislikes"}},
-	{"home", "Home care: the home's profile (what it has, bin days) and the upkeep it keeps",
+	{"home", "Home care: the home's profile (what it has, trash day) and the upkeep it keeps",
 		`- Read it with get_home first, and send the whole profile back with your change.
 - When someone did a home job, tick its chore (open the chores skill) instead.`,
 		[]string{"get_home", "set_home"},
-		[]string{"homestead", "furnace", "filter", "gutter", "smoke alarm", "bin day", "recycling", "the house", "our home"}},
+		[]string{"homestead", "furnace", "filter", "gutter", "smoke alarm", "trash day", "bin day", "recycling", "the house", "our home"}},
 	{"routines", "Routines: routines (steps in order at a time of day: Morning, Bedtime); make or start one",
 		`- "Make a routine", "a bedtime routine", "a morning checklist" means add_routine (steps in order), never a list or a chore.
 - A routine can start at a time on chosen days, or only when started by hand (leave starts empty).

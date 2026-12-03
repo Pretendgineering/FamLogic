@@ -90,7 +90,7 @@ The original research follows.
    - It's useful when pulling out a phone isn't safe.
    - The webhook URL carries a per-person secret, and requests are signature-checked and replay-protected.
 16. **Voice check-in:** "hold and talk", e.g. "Made it to practice", becomes a check-in with that text at your current location.
-17. **Voice reminders tied to places:** "When I get home, remind me to take the bins out" becomes a one-off reminder that fires on arriving at the Home fence. This would be a new feature that the watch, phone and ring could all use.
+17. **Voice reminders tied to places:** "When I get home, remind me to take the trash out" becomes a one-off reminder that fires on arriving at the Home fence. This would be a new feature that the watch, phone and ring could all use.
 
 Because only one webhook URL is allowed, our endpoint would route by gesture (`X-Index-Trigger`). The Index agent and AI features are separate and unaffected.
 

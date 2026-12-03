@@ -163,7 +163,7 @@ private fun IndexRingCard(prefs: Prefs) {
             else -> {
                 LinkRow(context, "Discreet SOS", "Hold to raise a silent SOS; what you say goes with it.", l.sos)
                 LinkRow(context, "Voice check-in", "\"Made it to practice\" becomes a check-in where you are.", l.checkin)
-                LinkRow(context, "Place reminder", "\"When I get home, take the bins out.\" Name one of your fences.", l.remind)
+                LinkRow(context, "Place reminder", "\"When I get home, take the trash out.\" Name one of your fences.", l.remind)
                 Text("Signing secret (optional)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 Hint("Turn on \"Sign requests\" in the Pebble app and paste this, and the server checks every request.")
                 Row(verticalAlignment = Alignment.CenterVertically) {

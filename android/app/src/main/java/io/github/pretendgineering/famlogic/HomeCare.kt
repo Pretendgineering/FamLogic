@@ -44,7 +44,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Home care: the home's profile. Tick what the home has and which days the bins go
+ * Home care: the home's profile. Tick what the home has and which day the trash goes
  * out; the server keeps the matching upkeep as ordinary chores (for anyone) and bin
  * days on the calendar. Each chore's history is the log. Parents set it up.
  */
@@ -60,6 +60,7 @@ data class HomeJob(val id: String, val title: String, val every: String, val due
 data class HomeData(
     val tenure: String, val features: List<String>, val bins: String, val recycling: String, val recyclingEvery: String,
     val catalog: List<HomeFeature>, val jobs: List<HomeJob>, val canEdit: Boolean,
+    val binsOut: Boolean = false, val binsIn: Boolean = false,
 )
 
 suspend fun Api.home(): HomeData {
@@ -83,7 +84,7 @@ suspend fun Api.home(): HomeData {
                     if (done != null && done.length() > 0) done.getJSONObject(0).optString("date") else "")
             }
         }.sortedBy { it.due },
-        o.optBoolean("canEdit"),
+        o.optBoolean("canEdit"), binsOut = p.optBoolean("binsOut"), binsIn = p.optBoolean("binsIn"),
     )
 }
 
@@ -114,6 +115,8 @@ fun HomeCareScreen(prefs: Prefs, onBack: () -> Unit) {
     var bins by remember(d) { mutableStateOf(d?.bins ?: "") }
     var recycling by remember(d) { mutableStateOf(d?.recycling ?: "") }
     var fortnightly by remember(d) { mutableStateOf(d?.recyclingEvery == "2 weeks") }
+    var binsOut by remember(d) { mutableStateOf(d?.binsOut == true) }
+    var binsIn by remember(d) { mutableStateOf(d?.binsIn == true) }
     var saving by remember { mutableStateOf(false) }
     val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
     Scaffold(topBar = {
@@ -146,12 +149,20 @@ fun HomeCareScreen(prefs: Prefs, onBack: () -> Unit) {
                 item { Text("Your home", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
                 item {
                     Column {
-                        Text("Bins go out", style = MaterialTheme.typography.labelLarge)
+                        Text("Trash day", style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { DAY_CHOICES.forEach { (k, t) -> FilterChip(selected = bins == k, onClick = { bins = k }, label = { Text(t) }) } }
                         Text("Recycling", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { DAY_CHOICES.forEach { (k, t) -> FilterChip(selected = recycling == k, onClick = { recycling = k }, label = { Text(t) }) } }
                         if (recycling.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Every other week", Modifier.weight(1f)); Switch(fortnightly, { fortnightly = it }, colors = accentSwitch())
+                        }
+                        if (bins.isNotEmpty() || recycling.isNotEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Remind the evening before to take the cans out", Modifier.weight(1f)); Switch(binsOut, { binsOut = it }, colors = accentSwitch())
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Remind on the day to bring them back in", Modifier.weight(1f)); Switch(binsIn, { binsIn = it }, colors = accentSwitch())
+                            }
                         }
                     }
                 }
@@ -169,7 +180,7 @@ fun HomeCareScreen(prefs: Prefs, onBack: () -> Unit) {
                     TextButton(enabled = !saving, onClick = {
                         saving = true
                         val body = JSONObject().put("tenure", d.tenure).put("features", JSONArray(d.catalog.map { it.key }.filter { it in features }))
-                            .put("bins", bins).put("recycling", recycling).put("recyclingEvery", if (fortnightly) "2 weeks" else "week")
+                            .put("bins", bins).put("recycling", recycling).put("recyclingEvery", if (fortnightly) "2 weeks" else "week").put("binsOut", binsOut).put("binsIn", binsIn)
                         scope.launch {
                             runCatching { Api(prefs.serverUrl, prefs.token).call("PUT", "/api/home", body) }
                                 .onSuccess { Toast.makeText(context, "Saved; the chores are up to date", Toast.LENGTH_SHORT).show() }

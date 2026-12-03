@@ -10,7 +10,7 @@ Switch on **Meetings** in Settings → Modules.
 
 Parents make meetings in the app (the **Meetings** tile), on the console's **Meetings** page, or by
 asking Assistant: "set up a family meeting for Sunday about the holidays and this week's chores;
-Sam does the bins".
+Sam does the trash".
 
 An agenda is written like this, one topic per slide:
 

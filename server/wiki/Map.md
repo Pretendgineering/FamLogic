@@ -78,7 +78,7 @@ Optional extras, all running through the FamLogic phone app (Map module) (no Goo
 **Index 01 ring**: Settings → Pebble & Index → **Index 01 ring** gives you three private links: **SOS**, **Check in** and **Remind**. In the Pebble app, set a ring gesture's webhook to one of them (for example "double-click and hold" → SOS, "hold and talk" → Check in), and paste the **signing secret** if the app asks for one.
 - **SOS** starts a silent SOS: your family is alerted as usual (with what you said, if anything) but your phone doesn't ring.
 - **Check in** sends what you said as a check-in.
-- **Remind** turns "When I get home, remind me to take the bins out" into a place reminder. Say "leave" or "leaving" for a reminder when you leave instead. The fence's name has to be in what you say.
+- **Remind** turns "When I get home, remind me to take the trash out" into a place reminder. Say "leave" or "leaving" for a reminder when you leave instead. The fence's name has to be in what you say.
 - Anyone with a link can act as you, so keep them private; **Make new links** replaces them.
 
 Design notes and the message format: [Pebble](Pebble.md).

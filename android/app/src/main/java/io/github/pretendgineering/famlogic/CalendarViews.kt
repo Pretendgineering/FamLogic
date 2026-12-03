@@ -103,7 +103,7 @@ object CalDays {
 fun calColor(o: CalOccurrence, fallback: Color): Color =
     runCatching { Color(android.graphics.Color.parseColor(o.color)) }.getOrDefault(fallback)
 
-private fun timeOf(o: CalOccurrence) = if (o.allDay) "All day" else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(o.start))
+private fun timeOf(o: CalOccurrence) = if (o.allDay) "All day" else Clock.time(o.start)
 
 /**
  * Days side by side (3 days, work week, week). [dayModifier] lets each app make a day

@@ -88,7 +88,7 @@ fun FamilyDisplayDialog(prefs: Prefs) {
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Quiet time", style = MaterialTheme.typography.titleMedium)
                 if (FamilyDisplay.quietOn && (FamilyDisplay.quietFor.isEmpty() || FamilyDisplay.quietFor == to)) {
-                    Text(if (FamilyDisplay.quietUntil > 0) "On until ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(FamilyDisplay.quietUntil))}" else "On until someone ends it",
+                    Text(if (FamilyDisplay.quietUntil > 0) "On until ${Clock.time(FamilyDisplay.quietUntil)}" else "On until someone ends it",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilledTonalButton(onClick = { quiet(null) }) { Text("End quiet time") }
                 } else {

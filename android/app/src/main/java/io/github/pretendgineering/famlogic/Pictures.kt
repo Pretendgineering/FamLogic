@@ -135,7 +135,7 @@ fun PictureGallery() {
         "map" to "Map", "chat" to "Chat", "sos" to "SOS", "checkin" to "Check in", "ride" to "Pickup",
         "nudges" to "Nudges", "chores" to "Chores", "calendar" to "Calendar", "todos" to "Lists", "routines" to "Schedules",
         "meals" to "Meals", "homestead" to "Home care", "profiles" to "Profiles", "pets" to "Pets", "contacts" to "Contacts",
-        "garage" to "Vehicles", "outings" to "Health & activity", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family display",
+        "garage" to "Vehicles", "outings" to "Health", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family display",
         "steward" to "Assistant", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
         "countdown" to "Countdown", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "whoshome" to "Who's home",
     )
@@ -455,7 +455,7 @@ private fun DrawScope.carAndPump() {
     listOf(.17f, .5f).forEach { x -> drawCircle(INK, s * .08f, Offset(s * x, s * .72f)); drawCircle(Color(0xFFBDBDBD), s * .035f, Offset(s * x, s * .72f)) }
 }
 
-/** Health & activity: a running shoe, with a little heartbeat line. */
+/** Health: a running shoe, with a little heartbeat line. */
 private fun DrawScope.sneaker() {
     val s = size.minDimension
     val beat = Path().apply { moveTo(s * .08f, s * .26f); lineTo(s * .3f, s * .26f); lineTo(s * .38f, s * .12f); lineTo(s * .46f, s * .38f); lineTo(s * .54f, s * .26f); lineTo(s * .92f, s * .26f) }

@@ -99,7 +99,7 @@ object Access {
         "agents" to "Assistant", "sos" to "SOS", "checkin" to "Check in",
         "steward" to "Assistant", "routines" to "Routines", "nudges" to "Nudges",
         "ride" to "Pickup", "convo.new" to "Chat shortcut",
-        "outings" to "Health & activity", "garage" to "Vehicles", "ledger" to "Budget",
+        "outings" to "Health", "garage" to "Vehicles", "ledger" to "Budget",
         "pets" to "Pets", "profiles" to "Profiles", "homestead" to "Home care", "meetings" to "Meetings",
         "today" to "Today", "feed" to "Feed", "whoshome" to "Who's home", "countdown" to "Countdown",
         "clock" to "Clock", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",

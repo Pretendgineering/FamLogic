@@ -104,8 +104,10 @@ func (s *Store) SetAccess(id, access string, byOwner bool) error {
 		m.Role, m.Admin, m.PasswordAllowed = RoleParent, false, false
 	case AccessOlderChild:
 		m.Role, m.Admin, m.PasswordAllowed = RoleChild, false, true
+		restartKid(m, "older")
 	case AccessYoungerChild:
 		m.Role, m.Admin, m.PasswordAllowed = RoleChild, false, false
+		restartKid(m, "younger")
 	case AccessGrandparent:
 		m.Role, m.Admin, m.PasswordAllowed = RoleGrandparent, false, false
 	case AccessDependent:
@@ -247,4 +249,13 @@ func (s *Store) MemberByID(id string) (*Member, bool) {
 	}
 	cp := *m
 	return &cp, true
+}
+
+// restartKid: a child moved between younger and older starts again from that role's switches
+// (the role and the switches can't disagree).
+func restartKid(m *Member, preset string) {
+	if m.Kid == nil || m.Kid.Preset == preset || m.Display {
+		return
+	}
+	m.Kid = &KidSettings{Preset: preset}
 }

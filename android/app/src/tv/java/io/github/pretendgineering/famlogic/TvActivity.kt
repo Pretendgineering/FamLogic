@@ -180,6 +180,7 @@ class TvActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeState.load(this)
+        Clock.learn(this)
         takeOpen(intent)
         setContent { FamLogicTheme { TvApp() } }
     }
@@ -507,7 +508,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
     val nav = remember { BoardNav() }
     suspend fun load() {
         runCatching { api.call("GET", "/api/display/board") }
-            .onSuccess { board = it; problem = "" }
+            .onSuccess { board = it; problem = ""; Clock.style = it.optString("clock") }
             .onFailure { problem = "Can't reach FamLogic right now" }
     }
     LaunchedEffect(Unit) {
@@ -1044,7 +1045,7 @@ private fun Heading(text: String, look: Look) =
 @Composable
 private fun Empty(text: String, look: Look) = Text(text, color = look.soft, fontSize = 17.sp)
 
-private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
+private fun time(ms: Long) = Clock.time(ms)
 
 /** "07:30" as the TV's own clock shows times ("7:30 AM"). */
 private fun clock(hhmm: String): String {

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHomeCare(t *testing.T) {
@@ -70,6 +71,28 @@ func TestHomeCare(t *testing.T) {
 	e.status("PUT", "/api/home", f.mom, map[string]any{"features": []string{"smoke"}, "bins": "mon"})
 	if len(jobs()) != 3 {
 		t.Fatal("duplicates")
+	}
+	// The reminders: out the evening before (Sunday for a Monday pickup), back in on the day.
+	e.status("PUT", "/api/home", f.mom, map[string]any{"features": []string{"smoke"}, "bins": "mon", "binsOut": true, "binsIn": true})
+	j = jobs()
+	if _, ok := j["home:bins"]; ok {
+		t.Fatalf("the trash-day chore makes way for the reminders: %v", j)
+	}
+	out, in := j["home:bins-out"], j["home:bins-in"]
+	if out == nil || in == nil || out["title"] != "Take the trash out" || out["every"] != "sun" || out["when"] != "evening" || in["every"] != "mon" || in["when"] != "evening" {
+		t.Fatalf("reminders: %v %v", out, in)
+	}
+	if d, _ := time.Parse(dayLayout, out["due"].(string)); d.Weekday() != time.Sunday {
+		t.Fatalf("out the evening before: %v", out["due"])
+	}
+	if ev := events(); !slices.Contains(ev, "Trash day") {
+		t.Fatalf("trash day stays on the calendar: %v", ev)
+	}
+	// Off again: back to the one chore.
+	e.status("PUT", "/api/home", f.mom, map[string]any{"features": []string{"smoke"}, "bins": "mon"})
+	j = jobs()
+	if _, ok := j["home:bins"]; !ok || j["home:bins-out"] != nil || j["home:bins-in"] != nil {
+		t.Fatalf("reminders off: %v", j)
 	}
 }
 

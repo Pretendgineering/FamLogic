@@ -184,6 +184,14 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centred, and the console's module pages have even spacing on every side.
 
+### ✅ 0.65.0: Right times, the kids' layout builder and trash day
+- **Times fixed:** the family has a time zone (Settings → Server → Time, taken from the first grown-up's browser), so events no longer show hours off or look unchanged after an edit on servers without `TZ`. **12 or 24 hour clock** for the whole family, or each device's own.
+- **Kids' home screen layout:** Family → a child → **Home screen layout** opens a phone-sized board: drag tiles from the drawer, move them, resize with the edge bars, preview 2 or 3 across.
+- **Family page:** themed ticks instead of tiny switches, the role sets the starting point (no separate preset to fall out of step), changes no longer jump the page, and "I'm already added as" closes setup instead of carrying on.
+- **Profiles:** any field can be marked N/A per person (no allergies, no blood type...).
+- **Trash day:** optional reminders to take the cans out the evening before and to bring them back in.
+- **Smaller things:** Health is just "Health", the Chores icon is back in the console, a divider above Family, Devices and Settings, and younger children with view-only Meals see just the coming menu.
+
 ### ✅ 0.63.0: Old names scrubbed, and tiles that fit as they land
 - **The last of the old names** (Assistant, Lists, Calendar, Meals and the rest) are gone from every message, label and guide people can read, in the app, console, server and wiki. (Folder names in the notes, like `Schedules/`, and internal code names stay, so nothing already saved breaks.)
 - **Dragging a tile in the console's Home:** a dashed outline shows where it will land, and if it is too wide for the row it says how wide it will be; it only changes size when dropped, and only as much as it has to. The app already makes room for a tile as you drag it (the others flow around) and keeps resizing within the screen.
@@ -204,7 +212,7 @@ In this order (each is finished before the next starts):
 - **Page buttons** (Add an event and the like) rise above it when it's on the right. If the bar is slid away on Home, or there's no bar, the button floats in the same corner instead.
 
 ### ✅ 0.59.0: Plain names only, a calmer assistant button, and a tidier children's app
-- **One set of names:** Map, Chat, Calendar, Lists, Chores, Routines, Meals, Family display, Health & activity, Vehicles, Budget, Profiles, Meetings and Home care. The switch between plain and fancy names is gone from the app, the console and the server, and the guides use the plain names.
+- **One set of names:** Map, Chat, Calendar, Lists, Chores, Routines, Meals, Family display, Health, Vehicles, Budget, Profiles, Meetings and Home care. The switch between plain and fancy names is gone from the app, the console and the server, and the guides use the plain names.
 - **"Assistant", not "AI":** the family's helper is the Assistant wherever people meet it (its button, its chat, the TV, the guides). Settings still say AI where that's what is being set up.
 - **Theme names by role:** grown-ups get And Chill and Suspicious Orange; children get Web-slinger and Safety Cone.
 - **Long-press near the bottom of the home screen** no longer puts the tile away when the drawer slides up under your finger; dragging it down into the drawer still does.
@@ -253,7 +261,7 @@ In this order (each is finished before the next starts):
 1. **The app catches up with the console,** with layouts made for phones (two panes only on tablets and landscape, where they help).
 2. **FamLogic Launcher:** the TV app grows into one launcher for every kind of screen. First run asks what it is (TV, a counter or wall display, a phone, a tablet); the signed-in person decides easy or adult viewing; a better app drawer, a tile that opens another launcher (so launchers can sit on top of each other), and what's in the console to match. This reshapes every version of the app, so a short design (setup screens, how layering works, what changes in each app and the console) comes first, for approval before any building.
 3. **Building a child's tablet home screen in the console,** with a small working picture of the tablet (tiles you drag, resize and set up), instead of editing a list.
-4. **Health & activity:** a private cycle tracker (shared with a spouse only if you choose), and a clear "high accuracy" mode for walks, runs and rides, always visible while on and easy to switch off to save battery.
+4. **Health:** a private cycle tracker (shared with a spouse only if you choose), and a clear "high accuracy" mode for walks, runs and rides, always visible while on and easy to switch off to save battery.
 5. **Trip planner:** vacations, road trips and day trips as an ordered agenda with optional times, hotel and rest-stop search along a route (through the same SearXNG), saved to Calendar, with packing lists in Lists.
 6. **Budget (budget)**, then **Cameras (RTSP)**.
 
@@ -290,7 +298,7 @@ In this order (each is finished before the next starts):
 - **Everyone:** tagging an event, chore, list or reward has an Everyone choice (the whole family, family displays included), which greys out the rest. Family displays are no longer listed as people to tag.
 
 ### ✅ 0.51.0: Pictures, colour, and a console that fits together
-- **Picture icons** for every module and tile (Settings → Look and Feel → Picture icons): Chat is an envelope with a pencil, Chores a broom sweeping up dust, Home care a cosy house, and new pictures for Profiles, Vehicles, Health & activity, Budget, Meetings, Family display, Assistant, pets, contacts and the glance tiles.
+- **Picture icons** for every module and tile (Settings → Look and Feel → Picture icons): Chat is an envelope with a pencil, Chores a broom sweeping up dust, Home care a cosy house, and new pictures for Profiles, Vehicles, Health, Budget, Meetings, Family display, Assistant, pets, contacts and the glance tiles.
 - **Themes you can see:** the whole background, cards and lines take a soft wash of the theme's colour, in the app and the console. The SOS bar's tint follows the theme; its words, picture and alarm stay red.
 - **Younger children:** everyone they share a group with is already in their chats (a chat is made with the first tap), no times or dates in chats unless a parent switches them on, plain labels (Map, Chat) to start with, and a rounded map.
 - **Profiles holds the pets and the family's contacts** (Pets and Contacts are part of it now): a list on the left, the one you picked on the right, a quick pop-up to add one, and printing (one page each, or everyone).
@@ -316,7 +324,7 @@ In this order (each is finished before the next starts):
 
 ### ✅ 0.49.0: Kids' polish, new names, and a Home of up to 5 across
 - **For younger children:** picture icons everywhere (Calendar, Lists, Routines and Meals have theirs now); no settings at all, just a colour button with each theme as a bar in its own colour (a parent still gets in the secret way); the family feed beside Home only if a parent switches it on (console → Access); bigger faces in Chat, and on tablets the camera sits beside the talk bar, matching it.
-- **New names:** Who's Who is now **Profiles**, Outings is **Health & activity**, and Garage is **Vehicles** (plain label: Vehicles). The themes And Chill and Suspicious Orange are now **Spider-Man** and **Safety Cone**.
+- **New names:** Who's Who is now **Profiles**, Outings is **Health**, and Garage is **Vehicles** (plain label: Vehicles). The themes And Chill and Suspicious Orange are now **Spider-Man** and **Safety Cone**.
 - **Home, 2 to 5 tiles across** (Look and Feel → Home Screen). Narrow tiles show just their icon, as shortcuts. One-button tiles (SOS, Check in, Pickup, Nudges, the TV, Profiles, Home care, chat shortcuts) stay at most one row tall and two wide. **Nudges** (pick the nudge, then who) and **Pickup** (pick who) work now. Tile names stay on one line, and the map has rounded corners like every other tile.
 - **The TV tile** asks which display first when there's more than one; quiet time and messages can go to one display or all of them.
 - **Displays are known by name:** pairing a display with a name that's already listed takes over that listing (the old pairing is signed out), and a display that's signed out is gone from the list.
@@ -349,9 +357,9 @@ In this order (each is finished before the next starts):
 - **Budget (budget):** bills on the calendar, spending, groceries and paying off debt (see Future modules).
 - **Cameras (RTSP):** the family's cameras (doorbell, nursery, driveway) on the TV and in the app; a camera's view popping up on the TV when the doorbell rings.
 
-### 💡 Future modules (switch-on placeholders since 0.39.0: Health & activity and Budget (Vehicles arrived in 0.53.0); Assistant keeps their notes until each is built. Pets and Contacts became part of Profiles in 0.51.0)
+### 💡 Future modules (switch-on placeholders since 0.39.0: Health and Budget (Vehicles arrived in 0.53.0); Assistant keeps their notes until each is built. Pets and Contacts became part of Profiles in 0.51.0)
 Every one is a module the family can switch off, like the rest, and keeps its data as Markdown in the vault, printable or exportable where it helps.
-- **Health & activity (Health & activity, grown from walks and runs):** family walks and each person's runs or bike rides (route, distance, time, pace), shared to the feed if you like. Then:
+- **Health (grown from walks and runs):** family walks and each person's runs or bike rides (route, distance, time, pace), shared to the feed if you like. Then:
   - **Steps** from the phone and the Pebble, shown anywhere someone wants them (Home, a tile, the watch, the family display), or nowhere.
   - **Meals and macros:** log what you ate by talking to Assistant, by picking a Meals recipe (its nutrition worked out once from the ingredients), or from a grocery receipt; calories, protein, carbs, fat and any goals you set. Ties into groceries (what's in the house), the meal plan and the budget.
   - **Health data:** from Android's Health Connect and the Pebble's health service: sleep, heart rate, weight, water, medication taken, mood, cycle, or anything else a person wants to track, as dated notes they own.

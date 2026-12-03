@@ -84,7 +84,7 @@ suspend fun Api.events(from: Long, to: Long): CalData {
                 strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optBoolean("recurring"),
                 it.optString("calendar"), it.optString("color"))
         }
-    }, o.optBoolean("canEdit")).also { CalDays.setWeekStart(o.optString("weekStart")) }
+    }, o.optBoolean("canEdit")).also { CalDays.setWeekStart(o.optString("weekStart")); Clock.style = o.optString("clock") }
 }
 suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id").let {
     CalEventFull(it.optString("id"), it.optString("title"), it.optString("start"), it.optString("end"), it.optBoolean("allDay"),
@@ -102,7 +102,7 @@ object Agenda {
     suspend fun refresh(prefs: Prefs) {
         data = runCatching { Api(prefs.serverUrl, prefs.token).events(midnight(), midnight(45)) }.getOrDefault(data)
     }
-    fun timeText(o: CalOccurrence): String = if (o.allDay) "All day" else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(o.start))
+    fun timeText(o: CalOccurrence): String = if (o.allDay) "All day" else Clock.time(o.start)
 }
 
 private val REPEAT_CHOICES = listOf("" to "Once", "day" to "Every day", "weekdays" to "Weekdays", "week" to "Every week", "2 weeks" to "Every 2 weeks", "month" to "Every month", "year" to "Every year")
@@ -227,7 +227,7 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
     var every by remember { mutableStateOf(when (existing?.rrule) { null, "" -> ""; "FREQ=DAILY" -> "day"; "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" -> "weekdays"; "FREQ=WEEKLY" -> "week"; "FREQ=WEEKLY;INTERVAL=2" -> "2 weeks"; "FREQ=MONTHLY" -> "month"; "FREQ=YEARLY" -> "year"; else -> "keep" }) }
     fun pickTime(cur: String, set: (String) -> Unit) {
         val (h, m) = cur.split(":").map { it.toInt() }
-        TimePickerDialog(context, { _, hh, mm -> set("%02d:%02d".format(hh, mm)) }, h, m, android.text.format.DateFormat.is24HourFormat(context)).show()
+        TimePickerDialog(context, { _, hh, mm -> set("%02d:%02d".format(hh, mm)) }, h, m, Clock.is24(context)).show()
     }
     AlertDialog(
         onDismissRequest = onDone,

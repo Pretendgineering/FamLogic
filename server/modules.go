@@ -32,7 +32,7 @@ var allModules = []ModuleInfo{
 	{"agents", "Assistant", "Your family's assistant, and API keys for your own agent.", true, false},
 	// Coming soon: they can be switched on now (a placeholder, and Assistant can keep
 	// their notes in the vault already) and fill in as each is built.
-	{"outings", "Health & activity", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false},
+	{"outings", "Health", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false},
 	{"garage", "Vehicles", "Fuel, mileage and maintenance for each vehicle, with reminders.", true, false},
 	{"ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false},
 	{"profiles", "Profiles", "Everyone's allergies, medicines, sleep, likes and emergency contacts, the pets, and the family's address book; a page for sitters.", true, false},
@@ -143,7 +143,10 @@ func (s *Server) handleAdminModules(w http.ResponseWriter, r *http.Request) {
 	for _, m := range allModules {
 		out = append(out, moduleView{m, set.Enabled[m.ID]})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"modules": out, "setupDone": set.SetupDone})
+	s.store.mu.RLock()
+	clock := s.store.d.Clock
+	s.store.mu.RUnlock()
+	writeJSON(w, http.StatusOK, map[string]any{"modules": out, "setupDone": set.SetupDone, "clock": clock})
 }
 
 func (s *Server) handleAdminSetModules(w http.ResponseWriter, r *http.Request) {

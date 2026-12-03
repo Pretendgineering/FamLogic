@@ -684,9 +684,9 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 	}
 	sort.Slice(events, func(i, j int) bool { return events[i].Start < events[j].Start })
 	s.store.mu.RLock()
-	weekStart := s.store.d.WeekStart
+	weekStart, clock := s.store.d.WeekStart, s.store.d.Clock
 	s.store.mu.RUnlock()
-	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": s.canEditCalendar(me), "weekStart": weekStart})
+	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": s.canEditCalendar(me), "weekStart": weekStart, "clock": clock})
 }
 
 // GET /api/events/{id}: the event itself (not an occurrence).

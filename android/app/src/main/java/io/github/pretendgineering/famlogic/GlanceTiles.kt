@@ -163,7 +163,7 @@ fun FeedTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpe
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 latest.take(fit).forEach { e ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.time)), Modifier.width(if (wide >= 2) 64.dp else 0.dp),
+                        Text(Clock.time(e.time), Modifier.width(if (wide >= 2) 64.dp else 0.dp),
                             style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
                         Text(feedText(prefs, e).first, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -254,7 +254,7 @@ fun ClockTile(height: Dp, wide: Int, tall: Int, big: Boolean) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000L * (60 - (now / 1000) % 60)) } }
     Column(Modifier.fillMaxWidth().height(height).padding(14.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        BigFact(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)), max = 24 + 14 * minOf(tall, wide).coerceAtMost(4))
+        BigFact(Clock.time(now), max = 24 + 14 * minOf(tall, wide).coerceAtMost(4))
         if (wide >= 2 || tall >= 2) Text(java.text.SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(now)), color = muted,
             style = if (tall >= 2) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall, maxLines = 1)
     }
@@ -355,7 +355,7 @@ fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
                 for (i in 0 until minOf(hours.length(), wide + 1)) {
                     val h = hours.getJSONObject(i)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(java.text.SimpleDateFormat("ha", Locale.getDefault()).format(Date(h.optLong("time"))).lowercase(), color = muted, style = MaterialTheme.typography.labelSmall)
+                        Text(Clock.hour(h.optLong("time")), color = muted, style = MaterialTheme.typography.labelSmall)
                         Icon(weatherIcon(h.optInt("code")), contentDescription = null, tint = Accent2.copy(alpha = .8f), modifier = Modifier.size(20.dp))
                         Text("${h.optDouble("temp").toInt()}°", style = MaterialTheme.typography.labelMedium)
                     }
@@ -460,7 +460,7 @@ fun ProfileBookTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean
         @Composable fun Badge(text: String, color: Color) =
             Text(text, Modifier.clip(RoundedCornerShape(999.dp)).background(color.copy(alpha = .18f)).padding(horizontal = 6.dp, vertical = 1.dp),
                 style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        val lines = { p: Profile, k: String -> p.fields[k].orEmpty().lines().map { it.trim().removePrefix("- ").trim() }.filter { it.isNotEmpty() } }
+        val lines = { p: Profile, k: String -> p.fields[k].orEmpty().lines().map { it.trim().removePrefix("- ").trim() }.filter { it.isNotEmpty() && !it.equals("N/A", ignoreCase = true) } }
         if (wide >= 3) {
             // Wide: a row each, with the allergies and medicines spelled out.
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -491,7 +491,7 @@ fun ProfileBookTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean
     }
 }
 
-/** Home care: the home's next jobs, and bin day. */
+/** Home care: the home's next jobs, and trash day. */
 @Composable
 fun HomeCareTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
     LaunchedEffect(Unit) { HomeCare.refresh(prefs) }
@@ -499,7 +499,7 @@ fun HomeCareTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
     val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     ModuleGlance("homestead", height, wide, big, onOpen) {
         if (d == null) return@ModuleGlance
-        if (d.bins.isNotEmpty()) Text("Bins go out on " + d.bins.replaceFirstChar { it.uppercase() } + (if (d.recycling.isNotEmpty()) " · recycling " + d.recycling.replaceFirstChar { it.uppercase() } else ""),
+        if (d.bins.isNotEmpty()) Text("Trash day: " + d.bins.replaceFirstChar { it.uppercase() } + (if (d.recycling.isNotEmpty()) " · recycling " + d.recycling.replaceFirstChar { it.uppercase() } else ""),
             color = Accent2, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         BoxWithConstraints(Modifier.fillMaxSize().padding(top = 4.dp)) {
             val fit = (maxHeight / 26.dp).toInt().coerceAtLeast(1)
@@ -540,7 +540,7 @@ fun FamilyDisplayTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boole
     ModuleGlance("display", height, wide, big, onOpen) {
         Text(if (FamilyDisplay.quietOn) "Quiet time is on" else "No quiet time", style = MaterialTheme.typography.titleMedium,
             color = if (FamilyDisplay.quietOn) Accent2 else MaterialTheme.colorScheme.onSurface)
-        if (FamilyDisplay.quietOn && FamilyDisplay.quietUntil > 0) Text("until " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(FamilyDisplay.quietUntil)), color = muted, style = MaterialTheme.typography.labelMedium)
+        if (FamilyDisplay.quietOn && FamilyDisplay.quietUntil > 0) Text("until " + Clock.time(FamilyDisplay.quietUntil), color = muted, style = MaterialTheme.typography.labelMedium)
         Spacer(Modifier.height(6.dp))
         if (FamilyDisplay.lastMessage.isNotEmpty()) {
             Text("On the TV:", color = muted, style = MaterialTheme.typography.labelSmall)

@@ -134,6 +134,9 @@ func main() {
 		log.Fatalf("opening data file in %s: %v", cfg.DataDir, err)
 	}
 
+	store.mu.RLock()
+	applyFamilyZone(store.d.TimeZone)
+	store.mu.RUnlock()
 	static, _ := fs.Sub(webFS, "web")
 	app := NewServer(cfg, store, static)
 	srv := &http.Server{

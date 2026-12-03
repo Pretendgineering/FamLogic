@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         prefs = Prefs(this)
+        Clock.learn(this)
         ThemeState.load(this)
         Access.load(this)
         joined = prefs.joined

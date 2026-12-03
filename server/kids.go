@@ -118,9 +118,10 @@ var tileSizes = []string{"1x1", "2x1", "3x1", "1x2", "2x2", "3x2", "half", "wide
 // maxHomeTiles only guards against nonsense: every tile there is, many times over.
 const maxHomeTiles = 500
 
+// presetFor: the defaults a child's switches start from, which follow their role.
 func presetFor(m *Member) string {
-	if m.Kid != nil && (m.Kid.Preset == "younger" || m.Kid.Preset == "older") {
-		return m.Kid.Preset
+	if m.Display {
+		return "younger"
 	}
 	if m.PasswordAllowed {
 		return "older"
@@ -253,8 +254,9 @@ func (s *Store) SetKidSettings(id string, preset string, modules map[string]stri
 	if m.Kid == nil {
 		m.Kid = &KidSettings{Preset: presetFor(m)}
 	}
-	if preset != "" && preset != m.Kid.Preset {
-		m.Kid = &KidSettings{Preset: preset}
+	// A preset asked for: start their switches again from their role's defaults (the home screen stays).
+	if preset != "" {
+		m.Kid = &KidSettings{Preset: presetFor(m)}
 	}
 	set := func(dst *map[string]bool, src map[string]bool) {
 		if len(src) == 0 {

@@ -19,7 +19,7 @@ object Seen {
             min < 60 -> "$min min ago"
             min < 12 * 60 -> "${min / 60} h ago"
             else -> {
-                val clock = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(time))
+                val clock = Clock.time(time)
                 val then = Calendar.getInstance().apply { timeInMillis = time }
                 val today = Calendar.getInstance().apply { timeInMillis = now }
                 val days = today.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR) +

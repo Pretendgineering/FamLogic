@@ -1219,7 +1219,7 @@ private fun Bubble(
         // A message's time shows only when it's swiped sideways (and children may not have times at all).
         val times = Access.can("chat_times") && reveal
         if (times || seenBy.isNotEmpty()) Text(
-            (if (times) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.time)) else "") +
+            (if (times) Clock.time(m.time) else "") +
                 if (seenBy.isNotEmpty()) (if (times) " · " else "") + "Seen by ${seenBy.joinToString(", ")}" else "",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1294,7 +1294,7 @@ private fun EasyBubble(
             ReactionChips(m.reactions, prefs.memberId, onReact)
             val times = Access.can("chat_times") && reveal
             if (times || seenBy.isNotEmpty()) Text(
-                (if (times) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.time)) else "") +
+                (if (times) Clock.time(m.time) else "") +
                     if (seenBy.isNotEmpty()) (if (times) " · " else "") + "Seen by ${seenBy.joinToString(", ")}" else "",
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
             )
@@ -1305,7 +1305,7 @@ private fun EasyBubble(
 
 @Composable
 private fun DayHeader(time: Long) {
-    val clock = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(time))
+    val clock = Clock.time(time)
     val label = when {
         sameDay(time, System.currentTimeMillis()) -> "Today $clock"
         sameDay(time, System.currentTimeMillis() - 86_400_000) -> "Yesterday $clock"

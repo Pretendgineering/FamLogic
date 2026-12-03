@@ -52,7 +52,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /*
- * Meals's "What's in": the family's food and household stock, a short list per
+ * Meals' "On hand": the family's food and household stock, a short list per
  * category on a phone. Tap a thing for its health facts (from Open Food Facts, by
  * barcode) and what it has cost over time; − and + change how many.
  */

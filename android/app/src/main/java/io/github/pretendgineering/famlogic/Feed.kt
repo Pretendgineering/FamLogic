@@ -184,7 +184,7 @@ private fun FeedRow(prefs: Prefs, e: AppEvent, onClick: () -> Unit) {
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.time)),
+            Clock.time(e.time),
             Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))

@@ -9,7 +9,7 @@ import (
 )
 
 // Things people send to one person: "I've seen your SOS", "pick me up", "call
-// me", and reminders tied to a place ("when I get home, take the bins out").
+// me", and reminders tied to a place ("when I get home, take the trash out").
 
 const (
 	EventSOSSeen  = "sos_seen" // to the person with the SOS: someone has seen it

@@ -174,6 +174,9 @@ type data struct {
 	WrapUp string `json:"wrapUp,omitempty"`
 	// WeekStart: the day weeks start on in calendars, "mon" or "sun" ("" = the phone's or browser's own habit).
 	WeekStart string `json:"weekStart,omitempty"`
+	// TimeZone: the family's zone (IANA name) when the container has no TZ; Clock: "12", "24" or "" (each device's region).
+	TimeZone string `json:"timeZone,omitempty"`
+	Clock    string `json:"clock,omitempty"`
 	// RoutineStarts: routines started by hand today (Routines), on top of the timed ones.
 	RoutineStarts []RoutineStart `json:"routineStarts,omitempty"`
 	// Barters: children trading chores for points (Chores).

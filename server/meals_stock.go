@@ -1,6 +1,6 @@
 package main
 
-// Meals's inventory: what the family has in, by category (Fridge, Freezer,
+// Meals' inventory: what the family has in, by category (Fridge, Freezer,
 // Cupboard…), when each thing was added, what it costs over time, and (by barcode,
 // from Open Food Facts, free and open) what's in it. Plus the reminders around food
 // and fuel: a question after leaving a shop or a fuel station, and an end-of-day

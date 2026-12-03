@@ -1,8 +1,8 @@
 package main
 
 // Home care: a simple profile of the family's home. Tick what the home has (a
-// furnace, smoke alarms, gutters, a lawn...) and say which days the bins go out;
-// Home care keeps the matching repeating chores in Chores (and bin days on the
+// furnace, smoke alarms, gutters, a lawn...) and say which day the trash goes out;
+// Home care keeps the matching repeating chores in Chores (and trash days on the
 // calendar) by itself. Untick something and its chores retire. There's no
 // separate log: each chore's own history (who did it, when) is the log.
 //
@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -61,9 +62,11 @@ type HomeProfile struct {
 	Every          map[string]string `json:"every"`          // changed frequencies, by job key
 	Tenure         string            `json:"tenure"`         // own, rent or ""
 	Features       []string          `json:"features"`       // keys from homeFeatures
-	Bins           string            `json:"bins"`           // weekday the bins go out (mon...sun), "" if none
+	Bins           string            `json:"bins"`           // weekday the trash goes out (mon...sun), "" if none
 	Recycling      string            `json:"recycling"`      // weekday for recycling, "" if none
 	RecyclingEvery string            `json:"recyclingEvery"` // week or 2 weeks
+	BinsOut        bool              `json:"binsOut"`        // remind the evening before to take the cans out
+	BinsIn         bool              `json:"binsIn"`         // remind on the day to bring the cans back in
 }
 
 const mainHome = "home"
@@ -162,6 +165,12 @@ func (s *Server) readHomeID(id string) HomeProfile {
 	if e, _ := n.field("recycling_every"); e != "" {
 		p.RecyclingEvery = e
 	}
+	if v, _ := n.field("bins_out"); v == "true" {
+		p.BinsOut = true
+	}
+	if v, _ := n.field("bins_in"); v == "true" {
+		p.BinsIn = true
+	}
 	for _, l := range n.front {
 		if k, v, ok := strings.Cut(l, ":"); ok && strings.HasPrefix(k, "every_") {
 			if v = strings.TrimSpace(v); validEvery(v) && v != "" {
@@ -188,15 +197,16 @@ func (s *Server) writeHome(p HomeProfile) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	text := "# " + p.Name + "\n\nWhat this home has, and which days the bins go out. FamLogic keeps the upkeep chores for it in Chores.\n"
+	text := "# " + p.Name + "\n\nWhat this home has, and which day the trash goes out. FamLogic keeps the upkeep chores for it in Chores.\n"
 	if p.ID == mainHome {
-		text = "# Home\n\nThe family's home: what it has, and which days the bins go out. FamLogic keeps the upkeep chores for it in Chores.\n"
+		text = "# Home\n\nThe family's home: what it has, and which day the trash goes out. FamLogic keeps the upkeep chores for it in Chores.\n"
 	}
 	if b, err := os.ReadFile(path); err == nil {
 		text = string(b)
 	}
 	fields := [][2]string{{"type", "home"}, {"kind", p.Kind}, {"tenure", p.Tenure}, {"features", "[" + strings.Join(p.Features, ", ") + "]"},
-		{"bins", p.Bins}, {"recycling", p.Recycling}, {"recycling_every", p.RecyclingEvery}}
+		{"bins", p.Bins}, {"recycling", p.Recycling}, {"recycling_every", p.RecyclingEvery},
+		{"bins_out", strconv.FormatBool(p.BinsOut)}, {"bins_in", strconv.FormatBool(p.BinsIn)}}
 	if p.ID != mainHome {
 		fields = append(fields, [2]string{"home_id", p.ID})
 	}
@@ -241,10 +251,13 @@ func homeSource(id string) string {
 type homeWant struct {
 	Source, Title, Every, Day string // Day: the weekday bins and recycling go out
 	Event                     bool   // also on the calendar
+	NoChore                   bool   // on the calendar only (a reminder chore stands in for it)
+	Before                    bool   // the chore is due the day before Day (put the cans out tonight)
+	When                      string // the chore's reminder time ("evening")
 }
 
 func homeWants(p HomeProfile) []homeWant {
-	var out []homeWant
+	var out, outs []homeWant
 	pre := homeSource(p.ID)
 	every := func(j homeJob) string {
 		if e := p.Every[j.Key]; e != "" {
@@ -269,17 +282,31 @@ func homeWants(p HomeProfile) []homeWant {
 		}
 		out = append(out, homeWant{Source: pre + j.Key, Title: j.Title, Every: j.Every})
 	}
-	if slices.Contains(weekdayNames, p.Bins) {
-		out = append(out, homeWant{Source: pre + "bins", Title: "Trash day", Every: p.Bins, Day: p.Bins, Event: true})
-	}
-	if slices.Contains(weekdayNames, p.Recycling) {
-		every := p.Recycling
-		if p.RecyclingEvery == "2 weeks" {
-			every = "2 weeks"
+	// Trash and recycling: on the calendar, plus a chore. With the reminders on, the chore is
+	// "take it out" the evening before, and a second one brings the cans back in on the day.
+	cans := func(key, day, every, title, out, in string) {
+		if !slices.Contains(weekdayNames, day) {
+			return
 		}
-		out = append(out, homeWant{Source: pre + "recycling", Title: "Recycling out", Every: every, Day: p.Recycling, Event: true})
+		outs = append(outs, homeWant{Source: pre + key, Title: title, Every: every, Day: day, Event: true, NoChore: p.BinsOut})
+		if p.BinsOut {
+			before := every
+			if every == day {
+				before = weekdayNames[(slices.Index(weekdayNames, day)+6)%7]
+			}
+			outs = append(outs, homeWant{Source: pre + key + "-out", Title: out, Every: before, Day: day, Before: true, When: "evening"})
+		}
+		if p.BinsIn {
+			outs = append(outs, homeWant{Source: pre + key + "-in", Title: in, Every: every, Day: day, When: "evening"})
+		}
 	}
-	return out
+	recEvery := p.Recycling
+	if p.RecyclingEvery == "2 weeks" {
+		recEvery = "2 weeks"
+	}
+	cans("bins", p.Bins, p.Bins, "Trash day", "Take the trash out", "Bring the trash cans in")
+	cans("recycling", p.Recycling, recEvery, "Recycling day", "Take the recycling out", "Bring the recycling bin in")
+	return append(out, outs...)
 }
 
 // nextWeekday is the next date (today or later) falling on day (mon...sun).
@@ -320,10 +347,21 @@ func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) er
 		due := nextDue(w.Every, today())
 		if w.Day != "" {
 			due = nextWeekday(w.Day).Format(dayLayout)
+			if w.Before { // the evening before; today's past, so the next one after that
+				d := nextWeekday(w.Day).AddDate(0, 0, -1)
+				if d.Format(dayLayout) < today() {
+					d = nextDue2(w.Every, d)
+				}
+				due = d.Format(dayLayout)
+			}
 		} else if d := startOn[strings.TrimPrefix(w.Source, homeSource(p.ID))]; dateRe.MatchString(d) {
 			due = d // the family chose when it starts
 		} else if d := lastDone[strings.TrimPrefix(w.Source, homeSource(p.ID))]; dateRe.MatchString(d) {
 			due = nextDue(w.Every, d)
+		}
+		if w.NoChore { // a reminder chore stands in for it: an older one goes
+			wanted[w.Source] = false
+			continue
 		}
 		if s.chores != nil {
 			if c, ok := have[w.Source]; ok {
@@ -335,15 +373,15 @@ func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) er
 						return err
 					}
 				}
-				if c.Title == "Bins out" && w.Title == "Trash day" { // renamed in 0.55.1
+				if (c.Title == "Bins out" || c.Title == "Recycling out") && c.Title != w.Title { // renamed in 0.55.1 and 0.65
 					title := w.Title
 					if _, err := s.chores.update(c.ID, ChoreInput{Title: &title}, members); err != nil {
 						return err
 					}
 				}
 			} else {
-				title, every, src, forName := w.Title, w.Every, w.Source, forName
-				if _, err := s.chores.create(ChoreInput{Title: &title, Every: &every, Due: &due, Source: &src, For: &forName, Who: &[]string{}}, members); err != nil {
+				title, every, src, forName, when := w.Title, w.Every, w.Source, forName, w.When
+				if _, err := s.chores.create(ChoreInput{Title: &title, Every: &every, Due: &due, Source: &src, For: &forName, Who: &[]string{}, When: &when}, members); err != nil {
 					return err
 				}
 			}
@@ -359,7 +397,7 @@ func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) er
 	return s.syncHomeEvents(p, members, forName)
 }
 
-// syncHomeEvents keeps bin days on the calendar (re-made when the day changes).
+// syncHomeEvents keeps trash days on the calendar (re-made when the day changes).
 func (s *Server) syncHomeEvents(p HomeProfile, members []Member, forName string) error {
 	if s.cal == nil {
 		return nil
@@ -527,7 +565,7 @@ func (s *Server) handleSetHome(w http.ResponseWriter, r *http.Request, me *Membe
 	p.Features = keep
 	p.Bins, p.Recycling = strings.ToLower(strings.TrimSpace(p.Bins)), strings.ToLower(strings.TrimSpace(p.Recycling))
 	if (p.Bins != "" && !slices.Contains(weekdayNames, p.Bins)) || (p.Recycling != "" && !slices.Contains(weekdayNames, p.Recycling)) {
-		writeError(w, http.StatusBadRequest, "bin days are a day of the week (mon...sun)")
+		writeError(w, http.StatusBadRequest, "trash and recycling days are a day of the week (mon...sun)")
 		return
 	}
 	if p.RecyclingEvery != "2 weeks" {
@@ -612,4 +650,12 @@ func (s *Server) handleDeleteProperty(w http.ResponseWriter, r *http.Request, me
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// nextDue2: one interval (a weekday name or "2 weeks") after d.
+func nextDue2(every string, d time.Time) time.Time {
+	if every == "2 weeks" {
+		return d.AddDate(0, 0, 14)
+	}
+	return d.AddDate(0, 0, 7)
 }

@@ -1008,7 +1008,7 @@ fun isDriving(m: Member) = m.loc?.driving == true && !m.paused && System.current
 @Suppress("UNUSED_PARAMETER") // tick only forces recomposition
 private fun statusLine(m: Member, me: Member?, tick: Int): String {
     if (m.sosSince > 0) {
-        val since = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(m.sosSince))
+        val since = Clock.time(m.sosSince)
         return "🆘 SOS since $since" + (m.loc?.let { " · ${ago(it.time)}" } ?: "")
     }
     if (m.paused) return "Location sharing paused"

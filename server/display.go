@@ -158,6 +158,7 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 		"modules":    enabledIDs(on),
 		"apps":       st.Apps,
 		"photos":     st.Photos,
+		"clock":      s.familyClock(),
 		"stream":     st.Stream != "",
 		"displays":   s.store.displayList(),
 		"members":    s.callAs(me, s.handleMembers, "GET", "/api/members?since="+strconv.FormatInt(now.UnixMilli()*2, 10), nil, nil),

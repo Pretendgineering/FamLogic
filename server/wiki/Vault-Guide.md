@@ -273,7 +273,7 @@ days: [mon, tue, wed, thu, fri]
 Which routine is current, and from when, on the given `days`. In `who`, `#name` means
 a group or tag.
 
-### Coming soon: Health & activity, Vehicles, Budget, Pets, Contacts (Profiles and Home care are built)
+### Coming soon: Health, Vehicles, Budget, Pets, Contacts (Profiles and Home care are built)
 These modules aren't built yet, but a family can switch them on and keep their notes now
 (by hand, or by telling Assistant). FamLogic will read these notes when each module arrives,
 so use the folders and fields below. Logs are dated lines in the body, newest last.

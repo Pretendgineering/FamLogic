@@ -107,7 +107,7 @@ fun PlaceDialog(
     fun pickTime(current: String, set: (String) -> Unit) {
         val (h, m) = current.split(":").map { it.toIntOrNull() ?: 0 }
         android.app.TimePickerDialog(context, { _, hh, mm -> set("%02d:%02d".format(hh, mm)) }, h, m,
-            android.text.format.DateFormat.is24HourFormat(context)).show()
+            Clock.is24(context)).show()
     }
     val schedule = if (scheduleOn) FenceSchedule(days, from, to, java.util.TimeZone.getDefault().id) else null
 

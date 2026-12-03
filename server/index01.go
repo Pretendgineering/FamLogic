@@ -23,7 +23,7 @@ import (
 //
 //	/api/index/<token>/sos      raise an SOS (what was said becomes the note)
 //	/api/index/<token>/checkin  check in with what was said
-//	/api/index/<token>/remind   "when I get home, take the bins out": a place reminder
+//	/api/index/<token>/remind   "when I get home, take the trash out": a place reminder
 //
 // The token in the URL identifies the person. Requests may also be signed
 // (HMAC-SHA256, protocol version 1) with the person's signing secret, and are
@@ -72,7 +72,7 @@ func (s *Store) memberByIndexToken(token string) (*Member, bool) {
 	return nil, false
 }
 
-// ReminderFromSpeech turns "when I get home remind me to take the bins out" into
+// ReminderFromSpeech turns "when I get home remind me to take the trash out" into
 // a reminder: it finds one of the member's fences named in the text, and treats
 // "leave/leaving/left" as a departure.
 func (s *Store) ReminderFromSpeech(memberID, text string) (*Reminder, error) {

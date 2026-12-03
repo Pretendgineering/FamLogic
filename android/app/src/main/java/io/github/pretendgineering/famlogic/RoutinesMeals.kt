@@ -344,10 +344,12 @@ fun MealsScreen(prefs: Prefs) {
     val data = MealBook.data
     Scaffold(topBar = { TopAppBar(title = { Text(Access.name("meals")) }) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            TabRow(tab) {
+            // A younger child who can only look sees what's coming up to eat: no recipes, no stock.
+            val menuOnly = Access.younger && Access.level("meals") == "view"
+            if (menuOnly) tab = 0 else TabRow(tab) {
                 Tab(tab == 0, { tab = 0 }, text = { Text("This week") })
                 Tab(tab == 1, { tab = 1 }, text = { Text("Recipes") })
-                Tab(tab == 2, { tab = 2 }, text = { Text("What's in") })
+                Tab(tab == 2, { tab = 2 }, text = { Text("On hand") })
             }
             if (tab == 2) { MealBookStockList(prefs); return@Column }
             if (data == null) { Text("Loading…", Modifier.padding(16.dp)); return@Column }
@@ -360,8 +362,9 @@ fun MealsScreen(prefs: Prefs) {
                 // One parser and one formatter for the whole week, not one per day on every redraw.
                 val parse = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
                 val show = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL) }
+                val todayIso = remember { parse.format(java.util.Date()) }
                 LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(data.days, key = { it.date }) { d ->
+                    items(if (menuOnly) data.days.filter { it.date >= todayIso } else data.days, key = { it.date }) { d ->
                         ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(runCatching { show.format(parse.parse(d.date)!!) }.getOrDefault(d.date), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)

@@ -259,7 +259,7 @@ var assistantTools = []assistantTool{
 			s.store.ChoreEvents(to, Event{Type: EventAskParent, MemberID: me.ID, Name: me.Name, Title: text})
 			return map[string]any{"ok": true, "sentTo": len(to)}
 		}},
-	{"list_pantry", "What's in the house (Meals's inventory): items by category with how many and recent prices.", obj(map[string]any{}),
+	{"list_pantry", "What the family has on hand (Meals' inventory): items by category with how many and recent prices.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleMealBook, "GET", "/api/pantry", nil, nil)
 		}},
@@ -557,10 +557,10 @@ var assistantTools = []assistantTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleHome, "GET", "/api/home", nil, nil)
 		}},
-	{"set_home", "Change the home's profile; FamLogic then keeps the matching chores (and bin days on the calendar) by itself. Read it first with get_home and send the whole profile back with your change. To say when something was last done (\"I changed the furnace filter in October\"), tick its chore with complete_chore instead, or give lastDone when adding a feature.", obj(map[string]any{
+	{"set_home", "Change the home's profile; FamLogic then keeps the matching chores (and trash days on the calendar) by itself. Read it first with get_home and send the whole profile back with your change. To say when something was last done (\"I changed the furnace filter in October\"), tick its chore with complete_chore instead, or give lastDone when adding a feature.", obj(map[string]any{
 		"tenure":         str("own or rent"),
 		"features":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Feature keys from get_home's catalog"},
-		"bins":           str("Weekday the bins go out: mon, tue, wed, thu, fri, sat, sun; empty for none"),
+		"bins":           str("Weekday the trash goes out: mon, tue, wed, thu, fri, sat, sun; empty for none"),
 		"recycling":      str("Weekday for recycling; empty for none"),
 		"recyclingEvery": str("week or 2 weeks"),
 		"lastDone":       map[string]any{"type": "object", "description": "Optional: job key to YYYY-MM-DD it was last done, for newly added features", "additionalProperties": map[string]any{"type": "string"}},

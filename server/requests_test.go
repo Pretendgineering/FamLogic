@@ -84,7 +84,7 @@ func TestPlaceRemindersFireOnce(t *testing.T) {
 	family := s.Circles()[0].ID
 	at(t, s, sam, 2000, 20)
 	home, _ := s.CreatePlace(mom, Place{CircleID: family, Name: "Home", Lat: homeLat, Lon: homeLon, Radius: 100})
-	if _, err := s.AddReminder(sam, home.ID, "Take the bins out", false); err != nil {
+	if _, err := s.AddReminder(sam, home.ID, "Take the trash out", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.AddReminder(sam, home.ID, "Lock the door", true); err != nil {
@@ -98,7 +98,7 @@ func TestPlaceRemindersFireOnce(t *testing.T) {
 	at(t, s, sam, 10, 10) // arrive
 	at(t, s, sam, 20, 10)
 	got := typesFor(s, sam, cs)
-	if len(got) != 1 || got[0] != "reminder:Sam:arrive:Take the bins out" {
+	if len(got) != 1 || got[0] != "reminder:Sam:arrive:Take the trash out" {
 		t.Fatalf("Sam got %v", got)
 	}
 	for _, e := range typesFor(s, mom, cm) {

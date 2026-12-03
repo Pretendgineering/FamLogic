@@ -31,7 +31,7 @@
       <a href="#/chat" data-view="chat" data-module="chat"><span class="ri" data-icon="chat"></span><span>Chat</span></a>
       <a href="#/calendar" data-view="calendar" data-module="calendar"><span class="ri" data-icon="calendar"></span><span>Calendar</span></a>
       <a href="#/todos" data-view="todos" data-module="todos"><span class="ri" data-icon="check"></span><span>To-dos</span></a>
-      <a href="#/chores" data-view="chores" data-module="chores"><span class="ri" data-icon="upkeep"></span><span>Chores</span></a>
+      <a href="#/chores" data-view="chores" data-module="chores"><span class="ri" data-icon="chores"></span><span>Chores</span></a>
       <a href="#/routines" data-view="routines" data-module="routines"><span class="ri" data-icon="check"></span><span>Routines</span></a>
       <a href="#/meals" data-view="meals" data-module="meals"><span class="ri" data-icon="meal"></span><span>Meals</span></a>
       <a href="#/display" data-view="display" data-module="display" hidden><span class="ri" data-icon="tv"></span><span>TV</span></a>
@@ -157,6 +157,8 @@
           <button type="button" class="secondary" id="rerun-setup">Run setup again</button>
           <button id="logout-btn2" class="secondary">Log out</button>
         </div>
+        <h2>Time</h2>
+        <div id="family-time"></div>
         <h2>Backup and restore</h2>
         <p class="muted small">A backup is one zip of everything: people, devices, fences and settings, every chat with its photos and voice clips, the feed, Assistant chats, and the whole notes vault. It holds password hashes, so keep it as safe as the server. The server also keeps a copy of the data file and chats each day in <code>backups/</code>.</p>
         <p class="muted small">Restoring replaces everything with the backup, then restarts the server (about ten seconds). What was there moves to <code>backups/before-restore-…</code> first, so nothing is lost. The notes go to the vault folder the server uses now, to keep them somewhere else, choose the folder under Notes vault below (or set <code>VAULT_DIR</code>), then restore.</p>
