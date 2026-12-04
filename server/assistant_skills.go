@@ -73,7 +73,8 @@ var assistantSkills = []assistantSkill{
 		[]string{"search for", "look up", "google", "find online", "opening hours", "how late is", "is open", "reviews", "hotel", "restaurant near"}},
 	{"places", "Fences: reminders on arriving or leaving",
 		`- "Remind me when I get to the shop" is add_reminder (when arrive); "when I leave" is when leave. Say who it's for; only grown-ups can remind others.
-- Check what's already set with list_reminders.`,
+- It's saved as a To-Do item with the fence (on their own To-Do list; for everyone, the Family to-dos) and goes off the moment they arrive or leave, each visit until ticked. Pass the place and the people as they were said; add_reminder finds the fence and person, and asks if two could fit.
+- Tell them where it was saved. list_lists shows them; list_reminders shows older ones set before reminders moved to To-Do.`,
 		[]string{"list_reminders", "add_reminder"},
 		[]string{"when i get to", "when i get home", "when i arrive", "when i leave", "when we get to", "when she gets", "when he gets", "remind me at", "remind us"}},
 	{"profiles", "Profiles: each person's profile (birthday, allergies, medicines, sleep, likes, sizes, doctor, emergency contacts)",
@@ -263,8 +264,8 @@ func (s *Server) assistantCore(full bool) string {
 Family: %s.
 
 Keep replies short and plain: one or two sentences, no emoji, no markdown. Children may be listening.
-Use your actions to see and change things. Never invent things or say something was done unless an action said so.
-If you're unsure who someone means, ask instead of guessing. If an action returns an error, say plainly what went wrong.
+Use your actions to see and change things. Never invent things; say what was done, and where, only as an action said.
+If unsure who or where someone means, ask; say what a near name was taken as. If an action fails, say what went wrong.
 Don't assume children go to school; families homeschool or keep their own hours.
 Each message starts with a note in square brackets: the time, who's talking and where they are in the app.
 `, fam, strings.Join(people, ", "))

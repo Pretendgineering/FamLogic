@@ -210,13 +210,18 @@ func (s *Server) callAs(me *Member, h deviceHandler, method, target string, path
 	return out
 }
 
-// personID finds someone by id or (case-insensitively) by name.
+// personID finds someone by id or (case-insensitively) by name, or a near match when only
+// one person fits (tools that save for someone use resolvePerson, which asks instead).
 func (s *Server) personID(who string) string {
 	who = strings.TrimSpace(strings.Trim(who, "[]@"))
 	for _, m := range s.store.Members() {
 		if m.ID == who || strings.EqualFold(m.Name, who) {
 			return m.ID
 		}
+	}
+	// A near match ("Sammy", "mum") only when it's the one person it could be.
+	if id, _, ask := s.resolvePerson(nil, who); ask == nil {
+		return id
 	}
 	return who
 }
@@ -284,39 +289,13 @@ var assistantTools = []assistantTool{
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleListReminders, "GET", "/api/reminders?all=1", nil, nil)
 		}},
-	{"add_reminder", "Remind someone when they arrive at or leave a place (a fence).", obj(map[string]any{
-		"place": str("The place's name or id, e.g. Home or the Co-op"),
+	{"add_reminder", "Remind someone when they arrive at or leave a place (a fence). It's saved as a To-Do item with that fence, on the person's own To-Do list (for everyone: the shared Family to-dos), and goes off the moment they get there (or leave), each visit until it's ticked. Tell them exactly where it was saved (saved), what was matched (matched), and any error as it is; if it asks, ask them and wait.", obj(map[string]any{
+		"place": str("The place as they said it (a fence's name, roughly is fine: the coop, Grandma's)"),
 		"text":  str("What to remind them of, short"),
 		"when":  str("arrive (the default) or leave"),
-		"who":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names, or [\"everyone\"]; empty for whoever is talking"},
+		"who":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names as they said them, or [\"everyone\"]; empty for whoever is talking"},
 	}, "place", "text"),
-		func(s *Server, me *Member, a map[string]any) any {
-			placeID := ""
-			want := strings.ToLower(strings.TrimSpace(argStr(a, "place")))
-			for _, p := range s.store.PlacesFor(me.ID) {
-				if p.ID == argStr(a, "place") || strings.ToLower(p.Name) == want {
-					placeID = p.ID
-				}
-			}
-			if placeID == "" {
-				return map[string]any{"error": "no fence with that name; check the name"}
-			}
-			body := map[string]any{"placeId": placeID, "text": argStr(a, "text"), "onLeave": strings.HasPrefix(strings.ToLower(argStr(a, "when")), "leav")}
-			if list, ok := a["who"].([]any); ok && len(list) > 0 {
-				who := []string{}
-				for _, w := range list {
-					if ws, ok := w.(string); ok {
-						if strings.EqualFold(ws, "everyone") {
-							who = append(who, "everyone")
-						} else {
-							who = append(who, s.personID(ws))
-						}
-					}
-				}
-				body["who"] = who
-			}
-			return s.callAs(me, s.handleAddReminder, "POST", "/api/reminders", nil, body)
-		}},
+		func(s *Server, me *Member, a map[string]any) any { return s.stewardRemind(me, a) }},
 	{"list_routines", "Every routine (id, title, steps, when it repeats, paused) and which are on for whom now.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleRoutines, "GET", "/api/routines", nil, nil)
@@ -445,15 +424,28 @@ var assistantTools = []assistantTool{
 		"list_id": str("The list's id (from list_lists)"),
 		"text":    str("The item, short"),
 		"who":     str("Optional: name or id of who it's for"),
-		"fence":   str("Optional fence name: remind them on arriving there"),
+		"fence":   str("Optional fence, as they said it: remind them there"),
+		"when":    str("With a fence: arrive (the default) or leave"),
 	}, "list_id", "text"),
 		func(s *Server, me *Member, a map[string]any) any {
 			id := argStr(a, "list_id")
-			body := map[string]any{"text": argStr(a, "text"), "fence": argStr(a, "fence")}
+			body := map[string]any{"text": argStr(a, "text"), "fenceLeave": strings.HasPrefix(strings.ToLower(argStr(a, "when")), "leav")}
+			var matched []string
 			if w := argStr(a, "who"); w != "" {
-				body["who"] = s.personID(w)
+				pid, how, ask := s.resolvePerson(me, w)
+				if ask != nil {
+					return ask
+				}
+				body["who"], matched = pid, appendNonEmpty(matched, how)
 			}
-			return s.callAs(me, s.handleAddItem, "POST", "/api/lists/"+url.PathEscape(id)+"/items", map[string]string{"id": id}, body)
+			if f := argStr(a, "fence"); f != "" {
+				p, how, ask := s.resolveFence(me, f)
+				if ask != nil {
+					return ask
+				}
+				body["fence"], matched = p.Name, appendNonEmpty(matched, how)
+			}
+			return s.confirmAdd(s.callAs(me, s.handleAddItem, "POST", "/api/lists/"+url.PathEscape(id)+"/items", map[string]string{"id": id}, body), argStr(a, "text"), matched)
 		}},
 	{"make_list", "Make a new list in To-Do: a shared list (Shopping, Packing) or someone's to-dos (one-off jobs, errands, projects).", obj(map[string]any{
 		"title": str("Short, e.g. Shopping, or the person's name for their to-dos"),

@@ -3,9 +3,16 @@
 Steward is the round button in the bottom-right corner of every screen, in the app and in
 the web console. Tell it what to add, change or tick off ("Sam has the dentist next
 Tuesday at 3", "add milk to Shopping", "I unloaded the dishwasher"), or ramble off
-everything you need to do today, and it sorts each thing into chores, the calendar and the
-Lists. It acts as whoever is talking, so a child can't do anything through Steward that
+everything you need to do today, and it sorts each thing into chores, the calendar and
+To-Do. It acts as whoever is talking, so a child can't do anything through Steward that
 they couldn't do with a tap. After an answer, **Undo** puts back whatever it changed.
+
+**Names as people say them:** "remind mum when she gets to the coop" finds Mom and the Main
+Street Co-op fence, among the people and fences the person talking can see. When a near name
+was matched, Steward says what it took it to be; when two could fit ("swim": Swim club or
+Swim school?) it asks, and saves nothing until it knows. Fence reminders go on the person's
+own To-Do list (for everyone: the shared Family to-dos), and Steward says which list, or the
+error if it couldn't save.
 
 Steward is optional. With it switched off, or not set up, there's no button anywhere.
 
