@@ -10,8 +10,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -73,8 +74,11 @@ object Faces {
 fun Avatar(m: Member, size: Int = 36) {
     if (m.photo.isEmpty()) return Avatar(m.name, m.emoji, m.color, size)
     val context = LocalContext.current
-    val pic by produceState(Faces.cached(m), m.id, m.photo) { if (value == null) value = Faces.load(context, m) }
-    val p = pic
+    // Keyed on the person and picture, so a new photo (or someone else in this spot) starts
+    // fresh rather than keeping the old picture (produceState's state outlives its keys).
+    val pic = remember(m.id, m.photo) { mutableStateOf(Faces.cached(m)) }
+    LaunchedEffect(m.id, m.photo) { if (pic.value == null) pic.value = Faces.load(context, m) }
+    val p = pic.value
     if (p == null) Avatar(m.name, m.emoji, m.color, size)
     else Image(p, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp).clip(CircleShape))
 }
