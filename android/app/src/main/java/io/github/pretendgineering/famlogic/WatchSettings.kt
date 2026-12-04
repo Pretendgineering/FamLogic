@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -213,21 +211,23 @@ private fun copy(context: Context, text: String) {
     Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
 }
 
-/** Settings > Fences: notes to yourself for arriving at or leaving a fence. */
+/**
+ * Settings > Fences: fence reminders are To-Do items now (an item with a fence, on arriving or
+ * leaving). Reminders set the old way still go off; they're listed here, to delete, until then.
+ */
 @Composable
-internal fun RemindersCard(prefs: Prefs, places: List<Place>, members: List<Member> = emptyList()) {
+internal fun RemindersCard(prefs: Prefs, places: List<Place>) {
     val grownUp = prefs.role == "parent" || prefs.role == "grandparent"
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var reminders by remember { mutableStateOf<List<PlaceReminder>?>(null) }
-    var adding by remember { mutableStateOf(false) }
     suspend fun load() {
         reminders = runCatching { if (grownUp) Api(prefs.serverUrl, prefs.token).allReminders() else Api(prefs.serverUrl, prefs.token).reminders() }.getOrNull() ?: reminders
     }
     LaunchedEffect(Unit) { load() }
-    SettingsCard("My reminders") {
-        Hint(if (grownUp) "A note for when someone arrives at or leaves a fence: for you, for one person or for everyone. It goes off once." else "A note to yourself for when you arrive at or leave a fence. Only you see it, and it goes off once.")
+    SettingsCard("Fence reminders") {
+        Hint("Fence reminders are in To-Do now: hold an item and choose \"Remind at\" or \"Remind leaving\" a fence. It goes off the moment you get there (or go), each visit until it's ticked. Put it on someone's own list for them, or on a shared list for everyone.")
         val names = places.associate { it.id to it.name }
+        if (reminders?.isNotEmpty() == true) Text("Set before they moved to To-Do (they still go off):", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         reminders?.forEach { r ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -242,53 +242,5 @@ internal fun RemindersCard(prefs: Prefs, places: List<Place>, members: List<Memb
                 }) { Text("Delete") }
             }
         }
-        if (reminders?.isEmpty() == true) Text("None yet.", style = MaterialTheme.typography.bodyMedium)
-        FilledTonalButton(onClick = { adding = true }, enabled = places.isNotEmpty(), modifier = Modifier.padding(top = 8.dp)) {
-            Text("Add a reminder…")
-        }
-    }
-    if (adding) {
-        var placeId by remember { mutableStateOf(places.firstOrNull()?.id ?: "") }
-        var onLeave by remember { mutableStateOf(false) }
-        var text by remember { mutableStateOf("") }
-        var who by remember { mutableStateOf("") } // "": me; "everyone"; or a member id
-        AlertDialog(
-            onDismissRequest = { adding = false },
-            title = { Text("New reminder") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = !onLeave, onClick = { onLeave = false }, label = { Text("When I arrive") })
-                        FilterChip(selected = onLeave, onClick = { onLeave = true }, label = { Text("When I leave") })
-                    }
-                    places.forEach { p ->
-                        Row(Modifier.fillMaxWidth().selectable(selected = placeId == p.id) { placeId = p.id }, verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = placeId == p.id, onClick = null)
-                            Text(p.name, Modifier.padding(start = 8.dp))
-                        }
-                    }
-                    if (grownUp) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = who == "", onClick = { who = "" }, label = { Text("Me") })
-                        FilterChip(selected = who == "everyone", onClick = { who = "everyone" }, label = { Text("Everyone") })
-                        members.filter { it.id != prefs.memberId && !it.paused.let { false } && it.access != "display" }.forEach { m -> FilterChip(selected = who == m.id, onClick = { who = m.id }, label = { Text(m.name) }) }
-                    }
-                    OutlinedTextField(value = text, onValueChange = { text = it.take(140) }, label = { Text(if (who == "") "Remind me to…" else "Remind them to…") }, modifier = Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = text.isNotBlank() && placeId.isNotEmpty(), onClick = {
-                    scope.launch {
-                        try {
-                            Api(prefs.serverUrl, prefs.token).addReminder(placeId, text.trim(), onLeave, false, if (who.isEmpty()) emptyList() else listOf(who))
-                            adding = false
-                            load()
-                        } catch (e: IOException) {
-                            Toast.makeText(context, e.message ?: "Couldn't save", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
-        )
     }
 }

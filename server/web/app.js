@@ -1998,7 +1998,7 @@ $("#pin-clear").addEventListener("click", async () => {
 
 // ---- Access & Control: what each person can use (parents and admins)
 const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
-  calendar: "Calendar", todos: "Lists", chores: "Chores", meals: "Meals",
+  calendar: "Calendar", todos: "To-Do", chores: "Chores", meals: "Meals",
   routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Steward", display: "Family display", meetings: "Meetings",
   outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home care", contacts: "Contacts",
   today: "Today", feed: "Feed", whoshome: "Who's home", countdown: "Countdown", clock: "Clock", note: "Sticky note",
@@ -4053,14 +4053,16 @@ async function renderLists(box, force = false) {
     who.value = it.who || "";
     const due = el("input", { type: "date", value: it.due || "", "aria-label": "Day" });
     const fence = places.length ? fencePicker(it.fence || "", "No fence") : null;
+    const leave = fence ? el("select", { "aria-label": "Arriving or leaving" }, el("option", { value: "" }, "on arriving"), el("option", { value: "1" }, "on leaving")) : null;
+    if (leave) { leave.value = it.fenceLeave ? "1" : ""; leave.hidden = !fence.value; fence.addEventListener("change", () => { leave.hidden = !fence.value; }); }
     const done = () => { listItemEditing = ""; renderLists(box, true); };
-    const form = el("form", { class: "item-edit" }, text, el("div", { class: "row" }, who, due, fence),
+    const form = el("form", { class: "item-edit" }, text, el("div", { class: "row" }, who, due, fence, leave),
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: done }, "Cancel")));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (!text.value.trim()) return;
       const body = { text: text.value.trim(), who: who.value, due: due.value };
-      if (fence) body.fence = fence.value;
+      if (fence) { body.fence = fence.value; body.fenceLeave = !!(fence.value && leave.value); }
       listItemEditing = "";
       act("PATCH", `/api/lists/${l.id}/items/${it.id}`, body);
     });
@@ -4084,7 +4086,7 @@ async function renderLists(box, force = false) {
     const head = el("div", { class: "list-head clickable", role: "button", tabindex: "0", "aria-expanded": String(open), onclick: (ev) => toggle(ev.currentTarget.parentElement),
       onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev.currentTarget.parentElement); } } },
       el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
-      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [(l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done"].join(" · ")));
+      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [(l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", l.personal ? "own list" : "", left ? left + " to go" : "all done"].filter(Boolean).join(" · ")));
     if (!open) return el("div", { class: "panel list-card" }, head);
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
       if (listItemEditing === l.id + ":" + it.id) return itemEditor(l, it);
@@ -4094,15 +4096,18 @@ async function renderLists(box, force = false) {
       rm.addEventListener("click", () => act("DELETE", `/api/lists/${l.id}/items/${it.id}`));
       const who = people.find((p) => p.id === it.who);
       const fenceTag = it.fence ? el("button", { type: "button", class: "fence-tag", title: "Remove the fence reminder",
-        onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, iconNode("pin"), it.fence, iconNode("close")) : null;
+        onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, iconNode("pin"), (it.fenceLeave ? "leaving " : "") + it.fence, iconNode("close")) : null;
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)),
         el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag,
         data.canAdd ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, it.canDelete ? rm : null);
     });
     const input = el("input", { placeholder: "Add an item", maxlength: "200" });
     const fence = places.length ? fencePicker("", "Remind at a fence…") : null;
-    const add = el("form", { class: "row list-add" }, input, fence, el("button", { type: "submit" }, "Add"));
-    add.addEventListener("submit", (ev) => { ev.preventDefault(); if (input.value.trim()) act("POST", `/api/lists/${l.id}/items`, { text: input.value.trim(), fence: fence ? fence.value : "" }); });
+    // A fence reminder goes off on arriving there, or on leaving.
+    const leave = fence ? el("select", { "aria-label": "Arriving or leaving", hidden: "" }, el("option", { value: "" }, "on arriving"), el("option", { value: "1" }, "on leaving")) : null;
+    if (fence) fence.addEventListener("change", () => { leave.hidden = !fence.value; });
+    const add = el("form", { class: "row list-add" }, input, fence, leave, el("button", { type: "submit" }, "Add"));
+    add.addEventListener("submit", (ev) => { ev.preventDefault(); if (input.value.trim()) act("POST", `/api/lists/${l.id}/items`, { text: input.value.trim(), fence: fence ? fence.value : "", fenceLeave: !!(fence && fence.value && leave.value) }); });
     const clear = el("button", { type: "button", class: "secondary" }, "Clear ticked");
     clear.addEventListener("click", () => act("POST", `/api/lists/${l.id}/clear`));
     const retire = el("button", { type: "button", class: "link" }, "Retire list");
@@ -5893,7 +5898,8 @@ $("#report-btn").addEventListener("click", async () => {
   dlg.append(form); document.body.append(dlg); dlg.showModal(); text.focus();
 });
 
-// Reminders that go off when someone arrives at or leaves a fence: everyone's, with a form to add one.
+// Fence reminders live in To-Do now (an item with a fence: on arriving or leaving, each visit
+// until it's ticked). Reminders set the old way still go off; they're listed here until then.
 let remindersDrawn = "";
 async function renderFenceReminders() {
   const box = $("#fence-reminders");
@@ -5903,28 +5909,14 @@ async function renderFenceReminders() {
   const sig = JSON.stringify([list, places.map((p) => p.id), lastMembers.map((m) => m.id)]);
   if (sig === remindersDrawn && box.childElementCount) return;
   remindersDrawn = sig;
-  const place = el("select", { "aria-label": "Fence" }, ...places.map((p) => el("option", { value: p.id }, p.name)));
-  const when = el("select", { "aria-label": "When" }, el("option", { value: "arrive" }, "When they arrive"), el("option", { value: "leave" }, "When they leave"));
-  const who = el("select", { "aria-label": "Who" }, el("option", { value: "everyone" }, "Everyone in the group"),
-    ...lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display").map((m) => el("option", { value: m.id }, m.name)));
-  const text = el("input", { placeholder: "Remind them to…", maxlength: "140" });
-  const form = el("form", { class: "upkeep-add" }, el("h2", {}, "Fence reminders"),
-    el("p", { class: "muted small" }, "A note that goes off once, when someone gets to a fence or leaves it. Chores and to-dos can have a fence too: they remind on each visit until done."),
-    el("div", { class: "row" }, el("label", {}, "Fence", place), el("label", {}, "When", when), el("label", {}, "Who", who)),
-    el("label", {}, "Remind them", text),
-    el("div", { class: "row" }, el("button", { type: "submit" }, "Add reminder")));
-  form.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    if (!text.value.trim()) return;
-    try {
-      await api("POST", "/api/reminders", { placeId: place.value, text: text.value.trim(), onLeave: when.value === "leave", who: [who.value] });
-      remindersDrawn = ""; toast("Reminder set"); renderFenceReminders();
-    } catch (err) { alert(err.message); }
-  });
+  const intro = el("div", { class: "upkeep-add" }, el("h2", {}, "Fence reminders"),
+    el("p", { class: "muted small" }, "Fence reminders are in To-Do now: give an item a fence and choose arriving or leaving. It goes off the moment someone gets there (or goes), on each visit until it's ticked. Put it on someone's own list for them, or on a shared list for everyone."),
+    el("div", { class: "row" }, el("a", { href: "#/todos", class: "button secondary" }, "Open To-Do")));
+  if (!list.length) { box.replaceChildren(intro); return; }
   const rows = list.map((r) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, r.text),
     el("div", { class: "sub" }, `${r.name} · ${r.onLeave ? "leaving" : "arriving at"} ${r.place}`)),
     r.canDelete ? el("button", { type: "button", class: "link danger", onclick: async () => { try { await api("POST", `/api/reminders/${r.id}/delete`); remindersDrawn = ""; renderFenceReminders(); } catch (err) { alert(err.message); } } }, "Delete") : null));
-  box.replaceChildren(form, rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "No reminders yet."));
+  box.replaceChildren(intro, el("p", { class: "muted small" }, "Set before they moved to To-Do (they still go off):"), el("ul", { class: "list" }, ...rows));
 }
 
 // Look around home for shops, fuel stations and schools, and make fences from the ones you tick.

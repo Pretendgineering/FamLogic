@@ -50,7 +50,7 @@ var keyScopes = []struct{ ID, Text string }{
 	{"people", "See who's in the family (names, roles, stars), not where they are"},
 	{"chores", "See, add, change and tick off chores (Chores), and give or spend stars"},
 	{"calendar", "See and change the family calendar (Calendar)"},
-	{"lists", "See, add to and tick off lists and to-dos (Lists)"},
+	{"lists", "See, add to and tick off lists and to-dos (To-Do)"},
 	{"feed", "Read the family feed (who arrived where, who did which chore)"},
 	{"location", "See where everyone is (the map)"},
 	{"meals", "See and plan meals, and save recipes (Meals)"},

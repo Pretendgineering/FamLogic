@@ -29,8 +29,10 @@ func fenceDue(memberID, key string) bool {
 	return true
 }
 
-// fenceTasks finds what memberID still has to do at the fence they just arrived at.
-func (s *Server) fenceTasks(memberID, placeID, placeName string) {
+// fenceTasks finds what memberID still has to do at the fence they just came into, or (for a
+// to-do marked 🚪) just left. It goes off at once (see Presence.Near), not after the wait the
+// family's arrival announcements have.
+func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 	if s.vault == nil || placeName == "" {
 		return
 	}
@@ -39,7 +41,7 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string) {
 	}
 	members := s.store.Members()
 	var texts []string
-	if s.chores != nil && s.store.Modules().Enabled["chores"] {
+	if s.chores != nil && s.store.Modules().Enabled["chores"] && !leaving {
 		if all, err := s.chores.list(members, false); err == nil {
 			for _, c := range all {
 				if !same(c.Fence) || c.Finished || (c.Due != "" && c.Due > today()) {
@@ -60,7 +62,7 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string) {
 				continue
 			}
 			for _, it := range l.Items {
-				if it.Done || !same(it.Fence) || (it.Who != "" && it.Who != memberID) {
+				if it.Done || !same(it.Fence) || it.FenceLeave != leaving || (it.Who != "" && it.Who != memberID) {
 					continue
 				}
 				if fenceDue(memberID, "item:"+l.ID+":"+it.ID) {
@@ -70,12 +72,12 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string) {
 		}
 	}
 	for _, t := range texts {
-		s.store.SendReminder(memberID, placeID, t)
+		s.store.SendReminder(memberID, placeID, t, leaving)
 	}
 }
 
 // SendReminder sends memberID a reminder now, as if from a fence reminder.
-func (s *Store) SendReminder(memberID, placeID, text string) {
+func (s *Store) SendReminder(memberID, placeID, text string, leaving ...bool) {
 	text, ok := cleanReminderText(text)
 	if !ok {
 		return
@@ -90,6 +92,6 @@ func (s *Store) SendReminder(memberID, placeID, text string) {
 	if p, ok := s.d.Places[placeID]; ok {
 		place = p.Name
 	}
-	s.addEventLocked(Event{Type: EventReminder, MemberID: m.ID, Name: m.Name, To: m.ID, Note: text, PlaceID: placeID, Place: place, Kind: "arrive"})
+	s.addEventLocked(Event{Type: EventReminder, MemberID: m.ID, Name: m.Name, To: m.ID, Note: text, PlaceID: placeID, Place: place, Kind: map[bool]string{false: "arrive", true: "leave"}[len(leaving) > 0 && leaving[0]]})
 	s.saveLocked()
 }

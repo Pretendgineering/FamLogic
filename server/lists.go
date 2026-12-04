@@ -42,6 +42,8 @@ type ListItem struct {
 	Emoji   string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
 	// Fence: a fence's name (📍 Name in the note). Arriving there while it's not done sends a reminder.
 	Fence string `json:"fence,omitempty"`
+	// FenceLeave: the reminder is for leaving the fence (🚪 Name), not arriving (📍 Name).
+	FenceLeave bool `json:"fenceLeave,omitempty"`
 	// By: who added it ("" before 0.79 or written by hand); CanDelete: the person asking may delete it.
 	By        string `json:"-"`
 	CanDelete bool   `json:"canDelete,omitempty"`
@@ -66,6 +68,8 @@ type List struct {
 	// By: who made it (added_by; "" before 0.79 or written by hand); CanDelete: the person asking may delete it.
 	By        string `json:"-"`
 	CanDelete bool   `json:"canDelete,omitempty"`
+	// Personal: someone's own To-Do list, the one things for them go on by default.
+	Personal bool `json:"personal,omitempty"`
 }
 
 type lists struct {
@@ -94,7 +98,7 @@ var (
 	dueMarkRe  = regexp.MustCompile(`\s*📅\s*(\d{4}-\d{2}-\d{2})`)
 	doneMarkRe = regexp.MustCompile(`\s*✅\s*(\d{4}-\d{2}-\d{2})`)
 	// 📍 Grocery_store: a fence, spaces written as underscores (like @who).
-	fenceMarkRe = regexp.MustCompile(`\s*📍\s*(\S+)`)
+	fenceMarkRe = regexp.MustCompile(`\s*(📍|🚪)\s*(\S+)`) // 📍 on arriving, 🚪 on leaving
 	whoMarkRe   = regexp.MustCompile(`\s@([\p{L}\p{N}_\-]+)`)
 	// byMarkRe: who added an item, as an Obsidian comment (hidden when the note is read):
 	// %%by:<member id>%%. Only for deciding who may delete it (see deletes.go).
@@ -223,7 +227,8 @@ func parseItem(raw string, members []Member) ListItem {
 		text = dueMarkRe.ReplaceAllString(text, "")
 	}
 	if m := fenceMarkRe.FindStringSubmatch(text); m != nil {
-		it.Fence = strings.ReplaceAll(m[1], "_", " ")
+		it.Fence = strings.ReplaceAll(m[2], "_", " ")
+		it.FenceLeave = m[1] == "🚪"
 		text = fenceMarkRe.ReplaceAllString(text, "")
 	}
 	if m := whoMarkRe.FindStringSubmatch(" " + text); m != nil {
@@ -345,7 +350,7 @@ func lineOf(lines []string, itemIDWanted string) int {
 var errNoItem = errors.New("no such item")
 
 // itemLine writes an item as a task line.
-func itemLine(text, whoID, due, fence string, members []Member) string {
+func itemLine(text, whoID, due, fence string, members []Member, leave ...bool) string {
 	s := "- [ ] " + strings.TrimSpace(text)
 	if whoID != "" {
 		for _, m := range members {
@@ -358,9 +363,16 @@ func itemLine(text, whoID, due, fence string, members []Member) string {
 		s += " 📅 " + due
 	}
 	if f := strings.Join(strings.Fields(fence), "_"); f != "" {
-		s += " 📍 " + f
+		s += fenceMark(len(leave) > 0 && leave[0]) + f
 	}
 	return s
+}
+
+func fenceMark(leave bool) string {
+	if leave {
+		return " 🚪 "
+	}
+	return " 📍 "
 }
 
 // withBy puts who added an item at the end of its line, after any ✅ (Obsidian's Tasks
@@ -377,10 +389,11 @@ func (l *lists) addItem(id, text, whoID, due, section string, members []Member, 
 	return l.addItemBy(id, text, whoID, due, section, strings.Join(fence, ""), "", members)
 }
 
-// addItemBy adds an item, noting who added it (by; "" when FamLogic adds it itself).
-func (l *lists) addItemBy(id, text, whoID, due, section, fence, by string, members []Member) (List, error) {
+// addItemBy adds an item, noting who added it (by; "" when FamLogic adds it itself). leave:
+// its fence reminder is for leaving there.
+func (l *lists) addItemBy(id, text, whoID, due, section, fence, by string, members []Member, leave ...bool) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
-		line := withBy(itemLine(text, whoID, due, fence, members), by)
+		line := withBy(itemLine(text, whoID, due, fence, members, leave...), by)
 		// At the end of its section (or the end of the note).
 		at := len(lines)
 		if section != "" {
@@ -433,8 +446,8 @@ func (l *lists) setDone(id, item string, done bool, members []Member) (List, err
 	})
 }
 
-// setFence sets (or, with "", clears) an item's fence.
-func (l *lists) setFence(id, item, fence string, members []Member) (List, error) {
+// setFence sets (or, with "", clears) an item's fence: on arriving there, or (leave) leaving.
+func (l *lists) setFence(id, item, fence string, members []Member, leave ...bool) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
 		i := lineOf(lines, item)
 		if i < 0 {
@@ -446,7 +459,7 @@ func (l *lists) setFence(id, item, fence string, members []Member) (List, error)
 		}
 		ln := strings.TrimRight(fenceMarkRe.ReplaceAllString(byMarkRe.ReplaceAllString(lines[i], ""), ""), " ")
 		if f := strings.Join(strings.Fields(fence), "_"); f != "" {
-			ln += " 📍 " + f
+			ln += fenceMark(len(leave) > 0 && leave[0]) + f
 		}
 		lines[i] = withBy(ln, by)
 		return lines, nil
@@ -455,7 +468,7 @@ func (l *lists) setFence(id, item, fence string, members []Member) (List, error)
 
 // setItem changes an item's text, who and due date (nil keeps one as it is),
 // keeping whether it's done and its fence.
-func (l *lists) setItem(id, item string, text, whoID, due, fence *string, members []Member) (List, error) {
+func (l *lists) setItem(id, item string, text, whoID, due, fence *string, members []Member, leave ...*bool) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
 		i := lineOf(lines, item)
 		if i < 0 {
@@ -475,7 +488,10 @@ func (l *lists) setItem(id, item string, text, whoID, due, fence *string, member
 		if fence != nil {
 			cur.Fence = *fence
 		}
-		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members)
+		if len(leave) > 0 && leave[0] != nil {
+			cur.FenceLeave = *leave[0]
+		}
+		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave)
 		if m[2] != " " {
 			ln = strings.Replace(ln, "- [ ] ", "- [x] ", 1)
 			if cur.DoneOn != "" {
@@ -559,7 +575,7 @@ func (s *Server) listsSetup(w http.ResponseWriter, me *Member) bool {
 		return false
 	}
 	if s.listsLevel(me) == LevelOff {
-		writeError(w, http.StatusForbidden, "Lists isn't switched on for you")
+		writeError(w, http.StatusForbidden, "To-Do isn't switched on for you")
 		return false
 	}
 	return true
@@ -608,6 +624,39 @@ func (s *Server) visibleList(w http.ResponseWriter, r *http.Request, me *Member)
 	return l, true
 }
 
+// hasOwnList: people who get a To-Do list of their own (not a family display, someone who
+// doesn't use the app, the main admin's console or an AI agent).
+func hasOwnList(m *Member) bool {
+	return m != nil && !m.Display && m.role() != RoleDependent && m.ID != "admin" && !strings.HasPrefix(m.ID, "agent:")
+}
+
+// personalOf is the id of someone's own To-Do list: a to-dos list for them alone (the first,
+// by title). Lists made before 0.79 count, so nobody gets a second one.
+func personalOf(all []List, memberID string) string {
+	for _, l := range all {
+		if l.Kind == "todos" && len(l.Who) == 1 && l.Who[0] == memberID {
+			return l.ID
+		}
+	}
+	return ""
+}
+
+var personalMu sync.Mutex
+
+// personalList is someone's own To-Do list, made (as theirs, named after them) if they have none.
+func (s *Server) personalList(m *Member) (List, error) {
+	if s.lists == nil || !hasOwnList(m) {
+		return List{}, errNoList
+	}
+	personalMu.Lock()
+	defer personalMu.Unlock()
+	members := s.store.Members()
+	if id := personalOf(s.lists.all(members), m.ID); id != "" {
+		return s.lists.get(id, members)
+	}
+	return s.lists.create(m.Name, "todos", []string{m.ID}, members, m.ID)
+}
+
 // GET /api/lists
 func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.listsSetup(w, me) {
@@ -620,8 +669,21 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 			pins[id] = true
 		}
 	}
+	if hasOwnList(me) {
+		if _, err := s.personalList(me); err != nil {
+			log.Printf("lists: own list for %s: %v", me.ID, err)
+		}
+	}
 	members := s.store.Members()
-	for _, l := range s.lists.all(members) {
+	all := s.lists.all(members)
+	personal := map[string]bool{}
+	for _, m := range members {
+		if id := personalOf(all, m.ID); id != "" {
+			personal[id] = true
+		}
+	}
+	for _, l := range all {
+		l.Personal = personal[l.ID]
 		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) {
 			l.Pinned = pins[l.ID]
 			s.markDeletable(me, &l)
@@ -753,6 +815,8 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		Due     string `json:"due"`
 		Section string `json:"section"`
 		Fence   string `json:"fence"`
+		// FenceLeave: remind on leaving the fence, not arriving.
+		FenceLeave bool `json:"fenceLeave"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -766,7 +830,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
 		return
 	}
-	got, err := s.lists.addItemBy(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, s.store.Members())
+	got, err := s.lists.addItemBy(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, s.store.Members(), body.FenceLeave)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
@@ -786,6 +850,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 	var body struct {
 		Done  bool    `json:"done"`
 		Fence *string `json:"fence"`
+		Leave *bool   `json:"fenceLeave"`
 		Text  *string `json:"text"`
 		Who   *string `json:"who"`
 		Due   *string `json:"due"`
@@ -813,13 +878,13 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
 			return
 		}
-		got, err = s.lists.setItem(l.ID, r.PathValue("item"), body.Text, body.Who, body.Due, body.Fence, s.store.Members())
+		got, err = s.lists.setItem(l.ID, r.PathValue("item"), body.Text, body.Who, body.Due, body.Fence, s.store.Members(), body.Leave)
 	} else if body.Fence != nil {
 		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
 			return
 		}
-		got, err = s.lists.setFence(l.ID, r.PathValue("item"), *body.Fence, s.store.Members())
+		got, err = s.lists.setFence(l.ID, r.PathValue("item"), *body.Fence, s.store.Members(), body.Leave != nil && *body.Leave)
 	} else {
 		got, err = s.lists.setDone(l.ID, r.PathValue("item"), body.Done, s.store.Members())
 	}

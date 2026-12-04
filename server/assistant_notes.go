@@ -141,7 +141,7 @@ var assistantPages = map[string]string{
 	"home":        "the Home screen",
 	"thereabouts": "Map (locations, fences)",
 	"chores":      "Chores (chores and stars)",
-	"todos":       "Lists (to-dos: one-off jobs, errands and projects; and shared lists like Shopping)",
+	"todos":       "To-Do (to-dos: one-off jobs, errands and projects; and shared lists like Shopping)",
 	"calendar":    "Calendar (the family calendar)",
 	"routines":    "Routines (checklists done at a time of day)",
 	"meals":       "Meals (this week's meals and the recipes)",

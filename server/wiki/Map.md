@@ -50,7 +50,7 @@ Both are signed with the same key and are the same app to Android, so you can sw
 - **Leave this server** (Settings → About): removes you from the server.
 - **SOS "seen"**: when someone has an SOS, their banner (and the alert) has a **Seen** button. The person in trouble then sees "Seen by Mom, Sam", so they know help knows.
 - **Pick me up / Call me**: long-press a person and tap **Pick me up** (sends them your location) or **Call me**. Only that person gets it.
-- **Place reminders** (Settings → Fences → Reminders): "When I get to School, remind me to sign the form". A reminder is for you only, fires once when you arrive at (or leave) that fence, then disappears.
+- **Fence reminders** live in **To-Do**: give an item a fence and choose arriving or leaving ("sign the form", at School). It goes off the moment someone gets inside the fence (or goes clearly out past its edge), without the two-minute wait that "arrived" announcements to the family have, and again on each visit until it's ticked. Put it on someone's own list for them, or on a shared list for everyone. Everyone has a list of their own in To-Do. Reminders set the old way (Settings → Fences before 0.79, the Pebble and the ring) still go off, also at once, and are listed there until then.
 
 ## Pebble watches and the Index 01 ring
 

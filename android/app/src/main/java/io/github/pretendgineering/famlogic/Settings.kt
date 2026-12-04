@@ -204,7 +204,7 @@ fun SettingsScreen(
                 SettingsPage.Places -> {
                     if (supports("circles")) GroupsPage(prefs, sharing, circles, onCircleSharingChange, onCirclesChanged)
                     if (supports("places")) FencesPage(prefs, circles, places, onEditPlace, shareArrivals, onShareArrivalsChange, onCirclesChanged)
-                    if (supports("reminders") && features != null) RemindersCard(prefs, places, members)
+                    if (supports("reminders") && features != null) RemindersCard(prefs, places)
                 }
                 SettingsPage.Pebble -> PebblePage(prefs, supports("index01"))
                 SettingsPage.About -> {

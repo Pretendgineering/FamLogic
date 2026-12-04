@@ -53,7 +53,7 @@ var assistantSkills = []assistantSkill{
 - Put whose it is in "who" (names are fine).`,
 		[]string{"list_events", "add_event"},
 		[]string{"calendar", "datebook", "appointment", "dentist", "doctor", "tomorrow", "tonight", "next week", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "o'clock", " at ", "pm", "am", "practice", "lesson", "party", "meeting at", "what's on", "whats on", "schedule"}},
-	{"lists", "Lists: lists (Shopping, Packing) and each person's one-off to-dos",
+	{"lists", "To-Do: lists (Shopping, Packing) and each person's one-off to-dos",
 		`- Things to buy go on the Shopping list. One-off jobs and errands go on that person's to-dos.
 - Find a list's id with list_lists; make_list if the right one isn't there.`,
 		[]string{"list_lists", "add_to_list", "make_list", "tick_list_item"},

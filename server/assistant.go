@@ -455,7 +455,7 @@ var assistantTools = []assistantTool{
 			}
 			return s.callAs(me, s.handleAddItem, "POST", "/api/lists/"+url.PathEscape(id)+"/items", map[string]string{"id": id}, body)
 		}},
-	{"make_list", "Make a new list on the Lists: a shared list (Shopping, Packing) or someone's to-dos (one-off jobs, errands, projects).", obj(map[string]any{
+	{"make_list", "Make a new list in To-Do: a shared list (Shopping, Packing) or someone's to-dos (one-off jobs, errands, projects).", obj(map[string]any{
 		"title": str("Short, e.g. Shopping, or the person's name for their to-dos"),
 		"kind":  str("list (shared) or todos"),
 		"who":   str("For to-dos: name or id of whose they are (empty: the family's)"),

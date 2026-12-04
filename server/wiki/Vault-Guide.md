@@ -98,6 +98,8 @@ Task lines are standard Markdown checkboxes (the same as Obsidian Tasks):
 - `- [ ]` is open, `- [x]` is done. To finish a task, change `[ ]` to `[x]`; you may add
   `✅ YYYY-MM-DD` with the date it was done.
 - `@Name` assigns a task to a person. `#tag` tags it. `📅 YYYY-MM-DD` gives it a due date.
+- `📍 Fence_Name` reminds on arriving at a fence, `🚪 Fence_Name` on leaving it (spaces in the
+  name as `_`), each visit until the task is done.
 - Add new tasks at the end of their list (or the end of the right heading's section).
 - Keep one task per line. Sub-tasks are indented two spaces under their task.
 - `%%by:<id>%%` at the end of a line (an Obsidian comment, hidden when reading) says who added
@@ -152,7 +154,9 @@ headings (`## Bakery`).
 
 ### `todos`: To-dos/<Name>.md
 
-Someone's to-dos (`who: ["[[Sam]]"]`), or the family's (`Family.md`). Task lines, as
+Someone's to-dos (`who: ["[[Sam]]"]`), or the family's (`Family.md`). Everyone who uses the
+app has a list of their own (the first to-dos list that's for them alone; FamLogic makes one,
+named after them, if there isn't one). Task lines, as
 above; `when:` on a task's note or `📅` on a line says when it matters.
 
 ### `chore`: Chores/<Title>.md (Chores)

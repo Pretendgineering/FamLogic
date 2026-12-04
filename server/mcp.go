@@ -67,7 +67,7 @@ func skillIndex(scopes []string) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-const mcpInstructions = `FamLogic is this family's self-hosted app: chores (Chores), the calendar (Calendar), lists and to-dos (Lists), meals and recipes (Meals), profiles, the home, the TV and family meetings. Open a skill with open_skill to get its rules and actions, then use act. Everything you do is logged under your key's name and goes through the family's permissions. Keep what you tell the family short.`
+const mcpInstructions = `FamLogic is this family's self-hosted app: chores (Chores), the calendar (Calendar), lists and to-dos (To-Do), meals and recipes (Meals), profiles, the home, the TV and family meetings. Open a skill with open_skill to get its rules and actions, then use act. Everything you do is logged under your key's name and goes through the family's permissions. Keep what you tell the family short.`
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

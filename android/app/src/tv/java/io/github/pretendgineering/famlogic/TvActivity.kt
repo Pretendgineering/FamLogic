@@ -660,7 +660,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                         val lists = b.optJSONObject("lists")
                         if (routines != null) Panel("Routines", look, 1.35f, onOpen = { nav.view = "routines" }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
                         if (chores != null) Panel("Chores", look, onOpen = { nav.view = "chores" }) { ChoreLines(chores, names, look) }
-                        if (lists != null) Panel("Lists", look, onOpen = { nav.view = "lists" }) { TodosLines(lists, names, look) }
+                        if (lists != null) Panel("To-Do", look, onOpen = { nav.view = "lists" }) { TodosLines(lists, names, look) }
                         if (routines == null && chores == null && lists == null) Panel("Today", look, onOpen = { nav.view = "feed" }) { FeedLines(b.optJSONObject("feed"), look) }
                     }
                 }
@@ -901,11 +901,11 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
                 TvButton("Next ›", look, Modifier.focusRequester(next), enabled = i < m.slides.size - 1) { at = i + 1 }
                 Spacer(Modifier.weight(1f))
                 // At the end of the deck: send the jobs on.
-                if (canRun && i == m.slides.size - 1) TvButton("Send jobs to Lists", look) {
+                if (canRun && i == m.slides.size - 1) TvButton("Send jobs to To-Do", look) {
                     scope.launch {
                         runCatching { api.sendMeeting(m.id) }.onSuccess { (mm, n) ->
                             m = mm
-                            Toast.makeText(context, if (n == 0) "Nothing new to send (jobs need someone first)" else "$n ${if (n == 1) "job" else "jobs"} on Lists", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, if (n == 0) "Nothing new to send (jobs need someone first)" else "$n ${if (n == 1) "job" else "jobs"} on To-Do", Toast.LENGTH_LONG).show()
                         }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                     }
                 }

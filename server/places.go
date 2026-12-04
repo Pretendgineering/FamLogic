@@ -44,7 +44,14 @@ type Presence struct {
 	ArriveSince int64 `json:"arriveSince,omitempty"`
 	// When this visit began (the first fix inside), for how long it lasted.
 	EnteredAt int64 `json:"enteredAt,omitempty"`
+	// Near: inside, for reminders (fence reminders, and to-dos and chores with a fence). They go
+	// off at once: on the first fix inside, and on the first fix clearly past the edge, without
+	// the wait that arrivals and departures announced to the family have. nil: from before
+	// 0.79, taken from Inside (so nothing goes off for where someone already is).
+	Near *bool `json:"near,omitempty"`
 }
+
+func ptrBool(b bool) *bool { return &b }
 
 const (
 	EventArrived = "arrived"
@@ -144,7 +151,7 @@ func (s *Store) CreatePlace(byMember string, p Place) (*Place, error) {
 	for _, m := range s.d.Members {
 		if m.Loc != nil && !m.Paused && slices.Contains(m.Circles, p.CircleID) {
 			inside := distanceMeters(m.Loc.Lat, m.Loc.Lon, p.Lat, p.Lon) <= p.Radius
-			setPresence(m, p.ID, Presence{Inside: inside})
+			setPresence(m, p.ID, Presence{Inside: inside, Near: ptrBool(inside)})
 		}
 	}
 	cp := p
@@ -244,10 +251,14 @@ func (s *Store) checkPlacesLocked(m *Member, loc Location) {
 		}
 		d := distanceMeters(loc.Lat, loc.Lon, p.Lat, p.Lon)
 		pr, known := m.Presence[p.ID]
+		if known {
+			s.remindNearLocked(m, p, pr, d, loc.Accuracy)
+		}
 		switch {
 		case !known:
 			// First fix since the place exists (or since joining the circle): just note it.
-			setPresence(m, p.ID, Presence{Inside: d <= p.Radius})
+			setPresence(m, p.ID, Presence{Inside: d <= p.Radius, Near: ptrBool(d <= p.Radius)})
+			continue
 		case !pr.Inside && d <= p.Radius:
 			// Inside, but only arrived once they've stayed put for a while.
 			if pr.EnteredAt == 0 {
@@ -272,7 +283,6 @@ func (s *Store) checkPlacesLocked(m *Member, loc Location) {
 				}
 				pr.Inside, pr.OutsideSince, pr.EnteredAt = false, 0, 0
 				s.placeEventLocked(EventLeft, m, p)
-				s.fireRemindersLocked(m, p, true)
 			}
 		case pr.Inside:
 			pr.OutsideSince = 0 // back inside (or in the buffer zone): no departure
@@ -286,7 +296,23 @@ func isMoving(loc Location) bool { return loc.Driving || loc.Speed > movingSpeed
 func (s *Store) arriveLocked(m *Member, p *Place, pr *Presence) {
 	pr.Inside, pr.OutsideSince, pr.ArriveSince = true, 0, 0
 	s.placeEventLocked(EventArrived, m, p)
-	s.fireRemindersLocked(m, p, false)
+}
+
+// remindNearLocked sends reminders the moment someone comes into a fence or goes out of it
+// (see Presence.Near): inside its edge to arrive, and out past its buffer zone, the whole
+// fix's accuracy too, to leave (so a GPS blip doesn't say they've left).
+func (s *Store) remindNearLocked(m *Member, p *Place, pr *Presence, d, accuracy float64) {
+	if pr.Near == nil {
+		pr.Near = ptrBool(pr.Inside)
+	}
+	switch {
+	case !*pr.Near && d <= p.Radius:
+		pr.Near = ptrBool(true)
+		s.fireRemindersLocked(m, p, false)
+	case *pr.Near && d-accuracy > p.Radius+exitMargin(p.Radius):
+		pr.Near = ptrBool(false)
+		s.fireRemindersLocked(m, p, true)
+	}
 }
 
 // confirmArrivals announces arrivals for people who stopped inside a fence and have

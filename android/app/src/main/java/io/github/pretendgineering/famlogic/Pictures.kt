@@ -133,7 +133,7 @@ object Pictures {
 fun PictureGallery() {
     val all = listOf(
         "map" to "Map", "chat" to "Chat", "sos" to "SOS", "checkin" to "Check in", "ride" to "Pickup",
-        "nudges" to "Nudges", "chores" to "Chores", "calendar" to "Calendar", "todos" to "Lists", "routines" to "Schedules",
+        "nudges" to "Nudges", "chores" to "Chores", "calendar" to "Calendar", "todos" to "To-Do", "routines" to "Schedules",
         "meals" to "Meals", "homestead" to "Home care", "profiles" to "Profiles", "pets" to "Pets", "contacts" to "Contacts",
         "garage" to "Vehicles", "outings" to "Health", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family display",
         "steward" to "Steward", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
