@@ -263,6 +263,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/lists/{id}/items/{item}", s.choreAuth(s.handleRemoveItem))
 	mux.HandleFunc("POST /api/lists/{id}/items/{item}/delete", s.choreAuth(s.handleRemoveItem))
 	mux.HandleFunc("POST /api/lists/{id}/clear", s.choreAuth(s.handleClearList))
+	mux.HandleFunc("PUT /api/lists/{id}/pin", s.choreAuth(s.handlePinList))
+	mux.HandleFunc("POST /api/lists/{id}/pin", s.choreAuth(s.handlePinList))
 	mux.HandleFunc("GET /api/checkplans", s.choreAuth(s.handleCheckPlans))
 	mux.HandleFunc("POST /api/checkplans", s.choreAuth(s.handleAddCheckPlan))
 	mux.HandleFunc("DELETE /api/checkplans/{id}", s.choreAuth(s.handleDeleteCheckPlan))

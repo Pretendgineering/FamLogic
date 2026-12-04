@@ -184,6 +184,12 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.73.0: Change list items, pin lists
+
+- List items can be changed after they're made (words, who, day and fence) in the console and the app, instead of removing and adding them again.
+- Each person can pin their own lists to the top, in the console and the app (not in easy view).
+- Console home: moving and stretching tiles is smoother, a dropped tile settles at once, and the map keeps its rounded corners while arranging.
+
 ### ✅ 0.72.0: Nightly batch 001
 
 - Calendar: deleting a repeating event asks which showings go: only this one, this and all after, or the whole series. Phones synced over CalDAV see the same.

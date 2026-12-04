@@ -39,6 +39,17 @@ App (all three builds):
 - [ ] Map pins (and the watch) go gray after 15 minutes without an update
 - [ ] Calendar: tapping a showing of a repeating event, then **Delete this event**, asks the same three choices
 
+## 0.6 New in 0.73.0
+
+Console:
+- [ ] Lists: **Edit** on an item changes its words, who, day and fence; a ticked item stays ticked
+- [ ] Lists: the pin on a list moves it to the top for you only (another person's order is unchanged); pressing it again puts it back
+- [ ] Home → Arrange: carrying and stretching tiles is smooth; a dropped tile settles at once; the map's corners stay rounded while arranging
+
+App (all three builds):
+- [ ] Lists: long-press an item → **Change…** edits its words, who and day
+- [ ] Lists: the pin on a list card moves it to the top (and the Lists tile shows the pinned list); no pin in easy view
+
 ## 1. New since 0.68 (check these first)
 
 ### Steward's eye (adult phone)

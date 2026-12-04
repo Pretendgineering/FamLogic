@@ -31,6 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin as PushPinOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -75,7 +77,9 @@ data class ListItem(val id: String, val text: String, val done: Boolean, val who
     val emoji: String = "",
     /** A fence's name: arriving there while it's not done sends a reminder. */
     val fence: String = "")
-data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>)
+data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>,
+    /** Pinned to the top by this person (each person pins their own). */
+    val pinned: Boolean = false)
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean)
 
 private fun parseList(o: JSONObject): FamilyList {
@@ -87,6 +91,7 @@ private fun parseList(o: JSONObject): FamilyList {
         (0 until items.length()).map { i ->
             items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence")) }
         },
+        o.optBoolean("pinned"),
     )
 }
 
@@ -103,6 +108,10 @@ suspend fun Api.setItemFence(id: String, item: String, fence: String): FamilyLis
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("fence", fence)))
 suspend fun Api.tickListItem(id: String, item: String, done: Boolean): FamilyList =
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("done", done)))
+/** Changes an item's words, who it's for and its day (fence and ticked stay). */
+suspend fun Api.editListItem(id: String, item: String, text: String, who: String, due: String): FamilyList =
+    parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("text", text).put("who", who).put("due", due)))
+suspend fun Api.pinList(id: String, pinned: Boolean) { call("POST", "/api/lists/$id/pin", JSONObject().put("pinned", pinned)) }
 suspend fun Api.removeListItem(id: String, item: String): FamilyList = parseList(call("POST", "/api/lists/$id/items/$item/delete"))
 suspend fun Api.clearList(id: String): FamilyList = parseList(call("POST", "/api/lists/$id/clear"))
 suspend fun Api.archiveList(id: String) { call("POST", "/api/lists/$id/delete") }
@@ -114,7 +123,7 @@ object OddsEnds {
     }
     fun replace(l: FamilyList) {
         val d = data ?: return
-        data = d.copy(lists = d.lists.map { if (it.id == l.id) l else it })
+        data = d.copy(lists = d.lists.map { if (it.id == l.id) l.copy(pinned = it.pinned) else it })
     }
 }
 
@@ -155,7 +164,16 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
                 val left = l.items.count { !it.done }
                 ElevatedCard(onClick = { open = l.id }, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(l.title, style = MaterialTheme.typography.titleLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(l.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                            // Each person pins their own lists to the top (not in easy view, which keeps things still).
+                            if (!Access.big && !Access.isDisplay) IconButton(onClick = {
+                                scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).pinList(l.id, !l.pinned) }; OddsEnds.refresh(prefs) }
+                            }) {
+                                Icon(if (l.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPinOutline, contentDescription = if (l.pinned) "Unpin" else "Pin to the top",
+                                    tint = if (l.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f))
+                            }
+                        }
                         val whose = l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
                         Text(listOfNotNull(if (l.kind == "todos") "To-dos" else "List", whose.ifEmpty { null }, if (left == 0) "all done" else "$left to go").joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -179,6 +197,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<ListItem?>(null) }
     val api = { Api(prefs.serverUrl, prefs.token) }
     val big = Access.big || Access.younger
     fun act(block: suspend () -> FamilyList) = scope.launch {
@@ -234,6 +253,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                     if (f != it.fence) DropdownMenuItem(text = { Text("Remind at $f") }, onClick = { itemMenu = false; act { api().setItemFence(l.id, it.id, f) } })
                                 }
                                 if (it.fence.isNotEmpty()) DropdownMenuItem(text = { Text("No fence reminder") }, onClick = { itemMenu = false; act { api().setItemFence(l.id, it.id, "") } })
+                                DropdownMenuItem(text = { Text("Change…") }, onClick = { itemMenu = false; editing = it })
                                 DropdownMenuItem(text = { Text("Remove") }, onClick = { itemMenu = false; act { api().removeListItem(l.id, it.id) } })
                             }
                         }
@@ -251,6 +271,49 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             }
         }
     }
+    editing?.let { e ->
+        EditItemDialog(e, people, onDismiss = { editing = null }) { t, w, d ->
+            editing = null
+            act { api().editListItem(l.id, e.id, t, w, d) }
+        }
+    }
+}
+
+/** Changing an item after it's made: its words, who it's for and its day. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditItemDialog(item: ListItem, people: List<Member>, onDismiss: () -> Unit, onSave: (String, String, String) -> Unit) {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf(item.text) }
+    var who by remember { mutableStateOf(item.who) }
+    var due by remember { mutableStateOf(item.due) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Change item") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(text, { text = it.take(200) }, label = { Text("Item") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Who", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = who.isEmpty(), onClick = { who = "" }, label = { Text("Anyone") })
+                    people.filter { it.role != "dependent" && !it.display }.forEach { p ->
+                        FilterChip(selected = who == p.id, onClick = { who = p.id }, label = { Text(p.name) })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        val c = java.util.Calendar.getInstance()
+                        val p = due.split("-").mapNotNull { it.toIntOrNull() }
+                        val (y, m, d) = if (p.size == 3) Triple(p[0], p[1] - 1, p[2]) else Triple(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
+                        android.app.DatePickerDialog(context, { _, yy, mm, dd -> due = "%04d-%02d-%02d".format(yy, mm + 1, dd) }, y, m, d).show()
+                    }) { Text(if (due.isEmpty()) "Add a day" else "Day: $due") }
+                    if (due.isNotEmpty()) TextButton(onClick = { due = "" }) { Text("No day") }
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim(), who, due) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

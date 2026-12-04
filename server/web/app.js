@@ -1232,6 +1232,8 @@ function renderView() {
 // Home: a dashboard of everything at once (locations, today, what's coming,
 // chores, lists, meals, routines, chats, devices); each panel opens its page.
 let homeDrawn = "";
+// The tiles as last drawn, so a change to the layout redraws at once, without fetching everything again.
+let homeContent = null, homeSigData = "", homeExtra = null;
 async function renderHome() {
   if (!homeLayout) await loadHomeLayout();
   $("#home-title").textContent = $("#family-name").textContent || "FamLogic";
@@ -1250,6 +1252,7 @@ async function renderHome() {
   let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
   const extra = await homeGlance();
   if (view !== "home") return;
+  homeSigData = sig; homeExtra = extra;
   sig += JSON.stringify([extra, homeLayout, homeEditing]);
   if (sig === homeDrawn && $("#home-grid").childElementCount) return;
   homeDrawn = sig;
@@ -1326,6 +1329,7 @@ async function renderHome() {
     out.devices = (panel("#/devices", "device", "Devices", rows(quiet.map((m) => li(m.name, m.silent ? "Not heard from in a while" : (m.issues || []).join(", "))), "All phones look fine.")));
   }
   Object.assign(out, glanceTiles(extra));
+  homeContent = out;
   drawHomeGrid(out);
   homeMapDraw();
 }
@@ -1422,6 +1426,15 @@ async function loadHomeLayout() {
 }
 async function saveHomeLayout(reset = false) {
   if (reset) homeLayout = null;
+  // A moved or stretched tile settles straight away; the server catches up behind it.
+  const drawable = homeContent && homeTilesFor(homeCols()).every((t) => !homeShown(t) || !HOME_TILES[t.id] || !HOME_TILES[t.id].ok() || homeContent[t.id]);
+  if (!reset && drawable && view === "home") {
+    drawHomeGrid(homeContent);
+    homeDrawn = homeSigData + JSON.stringify([homeExtra, homeLayout, homeEditing]);
+    const enc = (c, t) => `${c === 6 ? "" : c + "/"}${t.id}:${t.w}x${t.h}@${t.x},${t.y}`;
+    api("PUT", "/api/console/home", { tiles: [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => enc(c, t))) }).catch((err) => toast(err.message));
+    return;
+  }
   const enc = (c, t) => `${c === 6 ? "" : c + "/"}${t.id}:${t.w}x${t.h}@${t.x},${t.y}`;
   const tiles = reset ? [] : [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => enc(c, t)));
   try { await api("PUT", "/api/console/home", { tiles }); }
@@ -1559,7 +1572,11 @@ function drawHomeGrid(content) {
   fitHomeTiles(grid);
   setTimeout(() => homeMap && homeMap.invalidateSize(), 340);
   homeDrawer(content, cols);
-  if (!homeEditing) { homeSelected = null; return; }
+  if (!homeEditing) {
+    homeSelected = null;
+    for (const b of Object.values(boxes)) { b._edit?.abort(); b._edit = null; b.querySelectorAll(":scope > .tile-edge, :scope > .tile-off").forEach((n) => n.remove()); b.classList.remove("selected"); }
+    return;
+  }
 
   // Saving: the hidden tiles (a module that's off) keep their spots; this screen keeps its own layout.
   const commit = (list) => {
@@ -1574,10 +1591,15 @@ function drawHomeGrid(content) {
 
   for (const t of shown) {
     const box = boxes[t.id];
+    // A tile drawn again keeps its element: drop the handles and listeners from last time.
+    box._edit?.abort();
+    box._edit = new AbortController();
+    const on = { signal: box._edit.signal };
+    box.querySelectorAll(":scope > .tile-edge, :scope > .tile-off").forEach((n) => n.remove());
     box.tabIndex = 0;
     // Tiles are links: stop the browser's own link dragging so the tile can be carried.
     box.setAttribute("draggable", "false");
-    box.addEventListener("dragstart", (e) => e.preventDefault());
+    box.addEventListener("dragstart", (e) => e.preventDefault(), on);
     box.setAttribute("aria-label", `${HOME_TILES[t.id].name()}, ${t.w} by ${t.h}. Arrow keys move it, Delete takes it off.`);
     // The selected tile's handles: edges to stretch, a cross to take it off.
     const bars = ["l", "r", "b", "c"].map((e) => el("span", { class: "tile-edge edge-" + e, "data-edge": e }));
@@ -1585,7 +1607,7 @@ function drawHomeGrid(content) {
     off.innerHTML = icon("close");
     off.addEventListener("click", (e) => { e.stopPropagation(); commit(shown.filter((x) => x.id !== t.id)); });
     box.append(...bars, off);
-    box.addEventListener("click", (e) => e.preventDefault(), true);
+    box.addEventListener("click", (e) => e.preventDefault(), { capture: true, signal: on.signal });
     box.addEventListener("keydown", (e) => {
       const mv = { ArrowLeft: [-1, 0, "l"], ArrowRight: [1, 0, "r"], ArrowUp: [0, -1, "u"], ArrowDown: [0, 1, "d"] }[e.key];
       if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); commit(shown.filter((x) => x.id !== t.id)); return; }
@@ -1600,7 +1622,7 @@ function drawHomeGrid(content) {
       homeSelected = t.id;
       commit(list);
       setTimeout(() => { const b = $(`#home-grid [data-tile="${t.id}"]`); if (b) b.focus(); }, 0);
-    });
+    }, on);
     box.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || e.target.closest(".tile-off")) return;
       const edge = e.target.closest(".tile-edge")?.dataset.edge;
@@ -1645,7 +1667,14 @@ function drawHomeGrid(content) {
         if (navigator.vibrate && touch) navigator.vibrate(12);
         show(base);
       };
+      // Pointer moves come faster than frames: work out only the newest one, once a frame.
+      let pending = null, frame = 0;
       const move = (ev) => {
+        if (mode) ev.preventDefault();
+        pending = ev;
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pending) step(pending); });
+      };
+      const step = (ev) => {
         if (!mode) {
           const far = Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > (touch ? 10 : 5);
           if (far && touch) { cleanup(); return; } // moving straight away on a touch screen scrolls
@@ -1686,6 +1715,7 @@ function drawHomeGrid(content) {
         }
       };
       const up = (ev) => {
+        if (frame) { cancelAnimationFrame(frame); frame = 0; if (pending && mode) step(pending); }
         const was = mode;
         cleanup();
         if (!was) { select(homeSelected === t.id ? null : t.id); return; }
@@ -1698,6 +1728,7 @@ function drawHomeGrid(content) {
       const noScroll = (ev) => { if (mode) ev.preventDefault(); };
       function cleanup() {
         clearTimeout(timer);
+        cancelAnimationFrame(frame); frame = 0; pending = null;
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
         window.removeEventListener("pointercancel", cancel);
@@ -1713,7 +1744,7 @@ function drawHomeGrid(content) {
       window.addEventListener("pointerup", up);
       window.addEventListener("pointercancel", cancel);
       window.addEventListener("touchmove", noScroll, { passive: false });
-    });
+    }, on);
   }
   if (homeSelected) select(homeSelected);
 }
@@ -3813,16 +3844,41 @@ function agentsCard(d) {
 let listsDrawn = "";
 let listOpen = "";
 let listJustOpened = ""; // the list just opened, which slides open once
+let listItemEditing = ""; // "<list>:<item>" being changed in place
 async function renderLists(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
   let data;
   try { data = await api("GET", "/api/lists"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "todos") return; // the page changed while loading
-  const sig = JSON.stringify([data, listOpen]);
+  const sig = JSON.stringify([data, listOpen, listItemEditing]);
   if (!force && sig === listsDrawn && box.childElementCount) return;
   listsDrawn = sig;
   const people = lastMembers.filter((m) => m.role !== "dependent");
   const act = async (method, path, body) => { try { await api(method, path, body); renderLists(box, true); } catch (err) { alert(err.message); } };
+  // Each person pins their own lists to the top.
+  const pinBtn = (l) => el("button", { type: "button", class: "icon-btn list-pin" + (l.pinned ? " on" : ""), title: l.pinned ? "Unpin" : "Pin to the top", "aria-pressed": String(!!l.pinned),
+    onclick: (ev) => { ev.stopPropagation(); act("PUT", `/api/lists/${l.id}/pin`, { pinned: !l.pinned }); } }, iconNode("pin"));
+  // An item changed in place: its words, who, day and fence.
+  const itemEditor = (l, it) => {
+    const text = el("input", { value: it.text, maxlength: "200", "aria-label": "Item" });
+    const who = el("select", { "aria-label": "Who" }, el("option", { value: "" }, "Anyone"), ...people.filter((m) => m.access !== "display").map((m) => el("option", { value: m.id }, m.name)));
+    who.value = it.who || "";
+    const due = el("input", { type: "date", value: it.due || "", "aria-label": "Day" });
+    const fence = places.length ? fencePicker(it.fence || "", "No fence") : null;
+    const done = () => { listItemEditing = ""; renderLists(box, true); };
+    const form = el("form", { class: "item-edit" }, text, el("div", { class: "row" }, who, due, fence),
+      el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: done }, "Cancel")));
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!text.value.trim()) return;
+      const body = { text: text.value.trim(), who: who.value, due: due.value };
+      if (fence) body.fence = fence.value;
+      listItemEditing = "";
+      act("PATCH", `/api/lists/${l.id}/items/${it.id}`, body);
+    });
+    setTimeout(() => text.focus(), 0);
+    return el("li", { class: "editing" }, form);
+  };
   const listCard = (l) => {
     const open = listOpen === l.id || data.lists.length === 1;
     const left = l.items.filter((i) => !i.done).length;
@@ -3840,9 +3896,10 @@ async function renderLists(box, force = false) {
     const head = el("div", { class: "list-head clickable", role: "button", tabindex: "0", "aria-expanded": String(open), onclick: (ev) => toggle(ev.currentTarget.parentElement),
       onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev.currentTarget.parentElement); } } },
       el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
-      el("div", { class: "title" }, l.title), el("span", { class: "muted small" }, [(l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done"].join(" · ")));
+      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [(l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done"].join(" · ")));
     if (!open) return el("div", { class: "panel list-card" }, head);
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
+      if (listItemEditing === l.id + ":" + it.id) return itemEditor(l, it);
       const box2 = el("input", { type: "checkbox", ...(it.done ? { checked: "" } : {}) });
       box2.addEventListener("change", () => act("POST", `/api/lists/${l.id}/items/${it.id}`, { done: box2.checked }));
       const rm = el("button", { type: "button", class: "link" }, "Remove");
@@ -3851,7 +3908,8 @@ async function renderLists(box, force = false) {
       const fenceTag = it.fence ? el("button", { type: "button", class: "fence-tag", title: "Remove the fence reminder",
         onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, iconNode("pin"), it.fence, iconNode("close")) : null;
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)),
-        el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag, rm);
+        el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag,
+        data.canAdd ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, rm);
     });
     const input = el("input", { placeholder: "Add an item", maxlength: "200" });
     const fence = places.length ? fencePicker("", "Remind at a fence…") : null;

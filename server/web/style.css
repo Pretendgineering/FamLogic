@@ -1573,3 +1573,15 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 /* Deleting a repeating event: one button per choice, stacked. */
 .delete-scopes { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .delete-scopes button { width: 100%; }
+
+/* Lists: a pin per list (each person's own), and an item changed in place. */
+.list-head .list-pin { flex: none; align-self: center; width: 30px; height: 30px; color: var(--muted); opacity: .55; }
+.list-head .list-pin svg { width: 16px; height: 16px; }
+.list-head .list-pin.on { color: var(--accent); opacity: 1; }
+.list-head .list-pin:hover { opacity: 1; }
+.list li.editing { display: block; }
+.item-edit { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.item-edit .row { flex-wrap: wrap; gap: 8px; }
+
+/* The home map keeps the tile's rounded corners, also while arranging (when tiles let their handles stick out). */
+.home-grid .dash-map > #home-map { border-radius: inherit; overflow: hidden; clip-path: inset(0 round 18px); }

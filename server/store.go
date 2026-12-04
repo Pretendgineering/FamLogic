@@ -129,6 +129,8 @@ type Member struct {
 	Home []string     `json:"home,omitempty"`
 	// WebHome is their web console home: tiles as "id:WxH", in order (empty: the default).
 	WebHome []string `json:"webHome,omitempty"`
+	// Lists this person pinned to the top (their own choice, on every device).
+	PinnedLists []string `json:"pinnedLists,omitempty"`
 	// Larger buttons and text, and picture icons (nil = the default for their role).
 	Big      *bool `json:"big,omitempty"`
 	Pictures *bool `json:"pictures,omitempty"`
@@ -187,12 +189,13 @@ type data struct {
 	// sign in with their own account; the admin password stays for recovery.
 	OwnerMember string `json:"ownerMember,omitempty"`
 	// OwnerWebHome is the web home of whoever logs in with the admin password.
-	OwnerWebHome []string           `json:"ownerWebHome,omitempty"`
-	KeyLog       []KeyUse           `json:"keyLog,omitempty"`
-	Members      map[string]*Member `json:"members"`
-	Invites      map[string]*Invite `json:"invites"`
-	Circles      map[string]*Circle `json:"circles"`
-	Places       map[string]*Place  `json:"places,omitempty"`
+	OwnerWebHome     []string           `json:"ownerWebHome,omitempty"`
+	OwnerPinnedLists []string           `json:"ownerPinnedLists,omitempty"` // the main admin's pinned lists, when not a family member
+	KeyLog           []KeyUse           `json:"keyLog,omitempty"`
+	Members          map[string]*Member `json:"members"`
+	Invites          map[string]*Invite `json:"invites"`
+	Circles          map[string]*Circle `json:"circles"`
+	Places           map[string]*Place  `json:"places,omitempty"`
 	// Place reminders, by id (see requests.go).
 	Reminders map[string]*Reminder `json:"reminders,omitempty"`
 	// Trails, per member, oldest point first (see trails.go).

@@ -18,6 +18,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -56,6 +57,7 @@ type List struct {
 	Ends string `json:"ends,omitempty"`
 	// Routines: switched off (kept in the bank, not coming round on its own).
 	Paused bool       `json:"paused,omitempty"`
+	Pinned bool       `json:"pinned,omitempty"` // pinned by the person asking
 	Items  []ListItem `json:"items"`
 	File   string     `json:"file"`
 }
@@ -410,6 +412,40 @@ func (l *lists) setFence(id, item, fence string, members []Member) (List, error)
 	})
 }
 
+// setItem changes an item's text, who and due date (nil keeps one as it is),
+// keeping whether it's done and its fence.
+func (l *lists) setItem(id, item string, text, whoID, due, fence *string, members []Member) (List, error) {
+	return l.edit(id, members, func(lines []string) ([]string, error) {
+		i := lineOf(lines, item)
+		if i < 0 {
+			return nil, errNoItem
+		}
+		m := taskLineRe.FindStringSubmatch(lines[i])
+		cur := parseItem(m[3], members)
+		if text != nil {
+			cur.Text = *text
+		}
+		if whoID != nil {
+			cur.Who = *whoID
+		}
+		if due != nil {
+			cur.Due = *due
+		}
+		if fence != nil {
+			cur.Fence = *fence
+		}
+		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members)
+		if m[2] != " " {
+			ln = strings.Replace(ln, "- [ ] ", "- [x] ", 1)
+			if cur.DoneOn != "" {
+				ln += " ✅ " + cur.DoneOn
+			}
+		}
+		lines[i] = ln
+		return lines, nil
+	})
+}
+
 func (l *lists) removeItem(id, item string, members []Member) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
 		i := lineOf(lines, item)
@@ -513,14 +549,50 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 		return
 	}
 	out := []List{}
+	pins := map[string]bool{}
+	if me != nil {
+		for _, id := range s.store.ListPins(me.ID) {
+			pins[id] = true
+		}
+	}
 	for _, l := range s.lists.all(s.store.Members()) {
 		if canSeeList(me, l) {
+			l.Pinned = pins[l.ID]
 			out = append(out, l)
 		}
 	}
+	// Pinned lists first, in their usual order.
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Pinned && !out[j].Pinned })
 	level := s.listsLevel(me)
 	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "level": level,
 		"canEdit": isAdult(me) || levelAtLeast(level, LevelFull), "canAdd": isAdult(me) || levelAtLeast(level, LevelAdd)})
+}
+
+// PUT /api/lists/{id}/pin {pinned}: pins a list to the top for this person only.
+func (s *Server) handlePinList(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.listsSetup(w, me) {
+		return
+	}
+	l, ok := s.visibleList(w, r, me)
+	if !ok {
+		return
+	}
+	var body struct {
+		Pinned bool `json:"pinned"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if me == nil || me.Display {
+		writeError(w, http.StatusForbidden, "pins belong to a person")
+		return
+	}
+	if err := s.store.SetListPinned(me.ID, l.ID, body.Pinned); err != nil {
+		log.Printf("pin list: %s: %v", me.ID, err)
+		writeError(w, http.StatusInternalServerError, "couldn't save")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"pinned": body.Pinned})
 }
 
 // POST /api/lists {title, kind, who}
@@ -621,7 +693,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 	writeJSON(w, http.StatusOK, got)
 }
 
-// PATCH /api/lists/{id}/items/{item} {done} or {fence}; DELETE removes it.
+// PATCH /api/lists/{id}/items/{item} {done}, {fence}, or {text, who, due, fence} to change it; DELETE removes it.
 func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.listsSetup(w, me) {
 		return
@@ -633,13 +705,35 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 	var body struct {
 		Done  bool    `json:"done"`
 		Fence *string `json:"fence"`
+		Text  *string `json:"text"`
+		Who   *string `json:"who"`
+		Due   *string `json:"due"`
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
 	var got List
 	var err error
-	if body.Fence != nil {
+	if body.Text != nil || body.Who != nil || body.Due != nil {
+		// Changing the item itself.
+		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
+			return
+		}
+		if body.Text != nil {
+			t := strings.Join(strings.Fields(*body.Text), " ")
+			if t == "" || utf8.RuneCountInString(t) > 200 {
+				writeError(w, http.StatusBadRequest, "an item is 1 to 200 characters")
+				return
+			}
+			body.Text = &t
+		}
+		if body.Due != nil && *body.Due != "" && !dateRe.MatchString(*body.Due) {
+			writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
+			return
+		}
+		got, err = s.lists.setItem(l.ID, r.PathValue("item"), body.Text, body.Who, body.Due, body.Fence, s.store.Members())
+	} else if body.Fence != nil {
 		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
 			return

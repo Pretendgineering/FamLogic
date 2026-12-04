@@ -43,6 +43,44 @@ func (s *Store) SetWebHome(sess Session, tiles []string) error {
 	return s.saveLocked()
 }
 
+// SetListPinned pins (or unpins) a list for one person.
+func (s *Store) SetListPinned(memberID, listID string, pinned bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur := &s.d.OwnerPinnedLists // "admin": the main admin, signed in without a family member
+	if memberID != "admin" {
+		m := s.d.Members[memberID]
+		if m == nil {
+			return ErrNotFound
+		}
+		cur = &m.PinnedLists
+	}
+	keep := []string{}
+	for _, id := range *cur {
+		if id != listID {
+			keep = append(keep, id)
+		}
+	}
+	if pinned {
+		keep = append(keep, listID)
+	}
+	*cur = keep
+	return s.saveLocked()
+}
+
+// ListPins: the lists one person pinned ("admin": the main admin).
+func (s *Store) ListPins(memberID string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if memberID == "admin" {
+		return append([]string(nil), s.d.OwnerPinnedLists...)
+	}
+	if m := s.d.Members[memberID]; m != nil {
+		return append([]string(nil), m.PinnedLists...)
+	}
+	return nil
+}
+
 // GET /api/console/home: this person's tiles ([] = the default). PUT {tiles}: save them.
 func (s *Server) handleWebHome(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(r)
