@@ -83,7 +83,7 @@ fun LazyListScope.barterCards(barters: List<Barter>, me: String, people: List<Me
         val from = people.find { it.id == b.from }
         ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (from != null) Avatar(from.name, from.emoji, from.color, if (big) 48 else 32)
+                if (from != null) Avatar(from, if (big) 48 else 32)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text("${name(b.from)} will give you ★ ${b.points}", style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall)
                     Text("to do “${b.choreTitle}”", style = MaterialTheme.typography.bodyMedium)
@@ -120,7 +120,7 @@ fun TradeDialog(myChores: List<Chore>, siblings: List<Member>, points: Int, onDi
                 myChores.forEach { c -> FilterChip(selected = chore == c, onClick = { chore = c }, label = { Text(c.title) }) }
                 Text("Who would do it?", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    siblings.forEach { m -> FilterChip(selected = who == m, onClick = { who = m }, label = { Text(m.name) }, leadingIcon = { Avatar(m.name, m.emoji, m.color, 22) }) }
+                    siblings.forEach { m -> FilterChip(selected = who == m, onClick = { who = m }, label = { Text(m.name) }, leadingIcon = { Avatar(m, 22) }) }
                 }
                 Text("Points you'll give them", style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

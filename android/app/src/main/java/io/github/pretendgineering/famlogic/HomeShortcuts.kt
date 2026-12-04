@@ -54,7 +54,7 @@ private fun PersonRow(m: Member, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(m.name, m.emoji, m.color, 36)
+        Avatar(m, 36)
         Text(m.name, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
     }
 }

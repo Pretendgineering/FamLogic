@@ -184,6 +184,10 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.76.0: Pictures as icons
+
+- Anyone (except younger children, whose parent sets it) can use a photo as their icon, in the app (Settings → You → Your Icon) or in the console (Family → a person → Picture). It's cropped to a circle and shown wherever their emoji or initial was: lists, chats, Home, the people list. Map pins keep the emoji or initial for now.
+
 ### ✅ 0.75.0: Steward's voices, chat voices
 
 - Seven voices to choose from: warm, bright and mature (each female or male), and a British butler. Each has a short sample to hear first.

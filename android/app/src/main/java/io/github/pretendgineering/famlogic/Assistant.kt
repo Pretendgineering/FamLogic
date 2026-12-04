@@ -317,7 +317,7 @@ fun RideBanner(members: List<Member>, me: String, onOpen: (String) -> Unit) {
                 .background(MaterialTheme.colorScheme.secondaryContainer).clickable { onOpen(d.id) }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(d.name, d.emoji, d.color, 40)
+            Avatar(d, 40)
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text("${d.name} is on the way", style = MaterialTheme.typography.titleMedium)
                 Text("${Units.distance(dist)} away · about $mins min", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -50,6 +50,16 @@ App (all three builds):
 - [ ] Lists: long-press an item → **Change…** edits its words, who and day
 - [ ] Lists: the pin on a list card moves it to the top (and the Lists tile shows the pinned list); no pin in easy view
 
+## 0.9 New in 0.76.0
+
+Console:
+- [ ] Family → a person → **Use a picture**: the circle shows the photo (cropped to the middle); **Remove** puts the emoji or initial back
+- [ ] The picture shows in the Home people list and on a one-to-one chat
+
+App (all three builds):
+- [ ] Settings → You → Your Icon → **Use a photo**: pick one; it shows in your circle; **Remove photo** undoes it; not offered to younger children
+- [ ] Other people's photos show in chats, chores, the people list and Home tiles
+
 ## 0.8 New in 0.75.0
 
 Console:

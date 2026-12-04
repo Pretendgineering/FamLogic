@@ -270,7 +270,7 @@ private fun ConversationList(
                     val c = convs?.find { it.id == m.conv }
                     val who = people.find { it.id == m.sender }
                     Row(Modifier.fillMaxWidth().clickable { searching = false; onOpen(m.conv) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(who?.name ?: "?", who?.emoji.orEmpty(), who?.color ?: "#888888", 36)
+                        Avatar(who, 36)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text("${who?.name ?: "Someone"} in ${c?.title ?: "a chat"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(m.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -447,7 +447,7 @@ private fun ConversationRow(c: ChatConversation, people: List<Member>, me: Strin
             c.kind == "family" && c.emoji.isEmpty() -> FamilyCrest(size, color = c.color)
             c.kind != "direct" && (c.emoji.isNotEmpty() || c.color.isNotEmpty()) ->
                 Avatar(c.title, c.emoji, c.color.ifEmpty { "#6F5AA8" }, size)
-            other != null -> Avatar(other.name, other.emoji, other.color, size)
+            other != null -> Avatar(other, size)
             c.kind == "group" -> {
                 val faces = c.members.filter { it != me }.mapNotNull { id -> people.find { it.id == id } }.take(3)
                 Box(Modifier.size(size.dp)) {
@@ -462,7 +462,7 @@ private fun ConversationRow(c: ChatConversation, people: List<Member>, me: Strin
                     }
                     faces.forEachIndexed { i, m ->
                         Box(Modifier.padding(start = spots[i].first.dp, top = spots[i].second.dp)) {
-                            Avatar(m.name, m.emoji, m.color, small)
+                            Avatar(m, small)
                         }
                     }
                 }
@@ -508,7 +508,7 @@ private fun NewChatDialog(people: List<Member>, onDismiss: () -> Unit, onStart: 
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(checked = m.id in picked, onCheckedChange = null)
-                            Avatar(m.name, m.emoji, m.color, 32)
+                            Avatar(m, 32)
                             Text(m.name, Modifier.padding(start = 10.dp))
                         }
                     }
@@ -1165,7 +1165,7 @@ private fun Bubble(
         // Their picture (emoji or initial, in their color) so you can tell who wrote it without reading.
         val face = if (Access.big || Access.younger) 52 else 36
         Box(Modifier.padding(end = 8.dp, bottom = 18.dp).size(face.dp)) {
-            if (showAvatar) Avatar(sender?.name ?: "?", sender?.emoji.orEmpty(), sender?.color ?: "#888888", face)
+            if (showAvatar) Avatar(sender, face)
         }
     }
     Column(Modifier.weight(1f).padding(vertical = 3.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -1272,7 +1272,7 @@ private fun EasyBubble(
         verticalAlignment = Alignment.Bottom,
     ) {
         if (mine) speakerColumn()
-        else Box(Modifier.padding(end = 8.dp).size(face.dp)) { if (showAvatar) Avatar(sender?.name ?: "?", sender?.emoji.orEmpty(), sender?.color ?: "#888888", face) }
+        else Box(Modifier.padding(end = 8.dp).size(face.dp)) { if (showAvatar) Avatar(sender, face) }
         Column(Modifier.weight(1f).padding(start = if (mine) 20.dp else 0.dp, end = if (mine) 0.dp else 20.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
             if (!mine && showName && showAvatar) {
                 Text(sender?.name ?: "Someone", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))

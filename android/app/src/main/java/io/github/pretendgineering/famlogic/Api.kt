@@ -38,6 +38,8 @@ data class Member(
     val voice: String = "",
     /** Steward's voice for them (and anything else read aloud to them with no voice of its own). */
     val stewardVoice: String = "",
+    /** Their picture's version ("" = none): shown instead of the emoji or initial. */
+    val photo: String = "",
     /** When this person's active SOS started (unix ms), or 0 if none. */
     val sosSince: Long = 0,
     /** Who has seen their SOS (names). */
@@ -663,6 +665,15 @@ class Api(private val baseUrl: String, private val token: String = "") {
         request("POST", "/api/me", JSONObject().put("stewardVoice", voice))
     }
 
+    /** Your picture (JPEG bytes), shown instead of your emoji or initial. */
+    suspend fun setPhoto(jpeg: ByteArray) {
+        val (code, b) = raw("POST", "/api/me/photo", jpeg, "image/jpeg")
+        if (code >= 400) throw ApiException(code, runCatching { JSONObject(String(b)).optString("error") }.getOrNull()?.ifEmpty { null } ?: "Couldn't save your picture ($code)")
+    }
+
+    /** Back to your emoji or initial. */
+    suspend fun removePhoto() { request("POST", "/api/me/photo/delete") }
+
     /** A short recording of a voice, to hear before choosing it. */
     suspend fun voiceSample(voice: String): ByteArray {
         val (code, b) = raw("GET", "/api/voice/sample?voice=" + enc(voice), null, null)
@@ -1041,6 +1052,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
             emoji = o.optString("emoji"),
             voice = o.optString("voice"),
             stewardVoice = o.optString("stewardVoice"),
+            photo = o.optString("photo"),
             sosSince = o.optLong("sosSince", 0),
             sosSeenBy = o.optJSONArray("sosSeenBy")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } } ?: emptyList(),
             circles = o.optJSONArray("circles")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } } ?: emptyList(),

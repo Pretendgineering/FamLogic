@@ -793,7 +793,7 @@ fun MapScreen(
                                         Modifier.clip(RoundedCornerShape(12.dp)).clickable { groupBubble = null; sheetFor = m.id }.padding(4.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
-                                        Avatar(m.name, m.emoji, m.color, 36)
+                                        Avatar(m, 36)
                                         Text(m.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                     }
                                 }
@@ -810,7 +810,7 @@ fun MapScreen(
                             onClick = { bubbleFor = null; sheetFor = m.id }, // more about them
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
-                                Avatar(m.name, m.emoji, m.color, 36)
+                                Avatar(m, 36)
                                 Column(Modifier.padding(start = 10.dp)) {
                                     Text(if (m.id == prefs.memberId) "${m.name} (you)" else m.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     Text(statusOf(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)

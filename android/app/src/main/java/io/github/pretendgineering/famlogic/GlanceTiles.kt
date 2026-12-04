@@ -190,7 +190,7 @@ fun WhosHomeTile(members: List<Member>, height: Dp, wide: Int, tall: Int, big: B
             people.sortedBy { if (it in home) 0 else 1 }.forEach { m ->
                 val isHome = m in home
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.alpha(if (isHome) 1f else .4f)) { Avatar(m.name, m.emoji, m.color, face) }
+                    Box(Modifier.alpha(if (isHome) 1f else .4f)) { Avatar(m, face) }
                     if (tall >= 2 || wide >= 3) Text(if (isHome) m.name else Seen.where(m).substringBefore(" ·"), style = MaterialTheme.typography.labelSmall,
                         color = if (isHome) MaterialTheme.colorScheme.onSurface else muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.width((face + 30).dp))

@@ -236,7 +236,7 @@ fun ChoreBoardScreen(prefs: Prefs) {
                         data.stars.forEach { (id, n) ->
                             val p = people.find { it.id == id } ?: return@forEach
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Avatar(p.name, p.emoji, p.color, 28)
+                                Avatar(p, 28)
                                 Text("  ${p.name}  ★ $n", style = MaterialTheme.typography.titleSmall)
                             }
                         }
@@ -252,7 +252,7 @@ fun ChoreBoardScreen(prefs: Prefs) {
                     val who = people.find { it.id == a.memberId }
                     ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (who != null) Avatar(who.name, who.emoji, who.color, 32)
+                            if (who != null) Avatar(who, 32)
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text("${who?.name ?: "Someone"} asked for ${a.title}", style = MaterialTheme.typography.titleSmall)
                                 Text("★ ${a.cost} · has ★ ${data.stars[a.memberId] ?: 0}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -334,7 +334,7 @@ fun ChoreBoardScreen(prefs: Prefs) {
                             }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Avatar(p.name, p.emoji, p.color, 32)
+                            Avatar(p, 32)
                             Text(p.name, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
                         }
                     }
@@ -490,7 +490,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         people.filter { it.role != "dependent" }.forEach { p ->
                             FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id },
-                                label = { Text(p.name) }, leadingIcon = { Avatar(p.name, p.emoji, p.color, 20) })
+                                label = { Text(p.name) }, leadingIcon = { Avatar(p, 20) })
                         }
                     }
                 }

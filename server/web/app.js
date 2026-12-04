@@ -387,7 +387,7 @@ function renderMembers(members) {
 
   for (const m of members) {
     const stale = !m.loc || Date.now() - m.loc.time > STALE_MS;
-    const avatar = el("div", { class: "avatar" + (stale ? " stale" : "") + (m.sosSince ? " sos" : "") + (m.emoji ? " emoji" : "") + (isDriving(m) ? " driving" : ""), style: `background:${m.color}` }, m.emoji || initial(m.name));
+    const avatar = el("div", { class: "avatar" + (stale ? " stale" : "") + (m.sosSince ? " sos" : "") + (m.emoji ? " emoji" : "") + (m.photo ? " photo" : "") + (isDriving(m) ? " driving" : ""), style: faceStyle(m) }, m.photo ? "" : m.emoji || initial(m.name));
     const li = el("li", { class: m.loc ? "clickable" : "" },
       avatar,
       el("div", { class: "grow" },
@@ -1863,8 +1863,12 @@ function homeMapDraw() {
   }, 0);
 }
 
+// A person's circle: their picture, or their emoji (or initial) on their color.
+function faceStyle(m) {
+  return `background:${m.color}` + (m.photo ? `;background-image:url("/api/avatars/${encodeURIComponent(m.id)}?v=${encodeURIComponent(m.photo)}")` : "");
+}
 function avatarOf(m) {
-  return el("div", { class: "avatar" + (m.emoji ? " emoji" : ""), style: `background:${m.color}` }, m.emoji || initial(m.name));
+  return el("div", { class: "avatar" + (m.emoji ? " emoji" : "") + (m.photo ? " photo" : ""), style: faceStyle(m) }, m.photo ? "" : m.emoji || initial(m.name));
 }
 
 const ACCESS_LABELS = { display: "Family display", admin: "Admin", parent: "Parent", grandparent: "Grandparent", older_child: "Older child", younger_child: "Younger child", dependent: "Doesn't use the app" };
@@ -2111,6 +2115,30 @@ function drawAccess(m, body) {
   });
   parts.push(el("h3", {}, "Reading voice"),
     el("p", { class: "acc-note" }, "When someone has their messages read aloud, they hear this voice."), voice);
+  // Their picture, in place of their emoji or initial.
+  const face = el("div", { class: "face-pick" });
+  const drawFace = () => {
+    const file = el("input", { type: "file", accept: "image/*", hidden: "" });
+    file.addEventListener("change", async () => {
+      if (!file.files[0]) return;
+      const form = new FormData(); form.append("photo", file.files[0]);
+      try {
+        const res = await fetch(`/api/admin/members/${encodeURIComponent(m.id)}/photo`, { method: "POST", body: form, credentials: "same-origin" });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || res.statusText);
+        m.photo = out.photo || ""; drawFace(); toast("Picture saved");
+      } catch (err) { alert(err.message); }
+    });
+    face.replaceChildren(avatarOf(m), file,
+      el("button", { type: "button", class: "secondary small", onclick: () => file.click() }, m.photo ? "Change picture" : "Use a picture"),
+      m.photo ? el("button", { type: "button", class: "secondary small", onclick: async () => {
+        try { await api("DELETE", `/api/admin/members/${encodeURIComponent(m.id)}/photo`); m.photo = ""; drawFace(); }
+        catch (err) { alert(err.message); }
+      } }, "Remove") : null);
+  };
+  drawFace();
+  parts.push(el("h3", {}, "Picture"),
+    el("p", { class: "acc-note" }, "Shown instead of their emoji or initial, everywhere their circle appears."), face);
   // Steward's voice for them: also anything else read aloud to them that has no voice of its own.
   if (m.role !== "dependent") {
     const sv = voicePicker(`Steward's voice for ${m.name}`, m.stewardVoice || "", "Usual", async (v) => {
@@ -2981,8 +3009,13 @@ function renderChatList() {
     const last = c.last ? (c.last.text || "Photo") : "No messages yet";
     const who = c.last && c.kind !== "direct" ? nameOf(c.last.sender) + ": " : "";
     return el("li", { class: "clickable" + (c.id === chatOpen ? " active" : ""), onclick: () => openChat(c.id) },
-      el("div", { class: "avatar" + (c.emoji ? " emoji" : "") + (!c.emoji && c.kind === "family" ? " crest" : ""), style: `background:${c.color || (c.kind === "direct" ? (personById(c.members.find((id) => id !== (me.member || {}).id)) || {}).color || "var(--accent)" : "var(--accent)")}` },
-        c.emoji || (c.kind === "family" ? crestLetter(familyInitial() || "★") : (c.title || "?").trim().charAt(0).toUpperCase())),
+      (() => {
+        // A one-to-one chat shows the other person's circle (their picture, if they have one).
+        const other = c.kind === "direct" ? personById(c.members.find((id) => id !== (me.member || {}).id)) : null;
+        if (other && !c.emoji) return avatarOf(other);
+        return el("div", { class: "avatar" + (c.emoji ? " emoji" : "") + (!c.emoji && c.kind === "family" ? " crest" : ""), style: `background:${c.color || (other || {}).color || "var(--accent)"}` },
+          c.emoji || (c.kind === "family" ? crestLetter(familyInitial() || "★") : (c.title || "?").trim().charAt(0).toUpperCase()));
+      })(),
       el("div", { class: "grow" },
         el("div", { class: "title" }, c.title, c.oversight ? el("span", { class: "badge" }, "Watching") : null,
           c.status ? el("span", { class: "badge warn" }, STATUS_LABELS[c.status] || c.status) : null),

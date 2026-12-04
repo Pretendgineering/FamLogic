@@ -47,6 +47,8 @@ type Member struct {
 	// Steward's voice for them (see voiceSpeakers), and for anything else read aloud to
 	// them that has no voice of its own.
 	StewardVoice string `json:"stewardVoice,omitempty"`
+	// Their picture's version ("" = none; the picture is avatars/<id>.jpg).
+	Photo string `json:"photo,omitempty"`
 	// Stars earned for chores (Chores), until a parent spends or resets them.
 	Stars     int       `json:"stars,omitempty"`
 	TokenHash string    `json:"tokenHash"`
@@ -503,6 +505,7 @@ type MemberPatch struct {
 	Emoji           *string
 	Voice           *string
 	StewardVoice    *string
+	Photo           *string
 	Phone           *string
 	ShareLowBattery *bool
 	ShareArrivals   *bool
@@ -534,6 +537,9 @@ func (s *Store) UpdateMember(id string, p MemberPatch) (*Member, error) {
 	}
 	if p.StewardVoice != nil {
 		m.StewardVoice = *p.StewardVoice
+	}
+	if p.Photo != nil {
+		m.Photo = *p.Photo
 	}
 	if p.Phone != nil {
 		m.Phone = strings.TrimSpace(*p.Phone)

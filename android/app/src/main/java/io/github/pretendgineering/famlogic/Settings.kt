@@ -1174,12 +1174,39 @@ private fun IconCard(prefs: Prefs, me: Member?, canEmoji: Boolean, onProfileChan
                 Modifier.fillMaxWidth().clickable { picking = true }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar(me.name, me.emoji, me.color, 56)
+                Avatar(me, 56)
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Text("Change your icon", style = MaterialTheme.typography.bodyLarge)
                     Hint("Pick a color and an emoji for your map pin.")
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // A picture instead of the emoji or initial (a parent sets one for younger children).
+            if (!Access.younger) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    scope.launch {
+                        emojiMsg = try {
+                            Api(prefs.serverUrl, prefs.token).setPhoto(Faces.prepare(context, uri))
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onProfileChanged()
+                            "Saved"
+                        } catch (e: Exception) {
+                            e.message ?: "Couldn't save"
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }) { Text(if (me.photo.isEmpty()) "Use a photo" else "Change photo") }
+                    if (me.photo.isNotEmpty()) androidx.compose.material3.TextButton(onClick = {
+                        scope.launch {
+                            emojiMsg = try { Api(prefs.serverUrl, prefs.token).removePhoto(); onProfileChanged(); "Saved" } catch (e: Exception) { e.message ?: "Couldn't save" }
+                        }
+                    }) { Text("Remove photo") }
+                }
             }
             emojiMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
@@ -1191,7 +1218,7 @@ private fun IconCard(prefs: Prefs, me: Member?, canEmoji: Boolean, onProfileChan
 
 /** A small colored circle with someone's emoji or initial. */
 @Composable
-internal fun MiniAvatar(m: Member, size: Int = 36) = Avatar(m.name, m.emoji, m.color, size)
+internal fun MiniAvatar(m: Member, size: Int = 36) = Avatar(m, size)
 
 /** "Mon–Fri 07:00–17:00" */
 fun scheduleSummary(sc: FenceSchedule): String {

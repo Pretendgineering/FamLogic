@@ -1591,3 +1591,7 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 .voice-pick button svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
 .chat-voice { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
 .chat-voice select { padding: 4px 8px; font-size: .9rem; }
+
+/* A person's picture in their circle. */
+.avatar.photo { background-size: cover; background-position: center; background-repeat: no-repeat; }
+.face-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

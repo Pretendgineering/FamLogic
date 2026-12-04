@@ -1311,7 +1311,7 @@ private fun MapTile(
             Text(Access.name("map"), Modifier.padding(start = 6.dp, end = 10.dp), style = MaterialTheme.typography.titleMedium)
             // Faces of locations, in a row: easy to read at a glance.
             members.take(if (big) 6 else 5).forEach { m ->
-                Box(Modifier.padding(end = 4.dp)) { Avatar(m.name, m.emoji, m.color, if (big) 32 else 26) }
+                Box(Modifier.padding(end = 4.dp)) { Avatar(m, if (big) 32 else 26) }
             }
         }
         if (!compact && (fill || height > 300.dp)) {
@@ -1409,7 +1409,7 @@ private fun ChatTile(
                     Modifier.fillMaxWidth().clickable { onOpenChat(c.id) }.padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Avatar(sender?.name ?: "?", sender?.emoji.orEmpty(), sender?.color ?: "#888888", if (big) 44 else 32)
+                    Avatar(sender, if (big) 44 else 32)
                     Column(Modifier.padding(start = 10.dp)) {
                         Text(c.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(msg.text.ifEmpty { "Photo" }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1427,7 +1427,7 @@ private fun ConvoFace(c: ChatConversation, members: List<Member>, me: String, si
     when {
         c.kind == "family" && c.emoji.isEmpty() -> FamilyCrest(size, color = c.color)
         c.kind != "direct" && (c.emoji.isNotEmpty() || c.color.isNotEmpty()) -> Avatar(c.title, c.emoji, c.color.ifEmpty { "#6F5AA8" }, size)
-        other != null -> Avatar(other.name, other.emoji, other.color, size)
+        other != null -> Avatar(other, size)
         else -> Avatar(c.title, "", "#6F5AA8", size)
     }
 }

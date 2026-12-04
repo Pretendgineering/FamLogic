@@ -80,7 +80,7 @@ fun PersonSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(m.name, m.emoji, m.color, 52)
+                Avatar(m, 52)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(if (isMe) "${m.name} (you)" else m.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

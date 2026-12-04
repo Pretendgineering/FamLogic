@@ -156,6 +156,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/voice/speak", s.device(s.handleSpeak))
 	mux.HandleFunc("GET /api/voice/sample", s.choreAuth(s.handleVoiceSample))
 	mux.HandleFunc("GET /api/voice/voices", s.handleVoiceList)
+	mux.HandleFunc("POST /api/me/photo", s.device(s.handleMyPhoto))
+	mux.HandleFunc("DELETE /api/me/photo", s.device(s.handleMyPhoto))
+	mux.HandleFunc("POST /api/me/photo/delete", s.device(s.handleMyPhoto))
+	mux.HandleFunc("GET /api/avatars/{id}", s.choreAuth(s.handleAvatar))
 	mux.HandleFunc("GET /api/v1/vault/guide", s.handleVaultGuide)
 	// Chores (chores) and the family feed.
 	mux.HandleFunc("GET /api/chores", s.choreAuth(s.handleChores))
@@ -325,6 +329,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/admin/members/{id}/kid", s.admin(s.kidSettingsHTTP))
 	mux.HandleFunc("PATCH /api/admin/members/{id}", s.admin(s.handleAdminPatchMember))
 	mux.HandleFunc("DELETE /api/admin/members/{id}", s.admin(s.handleAdminDeleteMember))
+	mux.HandleFunc("POST /api/admin/members/{id}/photo", s.admin(s.handleAdminMemberPhoto))
+	mux.HandleFunc("DELETE /api/admin/members/{id}/photo", s.admin(s.handleAdminMemberPhoto))
 	mux.HandleFunc("POST /api/admin/members/{id}/reset", s.admin(s.handleAdminResetSignIn))
 	mux.HandleFunc("DELETE /api/admin/members/{id}/devices/{dev}", s.admin(s.handleAdminSignOutDevice))
 	mux.HandleFunc("POST /api/admin/members/{id}/devices/{dev}/delete", s.admin(s.handleAdminSignOutDevice))
@@ -416,12 +422,14 @@ type publicMember struct {
 	Emoji string `json:"emoji,omitempty"`
 	Voice string `json:"voice,omitempty"` // read aloud in: "female", "male" or "" (default)
 	// Steward's voice for them, and for anything else read aloud to them without a voice of its own.
-	StewardVoice string    `json:"stewardVoice,omitempty"`
-	Stars        int       `json:"stars,omitempty"` // earned for chores
-	Role         string    `json:"role"`            // "parent", "child" or "dependent"
-	Access       string    `json:"access"`          // admin, parent, older_child, younger_child, dependent
-	Paused       bool      `json:"paused"`
-	Loc          *Location `json:"loc"`
+	StewardVoice string `json:"stewardVoice,omitempty"`
+	// Their picture's version, if they have one: /api/avatars/{id}?v=photo.
+	Photo  string    `json:"photo,omitempty"`
+	Stars  int       `json:"stars,omitempty"` // earned for chores
+	Role   string    `json:"role"`            // "parent", "child" or "dependent"
+	Access string    `json:"access"`          // admin, parent, older_child, younger_child, dependent
+	Paused bool      `json:"paused"`
+	Loc    *Location `json:"loc"`
 	// When this person's active SOS started (unix ms); absent if no SOS.
 	SOSSince int64 `json:"sosSince,omitempty"`
 	// Who has seen it (names).
@@ -441,7 +449,7 @@ type publicMember struct {
 func toPublic(ms []Member) []publicMember {
 	out := make([]publicMember, len(ms))
 	for i, m := range ms {
-		out[i] = publicMember{ID: m.ID, Name: m.Name, Color: m.Color, Emoji: m.Emoji, Voice: m.Voice, StewardVoice: m.StewardVoice, Stars: m.Stars, Role: m.role(), Access: m.access(), Paused: m.Paused, Loc: m.Loc, SOSSince: m.SOSSince, Circles: m.Circles, Phone: m.Phone, RideTo: activeRide(&m)}
+		out[i] = publicMember{ID: m.ID, Name: m.Name, Color: m.Color, Emoji: m.Emoji, Voice: m.Voice, StewardVoice: m.StewardVoice, Photo: m.Photo, Stars: m.Stars, Role: m.role(), Access: m.access(), Paused: m.Paused, Loc: m.Loc, SOSSince: m.SOSSince, Circles: m.Circles, Phone: m.Phone, RideTo: activeRide(&m)}
 		if out[i].Circles == nil {
 			out[i].Circles = []string{}
 		}
@@ -1604,6 +1612,7 @@ func (s *Server) handleAdminDeleteMember(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusNotFound, "no such member")
 		return
 	}
+	s.removeAvatar(r.PathValue("id"))
 	if s.chat != nil {
 		_ = s.chat.ForgetMember(r.PathValue("id"))
 	}
