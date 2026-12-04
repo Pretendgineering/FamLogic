@@ -197,7 +197,7 @@ fun MeetingRoomScreen(prefs: Prefs, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(m.slides.joinToString(" · ") { it.title }, Modifier.padding(top = 4.dp), maxLines = 2)
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = { presenting = m }) { Text("Start") }
+                            FilledTonalButton(onClick = { presenting = m }) { Text("Preview") }
                             if (d.canEdit) OutlinedButton(onClick = { editing = m }) { Text("Edit") }
                         }
                     }

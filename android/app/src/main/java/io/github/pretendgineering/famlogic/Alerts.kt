@@ -151,6 +151,8 @@ object Alerts {
                 "approved" -> notify(context, CHANNEL_ALERTS, eventId(e), "Yes: ${e.title}", "${e.name} said yes. ★ ${e.level} spent.", "", choreBoard = true)
                 else -> notify(context, CHANNEL_ALERTS, eventId(e), "Not this time", "${e.name} said no to ${e.title}.", "", choreBoard = true)
             }
+            // A parent took points off for a habit to work on.
+            "points_taken" -> notify(context, CHANNEL_ALERTS, eventId(e), "★ ${e.level} taken away", "${e.title} (from ${e.name})", "", choreBoard = true)
             // Safety: check-in windows and rides.
             "checkin_remind" -> notify(context, CHANNEL_ALERTS, eventId(e), "Check in when you get to ${e.place}", "Tap Check in on FamLogic when you're there.", "")
             "checkin_missed" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} hasn't got to ${e.place} yet", "Their check-in time has passed. Tap to see where they are.", e.memberId, callFor = e.memberId)

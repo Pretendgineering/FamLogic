@@ -406,3 +406,39 @@ func TestYoungerChildSeesOnlyTheirChores(t *testing.T) {
 		t.Fatalf("an older child sees %v", got)
 	}
 }
+
+func TestDeductions(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	if st, _ := e.status("POST", "/api/habits", f.teen, map[string]any{"title": "Left toys out", "points": 3}); st != 403 {
+		t.Fatalf("children don't set deductions: %d", st)
+	}
+	if st, _ := e.status("POST", "/api/habits", f.mom, map[string]any{"title": "", "points": 3}); st != 400 {
+		t.Fatalf("a deduction needs a name: %d", st)
+	}
+	st, h := e.status("POST", "/api/habits", f.mom, map[string]any{"title": "Left toys out", "points": 3})
+	if st != 200 {
+		t.Fatalf("add: %d %v", st, h)
+	}
+	id := h["id"].(string)
+	e.status("POST", "/api/members/"+f.kidID+"/stars", f.mom, map[string]any{"add": 5})
+	if st, _ := e.status("POST", "/api/habits/"+id+"/apply", f.teen, map[string]any{"memberId": f.kidID}); st != 403 {
+		t.Fatalf("a child can't take points: %d", st)
+	}
+	if st, _ := e.status("POST", "/api/habits/"+id+"/apply", f.mom, map[string]any{"memberId": f.momID}); st != 400 {
+		t.Fatalf("points come off children only: %d", st)
+	}
+	_, cur := f.e.status("GET", "/api/rewards", f.kid, nil)
+	if hs := cur["habits"].([]any); len(hs) != 1 || cur["canDeduct"] != false {
+		t.Fatalf("the child sees the house rules but can't use them: %v", cur)
+	}
+	for _, want := range []float64{2, 0} { // never below zero
+		st, out := e.status("POST", "/api/habits/"+id+"/apply", f.mom, map[string]any{"memberId": f.kidID})
+		if st != 200 || out["stars"].(float64) != want {
+			t.Fatalf("apply: %d %v, want %v", st, out, want)
+		}
+	}
+	if st, _ := e.status("POST", "/api/habits/"+id+"/delete", f.mom, nil); st != 204 {
+		t.Fatalf("delete: %d", st)
+	}
+}

@@ -147,6 +147,7 @@ func (s *Server) KeepCheckPlans(ctx context.Context) {
 			return
 		case now := <-t.C:
 			s.store.checkPlansAt(cw, now)
+			s.store.confirmArrivals(now)
 		}
 	}
 }

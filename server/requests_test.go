@@ -97,6 +97,7 @@ func TestPlaceRemindersFireOnce(t *testing.T) {
 	_, cm := s.EventsFor(mom, -1)
 	at(t, s, sam, 10, 10) // arrive
 	at(t, s, sam, 20, 10)
+	stay(s, sam, 3*time.Minute)
 	got := typesFor(s, sam, cs)
 	if len(got) != 1 || got[0] != "reminder:Sam:arrive:Take the trash out" {
 		t.Fatalf("Sam got %v", got)

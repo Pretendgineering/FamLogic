@@ -193,7 +193,7 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 	all = s.routines.all(members)
 	out := []List{}
 	for _, l := range all {
-		if canSeeList(me, l) {
+		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.Who, members)) {
 			// Each item's picture, for children who don't read yet.
 			items := make([]ListItem, len(l.Items))
 			for i, it := range l.Items {

@@ -34,7 +34,7 @@ Console:
 App (all three builds):
 - [ ] **Hold for SOS** reads at full size on the Home tile and the Map bar
 - [ ] Steward's circle stands a little above the bottom bar (gesture navigation and three-button navigation)
-- [ ] Steward's bow tie sits on jacket lapels; the dot has a soft highlight
+- [ ] ~~Steward's bow tie sits on jacket lapels; the dot has a soft highlight~~ (replaced in 0.78.0: no bow tie or glint)
 - [ ] Tiles added from the drawer arrive 2 wide by 1 tall, with picture and name
 - [ ] Map pins (and the watch) go gray after 15 minutes without an update
 - [ ] Calendar: tapping a showing of a repeating event, then **Delete this event**, asks the same three choices
@@ -49,6 +49,34 @@ Console:
 App (all three builds):
 - [ ] Lists: long-press an item → **Change…** edits its words, who and day
 - [ ] Lists: the pin on a list card moves it to the top (and the Lists tile shows the pinned list); no pin in easy view
+
+## 0.11 New in 0.78.0
+
+Steward:
+- [ ] Everywhere (app, console, TV): just the pupil with a faint haze; no bow tie or glint
+
+Fences (use fake places, not the family's):
+- [ ] Drive past a fence without stopping: no "arrived", no "left"
+- [ ] Stop inside one for two minutes: "arrived" shows up, even if the phone sends nothing new
+- [ ] A shop or fuel fence: a stop under five minutes asks nothing on leaving; a longer visit asks
+
+Chores (console, as a parent):
+- [ ] Deductions: add "Left toys out, 5"; pick it beside a child's points; 5 come off and the child gets "★ 5 taken away"
+- [ ] A child can see the deductions but can't add or use them
+
+Console:
+- [ ] Lists: the list maker is on the left, the lists on the right
+- [ ] Profiles: just names in the people list
+- [ ] Calendar: no page scroll when everything fits; a tall week view still scrolls
+- [ ] Calendar event popup: Delete is easy to see and works on an event you can change
+- [ ] Meetings: Preview, Back and Next don't move from slide to slide, Enter adds the next job or choice, Send jobs is on the last slide
+
+TV:
+- [ ] A list, chore or routine tagged only to one person doesn't show; Everyone and untagged ones do
+- [ ] Calendar: Today is a proper button beside the arrows (or on a second line)
+- [ ] Settings: the top and bottom rows stay fully on screen while scrolling
+- [ ] Moon: soft, faint seas
+- [ ] Meetings: smaller title; votes show their choices; Coming up scrolls with Up and Down; Send jobs only on the last slide
 
 ## 0.10 New in 0.77.0
 

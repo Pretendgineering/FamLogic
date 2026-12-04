@@ -298,6 +298,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/rewards/{id}/ask", s.choreAuth(s.handleAskReward))
 	mux.HandleFunc("POST /api/rewards/asks/{id}/approve", s.choreAuth(s.handleAnswerAsk(true)))
 	mux.HandleFunc("POST /api/rewards/asks/{id}/decline", s.choreAuth(s.handleAnswerAsk(false)))
+	mux.HandleFunc("POST /api/habits", s.choreAuth(s.handleAddHabit))
+	mux.HandleFunc("DELETE /api/habits/{id}", s.choreAuth(s.handleDeleteHabit))
+	mux.HandleFunc("POST /api/habits/{id}/delete", s.choreAuth(s.handleDeleteHabit))
+	mux.HandleFunc("POST /api/habits/{id}/apply", s.choreAuth(s.handleApplyHabit))
 	mux.HandleFunc("GET /api/feed", s.choreAuth(s.handleFeed))
 	// Assistant: AI agents' keys and what they can use.
 	mux.HandleFunc("GET /api/v1/people", s.device(s.handlePeople))

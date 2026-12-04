@@ -1188,7 +1188,8 @@ dialog.quick-add h2 { margin-top: 0; }
 
 /* Two panes: a list on the left, the editor on the right */
 .two-pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; margin-top: 12px; }
-@media (max-width: 900px) { .two-pane { grid-template-columns: 1fr; } }
+.two-pane.lists-panes { grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); }
+@media (max-width: 900px) { .two-pane, .two-pane.lists-panes { grid-template-columns: 1fr; } }
 .feat-jobs { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px 52px; }
 .feat-job { display: flex; align-items: center; gap: 10px; font-size: .9rem; color: var(--muted); }
 .feat-job span { flex: 1; }
@@ -1596,7 +1597,7 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 .avatar.photo { background-size: cover; background-position: center; background-repeat: no-repeat; }
 .face-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
-/* Steward's face: the theme's two colors, white eye and bow tie (as in the apps). */
+/* Steward's face: the theme's two colors, a white eye (as in the apps). */
 .steward-face { display: inline-block; border-radius: 50%; overflow: hidden; flex: none; background: linear-gradient(135deg, var(--accent), var(--secondary)); }
 .steward-face svg { display: block; transform-origin: 50% 50%; overflow: visible; }
 .steward-face .ring { opacity: 0; transition: opacity .3s; }
@@ -1606,3 +1607,20 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 .steward-fab:has(.listening) { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 34px 8px color-mix(in srgb, var(--accent) 45%, transparent); }
 .steward-panel header .ri .steward-face { width: 30px; height: 30px; }
 .steward-fab .steward-face svg, .steward-panel header .ri .steward-face svg { width: 100%; height: 100%; }
+
+/* Meetings: controls lined up with their items, the deck's Back/Next fixed at the top. */
+.meeting-slide-edit .row, .meeting-slide-edit .job-row { align-items: center; }
+.meeting-slide-edit .add-item { align-self: center; }
+.meeting-nav { align-items: center; gap: 8px; }
+.meeting-nav .meeting-at { min-width: 4.5em; text-align: center; }
+.meeting-end { justify-content: center; margin-top: 16px; }
+/* A clearly visible Delete button (the calendar's event popup). */
+button.danger-btn { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); box-shadow: none; }
+button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); filter: none; }
+/* Calendar: the Add-an-event pane scrolls on its own, so it never makes the whole page
+   scroll when the calendar itself fits (a long calendar still scrolls the page). */
+@media (min-width: 901px) {
+  .cal-panes:not(.folded) > .cal-left { position: sticky; top: 8px; max-height: calc(100vh - 210px); overflow-y: auto; scrollbar-width: thin; }
+}
+.deduct-pick { margin-top: 6px; }
+.deduct-pick select { width: auto; max-width: 100%; padding-top: 6px; padding-bottom: 6px; font-size: .85rem; }

@@ -148,6 +148,11 @@ func (s *Server) handleChores(w http.ResponseWriter, r *http.Request, me *Member
 		}
 		list = mine
 	}
+	// A family display shows the whole family's chores, not one person's.
+	if me.Display {
+		members := s.store.Members()
+		list = slices.DeleteFunc(list, func(c Chore) bool { return !sharedWithHouse(me, c.Who, members) })
+	}
 	stars := map[string]int{}
 	for _, m := range people {
 		if m.Stars > 0 {

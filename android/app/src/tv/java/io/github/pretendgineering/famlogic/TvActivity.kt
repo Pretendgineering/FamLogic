@@ -101,6 +101,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -522,12 +525,13 @@ private fun SkyCorner(now: Long, rise: Long, set: Long) {
             val rad = size.minDimension / 2 * .62f
             drawCircle(Brush.radialGradient(listOf(Color(0xFFEEF2FF).copy(alpha = .55f), Color(0xFFB9C4EC).copy(alpha = .18f), Color.Transparent), center = c, radius = rad * 1.6f), rad * 1.6f, c)
             drawCircle(Brush.radialGradient(listOf(Color(0xFFF7F9FF), Color(0xFFE2E7F5)), center = c, radius = rad), rad, c)
-            val sea = Color(0xFF9DA8C9)
-            drawCircle(sea.copy(alpha = .75f), rad * .2f, Offset(c.x + rad * .32f, c.y - rad * .28f))
-            drawCircle(sea.copy(alpha = .65f), rad * .13f, Offset(c.x + rad * .56f, c.y - rad * .6f))
-            drawCircle(sea.copy(alpha = .6f), rad * .16f, Offset(c.x + rad * .62f, c.y - rad * .05f))
-            drawCircle(sea.copy(alpha = .55f), rad * .09f, Offset(c.x + rad * .18f, c.y - rad * .68f))
-            drawCircle(sea.copy(alpha = .5f), rad * .07f, Offset(c.x + rad * .78f, c.y - rad * .38f))
+            // Its seas: faint, soft-edged smudges (not holes), a little darker than the face.
+            val sea = Color(0xFFBCC4DD)
+            fun mare(alpha: Float, r: Float, at: Offset) = drawCircle(Brush.radialGradient(listOf(sea.copy(alpha = alpha), sea.copy(alpha = alpha * .5f), Color.Transparent), center = at, radius = r), r, at)
+            mare(.42f, rad * .26f, Offset(c.x + rad * .32f, c.y - rad * .28f))
+            mare(.34f, rad * .17f, Offset(c.x + rad * .56f, c.y - rad * .6f))
+            mare(.32f, rad * .2f, Offset(c.x + rad * .62f, c.y - rad * .05f))
+            mare(.26f, rad * .12f, Offset(c.x + rad * .18f, c.y - rad * .68f))
         }
     }
 }
@@ -844,23 +848,38 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 // The topic, big.
-                Column(Modifier.weight(1.5f).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(look.card).padding(28.dp)) {
+                // Coming up can run long: the card takes the remote's focus and Up and Down scroll it.
+                val sc = rememberScrollState()
+                val scroller = if (s.kind == "coming") Modifier.onPreviewKeyEvent { e ->
+                    val k = e.nativeKeyEvent
+                    if (k.action != KeyEvent.ACTION_DOWN) false
+                    else when (k.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_DOWN -> if (sc.value < sc.maxValue) { scope.launch { sc.animateScrollBy(180f) }; true } else false
+                        KeyEvent.KEYCODE_DPAD_UP -> if (sc.value > 0) { scope.launch { sc.animateScrollBy(-180f) }; true } else false
+                        else -> false
+                    }
+                }.tvFocus(look, look.card, 24.dp, grow = 1f).focusable() else Modifier
+                Column(Modifier.weight(1.5f).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(look.card).then(scroller).verticalScroll(sc).padding(28.dp)) {
                     Text("${i + 1} of ${m.slides.size}", color = look.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
-                    Text(s.title, color = look.ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 46.sp)
+                    Text(s.title, color = look.ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp)
                     Spacer(Modifier.height(12.dp))
                     if (s.text.isNotEmpty()) Text(s.text, color = look.ink, fontSize = 22.sp, lineHeight = 30.sp)
                     // A vote: each choice with its tally; pick a choice, then who's voting.
                     if (s.options.isNotEmpty()) {
                         Spacer(Modifier.height(14.dp))
+                        Text(if (canRun) "Pick a choice, then who's voting." else "The choices", color = look.soft, fontSize = 16.sp)
+                        Spacer(Modifier.height(6.dp))
                         s.options.forEachIndexed { k, o ->
                             val names = o.votes.mapNotNull { id -> people.find { it.id == id }?.name }
                             MenuRow(o.text + "   ·   " + if (names.isEmpty()) "no votes" else "${names.size}: ${names.joinToString(", ")}", look) { if (canRun) voteFor = k }
                         }
                     }
                 }
-                // Its jobs and notes.
-                LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(6.dp)) {
+                // Its jobs and notes: only on a topic or a jobs slide (Coming up, votes and
+                // wins have their own content and get the whole width).
+                val hasJobs = s.kind.isEmpty() || s.kind == "jobs"
+                if (hasJobs) LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(6.dp)) {
                     item { Heading("Jobs", look) }
                     if (s.jobs.isEmpty()) item { Text("None yet.", color = look.soft, fontSize = 15.sp) }
                     itemsIndexed(s.jobs) { k, j ->
@@ -868,10 +887,12 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
                         MenuRow((if (j.sent) "📋  " else "") + j.text + "  —  " + (who?.name ?: "needs a volunteer"), look) { if (canRun) jobMenu = k }
                     }
                     if (canRun) item { TvButton("Add a job", look, icon = Icons.Filled.Add) { asking = "job" } }
-                    item { Heading("Notes", look) }
-                    if (s.notes.isEmpty()) item { Text("None yet.", color = look.soft, fontSize = 15.sp) }
-                    items(s.notes) { n -> Text("• $n", color = look.ink, fontSize = 16.sp) }
-                    if (canRun) item { TvButton("Add a note", look, icon = Icons.Filled.Add) { asking = "note" } }
+                    if (s.kind.isEmpty()) {
+                        item { Heading("Notes", look) }
+                        if (s.notes.isEmpty()) item { Text("None yet.", color = look.soft, fontSize = 15.sp) }
+                        items(s.notes) { n -> Text("• $n", color = look.ink, fontSize = 16.sp) }
+                        if (canRun) item { TvButton("Add a note", look, icon = Icons.Filled.Add) { asking = "note" } }
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -879,7 +900,8 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
                 TvButton("‹ Back", look, enabled = i > 0) { at = i - 1 }
                 TvButton("Next ›", look, Modifier.focusRequester(next), enabled = i < m.slides.size - 1) { at = i + 1 }
                 Spacer(Modifier.weight(1f))
-                if (canRun) TvButton("Send jobs to Lists", look) {
+                // At the end of the deck: send the jobs on.
+                if (canRun && i == m.slides.size - 1) TvButton("Send jobs to Lists", look) {
                     scope.launch {
                         runCatching { api.sendMeeting(m.id) }.onSuccess { (mm, n) ->
                             m = mm
@@ -940,13 +962,24 @@ private fun TvTextEntry(title: String, look: Look, onDone: (String) -> Unit) {
  * selection at a fixed point, which made the app grid hop up and down moving sideways).
  */
 @OptIn(ExperimentalFoundationApi::class)
-private val CalmScroll = object : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
-        offset >= 0 && offset + size <= containerSize -> 0f
-        offset < 0 || size > containerSize -> offset
-        else -> offset + size - containerSize
+private class CalmScrollSpec(private val margin: Float) : BringIntoViewSpec {
+    // A clear margin above and below the selected row, so its glow and the TV's overscan
+    // never cut it off at the top or bottom of the screen.
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val m = minOf(margin, ((containerSize - size) / 2f).coerceAtLeast(0f))
+        return when {
+            offset >= m && offset + size <= containerSize - m -> 0f
+            offset < m || size > containerSize -> offset - m
+            else -> offset + size - (containerSize - m)
+        }
     }
 }
+
+private val CalmScroll: BringIntoViewSpec
+    @Composable get() {
+        val px = with(LocalDensity.current) { 56.dp.toPx() }
+        return remember(px) { CalmScrollSpec(px) }
+    }
 
 /** A picture from the TV's files, made a sensible size for a tile (at most 1280 wide, as a JPEG). */
 private fun shrinkPicture(context: Context, uri: Uri): ByteArray {
@@ -1034,15 +1067,20 @@ private fun CalendarView(api: Api, look: Look, names: Map<String, String>, onBac
     val first = remember { FocusRequester() }
     ViewFrame(Access.name("calendar"), look, onBack, start = first) {
         Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The views, then the date and its arrows and Today, kept together: on a narrow
+            // screen they move to a second line rather than squeezing Today to nothing.
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CalMode.entries.forEachIndexed { i, m ->
                     TvButton(m.label, look, if (m == mode) Modifier.focusRequester(first) else Modifier, selected = m == mode) { mode = m; anchor = CalDays.day(System.currentTimeMillis()); picked = anchor }
                 }
                 Spacer(Modifier.weight(1f))
-                TvButton("‹", look) { anchor = CalDays.step(mode, anchor, -1) }
-                Text(CalDays.title(mode, anchor), color = look.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                TvButton("›", look) { anchor = CalDays.step(mode, anchor, 1) }
-                TvButton("Today", look) { anchor = CalDays.day(System.currentTimeMillis()); picked = anchor }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvButton("‹", look) { anchor = CalDays.step(mode, anchor, -1) }
+                    Text(CalDays.title(mode, anchor), color = look.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    TvButton("›", look) { anchor = CalDays.step(mode, anchor, 1) }
+                    TvButton("Today", look) { anchor = CalDays.day(System.currentTimeMillis()); picked = anchor }
+                }
             }
             Spacer(Modifier.height(12.dp))
             // Each day can be selected; OK opens it.
@@ -1610,7 +1648,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
     }
     ViewFrame("Settings", look, onBack, bleed = true) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
-        LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxHeight(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
+        LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxHeight(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 64.dp)) {
             item { Heading("The launcher", look) }
             item {
                 SettingRow("Tiles on the launcher", "Up to ${config.slots} along the bottom.", look) {

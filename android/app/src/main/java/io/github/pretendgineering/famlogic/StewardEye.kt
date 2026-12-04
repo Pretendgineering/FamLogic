@@ -209,18 +209,12 @@ fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, o
             else -> { bump.animateTo(.93f, tween(90)); bump.animateTo(1f, spring(dampingRatio = .3f, stiffness = 380f)) }
         }
     }
-    // The bow tie swings a little whenever the mood changes, and settles.
-    val tie = remember { Animatable(0f) }
-    LaunchedEffect(mood) {
-        tie.snapTo(if (mood == StewardEye.Mood.Listening) 9f else -12f)
-        tie.animateTo(0f, spring(dampingRatio = .22f, stiffness = 260f))
-    }
     val beat = rememberInfiniteTransition(label = "steward")
     val breath by beat.animateFloat(0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "breath")
     val glow by animateFloatAsState(if (mood == StewardEye.Mood.Listening) 1f else 0f, tween(200), label = "glow")
     val pulse = if (mood == StewardEye.Mood.Thinking) 1f + .045f * breath else 1f
     val scale = bump.value * pulse
-    // The eye and tie are white on a dark orb and ink on a light one, so they show in every theme.
+    // The eye is white on a dark orb and ink on a light one, so they show in every theme.
     val ink = if (primary.luminance() > .2f) EyeInk else Color.White
     Box(
         Modifier.size(size)
@@ -242,19 +236,18 @@ fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, o
             // On a TV the remote does the asking (the orb is just his face).
             .then(if (interactive) Modifier.stewardPress(prefs, page) else Modifier),
     ) {
-        if (peeking) StewardFace(Modifier.fillMaxSize(), Offset(if (onRight) -30f else 30f, -30f), 13.dp, Offset(if (onRight) -30f else 30f, 0f), 14.dp, ink, tie.value, inward = if (onRight) -1f else 1f)
-        else StewardFace(Modifier.fillMaxSize(), Offset(0f, -size.value * .04f), size * .2f, Offset(0f, size.value * .31f), size * .21f, ink, tie.value, inward = -1f)
+        if (peeking) StewardFace(Modifier.fillMaxSize(), Offset(if (onRight) -30f else 30f, -16f), 14.dp, ink, inward = if (onRight) -1f else 1f)
+        else StewardFace(Modifier.fillMaxSize(), Offset.Zero, size * .22f, ink, inward = -1f)
     }
 }
 
 /**
- * Steward's face: one round dot for an eye at [at] dp from the middle ([radius] across), and a small bow tie
- * at [tieAt] ([tieWidth] wide, swinging by [tieAngle] degrees). The dot's top edge can be cut off by a straight
+ * Steward's face: one round dot for an eye at [at] dp from the middle ([radius] across). The dot's top edge can be cut off by a straight
  * "brow" line: lowered for a blink, slanted for a frown while it thinks. [inward] is the side facing the screen's
  * middle (-1 left, 1 right), where a frown dips.
  */
 @Composable
-private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, tieAt: Offset, tieWidth: Dp, ink: Color, tieAngle: Float, inward: Float) {
+private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, inward: Float) {
     val density = LocalDensity.current
     var eyeInRoot by remember { mutableStateOf(Offset.Zero) }
     val gaze = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -347,7 +340,6 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, tieAt: Offse
         val c = center + Offset(at.x.dp.toPx(), at.y.dp.toPx()) + gaze.value * (r * .9f)
         if (thinking > 0f) workingGlow(c, r, ink, thinking, turn)
         eyeDot(c, r, ink, lid.value, frown.value * inward)
-        bowTie(center + Offset(tieAt.x.dp.toPx(), tieAt.y.dp.toPx()), tieWidth.toPx(), ink, tieAngle)
     }
 }
 
@@ -357,17 +349,14 @@ private val EyeInk = Color(0xFF1C1830)
 private fun DrawScope.eyeDot(c: Offset, r: Float, ink: Color, lid: Float, slant: Float) {
     drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = if (ink == Color.White) .28f else .12f), Color.Transparent), center = c, radius = r * 1.7f), radius = r * 1.7f, center = c)
     val y = c.y - r + lid.coerceIn(0f, 1f) * 2f * r
-    // A hint of roundness: lit softly from the top left, with a tiny glint on a dark dot.
-    val light = c + Offset(-r * .38f, -r * .38f)
+    // Just a very faint haze for depth: no glint, nothing else.
+    val light = c + Offset(-r * .3f, -r * .3f)
     val dark = ink != Color.White
     val face = Brush.radialGradient(
-        if (dark) listOf(androidx.compose.ui.graphics.lerp(ink, Color.White, .3f), ink) else listOf(Color.White, Color(0xFFD9D3EC)),
-        center = light, radius = r * 1.5f,
+        if (dark) listOf(androidx.compose.ui.graphics.lerp(ink, Color.White, .12f), ink) else listOf(Color.White, Color(0xFFEEEAF6)),
+        center = light, radius = r * 1.6f,
     )
-    fun dot() {
-        drawCircle(face, radius = r, center = c)
-        if (dark) drawCircle(Color.White.copy(alpha = .5f), radius = r * .16f, center = light)
-    }
+    fun dot() = drawCircle(face, radius = r, center = c)
     if (lid <= .001f && kotlin.math.abs(slant) < .001f) { dot(); return }
     val dy = slant * r * .55f
     val brow = androidx.compose.ui.graphics.Path().apply {
@@ -387,39 +376,6 @@ private fun DrawScope.workingGlow(c: Offset, r: Float, ink: Color, alpha: Float,
             Brush.sweepGradient(listOf(Color.Transparent, ink.copy(alpha = .05f * alpha), ink.copy(alpha = .75f * alpha), Color.Transparent), center = c),
             radius = r * 1.75f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * .32f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
         )
-    }
-}
-
-/** A tiny bow tie: two rounded wings and a knot, [w] wide, tilted [angle] degrees, on a jacket's lapels. */
-private fun DrawScope.bowTie(c: Offset, w: Float, ink: Color, angle: Float) {
-    val h = w * .52f
-    val k = w * .1f
-    // The jacket: two lapel lines meeting in a V below the tie, and a collar point under
-    // each wing, so the tie reads as clothing rather than a mouth. They don't swing with it.
-    val lapel = androidx.compose.ui.graphics.drawscope.Stroke(width = w * .07f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-    for (side in listOf(-1f, 1f)) {
-        drawLine(ink.copy(alpha = .4f), Offset(c.x + side * w * .66f, c.y + h * .2f), Offset(c.x + side * w * .16f, c.y + h * 1.5f), strokeWidth = lapel.width, cap = lapel.cap)
-        val collar = androidx.compose.ui.graphics.Path().apply {
-            moveTo(c.x + side * k * 1.2f, c.y + h * .18f)
-            lineTo(c.x + side * w * .3f, c.y + h * .62f)
-            lineTo(c.x + side * k * .6f, c.y + h * .7f)
-            close()
-        }
-        drawPath(collar, ink.copy(alpha = .45f))
-    }
-    rotate(angle, pivot = c) {
-        for (side in listOf(-1f, 1f)) {
-            val wing = androidx.compose.ui.graphics.Path().apply {
-                moveTo(c.x + side * k, c.y - h * .16f)
-                quadraticTo(c.x + side * w * .3f, c.y - h * .62f, c.x + side * w * .5f, c.y - h * .46f)
-                quadraticTo(c.x + side * w * .56f, c.y, c.x + side * w * .5f, c.y + h * .46f)
-                quadraticTo(c.x + side * w * .3f, c.y + h * .62f, c.x + side * k, c.y + h * .16f)
-                close()
-            }
-            drawPath(wing, ink)
-        }
-        drawRoundRect(ink, topLeft = Offset(c.x - k * 1.25f, c.y - h * .24f), size = androidx.compose.ui.geometry.Size(k * 2.5f, h * .48f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(k * .9f))
     }
 }
 

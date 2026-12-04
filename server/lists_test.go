@@ -68,3 +68,24 @@ func TestLists(t *testing.T) {
 		}
 	}
 }
+
+func TestFamilyDisplayShowsOnlySharedThings(t *testing.T) {
+	tv := &Member{ID: "tv", Display: true}
+	members := []Member{{ID: "dad"}, {ID: "mom"}, {ID: "sam", Role: RoleChild}, {ID: "baby", Role: RoleDependent}, *tv}
+	for _, c := range []struct {
+		who  []string
+		want bool
+	}{
+		{nil, true},                           // untagged
+		{[]string{"dad", "mom", "sam"}, true}, // Everyone (non-users needn't be on it)
+		{[]string{"dad", "mom", "sam", "tv", "baby"}, true}, // Everyone, as the console tags it
+		{[]string{"everyone"}, true},
+		{[]string{"tv"}, true},          // for this display
+		{[]string{"dad"}, false},        // Dad's own list
+		{[]string{"dad", "mom"}, false}, // the grown-ups only
+	} {
+		if got := sharedWithHouse(tv, c.who, members); got != c.want {
+			t.Errorf("%v: got %v, want %v", c.who, got, c.want)
+		}
+	}
+}

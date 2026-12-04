@@ -169,7 +169,7 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 	}
 	if on["routines"] {
 		board["routines"] = s.callAs(me, s.handleRoutines, "GET", "/api/routines", nil, nil)
-		board["routinesLater"] = s.routinesLater(now)
+		board["routinesLater"] = s.routinesLater(me, now)
 	}
 	if on["todos"] {
 		board["lists"] = s.callAs(me, s.handleLists, "GET", "/api/lists", nil, nil)
@@ -281,8 +281,9 @@ func enabledIDs(on map[string]bool) []string {
 }
 
 // routinesLater: the routines still to come today, in order, each with who it's for
-// (empty: everyone), for the TV's "Later" line.
-func (s *Server) routinesLater(now time.Time) []map[string]any {
+// (empty: everyone), for the TV's "Later" line. A display only lists the family's
+// routines, not one person's.
+func (s *Server) routinesLater(me *Member, now time.Time) []map[string]any {
 	if s.routines == nil {
 		return nil
 	}
@@ -290,7 +291,9 @@ func (s *Server) routinesLater(now time.Time) []map[string]any {
 	all := s.routines.all(members)
 	titles := map[string]string{}
 	for _, l := range all {
-		titles[l.ID] = l.Title
+		if me == nil || !me.Display || sharedWithHouse(me, l.Who, members) {
+			titles[l.ID] = l.Title
+		}
 	}
 	day := weekdayKeys[now.Weekday()]
 	mins := now.Hour()*60 + now.Minute()

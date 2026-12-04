@@ -3294,7 +3294,7 @@ const WHENS = [["", "No reminder"], ["morning", "Morning"], ["after school", "Af
 async function renderChoreBoard(box, force = false) {
   // Don't redraw under someone typing a new chore.
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
-  let data, rewards = { rewards: [], asks: [], canEdit: false };
+  let data, rewards = { rewards: [], asks: [], canEdit: false, habits: [], canDeduct: false };
   try { data = await api("GET", "/api/chores"); }
   catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   try { rewards = await api("GET", "/api/rewards"); } catch (_) {}
@@ -3394,8 +3394,20 @@ async function renderChoreBoard(box, force = false) {
   const starRow = (m) => {
     const n = data.stars[m.id] || 0;
     const btn = (label, body) => { const b = el("button", { type: "button", class: "secondary" }, label); b.addEventListener("click", () => act("POST", `/api/members/${m.id}/stars`, body)); return b; };
+    // A deduction for a habit to work on: pick one and the points come off, with a note to them.
+    const theirs = (rewards.habits || []).filter((h) => !(h.who || []).length || h.who.includes(m.id));
+    let deduct = null;
+    if (rewards.canDeduct && theirs.length) {
+      deduct = el("select", { "aria-label": `Take points from ${m.name}` }, el("option", { value: "" }, "Take points for…"),
+        ...theirs.map((h) => el("option", { value: h.id }, `${h.title} (−${h.points})`)));
+      deduct.addEventListener("change", () => {
+        const h = theirs.find((x) => x.id === deduct.value);
+        if (h && confirm(`Take ${h.points} points from ${m.name} for "${h.title}"?`)) act("POST", `/api/habits/${h.id}/apply`, { memberId: m.id });
+        else deduct.value = "";
+      });
+    }
     return el("li", {}, avatarOf(m), el("div", { class: "grow" }, el("div", { class: "title" }, m.name, el("span", { class: "points-big" }, `${n} pts`)),
-        el("div", { class: "sub" }, `This week: ${doneThisWeek(m.id)} chores, ${pointsThisWeek(m.id)} points earned`)),
+        el("div", { class: "sub" }, `This week: ${doneThisWeek(m.id)} chores, ${pointsThisWeek(m.id)} points earned`), deduct ? el("div", { class: "deduct-pick" }, deduct) : null),
       el("div", { class: "stars-pick" }, btn("−10", { add: -10 }), btn("−5", { add: -5 }), btn("−1", { add: -1 }),
         btn("+1", { add: 1 }), btn("+5", { add: 5 }), btn("+10", { add: 10 }), btn("Spend all", { set: 0 })));
   };
@@ -3436,6 +3448,24 @@ async function renderChoreBoard(box, force = false) {
     rewardBox.push(rf);
   }
 
+  // Deductions: habits to work on, each taking some points off when a parent picks it.
+  const habitBox = [];
+  if ((rewards.habits || []).length) habitBox.push(el("ul", { class: "list" }, ...rewards.habits.map((h) => {
+    const rm = el("button", { type: "button", class: "link" }, "Remove");
+    rm.addEventListener("click", () => { if (confirm(`Remove "${h.title}"?`)) act("DELETE", `/api/habits/${h.id}`); });
+    const forWho = (h.who || []).length ? h.who.map(name).join(", ") : "Every child";
+    return el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, h.title), el("div", { class: "sub" }, forWho)), el("span", { class: "badge" }, "−" + h.points + " pts"), rewards.canDeduct ? rm : null);
+  })));
+  if (rewards.canDeduct) {
+    const ht = el("input", { placeholder: "e.g. Left toys out", maxlength: "60" });
+    const hc = el("input", { type: "number", min: "1", max: "1000", value: "5", style: "width:5em" });
+    const hwho = whoPicker(kids);
+    const hf = el("form", { class: "upkeep-add upkeep-reward" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Habit ", ht), el("label", {}, "Points ", hc)),
+      el("div", { class: "muted small" }, "For (nobody picked: every child)"), hwho, el("div", { class: "row" }, el("button", { type: "submit" }, "Add deduction")));
+    hf.addEventListener("submit", (ev) => { ev.preventDefault(); if (ht.value.trim()) act("POST", "/api/habits", { title: ht.value.trim(), points: Number(hc.value) || 1, who: hwho.chosen() }); });
+    habitBox.push(hf);
+  }
+
   // Two panes: the chores (and adding one) on the left; points, trades and rewards on the right.
   box.replaceChildren(el("div", { class: "two-pane upkeep-panes" },
     el("div", { class: "panel" },
@@ -3448,7 +3478,9 @@ async function renderChoreBoard(box, force = false) {
       ...(kids.length ? [el("h2", {}, "Points"), el("ul", { class: "list" }, ...kids.map(starRow))] : []),
       el("h2", {}, "Trades"), el("p", { class: "muted small" }, "Children can offer a chore to a brother or sister for some of their points, in the app. The points move when the chore's done."),
       tradeRows.length ? el("ul", { class: "list" }, ...tradeRows) : el("p", { class: "muted" }, "No trades yet."),
-      el("h2", {}, "Rewards"), ...(rewardBox.length ? rewardBox : [el("p", { class: "muted" }, "No rewards yet.")]))));
+      el("h2", {}, "Rewards"), ...(rewardBox.length ? rewardBox : [el("p", { class: "muted" }, "No rewards yet.")]),
+      el("h2", {}, "Deductions"), el("p", { class: "muted small" }, "Habits to work on. Pick one beside a child's points to take those points off; they get a note saying why."),
+      ...(habitBox.length ? habitBox : [el("p", { class: "muted" }, "No deductions yet.")]))));
 }
 
 // ---- Settings → AI: Assistant's model (built in, at home, or in the cloud, with a
@@ -4012,12 +4044,14 @@ async function renderLists(box, force = false) {
     el("div", { class: "muted small" }, "For (nobody picked: the whole family)"), tags, el("div", { class: "row" }, el("button", { type: "submit" }, "New list")));
   make.addEventListener("submit", (ev) => { ev.preventDefault(); if (title.value.trim()) act("POST", "/api/lists", { title: title.value.trim(), kind: kind.value, who: tags.chosen() }); });
   const shared = data.lists.filter((l) => l.kind !== "todos"), todos = data.lists.filter((l) => l.kind === "todos");
-  box.replaceChildren(el("div", { class: "two-pane" },
-    el("div", {}, el("h2", {}, "Shared lists"), el("p", { class: "muted small" }, "Things to get or pack, for anyone to tick off: shopping, a trip, a party."),
-      ...(shared.length ? shared.map(listCard) : [el("p", { class: "muted" }, "No shared lists yet.")])),
-    el("div", {}, el("h2", {}, "To-dos"), el("p", { class: "muted small" }, "Jobs to get done, each for someone (or everyone), with a day if it matters."),
-      ...(todos.length ? todos.map(listCard) : [el("p", { class: "muted" }, "No to-do lists yet.")]))),
-    ...(data.canEdit ? [el("h2", {}, "Make a list"), make] : []));
+  const sharedCol = [el("h2", {}, "Shared lists"), el("p", { class: "muted small" }, "Things to get or pack, for anyone to tick off: shopping, a trip, a party."),
+    ...(shared.length ? shared.map(listCard) : [el("p", { class: "muted" }, "No shared lists yet.")])];
+  const todoCol = [el("h2", {}, "To-dos"), el("p", { class: "muted small" }, "Jobs to get done, each for someone (or everyone), with a day if it matters."),
+    ...(todos.length ? todos.map(listCard) : [el("p", { class: "muted" }, "No to-do lists yet.")])];
+  // The list builder on the left, the lists themselves (each kind) on the right.
+  box.replaceChildren(data.canEdit
+    ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a list"), make), el("div", {}, ...sharedCol, ...todoCol))
+    : el("div", { class: "two-pane" }, el("div", {}, ...sharedCol), el("div", {}, ...todoCol)));
 }
 
 // Calendar: the family calendar (Markdown notes in Calendar/; CalDAV for phones).
@@ -4315,7 +4349,7 @@ async function openEventDialog(occ, onChanged) {
       occ.where ? el("p", {}, el("strong", {}, "Where: "), occ.where) : null,
       whoNames.length ? el("p", {}, el("strong", {}, "Who: "), whoNames.join(", ")) : null,
       occ.notes ? el("p", { class: "event-notes" }, occ.notes) : null];
-    const del = el("button", { type: "button", class: "link danger" }, "Delete");
+    const del = el("button", { type: "button", class: "danger-btn" }, "Delete");
     del.addEventListener("click", async () => {
       const path = await askDeleteEvent(occ);
       if (!path) return;
@@ -4408,7 +4442,7 @@ async function renderMeetings(box, editingId = null) {
   if (!d.meetings.length) parts.push(el("p", { class: "muted" }, d.canEdit ? "No meetings yet. Make one below, or ask Steward (\"set up a family meeting about the holidays and chores\")." : "No meetings yet."));
   parts.push(el("ul", { class: "list" }, ...d.meetings.map((m) => {
     const jobs = m.slides.reduce((n, s) => n + s.jobs.length, 0);
-    const start = el("button", { type: "button", class: "tonal" }, "Start");
+    const start = el("button", { type: "button", class: "tonal" }, "Preview");
     start.addEventListener("click", () => { meetingOpen = { id: m.id, at: 0 }; renderMeetings(box); });
     const edit = d.canEdit ? el("button", { type: "button", class: "secondary" }, "Edit") : null;
     if (edit) edit.addEventListener("click", () => renderMeetings(box, m.id));
@@ -4428,7 +4462,7 @@ const meetingRedraw = (box) => { meetingsDrawn = ""; renderMeetings(box); };
 const MEETING_SECTIONS = [
   ["custom", "Custom", "A heading and some text, nothing else."],
   ["wins", "Wins and thank-yous", "Go round the family: something good from the week, or a thank-you."],
-  ["coming", "Coming up", "Next week's events from the calendar, to talk through."],
+  ["coming", "Coming up", "The next two weeks' events from the calendar, to talk through."],
   ["jobs", "Jobs to hand out", "Give each job to someone, or ask for a volunteer. They go to Lists at the end."],
   ["vote", "A vote", "A question with choices; everyone taps their pick."],
   ["", "A topic", "Something to talk about, with jobs if any come up."],
@@ -4453,20 +4487,23 @@ function meetingBuilder(box, draft, people) {
     }
     if (sl.kind === "jobs" || !sl.kind) {
       body.push(el("div", { class: "muted small" }, "Jobs"), ...sl.jobs.map((j, k) => {
-        const jt = el("input", { value: j.text, placeholder: "e.g. Vacuum the stairs", maxlength: "120" });
+        const jt = el("input", { value: j.text, placeholder: "e.g. Vacuum the stairs", maxlength: "120", "data-item": `${i}:${k}` });
         jt.addEventListener("input", () => { j.text = jt.value; });
+        // Enter: the next job, ready to type (no clicking or tabbing).
+        jt.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); if (!jt.value.trim()) return; sl.jobs.splice(k + 1, 0, { text: "", who: "" }); draw(); list.querySelector(`[data-item="${i}:${k + 1}"]`)?.focus(); } });
         const who = el("select", {}, el("option", { value: "" }, "Ask for a volunteer"), ...people.map((p) => el("option", { value: p.id }, p.name)));
         who.value = j.who || "";
         who.addEventListener("change", () => { j.who = who.value; });
         return el("div", { class: "row job-row" }, jt, who, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.jobs.splice(k, 1); draw(); } }, iconNode("close")));
-      }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.jobs.push({ text: "", who: "" }); draw(); } }, "+ Add a job"));
+      }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.jobs.push({ text: "", who: "" }); draw(); list.querySelector(`[data-item="${i}:${sl.jobs.length - 1}"]`)?.focus(); } }, "+ Add a job"));
     }
     if (sl.kind === "vote") {
       body.push(el("div", { class: "muted small" }, "Choices"), ...sl.options.map((o, k) => {
-        const ot = el("input", { value: o, placeholder: `Choice ${k + 1}`, maxlength: "80" });
+        const ot = el("input", { value: o, placeholder: `Choice ${k + 1}`, maxlength: "80", "data-item": `${i}:${k}` });
         ot.addEventListener("input", () => { sl.options[k] = ot.value; });
-        return el("div", { class: "row" }, ot, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.options.splice(k, 1); draw(); } }, iconNode("close")));
-      }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.options.push(""); draw(); } }, "+ Add a choice"));
+        ot.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); if (!ot.value.trim()) return; sl.options.splice(k + 1, 0, ""); draw(); list.querySelector(`[data-item="${i}:${k + 1}"]`)?.focus(); } });
+        return el("div", { class: "row job-row" }, ot, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.options.splice(k, 1); draw(); } }, iconNode("close")));
+      }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.options.push(""); draw(); list.querySelector(`[data-item="${i}:${sl.options.length - 1}"]`)?.focus(); } }, "+ Add a choice"));
     }
     if (sl.kind === "wins") body.push(el("p", { class: "muted small" }, "During the meeting, each person's win or thank-you is added here: " + people.map((p) => p.name).join(", ") + "."));
     return el("div", { class: "panel meeting-slide-edit" },
@@ -4482,8 +4519,8 @@ function meetingBuilder(box, draft, people) {
       // Next week's events, from the Calendar.
       const from = new Date(); from.setHours(0, 0, 0, 0);
       try {
-        const ev = (await api("GET", `/api/events?from=${from.getTime()}&to=${from.getTime() + 8 * 86400000}`)).events || [];
-        sl.text = ev.slice(0, 15).map((e) => `- ${new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })}${e.allDay ? "" : " " + new Date(e.start).toLocaleTimeString([], clockOpts())}: ${e.title}`).join("\n") || "No events next week.";
+        const ev = (await api("GET", `/api/events?from=${from.getTime()}&to=${from.getTime() + 15 * 86400000}`)).events || [];
+        sl.text = ev.slice(0, 30).map((e) => `- ${new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })}${e.allDay ? "" : " " + new Date(e.start).toLocaleTimeString([], clockOpts())}: ${e.title}`).join("\n") || "No events next week.";
       } catch (_) { sl.text = ""; }
     }
     if (kind === "jobs") sl.jobs.push({ text: "", who: "" });
@@ -4540,7 +4577,9 @@ async function presentMeeting(box, d, people) {
     const next = el("button", { type: "button" }, "Next ›");
     next.disabled = at >= m.slides.length - 1;
     next.addEventListener("click", () => { meetingOpen.at = at + 1; draw(); });
-    const send = d.canRun ? el("button", { type: "button", class: "tonal" }, "Send jobs to Lists") : null;
+    // At the end of the deck: send the jobs on.
+    const last = at === m.slides.length - 1;
+    const send = d.canRun && last ? el("button", { type: "button", class: "tonal" }, "Send jobs to Lists") : null;
     if (send) send.addEventListener("click", async () => {
       try { const r = await api("POST", `/api/meetings/${m.id}/send`); m = r.meeting; draw(); alert(r.sent ? `${r.sent} ${r.sent === 1 ? "job" : "jobs"} on the Lists` : "Nothing new to send (jobs need someone first)."); } catch (err) { alert(err.message); }
     });
@@ -4562,12 +4601,15 @@ async function presentMeeting(box, d, people) {
       f.addEventListener("submit", (ev) => { ev.preventDefault(); if (what.value.trim()) act("POST", `/api/meetings/${m.id}/slides/${at}/notes`, { text: `${who.value}: ${what.value.trim()}` }); });
       winBox = f;
     }
+    // Jobs on topic and job slides; notes on topics (Coming up, votes and wins have their own).
+    const hasJobs = !s.kind || s.kind === "jobs", hasNotes = !s.kind;
     box.replaceChildren(
-      el("div", { class: "row" }, el("h2", { class: "grow" }, m.title), back),
-      el("div", { class: "panel slide" }, el("div", { class: "muted small" }, `${at + 1} of ${m.slides.length}`), el("h1", { class: "slide-title" }, s.title), s.text ? el("p", { class: "slide-text" }, s.text) : null, voteBox, winBox),
-      ...(s.kind === "custom" ? [] : [el("h2", {}, "Jobs"), s.jobs.length ? jobs : el("p", { class: "muted small" }, "None yet."), d.canRun ? add("jobs", "Add a job") : null,
-        el("h2", {}, "Notes"), ...(s.notes.length ? s.notes.map((n) => el("p", {}, "• " + n)) : [el("p", { class: "muted small" }, "None yet.")]), d.canRun ? add("notes", "Add a note") : null]),
-      el("div", { class: "row" }, prev, next, send));
+      // Back and Next stay put at the top, whatever the slide holds.
+      el("div", { class: "row meeting-nav" }, el("h2", { class: "grow" }, m.title), prev, el("span", { class: "muted small meeting-at" }, `${at + 1} of ${m.slides.length}`), next, back),
+      el("div", { class: "panel slide" }, el("h1", { class: "slide-title" }, s.title), s.text ? el("p", { class: "slide-text" }, s.text) : null, voteBox, winBox),
+      ...(hasJobs ? [el("h2", {}, "Jobs"), s.jobs.length ? jobs : el("p", { class: "muted small" }, "None yet."), d.canRun ? add("jobs", "Add a job") : null] : []),
+      ...(hasNotes ? [el("h2", {}, "Notes"), ...(s.notes.length ? s.notes.map((n) => el("p", {}, "• " + n)) : [el("p", { class: "muted small" }, "None yet.")]), d.canRun ? add("notes", "Add a note") : null] : []),
+      send ? el("div", { class: "row meeting-end" }, send) : null);
   };
   draw();
 }
@@ -4969,7 +5011,7 @@ function crestLetter(ch) {
 
 function sosMark() { const s = el("span", { class: "sos-mark" }); s.innerHTML = icon("sos"); return s; }
 
-// ---- Steward's face, the same as in the apps: one round eye with a brow, and a bow tie.
+// ---- Steward's face, the same as in the apps: one round eye with a brow, nothing else.
 // It idly looks around and blinks, glances at wherever you click, looks up while it
 // listens and circles its eye while it thinks. Every face on the page shares one mood.
 const Steward = {
@@ -5037,20 +5079,16 @@ function stewardFace(size) {
       <radialGradient id="${id}g"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
     <circle class="glow" r="17" fill="url(#${id}g)"/>
     <circle class="ring" r="17" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="22 85"/>
-    <g clip-path="url(#${id})"><circle class="dot" r="10" fill="#fff"/></g>
-    <g class="tie" transform="translate(50 79)">
-      <path d="M-14 1.5 L-3.4 15.5 M14 1.5 L3.4 15.5" stroke="#fff" stroke-opacity=".4" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-      <path d="M-2.5 1.9 L-6.3 6.5 L-1.3 7.3Z M2.5 1.9 L6.3 6.5 L1.3 7.3Z" fill="#fff" fill-opacity=".45"/>
-      <g class="bow"><path d="M-2.1 -1.7 Q-6.3 -6.5 -10.5 -4.8 Q-11.8 0 -10.5 4.8 Q-6.3 6.5 -2.1 1.7Z M2.1 -1.7 Q6.3 -6.5 10.5 -4.8 Q11.8 0 10.5 4.8 Q6.3 6.5 2.1 1.7Z" fill="#fff"/>
-        <rect x="-2.6" y="-2.5" width="5.2" height="5" rx="1.9" fill="#fff"/></g>
-    </g></svg>`;
+    <radialGradient id="${id}h" cx=".38" cy=".38" r=".7"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#eeeaf6"/></radialGradient>
+    <g clip-path="url(#${id})"><circle class="dot" r="10" fill="url(#${id}h)"/></g>
+    </svg>`;
   const svg = root.firstElementChild;
   const q = (sel) => svg.querySelector(sel);
-  const dot = q(".dot"), glow = q(".glow"), ring = q(".ring"), brow = q("clipPath path"), bow = q(".bow");
+  const dot = q(".dot"), glow = q(".glow"), ring = q(".ring"), brow = q("clipPath path");
   const f = {
     root, eye: dot,
     draw(S, scale, t) {
-      const r = 10 * (S.mood === "listening" ? 1.15 : 1), cx = 50 + S.gaze.x * r * 0.9, cy = 46 + S.gaze.y * r * 0.9;
+      const r = 11 * (S.mood === "listening" ? 1.15 : 1), cx = 50 + S.gaze.x * r * 0.9, cy = 50 + S.gaze.y * r * 0.9;
       dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("r", r);
       glow.setAttribute("cx", cx); glow.setAttribute("cy", cy);
       ring.setAttribute("cx", cx); ring.setAttribute("cy", cy);
@@ -5058,7 +5096,6 @@ function stewardFace(size) {
       // The brow: a straight line cutting the dot's top, lowered to blink, slanted to frown.
       const y = cy - r + Math.min(1, Math.max(0, S.lid)) * 2 * r, dy = -S.frown * r * 0.55;
       brow.setAttribute("d", `M${cx - 14} ${y - dy} L${cx + 14} ${y + dy} L${cx + 14} ${cy + 14} L${cx - 14} ${cy + 14}Z`);
-      bow.setAttribute("transform", `rotate(${(S.bump - 1) * 90})`);
       svg.style.transform = `scale(${scale.toFixed(3)})`;
     },
   };
@@ -5208,7 +5245,8 @@ async function renderProfiles(box, force = false) {
   const open = entries.find((x) => x.id === profileOpen);
   const face = (x) => kind === "person" ? avatarOf(personById(x.id) || x)
     : el("div", { class: "avatar emoji", style: `background:${kind === "pet" ? "#b0773f" : "#3dbe6a"}` }, x.emoji || (kind === "pet" ? "🐾" : initial(x.name)));
-  const subOf = (x) => kind === "person" ? [x.profile.Allergies && "Allergies", x.profile.Birthday && birthdayText(x.profile.Birthday)].filter(Boolean).join(" · ")
+  // People show just their name (their details are one click away).
+  const subOf = (x) => kind === "person" ? ""
     : kind === "pet" ? (x.profile.Kind || "") : [x.profile.Relationship || x.profile.Phone || "", x.emergency && "Emergency contact"].filter(Boolean).join(" · ");
   // The tabs
   const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...DOSSIER_TABS.map(([id, label]) => el("button", { role: "tab", "aria-selected": String(profileBookTab === id),

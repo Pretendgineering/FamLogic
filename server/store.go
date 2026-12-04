@@ -165,6 +165,7 @@ type data struct {
 	APIKeys    []*APIKey        `json:"apiKeys,omitempty"`
 	Rewards    []Reward         `json:"rewards,omitempty"`
 	RewardAsks []RewardAsk      `json:"rewardAsks,omitempty"`
+	Habits     []Habit          `json:"habits,omitempty"` // point deductions
 	Assistant  *AssistantConfig `json:"steward,omitempty"`
 	// Outside calendars shown in Calendar (see calendar_feeds.go).
 	Feeds []CalFeed `json:"calendarFeeds,omitempty"`

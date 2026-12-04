@@ -44,6 +44,22 @@ func backdate(s *Store, id string, d time.Duration) {
 	}
 }
 
+// stay pretends the member has stood still inside the fences they're in for `d`
+// (since entering too), then runs the every-minute arrival check.
+func stay(s *Store, id string, d time.Duration) {
+	s.mu.Lock()
+	for _, pr := range s.d.Members[id].Presence {
+		if pr.ArriveSince != 0 {
+			pr.ArriveSince = time.Now().Add(-d).UnixMilli()
+		}
+		if pr.EnteredAt != 0 {
+			pr.EnteredAt = time.Now().Add(-d).UnixMilli()
+		}
+	}
+	s.mu.Unlock()
+	s.confirmArrivals(time.Now())
+}
+
 func TestGeofenceArriveAndLeave(t *testing.T) {
 	s, ms := newStoreWithMembers(t, "Sam", "Mom")
 	sam, mom := ms[0].ID, ms[1].ID
@@ -60,7 +76,8 @@ func TestGeofenceArriveAndLeave(t *testing.T) {
 		want        string
 	}{
 		{1500, 20, 0, ""},
-		{50, 20, 0, "Sam arrived Home"},
+		{50, 20, 0, ""}, // inside, but not arrived yet...
+		{60, 20, -3 * time.Minute, "Sam arrived Home"},                // ...until they've stayed put a couple of minutes
 		{80, 20, 0, "Sam arrived Home"},                               // still inside: nothing new
 		{120, 20, 0, "Sam arrived Home"},                              // in the buffer zone: not "left"
 		{60, 500, 0, "Sam arrived Home"},                              // too inaccurate to count
@@ -69,7 +86,7 @@ func TestGeofenceArriveAndLeave(t *testing.T) {
 		{170, 30, 0, "Sam arrived Home"},                              // outside again...
 		{180, 30, 2 * time.Minute, "Sam arrived Home, Sam left Home"}, // ...and still, a while later
 		{400, 20, 0, "Sam arrived Home, Sam left Home"},               // no repeat
-		{40, 15, 0, "Sam arrived Home, Sam left Home, Sam arrived Home"},
+		{40, 15, -3 * time.Minute, "Sam arrived Home, Sam left Home, Sam arrived Home"},
 		{3000, 20, 0, "Sam arrived Home, Sam left Home, Sam arrived Home, Sam left Home"}, // clearly gone: at once
 	}
 	for i, st := range steps {
@@ -77,6 +94,9 @@ func TestGeofenceArriveAndLeave(t *testing.T) {
 			backdate(s, sam, st.backdate)
 		}
 		at(t, s, sam, st.meters, st.acc)
+		if st.backdate < 0 {
+			stay(s, sam, -st.backdate)
+		}
 		if got := placeEvents(s, mom, cur); got != st.want {
 			t.Fatalf("step %d (%v m, ±%v): got %q, want %q", i, st.meters, st.acc, got, st.want)
 		}
@@ -219,7 +239,24 @@ func TestShopPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, cur := s.EventsFor(sam, -1)
+	// Driving through the car park: no arrival, no question.
 	at(t, s, sam, 30, 15)
+	at(t, s, sam, 3000, 20)
+	if evs, _ := s.EventsFor(sam, cur); len(evs) != 0 {
+		t.Fatalf("a drive past counted as a visit: %+v", evs)
+	}
+	// Arrived, but only a couple of minutes: still not a shopping trip.
+	at(t, s, sam, 30, 15)
+	stay(s, sam, 3*time.Minute)
+	at(t, s, sam, 3000, 20)
+	for _, e := range func() []Event { evs, _ := s.EventsFor(sam, cur); return evs }() {
+		if e.Type == EventPlacePrompt {
+			t.Fatal("asked after a short stop")
+		}
+	}
+	// A proper visit.
+	at(t, s, sam, 30, 15)
+	stay(s, sam, shopVisitTime+time.Minute)
 	at(t, s, sam, 3000, 20) // clearly gone
 	evs, _ := s.EventsFor(sam, cur)
 	found := false
@@ -237,5 +274,32 @@ func TestShopPrompt(t *testing.T) {
 		if e.Type == EventPlacePrompt {
 			t.Fatal("the question went to someone else")
 		}
+	}
+}
+
+func TestNoArrivalWhileMoving(t *testing.T) {
+	s, ms := newStoreWithMembers(t, "Sam", "Mom")
+	sam, mom := ms[0].ID, ms[1].ID
+	family := s.Circles()[0].ID
+	at(t, s, sam, 2000, 20)
+	if _, err := s.CreatePlace(mom, Place{CircleID: family, Name: "School", Lat: homeLat, Lon: homeLon, Radius: 300}); err != nil {
+		t.Fatal(err)
+	}
+	_, cur := s.EventsFor(mom, -1)
+	// Stuck in traffic beside the school: inside the fence, but driving.
+	tick++
+	lat, lon := north(homeLat, homeLon, 50)
+	if err := s.UpdateLocation(sam, Location{Lat: lat, Lon: lon, Accuracy: 10, Speed: 12, Driving: true, Battery: 80, Time: tick}); err != nil {
+		t.Fatal(err)
+	}
+	stay(s, sam, 5*time.Minute)
+	if got := placeEvents(s, mom, cur); got != "" {
+		t.Fatalf("arrived while driving: %q", got)
+	}
+	// Parked and still: now it counts.
+	at(t, s, sam, 60, 10)
+	stay(s, sam, 3*time.Minute)
+	if got := placeEvents(s, mom, cur); got != "Sam arrived School" {
+		t.Fatalf("after parking: %q", got)
 	}
 }

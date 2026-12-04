@@ -183,7 +183,12 @@ func (s *Server) handleRewards(w http.ResponseWriter, r *http.Request, me *Membe
 		rewards = slices.DeleteFunc(rewards, func(r Reward) bool { return len(r.Who) > 0 && !slices.Contains(r.Who, me.ID) })
 	}
 	slices.Reverse(asks) // newest first
-	writeJSON(w, http.StatusOK, map[string]any{"rewards": rewards, "asks": asks, "canEdit": s.canEditChores(me)})
+	// Deductions: everyone sees the ones for them, so the house rules are no surprise.
+	habits := s.store.Habits()
+	if !s.canEditChores(me) {
+		habits = slices.DeleteFunc(habits, func(h Habit) bool { return len(h.Who) > 0 && !slices.Contains(h.Who, me.ID) })
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rewards": rewards, "asks": asks, "canEdit": s.canEditChores(me), "habits": habits, "canDeduct": mayChangePoints(me)})
 }
 
 func (s *Server) handleAddReward(w http.ResponseWriter, r *http.Request, me *Member) {

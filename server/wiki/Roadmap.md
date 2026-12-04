@@ -184,6 +184,17 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.78.0: Quieter fences, deductions, meeting and TV fixes
+
+- **Steward is simpler:** just the lively pupil with a faint haze for depth. The bow tie and the glint are gone (a bow tie may come back later as an optional extra).
+- **Fence arrivals wait:** "arrived" is only announced once someone has been inside a fence for two minutes without moving (slower than about 9 km/h), so driving past says nothing, and there's no arrive-then-leave pair. It's confirmed even if the phone stops sending updates while still.
+- **Shops and fuel stations wait longer:** the "what did you get?" or fuel question only comes after a visit of at least five minutes from first getting there. A drive through the car park or a quick stop doesn't count.
+- **Deductions:** the other side of rewards. Parents list habits to work on, each with a number of points ("Left toys out: 5"), and take them off beside a child's points on the Chores page. The child gets a note saying why; points never go below zero. Only parents can do this, as with changing points by hand.
+- **Console:** the Lists page has the list maker on the left and the lists on the right; the Profiles list shows just names; the calendar no longer scrolls the page when it fits (its Add-an-event side scrolls on its own); the event popup's Delete is a clear button.
+- **Meetings:** **Preview** instead of Start; Back and Next stay in one place at the top; job and choice rows line up with their remove buttons; Enter adds the next job or choice and puts the cursor in it; Jobs and Notes only show on slides that use them; Send jobs to Lists is at the end; Coming up covers the next two weeks.
+- **TV:** only lists, chores and routines for everyone (untagged, Everyone, or the display) show; one person's own don't. The calendar's Today button can't be squeezed away (the date controls move to a second line if needed). Settings and other long lists keep the selected row clear of the screen's edges. The moon's seas are softer. Meeting slides have a smaller title, Jobs and Notes only where they belong, Send at the end, and Coming up scrolls with the remote.
+- **Later (from the 0.72 testing notes):** drag-and-drop ordering with live previews (meetings, tiles, lists), meetings saved as named decks with a final review and "Apply changes & end meeting", stars for jobs in meetings, Enter-to-add across every list-like form, a full alignment audit, map follow mode for one person, steadier pin movement, deductions in the phone app.
+
 ### ✅ 0.77.0: Lively Steward everywhere
 
 - Steward's face (the eye, brow and bow tie) now moves the same way everywhere: it looks around, blinks, glances toward where you tap, looks up while listening and circles while thinking.

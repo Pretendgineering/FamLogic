@@ -123,6 +123,7 @@ func TestScheduledFenceIsQuietOutsideHours(t *testing.T) {
 	}
 	_, cur := s.EventsFor(mom, -1)
 	at(t, s, sam, 20, 10)
+	stay(s, sam, 3*time.Minute)
 	if got := placeEvents(s, mom, cur); got != "" {
 		t.Fatalf("alert outside the schedule: %q", got)
 	}

@@ -38,6 +38,12 @@ type Presence struct {
 	// departure only counts once it has lasted a little while (a GPS blip
 	// shouldn't announce "left Home").
 	OutsideSince int64 `json:"outsideSince,omitempty"`
+	// While counted outside: when they were last seen inside and moving (or first
+	// seen inside). Arrival is only announced once they've stayed put this long,
+	// so driving past a fence says nothing.
+	ArriveSince int64 `json:"arriveSince,omitempty"`
+	// When this visit began (the first fix inside), for how long it lasted.
+	EnteredAt int64 `json:"enteredAt,omitempty"`
 }
 
 const (
@@ -50,6 +56,14 @@ const (
 	maxGeofenceAccuracy = 250
 	// How long someone must stay outside (and how many fixes) before "left" is announced.
 	departureDelay = 60 * time.Second
+	// How long someone must be inside a fence without moving before "arrived" is announced.
+	arrivalDelay = 2 * time.Minute
+	// Faster than this (about 9 km/h, a brisk jog) counts as moving, not arrived.
+	movingSpeed = 2.5
+	// A shop or fuel station only counts as a visit (and asks what was bought or how
+	// much fuel went in) after this long inside, from the first fix there. A fill-up
+	// or a quick shop takes about this long; driving through the forecourt doesn't.
+	shopVisitTime = 5 * time.Minute
 )
 
 var ErrBadPlace = errors.New("fences need a name and a radius between 30 m and 5 km")
@@ -235,21 +249,70 @@ func (s *Store) checkPlacesLocked(m *Member, loc Location) {
 			// First fix since the place exists (or since joining the circle): just note it.
 			setPresence(m, p.ID, Presence{Inside: d <= p.Radius})
 		case !pr.Inside && d <= p.Radius:
-			pr.Inside, pr.OutsideSince = true, 0
-			s.placeEventLocked(EventArrived, m, p)
-			s.fireRemindersLocked(m, p, false)
+			// Inside, but only arrived once they've stayed put for a while.
+			if pr.EnteredAt == 0 {
+				pr.EnteredAt = now.UnixMilli()
+			}
+			if pr.ArriveSince == 0 || isMoving(loc) {
+				pr.ArriveSince = now.UnixMilli()
+			} else if now.Sub(time.UnixMilli(pr.ArriveSince)) >= arrivalDelay {
+				s.arriveLocked(m, p, pr)
+			}
+		case !pr.Inside:
+			pr.ArriveSince, pr.EnteredAt = 0, 0 // passed by without stopping: nothing to say
 		case pr.Inside && d > p.Radius+exitMargin(p.Radius):
 			clearlyOut := d-loc.Accuracy > p.Radius+2*exitMargin(p.Radius)
 			if pr.OutsideSince == 0 && !clearlyOut {
 				pr.OutsideSince = now.UnixMilli() // might be a GPS blip: wait for another fix
 			} else if clearlyOut || now.Sub(time.UnixMilli(pr.OutsideSince)) >= departureDelay {
-				pr.Inside, pr.OutsideSince = false, 0
+				// Leaving a shop or a fuel station after a real visit: a gentle question for whoever
+				// was there (even if they don't share arrivals; it's only to them).
+				if p.Kind != "" && !m.Display && (pr.EnteredAt == 0 || now.Sub(time.UnixMilli(pr.EnteredAt)) >= shopVisitTime) {
+					s.addEventLocked(Event{Type: EventPlacePrompt, Kind: p.Kind, To: m.ID, MemberID: m.ID, Name: m.Name, PlaceID: p.ID, Place: p.Name})
+				}
+				pr.Inside, pr.OutsideSince, pr.EnteredAt = false, 0, 0
 				s.placeEventLocked(EventLeft, m, p)
 				s.fireRemindersLocked(m, p, true)
 			}
 		case pr.Inside:
 			pr.OutsideSince = 0 // back inside (or in the buffer zone): no departure
 		}
+	}
+}
+
+func isMoving(loc Location) bool { return loc.Driving || loc.Speed > movingSpeed }
+
+// arriveLocked counts a member as arrived at a place: the alert and any reminders there.
+func (s *Store) arriveLocked(m *Member, p *Place, pr *Presence) {
+	pr.Inside, pr.OutsideSince, pr.ArriveSince = true, 0, 0
+	s.placeEventLocked(EventArrived, m, p)
+	s.fireRemindersLocked(m, p, false)
+}
+
+// confirmArrivals announces arrivals for people who stopped inside a fence and have
+// stayed put since, even if their phone sends no new fix (phones save battery when
+// still). Run every minute.
+func (s *Store) confirmArrivals(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for _, m := range s.d.Members {
+		if m.Loc == nil || m.Paused || m.Display || m.Loc.Accuracy > maxGeofenceAccuracy || isMoving(*m.Loc) {
+			continue
+		}
+		for id, pr := range m.Presence {
+			p, ok := s.d.Places[id]
+			if !ok || pr.Inside || pr.ArriveSince == 0 || now.Sub(time.UnixMilli(pr.ArriveSince)) < arrivalDelay || !slices.Contains(m.Circles, p.CircleID) {
+				continue
+			}
+			if distanceMeters(m.Loc.Lat, m.Loc.Lon, p.Lat, p.Lon) <= p.Radius {
+				s.arriveLocked(m, p, pr)
+				changed = true
+			}
+		}
+	}
+	if changed {
+		_ = s.saveLocked()
 	}
 }
 
@@ -269,11 +332,6 @@ func cleanPlaceKind(k string) string {
 }
 
 func (s *Store) placeEventLocked(kind string, m *Member, p *Place) {
-	// Leaving a shop or a fuel station: a gentle question for whoever was there (even
-	// if they don't share arrivals; it's only to them).
-	if kind == EventLeft && p.Kind != "" && !m.Display {
-		s.addEventLocked(Event{Type: EventPlacePrompt, Kind: p.Kind, To: m.ID, MemberID: m.ID, Name: m.Name, PlaceID: p.ID, Place: p.Name})
-	}
 	if !m.SharesArrivals() {
 		return
 	}

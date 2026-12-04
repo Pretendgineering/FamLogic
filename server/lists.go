@@ -525,6 +525,26 @@ func canSeeList(me *Member, l List) bool {
 	return len(l.Who) == 0 || actsForFamily(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID)
 }
 
+// sharedWithHouse: what a family display (a TV, a kitchen tablet) shows. Only things for
+// the whole family: nobody tagged, Everyone (every person in the family tagged), or the
+// display itself. A list, chore or routine for one person stays on their own devices.
+func sharedWithHouse(display *Member, who []string, members []Member) bool {
+	if len(who) == 0 || containsStr(who, display.ID) || containsStr(who, "everyone") {
+		return true
+	}
+	people := 0
+	for _, m := range members {
+		if m.Display || m.role() == RoleDependent {
+			continue
+		}
+		people++
+		if !containsStr(who, m.ID) {
+			return false
+		}
+	}
+	return people > 0
+}
+
 func containsStr(xs []string, x string) bool {
 	for _, y := range xs {
 		if y == x {
@@ -555,8 +575,9 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 			pins[id] = true
 		}
 	}
-	for _, l := range s.lists.all(s.store.Members()) {
-		if canSeeList(me, l) {
+	members := s.store.Members()
+	for _, l := range s.lists.all(members) {
+		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) {
 			l.Pinned = pins[l.ID]
 			out = append(out, l)
 		}
