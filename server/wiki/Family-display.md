@@ -68,7 +68,7 @@ right, its App info, or Uninstall.
 
 **Your own pictures:** hold OK on a tile and choose **Change picture** to pick one from the
 TV's files (you'll need a file manager app, such as FX File Explorer), or a parent can upload one
-on the **TV** page of the web console. A wide picture works best, 16:9 like 1280 × 720. **Use
+in the web console under **Settings → Modules → Family display**. A wide picture works best, 16:9 like 1280 × 720. **Use
 the app's own picture** puts it back.
 
 **Hide apps:** hold OK on an app in Apps and choose **Hide from Apps**. **Settings → Hidden apps**
@@ -82,10 +82,10 @@ Screen saver**:
 
 - **Family clock:** a big clock that drifts slowly round the screen (so nothing burns in), with
   the next event, the routine on now or next, and everyone's picture, bright when they're home.
-- **Family photos:** the album, drifting slowly closer and crossfading. Add photos on the console's
-  **TV** page: drag photos, or a whole folder, onto it (or choose them).
-- **Photo link:** pictures from a link set on the console's TV page: an Immich shared album, an
-  RSS or Atom feed of photos, a web page of pictures, or a single picture that changes (a webcam).
+- **Family photos:** the album, drifting slowly closer and crossfading. Add photos in the console's
+  **Settings → Modules → Family display**: drag photos, or a whole folder, onto it (or choose them).
+- **Photo link:** pictures from a link set in the same place: an Immich shared album, an
+  RSS or Atom feed of photos, a web page of pictures, or a single picture that changes (a webcam). Set it in the same place.
 - **A theme:** a slow gradient, a starry sky, or the season (snow, petals, fireflies or leaves).
 - **A mix:** a few minutes of each.
 

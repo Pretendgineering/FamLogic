@@ -1565,3 +1565,7 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 /* Segmented choices: the chosen one reads clearly on the accent fill, the others on the card. */
 .seg label { color: var(--text); font-weight: 500; }
 .seg label:has(input:checked), .ai-card .seg label:has(input:checked) { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+/* Joining from the invite page. */
+.web-join { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 20px; }
+.web-join label { margin: 6px 0; }
+.web-join .error { color: var(--danger, #b3261e); margin: 4px 0; }

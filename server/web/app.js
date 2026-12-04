@@ -2450,6 +2450,7 @@ const calendarShadeLinks = () => {
   return [box];
 };
 const MODULE_SHADES = {
+  display: () => displayShade(),
   thereabouts: () => {
     const style = el("select", { "aria-label": "Map style" });
     for (const o of $("#map-style").options) style.append(el("option", { value: o.value, selected: o.selected ? "" : null }, o.textContent));
@@ -3644,6 +3645,13 @@ function routesCard(d, save) {
   });
   return el("section", { class: "ai-card" }, el("h2", {}, "Which model for what"),
     el("p", { class: "muted small" }, "Keep some parts on your own computer (say, Profiles and the family) and let others use the cloud. A request about a part set to \"only local\" never goes to the cloud; if no model of that kind is set up, Steward says so. If a request touches two parts, local wins."),
+    // Set every part at once, then change any one by hand.
+    el("div", { class: "row route-all" }, ...[["local", "All on my own computer"], ["cloud", "All in the cloud"], ["", "All either"]].map(([v, t]) =>
+      el("button", { type: "button", class: "secondary", onclick: () => {
+        const next = {};
+        if (v) for (const [id] of ROUTE_PARTS) next[id] = v;
+        save({ routes: next }, "Saved");
+      } }, t))),
     el("div", { class: "route-rows" }, ...rows));
 }
 
@@ -5327,7 +5335,7 @@ async function renderHomeCare(box, force = false) {
 // messages; the displays themselves are paired on the Devices page.
 let corkDrawn = "";
 // The TV's screen saver: the family album (drag photos, or a whole folder, onto the box) and a photo link.
-function screensaverPanel(box, b) {
+function screensaverPanel(redraw, b) {
   const status = el("p", { class: "muted small" });
   const upload = async (files) => {
     const list = [...files].filter((f) => /^image\//.test(f.type));
@@ -5342,7 +5350,7 @@ function screensaverPanel(box, b) {
       } catch (err) { failed++; status.textContent = err.message; }
     }
     status.textContent = `Added ${done} ${done === 1 ? "photo" : "photos"}` + (failed ? `; ${failed} didn't go` : "") + ".";
-    renderFamilyDisplay(box, true);
+    redraw();
   };
   const files = el("input", { type: "file", accept: "image/*", multiple: "", hidden: "" });
   const folder = el("input", { type: "file", accept: "image/*", multiple: "", webkitdirectory: "", hidden: "" });
@@ -5372,15 +5380,15 @@ function screensaverPanel(box, b) {
   const photos = b.photos || [];
   const grid = el("div", { class: "photo-grid" }, ...photos.map((p) => {
     const rm = el("button", { type: "button", class: "photo-rm", "aria-label": "Remove" }, "×");
-    rm.addEventListener("click", async () => { try { await api("DELETE", `/api/display/photos/${p.id}`); renderFamilyDisplay(box, true); } catch (err) { alert(err.message); } });
+    rm.addEventListener("click", async () => { try { await api("DELETE", `/api/display/photos/${p.id}`); redraw(); } catch (err) { alert(err.message); } });
     return el("div", { class: "photo" }, el("img", { src: `/api/display/photos/${p.id}`, alt: p.name || "", loading: "lazy" }), rm);
   }));
   const link = el("input", { placeholder: "https://… (an Immich shared album, a photo feed, or a picture link)" });
   const linkForm = el("form", { class: "upkeep-add" }, el("label", {}, "Photo link", link),
-    el("div", { class: "row" }, el("button", { type: "submit", class: "tonal" }, "Use this link"), b.stream ? (() => { const x = el("button", { type: "button", class: "link" }, "Stop using the link"); x.addEventListener("click", async () => { await api("PUT", "/api/display/stream", { url: "" }).catch(() => {}); renderFamilyDisplay(box, true); }); return x; })() : null));
+    el("div", { class: "row" }, el("button", { type: "submit", class: "tonal" }, "Use this link"), b.stream ? (() => { const x = el("button", { type: "button", class: "link" }, "Stop using the link"); x.addEventListener("click", async () => { await api("PUT", "/api/display/stream", { url: "" }).catch(() => {}); redraw(); }); return x; })() : null));
   linkForm.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    try { await api("PUT", "/api/display/stream", { url: link.value.trim() }); renderFamilyDisplay(box, true); } catch (err) { alert(err.message); }
+    try { await api("PUT", "/api/display/stream", { url: link.value.trim() }); redraw(); } catch (err) { alert(err.message); }
   });
   return [el("h2", {}, "Screen saver"),
     el("p", { class: "muted small" }, "When the TV sits idle, it can show the family's photos, a photo link, a family clock or a calm theme. Choose which, and when, in the TV's Settings."),
@@ -5390,6 +5398,48 @@ function screensaverPanel(box, b) {
 }
 
 let corkTarget = "";
+// The Family display's settings that rarely change (Settings → Modules): pictures for the
+// TV's apps, the screensaver, and how to set up a TV. Day-to-day things (quiet time,
+// messages) stay on the module's page.
+function displayShade() {
+  const target = el("div", {}, el("p", { class: "muted small" }, "Loading…"));
+  const draw = async () => {
+    let b;
+    try { b = await api("GET", "/api/display/board"); } catch (err) { target.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+    const redraw = () => draw();
+    const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
+    const parts = [];
+  if (b.canControl && b.apps && b.apps.length) {
+    parts.push(el("h2", {}, "Pictures for the TV's apps"),
+      el("p", { class: "muted small" }, "Each app on a TV's launcher shows its own banner. Upload a picture to use instead (it fills the tile, 16:9, like 1280 × 720)."));
+    parts.push(el("ul", { class: "list" }, ...b.apps.map((a) => {
+      const path = `/api/display/apps/${encodeURIComponent(a.pkg)}/image`;
+      const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: "" });
+      file.addEventListener("change", async () => {
+        const f = file.files[0];
+        if (!f) return;
+        try {
+          const res = await fetch(path, { method: "PUT", body: f, credentials: "same-origin" });
+          if (!res.ok) { let msg = res.statusText; try { msg = (await res.json()).error || msg; } catch (_) {} throw new Error(msg); }
+          redraw();
+        } catch (err) { alert(err.message); }
+      });
+      const up = el("button", { type: "button", class: "secondary" }, a.image ? "Change" : "Upload picture");
+      up.addEventListener("click", () => file.click());
+      const rm = a.image ? el("button", { type: "button", class: "secondary" }, "Remove") : null;
+      if (rm) rm.addEventListener("click", () => act("DELETE", path));
+      const pic = a.image ? el("img", { class: "tv-pic", src: `${path}?v=${a.image}`, alt: "" }) : el("div", { class: "tv-pic" }, "App's own");
+      return el("li", {}, pic, el("div", { class: "grow" }, el("div", { class: "title" }, a.label), el("div", { class: "sub" }, a.pkg)), file, up, rm);
+    })));
+  }
+  if (b.canControl) parts.push(...screensaverPanel(redraw, b));
+  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install famlogic-tv.apk on the TV (with Obtainium or a file manager). On the Devices page, choose Pair a family display, then type the server address and the code on the TV. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
+    target.replaceChildren(...parts.filter(Boolean));
+  };
+  draw();
+  return [target];
+}
+
 async function renderFamilyDisplay(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, textarea")) return;
   let b;
@@ -5433,31 +5483,8 @@ async function renderFamilyDisplay(box, force = false) {
   }
   if (b.messages && b.messages.length) parts.push(el("ul", { class: "list" }, ...b.messages.map((m) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, m.text),
     el("div", { class: "sub" }, `${m.from} · ${new Date(m.time).toLocaleTimeString([], clockOpts())} · showing until someone presses OK`))))));
-  if (b.canControl && b.apps && b.apps.length) {
-    parts.push(el("h2", {}, "Pictures for the TV's apps"),
-      el("p", { class: "muted small" }, "Each app on a TV's launcher shows its own banner. Upload a picture to use instead (it fills the tile, 16:9, like 1280 × 720)."));
-    parts.push(el("ul", { class: "list" }, ...b.apps.map((a) => {
-      const path = `/api/display/apps/${encodeURIComponent(a.pkg)}/image`;
-      const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: "" });
-      file.addEventListener("change", async () => {
-        const f = file.files[0];
-        if (!f) return;
-        try {
-          const res = await fetch(path, { method: "PUT", body: f, credentials: "same-origin" });
-          if (!res.ok) { let msg = res.statusText; try { msg = (await res.json()).error || msg; } catch (_) {} throw new Error(msg); }
-          renderFamilyDisplay(box, true);
-        } catch (err) { alert(err.message); }
-      });
-      const up = el("button", { type: "button", class: "secondary" }, a.image ? "Change" : "Upload picture");
-      up.addEventListener("click", () => file.click());
-      const rm = a.image ? el("button", { type: "button", class: "secondary" }, "Remove") : null;
-      if (rm) rm.addEventListener("click", () => act("DELETE", path));
-      const pic = a.image ? el("img", { class: "tv-pic", src: `${path}?v=${a.image}`, alt: "" }) : el("div", { class: "tv-pic" }, "App's own");
-      return el("li", {}, pic, el("div", { class: "grow" }, el("div", { class: "title" }, a.label), el("div", { class: "sub" }, a.pkg)), file, up, rm);
-    })));
-  }
-  if (b.canControl) parts.push(...screensaverPanel(box, b));
-  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install famlogic-tv.apk on the TV (with Obtainium or a file manager). On the Devices page, choose Pair a family display, then type the server address and the code on the TV. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
+  if (b.canControl && isAdmin()) parts.push(el("p", { class: "muted small" }, "Pictures for the TV's apps, the screensaver and setting up a TV are in ",
+    el("button", { type: "button", class: "link", onclick: () => { settingsTab = "modules"; modulesOpenShade = "display"; location.hash = "#/settings"; } }, "Settings → Modules → Family display"), "."));
   box.replaceChildren(...parts.filter(Boolean));
 }
 

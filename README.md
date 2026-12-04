@@ -31,7 +31,7 @@ Open `http://<server>:8080` and log in. For phones away from home, use a VPN (Ta
 
 **App:** install `famlogic.apk` (or `famlogic-google.apk`) from the [latest release](https://github.com/Pretendgineering/FamLogic/releases/latest). Obtainium works for updates.
 
-**Family:** in the console, **Family → Invite someone**, and send the link or QR code.
+**Family:** in the console, **Family → Invite someone**, and send the link or QR code. Grown-ups and older children can join right on the link's page, in a browser, and sign in to the app later.
 
 ## Settings
 

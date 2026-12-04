@@ -25,6 +25,9 @@ Console:
 - [ ] Chores: the Points list doesn't include TVs or wall displays
 - [ ] Home care → What it has: every "how often" list is in the same order (shortest first)
 - [ ] Map: people quiet for over 15 minutes show gray
+- [ ] AI settings → Which model for what: **All on my own computer**, **All in the cloud** and **All either** set every row; each row can still be changed by hand
+- [ ] Invite link in a browser: a grown-up's invite shows a Join form (name, username, password); joining lands a parent in the console, and the same username signs in on the phone later; a grandparent or older child is told to sign in to the app; a younger child's or display's link shows only the app steps
+- [ ] Family display page shows quiet time and messages; app pictures, the screensaver and TV setup are under Settings → Modules → Family display (the page links there)
 
 App (all three builds):
 - [ ] **Hold for SOS** reads at full size on the Home tile and the Map bar

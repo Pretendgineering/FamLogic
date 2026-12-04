@@ -586,6 +586,10 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		Name     string `json:"name"`
 		Username string `json:"username"`
 		Password string `json:"password"`
+		// Web: joining from the invite page in a browser. The account is made (a
+		// username and password are needed, to sign in later) but no phone is signed
+		// in; a parent lands in the console.
+		Web bool `json:"web"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -595,6 +599,16 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(500 * time.Millisecond) // slow down code guessing
 		writeError(w, http.StatusNotFound, "that invite code is not valid or has expired")
 		return
+	}
+	if req.Web {
+		if resetFor != nil || !inviteWebOK(inv.Access) {
+			writeError(w, http.StatusBadRequest, "this invite is joined in the FamLogic app")
+			return
+		}
+		if strings.TrimSpace(req.Username) == "" || req.Password == "" {
+			writeError(w, http.StatusBadRequest, "Choose a username and a password")
+			return
+		}
 	}
 
 	// A younger child's code: sign this device in, no password.
@@ -667,7 +681,25 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		n := "Member"
 		m, _ = s.store.UpdateMember(m.ID, MemberPatch{Name: &n})
 	}
+	if err == nil && req.Web {
+		// No phone joined: drop the device Join made, and sign a parent in to the console.
+		for _, d := range m.Devices {
+			_ = s.store.SignOutDevice(m.ID, d.ID)
+		}
+		console := m.role() == RoleParent
+		if console {
+			s.setSession(w, r, "m-"+m.ID)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"username": m.Username, "name": m.Name, "console": console})
+		return
+	}
 	s.writeAccountResult(w, m, token, err)
+}
+
+// inviteWebOK: whether an invite can be accepted in a browser. Younger children and
+// displays have no password (their code signs in one device), so they join in the app.
+func inviteWebOK(access string) bool {
+	return access != AccessYoungerChild && access != AccessDisplay && access != AccessDependent
 }
 
 func (s *Server) writeAccountResult(w http.ResponseWriter, m *Member, token string, err error) {
@@ -1942,15 +1974,28 @@ var joinTmpl = template.Must(template.New("join").Parse(`<!doctype html>
 <h1>Join {{.Family}}</h1>
 <p>You've been invited to share your location with <strong>{{.Family}}</strong> using FamLogic.</p>
 {{end}}
+{{if .Web}}
+<form id="web-join" class="web-join" data-code="{{.Code}}">
+<h2>Join here</h2>
+<p class="muted">Make your account now; sign in on your phone later with the same username and password.</p>
+<label>Your name <input name="name" maxlength="40" value="{{.Name}}" autocomplete="name"></label>
+<label>Username <input name="username" maxlength="32" autocomplete="username" autocapitalize="none" required></label>
+<label>Password <input name="password" type="password" autocomplete="new-password" required></label>
+<p class="error" role="alert" hidden></p>
+<button type="submit">Join {{.Family}}</button>
+</form>
+<div id="web-joined" hidden><h2>You're in</h2><p id="web-joined-text"></p><p id="web-joined-go" hidden><a class="button" href="/">Open the family page</a></p></div>
+<h2>Or use the app</h2>
+{{end}}
 <ol>
 <li>Install the FamLogic app on your Android phone.</li>
 <li>Tap the button below to open it with everything filled in.</li>
 </ol>
-<p><a class="button" href="{{.AppLink}}">Open in FamLogic</a></p>
+<p><a class="button{{if .Web}} secondary{{end}}" href="{{.AppLink}}">Open in FamLogic</a></p>
 <p class="muted">Button not working? Open the app and enter these by hand:</p>
 <dl><dt>Server</dt><dd><code>{{.Server}}</code></dd><dt>Invite code</dt><dd><code>{{.Code}}</code></dd></dl>
 {{end}}
-</main></body></html>`))
+</main>{{if .Web}}<script src="/join.js"></script>{{end}}</body></html>`))
 
 func (s *Server) handleJoinPage(w http.ResponseWriter, r *http.Request) {
 	code := normalizeCode(r.PathValue("code"))
@@ -1968,6 +2013,7 @@ func (s *Server) handleJoinPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if ok {
 		data["Name"] = inv.Name
+		data["Web"] = member == nil && inviteWebOK(inv.Access)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = joinTmpl.Execute(w, data)
