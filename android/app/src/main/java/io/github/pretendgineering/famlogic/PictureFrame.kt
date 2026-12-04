@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -69,33 +68,58 @@ private sealed class FrameItem {
     data class Server(val path: String) : FrameItem()
 }
 
-private suspend fun frameItems(context: Context, prefs: Prefs): List<FrameItem> {
-    val src = prefs.frameSource
-    return when {
-        src.startsWith("photos:") -> src.removePrefix("photos:").split("|").filter { it.isNotBlank() }.map { FrameItem.Local(Uri.parse(it)) }
-        src.startsWith("immich:") -> immichPhotos(src.removePrefix("immich:")).map { FrameItem.Web(it) }
-        src == "family" -> runCatching {
-            val photos = Api(prefs.serverUrl, prefs.token).call("GET", "/api/display/board").optJSONArray("photos")
-            (0 until (photos?.length() ?: 0)).map { FrameItem.Server("/api/display/photos/" + photos!!.getJSONObject(it).optString("id")) }
-        }.getOrDefault(emptyList())
-        else -> emptyList()
+/** The photos to show, one at a time: [next] is null when there are none. */
+private interface FrameFeed {
+    suspend fun next(): FrameItem?
+}
+
+/** Photos known up front (this phone's, the family album's), in a shuffled round. */
+private class ListFeed(private val items: List<FrameItem>) : FrameFeed {
+    private var order = items.shuffled()
+    private var at = 0
+    override suspend fun next(): FrameItem? {
+        if (items.isEmpty()) return null
+        if (at >= order.size) { order = items.shuffled(); at = 0 }
+        return order[at++]
     }
 }
 
-/** An Immich shared link (https://photos.example/share/KEY) to its photos' preview addresses. */
-private suspend fun immichPhotos(link: String): List<String> = withContext(Dispatchers.IO) {
-    runCatching {
-        val u = URL(link.trim())
-        val key = link.trim().trimEnd('/').substringAfterLast("/").substringBefore("?")
-        val host = "${u.protocol}://${u.authority}"
-        val conn = URL("$host/api/shared-links/me?key=$key").openConnection() as HttpURLConnection
-        conn.connectTimeout = 15_000; conn.readTimeout = 30_000
-        val o = JSONObject(conn.inputStream.bufferedReader().readText())
-        val assets = o.optJSONObject("album")?.optJSONArray("assets")?.takeIf { it.length() > 0 } ?: o.optJSONArray("assets")
-        (0 until (assets?.length() ?: 0)).mapNotNull { i ->
-            assets!!.getJSONObject(i).takeIf { it.optString("type", "IMAGE") == "IMAGE" }?.let { "$host/api/assets/${it.optString("id")}/thumbnail?size=preview&key=$key" }
+/** An Immich shared link, read a month at a time (see ImmichAlbum.kt). */
+private class ImmichFeed(link: String) : FrameFeed {
+    private val album = ImmichAlbum(link, get = { path, read -> immichGet(path, read) })
+    private val host = runCatching { java.net.URI(link.trim()).let { it.scheme + "://" + it.rawAuthority } }.getOrDefault("")
+    override suspend fun next(): FrameItem? = album.next()?.let { FrameItem.Web(it) }
+    private suspend fun immichGet(path: String, read: (java.io.Reader) -> Any?): Any? = withContext(Dispatchers.IO) {
+        val conn = URL(host + path).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 15_000; conn.readTimeout = 30_000
+            conn.setRequestProperty("Accept", "application/json")
+            val code = conn.responseCode
+            if (code !in 200..299) throw ImmichHttpError(code)
+            conn.inputStream.bufferedReader().use { read(it) }
+        } finally {
+            conn.disconnect()
         }
-    }.getOrDefault(emptyList())
+    }
+}
+
+/** Where this device's frame gets its photos. Throws [ImmichError] with words fit to show. */
+private suspend fun frameFeed(prefs: Prefs): FrameFeed {
+    val src = prefs.frameSource
+    return when {
+        src.startsWith("photos:") -> ListFeed(src.removePrefix("photos:").split("|").filter { it.isNotBlank() }.map { FrameItem.Local(Uri.parse(it)) })
+        src.startsWith("immich:") -> ImmichFeed(src.removePrefix("immich:"))
+        src == "family" -> {
+            val board = try {
+                Api(prefs.serverUrl, prefs.token).call("GET", "/api/display/board")
+            } catch (e: java.io.IOException) {
+                throw ImmichError("Couldn't reach your FamLogic server for the family album.")
+            }
+            val photos = board.optJSONArray("photos")
+            ListFeed((0 until (photos?.length() ?: 0)).map { FrameItem.Server("/api/display/photos/" + photos!!.getJSONObject(it).optString("id")) })
+        }
+        else -> ListFeed(emptyList())
+    }
 }
 
 private suspend fun loadFrame(context: Context, prefs: Prefs, item: FrameItem, maxPx: Int): Bitmap? = withContext(Dispatchers.IO) {
@@ -114,43 +138,95 @@ private suspend fun loadFrame(context: Context, prefs: Prefs, item: FrameItem, m
     }.getOrNull()
 }
 
+/** What the frame is doing when it isn't showing a photo. */
+private sealed class FrameState {
+    data object Loading : FrameState()
+    data object Empty : FrameState()
+    data class Failed(val why: String) : FrameState()
+}
+
 @Composable
 fun PictureFrameTile(prefs: Prefs, height: Dp) {
     val context = LocalContext.current
     var source by remember { mutableStateOf(prefs.frameSource) }
-    var items by remember { mutableStateOf<List<FrameItem>>(emptyList()) }
-    var at by remember { mutableIntStateOf(0) }
+    var current by remember { mutableStateOf<FrameItem?>(null) }
     var shown by remember { mutableStateOf<Bitmap?>(null) }
+    var state by remember { mutableStateOf<FrameState>(FrameState.Loading) }
+    var tries by remember { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf(false) }
-    LaunchedEffect(source) { items = frameItems(context, prefs).shuffled(); at = 0 }
-    // The next photo every 20 seconds, cross-fading.
-    LaunchedEffect(items, at) {
-        if (items.isEmpty()) { shown = null; return@LaunchedEffect }
-        shown = loadFrame(context, prefs, items[at % items.size], 1200) ?: shown
-        delay(FRAME_SECONDS * 1000)
-        at = (at + 1) % maxOf(1, items.size)
+    // One photo at a time, the next every 20 seconds, cross-fading. A photo that won't load is
+    // skipped; if several in a row won't, the frame says so (with Try again) rather than waiting.
+    LaunchedEffect(source, tries) {
+        shown = null; current = null; state = FrameState.Loading
+        if (source.isEmpty()) return@LaunchedEffect
+        val feed = try { frameFeed(prefs) } catch (e: ImmichError) { state = FrameState.Failed(e.message.orEmpty()); return@LaunchedEffect }
+        var misses = 0
+        while (true) {
+            val item = try { feed.next() } catch (e: ImmichError) {
+                if (shown == null) state = FrameState.Failed(e.message.orEmpty())
+                // Showing photos already: keep the last one up and try again later.
+                delay(FRAME_SECONDS * 1000)
+                if (shown == null) return@LaunchedEffect else continue
+            }
+            if (item == null) { if (shown == null) state = FrameState.Empty; return@LaunchedEffect }
+            val bmp = loadFrame(context, prefs, item, 1200)
+            if (bmp == null) {
+                if (++misses >= 5 && shown == null) { state = FrameState.Failed("Couldn't load the photos. Check the phone is online, or choose them again."); return@LaunchedEffect }
+                if (misses >= 5) { misses = 0; delay(FRAME_SECONDS * 1000) }
+                continue
+            }
+            misses = 0
+            shown = bmp
+            current = item
+            delay(FRAME_SECONDS * 1000)
+        }
     }
     Box(
         Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClickLabel = "See the photo full size") { if (items.isEmpty()) choosing = true else viewing = true },
+            .clickable(onClickLabel = if (shown != null) "See the photo full size" else "Choose photos") {
+                when {
+                    shown != null -> viewing = true
+                    state is FrameState.Failed && source.isNotEmpty() -> tries++
+                    state is FrameState.Loading && source.isNotEmpty() -> {}
+                    else -> choosing = true
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         val b = shown
         if (b != null) Crossfade(b, animationSpec = tween(1200), label = "frame") { bmp ->
             Image(bmp.asImageBitmap(), contentDescription = "Photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        } else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 14.dp)) {
             Icon(Icons.Filled.PhotoLibrary, contentDescription = null, tint = Accent2, modifier = Modifier.size(32.dp))
-            Text(if (source.isEmpty()) "Tap to choose photos" else "Loading…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val s = state
+            Text(
+                when {
+                    source.isEmpty() -> "Tap to choose photos"
+                    s is FrameState.Failed -> s.why
+                    s is FrameState.Empty -> "No photos to show here yet."
+                    else -> "Loading…"
+                },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            if (source.isNotEmpty() && (s is FrameState.Failed || s is FrameState.Empty)) {
+                Text(if (s is FrameState.Failed) "Tap to try again" else "Tap to choose photos", style = MaterialTheme.typography.labelMedium, color = Accent2)
+            }
         }
-        // A small button to change the photos.
-        if (b != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
+        // A small button to change the photos (also while it's loading or stuck).
+        if (b != null || source.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = .7f)).clickable { choosing = true }, contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.PhotoLibrary, contentDescription = "Choose photos", modifier = Modifier.size(18.dp))
         }
     }
-    if (choosing) FrameChooser(prefs, onDone = { choosing = false; source = prefs.frameSource })
-    if (viewing && items.isNotEmpty()) FrameViewer(prefs, items[at % items.size], shown) { viewing = false }
+    if (choosing) FrameChooser(prefs, onDone = {
+        choosing = false
+        val now = prefs.frameSource
+        if (now != source) source = now else if (state is FrameState.Failed || state is FrameState.Empty) tries++
+    })
+    val c = current
+    if (viewing && c != null) FrameViewer(prefs, c, shown) { viewing = false }
 }
 
 /** The photo the frame is showing, full size over everything; a tap anywhere closes it. */

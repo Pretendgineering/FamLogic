@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -62,5 +64,85 @@ func TestResolveStream(t *testing.T) {
 	}
 	if p, _ := resolveStream(srv.URL + "/cam.jpg"); len(p) != 1 {
 		t.Fatalf("image: %v", p)
+	}
+}
+
+// Newer Immich servers don't list an album's photos in its shared link; they come from the
+// album's timeline. Older ones want a bucket size and answer with a list of assets.
+func TestImmichAlbumFromTimeline(t *testing.T) {
+	for _, older := range []bool{false, true} {
+		var asked []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			asked = append(asked, r.URL.Path)
+			q := r.URL.Query()
+			if q.Get("key") != "k1" && q.Get("slug") != "summer" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			if older && strings.HasPrefix(r.URL.Path, "/api/timeline/") && q.Get("size") != "MONTH" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			switch r.URL.Path {
+			case "/api/shared-links/me":
+				w.Write([]byte(`{"type":"ALBUM","album":{"id":"alb","albumName":"Big"},"assets":[]}`))
+			case "/api/timeline/buckets":
+				if q.Get("albumId") != "alb" {
+					t.Errorf("buckets for %q", q.Get("albumId"))
+				}
+				var b []string
+				for i := 1; i <= 30; i++ {
+					b = append(b, fmt.Sprintf(`{"timeBucket":"2024-%02d-01","count":100}`, i))
+				}
+				w.Write([]byte("[" + strings.Join(b, ",") + "]"))
+			case "/api/timeline/bucket":
+				month := q.Get("timeBucket")
+				if month == "" {
+					t.Error("no timeBucket")
+				}
+				var ids, img, rows []string
+				for i := range 100 {
+					id := fmt.Sprintf("%s-%d", month, i)
+					ids, img = append(ids, `"`+id+`"`), append(img, fmt.Sprint(i%4 != 0))
+					typ := "IMAGE"
+					if i%4 == 0 {
+						typ = "VIDEO"
+					}
+					rows = append(rows, fmt.Sprintf(`{"id":%q,"type":%q}`, id, typ))
+				}
+				if older {
+					w.Write([]byte("[" + strings.Join(rows, ",") + "]"))
+				} else {
+					w.Write([]byte(`{"id":[` + strings.Join(ids, ",") + `],"isImage":[` + strings.Join(img, ",") + `]}`))
+				}
+			}
+		}))
+		p, err := resolveStream(srv.URL + "/share/k1")
+		if err != nil {
+			t.Fatalf("older=%v: %v", older, err)
+		}
+		// 30 months × 75 photos: a fair sample of at most immichPhotoCap, no videos.
+		if len(p) != immichPhotoCap {
+			t.Fatalf("older=%v: %d photos", older, len(p))
+		}
+		months := map[string]bool{}
+		for _, u := range p {
+			if !strings.HasPrefix(u, srv.URL+"/api/assets/") || !strings.HasSuffix(u, "/thumbnail?size=preview&key=k1") {
+				t.Fatalf("link: %s", u)
+			}
+			id := strings.TrimSuffix(strings.TrimPrefix(u, srv.URL+"/api/assets/"), "/thumbnail?size=preview&key=k1")
+			if n := id[strings.LastIndex(id, "-")+1:]; n == "0" || n == "4" {
+				t.Fatalf("a video: %s", id)
+			}
+			months[id[:7]] = true
+		}
+		if len(months) < 10 {
+			t.Fatalf("only %d months used", len(months))
+		}
+		// A slug link (…/s/name) works the same way.
+		if p, err := resolveStream(srv.URL + "/s/summer"); err != nil || len(p) == 0 || !strings.HasSuffix(p[0], "&slug=summer") {
+			t.Fatalf("slug: %v %v", err, p)
+		}
+		srv.Close()
 	}
 }

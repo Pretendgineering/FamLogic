@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
@@ -155,7 +156,7 @@ var (
 		at   time.Time
 		pics []string
 	}{}
-	immichShareRe = regexp.MustCompile(`^(https?://[^/]+)/share/([A-Za-z0-9_\-]+)`)
+	immichShareRe = regexp.MustCompile(`^(https?://[^/]+)/(share|s)/([A-Za-z0-9_\-]+)`)
 	imgSrcRe      = regexp.MustCompile(`(?i)<img[^>]+src=["']([^"']+)["']`)
 	ogImageRe     = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']`)
 )
@@ -206,7 +207,11 @@ func streamGet(u string) (*http.Response, error) {
 // page (its pictures), or a single picture (shown, and fetched again, as it is).
 func resolveStream(link string) ([]string, error) {
 	if m := immichShareRe.FindStringSubmatch(link); m != nil {
-		return immichShare(m[1], m[2])
+		auth := "key=" + url.QueryEscape(m[3])
+		if m[2] == "s" {
+			auth = "slug=" + url.QueryEscape(m[3])
+		}
+		return immichShare(m[1], auth)
 	}
 	res, err := streamGet(link)
 	if err != nil {
@@ -294,37 +299,119 @@ func feedPictures(b []byte) []string {
 	return out
 }
 
-// immichShare lists a shared Immich album's photos as preview links the TV can load.
-func immichShare(host, key string) ([]string, error) {
-	res, err := streamGet(host + "/api/shared-links/me?key=" + url.QueryEscape(key))
+// immichPhotoCap is how many photos of a big album the screen saver keeps at a time (a fair
+// sample, drawn again when the 30-minute cache runs out).
+const immichPhotoCap = 1000
+
+type immichAsset struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
+}
+
+// immichShare lists a shared Immich album's photos as preview links the TV can load. auth is
+// "key=…" (a …/share/… link) or "slug=…" (a …/s/… link). Older Immich servers list an album's
+// photos in the link's answer; newer ones don't, and they come from the album's timeline, a
+// month at a time, until there are enough.
+func immichShare(host, auth string) ([]string, error) {
+	res, err := streamGet(host + "/api/shared-links/me?" + auth)
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
 	var share struct {
-		Assets []struct {
-			ID   string `json:"id"`
-			Type string `json:"type"`
-		} `json:"assets"`
-		Album *struct {
-			Assets []struct {
-				ID   string `json:"id"`
-				Type string `json:"type"`
-			} `json:"assets"`
+		Assets []immichAsset `json:"assets"`
+		Album  *struct {
+			ID     string        `json:"id"`
+			Assets []immichAsset `json:"assets"`
 		} `json:"album"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(&share); err != nil {
+	err = json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(&share)
+	res.Body.Close()
+	if err != nil {
 		return nil, errors.New("that doesn't look like an Immich shared link")
 	}
-	assets := share.Assets
-	if share.Album != nil && len(share.Album.Assets) > 0 {
-		assets = share.Album.Assets
-	}
-	out := []string{}
-	for _, a := range assets {
-		if a.Type == "" || a.Type == "IMAGE" {
-			out = append(out, fmt.Sprintf("%s/api/assets/%s/thumbnail?size=preview&key=%s", host, a.ID, url.QueryEscape(key)))
+	var ids []string
+	addAssets := func(list []immichAsset) {
+		for _, a := range list {
+			if a.ID != "" && (a.Type == "" || a.Type == "IMAGE") {
+				ids = append(ids, a.ID)
+			}
 		}
 	}
+	addAssets(share.Assets)
+	if share.Album != nil {
+		addAssets(share.Album.Assets)
+		if len(ids) == 0 && share.Album.ID != "" {
+			if ids, err = immichAlbumPhotos(host, auth, share.Album.ID); err != nil {
+				return nil, err
+			}
+		}
+	}
+	rand.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+	if len(ids) > immichPhotoCap {
+		ids = ids[:immichPhotoCap]
+	}
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, fmt.Sprintf("%s/api/assets/%s/thumbnail?size=preview&%s", host, url.PathEscape(id), auth))
+	}
 	return out, nil
+}
+
+// immichAlbumPhotos reads an album's photo ids from its timeline: the months in a random
+// order, until immichPhotoCap photos (newer servers answer in columns, older ones, which also
+// want a bucket size, with a list of assets).
+func immichAlbumPhotos(host, auth, album string) ([]string, error) {
+	q := "albumId=" + url.QueryEscape(album) + "&" + auth
+	get := func(path, more string, v any) error {
+		res, err := streamGet(host + path + "?" + more + q)
+		if err != nil && strings.HasSuffix(err.Error(), " 400") {
+			res, err = streamGet(host + path + "?size=MONTH&" + more + q)
+		}
+		if err != nil {
+			return err
+		}
+		defer res.Body.Close()
+		if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(v); err != nil {
+			return errors.New("Immich answered with something unexpected")
+		}
+		return nil
+	}
+	var months []struct {
+		TimeBucket string `json:"timeBucket"`
+		Count      int    `json:"count"`
+	}
+	if err := get("/api/timeline/buckets", "", &months); err != nil {
+		return nil, err
+	}
+	rand.Shuffle(len(months), func(i, j int) { months[i], months[j] = months[j], months[i] })
+	ids := []string{}
+	for _, m := range months {
+		if m.Count <= 0 || len(ids) >= immichPhotoCap {
+			continue
+		}
+		var raw json.RawMessage
+		if err := get("/api/timeline/bucket", "timeBucket="+url.QueryEscape(m.TimeBucket)+"&", &raw); err != nil {
+			return nil, err
+		}
+		var cols struct {
+			ID      []string `json:"id"`
+			IsImage []bool   `json:"isImage"`
+		}
+		var rows []immichAsset
+		switch {
+		case json.Unmarshal(raw, &cols) == nil && cols.ID != nil:
+			for i, id := range cols.ID {
+				if i >= len(cols.IsImage) || cols.IsImage[i] {
+					ids = append(ids, id)
+				}
+			}
+		case json.Unmarshal(raw, &rows) == nil:
+			for _, a := range rows {
+				if a.ID != "" && (a.Type == "" || a.Type == "IMAGE") {
+					ids = append(ids, a.ID)
+				}
+			}
+		}
+	}
+	return ids, nil
 }

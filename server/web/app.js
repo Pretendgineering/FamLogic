@@ -2486,10 +2486,16 @@ function calendarSyncHelp() {
       el("li", {}, el("strong", {}, "Thunderbird: "), "New Calendar → On the network, location ", el("code", {}, location.origin + "/dav/"), ".")));
 }
 const calendarShadeLinks = () => {
-  const box = el("div", { class: "cal-feeds" });
-  const draw = async () => {
+  const box = el("div", { class: "cal-feeds live-shade" });
+  let drawn = "";
+  // quiet: the periodic refresh. It redraws only if the calendars changed, and never while
+  // someone is adding one (it would wipe what they've typed).
+  const draw = async (quiet = false) => {
     let feeds = { feeds: [], canManage: false };
-    try { feeds = await api("GET", "/api/calendar/feeds"); } catch (err) { box.replaceChildren(el("p", { class: "muted small" }, err.message)); return; }
+    try { feeds = await api("GET", "/api/calendar/feeds"); } catch (err) { if (!quiet) box.replaceChildren(el("p", { class: "muted small" }, err.message)); return; }
+    const sig = JSON.stringify(feeds);
+    if (quiet && (sig === drawn || box.contains(document.activeElement) || [...box.querySelectorAll("input:not([type=color])")].some((i) => i.value))) return;
+    drawn = sig;
     const act = async (method, path, body) => { try { await api(method, path, body); calDrawn = ""; draw(); } catch (err) { alert(err.message); } };
     const rows = feeds.feeds.map((f) => {
       const rm = el("button", { type: "button", class: "link danger", onclick: () => confirm(`Stop showing "${f.name}"?`) && act("DELETE", `/api/calendar/feeds/${f.id}`) }, "Remove");
@@ -2511,6 +2517,7 @@ const calendarShadeLinks = () => {
       rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "None yet."),
       feeds.canManage ? form : null, calendarSyncHelp());
   };
+  box._update = () => draw(true);
   draw();
   return [box];
 };
@@ -2589,6 +2596,7 @@ function moduleQuestions(target, isOn) {
 }
 // The modules the answers suggest: {id: true/false} for every module a question covers.
 const suggestedModules = (target) => Object.fromEntries([...target.querySelectorAll("input[data-ids]")].flatMap((b) => b.dataset.ids.split(",").map((id) => [id, b.checked])));
+let modulesDrawnSig = ""; // the modules as last drawn in Settings → Modules
 let modulesDirty = false; // ticked by hand (or by suggestions) and not saved yet: the refresh leaves the list alone
 
 const chosenModules = (target) => Object.fromEntries([...target.querySelectorAll("input[data-module]")].map((b) => [b.dataset.module, b.checked]));
@@ -2598,7 +2606,18 @@ function renderSettings() {
   if (settingsTab === "look") drawNavOrder();
   document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.sub === settingsTab)));
   document.querySelectorAll("[data-sub-panel]").forEach((p) => { p.hidden = p.dataset.subPanel !== settingsTab; });
-  if (settingsTab === "modules" && !modulesDirty && !$("#module-list").contains(document.activeElement)) moduleRows($("#module-list"), (m) => m.enabled);
+  // The module list is drawn again only when the modules themselves changed: redrawing it on
+  // every refresh rebuilt any open shade (the Calendar one jumped every 10 seconds).
+  if (settingsTab === "modules" && !modulesDirty && !$("#module-list").contains(document.activeElement)) {
+    const sig = JSON.stringify(modules);
+    if (sig !== modulesDrawnSig || modulesOpenShade || !$("#module-list").childElementCount) {
+      moduleRows($("#module-list"), (m) => m.enabled);
+      modulesDrawnSig = sig;
+    } else {
+      // Open shades update in place, and only if what they show changed.
+      document.querySelectorAll("#module-list .module-shade:not([hidden]) .live-shade").forEach((b) => b._update && b._update());
+    }
+  }
   // Drawn once per visit (not by the 10-second refresh, which would wipe a key that's being shown).
   if (settingsTab === "agents" && !$("#agents-panel").childElementCount) renderKeys();
   if (settingsTab === "server") {

@@ -86,6 +86,8 @@ Screen saver**:
   **Settings → Modules → Family display**: drag photos, or a whole folder, onto it (or choose them).
 - **Photo link:** pictures from a link set in the same place: an Immich shared album, an
   RSS or Atom feed of photos, a web page of pictures, or a single picture that changes (a webcam). Set it in the same place.
+  An Immich link can be a `…/share/…` or a `…/s/…` link (not one with a password). From a big album the TV takes up to
+  1,000 photos at a time, a fair mix from across the album, and a different mix every half hour.
 - **A theme:** a slow gradient, a starry sky, or the season (snow, petals, fireflies or leaves).
 - **A mix:** a few minutes of each.
 
