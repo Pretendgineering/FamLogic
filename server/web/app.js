@@ -1124,7 +1124,7 @@ const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 const MODULE_PLANS = {
   outings: ["Family walks, and each person's runs and bike rides: route, distance, time and pace.", "Steps from the phone or Pebble, for anyone who wants them shown (on Home, tiles, the watch).", "Meals and macros: log what you ate by voice or from Meals' recipes; ties into groceries and the meal plan.", "Health data from the phone (Health Connect) and Pebble: sleep, heart rate, weight, and whatever else you choose to track.", "Each part switches on or off, per person."],
   garage: ["Each car as a note: fuel, mileage and service, with graphs and averages over time.", "Tell Steward \"I just filled up the Sienna, 15 gallons, $56\" and it's logged.", "Oil changes and maintenance as reminders on the calendar. Later: OBD-II."],
-  ledger: ["Fixed bills, flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar, so you see what's going out and when.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
+  ledger: ["Bills (here now, in the console): what goes out each month, ticked when paid.", "Flexible spending and paying off debt (snowball, avalanche), with interest.", "Bills on the calendar and as reminders, and in the app.", "Grocery receipts by photo or by voice; SimpleFIN or bank statements to import."],
   pets: ["Feeding and walks as routines or chores, medicines, vet visits and shots as reminders.", "One printable page for a pet sitter."],
   profiles: ["Allergies, medicines, sleep and naps, likes and dislikes, birthday, sizes.", "Parents' names, phone numbers and emergency contacts.", "One printable page for babysitters and grandparents."],
   homestead: ["Trash and recycling day on the calendar, and as a chore if you like.", "Air filters, smoke alarms, gutters and the other upkeep a home needs, owned or rented, as reminders."],
@@ -2793,7 +2793,7 @@ function renderModulePage(id) {
   if (box.dataset.module !== id) {
     box.dataset.module = id;
     box.replaceChildren();
-    choreBoardDrawn = listsDrawn = calDrawn = profilesDrawn = homeDrawnH = corkDrawn = "";
+    choreBoardDrawn = listsDrawn = calDrawn = profilesDrawn = homeDrawnH = corkDrawn = billsDrawn = "";
   }
   if (id === "chores" && m.available) { box.classList.remove("soon"); renderChoreBoard(box); return; }
   if (id === "todos" && m.available) { box.classList.remove("soon"); renderLists(box); return; }
@@ -2805,6 +2805,7 @@ function renderModulePage(id) {
   if (id === "homestead" && m.available) { box.classList.remove("soon"); renderHomeCare(box); return; }
   if (id === "meetings" && m.available) { box.classList.remove("soon"); renderMeetings(box); return; }
   if (id === "display" && m.available) { box.classList.remove("soon"); renderFamilyDisplay(box); return; }
+  if (id === "ledger") { box.classList.remove("soon"); renderBills(box); return; }
   box.classList.add("soon");
   box.replaceChildren(
     el("p", {}, el("strong", {}, "Coming soon. "), "It's switched on for your family, so it will appear here and in the app when it arrives."),
@@ -5566,6 +5567,55 @@ function printProfiles(list, d, sections = d.sections) {
 // Home care: the home's profile (what it has, trash day). FamLogic keeps the upkeep
 // chores and trash days in Chores and Calendar from it; each chore's history is the log.
 let homeDrawnH = "";
+let billsDrawn = "";
+
+// Budget, first part: the family's bills (grown-ups only), kept in Budget/Bills.md. The rest
+// of Budget is listed underneath as still to come.
+async function renderBills(box, force = false) {
+  if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+  let d;
+  try { d = await api("GET", "/api/budget/bills"); }
+  catch (err) { if (box.dataset.module === "ledger") box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  if (box.dataset.module !== "ledger") return;
+  const sig = JSON.stringify(d);
+  if (!force && sig === billsDrawn && box.childElementCount) return;
+  billsDrawn = sig;
+  const redraw = () => renderBills(box, true);
+  const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
+  const STATUS = { paid: "paid this month", overdue: "overdue", soon: "due soon" };
+  const rows = d.bills.slice().sort((a, b) => a.nextDue.localeCompare(b.nextDue)).map((b) => {
+    const paid = el("input", { type: "checkbox", class: "tick", "aria-label": "Paid " + b.name + " this month" });
+    paid.checked = b.paid;
+    paid.addEventListener("change", () => act("PATCH", "/api/budget/bills/" + encodeURIComponent(b.id), { paid: paid.checked }));
+    const edit = el("button", { type: "button", class: "link", onclick: () => {
+      const amount = prompt("How much is " + b.name + " now?", b.amount);
+      if (amount !== null && amount !== b.amount) act("PATCH", "/api/budget/bills/" + encodeURIComponent(b.id), { amount });
+    } }, "Change");
+    const del = b.canDelete ? el("button", { type: "button", class: "link danger", onclick: () => {
+      if (confirm("Take " + b.name + " off the bills?")) act("DELETE", "/api/budget/bills/" + encodeURIComponent(b.id));
+    } }, "Delete") : null;
+    return el("li", { class: b.status === "overdue" ? "overdue" : "" }, paid,
+      el("div", { class: "grow" }, el("div", { class: "title" }, b.name + " · " + b.amount),
+        el("div", { class: "sub" }, ["due " + b.nextDue, STATUS[b.status]].filter(Boolean).join(" · "))), edit, del);
+  });
+  const name = el("input", { placeholder: "e.g. Rent, Internet", maxlength: "80" });
+  const amount = el("input", { placeholder: "85.50", inputmode: "decimal", size: "8" });
+  const day = el("input", { type: "number", min: "1", max: "31", placeholder: "1", style: "width: 6em" });
+  const form = el("form", { class: "upkeep-add" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Bill", name), el("label", {}, "Amount", amount),
+    el("label", {}, "Day of the month it's due", day), el("button", { type: "submit" }, "Add bill")));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try { await api("POST", "/api/budget/bills", { name: name.value, amount: amount.value, day: Number(day.value) }); redraw(); }
+    catch (err) { alert(err.message); }
+  });
+  box.replaceChildren(
+    el("h2", {}, "Bills"),
+    el("p", { class: "muted small" }, "What goes out each month: " + d.monthly + " in all. Tick one when it's paid. Kept in " + d.note + "; only grown-ups see it."),
+    rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "No bills yet."),
+    form,
+    el("h3", {}, "Still to come in Budget"),
+    el("ul", { class: "plain muted small" }, ...(MODULE_PLANS.ledger || []).slice(1).map((t) => el("li", {}, t))));
+}
 const DAYS = [["", "None"], ["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 const EVERY_TEXT = (e) => (/^\d+ (days|weeks|months)$/.test(e || "") && !["2 weeks", "3 months", "6 months", "12 months", "36 months"].includes(e) ? "every " + e : null) || ({ week: "every week", "2 months": "every 2 months", "24 months": "every 2 years", month: "every month", "2 weeks": "every 2 weeks", "3 months": "every 3 months", "6 months": "every 6 months", "12 months": "every year", "36 months": "every 3 years" }[e]
   || (DAYS.find(([k]) => k === e) ? "every " + DAYS.find(([k]) => k === e)[1] : e));

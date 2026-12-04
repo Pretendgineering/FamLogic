@@ -312,7 +312,8 @@ Health/<Name>/  per person: Steps.md, Food.md, Weight.md, Sleep.md...  type: hea
              body: dated lines, "- 2026-11-25: 8,412 steps" or "- 2026-11-25 12:30: Turkey sandwich, 420 kcal, P 28 C 40 F 14"
 Cars/        one note per car: Sienna.md                    type: car     (make, model, year, plate, mileage)
              body: "## Fuel" lines "- 2026-11-25: 15 gal, $56.00, 84,210 mi"; "## Service" lines "- 2026-10-02: oil change, 81,900 mi, $64"
-Budget/      Bills.md (type: bills; one line per bill: "- Electric: $120, day 15, monthly"),
+Budget/      Bills.md (type: bills; one line per bill: "- Electric: $120, day 15, monthly", and ", paid 2026-11"
+             once it's paid for that month; Budget's Bills page, built, reads and keeps these lines; grown-ups only),
              Debts.md (type: debts; "- Car loan: $8,400 at 6.9%, $310 a month"), Spending/2026-11.md (type: spending; dated lines)
 Pets/        one note per pet: Biscuit.md                    type: pet     (species, born, vet: "[[Dr Lee]]")
              body: "## Feeding", "## Walks", "## Medicines", "## Vet" (dated lines for visits and shots)

@@ -341,6 +341,14 @@ In this order (each is finished before the next starts):
 - Younger children's settings: only the color choices (check there's nothing else left to reach).
 - The console's assistant button is still bottom right (the app's moved left); the console's rail is on the left.
 
+### 🔎 Module audit (December 2026)
+Where each module stands, from the code as it is now:
+- **Built:** Map, Chat, Calendar, To-Do, Chores, Routines, Meals (with what's in the pantry), Family display, Steward, Vehicles, Profiles (pets and contacts included), Meetings and Home care.
+- **Started:** **Budget**: Bills, in the console only (grown-ups; Budget/Bills.md, monthly bills ticked paid each month, what's due soon and overdue, the month's total). Budget stays "coming soon" in the app until the rest arrives. Still to do: bills on the calendar and as reminders, Bills in the app and for Steward (it can already write the note), bills that aren't monthly, spending, debts, receipts and imports.
+- **Placeholder only:** **Health** (walks, runs and rides, steps, food, health data): its notes' format is in the vault guide and Steward can keep them; nothing reads them yet. The cycle tracker and the high-accuracy mode are under Bigger builds.
+- **Partly there:** Family display (Front Room, Control Deck round two, still to come); the app catching up with the console (Bigger builds 1); Steward's wardrobe (queued).
+- **Not started:** Cameras, Trip planner, FamLogic Launcher, the child's tablet builder, and print-friendly pages beyond recipes and profiles.
+
 ### ✅ 0.58.0: Fences in groups, reminders for everyone, a bottom bar you choose
 - **Fence groups:** give a fence a group (Shops, Fuel, Schools, Family, Work, or your own word in the console) and the lists group them. In the app, the fence editor and its More… page have chips; the console has a Group box.
 - **Look around home:** Fences has a **Find shops, fuel stations and schools near home** button (console and app, grown-ups only). It asks OpenStreetMap, sending only the coordinates of Home, and lists named places within about 3 km; tick the ones you want and each becomes a fence, with shops and fuel stations set to ask the "just been shopping?" and "did you just fill up?" questions.
