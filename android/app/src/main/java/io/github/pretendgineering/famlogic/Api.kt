@@ -823,8 +823,9 @@ class Api(private val baseUrl: String, private val token: String = "") {
         )
     }
 
-    suspend fun chatSend(conv: String, text: String, replyTo: Long = 0): ChatMessage =
-        parseMessage(request("POST", "/api/chat/${enc(conv)}/messages", JSONObject().put("text", text).put("replyTo", replyTo)))
+    /** Sends a message. The same [clientKey] on a retry gives back the message already saved, not a second copy. */
+    suspend fun chatSend(conv: String, text: String, replyTo: Long = 0, clientKey: String = ChatMerge.newKey()): ChatMessage =
+        parseMessage(request("POST", "/api/chat/${enc(conv)}/messages", JSONObject().put("text", text).put("replyTo", replyTo).put("clientKey", clientKey)))
 
     /** Sends a voice message (AAC in an .m4a file). */
     suspend fun chatSendVoice(conv: String, audio: ByteArray, ms: Long, replyTo: Long = 0): ChatMessage =

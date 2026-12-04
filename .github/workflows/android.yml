@@ -83,7 +83,7 @@ jobs:
           FAMLOGIC_KEYSTORE_PASSWORD: ${{ secrets.FAMLOGIC_KEYSTORE_PASSWORD }}
           FAMLOGIC_KEY_PASSWORD: ${{ secrets.FAMLOGIC_KEY_PASSWORD }}
           # FAMLOGIC_KEY_ALIAS comes from the "Check signing key" step.
-        run: ./gradlew --no-daemon assembleFossRelease assembleGoogleRelease assembleTvRelease lintFossDebug lintGoogleDebug
+        run: ./gradlew --no-daemon assembleFossRelease assembleGoogleRelease assembleTvRelease lintFossDebug lintGoogleDebug testFossDebugUnitTest
 
       - name: Show signing certificate
         id: cert

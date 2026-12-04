@@ -226,6 +226,8 @@
           <div class="chat-messages" id="chat-messages"></div>
           <form class="chat-compose" id="chat-compose" hidden>
             <label class="chat-photo" title="Add a photo"><input type="file" id="chat-photo" accept="image/*" hidden><span data-icon="camera"></span></label>
+            <button type="button" class="chat-emoji-btn" id="chat-emoji" title="Add an emoji" aria-label="Add an emoji" aria-haspopup="true" aria-expanded="false"><span data-icon="smile"></span></button>
+            <div class="chat-emoji-panel" id="chat-emoji-panel" role="dialog" aria-label="Emoji" hidden></div>
             <input id="chat-text" autocomplete="off" placeholder="Message" maxlength="4000">
             <button type="submit">Send</button>
           </form>
@@ -390,6 +392,7 @@
     <ol id="steward-msgs"></ol>
     <form id="steward-form"><textarea id="steward-text" rows="2" maxlength="1000" placeholder="Ask, add, change or remove anything…"></textarea><button type="button" id="steward-talk" class="talk" title="Hold to talk" aria-label="Hold to talk" hidden></button><button type="submit">Send</button></form>
   </section>
+  <script src="/chatsync.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

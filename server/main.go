@@ -158,6 +158,7 @@ func main() {
 	go app.KeepChoreReminders(bg)
 	go app.KeepWrapUp(bg)
 	go app.KeepCheckPlans(bg)
+	go app.KeepChatSummaries(bg)
 	go app.KeepFeeds(bg)
 	app.startBrainIfChosen() // Assistant's built-in model, if it uses one
 

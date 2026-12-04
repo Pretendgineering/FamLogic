@@ -90,6 +90,9 @@ type Message struct {
 	AudioMs int64  `json:"audioMs,omitempty"`
 	// Reactions: kind (a nudge, e.g. "heart") → who.
 	Reactions map[string][]string `json:"reactions,omitempty"`
+	// ClientKey is the sender's own name for this send (never shown): a retry with the same
+	// key gives back the message already saved rather than saving it twice.
+	ClientKey string `json:"-"`
 }
 
 func OpenChat(dir string) (*ChatStore, error) {
@@ -144,8 +147,8 @@ INSERT OR IGNORE INTO conversations (id, kind, name, created_at) VALUES ('family
 			return nil, err
 		}
 	}
-	// Added in 0.32: replies, voice messages and reactions.
-	for _, col := range []string{`reply_to INTEGER NOT NULL DEFAULT 0`, `audio TEXT NOT NULL DEFAULT ''`, `audio_ms INTEGER NOT NULL DEFAULT 0`} {
+	// Added in 0.32: replies, voice messages and reactions; 0.79: the sender's key for a send.
+	for _, col := range []string{`reply_to INTEGER NOT NULL DEFAULT 0`, `audio TEXT NOT NULL DEFAULT ''`, `audio_ms INTEGER NOT NULL DEFAULT 0`, `client_key TEXT NOT NULL DEFAULT ''`} {
 		if _, err := db.Exec(`ALTER TABLE messages ADD COLUMN ` + col); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
 			return nil, err
@@ -419,8 +422,37 @@ func (c *ChatStore) Post(conv, sender, text, photo string) (*Message, error) {
 	return c.PostFull(&Message{Conv: conv, SenderID: sender, Text: text, Photo: photo})
 }
 
+// sendKeyWindow is how long a sender's key for a send is remembered: long enough for a retry
+// after a dropped connection, short enough that a key reused much later still sends.
+const sendKeyWindow = 10 * time.Minute
+
 // PostFull posts a message with any of its extras (a reply, a voice message).
 func (c *ChatStore) PostFull(m *Message) (*Message, error) {
+	msg, _, err := c.PostOnce(m)
+	return msg, err
+}
+
+// PostOnce is PostFull for a send that may be a retry: when m has a ClientKey that the same
+// sender used in the same conversation within sendKeyWindow, it saves nothing and gives back
+// that earlier message, with saved false.
+func (c *ChatStore) PostOnce(m *Message) (msg *Message, saved bool, err error) {
+	if m.ClientKey != "" {
+		var id int64
+		err := c.db.QueryRow(`SELECT id FROM messages WHERE conv_id = ? AND sender_id = ? AND client_key = ? AND created_at > ? ORDER BY id DESC LIMIT 1`,
+			m.Conv, m.SenderID, m.ClientKey, time.Now().Add(-sendKeyWindow).UnixMilli()).Scan(&id)
+		if err == nil {
+			var m Message
+			if err := c.db.QueryRow(`SELECT id, conv_id, sender_id, body, photo, created_at, reply_to, audio, audio_ms FROM messages WHERE id = ?`, id).
+				Scan(&m.ID, &m.Conv, &m.SenderID, &m.Text, &m.Photo, &m.Time, &m.ReplyTo, &m.Audio, &m.AudioMs); err != nil {
+				return nil, false, err
+			}
+			c.fillExtras([]*Message{&m})
+			return &m, false, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, false, err
+		}
+	}
 	m.Time = time.Now().UnixMilli()
 	if m.ReplyTo > 0 {
 		// Only a message in the same conversation can be replied to.
@@ -429,16 +461,16 @@ func (c *ChatStore) PostFull(m *Message) (*Message, error) {
 			m.ReplyTo = 0
 		}
 	}
-	res, err := c.db.Exec(`INSERT INTO messages (conv_id, sender_id, body, photo, created_at, reply_to, audio, audio_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.Conv, m.SenderID, m.Text, m.Photo, m.Time, m.ReplyTo, m.Audio, m.AudioMs)
+	res, err := c.db.Exec(`INSERT INTO messages (conv_id, sender_id, body, photo, created_at, reply_to, audio, audio_ms, client_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.Conv, m.SenderID, m.Text, m.Photo, m.Time, m.ReplyTo, m.Audio, m.AudioMs, m.ClientKey)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	m.ID, _ = res.LastInsertId()
 	// Sending a message means you've read the conversation up to it.
 	c.MarkRead(m.Conv, m.SenderID, m.ID)
 	c.fillExtras([]*Message{m})
-	return m, nil
+	return m, true, nil
 }
 
 // fillExtras adds reply glimpses and reactions to messages.

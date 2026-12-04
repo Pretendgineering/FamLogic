@@ -31,6 +31,7 @@ const (
 
 type Server struct {
 	typing    typingNow
+	bursts    chatBursts // message bursts: alerts held for one summary
 	lists     *lists
 	cal       *calendar
 	feedCache feedEvents // outside calendars' events, read once per download

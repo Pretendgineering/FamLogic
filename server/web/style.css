@@ -584,6 +584,15 @@ body.parent-mode .admin-only, body.owner-mode .member-only { display: none !impo
 .chat-mod button { padding: .3rem .7rem; font-size: .8rem; }
 .chat-banner { margin: 0; padding: 8px 16px; background: var(--accent-soft); font-size: .9rem; }
 .chat-photo svg { width: 24px; height: 24px; vertical-align: middle; color: var(--muted); }
+/* The emoji picker: a button beside the message box, and a panel that opens above it. */
+.chat-compose { position: relative; }
+.chat-emoji-btn { margin: 0; padding: 0 .3rem; background: transparent; box-shadow: none; color: var(--muted); line-height: 0; }
+.chat-emoji-btn:hover, .chat-emoji-btn[aria-expanded="true"] { background: transparent; filter: none; box-shadow: none; color: var(--accent); }
+.chat-emoji-btn svg { width: 24px; height: 24px; }
+.chat-emoji-panel { position: absolute; bottom: calc(100% + 6px); left: 12px; z-index: 20; width: min(360px, calc(100% - 24px)); max-height: 320px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); padding: 4px 10px 10px; }
+.chat-emoji-panel .emoji-grid { grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); }
+.chat-emoji-panel .emoji-cell { height: 36px; font-size: 1.3rem; font-weight: 400; }
 .msg .del { visibility: hidden; border: 0; background: none; color: var(--muted); font-size: .7rem; cursor: pointer; padding: 0 .3rem; }
 .msg:hover .del, .msg:focus-within .del { visibility: visible; }
 .badge.warn { background: #f3c96b; color: #3a2a00; }

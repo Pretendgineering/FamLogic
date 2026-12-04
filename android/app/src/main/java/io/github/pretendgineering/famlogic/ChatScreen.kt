@@ -586,9 +586,8 @@ private fun ConversationView(
                     t.messages.forEach { fresh -> val i = messages.indexOfFirst { it.id == fresh.id }; if (i >= 0 && messages[i] != fresh) messages[i] = fresh }
                 }
                 if (t.messages.isNotEmpty()) {
-                    val fresh = t.messages.filter { m -> messages.none { it.id == m.id } }
                     val firstLoad = messages.isEmpty()
-                    messages += fresh
+                    val fresh = ChatMerge.merge(messages, t.messages) { it.id }
                     // Reading further back: don't jump; a button says there's something new.
                     if (firstLoad || listState.firstVisibleItemIndex <= 2) listState.animateScrollToItem(0)
                     else if (fresh.any { it.sender != prefs.memberId }) newBelow += fresh.count { it.sender != prefs.memberId }
@@ -620,7 +619,7 @@ private fun ConversationView(
                 text = ""
                 staged = ""
                 replying = null
-                if (messages.none { it.id == m.id }) messages += m
+                ChatMerge.merge(messages, listOf(m)) { it.id }
                 listState.animateScrollToItem(0)
             } catch (e: IOException) {
                 error = e.message
@@ -639,7 +638,7 @@ private fun ConversationView(
                     try {
                         val jpeg = withContext(Dispatchers.IO) { shrinkPhoto(context, u) } ?: continue
                         val m = api.chatSendPhoto(convId, jpeg, "")
-                        if (messages.none { it.id == m.id }) messages += m
+                        ChatMerge.merge(messages, listOf(m)) { it.id }
                     } catch (e: IOException) {
                         error = e.message
                     }
@@ -660,7 +659,7 @@ private fun ConversationView(
             try {
                 val m = api.chatSendVoice(convId, got.first, got.second, replying?.id ?: 0)
                 replying = null
-                if (messages.none { it.id == m.id }) messages += m
+                ChatMerge.merge(messages, listOf(m)) { it.id }
                 listState.animateScrollToItem(0)
             } catch (e: IOException) {
                 error = e.message
@@ -688,14 +687,22 @@ private fun ConversationView(
     var photoMenu by remember { mutableStateOf(false) }
     var muting by remember { mutableStateOf(false) }
     var mutedUntil by remember(convId) { mutableStateOf(prefs.chatMutedUntil(convId)) }
+    // A send's key stays with its words until they go through, so sending them again after an
+    // error (that came after the server had saved them) doesn't save them twice.
+    var sendKey by remember(convId) { mutableStateOf("" to "") }
+    fun keyFor(t: String): String {
+        if (sendKey.first != t) sendKey = t to ChatMerge.newKey()
+        return sendKey.second
+    }
     fun sendText(t: String, after: () -> Unit = {}) {
         if (t.isEmpty() || sending) return
         scope.launch {
             sending = true
             try {
-                val m = api.chatSend(convId, t)
+                val m = api.chatSend(convId, t, clientKey = keyFor(t))
+                sendKey = "" to ""
                 after()
-                if (messages.none { it.id == m.id }) messages += m
+                ChatMerge.merge(messages, listOf(m)) { it.id }
                 listState.animateScrollToItem(0)
             } catch (e: IOException) {
                 error = e.message
@@ -714,10 +721,11 @@ private fun ConversationView(
         scope.launch {
             sending = true
             try {
-                val m = api.chatSend(convId, t, replying?.id ?: 0)
+                val m = api.chatSend(convId, t, replying?.id ?: 0, keyFor(t))
+                sendKey = "" to ""
                 text = ""
                 replying = null
-                if (messages.none { it.id == m.id }) messages += m
+                ChatMerge.merge(messages, listOf(m)) { it.id }
                 listState.animateScrollToItem(0)
             } catch (e: IOException) {
                 error = e.message

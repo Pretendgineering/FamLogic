@@ -165,6 +165,16 @@ func (s *Store) ChatQuiet(to []string, conv string) {
 }
 
 // ChatEvents tells each recipient about a new chat message (one event each).
+// chatSummaryEvent is the one alert after a burst of messages: names and how many (see chat_burst.go).
+func (s *Store) chatSummaryEvent(to, fromID, names, conv, title, note string, msgID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m, ok := s.d.Members[to]; ok && m.can("chat") {
+		s.addEventLocked(Event{Type: EventChat, Kind: "summary", To: to, MemberID: fromID, Name: names, Conv: conv, Title: title, Note: note, Message: msgID})
+		_ = s.saveLocked()
+	}
+}
+
 func (s *Store) ChatEvents(to []string, fromID, fromName, conv, title, preview string, msgID int64) {
 	if len(to) == 0 {
 		return

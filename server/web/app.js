@@ -1102,6 +1102,7 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c.8 1.4 2 2.1 3.5 2.1s2.7-.7 3.5-2.1"/><path d="M9.2 9.6v.6M14.8 9.6v.6"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/>',
   print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6.5H7z"/>',
@@ -3160,27 +3161,32 @@ function renderThread(data) {
 }
 
 async function openChat(id) {
-  if (chatOpen !== id) { chatMsgs = []; $("#chat-messages").replaceChildren(); }
+  if (chatOpen !== id) { chatMsgs = []; $("#chat-messages").replaceChildren(); showChatEmoji(false); }
   chatOpen = id;
   renderChatList();
   await pollThread();
 }
 
-async function pollThread() {
-  if (!chatOpen) return;
+// One poll at a time (the timer, a send and opening a chat can all ask at once): overlapping
+// polls asked for the same new messages and showed them twice.
+const pollThread = ChatSync.singleFlight(async () => {
+  const id = chatOpen;
+  if (!id) return;
   try {
-    const after = chatMsgs.length ? chatMsgs[chatMsgs.length - 1].id : 0;
-    const data = await api("GET", `${chatBase()}/${encodeURIComponent(chatOpen)}/messages` + (after && !adminReader() ? `?after=${after}` : ""));
-    if (after && !adminReader()) chatMsgs = chatMsgs.concat(data.messages); else chatMsgs = data.messages;
+    const after = chatMsgs.length && !adminReader() ? chatMsgs[chatMsgs.length - 1].id : 0;
+    const data = await api("GET", `${chatBase()}/${encodeURIComponent(id)}/messages` + (after ? `?after=${after}` : ""));
+    // Another chat was opened while this was on its way: these messages aren't its.
+    if (chatOpen !== id) return;
+    chatMsgs = after ? ChatSync.merge(chatMsgs, data.messages) : data.messages;
     renderThread(data);
     const newest = chatMsgs.length ? chatMsgs[chatMsgs.length - 1].id : 0;
     if (data.canPost && newest) {
-      await api("POST", `/api/chat/${encodeURIComponent(chatOpen)}/read`, { upTo: newest }).catch(() => {});
-      const c = chatConvs.find((x) => x.id === chatOpen);
+      await api("POST", `/api/chat/${encodeURIComponent(id)}/read`, { upTo: newest }).catch(() => {});
+      const c = chatConvs.find((x) => x.id === id);
       if (c && c.unread) { c.unread = 0; renderChatList(); }
     }
   } catch (err) { console.error(err); }
-}
+});
 
 async function renderChat() {
   await loadChats();
@@ -3195,16 +3201,66 @@ async function renderChat() {
   }, 4000);
 }
 
+// ---- the emoji picker in the message box ----
+const CHAT_EMOJI = [
+  ["Smileys", "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 😐 😑 😶 😏 😒 🙄 😬 😴 🤤 😷 🤒 🤕 🤢 🤧 🥵 🥶 🥴 😵 🤯 🥳 😎 🤓 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬"],
+  ["Gestures", "👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 👏 🙌 👐 🤲 🙏 ✍️ 💪 🫶 🤝"],
+  ["Hearts", "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💕 💞 💓 💗 💖 💘 💝 💯 ✨ ⭐ 🌟 💫 🔥 🎉 🎊"],
+  ["People", "👶 👧 🧒 👦 👩 🧑 👨 👵 🧓 👴 👪 🧑‍🍳 🧑‍🏫 🧑‍⚕️ 🧑‍🚒 👮 🦸 🧙 🧚 🎅"],
+  ["Animals", "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦆 🦉 🐴 🦄 🐝 🦋 🐌 🐞 🐢 🐍 🦖 🐙 🐬 🐳 🦈 🐠"],
+  ["Food", "🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥥 🥝 🥑 🥦 🥕 🌽 🥔 🍞 🥐 🥞 🧇 🧀 🍗 🍖 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🍝 🍜 🍣 🍦 🍩 🍪 🎂 🧁 🍫 🍿 ☕ 🥛 🧃"],
+  ["Activities", "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥅 ⛳ 🎣 🤿 🎽 🛹 🛼 ⛸️ 🎿 🏂 🏆 🥇 🎮 🎲 🧩 🎨 🎬 🎤 🎧 🎸 🎹 🥁 📚"],
+  ["Travel", "🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🛻 🚚 🚲 🛴 🏍️ 🚂 ✈️ 🚀 ⛵ 🚤 🏠 🏡 🏫 🏥 🏪 ⛺ 🏖️ 🏔️ 🌋 🗺️"],
+  ["Things", "⏰ ⌛ 📱 💻 🖥️ 📷 🔋 💡 🔦 🧸 🎁 🎈 📦 ✏️ 📝 📌 📎 ✂️ 🔑 🔒 🧹 🧺 🧼 🪥 🛁 🛏️ 🧦 👕 👖 👗 👟 🎒 ☂️"],
+  ["Weather", "☀️ 🌤️ ⛅ 🌥️ ☁️ 🌦️ 🌧️ ⛈️ 🌩️ 🌨️ ❄️ ☃️ ⛄ 🌬️ 💨 🌪️ 🌈 ☔ 💧 🌊 🌙 🌛 🌍"],
+  ["Symbols", "✅ ☑️ ✔️ ❌ ❎ ➕ ➖ ❓ ❗ ‼️ ⁉️ 💤 🆗 🆕 🆒 🔜 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪"],
+];
+const chatEmojiPanel = $("#chat-emoji-panel");
+const chatEmojiBtn = $("#chat-emoji");
+function recentChatEmoji() { try { return JSON.parse(localStorage.getItem("chatEmojiRecent") || "[]").slice(0, 16); } catch (_) { return []; } }
+function insertChatEmoji(e) {
+  const box = $("#chat-text");
+  const at = box.selectionStart ?? box.value.length, end = box.selectionEnd ?? at;
+  if (box.value.length - (end - at) + e.length > box.maxLength) return;
+  box.setRangeText(e, at, end, "end");
+  box.focus();
+  try { localStorage.setItem("chatEmojiRecent", JSON.stringify([e, ...recentChatEmoji().filter((x) => x !== e)].slice(0, 16))); } catch (_) {}
+}
+function drawChatEmoji() {
+  const cell = (e) => el("button", { type: "button", class: "emoji-cell", title: e, onclick: () => insertChatEmoji(e) }, e);
+  const recent = recentChatEmoji();
+  const groups = (recent.length ? [["Recent", recent]] : []).concat(CHAT_EMOJI.map(([t, list]) => [t, list.split(" ")]));
+  chatEmojiPanel.replaceChildren(...groups.map(([title, list]) => el("div", { class: "emoji-group" }, el("h3", {}, title),
+    el("div", { class: "emoji-grid" }, ...list.map(cell)))));
+}
+function showChatEmoji(open) {
+  if (open) drawChatEmoji();
+  chatEmojiPanel.hidden = !open;
+  if (open) chatEmojiPanel.scrollTop = 0;
+  chatEmojiBtn.setAttribute("aria-expanded", String(open));
+}
+chatEmojiBtn.addEventListener("click", () => showChatEmoji(chatEmojiPanel.hidden));
+chatEmojiPanel.addEventListener("keydown", (e) => { if (e.key === "Escape") { showChatEmoji(false); chatEmojiBtn.focus(); } });
+$("#chat-text").addEventListener("keydown", (e) => { if (e.key === "Escape" && !chatEmojiPanel.hidden) showChatEmoji(false); });
+document.addEventListener("click", (e) => { if (!chatEmojiPanel.hidden && !e.target.closest("#chat-emoji-panel, #chat-emoji")) showChatEmoji(false); });
+
+// A send's key stays with its words until it goes through, so sending them again after an
+// error that happened after the server saved them doesn't save them twice.
+let sendKey = { conv: "", text: "", key: "" };
 $("#chat-compose").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = $("#chat-text").value.trim();
-  if (!text || !chatOpen) return;
+  const conv = chatOpen;
+  if (!text || !conv) return;
+  if (sendKey.conv !== conv || sendKey.text !== text) sendKey = { conv, text, key: ChatSync.newKey() };
+  showChatEmoji(false);
   $("#chat-text").value = "";
   try {
-    await api("POST", `/api/chat/${encodeURIComponent(chatOpen)}/messages`, { text });
+    await api("POST", `/api/chat/${encodeURIComponent(conv)}/messages`, { text, clientKey: sendKey.key });
+    sendKey = { conv: "", text: "", key: "" };
     await pollThread();
     loadChats().then(renderChatList);
-  } catch (err) { alert(err.message); $("#chat-text").value = text; }
+  } catch (err) { alert(err.message); if (!$("#chat-text").value) $("#chat-text").value = text; }
 });
 
 $("#chat-photo").addEventListener("change", async () => {

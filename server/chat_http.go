@@ -214,7 +214,7 @@ func (s *Server) handleChatPost(w http.ResponseWriter, r *http.Request, me *Memb
 		}
 		return
 	}
-	var text, photo, audio string
+	var text, photo, audio, clientKey string
 	var replyTo, audioMs int64
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
 		r.Body = http.MaxBytesReader(w, r.Body, maxPhotoBytes+(1<<20))
@@ -223,6 +223,7 @@ func (s *Server) handleChatPost(w http.ResponseWriter, r *http.Request, me *Memb
 			return
 		}
 		text = r.FormValue("text")
+		clientKey = r.FormValue("clientKey")
 		replyTo, _ = strconv.ParseInt(r.FormValue("replyTo"), 10, 64)
 		// A voice message.
 		if f, _, err := r.FormFile("audio"); err == nil {
@@ -258,13 +259,14 @@ func (s *Server) handleChatPost(w http.ResponseWriter, r *http.Request, me *Memb
 		}
 	} else {
 		var body struct {
-			Text    string `json:"text"`
-			ReplyTo int64  `json:"replyTo"`
+			Text      string `json:"text"`
+			ReplyTo   int64  `json:"replyTo"`
+			ClientKey string `json:"clientKey"`
 		}
 		if !readJSON(w, r, &body) {
 			return
 		}
-		text, replyTo = body.Text, body.ReplyTo
+		text, replyTo, clientKey = body.Text, body.ReplyTo, body.ClientKey
 	}
 	text, okLen := cleanMessage(text)
 	if !okLen {
@@ -275,13 +277,24 @@ func (s *Server) handleChatPost(w http.ResponseWriter, r *http.Request, me *Memb
 		writeError(w, http.StatusBadRequest, "an empty message")
 		return
 	}
-	msg, err := s.chat.PostFull(&Message{Conv: conv.ID, SenderID: me.ID, Text: text, Photo: photo, ReplyTo: replyTo, Audio: audio, AudioMs: audioMs})
+	// A key from the sender's app makes a retried send safe: the same key within a few minutes
+	// gives back the message already saved, without saving or announcing it again.
+	if len(clientKey) > 64 {
+		clientKey = ""
+	}
+	msg, saved, err := s.chat.PostOnce(&Message{Conv: conv.ID, SenderID: me.ID, Text: text, Photo: photo, ReplyTo: replyTo, Audio: audio, AudioMs: audioMs, ClientKey: clientKey})
 	s.typing.stop(conv.ID, me.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not send")
 		return
 	}
-	s.announce(conv, me, msg, people)
+	if !saved {
+		// The retry's own copies of a photo or recording aren't needed.
+		s.chat.removePhotos(slices.DeleteFunc([]string{photo, audio}, func(n string) bool { return n == "" || n == msg.Photo || n == msg.Audio }))
+	} else {
+		s.bursts.read(me.ID, conv.ID, msg.ID) // replying means they've read the chat
+		s.announce(conv, me, msg, people)
+	}
 	writeJSON(w, http.StatusOK, msg)
 }
 
@@ -297,15 +310,17 @@ func (s *Server) announce(conv *Conversation, from *Member, msg *Message, people
 	if r := []rune(preview); len(r) > 140 {
 		preview = string(r[:140]) + "…"
 	}
-	var to []string
-	for _, id := range conv.Members {
-		if id != from.ID {
-			to = append(to, id)
-		}
-	}
 	title := ""
 	if conv.Kind != ConvDirect {
 		title = titleFor(conv, "", people)
+	}
+	// In a burst, the first few alert; the rest wait for one summary (chat_burst.go).
+	now := time.Now()
+	var to []string
+	for _, id := range conv.Members {
+		if id != from.ID && s.bursts.let(now, id, conv.ID, title, msg.ID, from.ID, from.Name) {
+			to = append(to, id)
+		}
 	}
 	s.store.ChatEvents(to, from.ID, from.Name, conv.ID, title, preview, msg.ID)
 }
@@ -326,6 +341,7 @@ func (s *Server) handleChatRead(w http.ResponseWriter, r *http.Request, me *Memb
 	}
 	if post { // parents looking in don't leave read receipts
 		s.chat.MarkRead(conv.ID, me.ID, body.UpTo)
+		s.bursts.read(me.ID, conv.ID, body.UpTo)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
