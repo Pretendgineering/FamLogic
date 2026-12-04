@@ -2110,12 +2110,12 @@ function drawAccess(m, body) {
   parts.push(el("h3", {}, "Easier to use"), el("div", { class: "acc-opts" },
     opt("big", "Bigger buttons and text"),
     opt("pictures", "Picture icons (a tiny map, a paper airplane) instead of the usual symbols")));
-  // The voice their messages are read aloud in (they can change it themselves in the app too).
+  // The voice their messages are read aloud in: an admin's choice (everyone hears it).
   const voice = voicePicker(`${m.name}'s reading voice`, m.voice || "", "No preference", async (v) => {
     await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { voice: v }); m.voice = v;
   });
   parts.push(el("h3", {}, "Reading voice"),
-    el("p", { class: "acc-note" }, "When someone has their messages read aloud, they hear this voice."), voice);
+    el("p", { class: "acc-note" }, `When someone has ${m.name}'s messages read aloud, they hear this voice. Only admins choose it.`), voice);
   // Their picture, in place of their emoji or initial.
   const face = el("div", { class: "face-pick" });
   const drawFace = () => {
@@ -2146,7 +2146,7 @@ function drawAccess(m, body) {
       await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { stewardVoice: v }); m.stewardVoice = v;
     });
     parts.push(el("h3", {}, "Steward's voice"),
-      el("p", { class: "acc-note" }, "How Steward sounds to them, and anything else read aloud to them."), sv);
+      el("p", { class: "acc-note" }, `How Steward sounds to ${m.name}, and anything else read aloud to them. It's theirs to choose (in the app: Settings → You); set it here to help.`), sv);
   }
   // Home screen: drag to order, tick to show, choose a size
   const homeCount = d.home.length;

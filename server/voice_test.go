@@ -156,6 +156,10 @@ func containsAny(list any, want string) bool {
 
 func TestMemberVoice(t *testing.T) {
 	f := newChatFamily(t)
+	// The reading voice is an admin's choice (see TestVoiceWhoChooses): Mom is one here.
+	if err := f.e.app.store.SetAccess(f.momID, AccessAdmin, true); err != nil {
+		t.Fatal(err)
+	}
 	if st, _ := f.e.status("PATCH", "/api/me", f.mom, map[string]any{"voice": "female"}); st != 200 {
 		t.Fatalf("set voice: %d", st)
 	}

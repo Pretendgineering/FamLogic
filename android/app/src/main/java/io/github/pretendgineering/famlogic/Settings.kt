@@ -190,8 +190,9 @@ fun SettingsScreen(
                 }
                 SettingsPage.You -> {
                     IconCard(prefs, members.find { it.id == myId }, supports("emoji"), onProfileChanged)
-                    if (supports("voice-tts")) ReadingVoiceCard(prefs, members.find { it.id == myId }?.voice.orEmpty(), onProfileChanged)
-                    if (supports("voice-tts") && !Access.isChild) StewardVoiceCard(prefs, members.find { it.id == myId }?.stewardVoice.orEmpty(), onProfileChanged)
+                    // The voice your messages are read in is an admin's choice; Steward's voice is yours.
+                    if (supports("voice-tts")) ReadingVoiceCard(prefs, members.find { it.id == myId }?.voice.orEmpty(), prefs.access == "admin", onProfileChanged)
+                    if (supports("voice-tts") && prefs.access != "dependent") StewardVoiceCard(prefs, members.find { it.id == myId }?.stewardVoice.orEmpty(), onProfileChanged)
                     AccountPage(prefs, username, hasPassword, onPasswordSaved)
                 }
                 SettingsPage.Look -> {
@@ -361,16 +362,24 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
     }
 }
 
-/** You → Reading Voice: the voice your messages are read aloud in, for everyone. */
+/**
+ * You → Reading Voice: the voice your messages are read aloud in, for everyone. Admins choose it
+ * (in the console's Family page for anyone, or here for themselves); others just see it.
+ */
 @Composable
-private fun ReadingVoiceCard(prefs: Prefs, current: String, onChanged: () -> Unit) {
+private fun ReadingVoiceCard(prefs: Prefs, current: String, canChoose: Boolean, onChanged: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var choice by remember(current) { mutableStateOf(current) }
     SettingsCard("Reading Voice") {
-        Hint("When someone has your messages read aloud, they hear this voice.")
-        listOf("female" to "Female", "male" to "Male", "" to "No preference").forEach { (id, label) ->
+        if (!canChoose) {
+            val name = Voice.choices.firstOrNull { it.first == current }?.second ?: "No preference"
+            Hint("When someone has your messages read aloud, they hear this voice: $name. An admin chooses it.")
+        } else {
+            Hint("When someone has your messages read aloud, they hear this voice. Admins choose everyone's in the console (Family).")
+        }
+        if (canChoose) (Voice.choices + ("" to "No preference")).forEach { (id, label) ->
             Row(
                 Modifier.fillMaxWidth().selectable(selected = choice == id) {
                     if (choice == id) return@selectable

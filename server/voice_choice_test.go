@@ -42,3 +42,38 @@ func TestVoiceChoices(t *testing.T) {
 		t.Fatalf("sample without tools: %d", st)
 	}
 }
+
+// The voice someone's messages are read in is an admin's choice; Steward's voice is their own.
+func TestVoiceWhoChooses(t *testing.T) {
+	f := newDeleteFamily(t) // Gran is an admin
+	e := f.e
+	e.cookie = nil
+	if st, out := e.status("PATCH", "/api/me", f.kid, map[string]any{"voice": "male"}); st != 403 {
+		t.Fatalf("kid chose their own reading voice: %d %v", st, out)
+	}
+	if st, _ := e.status("PATCH", "/api/me", f.mom, map[string]any{"voice": "male"}); st != 403 {
+		t.Fatalf("a parent who isn't an admin chose theirs: %d", st)
+	}
+	if st, _ := e.status("PATCH", "/api/me", f.gran, map[string]any{"voice": "mature-female"}); st != 200 {
+		t.Fatalf("admin: %d", st)
+	}
+	// Saying the same again (an app sending the whole profile) is fine.
+	if st, _ := e.status("PATCH", "/api/me", f.mom, map[string]any{"voice": ""}); st != 200 {
+		t.Fatalf("unchanged: %d", st)
+	}
+	// Steward's voice: everyone their own, children too.
+	if st, out := e.status("PATCH", "/api/me", f.kid, map[string]any{"stewardVoice": "butler"}); st != 200 || out["stewardVoice"] != "butler" {
+		t.Fatalf("kid's Steward voice: %d %v", st, out)
+	}
+	// The console's admin assigns anyone's reading voice.
+	e.cookie = f.owner
+	if st, out := e.status("PATCH", "/api/admin/members/"+f.kidID, "", map[string]any{"voice": "bright-female"}); st != 200 || out["voice"] != "bright-female" {
+		t.Fatalf("assign: %d %v", st, out)
+	}
+	_, ms := e.status("GET", "/api/members", f.mom, nil)
+	for _, m := range ms["members"].([]any) {
+		if m := m.(map[string]any); m["id"] == f.kidID && (m["voice"] != "bright-female" || m["stewardVoice"] != "butler") {
+			t.Fatalf("kid as everyone sees them: %v", m)
+		}
+	}
+}

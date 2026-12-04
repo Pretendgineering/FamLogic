@@ -1111,6 +1111,12 @@ func (s *Server) handlePatchMe(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, "pick one of the voices")
 		return
 	}
+	// The voice someone's messages are read aloud in is the admins' choice (everyone hears it);
+	// Steward's voice is each person's own (only they hear it).
+	if req.Voice != nil && !isFamilyAdmin(me) && *req.Voice != me.Voice {
+		writeError(w, http.StatusForbidden, "an admin chooses the voice your messages are read in")
+		return
+	}
 	if req.Phone != nil && !validPhone(strings.TrimSpace(*req.Phone)) {
 		writeError(w, http.StatusBadRequest, "a phone number, like +44 7700 900123")
 		return
