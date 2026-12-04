@@ -131,6 +131,15 @@ type Reminder struct {
 	By        string `json:"by,omitempty"` // who set it, if not the person it's for
 }
 
+// setBy is who set a reminder: By, or (when empty) the person it's for. Setting reminders
+// for someone else came in 0.58 along with By, so before that everyone set their own.
+func (r Reminder) setBy() string {
+	if r.By != "" {
+		return r.By
+	}
+	return r.MemberID
+}
+
 func cleanReminderText(t string) (string, bool) {
 	t = strings.Join(strings.Fields(t), " ")
 	return t, t != "" && utf8.RuneCountInString(t) <= maxNoteLen

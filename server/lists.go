@@ -42,6 +42,9 @@ type ListItem struct {
 	Emoji   string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
 	// Fence: a fence's name (📍 Name in the note). Arriving there while it's not done sends a reminder.
 	Fence string `json:"fence,omitempty"`
+	// By: who added it ("" before 0.79 or written by hand); CanDelete: the person asking may delete it.
+	By        string `json:"-"`
+	CanDelete bool   `json:"canDelete,omitempty"`
 }
 
 type List struct {
@@ -60,6 +63,9 @@ type List struct {
 	Pinned bool       `json:"pinned,omitempty"` // pinned by the person asking
 	Items  []ListItem `json:"items"`
 	File   string     `json:"file"`
+	// By: who made it (added_by; "" before 0.79 or written by hand); CanDelete: the person asking may delete it.
+	By        string `json:"-"`
+	CanDelete bool   `json:"canDelete,omitempty"`
 }
 
 type lists struct {
@@ -90,6 +96,9 @@ var (
 	// 📍 Grocery_store: a fence, spaces written as underscores (like @who).
 	fenceMarkRe = regexp.MustCompile(`\s*📍\s*(\S+)`)
 	whoMarkRe   = regexp.MustCompile(`\s@([\p{L}\p{N}_\-]+)`)
+	// byMarkRe: who added an item, as an Obsidian comment (hidden when the note is read):
+	// %%by:<member id>%%. Only for deciding who may delete it (see deletes.go).
+	byMarkRe = regexp.MustCompile(`\s*%%by:([^%\s]+)%%`)
 )
 
 func (l *lists) dirs() []string {
@@ -154,6 +163,7 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 		}
 	}
 	ls.When, _ = n.field("when")
+	ls.By, _ = n.field("added_by")
 	ls.Starts, _ = n.field("starts")
 	ls.Ends, _ = n.field("ends")
 	_, ls.Days = n.field("days")
@@ -200,6 +210,10 @@ func noteTitle(n *note) string {
 func parseItem(raw string, members []Member) ListItem {
 	it := ListItem{}
 	text := raw
+	if m := byMarkRe.FindStringSubmatch(text); m != nil {
+		it.By = m[1]
+		text = byMarkRe.ReplaceAllString(text, "")
+	}
 	if m := doneMarkRe.FindStringSubmatch(text); m != nil {
 		it.DoneOn = m[1]
 		text = doneMarkRe.ReplaceAllString(text, "")
@@ -269,7 +283,8 @@ func (l *lists) get(id string, members []Member) (List, error) {
 }
 
 // create makes a new list or to-do note.
-func (l *lists) create(title, kind string, who []string, members []Member) (List, error) {
+// create makes a list; by is who's making it ("" when FamLogic makes one itself).
+func (l *lists) create(title, kind string, who []string, members []Member, by ...string) (List, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	dir := filepath.Join(l.root, l.folders[kind])
@@ -285,6 +300,9 @@ func (l *lists) create(title, kind string, who []string, members []Member) (List
 	front := "---\ntype: " + kind + "\nfamlogic_id: " + id + "\n"
 	if len(who) > 0 {
 		front += "who: " + whoLinks(who, members) + "\n"
+	}
+	if b := strings.Join(by, ""); b != "" {
+		front += "added_by: " + b + "\n"
 	}
 	text := front + "---\n# " + title + "\n\n"
 	if err := writeAtomic(path, []byte(text)); err != nil {
@@ -345,9 +363,24 @@ func itemLine(text, whoID, due, fence string, members []Member) string {
 	return s
 }
 
+// withBy puts who added an item at the end of its line, after any ✅ (Obsidian's Tasks
+// reads its marks from the end, and a comment there doesn't get in their way).
+func withBy(line, by string) string {
+	line = strings.TrimRight(byMarkRe.ReplaceAllString(line, ""), " ")
+	if by == "" || strings.ContainsAny(by, "% \t\n") {
+		return line
+	}
+	return line + " %%by:" + by + "%%"
+}
+
 func (l *lists) addItem(id, text, whoID, due, section string, members []Member, fence ...string) (List, error) {
+	return l.addItemBy(id, text, whoID, due, section, strings.Join(fence, ""), "", members)
+}
+
+// addItemBy adds an item, noting who added it (by; "" when FamLogic adds it itself).
+func (l *lists) addItemBy(id, text, whoID, due, section, fence, by string, members []Member) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
-		line := itemLine(text, whoID, due, strings.Join(fence, ""), members)
+		line := withBy(itemLine(text, whoID, due, fence, members), by)
 		// At the end of its section (or the end of the note).
 		at := len(lines)
 		if section != "" {
@@ -386,11 +419,15 @@ func (l *lists) setDone(id, item string, done bool, members []Member) (List, err
 			return nil, errNoItem
 		}
 		m := taskLineRe.FindStringSubmatch(lines[i])
-		text := strings.TrimSpace(doneMarkRe.ReplaceAllString(m[3], ""))
+		by := ""
+		if b := byMarkRe.FindStringSubmatch(m[3]); b != nil {
+			by = b[1]
+		}
+		text := strings.TrimSpace(byMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""))
 		if done {
-			lines[i] = m[1] + "- [x] " + text + " ✅ " + today()
+			lines[i] = withBy(m[1]+"- [x] "+text+" ✅ "+today(), by)
 		} else {
-			lines[i] = m[1] + "- [ ] " + text
+			lines[i] = withBy(m[1]+"- [ ] "+text, by)
 		}
 		return lines, nil
 	})
@@ -403,11 +440,15 @@ func (l *lists) setFence(id, item, fence string, members []Member) (List, error)
 		if i < 0 {
 			return nil, errNoItem
 		}
-		ln := strings.TrimRight(fenceMarkRe.ReplaceAllString(lines[i], ""), " ")
+		by := ""
+		if b := byMarkRe.FindStringSubmatch(lines[i]); b != nil {
+			by = b[1]
+		}
+		ln := strings.TrimRight(fenceMarkRe.ReplaceAllString(byMarkRe.ReplaceAllString(lines[i], ""), ""), " ")
 		if f := strings.Join(strings.Fields(fence), "_"); f != "" {
 			ln += " 📍 " + f
 		}
-		lines[i] = ln
+		lines[i] = withBy(ln, by)
 		return lines, nil
 	})
 }
@@ -441,27 +482,31 @@ func (l *lists) setItem(id, item string, text, whoID, due, fence *string, member
 				ln += " ✅ " + cur.DoneOn
 			}
 		}
-		lines[i] = ln
+		lines[i] = withBy(ln, cur.By)
 		return lines, nil
 	})
 }
 
-func (l *lists) removeItem(id, item string, members []Member) (List, error) {
+// removeItem deletes an item, if may says yes to it (errCantDelete if not).
+func (l *lists) removeItem(id, item string, members []Member, may func(ListItem) bool) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
 		i := lineOf(lines, item)
 		if i < 0 {
 			return nil, errNoItem
 		}
+		if m := taskLineRe.FindStringSubmatch(lines[i]); !may(parseItem(m[3], members)) {
+			return nil, errCantDelete
+		}
 		return append(lines[:i], lines[i+1:]...), nil
 	})
 }
 
-// clearDone removes ticked items (a shopping list after the shop).
-func (l *lists) clearDone(id string, members []Member) (List, error) {
+// clearDone removes ticked items (a shopping list after the shop): those may says yes to.
+func (l *lists) clearDone(id string, members []Member, may func(ListItem) bool) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
 		out := lines[:0]
 		for _, ln := range lines {
-			if m := taskLineRe.FindStringSubmatch(ln); m != nil && m[2] != " " {
+			if m := taskLineRe.FindStringSubmatch(ln); m != nil && m[2] != " " && may(parseItem(m[3], members)) {
 				continue
 			}
 			out = append(out, ln)
@@ -579,6 +624,7 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 	for _, l := range s.lists.all(members) {
 		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) {
 			l.Pinned = pins[l.ID]
+			s.markDeletable(me, &l)
 			out = append(out, l)
 		}
 	}
@@ -616,6 +662,20 @@ func (s *Server) handlePinList(w http.ResponseWriter, r *http.Request, me *Membe
 	writeJSON(w, http.StatusOK, map[string]bool{"pinned": body.Pinned})
 }
 
+// markDeletable says, on a list and its items, which the person asking may delete.
+func (s *Server) markDeletable(me *Member, l *List) {
+	l.CanDelete = mayDelete(me, l.By)
+	items := isAdult(me) || levelAtLeast(s.listsLevel(me), LevelAdd)
+	for i := range l.Items {
+		l.Items[i].CanDelete = items && mayDelete(me, l.Items[i].By)
+	}
+}
+
+func (s *Server) writeList(w http.ResponseWriter, me *Member, l List) {
+	s.markDeletable(me, &l)
+	writeJSON(w, http.StatusOK, l)
+}
+
 // POST /api/lists {title, kind, who}
 func (s *Server) handleCreateList(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.listsSetup(w, me) {
@@ -646,12 +706,12 @@ func (s *Server) handleCreateList(w http.ResponseWriter, r *http.Request, me *Me
 		}
 		body.Who = []string{me.ID}
 	}
-	l, err := s.lists.create(title, body.Kind, body.Who, s.store.Members())
+	l, err := s.lists.create(title, body.Kind, body.Who, s.store.Members(), me.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save the list")
 		return
 	}
-	writeJSON(w, http.StatusOK, l)
+	s.writeList(w, me, l)
 }
 
 // DELETE /api/lists/{id}: archived (the note stays in the vault).
@@ -663,8 +723,8 @@ func (s *Server) handleArchiveList(w http.ResponseWriter, r *http.Request, me *M
 	if !ok {
 		return
 	}
-	if !isAdult(me) && !(len(l.Who) == 1 && l.Who[0] == me.ID) {
-		writeError(w, http.StatusForbidden, "ask a grown-up")
+	if !mayDelete(me, l.By) {
+		writeError(w, http.StatusForbidden, cantDeleteWhy(l.By, s.nameOf(l.By)))
 		return
 	}
 	if err := s.lists.archive(l.ID); err != nil {
@@ -706,12 +766,12 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
 		return
 	}
-	got, err := s.lists.addItem(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), s.store.Members(), body.Fence)
+	got, err := s.lists.addItemBy(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, s.store.Members())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
 	}
-	writeJSON(w, http.StatusOK, got)
+	s.writeList(w, me, got)
 }
 
 // PATCH /api/lists/{id}/items/{item} {done}, {fence}, or {text, who, due, fence} to change it; DELETE removes it.
@@ -771,7 +831,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
 	}
-	writeJSON(w, http.StatusOK, got)
+	s.writeList(w, me, got)
 }
 
 func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Member) {
@@ -786,16 +846,21 @@ func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Me
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
-	got, err := s.lists.removeItem(l.ID, r.PathValue("item"), s.store.Members())
+	var who string
+	got, err := s.lists.removeItem(l.ID, r.PathValue("item"), s.store.Members(), func(it ListItem) bool { who = it.By; return mayDelete(me, it.By) })
 	if errors.Is(err, errNoItem) {
 		writeError(w, http.StatusNotFound, "that item isn't there any more")
+		return
+	}
+	if errors.Is(err, errCantDelete) {
+		writeError(w, http.StatusForbidden, cantDeleteWhy(who, s.nameOf(who)))
 		return
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
 	}
-	writeJSON(w, http.StatusOK, got)
+	s.writeList(w, me, got)
 }
 
 // POST /api/lists/{id}/clear: remove the ticked items.
@@ -811,10 +876,11 @@ func (s *Server) handleClearList(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
-	got, err := s.lists.clearDone(l.ID, s.store.Members())
+	// Only the ticked items this person may delete: someone else's stay, ticked, for them or an admin.
+	got, err := s.lists.clearDone(l.ID, s.store.Members(), func(it ListItem) bool { return mayDelete(me, it.By) })
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
 	}
-	writeJSON(w, http.StatusOK, got)
+	s.writeList(w, me, got)
 }

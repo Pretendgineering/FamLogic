@@ -246,7 +246,7 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 		return
 	}
 	members := s.store.Members()
-	l, err := s.routines.create(title, "routine", body.Who, members)
+	l, err := s.routines.create(title, "routine", body.Who, members, me.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
@@ -641,7 +641,7 @@ func (s *Server) handleShopRecipe(w http.ResponseWriter, r *http.Request, me *Me
 		}
 	}
 	if shop == nil {
-		l, err := s.lists.create("Shopping", "list", nil, members)
+		l, err := s.lists.create("Shopping", "list", nil, members, me.ID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "couldn't make the shopping list")
 			return
@@ -657,7 +657,7 @@ func (s *Server) handleShopRecipe(w http.ResponseWriter, r *http.Request, me *Me
 	added := 0
 	for _, ing := range rc.Ingredients {
 		if !have[strings.ToLower(ing)] {
-			s.lists.addItem(shop.ID, ing, "", "", "", members)
+			s.lists.addItemBy(shop.ID, ing, "", "", "", "", me.ID, members)
 			added++
 		}
 	}

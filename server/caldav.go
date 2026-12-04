@@ -12,6 +12,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -199,7 +200,10 @@ func (b *davBackend) PutCalendarObject(ctx context.Context, p string, cal *ical.
 		return nil, webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("you can see the calendar, but not change it"))
 	}
 	members := b.s.store.Members()
-	ev, err := b.s.cal.fromICS(cal, members)
+	ev, err := b.s.cal.fromICS(cal, members, me)
+	if errors.Is(err, errCantDelete) {
+		return nil, webdav.NewHTTPError(http.StatusForbidden, errors.New(cantDeleteWhy(ev.By, b.s.nameOf(ev.By))))
+	}
 	if err != nil {
 		return nil, webdav.NewHTTPError(http.StatusBadRequest, err)
 	}
@@ -219,6 +223,9 @@ func (b *davBackend) DeleteCalendarObject(ctx context.Context, p string) error {
 	members := b.s.store.Members()
 	for _, ev := range b.s.cal.all(members) {
 		if b.objectPath(ctx, ev.UID) == p {
+			if !mayDelete(me, ev.By) {
+				return webdav.NewHTTPError(http.StatusForbidden, errors.New(cantDeleteWhy(ev.By, b.s.nameOf(ev.By))))
+			}
 			return b.s.cal.archive(ev.ID)
 		}
 	}

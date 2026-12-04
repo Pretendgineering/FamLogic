@@ -234,7 +234,7 @@ internal fun RemindersCard(prefs: Prefs, places: List<Place>, members: List<Memb
                     Text(r.text, style = MaterialTheme.typography.bodyLarge)
                     Hint((if (grownUp && r.name.isNotEmpty()) r.name + " · " else "") + (if (r.onLeave) "Leaving " else "Arriving at ") + (names[r.placeId] ?: "a fence"))
                 }
-                TextButton(onClick = {
+                if (r.canDelete) TextButton(onClick = {
                     scope.launch {
                         runCatching { Api(prefs.serverUrl, prefs.token).deleteReminder(r.id) }
                         load()

@@ -1197,13 +1197,21 @@ func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me 
 					continue
 				}
 				out = append(out, map[string]any{"id": rem.ID, "memberId": m.ID, "name": m.Name, "placeId": rem.PlaceID, "place": places[rem.PlaceID],
-					"text": rem.Text, "onLeave": rem.OnLeave, "repeat": rem.Repeat, "by": rem.By})
+					"text": rem.Text, "onLeave": rem.OnLeave, "repeat": rem.Repeat, "by": rem.By, "canDelete": mayDelete(me, rem.setBy())})
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"reminders": out})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"reminders": s.store.RemindersFor(me.ID)})
+	type mine struct {
+		Reminder
+		CanDelete bool `json:"canDelete,omitempty"`
+	}
+	out := []mine{}
+	for _, rem := range s.store.RemindersFor(me.ID) {
+		out = append(out, mine{rem, mayDelete(me, rem.setBy())})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"reminders": out})
 }
 
 // peopleIn are the people (not displays, not non-users) in a fence's group, for a reminder meant for them.
@@ -1282,21 +1290,27 @@ func (s *Server) handleAddReminder(w http.ResponseWriter, r *http.Request, me *M
 }
 
 func (s *Server) handleDeleteReminder(w http.ResponseWriter, r *http.Request, me *Member) {
-	owner := me.ID
-	if isAdult(me) {
-		for _, m := range s.store.Members() { // a grown-up can take away anyone's
-			for _, rem := range s.store.RemindersFor(m.ID) {
-				if rem.ID == r.PathValue("id") {
-					owner = m.ID
-				}
+	// Whoever's it is: only who set it, or an admin, may take it away (see deletes.go).
+	for _, m := range s.store.Members() {
+		for _, rem := range s.store.RemindersFor(m.ID) {
+			if rem.ID != r.PathValue("id") {
+				continue
 			}
+			if by := rem.setBy(); !mayDelete(me, by) {
+				if rem.MemberID != me.ID && !isAdult(me) {
+					break // someone else's, that they can't see: as if it weren't there
+				}
+				writeError(w, http.StatusForbidden, cantDeleteWhy(by, s.nameOf(by)))
+				return
+			}
+			if err := s.store.DeleteReminder(m.ID, rem.ID); err != nil {
+				break
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
 		}
 	}
-	if err := s.store.DeleteReminder(owner, r.PathValue("id")); err != nil {
-		writeError(w, http.StatusNotFound, "no such reminder")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	writeError(w, http.StatusNotFound, "no such reminder")
 }
 
 // handleIndexSettings returns the person's Index 01 ring webhook URLs (POST .../reset makes new ones).

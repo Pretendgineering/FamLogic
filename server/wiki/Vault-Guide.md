@@ -100,6 +100,24 @@ Task lines are standard Markdown checkboxes (the same as Obsidian Tasks):
 - `@Name` assigns a task to a person. `#tag` tags it. `📅 YYYY-MM-DD` gives it a due date.
 - Add new tasks at the end of their list (or the end of the right heading's section).
 - Keep one task per line. Sub-tasks are indented two spaces under their task.
+- `%%by:<id>%%` at the end of a line (an Obsidian comment, hidden when reading) says who added
+  it, and `added_by: <id>` in front matter who made a list or event. FamLogic writes them;
+  keep them as they are. Only that person or an admin can delete it, and things without
+  one (added before 0.79, or by hand) only an admin. See [Who can delete](#who-can-delete).
+
+## Who can delete
+
+Calendar events, lists and to-dos, their items, and fence reminders can be deleted by the
+person who added them, and by admins. Having an item assigned to you, being in an event, or
+being able to see or tick something isn't enough. Ticking things off and changing them work as
+before. This holds everywhere: the app, the console, the TV, calendar apps (CalDAV), the API,
+AI agents with a key (an agent may delete what it added) and Steward. "Clear ticked" takes away
+only the ticked items you may delete. Things with no creator recorded are never guessed at:
+only an admin can delete them. Steward's Undo still takes back what it just did for you.
+
+Other modules keep their own rules for now (chores, routines, rewards, habits, recipes, the
+pantry, vehicles, profile cards, meetings, display photos: parents or those with `full`;
+chat messages: your own, or parents in a chat with a child).
 
 ## Types
 

@@ -76,10 +76,14 @@ data class ListItem(val id: String, val text: String, val done: Boolean, val who
     /** Routines: the item's picture (an emoji), for children who don't read yet. */
     val emoji: String = "",
     /** A fence's name: arriving there while it's not done sends a reminder. */
-    val fence: String = "")
+    val fence: String = "",
+    /** The person may delete it: who added it, or an admin (being able to tick it isn't enough). */
+    val canDelete: Boolean = false)
 data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>,
     /** Pinned to the top by this person (each person pins their own). */
-    val pinned: Boolean = false)
+    val pinned: Boolean = false,
+    /** The person may retire it: who made it, or an admin. */
+    val canDelete: Boolean = false)
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean)
 
 private fun parseList(o: JSONObject): FamilyList {
@@ -89,9 +93,10 @@ private fun parseList(o: JSONObject): FamilyList {
         o.optString("id"), o.optString("title"), o.optString("kind"),
         (0 until who.length()).map { who.getString(it) },
         (0 until items.length()).map { i ->
-            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence")) }
+            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence"), it.optBoolean("canDelete")) }
         },
         o.optBoolean("pinned"),
+        o.optBoolean("canDelete"),
     )
 }
 
@@ -212,8 +217,9 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                     if (data.canAdd) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
-                            if (data.canEdit) DropdownMenuItem(text = { Text("Retire this list") }, onClick = {
+                            // Clearing takes away the ticked items this person may delete; others' stay.
+                            if (l.items.any { it.done && it.canDelete }) DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
+                            if (l.canDelete) DropdownMenuItem(text = { Text("Retire this list") }, onClick = {
                                 menu = false
                                 scope.launch { runCatching { api().archiveList(l.id) }; OddsEnds.refresh(prefs); onBack() }
                             })
@@ -254,7 +260,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                 }
                                 if (it.fence.isNotEmpty()) DropdownMenuItem(text = { Text("No fence reminder") }, onClick = { itemMenu = false; act { api().setItemFence(l.id, it.id, "") } })
                                 DropdownMenuItem(text = { Text("Change…") }, onClick = { itemMenu = false; editing = it })
-                                DropdownMenuItem(text = { Text("Remove") }, onClick = { itemMenu = false; act { api().removeListItem(l.id, it.id) } })
+                                if (it.canDelete) DropdownMenuItem(text = { Text("Remove") }, onClick = { itemMenu = false; act { api().removeListItem(l.id, it.id) } })
                             }
                         }
                     }

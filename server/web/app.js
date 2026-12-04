@@ -2494,7 +2494,7 @@ const calendarShadeLinks = () => {
     let feeds = { feeds: [], canManage: false };
     try { feeds = await api("GET", "/api/calendar/feeds"); } catch (err) { if (!quiet) box.replaceChildren(el("p", { class: "muted small" }, err.message)); return; }
     const sig = JSON.stringify(feeds);
-    if (quiet && (sig === drawn || box.contains(document.activeElement) || [...box.querySelectorAll("input:not([type=color])")].some((i) => i.value))) return;
+    if (!Redraw.section({ drawn, now: sig, quiet, focused: box.contains(document.activeElement), typed: [...box.querySelectorAll("input:not([type=color])")].some((i) => i.value) })) return;
     drawn = sig;
     const act = async (method, path, body) => { try { await api(method, path, body); calDrawn = ""; draw(); } catch (err) { alert(err.message); } };
     const rows = feeds.feeds.map((f) => {
@@ -2608,12 +2608,13 @@ function renderSettings() {
   document.querySelectorAll("[data-sub-panel]").forEach((p) => { p.hidden = p.dataset.subPanel !== settingsTab; });
   // The module list is drawn again only when the modules themselves changed: redrawing it on
   // every refresh rebuilt any open shade (the Calendar one jumped every 10 seconds).
-  if (settingsTab === "modules" && !modulesDirty && !$("#module-list").contains(document.activeElement)) {
+  if (settingsTab === "modules") {
     const sig = JSON.stringify(modules);
-    if (sig !== modulesDrawnSig || modulesOpenShade || !$("#module-list").childElementCount) {
+    const busy = modulesDirty || $("#module-list").contains(document.activeElement);
+    if (Redraw.list({ drawn: modulesDrawnSig, now: sig, busy, opening: !!modulesOpenShade, empty: !$("#module-list").childElementCount })) {
       moduleRows($("#module-list"), (m) => m.enabled);
       modulesDrawnSig = sig;
-    } else {
+    } else if (!modulesDirty) {
       // Open shades update in place, and only if what they show changed.
       document.querySelectorAll("#module-list .module-shade:not([hidden]) .live-shade").forEach((b) => b._update && b._update());
     }
@@ -4096,7 +4097,7 @@ async function renderLists(box, force = false) {
         onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, iconNode("pin"), it.fence, iconNode("close")) : null;
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)),
         el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag,
-        data.canAdd ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, rm);
+        data.canAdd ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, it.canDelete ? rm : null);
     });
     const input = el("input", { placeholder: "Add an item", maxlength: "200" });
     const fence = places.length ? fencePicker("", "Remind at a fence…") : null;
@@ -4109,7 +4110,7 @@ async function renderLists(box, force = false) {
     const opening = listJustOpened === l.id;
     if (opening) listJustOpened = "";
     return el("div", { class: "panel list-card open" }, head,
-      el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows), add, el("div", { class: "row" }, clear, retire))));
+      el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows), add, el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null))));
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
@@ -4318,7 +4319,7 @@ async function renderCalendar(box, force = false) {
       return el("li", { class: "cal-open" + (e.calendar ? " outside" : ""), style: `--cal:${calColor(e)}`, tabindex: "0", onclick: () => openEv(e), onkeydown: (ev) => { if (ev.key === "Enter") openEv(e); } }, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
         el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
           el("div", { class: "sub" }, [e.calendar, e.where, (e.who || []).map((id) => (people.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")].filter(Boolean).join(" · "))),
-        data.canEdit && !e.calendar ? rm : null);
+        data.canEdit && !e.calendar && e.canDelete ? rm : null);
     }))];
   }).flat();
   // Add an event.
@@ -4433,7 +4434,7 @@ async function openEventDialog(occ, onChanged) {
     dlg.replaceChildren(el("div", { class: "event-box" },
       el("div", { class: "event-head" }, el("h2", { class: "grow" }, occ.title), el("button", { type: "button", class: "icon-btn", "aria-label": "Close", onclick: close }, "\u00d7")),
       ...rows.filter(Boolean),
-      el("div", { class: "row" }, canEdit ? el("button", { type: "button", onclick: edit }, "Edit") : null, canEdit ? del : null,
+      el("div", { class: "row" }, canEdit ? el("button", { type: "button", onclick: edit }, "Edit") : null, canEdit && occ.canDelete ? del : null,
         el("button", { type: "button", class: "secondary", onclick: close }, "Close"))));
   };
   const edit = () => {
@@ -5922,7 +5923,7 @@ async function renderFenceReminders() {
   });
   const rows = list.map((r) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, r.text),
     el("div", { class: "sub" }, `${r.name} · ${r.onLeave ? "leaving" : "arriving at"} ${r.place}`)),
-    el("button", { type: "button", class: "link danger", onclick: async () => { try { await api("POST", `/api/reminders/${r.id}/delete`); remindersDrawn = ""; renderFenceReminders(); } catch (err) { alert(err.message); } } }, "Delete")));
+    r.canDelete ? el("button", { type: "button", class: "link danger", onclick: async () => { try { await api("POST", `/api/reminders/${r.id}/delete`); remindersDrawn = ""; renderFenceReminders(); } catch (err) { alert(err.message); } } }, "Delete") : null));
   box.replaceChildren(form, rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "No reminders yet."));
 }
 

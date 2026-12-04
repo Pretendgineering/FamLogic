@@ -60,6 +60,7 @@ type CalEvent struct {
 	File   string   `json:"file"`
 	mod    time.Time
 	Source string `json:"source,omitempty"` // the rule that made it, if any
+	By     string `json:"by,omitempty"`     // who added it ("" before 0.79, by hand in the notes, or by a rule)
 }
 
 // Occurrence is one showing of an event in a time range (repeats expanded).
@@ -75,6 +76,9 @@ type Occurrence struct {
 	Recurring bool     `json:"recurring,omitempty"`
 	Calendar  string   `json:"calendar,omitempty"` // an outside calendar's name (read-only); "" for the family's
 	Color     string   `json:"color,omitempty"`
+	// CanDelete: the person asking may delete it (see deletes.go). The family's events only.
+	CanDelete bool   `json:"canDelete,omitempty"`
+	by        string // who added it
 }
 
 type calendar struct {
@@ -164,6 +168,7 @@ func (c *calendar) parse(n *note, members []Member) CalEvent {
 	ev.Where, _ = n.field("where")
 	ev.RRule, _ = n.field("rrule")
 	ev.Source, _ = n.field("source")
+	ev.By, _ = n.field("added_by")
 	_, ev.Skip = n.field("skip")
 	if ev.RRule == "" {
 		if every, _ := n.field("every"); every != "" {
@@ -256,6 +261,7 @@ type EventInput struct {
 	For    *string   `json:"for"`    // the thing it's about: a home, a car, a pet
 	Source *string   `json:"source"` // the rule that made it ("home:bins"); "" if made by hand
 	Skip   *[]string `json:"-"`      // showings taken out (from a calendar app's EXDATE)
+	By     *string   `json:"-"`      // who is adding it (new events only; set by the server, never the client)
 }
 
 func (in EventInput) check(creating bool) string {
@@ -306,6 +312,9 @@ func (c *calendar) save(id string, in EventInput, members []Member) (CalEvent, e
 		if in.RRule == nil { // keep a UID a calendar app chose (set by the caller via Notes? no: see caldav)
 		}
 		n = &note{path: "", front: []string{"type: event", "famlogic_id: " + newID, "uid: " + uid}, body: ""}
+		if in.By != nil && *in.By != "" {
+			n.front = append(n.front, "added_by: "+*in.By)
+		}
 		id = newID
 	}
 	cur := c.parse(n, members)
@@ -414,7 +423,7 @@ func expandEvent(ev CalEvent, from, to time.Time) []Occurrence {
 	}
 	add := func(s time.Time, rec bool) {
 		out = append(out, Occurrence{ID: ev.ID, Title: ev.Title, Start: s.UnixMilli(), End: s.Add(dur).UnixMilli(), AllDay: allDay,
-			Who: ev.Who, Where: ev.Where, Notes: ev.Notes, Recurring: rec})
+			Who: ev.Who, Where: ev.Where, Notes: ev.Notes, Recurring: rec, by: ev.By})
 	}
 	if ev.RRule == "" {
 		if start.Before(to) && start.Add(dur).After(from) {
@@ -464,6 +473,17 @@ const (
 	DeleteAfter = "after" // this showing and every one after it
 	DeleteAll   = "all"   // the whole series
 )
+
+// event is one event as it's written (not an occurrence).
+func (c *calendar) event(id string, members []Member) (CalEvent, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n, err := c.find(id)
+	if err != nil {
+		return CalEvent{}, err
+	}
+	return c.parse(n, members), nil
+}
 
 // removeShowings deletes part of a repeating event: the showing that starts
 // at (scope "one"), or it and all after (scope "after"). Anything else, or an
@@ -682,7 +702,10 @@ func readVEvent(ve *ical.Component) (CalEvent, error) {
 	return CalEvent{UID: uid, Title: title, Start: st, End: e, Where: where, Notes: desc, RRule: rr, AllDay: allDay, Skip: skip}, nil
 }
 
-func (c *calendar) fromICS(cal *ical.Calendar, members []Member) (CalEvent, error) {
+// fromICS saves an event a calendar app sent. me is who sent it: a new event is theirs; and
+// taking showings out of someone else's repeating event (EXDATE, or ending it sooner) is
+// deleting, which only its creator or an admin may do (errCantDelete).
+func (c *calendar) fromICS(cal *ical.Calendar, members []Member, me *Member) (CalEvent, error) {
 	var ve *ical.Component
 	for _, child := range cal.Children {
 		if child.Name == ical.CompEvent && child.Props.Get(ical.PropRecurrenceID) == nil {
@@ -719,10 +742,14 @@ func (c *calendar) fromICS(cal *ical.Calendar, members []Member) (CalEvent, erro
 	id := ""
 	if n, err := c.find(uid); err == nil {
 		id, _ = n.field("famlogic_id")
+		if old := c.parse(n, members); id != "" && !mayDelete(me, old.By) && takesShowingsOut(old, skip, rr) {
+			return old, errCantDelete
+		}
 	}
 	if id != "" {
 		return c.save(id, in, members)
 	}
+	in.By = &me.ID
 	got, err = c.save("", in, members)
 	if err != nil {
 		return got, err
@@ -786,10 +813,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 	for _, m := range members {
 		colors[m.ID] = m.Color
 	}
+	editor := s.canEditCalendar(me)
 	for i := range events {
 		if events[i].Color == "" && len(events[i].Who) == 1 {
 			events[i].Color = colors[events[i].Who[0]]
 		}
+		events[i].CanDelete = editor && events[i].Calendar == "" && mayDelete(me, events[i].by)
 	}
 	sort.Slice(events, func(i, j int) bool { return events[i].Start < events[j].Start })
 	s.store.mu.RLock()
@@ -808,7 +837,11 @@ func (s *Server) handleEvent(w http.ResponseWriter, r *http.Request, me *Member)
 		writeError(w, http.StatusNotFound, "no such event")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.cal.parse(n, s.store.Members()))
+	ev := s.cal.parse(n, s.store.Members())
+	writeJSON(w, http.StatusOK, struct {
+		CalEvent
+		CanDelete bool `json:"canDelete,omitempty"`
+	}{ev, s.canEditCalendar(me) && mayDelete(me, ev.By)})
 }
 
 func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Member) {
@@ -827,6 +860,9 @@ func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Mem
 	if msg := in.check(id == ""); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
+	}
+	if id == "" {
+		in.By = &me.ID // who added it decides, with admins, who may delete it
 	}
 	ev, err := s.cal.save(id, in, s.store.Members())
 	if errors.Is(err, errNoEvent) {
@@ -902,6 +938,15 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 			return
 		}
 		at = time.UnixMilli(ms)
+	}
+	ev, err := s.cal.event(r.PathValue("id"), s.store.Members())
+	if err != nil {
+		writeError(w, http.StatusNotFound, "no such event")
+		return
+	}
+	if !mayDelete(me, ev.By) {
+		writeError(w, http.StatusForbidden, cantDeleteWhy(ev.By, s.nameOf(ev.By)))
+		return
 	}
 	if err := s.cal.removeShowings(r.PathValue("id"), scope, at, s.store.Members()); err != nil {
 		writeError(w, http.StatusNotFound, "no such event")

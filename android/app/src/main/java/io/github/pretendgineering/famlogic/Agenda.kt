@@ -76,7 +76,9 @@ data class CalOccurrence(val id: String, val title: String, val start: Long, val
     /** An outside calendar's name (school, holidays...) and color; "" for the family's own events, which can be changed. */
     val calendar: String = "", val color: String = "")
 data class CalData(val events: List<CalOccurrence>, val canEdit: Boolean)
-data class CalEventFull(val id: String, val title: String, val start: String, val end: String, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val rrule: String)
+data class CalEventFull(val id: String, val title: String, val start: String, val end: String, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val rrule: String,
+    /** The person may delete it: who added it, or an admin. */
+    val canDelete: Boolean = false)
 
 private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
 
@@ -93,7 +95,7 @@ suspend fun Api.events(from: Long, to: Long): CalData {
 }
 suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id").let {
     CalEventFull(it.optString("id"), it.optString("title"), it.optString("start"), it.optString("end"), it.optBoolean("allDay"),
-        strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optString("rrule"))
+        strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optString("rrule"), it.optBoolean("canDelete"))
 }
 suspend fun Api.saveEvent(id: String?, body: JSONObject) { call("POST", if (id == null) "/api/events" else "/api/events/$id", body) }
 /** Deletes an event. For a repeat, scope "one" or "after" takes out just the showing at [at] (or it and later ones). */
@@ -350,7 +352,7 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                     people.forEach { p -> FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) }) }
                 }
                 OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
-                if (existing != null) TextButton(onClick = {
+                if (existing != null && existing.canDelete) TextButton(onClick = {
                     if (existing.rrule.isNotEmpty() && at > 0) askScope = true
                     else scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).deleteEvent(existing.id) }; onDone() }
                 }) { Text("Delete this event", color = MaterialTheme.colorScheme.error) }

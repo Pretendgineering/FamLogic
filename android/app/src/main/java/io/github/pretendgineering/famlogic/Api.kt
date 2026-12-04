@@ -70,7 +70,9 @@ object Directory {
 }
 
 /** A note to yourself for arriving at (or leaving) a fence. */
-data class PlaceReminder(val id: String, val placeId: String, val text: String, val onLeave: Boolean, val repeat: Boolean = false, val name: String = "")
+data class PlaceReminder(val id: String, val placeId: String, val text: String, val onLeave: Boolean, val repeat: Boolean = false, val name: String = "",
+    /** The person may delete it: who set it, or an admin. */
+    val canDelete: Boolean = false)
 
 /** A shop, fuel station or school found near home. */
 data class NearbyPlace(val name: String, val lat: Double, val lon: Double, val kind: String, val category: String, val metres: Int)
@@ -747,7 +749,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
         val arr = request("GET", "/api/reminders").optJSONArray("reminders") ?: return emptyList()
         return (0 until arr.length()).map {
             val r = arr.getJSONObject(it)
-            PlaceReminder(r.getString("id"), r.optString("placeId"), r.optString("text"), r.optBoolean("onLeave", false), r.optBoolean("repeat", false), r.optString("name"))
+            PlaceReminder(r.getString("id"), r.optString("placeId"), r.optString("text"), r.optBoolean("onLeave", false), r.optBoolean("repeat", false), r.optString("name"), r.optBoolean("canDelete"))
         }
     }
 
@@ -756,7 +758,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
         val arr = request("GET", "/api/reminders?all=1").optJSONArray("reminders") ?: return emptyList()
         return (0 until arr.length()).map {
             val r = arr.getJSONObject(it)
-            PlaceReminder(r.getString("id"), r.optString("placeId"), r.optString("text"), r.optBoolean("onLeave", false), r.optBoolean("repeat", false), r.optString("name"))
+            PlaceReminder(r.getString("id"), r.optString("placeId"), r.optString("text"), r.optBoolean("onLeave", false), r.optBoolean("repeat", false), r.optString("name"), r.optBoolean("canDelete"))
         }
     }
 
