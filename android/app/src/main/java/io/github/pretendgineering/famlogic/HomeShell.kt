@@ -112,7 +112,9 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     if (current != Tab.Home) BackHandler { onTab(Tab.Home) }
     // A family display is all home screen; tiles open sections, Back returns.
     if (Access.isDisplay || tabs.size < 2) {
-        content(current)
+        // A family display (or a home with one section): Steward in the corner, a full circle,
+        // bigger on a display so he's easy to see and tap from across the room.
+        Box(Modifier.fillMaxSize().stewardWatches()) { content(current); AssistantButton(prefs, tileFor(current)) }
         return
     }
     // Children: the sections down the left side, every one of them (squeezed to fit, never scrolled), each a plain
@@ -138,15 +140,14 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                             }
                         }
                     }
-                    if (assistant) Box(
-                        Modifier.size(circle).clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Accent2)))
-                            .clickable(onClickLabel = "Ask ${Access.name("assistant")}") { Assistant.sheetOpen = true },
-                        contentAlignment = Alignment.Center,
-                    ) { androidx.compose.material3.Icon(FamIcons.Spark, contentDescription = "Ask ${Access.name("assistant")}", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(circle * .55f)) }
+                    // Steward himself, the same lively face as everywhere: tap to open, hold to talk.
+                    if (assistant) StewardOrb(prefs, tileFor(current), circle, ring = false)
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) { content(current); AssistantButton(prefs, tileFor(current)) }
+            Box(Modifier.weight(1f).fillMaxHeight().stewardWatches()) {
+                content(current); AssistantButton(prefs, tileFor(current))
+                if (assistant) StewardBubble(Alignment.BottomStart, 16.dp)
+            }
         }
         return
     }

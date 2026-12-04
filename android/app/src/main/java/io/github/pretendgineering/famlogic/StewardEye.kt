@@ -198,7 +198,7 @@ fun Modifier.stewardPress(prefs: Prefs, page: String): Modifier = composed {
  * circle sits off the screen's corner (the side is [onRight]), so the eye sits in the quarter you can see.
  */
 @Composable
-fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, onRight: Boolean = true, ring: Boolean = true) {
+fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, onRight: Boolean = true, ring: Boolean = true, interactive: Boolean = true) {
     val mood = StewardEye.mood
     val primary = MaterialTheme.colorScheme.primary
     // A pop while it listens, a little bounce when let go, a slow breath while it thinks.
@@ -239,7 +239,8 @@ fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, o
             .padding(if (ring) 4.dp else 0.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(Brush.linearGradient(listOf(primary, Accent2)))
-            .stewardPress(prefs, page),
+            // On a TV the remote does the asking (the orb is just his face).
+            .then(if (interactive) Modifier.stewardPress(prefs, page) else Modifier),
     ) {
         if (peeking) StewardFace(Modifier.fillMaxSize(), Offset(if (onRight) -30f else 30f, -30f), 13.dp, Offset(if (onRight) -30f else 30f, 0f), 14.dp, ink, tie.value, inward = if (onRight) -1f else 1f)
         else StewardFace(Modifier.fillMaxSize(), Offset(0f, -size.value * .04f), size * .2f, Offset(0f, size.value * .31f), size * .21f, ink, tie.value, inward = -1f)

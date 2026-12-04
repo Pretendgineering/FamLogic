@@ -50,6 +50,20 @@ App (all three builds):
 - [ ] Lists: long-press an item → **Change…** edits its words, who and day
 - [ ] Lists: the pin on a list card moves it to the top (and the Lists tile shows the pinned list); no pin in easy view
 
+## 0.10 New in 0.77.0
+
+Console:
+- [ ] The Steward button's face looks around and blinks; click elsewhere and it glances that way
+- [ ] Talking: it looks up while listening, then circles and frowns while thinking; the panel header has the small face
+
+App:
+- [ ] Display mode and the kids' layout: Steward is a full circle, not peeking, and still opens and talks
+- [ ] Phone and tablet: the peeking Steward behaves as before
+
+TV:
+- [ ] The side Steward button's eye follows the remote as you move between items
+- [ ] The Steward screen shows a big face that looks up while listening and circles while thinking
+
 ## 0.9 New in 0.76.0
 
 Console:

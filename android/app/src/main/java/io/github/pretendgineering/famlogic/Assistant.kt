@@ -281,11 +281,17 @@ fun androidx.compose.foundation.layout.BoxScope.AssistantButton(prefs: Prefs, pa
     ) {
     // Assistant's own look, so it's never mistaken for a page's button or a microphone:
     // a round orb in the theme's two colors with a white sparkle.
-    val size = if (Access.pictures || Access.big) 64.dp else 56.dp
-    StewardOrb(prefs, page, size, ring = false)
+    StewardOrb(prefs, page, orbSize(), ring = false)
     }
-    StewardBubble(if (prefs.assistantSide == "left") Alignment.BottomStart else Alignment.BottomEnd, 16.dp + (if (Access.pictures || Access.big) 64.dp else 56.dp) + 10.dp)
+    StewardBubble(if (prefs.assistantSide == "left") Alignment.BottomStart else Alignment.BottomEnd, 16.dp + orbSize() + 10.dp)
     AssistantSheet(prefs, page)
+}
+
+/** The floating Steward's size: big on a family display (seen from across the room), a little bigger in Easy view. */
+private fun orbSize() = when {
+    Access.isDisplay -> 96.dp
+    Access.pictures || Access.big -> 64.dp
+    else -> 56.dp
 }
 
 /** The bottom sheet Assistant's chat opens in. */

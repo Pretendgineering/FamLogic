@@ -1595,3 +1595,14 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 /* A person's picture in their circle. */
 .avatar.photo { background-size: cover; background-position: center; background-repeat: no-repeat; }
 .face-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* Steward's face: the theme's two colors, white eye and bow tie (as in the apps). */
+.steward-face { display: inline-block; border-radius: 50%; overflow: hidden; flex: none; background: linear-gradient(135deg, var(--accent), var(--secondary)); }
+.steward-face svg { display: block; transform-origin: 50% 50%; overflow: visible; }
+.steward-face .ring { opacity: 0; transition: opacity .3s; }
+.steward-face.thinking .ring { opacity: .75; }
+.steward-fab { width: 64px; height: 64px; overflow: visible; transition: box-shadow .2s; }
+.steward-fab .steward-face { box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 45%, transparent); }
+.steward-fab:has(.listening) { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 34px 8px color-mix(in srgb, var(--accent) 45%, transparent); }
+.steward-panel header .ri .steward-face { width: 30px; height: 30px; }
+.steward-fab .steward-face svg, .steward-panel header .ri .steward-face svg { width: 100%; height: 100%; }

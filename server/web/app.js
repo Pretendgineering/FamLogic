@@ -4969,6 +4969,104 @@ function crestLetter(ch) {
 
 function sosMark() { const s = el("span", { class: "sos-mark" }); s.innerHTML = icon("sos"); return s; }
 
+// ---- Steward's face, the same as in the apps: one round eye with a brow, and a bow tie.
+// It idly looks around and blinks, glances at wherever you click, looks up while it
+// listens and circles its eye while it thinks. Every face on the page shares one mood.
+const Steward = {
+  mood: "idle", faces: [], gaze: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, lid: 0, lidAim: 0, frown: 0, frownAim: 0,
+  spin: 0, nextLook: 0, nextBlink: 0, glanceUntil: 0, blinkAt: 0, bump: 1, frame: 0, still: matchMedia("(prefers-reduced-motion: reduce)").matches,
+  setMood(m) {
+    if (this.mood === m) return;
+    this.mood = m; this.bump = m === "listening" ? 1.12 : 0.92; this.nextLook = 0;
+    for (const f of this.faces) f.root.classList.toggle("thinking", m === "thinking"), f.root.classList.toggle("listening", m === "listening");
+    this.wake();
+  },
+  glance(x, y) {
+    const f = this.faces.find((f) => f.root.isConnected && f.root.getClientRects().length);
+    if (!f || this.mood !== "idle") return;
+    const r = f.eye.getBoundingClientRect(), dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2), d = Math.hypot(dx, dy);
+    if (d < 4) return;
+    const reach = 0.6 + 0.4 * Math.min(1, d / 260);
+    this.aim = { x: dx / d * reach, y: dy / d * reach }; this.glanceUntil = performance.now() + 1600; this.wake();
+  },
+  wake() { if (!this.frame) this.frame = requestAnimationFrame((t) => this.tick(t)); },
+  tick(t) {
+    this.frame = 0;
+    this.faces = this.faces.filter((f) => f.root.isConnected);
+    // Nothing to draw while every face is hidden (the button comes back with wake()).
+    if (!this.faces.length || document.hidden || !this.faces.some((f) => f.root.getClientRects().length)) return;
+    const m = this.mood;
+    if (m === "listening") { this.aim = { x: 0, y: -0.35 }; this.lidAim = 0; this.frownAim = 0; }
+    else if (m === "thinking") { this.spin += 0.05; this.aim = { x: Math.cos(this.spin) * 0.55, y: Math.sin(this.spin) * 0.55 }; this.lidAim = 0.34; this.frownAim = 0.9; }
+    else {
+      this.lidAim = 0; if (this.frownAim > 0.85) this.frownAim = 0;
+      if (t > this.glanceUntil && t > this.nextLook && !this.still) {
+        const a = Math.random() * 6.283, r = 0.25 + Math.random() * 0.6;
+        this.aim = Math.random() < 0.3 ? { x: 0, y: 0 } : { x: Math.cos(a) * r, y: Math.sin(a) * r };
+        this.nextLook = t + 1200 + Math.random() * 2800;
+      }
+      // A blink every few seconds (sometimes a raised brow instead).
+      if (!this.nextBlink) this.nextBlink = t + 2500 + Math.random() * 4000;
+      if (t > this.nextBlink) {
+        if (Math.random() < 0.8) this.blinkAt = t; else { this.frownAim = (Math.random() < 0.5 ? 1 : -1) * 0.6; setTimeout(() => { if (this.mood === "idle") this.frownAim = 0; }, 1200); }
+        this.nextBlink = t + 2500 + Math.random() * 4000;
+      }
+    }
+    const k = m === "thinking" ? 0.5 : t < this.glanceUntil ? 0.16 : 0.05;
+    this.gaze.x += (this.aim.x - this.gaze.x) * k; this.gaze.y += (this.aim.y - this.gaze.y) * k;
+    const since = t - this.blinkAt;
+    const blink = since < 70 ? since / 70 : since < 200 ? 1 - (since - 70) / 130 : 0;
+    this.lid += (Math.max(this.lidAim, blink) - this.lid) * (blink ? 0.9 : 0.15);
+    this.frown += (this.frownAim - this.frown) * 0.12;
+    this.bump += (1 - this.bump) * 0.12;
+    const breath = m === "thinking" ? 1 + 0.045 * (0.5 + 0.5 * Math.sin(t / 220)) : 1;
+    for (const f of this.faces) f.draw(this, breath * (m === "listening" ? Math.max(this.bump, 1.08) : this.bump), t);
+    this.frame = requestAnimationFrame((t2) => this.tick(t2));
+  },
+};
+document.addEventListener("pointerdown", (e) => Steward.glance(e.clientX, e.clientY), true);
+document.addEventListener("visibilitychange", () => Steward.wake());
+
+// A Steward face in a circle (the theme's two colors), [size] pixels across.
+let stewardFaceN = 0;
+function stewardFace(size) {
+  const id = "sf" + (++stewardFaceN);
+  const root = el("span", { class: "steward-face", style: `width:${size}px;height:${size}px`, "aria-hidden": "true" });
+  root.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%">
+    <defs><clipPath id="${id}"><path/></clipPath>
+      <radialGradient id="${id}g"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <circle class="glow" r="17" fill="url(#${id}g)"/>
+    <circle class="ring" r="17" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="22 85"/>
+    <g clip-path="url(#${id})"><circle class="dot" r="10" fill="#fff"/></g>
+    <g class="tie" transform="translate(50 79)">
+      <path d="M-14 1.5 L-3.4 15.5 M14 1.5 L3.4 15.5" stroke="#fff" stroke-opacity=".4" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+      <path d="M-2.5 1.9 L-6.3 6.5 L-1.3 7.3Z M2.5 1.9 L6.3 6.5 L1.3 7.3Z" fill="#fff" fill-opacity=".45"/>
+      <g class="bow"><path d="M-2.1 -1.7 Q-6.3 -6.5 -10.5 -4.8 Q-11.8 0 -10.5 4.8 Q-6.3 6.5 -2.1 1.7Z M2.1 -1.7 Q6.3 -6.5 10.5 -4.8 Q11.8 0 10.5 4.8 Q6.3 6.5 2.1 1.7Z" fill="#fff"/>
+        <rect x="-2.6" y="-2.5" width="5.2" height="5" rx="1.9" fill="#fff"/></g>
+    </g></svg>`;
+  const svg = root.firstElementChild;
+  const q = (sel) => svg.querySelector(sel);
+  const dot = q(".dot"), glow = q(".glow"), ring = q(".ring"), brow = q("clipPath path"), bow = q(".bow");
+  const f = {
+    root, eye: dot,
+    draw(S, scale, t) {
+      const r = 10 * (S.mood === "listening" ? 1.15 : 1), cx = 50 + S.gaze.x * r * 0.9, cy = 46 + S.gaze.y * r * 0.9;
+      dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("r", r);
+      glow.setAttribute("cx", cx); glow.setAttribute("cy", cy);
+      ring.setAttribute("cx", cx); ring.setAttribute("cy", cy);
+      ring.setAttribute("transform", `rotate(${(t / 3.6) % 360} ${cx} ${cy})`);
+      // The brow: a straight line cutting the dot's top, lowered to blink, slanted to frown.
+      const y = cy - r + Math.min(1, Math.max(0, S.lid)) * 2 * r, dy = -S.frown * r * 0.55;
+      brow.setAttribute("d", `M${cx - 14} ${y - dy} L${cx + 14} ${y + dy} L${cx + 14} ${cy + 14} L${cx - 14} ${cy + 14}Z`);
+      bow.setAttribute("transform", `rotate(${(S.bump - 1) * 90})`);
+      svg.style.transform = `scale(${scale.toFixed(3)})`;
+    },
+  };
+  Steward.faces.push(f);
+  Steward.wake();
+  return root;
+}
+
 // ---- Assistant, from any page: a small round button in the corner (not on Chat,
 // which has its own voice). It opens a panel that knows which page you're on, and
 // the page redraws after each answer so changes show at once.
@@ -4981,10 +5079,11 @@ function assistantAllowed() {
 function assistantFab() {
   const fab = $("#steward-fab");
   if (!fab) return;
-  if (!fab.childElementCount) { fab.innerHTML = icon("spark"); $("#steward-icon").innerHTML = icon("spark"); $("#steward-talk").innerHTML = icon("mic"); }
+  if (!fab.childElementCount) { fab.append(stewardFace(64)); $("#steward-icon").append(stewardFace(30)); $("#steward-talk").innerHTML = icon("mic"); }
   $("#steward-talk").hidden = !serverFeatures.includes("voice-stt");
   const page = STEWARD_PAGES.includes(view) || (moduleInfo(view) && view !== "chat" && view !== "agents");
   fab.hidden = !(assistantAllowed() && page) || !$("#steward-panel").hidden;
+  Steward.wake();
   if (!page) $("#steward-panel").hidden = true;
   $("#steward-where").textContent = view === "home" ? "" : "· " + (moduleInfo(view) ? displayName(moduleInfo(view)) : view.charAt(0).toUpperCase() + view.slice(1));
 }
@@ -5008,6 +5107,7 @@ function assistantDraw(msgs, undo) {
 $("#steward-fab")?.addEventListener("click", async () => {
   $("#steward-panel").hidden = false;
   $("#steward-fab").hidden = true;
+  Steward.wake();
   $("#steward-title").textContent = displayName(moduleInfo("agents") || { name: "Steward" });
   assistantDraw([]);
   try { const res = await api("GET", "/api/steward"); assistantDraw(res.messages || [], res); } catch (err) { assistantDraw([{ role: "assistant", text: err.message }]); }
@@ -5029,11 +5129,13 @@ $("#steward-form")?.addEventListener("submit", async (ev) => {
 async function assistantSay(text) {
   const shown = [...$("#steward-msgs").querySelectorAll("li:not(.hint)")].map((li) => ({ role: li.classList.contains("mine") ? "user" : "assistant", text: li.textContent }));
   assistantDraw([...shown, { role: "user", text }, { role: "assistant", text: "Thinking…" }], { canUndo: false });
+  Steward.setMood("thinking");
   try {
     const res = await api("POST", "/api/steward", { text, page: view });
     assistantDraw(res.messages || [], res);
     assistantAfter();
   } catch (err) { assistantDraw([...shown, { role: "user", text }, { role: "assistant", text: err.message }]); }
+  finally { Steward.setMood("idle"); }
 }
 
 // Talk to Assistant from the console: hold the microphone button, let go to send. The
@@ -5051,12 +5153,14 @@ async function talkStart() {
     src.connect(node); node.connect(ctx.destination);
     talkRec = { stream, ctx, node, chunks, started: Date.now() };
     $("#steward-talk").classList.add("listening");
+    Steward.setMood("listening");
   } catch (_) { alert("The browser couldn't use a microphone here (it needs https, and permission)."); }
 }
 async function talkStop() {
   const r = talkRec; talkRec = null;
   if (!r) return;
   $("#steward-talk").classList.remove("listening");
+  Steward.setMood("idle");
   r.node.disconnect(); r.stream.getTracks().forEach((t) => t.stop()); await r.ctx.close();
   if (Date.now() - r.started < 400) return; // a tap, not a hold
   const n = r.chunks.reduce((a, c) => a + c.length, 0);

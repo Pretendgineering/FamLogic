@@ -164,6 +164,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -1299,7 +1301,8 @@ private fun AssistantOrb(look: Look, onClick: () -> Unit) {
             Modifier.size(64.dp).tvFocus(look, look.accent, 32.dp, grow = 1.12f, ring = look.ink) { focused = it }.clickable(onClickLabel = "Ask Steward", onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(FamIcons.Spark, "Ask Steward", tint = look.onAccent, modifier = Modifier.size(32.dp))
+            // Steward's own face, the same as on phones and the web: his eye follows the remote's selection.
+            StewardOrb(Prefs(LocalContext.current), "display", 64.dp, ring = false, interactive = false)
         }
         SideBubble("Steward", focused, look)
     }
@@ -1312,9 +1315,15 @@ private fun AssistantOrb(look: Look, onClick: () -> Unit) {
  */
 private fun Modifier.tvFocus(look: Look, base: Color, radius: Dp, grow: Float = 1.06f, fill: Boolean = false, ring: Color = look.accent, onFocus: (Boolean) -> Unit = {}): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
+    var box by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val t by animateFloatAsState(if (focused) 1f else 0f, tween(200, easing = FastOutSlowInEasing), label = "focus")
     this
-        .onFocusChanged { if (focused != it.isFocused) { focused = it.isFocused; onFocus(it.isFocused) } }
+        .onGloballyPositioned { box = it.boundsInRoot() }
+        .onFocusChanged {
+            if (focused != it.isFocused) { focused = it.isFocused; onFocus(it.isFocused) }
+            // Steward glances at whatever the remote lands on.
+            if (it.isFocused && !box.isEmpty) { StewardEye.touch = box.center; StewardEye.touchSeq++ }
+        }
         .graphicsLayer { val k = 1f + (grow - 1f) * t; scaleX = k; scaleY = k }
         .drawWithContent {
             val r = radius.toPx()
@@ -1516,7 +1525,12 @@ private fun AssistantView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit
     val scope = rememberCoroutineScope()
     var heard by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
-    var state by remember { mutableStateOf("ready") } // ready, thinking, answered, nomic
+    var state by remember { mutableStateOf("ready") } // ready, listening, thinking, answered, nomic
+    // Steward's face shows what he's doing: looking up while he listens, his eye circling while he thinks.
+    LaunchedEffect(state) {
+        StewardEye.mood = when (state) { "listening" -> StewardEye.Mood.Listening; "thinking" -> StewardEye.Mood.Thinking; else -> StewardEye.Mood.Idle }
+    }
+    DisposableEffect(Unit) { onDispose { StewardEye.mood = StewardEye.Mood.Idle } }
     fun ask(text: String) {
         if (text.isBlank()) { state = "ready"; return }
         heard = text; answer = ""; state = "thinking"
@@ -1538,7 +1552,7 @@ private fun AssistantView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Steward")
-        try { listen.launch(i) } catch (_: ActivityNotFoundException) { state = "nomic" }
+        try { listen.launch(i); state = "listening" } catch (_: ActivityNotFoundException) { state = "nomic" }
     }
     LaunchedEffect(Unit) {
         runCatching { api.assistantClear() } // each question on the TV starts fresh
@@ -1546,15 +1560,20 @@ private fun AssistantView(prefs: Prefs, api: Api, look: Look, onBack: () -> Unit
     }
     val focus = remember { FocusRequester() }
     ViewFrame("Steward", look, { Voice.stop(); onBack() }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.Top) {
+        // Steward in full, big enough to see from the sofa.
+        StewardOrb(prefs, "display", 180.dp, ring = false, interactive = false)
         Column(Modifier.widthIn(max = 1000.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (heard.isNotEmpty()) Text("“$heard”", color = look.soft, fontSize = 24.sp, fontFamily = Serif)
             when (state) {
+                "listening" -> Text("Listening…", color = look.soft, fontSize = 24.sp)
                 "thinking" -> Text("Thinking…", color = look.soft, fontSize = 24.sp)
                 "answered" -> Text(answer, color = look.ink, fontSize = 30.sp, lineHeight = 40.sp, fontFamily = Serif)
                 "nomic" -> Text("This TV has no speech recognizer for Steward to listen with.", color = look.soft, fontSize = 22.sp)
                 else -> Text("Press Ask, then speak into the remote.", color = look.soft, fontSize = 22.sp)
             }
             if (state != "nomic") TvButton(if (heard.isEmpty()) "Ask" else "Ask again", look, Modifier.focusRequester(focus), icon = Icons.Filled.Mic) { start() }
+        }
         }
     }
     if (state == "answered") FocusWhenReady(focus, heard)
