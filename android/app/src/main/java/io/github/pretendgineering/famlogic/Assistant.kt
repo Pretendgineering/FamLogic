@@ -234,7 +234,9 @@ object FabSpot {
 fun Modifier.pageFab(): Modifier {
     val key = androidx.compose.runtime.remember { Any() }
     androidx.compose.runtime.DisposableEffect(key) { onDispose { FabSpot.widths.remove(key) } }
-    return this.padding(bottom = if (FabSpot.orbOnRight) 72.dp else 0.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
+    // Low on the page, a few pixels off the bottom (the Scaffold's usual 16 dp margin, less 8);
+    // above Steward's circle when that stands at the bottom bar's right end.
+    return this.offset(y = if (FabSpot.orbOnRight) 0.dp else 8.dp).padding(bottom = if (FabSpot.orbOnRight) 72.dp else 0.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
 }
 
 /** On something along the bottom (a message box, a sheet): Assistant's button sits above it. */

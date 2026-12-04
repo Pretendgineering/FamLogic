@@ -256,6 +256,8 @@ fun CalTimeline(
     onEvent: ((CalOccurrence) -> Unit)? = null,
     dayWidth: androidx.compose.ui.unit.Dp? = null,
     onDay: ((Long) -> Unit)? = null,
+    /** Room after the last hour, so it scrolls clear of a button over the bottom. */
+    bottomSpace: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val days = CalDays.days(mode, anchor)
     val long = { o: CalOccurrence -> o.allDay || o.end - o.start >= 86_400_000L }
@@ -311,7 +313,7 @@ fun CalTimeline(
             // Opens at the morning (or the day's first event), not at midnight.
             LaunchedEffect(mode, anchor) { if (!fit) scroll.scrollTo(with(density) { (hourH * maxOf(0, minOf(firstEv ?: 7, 7) - 1)).roundToPx() }) }
             val line = colors.soft.copy(alpha = .22f)
-            Row(Modifier.fillMaxSize().then(if (fit) Modifier else Modifier.verticalScroll(scroll))) {
+            Row(Modifier.fillMaxSize().then(if (fit) Modifier else Modifier.verticalScroll(scroll).padding(bottom = bottomSpace))) {
                 Column(Modifier.width(gutter)) {
                     for (h in from until to) Box(Modifier.height(hourH).fillMaxWidth()) {
                         if (h > from) Text(Clock.time(CalDays.day(anchor) + h * 3_600_000L), Modifier.offset(y = (-7).dp).padding(end = 4.dp).align(Alignment.TopEnd),

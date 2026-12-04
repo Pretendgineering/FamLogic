@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -170,7 +172,17 @@ fun CalendarScreen(prefs: Prefs) {
         }
         if (mode != CalMode.List) {
             val colors = CalColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-            Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 12.dp)) {
+            // A sideways swipe goes to the next or last day, few days, week or month (as the arrows do).
+            // A week that scrolls sideways on a phone keeps the swipe for scrolling.
+            val swipeTo = androidx.compose.ui.platform.LocalDensity.current.run { 72.dp.toPx() }
+            val swipe = Modifier.pointerInput(mode) {
+                var dx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dx = 0f },
+                    onDragEnd = { if (kotlin.math.abs(dx) > swipeTo) { val way = if (dx < 0) 1 else -1; anchor = CalDays.step(mode, anchor, way); picked = anchor } },
+                ) { change, amount -> dx += amount; change.consume() }
+            }
+            Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 12.dp).then(swipe)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { anchor = CalDays.step(mode, anchor, -1) }) { Text("‹", style = MaterialTheme.typography.titleLarge) }
                     Text(CalDays.title(mode, anchor), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -179,11 +191,20 @@ fun CalendarScreen(prefs: Prefs) {
                 }
                 // A tap picks a day; a double tap opens it on its own.
                 val pick: @Composable (Long) -> Modifier = { d -> Modifier.pointerInput(d) { detectTapGestures(onTap = { picked = d }, onDoubleTap = { mode = CalMode.Day; anchor = d; picked = d }) } }
+                // The new days slide in from the side they were swiped to.
+                androidx.compose.animation.AnimatedContent(anchor, Modifier.weight(1f), label = "calendar", transitionSpec = {
+                    val way = if (targetState > initialState) 1 else -1
+                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(240)) { it * way / 3 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)))
+                        .togetherWith(androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(200)) { -it * way / 3 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)))
+                }) { shownAnchor ->
+                Column(Modifier.fillMaxSize()) {
                 if (mode == CalMode.Month) {
-                    CalMonthGrid(anchor, range, colors, picked, Modifier.weight(1f), dayModifier = pick)
+                    CalMonthGrid(shownAnchor, range, colors, picked, Modifier.weight(1f), dayModifier = pick)
                     CalDayList(picked, range, colors, Modifier.padding(vertical = 8.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState()))
                 } else {
-                    CalTimeline(mode, anchor, range, colors, Modifier.weight(1f).padding(bottom = 88.dp),
+                    // The hours run all the way down (no empty band over the bottom bar); the last
+                    // ones scroll up clear of the Add button.
+                    CalTimeline(mode, shownAnchor, range, colors, Modifier.weight(1f), bottomSpace = 88.dp,
                         onSlot = if (data.canEdit) { d, mins ->
                             val f = { m: Int -> "%02d:%02d".format((m / 60).coerceAtMost(23), m % 60) }
                             preset = Triple(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date(d)), f(mins), f(minOf(mins + 60, 23 * 60 + 59)))
@@ -195,6 +216,8 @@ fun CalendarScreen(prefs: Prefs) {
                             ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp - 46.dp) / 3) else null,
                         // Tap a day's name to open that day on its own (add, view and change its events there).
                         onDay = if (mode != CalMode.Day) { d -> mode = CalMode.Day; anchor = d; picked = d } else null)
+                }
+                }
                 }
             }
             return@Scaffold

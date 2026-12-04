@@ -16,7 +16,7 @@ func TestWeatherAndFridge(t *testing.T) {
 		now := time.Now().Unix()
 		fmt.Fprintf(w, `{"current":{"temperature_2m":12.5,"weather_code":61},
 			"hourly":{"time":[%d,%d,%d],"temperature_2m":[12,13,14],"weather_code":[61,3,0]},
-			"daily":{"temperature_2m_max":[15],"temperature_2m_min":[7],"precipitation_probability_max":[80]}}`, now+60, now+3660, now+7260)
+			"daily":{"time":[%d,%d],"weather_code":[61,0],"temperature_2m_max":[15,18],"temperature_2m_min":[7,9],"precipitation_probability_max":[80,5]}}`, now+60, now+3660, now+7260, now, now+86400)
 	}))
 	defer om.Close()
 	old := weatherURL
@@ -35,6 +35,11 @@ func TestWeatherAndFridge(t *testing.T) {
 	st, wx := e.status("GET", "/api/weather", f.mom, nil)
 	if st != 200 || wx["text"] != "Rain" || wx["high"].(float64) != 15 || wx["rain"].(float64) != 80 {
 		t.Fatalf("weather: %d %v", st, wx)
+	}
+	// The week ahead, a day at a time.
+	days, _ := wx["days"].([]any)
+	if len(days) != 2 || days[1].(map[string]any)["text"] != "Clear" || days[1].(map[string]any)["high"].(float64) != 18 || !strings.Contains(asked, "forecast_days=7") {
+		t.Fatalf("days: %v (%s)", wx["days"], asked)
 	}
 	// Only the rounded position leaves home.
 	if !strings.Contains(asked, "latitude=51.50") || strings.Contains(asked, "51.5012") {

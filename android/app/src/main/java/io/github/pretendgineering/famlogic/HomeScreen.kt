@@ -347,9 +347,10 @@ fun HomeScreen(
                         "quiet" -> shortcut = "quiet"
                         "startroutine" -> shortcut = "startroutine"
                         "feed" -> onOpen(Tab.Home) // the feed is a swipe right of Home
-                        "today" -> onOpen(Tab.Chores)
-                        "whoshome" -> onOpen(Tab.Map)
-                        "countdown", "clock", "weather", "note" -> {}
+                        // Small glance tiles: a pop-up with what the tile shows when it's big.
+                        "today", "whoshome", "countdown", "note" -> shortcut = "pop.$id"
+                        "weather" -> shortcut = "weather"
+                        "clock" -> {}
                         in SOON_TILES -> Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
                         else -> if (id.startsWith("convo.")) onOpenChat(id.removePrefix("convo."))
                     }
@@ -411,10 +412,10 @@ fun HomeScreen(
                     "today" -> TodayTile(prefs, h, t.w(cols), t.h(), big, onOpen)
                     "feed" -> FeedTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Home) }
                     "whoshome" -> WhosHomeTile(members, h, t.w(cols), t.h(), big) { onOpen(Tab.Map) }
-                    "countdown" -> CountdownTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }
+                    "countdown" -> CountdownTile(prefs, h, t.w(cols), t.h(), big) { if (t.w(cols) == 1 && t.h() == 1) shortcut = "pop.countdown" else onOpen(Tab.Calendar) }
                     "clock" -> ClockTile(h, t.w(cols), t.h(), big)
                     "note" -> NoteTile(prefs, h, t.w(cols), t.h(), big)
-                    "weather" -> WeatherTile(prefs, h, t.w(cols), t.h(), big)
+                    "weather" -> WeatherTile(prefs, h, t.w(cols), t.h(), big) { shortcut = "weather" }
                     "convo.new" -> SimpleTile(Access.name(t.id), "Choosing a chat…", h, big, icon = tileIcon(t.id)) {}
                     else -> if (t.id.startsWith("convo.")) {
                         ConvoTile(chats.find { it.id == t.id.removePrefix("convo.") }, members, prefs.memberId, big, h, onOpenChat, label = t.w(cols) > 1)
@@ -492,6 +493,11 @@ fun HomeScreen(
         "ride" -> PickupPopup(prefs, members) { shortcut = "" }
         "quickadd" -> QuickAddPopup(prefs) { shortcut = "" }
         "quiet" -> QuietPopup(prefs) { shortcut = "" }
+        "weather" -> WeatherWeekPopup(prefs) { shortcut = "" }
+        "pop.today" -> TilePopup(Access.name("today"), { shortcut = "" }) { h -> TodayTile(prefs, h, 3, 3, false) { tab -> shortcut = ""; onOpen(tab) } }
+        "pop.whoshome" -> TilePopup(Access.name("whoshome"), { shortcut = "" }, open = "Open the map" to { shortcut = ""; onOpen(Tab.Map) }) { h -> WhosHomeTile(members, h, 3, 3, false) { shortcut = ""; onOpen(Tab.Map) } }
+        "pop.countdown" -> TilePopup(Access.name("countdown"), { shortcut = "" }, open = "Open the calendar" to { shortcut = ""; onOpen(Tab.Calendar) }) { h -> CountdownTile(prefs, h, 3, 3, false) { shortcut = ""; onOpen(Tab.Calendar) } }
+        "pop.note" -> TilePopup(Access.name("note"), { shortcut = "" }) { h -> NoteTile(prefs, h, 3, 3, false) }
         "startroutine" -> {
             LaunchedEffect(Unit) { RoutinePlans.refresh(prefs) }
             val rs = RoutinePlans.data?.routines.orEmpty()
@@ -862,9 +868,10 @@ private fun TileBoard(
             editing?.onChange?.invoke(list)
         }
     }
-    // Resizing by an edge: an outline follows the finger exactly; the tile itself only
-    // changes size when it's let go (to the nearest whole size), so nothing reflows
-    // under the finger and nothing can flip back and forth.
+    // Resizing by an edge: an outline follows the finger exactly, and each time it passes
+    // a whole size the tile takes that size and the tiles around it move out of the way
+    // (as they do when a tile is carried). The size comes from the finger alone, never
+    // from where the tile has ended up, so it can't flip back and forth.
     var resizeStart by remember { mutableStateOf(Rect.Zero) }
     var resizeEdge by remember { mutableStateOf('r') }
     /** The outline while resizing (root coordinates). */
@@ -898,17 +905,45 @@ private fun TileBoard(
         }
     }
     var ghostSeen by remember { mutableStateOf("") }
+    // The tiles in reading order (top to bottom, left to right) as they were when the
+    // stretch began, with the stretched tile first in its row: placed in this order,
+    // a bigger tile pushes the tiles beside and below it along instead of jumping
+    // past them. The same for every kind of tile, SOS included.
+    var stretchOrder by remember { mutableStateOf<List<HomeTile>>(emptyList()) }
+    var stretchRow by remember { mutableStateOf(0) }
+    fun beginStretch(id: String) {
+        stretchRow = spots[id]?.row ?: 0
+        stretchOrder = current.sortedWith(compareBy<HomeTile>({ spots[it.id]?.row ?: Int.MAX_VALUE }, { if (it.id == id) -1 else spots[it.id]?.col ?: 0 }))
+        // A tile in a row above that hangs down into this one stays ahead of it.
+    }
+    fun stretched(id: String, t: HomeTile): List<HomeTile> {
+        val base = stretchOrder.ifEmpty { current }
+        // Tiles from later rows that the old layout had pinned to a column flow freely, so they can move aside.
+        return base.map { o ->
+            when {
+                o.id == id -> t
+                (spots[o.id]?.row ?: 0) >= stretchRow && o.col() != null -> o.copy(size = o.size.substringBefore('@'))
+                else -> o
+            }
+        }
+    }
     fun stretch() {
         val id = resizing ?: return
-        // A tick each time the outline passes a whole size (the tile doesn't move yet).
-        val g = ghostSize(id)?.size ?: return
-        if (g != ghostSeen) { if (ghostSeen.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); ghostSeen = g }
+        // Each time the outline passes a whole size: a tick, and the tiles around make room.
+        val t = ghostSize(id) ?: return
+        if (t.size != ghostSeen) {
+            if (ghostSeen.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            ghostSeen = t.size
+            val list = stretched(id, t)
+            if (list != current) editing?.onChange?.invoke(list)
+        }
     }
     fun finishStretch() {
         val id = resizing ?: return
-        ghostSize(id)?.let { t -> editing?.onChange?.invoke(current.map { if (it.id == id) t else it }) }
+        ghostSize(id)?.let { t -> val list = stretched(id, t); if (list != current) editing?.onChange?.invoke(list) }
         resizing = null
         ghostSeen = ""
+        stretchOrder = emptyList()
     }
 
     // Near the top or bottom while dragging, the board scrolls by itself.
@@ -1051,6 +1086,7 @@ private fun TileBoard(
                     resizeStart = bounds[sel] ?: Rect.Zero
                     resizeEdge = grabbed
                     resizing = sel
+                    beginStretch(sel)
                 }
                 while (true) {
                     val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
@@ -1060,6 +1096,7 @@ private fun TileBoard(
                         resizeStart = bounds[sel] ?: Rect.Zero
                         resizeEdge = grabbed
                         resizing = sel
+                        beginStretch(sel)
                     }
                     if (moved) { c.consume(); finger = boardAt + c.position; stretch() }
                 }

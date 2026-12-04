@@ -2,6 +2,13 @@ package io.github.pretendgineering.famlogic
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
@@ -216,6 +223,10 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     val orbRight = prefs.assistantSide != "left"
     androidx.compose.runtime.SideEffect { FabSpot.orbOnRight = orbInBar && orbRight }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { FabSpot.orbOnRight = false } }
+    // Every section picked in Look and Feel; the bar scrolls sideways when they don't all fit.
+    val shown = if (current in bar || current !in tabs) bar else bar + current
+    var swipeDx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var preview by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Tab?>(null) }
     Box(Modifier.fillMaxSize().stewardWatches()) {
     Scaffold(
         bottomBar = {
@@ -224,14 +235,49 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                 enter = slideInVertically(tween(260)) { it } + expandVertically(tween(260), expandFrom = Alignment.Top),
                 exit = slideOutVertically(tween(220)) { it } + shrinkVertically(tween(220), shrinkTowards = Alignment.Top),
             ) {
-                // Every section picked in Look and Feel; the bar scrolls sideways when they don't all fit.
-                val shown = if (current in bar || current !in tabs) bar else bar + current
-                AssistantNavBar(shown, current, big, haptics, orbInBar, orbRight, onTab)
+                AssistantNavBar(shown, preview ?: current, big, haptics, orbInBar, orbRight, onTab)
             }
         },
     ) { padding ->
         // The screens have their own top bars; this just keeps them above the tab bar.
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content(current); if (!orbInBar) AssistantButton(prefs, tileFor(current)) }
+        // A sideways swipe moves to the next or previous section, in the bar's order. Anything inside that
+        // swipes sideways itself (the map, the calendar, the feed, chat bubbles) gets the swipe first.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val swipeAt = with(density) { 96.dp.toPx() }
+        Box(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+                .pointerInput(shown, current) {
+                    if (current == Tab.Map) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragStart = { swipeDx = 0f },
+                        onDragCancel = { swipeDx = 0f; preview = null },
+                        onDragEnd = {
+                            val to = preview
+                            swipeDx = 0f; preview = null
+                            if (to != null && to != current) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(to) }
+                        },
+                    ) { change, dx ->
+                        change.consume()
+                        swipeDx += dx
+                        val i = shown.indexOf(current)
+                        val j = if (swipeDx < -swipeAt) i + 1 else if (swipeDx > swipeAt) i - 1 else i
+                        preview = shown.getOrNull(j)?.takeIf { i >= 0 && j != i }
+                    }
+                },
+        ) {
+            androidx.compose.animation.AnimatedContent(
+                current,
+                Modifier.fillMaxSize().graphicsLayer { translationX = swipeDx * .25f },
+                transitionSpec = {
+                    // Slides the way the bar runs, so a jump to a far section slides straight there.
+                    val dir = if (shown.indexOf(targetState) >= shown.indexOf(initialState)) 1 else -1
+                    (slideInHorizontally(tween(260)) { it * dir / 3 } + androidx.compose.animation.fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(260)) { -it * dir / 3 } + androidx.compose.animation.fadeOut(tween(180)))
+                },
+                label = "section",
+            ) { t -> content(t) }
+            if (!orbInBar) AssistantButton(prefs, tileFor(current))
+        }
     }
     if (orbInBar) {
         // Layered over the bar's top edge, in the corner the person chose, so the sections scroll by underneath.
@@ -260,12 +306,29 @@ private fun AssistantNavBar(
     shown: List<Tab>, current: Tab, big: Boolean, haptics: androidx.compose.ui.hapticfeedback.HapticFeedback,
     reserve: Boolean, orbRight: Boolean, onTab: (Tab) -> Unit,
 ) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.material3.Surface(Modifier.fillMaxWidth(), color = androidx.compose.material3.NavigationBarDefaults.containerColor, tonalElevation = androidx.compose.material3.NavigationBarDefaults.Elevation) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.navigationBars).fillMaxWidth().height(80.dp)) {
             val room = if (reserve) 112.dp else 0.dp
             val itemW = maxOf(76.dp, (maxWidth - room) / shown.size)
+            val scroll = androidx.compose.foundation.rememberScrollState()
+            // Keeps the picked section in view (after a swipe, say).
+            val at = shown.indexOf(current)
+            androidx.compose.runtime.LaunchedEffect(at, scroll.maxValue) {
+                if (at < 0 || scroll.maxValue == 0) return@LaunchedEffect
+                val w = with(density) { itemW.toPx() }
+                val view = with(density) { (maxWidth - room).toPx() }
+                val left = at * w + (if (reserve && !orbRight) with(density) { room.toPx() } else 0f)
+                val target = when {
+                    left < scroll.value -> left
+                    left + w > scroll.value + view -> left + w - view
+                    else -> return@LaunchedEffect
+                }
+                scroll.animateScrollTo(target.toInt().coerceIn(0, scroll.maxValue))
+            }
             Row(
-                Modifier.fillMaxSize().horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                Modifier.fillMaxSize().navFade(scroll, if (reserve) room else 0.dp, orbRight)
+                    .horizontalScroll(scroll)
                     .padding(start = if (reserve && !orbRight) room else 0.dp, end = if (reserve && orbRight) room else 0.dp),
             ) {
                 shown.forEach { t ->
@@ -301,6 +364,39 @@ private fun AssistantNavBar(
         }
     }
 }
+
+/**
+ * Fades the bar's sections out as they slide under the assistant's circle, and at the far edge when there's
+ * more to scroll that way, so it's plain the bar scrolls.
+ */
+private fun Modifier.navFade(scroll: androidx.compose.foundation.ScrollState, room: androidx.compose.ui.unit.Dp, orbRight: Boolean): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            if (scroll.maxValue == 0) return@drawWithContent
+            val w = size.width
+            val edge = 28.dp.toPx()
+            val orb = room.toPx()
+            // Toward the circle: sections fade as they go under it, while more waits that way.
+            val moreOrbSide = if (orbRight) scroll.value < scroll.maxValue else scroll.value > 0
+            val moreFarSide = if (orbRight) scroll.value > 0 else scroll.value < scroll.maxValue
+            val clear = Color.Black
+            val gone = Color.Transparent
+            if (moreOrbSide) {
+                val (a, b) = if (orbRight) (w - orb - edge) to (w - orb * .45f) else (orb + edge) to (orb * .45f)
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(0f to clear, 1f to gone, startX = a, endX = b),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+            if (moreFarSide) {
+                val (a, b) = if (orbRight) edge to 0f else (w - edge) to w
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(0f to clear, 1f to gone, startX = a, endX = b),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+        }
 
 /** The home tile that opens a section. */
 private fun tileFor(t: Tab) = when (t) {

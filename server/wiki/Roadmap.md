@@ -184,6 +184,14 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.74.0: Swipe between sections, tile pop-ups
+
+- App: swipe sideways to move between sections in the bottom bar's order; the bar's highlight follows the swipe, and a tap on a far section slides straight there.
+- App: the bottom bar fades its sections as they slide under Steward's circle (and at the far edge), so it's clear the bar scrolls.
+- App home: stretching a tile pushes the tiles after it out of the way as you go. Tapping the weather tile shows the week; tapping the today, who's home, countdown and note tiles opens a larger view. Tapping the picture frame shows the photo full size.
+- App calendar: swipe sideways to move by days, weeks or months; the black bar under the day view is gone.
+- App: the Add buttons sit lower, clear of Steward's circle, and Chitchat's button reads **New chat**.
+
 ### ✅ 0.73.0: Change list items, pin lists
 
 - List items can be changed after they're made (words, who, day and fence) in the console and the app, instead of removing and adding them again.

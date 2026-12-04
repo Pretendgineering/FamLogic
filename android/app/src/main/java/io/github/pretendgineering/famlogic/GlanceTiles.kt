@@ -315,27 +315,28 @@ private fun weatherIcon(code: Int): ImageVector = when {
 }
 
 @Composable
-fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
+fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onClick: (() -> Unit)? = null) {
     var wx by remember { mutableStateOf<JSONObject?>(null) }
     var err by remember { mutableStateOf("") }
     val fahrenheit = Locale.getDefault().country in setOf("US", "LR", "MM")
     LaunchedEffect(Unit) {
         while (true) {
             runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/weather?unit=" + if (fahrenheit) "f" else "c") }
-                .onSuccess { wx = it; err = "" }.onFailure { if (wx == null) err = (it.message ?: "No weather").replaceFirstChar { c -> c.uppercase() } }
+                .onSuccess { wx = it; err = ""; WeatherWeek.last = it }.onFailure { if (wx == null) err = (it.message ?: "No weather").replaceFirstChar { c -> c.uppercase() } }
             delay(15 * 60_000)
         }
     }
     val w = wx
     // One square: the picture over the temperature, centered, using the whole tile.
+    val tap = if (onClick != null) Modifier.clickable(onClickLabel = "The week's weather", onClick = onClick) else Modifier
     if (w != null && wide < 2 && tall < 2) {
-        Column(Modifier.fillMaxWidth().height(height).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().height(height).then(tap).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(weatherIcon(w.optInt("code")), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 40.dp else 32.dp))
             BigFact("${w.optDouble("temp").toInt()}${w.optString("unit").take(1)}")
         }
         return
     }
-    Column(Modifier.fillMaxWidth().height(height).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().height(height).then(tap).padding(14.dp)) {
         if (w == null) { Text(err.ifEmpty { "Weather…" }, color = muted, style = MaterialTheme.typography.bodySmall); return@Column }
         val unit = w.optString("unit")
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -363,6 +364,62 @@ fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
             }
         }
     }
+}
+
+/** The last weather fetched, so the week's pop-up opens at once. */
+object WeatherWeek { var last by mutableStateOf<JSONObject?>(null) }
+
+/** Tapping the weather: the week ahead, a day to a row. */
+@Composable
+fun WeatherWeekPopup(prefs: Prefs, onDone: () -> Unit) {
+    val fahrenheit = Locale.getDefault().country in setOf("US", "LR", "MM")
+    var err by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/weather?unit=" + if (fahrenheit) "f" else "c") }
+            .onSuccess { WeatherWeek.last = it }.onFailure { if (WeatherWeek.last == null) err = it.message ?: "No weather" }
+    }
+    val w = WeatherWeek.last
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("This week") },
+        text = {
+            val days = w?.optJSONArray("days")
+            if (w == null || days == null || days.length() == 0) { Text(err.ifEmpty { "Getting the forecast…" }, color = muted); return@AlertDialog }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (i in 0 until days.length()) {
+                    val d = days.getJSONObject(i)
+                    val name = if (i == 0) "Today" else java.text.SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(d.optLong("time")))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(weatherIcon(d.optInt("code")), contentDescription = null, tint = Accent2, modifier = Modifier.size(28.dp))
+                        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                            Text(name, style = MaterialTheme.typography.titleSmall)
+                            Text(d.optString("text") + if (d.optInt("rain") >= 20) " · ${d.optInt("rain")}% rain" else "", style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
+                        Text("${d.optDouble("high").toInt()}° / ${d.optDouble("low").toInt()}°", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text("Close") } },
+    )
+}
+
+/**
+ * A small tile's pop-up: the tile drawn at its full size, so what a bigger tile shows is
+ * a tap away on a small one.
+ */
+@Composable
+fun TilePopup(title: String, onDone: () -> Unit, open: Pair<String, () -> Unit>? = null, body: @Composable (Dp) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(title) },
+        text = {
+            androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()) { body(340.dp) }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text("Close") } },
+        dismissButton = open?.let { (label, go) -> { TextButton(onClick = go) { Text(label) } } },
+    )
 }
 
 // ---- Quick add and Quiet time: one-button tiles' pop-ups

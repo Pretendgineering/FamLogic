@@ -122,6 +122,7 @@ fun PictureFrameTile(prefs: Prefs, height: Dp) {
     var at by remember { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf<Bitmap?>(null) }
     var choosing by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
     LaunchedEffect(source) { items = frameItems(context, prefs).shuffled(); at = 0 }
     // The next photo every 20 seconds, cross-fading.
     LaunchedEffect(items, at) {
@@ -132,7 +133,7 @@ fun PictureFrameTile(prefs: Prefs, height: Dp) {
     }
     Box(
         Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { if (items.isEmpty()) choosing = true else at = (at + 1) % items.size },
+            .clickable(onClickLabel = "See the photo full size") { if (items.isEmpty()) choosing = true else viewing = true },
         contentAlignment = Alignment.Center,
     ) {
         val b = shown
@@ -149,6 +150,22 @@ fun PictureFrameTile(prefs: Prefs, height: Dp) {
         }
     }
     if (choosing) FrameChooser(prefs, onDone = { choosing = false; source = prefs.frameSource })
+    if (viewing && items.isNotEmpty()) FrameViewer(prefs, items[at % items.size], shown) { viewing = false }
+}
+
+/** The photo the frame is showing, full size over everything; a tap anywhere closes it. */
+@Composable
+private fun FrameViewer(prefs: Prefs, item: FrameItem, preview: Bitmap?, onDone: () -> Unit) {
+    val context = LocalContext.current
+    var full by remember(item) { mutableStateOf(preview) }
+    // The tile's copy shows at once; a sharper one replaces it when it's loaded.
+    LaunchedEffect(item) { loadFrame(context, prefs, item, 2560)?.let { full = it } }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDone, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable(onClickLabel = "Close", onClick = onDone), contentAlignment = Alignment.Center) {
+            full?.let { Image(it.asImageBitmap(), contentDescription = "Photo", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+                ?: Text("Loading…", color = androidx.compose.ui.graphics.Color.White)
+        }
+    }
 }
 
 @Composable

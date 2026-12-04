@@ -30,7 +30,18 @@ type weatherNow struct {
 	Rain    int         `json:"rain"` // chance of rain today, %
 	Unit    string      `json:"unit"` // °C or °F
 	Hours   []weatherHr `json:"hours"`
+	Days    []weatherDy `json:"days,omitempty"` // the week ahead, today first
 	Fetched int64       `json:"fetched"`
+}
+
+// weatherDy is one day of the week ahead.
+type weatherDy struct {
+	Time int64   `json:"time"` // the day's start (unix ms)
+	High float64 `json:"high"`
+	Low  float64 `json:"low"`
+	Code int     `json:"code"`
+	Text string  `json:"text"`
+	Rain int     `json:"rain"` // chance of rain, %
 }
 
 type weatherHr struct {
@@ -108,7 +119,7 @@ func (s *Server) handleWeather(w http.ResponseWriter, r *http.Request, me *Membe
 
 func fetchWeather(ctx context.Context, lat, lon float64, unit string) (weatherNow, error) {
 	u := fmt.Sprintf("%s?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code"+
-		"&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=2&timezone=auto&timeformat=unixtime&temperature_unit=%s",
+		"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto&timeformat=unixtime&temperature_unit=%s",
 		weatherURL, lat, lon, unit)
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	req.Header.Set("User-Agent", "FamLogic")
@@ -131,6 +142,8 @@ func fetchWeather(ctx context.Context, lat, lon float64, unit string) (weatherNo
 			Code []int     `json:"weather_code"`
 		} `json:"hourly"`
 		Daily struct {
+			Time []int64   `json:"time"`
+			Code []int     `json:"weather_code"`
 			Max  []float64 `json:"temperature_2m_max"`
 			Min  []float64 `json:"temperature_2m_min"`
 			Rain []float64 `json:"precipitation_probability_max"`
@@ -148,6 +161,21 @@ func fetchWeather(ctx context.Context, lat, lon float64, unit string) (weatherNo
 	}
 	if len(out.Daily.Rain) > 0 {
 		n.Rain = int(out.Daily.Rain[0])
+	}
+	// The week ahead (as far as each list goes).
+	for i, t := range out.Daily.Time {
+		if i >= len(out.Daily.Max) || i >= len(out.Daily.Min) {
+			break
+		}
+		d := weatherDy{Time: t * 1000, High: out.Daily.Max[i], Low: out.Daily.Min[i]}
+		if i < len(out.Daily.Code) {
+			d.Code = out.Daily.Code[i]
+			d.Text = weatherWords(d.Code)
+		}
+		if i < len(out.Daily.Rain) {
+			d.Rain = int(out.Daily.Rain[i])
+		}
+		n.Days = append(n.Days, d)
 	}
 	// The next 12 hours, every 2.
 	nowS := time.Now().Unix()

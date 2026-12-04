@@ -94,7 +94,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -258,7 +257,8 @@ private fun ConversationList(
         },
         floatingActionButton = {
             if (Access.can("chat_start") && expanded == null && !searching) {
-                LargeFloatingActionButton(onClick = { newChat = true }, modifier = Modifier.pageFab()) { Icon(Icons.Filled.Add, contentDescription = "New chat") }
+                // The same pill as every other page's Add button.
+                androidx.compose.material3.ExtendedFloatingActionButton(onClick = { newChat = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New chat") }, modifier = Modifier.pageFab())
             }
         },
     ) { padding ->

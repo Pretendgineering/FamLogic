@@ -50,6 +50,18 @@ App (all three builds):
 - [ ] Lists: long-press an item → **Change…** edits its words, who and day
 - [ ] Lists: the pin on a list card moves it to the top (and the Lists tile shows the pinned list); no pin in easy view
 
+## 0.7 New in 0.74.0
+
+App (all three builds):
+- [ ] Swipe left or right on a section (not the map) moves to the next or previous one in the bottom bar's order; the bar's highlight moves during the swipe
+- [ ] Tap a section two or more places away: the screen slides straight there
+- [ ] Swipes inside the calendar, the Home feed and chat bubbles still do their own thing
+- [ ] With more sections than fit, the bottom bar fades them as they go under Steward's circle, and fades the far edge while more is that way
+- [ ] Home → stretch a tile wider or taller: tiles after it move out of the way as you drag
+- [ ] Home: tapping weather shows the week; today, who's home, countdown (any size) and note open a larger view; the picture frame shows the photo full size
+- [ ] Calendar: swipe sideways moves by day, week or month; no black bar under the day view
+- [ ] Add buttons (Meals, Chitchat and others) sit lower and clear of Steward's circle; Chitchat's reads **New chat**
+
 ## 1. New since 0.68 (check these first)
 
 ### Steward's eye (adult phone)

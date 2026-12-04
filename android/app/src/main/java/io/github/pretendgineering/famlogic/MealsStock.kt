@@ -143,7 +143,7 @@ fun MealBookStockList(prefs: Prefs) {
                 }
             }
         }
-        if (d.canEdit) ExtendedFloatingActionButton(onClick = { adding = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        if (d.canEdit) ExtendedFloatingActionButton(onClick = { adding = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             Icon(Icons.Filled.Add, contentDescription = null); Text("Add", Modifier.padding(start = 8.dp))
         }
     }
