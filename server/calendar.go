@@ -56,6 +56,7 @@ type CalEvent struct {
 	Where  string   `json:"where,omitempty"`
 	Notes  string   `json:"notes,omitempty"`
 	RRule  string   `json:"rrule,omitempty"`
+	Skip   []string `json:"skip,omitempty"` // showings of a repeat taken out (their start, as written in start)
 	File   string   `json:"file"`
 	mod    time.Time
 	Source string `json:"source,omitempty"` // the rule that made it, if any
@@ -163,6 +164,7 @@ func (c *calendar) parse(n *note, members []Member) CalEvent {
 	ev.Where, _ = n.field("where")
 	ev.RRule, _ = n.field("rrule")
 	ev.Source, _ = n.field("source")
+	_, ev.Skip = n.field("skip")
 	if ev.RRule == "" {
 		if every, _ := n.field("every"); every != "" {
 			ev.RRule = everyToRRule(every)
@@ -253,6 +255,7 @@ type EventInput struct {
 	Every  *string   `json:"every"`  // day, weekdays, week, 2 weeks, month, year: turned into rrule
 	For    *string   `json:"for"`    // the thing it's about: a home, a car, a pet
 	Source *string   `json:"source"` // the rule that made it ("home:bins"); "" if made by hand
+	Skip   *[]string `json:"-"`      // showings taken out (from a calendar app's EXDATE)
 }
 
 func (in EventInput) check(creating bool) string {
@@ -326,6 +329,9 @@ func (c *calendar) save(id string, in EventInput, members []Member) (CalEvent, e
 	}
 	if in.Source != nil && *in.Source != "" {
 		fields = append(fields, [2]string{"source", *in.Source})
+	}
+	if in.Skip != nil {
+		fields = append(fields, [2]string{"skip", skipList(*in.Skip)})
 	}
 	if in.Who != nil {
 		fields = append(fields, [2]string{"who", whoLinks(*in.Who, members)})
@@ -425,10 +431,88 @@ func expandEvent(ev CalEvent, from, to time.Time) []Occurrence {
 	if err != nil {
 		return nil
 	}
+	skip := map[string]bool{}
+	for _, k := range ev.Skip {
+		skip[k] = true
+	}
 	for _, s := range r.Between(from.Add(-dur), to, true) {
-		add(s, true)
+		if !skip[showingKey(s, allDay)] {
+			add(s, true)
+		}
 	}
 	return out
+}
+
+// showingKey names one showing of a repeat, as the skip list writes it.
+func showingKey(t time.Time, allDay bool) string {
+	if allDay {
+		return t.In(time.Local).Format(dayLayout)
+	}
+	return t.In(time.Local).Format(timeLayout)
+}
+
+func skipList(keys []string) string {
+	if len(keys) == 0 {
+		return ""
+	}
+	return "[" + strings.Join(keys, ", ") + "]"
+}
+
+// Ways to delete a repeating event.
+const (
+	DeleteOne   = "one"   // only this showing
+	DeleteAfter = "after" // this showing and every one after it
+	DeleteAll   = "all"   // the whole series
+)
+
+// removeShowings deletes part of a repeating event: the showing that starts
+// at (scope "one"), or it and all after (scope "after"). Anything else, or an
+// event that doesn't repeat, archives the whole event.
+func (c *calendar) removeShowings(id, scope string, at time.Time, members []Member) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n, err := c.find(id)
+	if err != nil {
+		return err
+	}
+	ev := c.parse(n, members)
+	start, allDay, err := parseWhen(ev.Start)
+	if ev.RRule == "" || err != nil || (scope != DeleteOne && scope != DeleteAfter) {
+		return noteWriteFront(n, [][2]string{{"archived", "true"}})
+	}
+	key := showingKey(at, allDay)
+	if scope == DeleteAfter {
+		if !at.After(start) { // from the first showing on: that's all of it
+			return noteWriteFront(n, [][2]string{{"archived", "true"}})
+		}
+		// End the repeat just before this showing. COUNT and any older
+		// UNTIL go: this showing is in the series, so the new end is sooner.
+		var parts []string
+		for _, p := range strings.Split(ev.RRule, ";") {
+			k := strings.ToUpper(strings.SplitN(p, "=", 2)[0])
+			if p != "" && k != "UNTIL" && k != "COUNT" {
+				parts = append(parts, p)
+			}
+		}
+		cut := at
+		if allDay {
+			cut = time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.Local)
+		}
+		parts = append(parts, "UNTIL="+cut.Add(-time.Second).UTC().Format("20060102T150405Z"))
+		var keep []string
+		for _, k := range ev.Skip {
+			if k < key {
+				keep = append(keep, k)
+			}
+		}
+		return noteWriteFront(n, [][2]string{{"rrule", strings.Join(parts, ";")}, {"every", ""}, {"until", ""}, {"skip", skipList(keep)}})
+	}
+	for _, k := range ev.Skip {
+		if k == key {
+			return nil
+		}
+	}
+	return noteWriteFront(n, [][2]string{{"skip", skipList(append(ev.Skip, key))}})
 }
 
 // ---- iCalendar, for CalDAV
@@ -504,6 +588,22 @@ func (c *calendar) toICS(ev CalEvent, members []Member) *ical.Calendar {
 		p.Value = ev.RRule
 		ve.Props.Set(p)
 	}
+	ve.Props.Del(ical.PropExceptionDates)
+	if ev.RRule != "" {
+		for _, k := range ev.Skip {
+			t, day, err := parseWhen(k)
+			if err != nil {
+				continue
+			}
+			p := ical.NewProp(ical.PropExceptionDates)
+			if day {
+				p.SetDate(t)
+			} else {
+				p.SetDateTime(t.UTC())
+			}
+			ve.Props.Add(p)
+		}
+	}
 	// Who it's for, as categories (calendar apps show them; FamLogic reads them back).
 	var names []string
 	for _, id := range ev.Who {
@@ -571,7 +671,15 @@ func readVEvent(ve *ical.Component) (CalEvent, error) {
 	if p := ve.Props.Get(ical.PropRecurrenceRule); p != nil {
 		rr = p.Value
 	}
-	return CalEvent{UID: uid, Title: title, Start: st, End: e, Where: where, Notes: desc, RRule: rr, AllDay: allDay}, nil
+	var skip []string
+	if rr != "" {
+		for _, p := range ve.Props.Values(ical.PropExceptionDates) {
+			if t, err := p.DateTime(time.Local); err == nil {
+				skip = append(skip, showingKey(t, allDay))
+			}
+		}
+	}
+	return CalEvent{UID: uid, Title: title, Start: st, End: e, Where: where, Notes: desc, RRule: rr, AllDay: allDay, Skip: skip}, nil
 }
 
 func (c *calendar) fromICS(cal *ical.Calendar, members []Member) (CalEvent, error) {
@@ -591,7 +699,8 @@ func (c *calendar) fromICS(cal *ical.Calendar, members []Member) (CalEvent, erro
 	}
 	uid := got.UID
 	title, s, e, where, desc, rr := got.Title, got.Start, got.End, got.Where, got.Notes, got.RRule
-	in := EventInput{Title: &title, Start: &s, End: &e, Where: &where, Notes: &desc, RRule: &rr}
+	skip := got.Skip
+	in := EventInput{Title: &title, Start: &s, End: &e, Where: &where, Notes: &desc, RRule: &rr, Skip: &skip}
 	if p := ve.Props.Get(ical.PropCategories); p != nil {
 		if names, err := p.TextList(); err == nil {
 			ids := []string{}
@@ -782,7 +891,19 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusForbidden, "you can see the calendar, but not change it")
 		return
 	}
-	if err := s.cal.archive(r.PathValue("id")); err != nil {
+	// A repeating event can lose just one showing (?scope=one&at=<ms>), that
+	// showing and the rest (?scope=after&at=<ms>), or all of it (no scope, or "all").
+	scope := r.URL.Query().Get("scope")
+	var at time.Time
+	if scope == DeleteOne || scope == DeleteAfter {
+		ms, err := strconv.ParseInt(r.URL.Query().Get("at"), 10, 64)
+		if err != nil || ms <= 0 {
+			writeError(w, http.StatusBadRequest, "say which showing (at)")
+			return
+		}
+		at = time.UnixMilli(ms)
+	}
+	if err := s.cal.removeShowings(r.PathValue("id"), scope, at, s.store.Members()); err != nil {
 		writeError(w, http.StatusNotFound, "no such event")
 		return
 	}

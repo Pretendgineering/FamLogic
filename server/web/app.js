@@ -4066,7 +4066,7 @@ async function renderCalendar(box, force = false) {
     return [h, el("ul", { class: "list cal-agenda" }, ...days[k].map((e) => {
       const rm = el("button", { type: "button", class: "icon-btn cal-trash", title: "Delete", "aria-label": `Delete ${e.title}` });
       rm.innerHTML = icon("trash");
-      rm.addEventListener("click", (ev) => { ev.stopPropagation(); if (confirm(`Delete "${e.title}"${e.recurring ? " (every time it repeats)" : ""}?`)) act("DELETE", `/api/events/${e.id}`); });
+      rm.addEventListener("click", async (ev) => { ev.stopPropagation(); const path = await askDeleteEvent(e); if (path) act("DELETE", path); });
       // Outside calendars' events: their color and name, and read-only. A click opens it.
       return el("li", { class: "cal-open" + (e.calendar ? " outside" : ""), style: `--cal:${calColor(e)}`, tabindex: "0", onclick: () => openEv(e), onkeydown: (ev) => { if (ev.key === "Enter") openEv(e); } }, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
         el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
@@ -4132,6 +4132,28 @@ let calCanEdit = false;
 // change the calendar) Edit and Delete. Outside calendars' events are read-only.
 const RRULE_EVERY = { "": "", "FREQ=DAILY": "day", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR": "weekdays", "FREQ=WEEKLY": "week", "FREQ=WEEKLY;INTERVAL=2": "2 weeks", "FREQ=MONTHLY": "month", "FREQ=YEARLY": "year" };
 const CAL_EVERY_TEXT = { "": "Once", day: "Every day", weekdays: "Weekdays", week: "Every week", "2 weeks": "Every 2 weeks", month: "Every month", year: "Every year" };
+// Deleting an event: a repeating one asks which showings go. Gives the
+// path to DELETE, or null when the person changes their mind.
+function askDeleteEvent(occ) {
+  const base = `/api/events/${encodeURIComponent(occ.id)}`;
+  if (!occ.recurring) return Promise.resolve(confirm(`Delete "${occ.title}"?`) ? base : null);
+  return new Promise((resolve) => {
+    let picked = null;
+    const dlg = el("dialog", { class: "event-dialog" });
+    const pick = (scope) => { picked = scope === "all" ? base + "?scope=all" : `${base}?scope=${scope}&at=${occ.start}`; dlg.close(); };
+    dlg.append(el("div", { class: "event-box" },
+      el("h2", {}, `Delete "${occ.title}"?`),
+      el("p", { class: "muted small" }, "It repeats. Which ones go?"),
+      el("div", { class: "delete-scopes" },
+        el("button", { type: "button", onclick: () => pick("one") }, "Only this one"),
+        el("button", { type: "button", onclick: () => pick("after") }, "This and all after"),
+        el("button", { type: "button", class: "danger", onclick: () => pick("all") }, "The whole series"),
+        el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"))));
+    dlg.addEventListener("close", () => { dlg.remove(); resolve(picked); });
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}
 async function openEventDialog(occ, onChanged) {
   const people = lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display");
   const dlg = el("dialog", { class: "event-dialog" });
@@ -4157,8 +4179,9 @@ async function openEventDialog(occ, onChanged) {
       occ.notes ? el("p", { class: "event-notes" }, occ.notes) : null];
     const del = el("button", { type: "button", class: "link danger" }, "Delete");
     del.addEventListener("click", async () => {
-      if (!confirm(`Delete "${occ.title}"${occ.recurring ? " (every time it repeats)" : ""}?`)) return;
-      try { await api("DELETE", `/api/events/${encodeURIComponent(occ.id)}`); close(); onChanged(); } catch (err) { alert(err.message); }
+      const path = await askDeleteEvent(occ);
+      if (!path) return;
+      try { await api("DELETE", path); close(); onChanged(); } catch (err) { alert(err.message); }
     });
     dlg.replaceChildren(el("div", { class: "event-box" },
       el("div", { class: "event-head" }, el("h2", { class: "grow" }, occ.title), el("button", { type: "button", class: "icon-btn", "aria-label": "Close", onclick: close }, "\u00d7")),

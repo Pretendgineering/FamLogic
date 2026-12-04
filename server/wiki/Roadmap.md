@@ -184,6 +184,17 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.72.0: Nightly batch 001
+
+- Calendar: deleting a repeating event asks which showings go: only this one, this and all after, or the whole series. Phones synced over CalDAV see the same.
+- Invites can be accepted in a browser: a grown-up picks a username and password there.
+- AI settings: Anonymization (was "show names"), a Stop button for the AI test, and All buttons for which model does what.
+- Lists slide open and closed; fence reminders, the Meetings builder and Profiles no longer show stray code.
+- Fences: a few at a time with Show all, a backup map service when the main one is busy, and clearer errors.
+- TVs and wall displays no longer get chore points. People and pins quiet for 15 minutes go gray.
+- Family display: rarely changed settings moved to Settings → Modules → Family display.
+- App: Hold for SOS at full size, Steward's circle above the bottom bar, bow tie lapels, a highlight on the eye, and new tiles 2 wide.
+
 ### ✅ 0.71.0: Steward's new face
 
 - Steward's eye is now a single dot. A straight brow line cuts across its top to blink, raise an eyebrow or frown while it thinks, and a light runs round it while it works on a request.

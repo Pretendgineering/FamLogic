@@ -12,7 +12,7 @@ A full round across every app version and role. Part 1 is what's new since 0.68 
 
 ---
 
-## 0.5 Dev branch: batch 001 (not released yet)
+## 0.5 New in 0.72.0 (batch 001)
 
 Console:
 - [ ] Lists: a fence reminder on an item shows a pin and a cross, not `<svg …>` text; the same in the Meetings deck builder (job and option rows, slide remove) and on Profile list items
@@ -28,6 +28,8 @@ Console:
 - [ ] AI settings → Which model for what: **All on my own computer**, **All in the cloud** and **All either** set every row; each row can still be changed by hand
 - [ ] Invite link in a browser: a grown-up's invite shows a Join form (name, username, password); joining lands a parent in the console, and the same username signs in on the phone later; a grandparent or older child is told to sign in to the app; a younger child's or display's link shows only the app steps
 - [ ] Family display page shows quiet time and messages; app pictures, the screensaver and TV setup are under Settings → Modules → Family display (the page links there)
+- [ ] Calendar: deleting a repeating event asks **Only this one**, **This and all after** or **The whole series**; each removes just those showings (from the list's trash button and from the event popup). A phone synced over CalDAV shows the same gaps
+- [ ] Calendar: deleting a one-off event still just asks to confirm
 
 App (all three builds):
 - [ ] **Hold for SOS** reads at full size on the Home tile and the Map bar
@@ -35,6 +37,7 @@ App (all three builds):
 - [ ] Steward's bow tie sits on jacket lapels; the dot has a soft highlight
 - [ ] Tiles added from the drawer arrive 2 wide by 1 tall, with picture and name
 - [ ] Map pins (and the watch) go gray after 15 minutes without an update
+- [ ] Calendar: tapping a showing of a repeating event, then **Delete this event**, asks the same three choices
 
 ## 1. New since 0.68 (check these first)
 

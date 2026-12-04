@@ -37,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -93,7 +94,10 @@ suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id")
         strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optString("rrule"))
 }
 suspend fun Api.saveEvent(id: String?, body: JSONObject) { call("POST", if (id == null) "/api/events" else "/api/events/$id", body) }
-suspend fun Api.deleteEvent(id: String) { call("POST", "/api/events/$id/delete") }
+/** Deletes an event. For a repeat, scope "one" or "after" takes out just the showing at [at] (or it and later ones). */
+suspend fun Api.deleteEvent(id: String, scope: String = "all", at: Long = 0) {
+    call("POST", if (scope == "all") "/api/events/$id/delete" else "/api/events/$id/delete?scope=$scope&at=$at")
+}
 
 object Agenda {
     var data by mutableStateOf<CalData?>(null)
@@ -114,6 +118,7 @@ private val REPEAT_CHOICES = listOf("" to "Once", "day" to "Every day", "weekday
 fun CalendarScreen(prefs: Prefs) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<CalEventFull?>(null) }
+    var editingAt by remember { mutableStateOf(0L) } // the showing tapped, for deleting one of a repeat
     var adding by remember { mutableStateOf(false) }
     // A tap on a time in the timeline: the new event's day, start and end.
     var preset by remember { mutableStateOf<Triple<String, String, String>?>(null) }
@@ -184,7 +189,7 @@ fun CalendarScreen(prefs: Prefs) {
                             preset = Triple(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date(d)), f(mins), f(minOf(mins + 60, 23 * 60 + 59)))
                             adding = true
                         } else null,
-                        onEvent = { o -> if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editing = it } } else viewing = o },
+                        onEvent = { o -> if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editingAt = o.start; editing = it } } else viewing = o },
                         // A week on a phone keeps each day as wide as in 3 days, and scrolls sideways.
                         dayWidth = if (phone && (mode == CalMode.Week || mode == CalMode.WorkWeek))
                             ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp - 46.dp) / 3) else null,
@@ -206,7 +211,7 @@ fun CalendarScreen(prefs: Prefs) {
                 }
                 items(evs, key = { "${it.id}-${it.start}-${it.title}" }) { o ->
                     ElevatedCard(
-                        onClick = { if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editing = it } } else viewing = o },
+                        onClick = { if (data.canEdit && o.calendar.isEmpty()) scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).event(o.id) }.onSuccess { editingAt = o.start; editing = it } } else viewing = o },
                         shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -243,7 +248,7 @@ fun CalendarScreen(prefs: Prefs) {
             },
         )
     }
-    if (adding || editing != null) EventDialog(prefs, people, editing, preset) {
+    if (adding || editing != null) EventDialog(prefs, people, editing, preset, editingAt) {
         adding = false; editing = null; preset = null
         scope.launch { Agenda.refresh(prefs) }
     }
@@ -251,7 +256,7 @@ fun CalendarScreen(prefs: Prefs) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFull?, preset: Triple<String, String, String>? = null, onDone: () -> Unit) {
+private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFull?, preset: Triple<String, String, String>? = null, at: Long = 0, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(Date())
@@ -264,6 +269,28 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var who by remember { mutableStateOf(existing?.who?.toSet() ?: emptySet()) }
     var every by remember { mutableStateOf(when (existing?.rrule) { null, "" -> ""; "FREQ=DAILY" -> "day"; "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" -> "weekdays"; "FREQ=WEEKLY" -> "week"; "FREQ=WEEKLY;INTERVAL=2" -> "2 weeks"; "FREQ=MONTHLY" -> "month"; "FREQ=YEARLY" -> "year"; else -> "keep" }) }
+    var askScope by remember { mutableStateOf(false) }
+    if (askScope && existing != null) {
+        // A repeating event: which showings go.
+        fun gone(which: String) {
+            askScope = false
+            scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).deleteEvent(existing.id, which, at) }; onDone() }
+        }
+        AlertDialog(
+            onDismissRequest = { askScope = false },
+            title = { Text("Delete \"${existing.title}\"?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("It repeats. Which ones go?")
+                    OutlinedButton(onClick = { gone("one") }, modifier = Modifier.fillMaxWidth()) { Text("Only this one") }
+                    OutlinedButton(onClick = { gone("after") }, modifier = Modifier.fillMaxWidth()) { Text("This and all after") }
+                    OutlinedButton(onClick = { gone("all") }, modifier = Modifier.fillMaxWidth()) { Text("The whole series", color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { askScope = false }) { Text("Cancel") } },
+        )
+    }
     fun pickTime(cur: String, set: (String) -> Unit) {
         val (h, m) = cur.split(":").map { it.toInt() }
         TimePickerDialog(context, { _, hh, mm -> set("%02d:%02d".format(hh, mm)) }, h, m, Clock.is24(context)).show()
@@ -301,7 +328,8 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                 }
                 OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                 if (existing != null) TextButton(onClick = {
-                    scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).deleteEvent(existing.id) }; onDone() }
+                    if (existing.rrule.isNotEmpty() && at > 0) askScope = true
+                    else scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).deleteEvent(existing.id) }; onDone() }
                 }) { Text("Delete this event", color = MaterialTheme.colorScheme.error) }
             }
         },
