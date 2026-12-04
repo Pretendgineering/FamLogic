@@ -198,9 +198,29 @@ func (v *Voice) Transcribe(ctx context.Context, wav []byte) (string, error) {
 
 var errBadAudio = errors.New("send 16 kHz mono 16-bit WAV audio")
 
-// The voices people can choose (Settings → You, or a parent for a child): Kokoro's
-// "Heart" and "Michael", two of its warmest English voices.
-var voiceSpeakers = map[string]int{"": 3, "female": 3, "male": 16}
+// The voices people can choose (Settings → You, or a parent for a child; a chat; and
+// Steward's own voice): Kokoro v1.0 speakers. "female" and "male" ("Heart" and
+// "Michael") are the warm ones everyone had first; the rest are for Steward and chats.
+var voiceSpeakers = map[string]int{
+	"":              3,
+	"female":        3,  // af_heart: warm
+	"male":          16, // am_michael: warm
+	"bright-female": 2,  // af_bella: bright and happy
+	"bright-male":   18, // am_puck: bright and happy
+	"mature-female": 9,  // af_sarah: mature, even
+	"mature-male":   17, // am_onyx: mature, even
+	"butler":        26, // bm_george: a British butler
+}
+
+// voiceChoices are the voices in the order the apps list them, with their names.
+var voiceChoices = [][2]string{
+	{"female", "Warm, female"}, {"male", "Warm, male"},
+	{"bright-female", "Bright, female"}, {"bright-male", "Bright, male"},
+	{"mature-female", "Mature, female"}, {"mature-male", "Mature, male"},
+	{"butler", "British butler"},
+}
+
+const voiceSampleText = "Hello! This is how I sound. Just ask whenever you need a hand."
 
 // Reading speeds: everyone hears a calm pace; young children a little slower still
 // (unhurried, not sleepy).
@@ -475,6 +495,11 @@ func (s *Server) handleSpeak(w http.ResponseWriter, r *http.Request, me *Member)
 	if !validVoice(body.Voice) {
 		body.Voice = ""
 	}
+	// Nothing chosen for this (Steward, a list, a message from someone with no voice
+	// picked): the listener's own Steward voice.
+	if body.Voice == "" {
+		body.Voice = me.StewardVoice
+	}
 	// Younger children always hear it a little slower.
 	wav, err := s.voice.speakWithShushes(r.Context(), text, body.Voice, body.Slow || me.access() == AccessYoungerChild)
 	if err != nil {
@@ -484,4 +509,50 @@ func (s *Server) handleSpeak(w http.ResponseWriter, r *http.Request, me *Member)
 	w.Header().Set("Content-Type", "audio/wav")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Write(wav)
+}
+
+// GET /api/voice/sample?voice=butler: a short recording of a voice, so people can hear
+// it before they choose. Each is made once and kept in the data folder after that.
+func (s *Server) handleVoiceSample(w http.ResponseWriter, r *http.Request, me *Member) {
+	voice := r.URL.Query().Get("voice")
+	if voice == "" || !validVoice(voice) {
+		writeError(w, http.StatusBadRequest, "pick one of the voices")
+		return
+	}
+	dir := filepath.Join(filepath.Dir(s.store.path), "voice-samples")
+	path := filepath.Join(dir, voice+".wav")
+	wav, err := os.ReadFile(path)
+	if err != nil {
+		if !s.voice.canSpeak() {
+			writeError(w, http.StatusServiceUnavailable, "reading aloud isn't available on this server")
+			return
+		}
+		wav, err = s.voice.Speak(r.Context(), voiceSampleText, voice, false)
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "couldn't make that sample right now")
+			return
+		}
+		if os.MkdirAll(dir, 0o700) == nil {
+			tmp := path + ".part"
+			if os.WriteFile(tmp, wav, 0o600) == nil {
+				os.Rename(tmp, path)
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "audio/wav")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Write(wav)
+}
+
+// GET /api/voice/voices: the voices to choose from, in order.
+func (s *Server) handleVoiceList(w http.ResponseWriter, r *http.Request) {
+	type choice struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	out := []choice{}
+	for _, c := range voiceChoices {
+		out = append(out, choice{c[0], c[1]})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"voices": out, "canSpeak": s.voice.canSpeak()})
 }

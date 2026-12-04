@@ -454,9 +454,26 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 		Name   *string  `json:"name"`
 		Add    []string `json:"add"`
 		Remove []string `json:"remove"`
+		Voice  *string  `json:"voice"`
 	}
 	if !readJSON(w, r, &body) {
 		return
+	}
+	// The voice it's read aloud in: anyone who can post in it.
+	if body.Voice != nil {
+		if !post || !slices.Contains(conv.Members, me.ID) {
+			writeError(w, http.StatusForbidden, "only people in a chat can change its voice")
+			return
+		}
+		if !validVoice(*body.Voice) {
+			writeError(w, http.StatusBadRequest, "pick one of the voices")
+			return
+		}
+		s.chat.SetVoice(conv.ID, *body.Voice)
+		if body.Emoji == nil && body.Color == nil && body.Name == nil && len(body.Add) == 0 && len(body.Remove) == 0 {
+			s.writeConv(w, conv.ID, me, people)
+			return
+		}
 	}
 	// The icon: the family chat's is the parents' to choose; a group's, anyone in it.
 	if body.Emoji != nil || body.Color != nil {

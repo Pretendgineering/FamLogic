@@ -50,6 +50,17 @@ App (all three builds):
 - [ ] Lists: long-press an item → **Change…** edits its words, who and day
 - [ ] Lists: the pin on a list card moves it to the top (and the Lists tile shows the pinned list); no pin in easy view
 
+## 0.8 New in 0.75.0
+
+Console:
+- [ ] Family → a person: **Steward's voice** lists Usual plus seven voices; the choice saves; **Hear it** plays a sample (only on a server with reading aloud)
+- [ ] Chat, signed in as a family member: **Read aloud in** under the chat's name; the choice saves and stays after the page refreshes; not shown to the admin-password login
+
+App (all three builds):
+- [ ] Settings → You → **Steward's Voice** (grown-ups only): each speaker button plays that voice; picking one saves it
+- [ ] Steward's spoken replies use the chosen voice
+- [ ] Reading a chat message aloud uses the chat's voice when one is set, otherwise the sender's
+
 ## 0.7 New in 0.74.0
 
 App (all three builds):

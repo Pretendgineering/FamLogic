@@ -184,6 +184,13 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.75.0: Steward's voices, chat voices
+
+- Seven voices to choose from: warm, bright and mature (each female or male), and a British butler. Each has a short sample to hear first.
+- Steward's voice is chosen per person (Settings → You in the app, or Family → a person in the console). It's also used for anything else read aloud to them that has no voice of its own.
+- Each chat can have its own reading voice, set in the console's chat header; otherwise each sender's own voice is used.
+- A plan for getting the apps to families: IzzyOnDroid, serving the apps from your own FamLogic, F-Droid and Google Play ([Distribution](https://github.com/Pretendgineering/FamLogic/blob/main/docs/Distribution.md)).
+
 ### ✅ 0.74.0: Swipe between sections, tile pop-ups
 
 - App: swipe sideways to move between sections in the bottom bar's order; the bar's highlight follows the swipe, and a tap on a far section slides straight there.

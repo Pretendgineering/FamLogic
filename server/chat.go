@@ -64,6 +64,8 @@ type Conversation struct {
 	// The chat's icon (family chat and groups): an emoji and a color; "" = the default.
 	Emoji string `json:"emoji,omitempty"`
 	Color string `json:"color,omitempty"`
+	// The voice its messages are read aloud in; "" = each sender's own.
+	Voice string `json:"voice,omitempty"`
 }
 
 const (
@@ -135,8 +137,8 @@ INSERT OR IGNORE INTO conversations (id, kind, name, created_at) VALUES ('family
 		db.Close()
 		return nil, err
 	}
-	// Added in 0.20: an icon (emoji and color) for the family chat and groups.
-	for _, col := range []string{"emoji", "color"} {
+	// Added in 0.20: an icon (emoji and color) for the family chat and groups; 0.75: a voice.
+	for _, col := range []string{"emoji", "color", "voice"} {
 		if _, err := db.Exec(`ALTER TABLE conversations ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
 			return nil, err
@@ -179,8 +181,8 @@ func (c *ChatStore) Backup(path string) error {
 
 func (c *ChatStore) conversation(id string, users []string) (*Conversation, error) {
 	var conv Conversation
-	err := c.db.QueryRow(`SELECT id, kind, name, created_by, created_at, status, emoji, color FROM conversations WHERE id = ?`, id).
-		Scan(&conv.ID, &conv.Kind, &conv.Name, &conv.CreatedBy, &conv.CreatedAt, &conv.Status, &conv.Emoji, &conv.Color)
+	err := c.db.QueryRow(`SELECT id, kind, name, created_by, created_at, status, emoji, color, voice FROM conversations WHERE id = ?`, id).
+		Scan(&conv.ID, &conv.Kind, &conv.Name, &conv.CreatedBy, &conv.CreatedAt, &conv.Status, &conv.Emoji, &conv.Color, &conv.Voice)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -322,6 +324,12 @@ func (c *ChatStore) RemoveFromGroup(id, member string) error {
 // ForgetMember removes someone who left the family from every group and direct chat.
 func (c *ChatStore) ForgetMember(member string) error {
 	_, err := c.db.Exec(`DELETE FROM conversation_members WHERE member_id = ?`, member)
+	return err
+}
+
+// SetVoice sets the voice a chat's messages are read aloud in ("" = each sender's own).
+func (c *ChatStore) SetVoice(id, voice string) error {
+	_, err := c.db.Exec(`UPDATE conversations SET voice = ? WHERE id = ?`, voice, id)
 	return err
 }
 

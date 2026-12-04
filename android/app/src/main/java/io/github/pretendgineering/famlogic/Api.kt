@@ -36,6 +36,8 @@ data class Member(
     val emoji: String = "",
     /** The voice their messages are read aloud in: "female", "male" or "" (the default). */
     val voice: String = "",
+    /** Steward's voice for them (and anything else read aloud to them with no voice of its own). */
+    val stewardVoice: String = "",
     /** When this person's active SOS started (unix ms), or 0 if none. */
     val sosSince: Long = 0,
     /** Who has seen their SOS (names). */
@@ -656,6 +658,18 @@ class Api(private val baseUrl: String, private val token: String = "") {
 
     suspend fun deleteCheckPlan(id: String) { request("POST", "/api/checkplans/" + enc(id) + "/delete") }
 
+    /** Steward's voice for you (see [Voice.choices]; "" = the usual). */
+    suspend fun setStewardVoice(voice: String) {
+        request("POST", "/api/me", JSONObject().put("stewardVoice", voice))
+    }
+
+    /** A short recording of a voice, to hear before choosing it. */
+    suspend fun voiceSample(voice: String): ByteArray {
+        val (code, b) = raw("GET", "/api/voice/sample?voice=" + enc(voice), null, null)
+        if (code >= 400) throw ApiException(code, "Couldn't play that voice ($code)")
+        return b
+    }
+
     /** The voice your messages are read aloud in: "female", "male" or "". */
     suspend fun setVoice(voice: String) {
         request("POST", "/api/me", JSONObject().put("voice", voice))
@@ -893,6 +907,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
             status = o.optString("status"),
             emoji = o.optString("emoji"),
             color = o.optString("color"),
+            voice = o.optString("voice"),
         )
     }
 
@@ -1025,6 +1040,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
             paused = o.optBoolean("paused", false),
             emoji = o.optString("emoji"),
             voice = o.optString("voice"),
+            stewardVoice = o.optString("stewardVoice"),
             sosSince = o.optLong("sosSince", 0),
             sosSeenBy = o.optJSONArray("sosSeenBy")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } } ?: emptyList(),
             circles = o.optJSONArray("circles")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } } ?: emptyList(),
@@ -1084,6 +1100,8 @@ data class ChatConversation(
     /** The family chat's or a group's icon ("" = the default). */
     val emoji: String = "",
     val color: String = "",
+    /** The voice its messages are read aloud in ("" = each sender's own). */
+    val voice: String = "",
 )
 
 data class ChatThread(

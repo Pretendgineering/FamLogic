@@ -154,6 +154,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/pin/check", s.device(s.handleCheckPIN))
 	mux.HandleFunc("POST /api/voice/transcribe", s.choreAuth(s.handleTranscribe))
 	mux.HandleFunc("POST /api/voice/speak", s.device(s.handleSpeak))
+	mux.HandleFunc("GET /api/voice/sample", s.choreAuth(s.handleVoiceSample))
+	mux.HandleFunc("GET /api/voice/voices", s.handleVoiceList)
 	mux.HandleFunc("GET /api/v1/vault/guide", s.handleVaultGuide)
 	// Chores (chores) and the family feed.
 	mux.HandleFunc("GET /api/chores", s.choreAuth(s.handleChores))
@@ -408,16 +410,18 @@ var colorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // publicMember is what other family members (and the dashboard) see.
 type publicMember struct {
-	ID     string    `json:"id"`
-	Name   string    `json:"name"`
-	Color  string    `json:"color"`
-	Emoji  string    `json:"emoji,omitempty"`
-	Voice  string    `json:"voice,omitempty"` // read aloud in: "female", "male" or "" (default)
-	Stars  int       `json:"stars,omitempty"` // earned for chores
-	Role   string    `json:"role"`            // "parent", "child" or "dependent"
-	Access string    `json:"access"`          // admin, parent, older_child, younger_child, dependent
-	Paused bool      `json:"paused"`
-	Loc    *Location `json:"loc"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+	Emoji string `json:"emoji,omitempty"`
+	Voice string `json:"voice,omitempty"` // read aloud in: "female", "male" or "" (default)
+	// Steward's voice for them, and for anything else read aloud to them without a voice of its own.
+	StewardVoice string    `json:"stewardVoice,omitempty"`
+	Stars        int       `json:"stars,omitempty"` // earned for chores
+	Role         string    `json:"role"`            // "parent", "child" or "dependent"
+	Access       string    `json:"access"`          // admin, parent, older_child, younger_child, dependent
+	Paused       bool      `json:"paused"`
+	Loc          *Location `json:"loc"`
 	// When this person's active SOS started (unix ms); absent if no SOS.
 	SOSSince int64 `json:"sosSince,omitempty"`
 	// Who has seen it (names).
@@ -437,7 +441,7 @@ type publicMember struct {
 func toPublic(ms []Member) []publicMember {
 	out := make([]publicMember, len(ms))
 	for i, m := range ms {
-		out[i] = publicMember{ID: m.ID, Name: m.Name, Color: m.Color, Emoji: m.Emoji, Voice: m.Voice, Stars: m.Stars, Role: m.role(), Access: m.access(), Paused: m.Paused, Loc: m.Loc, SOSSince: m.SOSSince, Circles: m.Circles, Phone: m.Phone, RideTo: activeRide(&m)}
+		out[i] = publicMember{ID: m.ID, Name: m.Name, Color: m.Color, Emoji: m.Emoji, Voice: m.Voice, StewardVoice: m.StewardVoice, Stars: m.Stars, Role: m.role(), Access: m.access(), Paused: m.Paused, Loc: m.Loc, SOSSince: m.SOSSince, Circles: m.Circles, Phone: m.Phone, RideTo: activeRide(&m)}
 		if out[i].Circles == nil {
 			out[i].Circles = []string{}
 		}
@@ -1025,6 +1029,7 @@ func (s *Server) handlePatchMe(w http.ResponseWriter, r *http.Request, me *Membe
 		Color           *string  `json:"color"`
 		Emoji           *string  `json:"emoji"`
 		Voice           *string  `json:"voice"`
+		StewardVoice    *string  `json:"stewardVoice"`
 		Phone           *string  `json:"phone"`
 		ShareLowBattery *bool    `json:"shareLowBattery"`
 		ShareArrivals   *bool    `json:"shareArrivals"`
@@ -1089,15 +1094,15 @@ func (s *Server) handlePatchMe(w http.ResponseWriter, r *http.Request, me *Membe
 			return
 		}
 	}
-	if req.Voice != nil && !validVoice(*req.Voice) {
-		writeError(w, http.StatusBadRequest, `voice must be "female", "male" or ""`)
+	if (req.Voice != nil && !validVoice(*req.Voice)) || (req.StewardVoice != nil && !validVoice(*req.StewardVoice)) {
+		writeError(w, http.StatusBadRequest, "pick one of the voices")
 		return
 	}
 	if req.Phone != nil && !validPhone(strings.TrimSpace(*req.Phone)) {
 		writeError(w, http.StatusBadRequest, "a phone number, like +44 7700 900123")
 		return
 	}
-	m, err := s.store.UpdateMember(me.ID, MemberPatch{Name: req.Name, Paused: req.Paused, Color: req.Color, Emoji: req.Emoji, Voice: req.Voice, Phone: req.Phone, ShareLowBattery: req.ShareLowBattery, ShareArrivals: req.ShareArrivals})
+	m, err := s.store.UpdateMember(me.ID, MemberPatch{Name: req.Name, Paused: req.Paused, Color: req.Color, Emoji: req.Emoji, Voice: req.Voice, StewardVoice: req.StewardVoice, Phone: req.Phone, ShareLowBattery: req.ShareLowBattery, ShareArrivals: req.ShareArrivals})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save")
 		return
@@ -1569,6 +1574,8 @@ func (s *Server) handleAdminPatchMember(w http.ResponseWriter, r *http.Request) 
 		Color *string `json:"color"`
 		Emoji *string `json:"emoji"`
 		Voice *string `json:"voice"`
+		// Steward's voice for them.
+		StewardVoice *string `json:"stewardVoice"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -1576,11 +1583,11 @@ func (s *Server) handleAdminPatchMember(w http.ResponseWriter, r *http.Request) 
 	if !s.validatePatch(w, req.Name, req.Color, req.Emoji) {
 		return
 	}
-	if req.Voice != nil && !validVoice(*req.Voice) {
-		writeError(w, http.StatusBadRequest, `voice must be "female", "male" or ""`)
+	if (req.Voice != nil && !validVoice(*req.Voice)) || (req.StewardVoice != nil && !validVoice(*req.StewardVoice)) {
+		writeError(w, http.StatusBadRequest, "pick one of the voices")
 		return
 	}
-	m, err := s.store.UpdateMember(r.PathValue("id"), MemberPatch{Name: req.Name, Color: req.Color, Emoji: req.Emoji, Voice: req.Voice})
+	m, err := s.store.UpdateMember(r.PathValue("id"), MemberPatch{Name: req.Name, Color: req.Color, Emoji: req.Emoji, Voice: req.Voice, StewardVoice: req.StewardVoice})
 	if errors.Is(err, ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no such member")
 		return

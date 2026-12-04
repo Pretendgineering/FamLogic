@@ -596,7 +596,7 @@ private fun ConversationView(
                     if (!firstLoad && readAloud) {
                         fresh.lastOrNull { it.sender != prefs.memberId && Voice.hasWords(it.text) }?.let { m ->
                             val who = people.find { it.id == m.sender }
-                            launch { Voice.speak(context, prefs, "${who?.name ?: "Someone"} says: ${m.text}", who?.voice.orEmpty()) }
+                            launch { Voice.speak(context, prefs, "${who?.name ?: "Someone"} says: ${m.text}", thread?.conversation?.voice?.ifEmpty { null } ?: who?.voice.orEmpty()) }
                         }
                     }
                 }
@@ -858,7 +858,7 @@ private fun ConversationView(
                         onSpeak = if (canHear && Voice.hasWords(m.text)) ({
                             val who = people.find { it.id == m.sender }
                             val name = if (m.sender == prefs.memberId) "You" else who?.name ?: "Someone"
-                            scope.launch { if (!Voice.speak(context, prefs, "$name said: ${m.text}", who?.voice.orEmpty())) Voice.oops(context) }
+                            scope.launch { if (!Voice.speak(context, prefs, "$name said: ${m.text}", thread?.conversation?.voice?.ifEmpty { null } ?: who?.voice.orEmpty())) Voice.oops(context) }
                         }) else null,
                     )
                     // A marker for a new day, or after a quiet spell (an hour or more); otherwise

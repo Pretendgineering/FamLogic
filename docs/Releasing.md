@@ -73,6 +73,8 @@ If the secret is missing or wrong, the build warns about a throwaway key (or fai
 
 ## F-Droid and other app stores
 
+The plan for which stores to try, and for serving the apps from your own FamLogic, is in [Distribution](Distribution.md).
+
 | Store | Who signs the APK | Notes |
 |---|---|---|
 | **GitHub releases** (+ Obtainium) | You | Available now. |

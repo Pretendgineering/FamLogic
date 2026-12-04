@@ -1585,3 +1585,9 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 
 /* The home map keeps the tile's rounded corners, also while arranging (when tiles let their handles stick out). */
 .home-grid .dash-map > #home-map { border-radius: inherit; overflow: hidden; clip-path: inset(0 round 18px); }
+
+/* Voice menus: the choice and a Hear it button side by side. */
+.voice-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.voice-pick button svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.chat-voice { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.chat-voice select { padding: 4px 8px; font-size: .9rem; }

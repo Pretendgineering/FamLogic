@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -190,6 +191,7 @@ fun SettingsScreen(
                 SettingsPage.You -> {
                     IconCard(prefs, members.find { it.id == myId }, supports("emoji"), onProfileChanged)
                     if (supports("voice-tts")) ReadingVoiceCard(prefs, members.find { it.id == myId }?.voice.orEmpty(), onProfileChanged)
+                    if (supports("voice-tts") && !Access.isChild) StewardVoiceCard(prefs, members.find { it.id == myId }?.stewardVoice.orEmpty(), onProfileChanged)
                     AccountPage(prefs, username, hasPassword, onPasswordSaved)
                 }
                 SettingsPage.Look -> {
@@ -389,6 +391,45 @@ private fun ReadingVoiceCard(prefs: Prefs, current: String, onChanged: () -> Uni
             ) {
                 RadioButton(selected = choice == id, onClick = null)
                 Text(label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+/**
+ * Steward's voice: how Steward sounds to you, and anything else read aloud to you that has no voice of its own.
+ * Each has a play button with a short recording, so you can hear them before choosing.
+ */
+@Composable
+private fun StewardVoiceCard(prefs: Prefs, current: String, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    var choice by remember(current) { mutableStateOf(current) }
+    SettingsCard("Steward's Voice") {
+        Hint("How Steward sounds to you, and anything else read aloud to you. Tap the speaker to hear one.")
+        (listOf("" to "Usual") + Voice.choices).forEach { (id, label) ->
+            Row(
+                Modifier.fillMaxWidth().selectable(selected = choice == id) {
+                    if (choice == id) return@selectable
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    val before = choice
+                    choice = id
+                    scope.launch {
+                        runCatching { Api(prefs.serverUrl, prefs.token).setStewardVoice(id) }
+                            .onSuccess { onChanged() }
+                            .onFailure { choice = before; android.widget.Toast.makeText(context, "Couldn't save: ${it.message}", android.widget.Toast.LENGTH_SHORT).show() }
+                    }
+                }.padding(vertical = squeezed(2.dp)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = choice == id, onClick = null)
+                Text(label, Modifier.padding(start = 12.dp).weight(1f), style = MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.IconButton(onClick = {
+                    scope.launch { if (!Voice.sample(context, prefs, id)) Voice.oops(context) }
+                }) {
+                    androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Hear $label")
+                }
             }
         }
     }

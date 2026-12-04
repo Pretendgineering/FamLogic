@@ -125,6 +125,24 @@ object Voice {
         }
     }
 
+    /** The server's voices, in the order the apps list them (the server's voiceChoices). */
+    val choices = listOf(
+        "female" to "Warm, female", "male" to "Warm, male",
+        "bright-female" to "Bright, female", "bright-male" to "Bright, male",
+        "mature-female" to "Mature, female", "mature-male" to "Mature, male",
+        "butler" to "British butler",
+    )
+
+    /** Plays the server's short recording of a voice. False if it couldn't. */
+    suspend fun sample(context: Context, prefs: Prefs, voice: String): Boolean = try {
+        val wav = Api(prefs.serverUrl, prefs.token).voiceSample(voice.ifEmpty { "female" })
+        val f = File(context.cacheDir, "sample.wav").apply { writeBytes(wav) }
+        withContext(Dispatchers.Main) { play { MediaPlayer().apply { setDataSource(f.path); prepare() } } }
+        true
+    } catch (_: Exception) {
+        false
+    }
+
     /** "Oops, try again!" (a recording in the app, so it works even offline). */
     fun oops(context: Context) = play { MediaPlayer.create(context, R.raw.oops) }
 

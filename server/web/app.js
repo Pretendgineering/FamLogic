@@ -1090,6 +1090,7 @@ const ICONS = {
   idcard: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M5.8 16c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3M14.5 13.5h3"/>',
   house: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
   book: '<path d="M6.5 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-11a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16c.7-1.7 2-2.5 3.5-2.5s2.8.8 3.5 2.5M4.5 7.5h-1M4.5 12h-1M4.5 16.5h-1"/>',
+  volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
   spark: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5.3" r="2.9"/><path d="M12 10 9 8.5v3zM12 10l3-1.5v3z"/><path d="M7.2 12.7Q12 11.5 16.8 12.7L17.6 21.5h-4.4L12 16.2l-1.2 5.3H6.4z"/></g>',
   sos: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 6.2a5.8 5.8 0 1 1 0 11.6a5.8 5.8 0 1 1 0-11.6ZM11.05 9.1a.95 .95 0 0 1 1.9 0L12.75 12.6a.75 .75 0 0 1-1.5 0ZM12 13.9a1.05 1.05 0 1 1 0 2.1a1.05 1.05 0 1 1 0-2.1Z"/><path d="M18.9 8.2A8 8 0 0 1 18.9 15.8M5.1 15.8A8 8 0 0 1 5.1 8.2M21.4 6.4A11 11 0 0 1 21.4 17.6M2.6 17.6A11 11 0 0 1 2.6 6.4"/>',
@@ -2105,15 +2106,19 @@ function drawAccess(m, body) {
     opt("big", "Bigger buttons and text"),
     opt("pictures", "Picture icons (a tiny map, a paper airplane) instead of the usual symbols")));
   // The voice their messages are read aloud in (they can change it themselves in the app too).
-  const voice = el("select", { "aria-label": `${m.name}'s reading voice` },
-    ...[["", "No preference"], ["female", "Female"], ["male", "Male"]].map(([v, t]) => el("option", { value: v }, t)));
-  voice.value = m.voice || "";
-  voice.addEventListener("change", async () => {
-    try { await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { voice: voice.value }); m.voice = voice.value; }
-    catch (err) { alert(err.message); voice.value = m.voice || ""; }
+  const voice = voicePicker(`${m.name}'s reading voice`, m.voice || "", "No preference", async (v) => {
+    await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { voice: v }); m.voice = v;
   });
   parts.push(el("h3", {}, "Reading voice"),
     el("p", { class: "acc-note" }, "When someone has their messages read aloud, they hear this voice."), voice);
+  // Steward's voice for them: also anything else read aloud to them that has no voice of its own.
+  if (m.role !== "dependent") {
+    const sv = voicePicker(`Steward's voice for ${m.name}`, m.stewardVoice || "", "Usual", async (v) => {
+      await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { stewardVoice: v }); m.stewardVoice = v;
+    });
+    parts.push(el("h3", {}, "Steward's voice"),
+      el("p", { class: "acc-note" }, "How Steward sounds to them, and anything else read aloud to them."), sv);
+  }
   // Home screen: drag to order, tick to show, choose a size
   const homeCount = d.home.length;
   parts.push(el("h3", {}, "Home screen"),
@@ -3038,10 +3043,52 @@ function dayLabel(ms) {
   return d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 }
 
+// The voices to read aloud in (the server's voiceChoices, in the same order).
+const VOICES = [["female", "Warm, female"], ["male", "Warm, male"], ["bright-female", "Bright, female"], ["bright-male", "Bright, male"],
+  ["mature-female", "Mature, female"], ["mature-male", "Mature, male"], ["butler", "British butler"]];
+
+// A voice menu with a Hear it button. save(v) stores the choice (and throws to undo it).
+function voicePicker(label, current, none, save) {
+  const pick = el("select", { "aria-label": label },
+    el("option", { value: "" }, none), ...VOICES.map(([v, t]) => el("option", { value: v }, t)));
+  pick.value = current;
+  let saved = current;
+  pick.addEventListener("change", async () => {
+    try { await save(pick.value); saved = pick.value; } catch (err) { alert(err.message); pick.value = saved; }
+  });
+  const hear = el("button", { type: "button", class: "secondary small" }, iconNode("volume"), "Hear it");
+  hear.hidden = !serverFeatures.includes("voice-tts");
+  hear.addEventListener("click", async () => {
+    const v = pick.value || "female";
+    hear.disabled = true;
+    try {
+      const res = await fetch(`/api/voice/sample?voice=${encodeURIComponent(v)}`, { credentials: "same-origin" });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+      const url = URL.createObjectURL(await res.blob());
+      const a = new Audio(url);
+      a.addEventListener("ended", () => URL.revokeObjectURL(url));
+      await a.play();
+    } catch (err) { alert(err.message); } finally { hear.disabled = false; }
+  });
+  return el("div", { class: "voice-pick" }, pick, hear);
+}
+
 function renderThread(data) {
   const conv = data.conversation;
   $("#chat-title").textContent = conv.title;
   $("#chat-sub").textContent = conv.kind === "family" ? "Everyone in the family" : conv.kind === "group" ? conv.members.map(nameOf).join(", ") : "";
+  // The voice this chat is read aloud in, for the people in it.
+  const voiceBox = $("#chat-voice");
+  const inIt = !!data.canPost && !adminReader() && conv.members.includes((me.member || {}).id);
+  voiceBox.hidden = !inIt;
+  if (inIt && voiceBox.dataset.conv !== conv.id + "|" + (conv.voice || "")) {
+    voiceBox.dataset.conv = conv.id + "|" + (conv.voice || "");
+    voiceBox.replaceChildren(el("span", { class: "muted small" }, "Read aloud in"),
+      voicePicker("Voice this chat is read aloud in", conv.voice || "", "Each person's own", async (v) => {
+        await api("PATCH", `/api/chat/${encodeURIComponent(conv.id)}`, { voice: v });
+        conv.voice = v; voiceBox.dataset.conv = conv.id + "|" + v;
+      }));
+  }
   const box = $("#chat-messages");
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const mine = (me.member || {}).id;
