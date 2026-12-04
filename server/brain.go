@@ -607,12 +607,34 @@ func (s *Server) handleAdminEval(w http.ResponseWriter, r *http.Request) {
 		body.Levels = []string{"quick"}
 	}
 	setEvalLatest(evalReport{Model: c.Model, Mode: c.Mode, When: time.Now().UnixMilli()})
+	ctx, stop := context.WithCancel(context.Background())
+	evalMu.Lock()
+	evalStop = stop
+	evalMu.Unlock()
 	go func() {
 		defer evalRunning.Unlock()
-		rep := runEval(context.Background(), c.main(), c.Mode, body.Levels, setEvalLatest)
+		rep := runEval(ctx, c.main(), c.Mode, body.Levels, setEvalLatest)
+		evalMu.Lock()
+		evalStop = nil
+		evalMu.Unlock()
+		stop()
 		setEvalLatest(rep)
 	}()
 	writeJSON(w, http.StatusAccepted, map[string]any{"started": true})
+}
+
+// DELETE /api/admin/steward/eval: stop the running test. The question being asked
+// now is dropped; the ones already done stay in the report.
+func (s *Server) handleAdminEvalStop(w http.ResponseWriter, r *http.Request) {
+	evalMu.Lock()
+	stop := evalStop
+	evalMu.Unlock()
+	if stop == nil {
+		writeError(w, http.StatusConflict, "no test is running")
+		return
+	}
+	stop()
+	writeJSON(w, http.StatusOK, map[string]any{"stopping": true})
 }
 
 // GET /api/admin/assistant/models?url=&key=: the models a model server offers (to pick one).

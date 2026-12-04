@@ -630,6 +630,14 @@ fun parseTiles(list: List<String>): List<HomeTile> = list.map {
     HomeTile(id, size)
 }
 
+/**
+ * A tile fresh from the drawer: two columns wide and one row tall, so it shows its picture
+ * and its name side by side (a 1×1 square cuts the name). The map, chat and SOS keep their
+ * full width, and a chat shortcut its usual size.
+ */
+fun drawerTile(id: String): HomeTile =
+    if (id in setOf("map", "chat", "sos") || id.startsWith("convo.")) parseTiles(listOf(id)).first() else HomeTile(id, "2x1")
+
 /** How the tiles are being arranged (null when they aren't). [onPickChat] asks which chat a new chat shortcut opens. */
 class TileEdit(val onChange: (List<HomeTile>) -> Unit, val hidden: List<String>, val onPickChat: () -> Unit = {})
 
@@ -800,7 +808,7 @@ private fun TileBoard(
     val drawer: (Rect) -> Unit = { drawerRect = it }
     // Adds a tile from the drawer at the end; a chat shortcut then asks which chat.
     fun add(id: String) {
-        editing?.onChange?.invoke(current + parseTiles(listOf(id)))
+        editing?.onChange?.invoke(current + drawerTile(id))
         if (id == "convo.new") editing?.onPickChat?.invoke()
     }
     fun move(id: String, to: String) {
@@ -1001,7 +1009,7 @@ private fun TileBoard(
                         c.consume()
                         finger = boardAt + c.position
                         grab = Offset(-1f, -1f) // held by its middle
-                        editing?.onChange?.invoke(current + parseTiles(listOf(fromDrawer)))
+                        editing?.onChange?.invoke(current + drawerTile(fromDrawer))
                         carry(fromDrawer)
                         return@awaitEachGesture
                     }

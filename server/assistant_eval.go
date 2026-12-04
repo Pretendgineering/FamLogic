@@ -368,6 +368,7 @@ type evalReport struct {
 	Results []evalResult `json:"results"`
 	Done    bool         `json:"done"`
 	Current string       `json:"current,omitempty"` // what's being asked now, while it runs
+	Stopped bool         `json:"stopped,omitempty"` // stopped part way (the console's Stop)
 }
 
 // runEval runs the cases of the given levels ("" = all), calling progress after each.
@@ -417,6 +418,10 @@ func runEval(ctx context.Context, ep AssistantEndpoint, mode string, levels []st
 			r.Reply = reply
 			hist = append(hist, AssistantMsg{Role: "assistant", Text: reply})
 		}
+		if ctx.Err() != nil { // stopped: the case cut short isn't a result
+			e.close()
+			break
+		}
 		r.MS = time.Since(start).Milliseconds()
 		if r.Why == "" {
 			if err := c.Check(e, r.Reply); err != nil {
@@ -433,7 +438,7 @@ func runEval(ctx context.Context, ep AssistantEndpoint, mode string, levels []st
 			progress(rep)
 		}
 	}
-	rep.Done, rep.Current = true, ""
+	rep.Done, rep.Current, rep.Stopped = true, "", ctx.Err() != nil
 	rep.summarise()
 	return rep
 }
@@ -484,6 +489,7 @@ var (
 	evalRunning sync.Mutex
 	evalLatest  *evalReport
 	evalMu      sync.Mutex
+	evalStop    context.CancelFunc // stops the running test (under evalMu)
 )
 
 func setEvalLatest(r evalReport) {

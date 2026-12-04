@@ -99,7 +99,8 @@ private class MapState {
     var fence: FenceEditOverlay? = null
 }
 
-const val STALE_MS = 30 * 60 * 1000L
+// A location older than this is shown gray: they may have moved (a Wi-Fi-only tablet away from home goes quiet).
+const val STALE_MS = 15 * 60 * 1000L
 
 /** A pin moving from [from] to [to] over [ms], starting at [start] (uptime). */
 private class Glide(val from: GeoPoint, val to: GeoPoint, val start: Long, val ms: Long)
@@ -462,6 +463,12 @@ fun parseColor(hex: String): Int = runCatching { Color.parseColor(hex) }.getOrDe
 fun initialOf(name: String) = name.trim().take(1).uppercase().ifEmpty { "?" }
 
 /** A colored circle with the person's emoji or initial, used as their map pin. */
+private fun grayish(c: Int): Int {
+    val l = (Color.red(c) * .3f + Color.green(c) * .59f + Color.blue(c) * .11f)
+    fun mix(v: Int) = (v * .2f + l * .8f).toInt().coerceIn(0, 255)
+    return Color.rgb(mix(Color.red(c)), mix(Color.green(c)), mix(Color.blue(c)))
+}
+
 fun avatarBitmap(
     context: Context,
     name: String,
@@ -489,7 +496,8 @@ fun avatarBitmap(
     c.drawCircle(r, r + d, inner - d, p) // soft shadow
     p.color = Color.WHITE; p.alpha = alpha
     c.drawCircle(r, r, inner - 2 * d, p)
-    p.color = parseColor(color); p.alpha = alpha
+    // Old news is mostly gray, so it reads as "was here" at a glance; a hint of their color stays.
+    p.color = parseColor(color).let { if (faded && !sos) grayish(it) else it }; p.alpha = alpha
     c.drawCircle(r, r, inner - 5 * d, p)
     p.color = Color.WHITE; p.alpha = alpha
     p.textAlign = Paint.Align.CENTER

@@ -366,7 +366,7 @@ object PebbleBridge {
         }
     }
 
-    private fun stale(m: Member) = m.loc == null || m.paused || System.currentTimeMillis() - m.loc.time > 30 * 60_000
+    private fun stale(m: Member) = m.loc == null || m.paused || System.currentTimeMillis() - m.loc.time > io.github.pretendgineering.famlogic.STALE_MS
 
     /** Driving, moving (walking or faster on the last recent fix) or still; away if paused or quiet. */
     private fun stateOf(m: Member): String = when {

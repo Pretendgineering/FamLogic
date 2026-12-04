@@ -3,11 +3,21 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
 func TestNearbyPlaces(t *testing.T) {
+	refused := 0
+	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		refused++
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer busy.Close()
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ua := r.Header.Get("User-Agent"); !strings.HasPrefix(ua, "FamLogic/") {
+			t.Errorf("User-Agent: %q", ua)
+		}
 		w.Write([]byte(`{"elements":[
 		 {"type":"node","lat":40.001,"lon":-75.0,"tags":{"name":"Corner Mart","shop":"convenience"}},
 		 {"type":"way","center":{"lat":40.004,"lon":-75.0},"tags":{"name":"Gas-N-Go","amenity":"fuel"}},
@@ -15,9 +25,9 @@ func TestNearbyPlaces(t *testing.T) {
 		 {"type":"node","lat":40.003,"lon":-75.0,"tags":{"shop":"supermarket"}}]}`))
 	}))
 	defer fake.Close()
-	old := overpassURL
-	overpassURL = fake.URL
-	defer func() { overpassURL = old }()
+	old, oldBackup := overpassURL, overpassBackup
+	overpassURL, overpassBackup = busy.URL, fake.URL // the main one is busy: the backup answers
+	defer func() { overpassURL, overpassBackup = old, oldBackup }()
 	f := newChatFamily(t)
 	if st, _ := f.e.status("GET", "/api/places/nearby?lat=40&lon=-75", f.kid, nil); st != 403 {
 		t.Fatalf("a child looking around: %d", st)
@@ -36,5 +46,14 @@ func TestNearbyPlaces(t *testing.T) {
 	}
 	if st, _ := f.e.status("GET", "/api/places/nearby?lat=999&lon=0", f.mom, nil); st != 400 {
 		t.Fatalf("bad coordinates: %d", st)
+	}
+	if refused != 1 {
+		t.Fatalf("the busy server was asked %d times", refused)
+	}
+	// Both refuse: the error says what the map service answered.
+	overpassBackup = busy.URL
+	st, out = f.e.status("GET", "/api/places/nearby?lat=41&lon=-75", f.mom, nil)
+	if msg, _ := out["error"].(string); st != 502 || !strings.Contains(msg, "429") {
+		t.Fatalf("both busy: %d %v", st, out)
 	}
 }

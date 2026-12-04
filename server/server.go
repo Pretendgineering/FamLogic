@@ -281,6 +281,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/steward/test", s.admin(s.handleAdminTestAssistant))
 	mux.HandleFunc("POST /api/admin/steward/brain", s.admin(s.handleAdminBrain))
 	mux.HandleFunc("POST /api/admin/steward/eval", s.admin(s.handleAdminEval))
+	mux.HandleFunc("DELETE /api/admin/steward/eval", s.admin(s.handleAdminEvalStop))
 	mux.HandleFunc("GET /api/admin/steward/models", s.admin(s.handleAdminServerModels))
 	mux.HandleFunc("POST /api/rewards", s.choreAuth(s.handleAddReward))
 	mux.HandleFunc("PATCH /api/rewards/{id}", s.choreAuth(s.handleUpdateReward))

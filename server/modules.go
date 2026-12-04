@@ -23,7 +23,7 @@ type ModuleInfo struct {
 var allModules = []ModuleInfo{
 	{"thereabouts", "Map", "Family map, SOS, check-ins, fences and trips.", true, true},
 	{"chat", "Chat", "Family, group and one-to-one chat.", true, true},
-	{"calendar", "Calendar", "Shared calendar, synced with CalDAV.", true, true},
+	{"calendar", "Calendar", "The family's shared calendar, with outside calendars too.", true, true},
 	{"todos", "Lists", "One-off jobs, errands and projects, and shared lists.", true, true},
 	{"chores", "Chores", "Chores, with optional stars.", true, true},
 	{"routines", "Routines", "Checklists that change with the day.", true, false},

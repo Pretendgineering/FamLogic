@@ -180,3 +180,24 @@ func TestAssistantStopsCircling(t *testing.T) {
 		t.Fatalf("it went on for %d calls (%d rounds)", calls, st.Rounds)
 	}
 }
+
+// Stop part way: the case being asked is dropped, the ones done stay, and it says so.
+func TestEvalStop(t *testing.T) {
+	ctx, stop := context.WithCancel(context.Background())
+	asked := 0
+	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		if asked == 2 {
+			stop() // the second case is cut short while it's being answered
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Done."}}]}`)
+	}))
+	defer llm.Close()
+	rep := runEval(ctx, AssistantEndpoint{URL: llm.URL, Model: "fake", Source: "server"}, "skills", []string{"quick"}, nil)
+	if !rep.Done || !rep.Stopped || len(rep.Results) != 1 || rep.Total < 5 {
+		t.Fatalf("stopped report: done %v stopped %v, %d results of %d", rep.Done, rep.Stopped, len(rep.Results), rep.Total)
+	}
+	if full := runEval(context.Background(), AssistantEndpoint{URL: llm.URL, Model: "fake", Source: "server"}, "skills", []string{"quick"}, nil); full.Stopped || len(full.Results) != full.Total {
+		t.Fatalf("a full run: stopped %v, %d of %d", full.Stopped, len(full.Results), full.Total)
+	}
+}

@@ -625,7 +625,7 @@ private fun FencesPage(
         Hint("You can also long-press the map to add one at that spot.")
         if (prefs.role == "parent" || prefs.role == "grandparent") {
             var looking by remember { mutableStateOf(false) }
-            OutlinedButton(onClick = { looking = true }, enabled = places.isNotEmpty(), modifier = Modifier.padding(top = 4.dp)) { Text("Find shops, fuel and schools near home…") }
+            OutlinedButton(onClick = { looking = true }, enabled = places.isNotEmpty(), modifier = Modifier.padding(top = 4.dp)) { Text("Help me find common fences…") }
             if (looking) NearbyDialog(prefs, places) { looking = false; onPlacesChanged() }
         }
     }

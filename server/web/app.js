@@ -19,7 +19,7 @@ function applyAppearance(early = false) {
 applyAppearance(true); // before anything shows, so the login page is already in the right colors
 darkQuery.addEventListener("change", () => applyAppearance());
 const REFRESH_MS = 10000;
-const STALE_MS = 30 * 60 * 1000; // a location older than this is shown faded
+const STALE_MS = 15 * 60 * 1000; // a location older than this is shown gray (they may have moved)
 
 let map, refreshTimer, fittedOnce = false;
 let circles = [];       // all circles on the server
@@ -646,6 +646,7 @@ async function showTrail(m) {
 
 // ---- places ----
 
+let fencesAll = false;
 function renderPlaces() {
   const shown = circleFilter ? places.filter((p) => p.circleId === circleFilter) : places;
   // Grouped (Shops, Fuel, Schools...) when any fence has a group; ungrouped ones first.
@@ -653,10 +654,14 @@ function renderPlaces() {
   const grouped = ordered.some((p) => p.category);
   const rows = [];
   let lastCat = null;
-  for (const p of ordered) {
+  // A few at a time, so the reminders below stay in view; the rest behind "Show all".
+  const few = 5, cut = !fencesAll && ordered.length > few + 1;
+  for (const p of cut ? ordered.slice(0, few) : ordered) {
     if (grouped && (p.category || "") !== lastCat) { lastCat = p.category || ""; rows.push(el("li", { class: "group-head" }, lastCat || "Other places")); }
     rows.push(p);
   }
+  if (ordered.length > few + 1) rows.push(el("li", { class: "more-row" }, el("button", { type: "button", class: "link", onclick: () => { fencesAll = !fencesAll; renderPlaces(); } },
+    fencesAll ? "Show fewer" : `Show all ${ordered.length} fences`)));
   $("#places").replaceChildren(...rows.map((p) => p instanceof Node ? p : el("li", { class: "clickable", onclick: () => map.setView([p.lat, p.lon], 16) },
     el("div", { class: "grow" },
       el("div", { class: "title" }, p.name),
@@ -1096,12 +1101,15 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  chevron: '<path d="M7 10l5 5 5-5"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/>',
   print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6.5H7z"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/>',
   gear: '<path d="M19.21 10.34 L21.70 10.64 L21.70 13.36 L19.21 13.66 L18.28 15.92 L19.83 17.90 L17.90 19.83 L15.92 18.28 L13.66 19.21 L13.36 21.70 L10.64 21.70 L10.34 19.21 L8.08 18.28 L6.10 19.83 L4.17 17.90 L5.72 15.92 L4.79 13.66 L2.30 13.36 L2.30 10.64 L4.79 10.34 L5.72 8.08 L4.17 6.10 L6.10 4.17 L8.08 5.72 L10.34 4.79 L10.64 2.30 L13.36 2.30 L13.66 4.79 L15.92 5.72 L17.90 4.17 L19.83 6.10 L18.28 8.08Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+// The same icon as an element, for el() children (icon() is markup, for innerHTML).
+const iconNode = (name) => { const t = document.createElement("template"); t.innerHTML = icon(name); return t.content.firstChild; };
 document.querySelectorAll("[data-icon]").forEach((s) => { s.innerHTML = icon(s.dataset.icon); });
 
 let modules = [];      // from /api/admin/modules: id, name, description, available, enabled
@@ -3267,7 +3275,7 @@ async function renderChoreBoard(box, force = false) {
   const section = (h, list, empty) => [el("h2", {}, h), list.length ? el("ul", { class: "list" }, ...list.map(row)) : el("p", { class: "muted" }, empty)];
 
   // Points, for the children who have any (or could), with what they did this week.
-  const kids = people.filter((m) => m.role === "child");
+  const kids = people.filter((m) => m.role === "child" && m.access !== "display"); // displays are devices, not people: no points
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
   const doneThisWeek = (id) => data.chores.reduce((n, c) => n + c.done.filter((d) => d.by === id && d.date >= weekAgo).length, 0);
   const pointsThisWeek = (id) => data.chores.reduce((n, c) => n + c.done.filter((d) => d.by === id && d.date >= weekAgo).length * (c.stars || 0), 0);
@@ -3416,8 +3424,12 @@ function aiPage(d, full, redraw) {
     grid, pane);
   if (!full) return [...parts, whereCard];
 
-  const [sn, snRow] = aiSwitch(!!c.showNames, "Send real names to a cloud model", "Off (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Steward names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school).");
-  sn.addEventListener("change", () => save({ showNames: sn.checked }, sn.checked ? "Real names are sent to a cloud model" : "Names are kept from the cloud"));
+  // Anonymization: the switch is on when names are kept from the cloud (showNames false, the default).
+  const [sn, snRow] = aiSwitch(!c.showNames, "Anonymize names for cloud models", "On (the default): people's names go to a cloud model as Person 1, Person 2 and turn back into names in the answer. The table is the note _FamLogic/Steward names.md in your notes: read it, rename the aliases, or add a row for anything else to keep private (a street, a school). Models on this server always see real names.");
+  sn.addEventListener("change", () => {
+    if (!sn.checked && !confirm("Turn off anonymization?\n\nThis turns off a privacy protection: cloud models will see your family's real names.")) { sn.checked = true; return; }
+    save({ showNames: !sn.checked }, sn.checked ? "Anonymization is on" : "Anonymization is off: real names go to cloud models");
+  });
   const mode = el("div", { class: "seg", role: "radiogroup" }, ...[["skills", "Small prompt (skills)"], ["full", "Every action typed"]].map(([v, t]) => {
     const r = el("input", { type: "radio", name: "ai-mode", value: v, ...((c.mode || "skills") === v ? { checked: "" } : {}) });
     r.addEventListener("change", () => save({ mode: v }, "Saved"));
@@ -3430,7 +3442,7 @@ function aiPage(d, full, redraw) {
   parts.push(
     group("The basics", "Who can use Steward, and what it can reach.", basics, webSearchCard(d, save)),
     group("Models", "Which model answers, what happens when it can't, and how it's asked.", whereCard, fallbackCard(d, save), talk),
-    group("Privacy", "What may leave this server.", routesCard(d, save), el("section", { class: "ai-card" }, el("h2", {}, "Names and the cloud"), snRow)),
+    group("Privacy", "What may leave this server.", routesCard(d, save), el("section", { class: "ai-card" }, el("h2", {}, "Anonymization"), snRow, c.showNames ? el("p", { class: "banner" }, "Off: cloud models see real names. Turn it back on to keep them private.") : null)),
     group("Check it", null, testCard(d)),
     group("Outside agents", null, agentsCard(d)));
   return parts;
@@ -3562,7 +3574,7 @@ function chatgptPane(d, save, redraw) {
       box.replaceChildren(
         el("p", {}, "Use the ChatGPT Plus or Pro plan you already pay for. Steward's requests count against your plan's usage, like using ChatGPT itself, so there's no API key and no extra bill."),
         el("p", {}, "1. Sign in, and allow FamLogic to use your plan."), el("div", { class: "row" }, go), step2, msg,
-        el("p", { class: "muted small" }, "What the family asks, and what Steward reads to answer it, goes to OpenAI. Names are swapped out unless you turn that off under Privacy. Everyone in the family who uses Steward uses this one plan, so choose the account whose limits you're happy to share."));
+        el("p", { class: "muted small" }, "What the family asks, and what Steward reads to answer it, goes to OpenAI. Names are swapped out while Anonymization (under Privacy) is on. Everyone in the family who uses Steward uses this one plan, so choose the account whose limits you're happy to share."));
       return;
     }
     const model = el("select", { "aria-label": "Model" }, el("option", { value: d.config.source === "chatgpt" ? d.config.model : "" }, d.config.source === "chatgpt" ? d.config.model : "Loading models…"));
@@ -3584,12 +3596,12 @@ function chatgptPane(d, save, redraw) {
       try { const r = await api("DELETE", "/api/admin/chatgpt"); if (!r.revoked) alert("Signed out here, but ChatGPT didn't confirm it. You can also disconnect FamLogic in ChatGPT's settings."); redraw(); }
       catch (err) { msg.textContent = err.message; }
     });
-    box.replaceChildren(
+    box.replaceChildren(...[
       el("p", {}, "Signed in", ...(st.email ? [" as ", el("strong", {}, st.email)] : []), ". ", st.inUse ? el("span", { class: "chip" }, "Using ChatGPT plan") : null),
       st.plan ? null : el("p", { class: "banner" }, "Using your plan wasn't allowed at sign-in. Sign out, sign in again, and allow it."),
       el("label", {}, "Model", model),
       el("div", { class: "row" }, use, out, manage()), msg,
-      el("p", { class: "muted small" }, "If the plan's limit is reached, Steward says so (or the fallback answers, if you set one). Limits are in ChatGPT's settings: Manage usage."));
+      el("p", { class: "muted small" }, "If the plan's limit is reached, Steward says so (or the fallback answers, if you set one). Limits are in ChatGPT's settings: Manage usage.")].filter(Boolean));
   };
   draw();
   return [box];
@@ -3670,13 +3682,20 @@ function testCard(d) {
   const recent = el("div");
   const quick = el("button", { type: "button" }, "Quick test (8)");
   const all = el("button", { type: "button", class: "secondary" }, "Everything (21)");
+  const stop = el("button", { type: "button", class: "secondary", hidden: "" }, "Stop");
+  stop.addEventListener("click", async () => {
+    stop.disabled = true; stop.textContent = "Stopping…";
+    try { await api("DELETE", "/api/admin/steward/eval"); } catch (err) { alert(err.message); stop.disabled = false; stop.textContent = "Stop"; }
+  });
   const sec = el("section", { class: "ai-card span ai-test" }, el("h2", {}, "Test it"),
     el("p", { class: "muted small" }, "Runs real family requests (\"add milk to the shopping list\", \"I unloaded the dishwasher\") on a made-up family, with the model Steward uses now, and checks each one actually worked. Your family's things aren't touched."),
-    el("div", { class: "row" }, quick, all), status, results, recent);
+    el("div", { class: "row" }, quick, all, stop), status, results, recent);
   let drawnRows = "";
   const draw = (ev, turns) => {
     const running = ev && !ev.done;
     quick.disabled = all.disabled = !!running;
+    stop.hidden = !running;
+    if (!running) { stop.disabled = false; stop.textContent = "Stop"; }
     const rs = (ev && ev.results) || [];
     if (!ev) status.replaceChildren(el("p", { class: "muted" }, "Not run yet."));
     else if (running) {
@@ -3691,7 +3710,7 @@ function testCard(d) {
       const n = rs.length, ok = ev.passed === n && n > 0;
       status.replaceChildren(el("div", { class: "ai-test-now " + (ok ? "good" : ev.passed >= n * 0.75 ? "fair" : "poor") },
         el("span", { class: "ai-result-mark", "aria-hidden": "true" }, ok ? "\u2713" : "!"),
-        el("div", { class: "grow" }, el("div", { class: "title" }, `Done: ${ev.passed} of ${n} worked`),
+        el("div", { class: "grow" }, el("div", { class: "title" }, ev.stopped ? `Stopped: ${ev.passed} of ${n} worked` : `Done: ${ev.passed} of ${n} worked`),
           el("div", { class: "sub" }, [ev.model, ev.medianMs ? `${secs(ev.medianMs / 1000)} per answer` : "", new Date(ev.when).toLocaleString([], { month: "short", day: "numeric", ...clockOpts() })].filter(Boolean).join(" · ")),
           ok ? null : el("div", { class: "sub" }, "The ones that didn't work are listed first, with what went wrong."))));
     }
@@ -3785,6 +3804,7 @@ function agentsCard(d) {
 // Lists: shared lists and to-dos (Markdown notes in the vault's Lists/ and To-dos/).
 let listsDrawn = "";
 let listOpen = "";
+let listJustOpened = ""; // the list just opened, which slides open once
 async function renderLists(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
   let data;
@@ -3798,7 +3818,20 @@ async function renderLists(box, force = false) {
   const listCard = (l) => {
     const open = listOpen === l.id || data.lists.length === 1;
     const left = l.items.filter((i) => !i.done).length;
-    const head = el("div", { class: "list-head clickable", onclick: () => { listOpen = open ? "" : l.id; renderLists(box, true); } },
+    // Opening slides the list down; closing slides it up first, then redraws.
+    const toggle = (card) => {
+      if (data.lists.length === 1) return; // a lone list stays open
+      const body = card.querySelector(".list-body");
+      if (open && body && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        card.classList.remove("open"); body.classList.add("closing");
+        setTimeout(() => { listOpen = ""; renderLists(box, true); }, 200);
+        return;
+      }
+      listOpen = open ? "" : l.id; listJustOpened = listOpen; renderLists(box, true);
+    };
+    const head = el("div", { class: "list-head clickable", role: "button", tabindex: "0", "aria-expanded": String(open), onclick: (ev) => toggle(ev.currentTarget.parentElement),
+      onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev.currentTarget.parentElement); } } },
+      el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
       el("div", { class: "title" }, l.title), el("span", { class: "muted small" }, [(l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done"].join(" · ")));
     if (!open) return el("div", { class: "panel list-card" }, head);
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
@@ -3808,7 +3841,7 @@ async function renderLists(box, force = false) {
       rm.addEventListener("click", () => act("DELETE", `/api/lists/${l.id}/items/${it.id}`));
       const who = people.find((p) => p.id === it.who);
       const fenceTag = it.fence ? el("button", { type: "button", class: "fence-tag", title: "Remove the fence reminder",
-        onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, icon("pin"), it.fence, icon("close")) : null;
+        onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, iconNode("pin"), it.fence, iconNode("close")) : null;
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)),
         el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag, rm);
     });
@@ -3820,7 +3853,10 @@ async function renderLists(box, force = false) {
     clear.addEventListener("click", () => act("POST", `/api/lists/${l.id}/clear`));
     const retire = el("button", { type: "button", class: "link" }, "Retire list");
     retire.addEventListener("click", () => { if (confirm(`Retire "${l.title}"? Its note stays in the vault.`)) act("DELETE", `/api/lists/${l.id}`); });
-    return el("div", { class: "panel list-card" }, head, el("ul", { class: "list compact" }, ...rows), add, el("div", { class: "row" }, clear, retire));
+    const opening = listJustOpened === l.id;
+    if (opening) listJustOpened = "";
+    return el("div", { class: "panel list-card open" }, head,
+      el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows), add, el("div", { class: "row" }, clear, retire))));
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
@@ -4253,14 +4289,14 @@ function meetingBuilder(box, draft, people) {
         const who = el("select", {}, el("option", { value: "" }, "Ask for a volunteer"), ...people.map((p) => el("option", { value: p.id }, p.name)));
         who.value = j.who || "";
         who.addEventListener("change", () => { j.who = who.value; });
-        return el("div", { class: "row job-row" }, jt, who, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.jobs.splice(k, 1); draw(); } }, icon("close")));
+        return el("div", { class: "row job-row" }, jt, who, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.jobs.splice(k, 1); draw(); } }, iconNode("close")));
       }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.jobs.push({ text: "", who: "" }); draw(); } }, "+ Add a job"));
     }
     if (sl.kind === "vote") {
       body.push(el("div", { class: "muted small" }, "Choices"), ...sl.options.map((o, k) => {
         const ot = el("input", { value: o, placeholder: `Choice ${k + 1}`, maxlength: "80" });
         ot.addEventListener("input", () => { sl.options[k] = ot.value; });
-        return el("div", { class: "row" }, ot, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.options.splice(k, 1); draw(); } }, icon("close")));
+        return el("div", { class: "row" }, ot, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", onclick: () => { sl.options.splice(k, 1); draw(); } }, iconNode("close")));
       }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.options.push(""); draw(); } }, "+ Add a choice"));
     }
     if (sl.kind === "wins") body.push(el("p", { class: "muted small" }, "During the meeting, each person's win or thank-you is added here: " + people.map((p) => p.name).join(", ") + "."));
@@ -4268,7 +4304,7 @@ function meetingBuilder(box, draft, people) {
       el("div", { class: "row" }, el("span", { class: "muted small" }, String(i + 1)), el("span", { class: "badge" }, sectionName(sl.kind)), el("span", { class: "grow" }),
         el("button", { type: "button", class: "link", title: "Earlier", disabled: i === 0 ? "" : null, onclick: () => move(-1) }, "↑"),
         el("button", { type: "button", class: "link", title: "Later", disabled: i === slides.length - 1 ? "" : null, onclick: () => move(1) }, "↓"),
-        el("button", { type: "button", class: "icon-btn", title: "Remove this slide", "aria-label": "Remove this slide", onclick: () => { slides.splice(i, 1); draw(); } }, icon("trash"))),
+        el("button", { type: "button", class: "icon-btn", title: "Remove this slide", "aria-label": "Remove this slide", onclick: () => { slides.splice(i, 1); draw(); } }, iconNode("trash"))),
       t, ...body);
   }));
   const addButtons = el("div", { class: "meeting-add" }, ...MEETING_SECTIONS.map(([kind, name, hint]) => el("button", { type: "button", class: "meeting-add-btn", onclick: async () => {
@@ -4971,7 +5007,7 @@ function itemsField(sec, value, label = sec, addText = "+ Add") {
   const addRow = (v = "", focus = false) => {
     const inp = el("input", { value: v, maxlength: "200" });
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) addRow("", true); } });
-    const row = el("div", { class: "item-row" }, inp, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", title: "Remove", onclick: () => row.remove() }, icon("close")));
+    const row = el("div", { class: "item-row" }, inp, el("button", { type: "button", class: "icon-btn", "aria-label": "Remove", title: "Remove", onclick: () => row.remove() }, iconNode("close")));
     rows.append(row);
     if (focus) inp.focus();
   };
@@ -5201,9 +5237,11 @@ async function renderHomeCare(box, force = false) {
   const right = [];
   if (d.canEdit) {
     const choices = d.everyChoices || ["week", "month", "3 months", "6 months", "12 months"];
+    const everyDays = (c) => { const m = /^(\d+)?\s*(day|week|month|year)s?$/.exec(c || ""); return m ? (Number(m[1]) || 1) * { day: 1, week: 7, month: 30, year: 365 }[m[2]] : 9999; };
     // How often: the usual choices, or any number of days, weeks or months.
     const everySel = (v, dflt) => {
-      const sel = el("select", { class: "every-sel" }, ...[...new Set([v || dflt, ...choices])].filter(Boolean).map((c) => el("option", { value: c }, EVERY_TEXT(c) + (c === dflt ? " (usual)" : ""))),
+      // The same list in the same order for every job (shortest first); only "(usual)" moves.
+      const sel = el("select", { class: "every-sel" }, ...[...new Set([v || dflt, ...choices])].filter(Boolean).sort((a, b) => everyDays(a) - everyDays(b)).map((c) => el("option", { value: c }, EVERY_TEXT(c) + (c === dflt ? " (usual)" : ""))),
         el("option", { value: "never" }, "Never"), el("option", { value: "__other" }, "Something else…"));
       sel.value = v || dflt;
       sel.addEventListener("change", () => {

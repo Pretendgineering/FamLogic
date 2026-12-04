@@ -403,6 +403,10 @@ func (s *Server) handleStars(w http.ResponseWriter, r *http.Request, me *Member)
 		return
 	}
 	id := r.PathValue("id")
+	if m, ok := s.store.MemberByID(id); ok && m.Display {
+		writeError(w, http.StatusBadRequest, "a display is a screen, not a person: it doesn't earn points")
+		return
+	}
 	var err error
 	switch {
 	case body.Set != nil:

@@ -22,6 +22,43 @@ import (
 
 var overpassURL = env("OVERPASS_URL", "https://overpass-api.de/api/interpreter") // a variable so tests can point it elsewhere
 
+// overpassBackup is a second public Overpass server, asked when the default one refuses
+// or is down (it's busy often). Not used when OVERPASS_URL names a server of your own.
+var overpassBackup = func() string {
+	if os.Getenv("OVERPASS_URL") != "" {
+		return ""
+	}
+	return "https://overpass.private.coffee/api/interpreter"
+}()
+
+// overpassAsk sends the query, with a User-Agent that says what's asking (public
+// Overpass servers turn away anonymous clients), to the main server then the backup.
+func overpassAsk(q string) (*http.Response, error) {
+	var last error
+	for _, u := range []string{overpassURL, overpassBackup} {
+		if u == "" {
+			continue
+		}
+		req, err := http.NewRequest(http.MethodPost, u, strings.NewReader(url.Values{"data": {q}}.Encode()))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("User-Agent", "FamLogic/"+version+" (self-hosted family app; https://github.com/Pretendgineering/FamLogic)")
+		resp, err := nearbyHTTP.Do(req)
+		if err == nil && resp.StatusCode == http.StatusOK {
+			return resp, nil
+		}
+		if err == nil {
+			last = fmt.Errorf("the map service answered %d (%s)", resp.StatusCode, http.StatusText(resp.StatusCode))
+			resp.Body.Close()
+		} else {
+			last = err
+		}
+	}
+	return nil, last
+}
+
 type NearbyPlace struct {
 	Name     string  `json:"name"`
 	Lat      float64 `json:"lat"`
@@ -78,16 +115,12 @@ func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *
 	}
 	q := fmt.Sprintf(`[out:json][timeout:20];(nwr["shop"~"^(supermarket|convenience|grocery|greengrocer)$"](around:%d,%f,%f);nwr["amenity"="fuel"](around:%d,%f,%f);nwr["amenity"~"^(school|kindergarten)$"](around:%d,%f,%f););out center 120;`,
 		rad, lat, lon, rad, lat, lon, rad, lat, lon)
-	resp, err := nearbyHTTP.PostForm(overpassURL, url.Values{"data": {q}})
+	resp, err := overpassAsk(q)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "couldn't look around: "+err.Error())
+		writeError(w, http.StatusBadGateway, "couldn't look around: "+err.Error()+". Try again in a minute, or add fences on the map.")
 		return
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		writeError(w, http.StatusBadGateway, "the map service is busy; try again in a minute")
-		return
-	}
 	var data struct {
 		Elements []struct {
 			Lat    float64 `json:"lat"`

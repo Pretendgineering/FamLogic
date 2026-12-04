@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1155,12 +1156,14 @@ internal fun HoldForSosBar(onTriggered: () -> Unit, modifier: Modifier = Modifie
         val style = (if (tall || tile) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).merge(SosType)
         // The label is red on the pale bar and white where the fill has reached.
         @Composable fun Label() {
-            // One line, shrinking to fit a narrow tile.
-            val fit = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp)
-            androidx.compose.foundation.text.BasicText(label, Modifier.fillMaxWidth(), style = style.copy(color = red, textAlign = TextAlign.Center), maxLines = 1, autoSize = fit)
+            // One line, shrinking only to fit the width of a narrow tile. The height isn't a
+            // limit (unbounded), so the little room left under a tile's picture can't squeeze
+            // it to a whisper; and it never goes below 14sp.
+            val fit = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp)
+            androidx.compose.foundation.text.BasicText(label, Modifier.fillMaxWidth().wrapContentHeight(unbounded = true), style = style.copy(color = red, textAlign = TextAlign.Center), maxLines = 1, autoSize = fit)
             androidx.compose.foundation.text.BasicText(
                 label,
-                Modifier.fillMaxWidth().drawWithContent {
+                Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).drawWithContent {
                     clipRect(right = size.width * progress.value) { this@drawWithContent.drawContent() }
                 },
                 style = style.copy(color = Color.White, textAlign = TextAlign.Center), maxLines = 1, autoSize = fit,

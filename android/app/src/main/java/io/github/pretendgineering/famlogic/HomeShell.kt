@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
@@ -235,10 +237,15 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         // Layered over the bar's top edge, in the corner the person chose, so the sections scroll by underneath.
         // A big circle with most of it off the screen's corner, like the sun and moon on the TV: only a
         // quarter or so shows, standing up over the bar's top edge. Its center is 30 dp in from the corner.
-        Box(Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).offset(x = if (orbRight) 45.dp else (-45).dp, y = 45.dp)) {
+        // Its top stands a little above the bar's top edge (16 dp), whatever the phone's own
+        // bottom bar takes (gesture line or buttons), rather than level with it.
+        val sysBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val showing = 80.dp + sysBottom + 16.dp // how much of the circle stands up from the bottom
+        val drop = (150.dp - showing).coerceIn(0.dp, 60.dp)
+        Box(Modifier.align(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart).offset(x = if (orbRight) 45.dp else (-45).dp, y = drop)) {
             StewardOrb(prefs, tileFor(current), 150.dp, peeking = true, onRight = orbRight)
         }
-        StewardBubble(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart, 116.dp)
+        StewardBubble(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart, 150.dp - drop + 10.dp)
         AssistantSheet(prefs, tileFor(current))
     }
     }

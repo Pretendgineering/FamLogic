@@ -38,3 +38,30 @@ func TestDisplayTicksChores(t *testing.T) {
 		t.Fatalf("kid ticking for the teen: %d", st)
 	}
 }
+
+// A display is a screen, not a person: no points for it.
+func TestDisplayEarnsNoPoints(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
+	_, ms := e.status("GET", "/api/admin/members", "", nil)
+	circle := ms["circles"].([]any)[0].(map[string]any)["id"].(string)
+	_, inv := e.status("POST", "/api/admin/invites", "", map[string]any{"name": "Living room", "circleId": circle, "access": "display"})
+	e.status("POST", "/api/join", "", map[string]any{"code": inv["code"]})
+	_, ms = e.status("GET", "/api/admin/members", "", nil)
+	tvID := ""
+	for _, x := range ms["members"].([]any) {
+		if m := x.(map[string]any); m["access"] == "display" {
+			tvID, _ = m["id"].(string)
+		}
+	}
+	if tvID == "" {
+		t.Fatalf("no display in %v", ms["members"])
+	}
+	if st, _ := e.status("POST", "/api/members/"+tvID+"/stars", f.mom, map[string]any{"add": 5}); st != 400 {
+		t.Fatalf("points for a display: %d", st)
+	}
+	if st, _ := e.status("POST", "/api/members/"+f.kidID+"/stars", f.mom, map[string]any{"add": 5}); st != 204 && st != 200 {
+		t.Fatalf("points for a child: %d", st)
+	}
+}

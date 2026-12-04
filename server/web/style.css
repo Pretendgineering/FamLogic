@@ -680,7 +680,7 @@ button.wide { width: 100%; }
   flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700;
   border: 2px solid var(--surface); box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
 }
-.avatar.stale { opacity: .55; }
+.avatar.stale { opacity: .6; filter: grayscale(.85); }
 .chips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
 .chip { font-size: .72rem; padding: .1rem .55rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-text); }
 .chip.hidden-from { text-decoration: line-through; opacity: .7; }
@@ -1549,3 +1549,19 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 .module-shade .cal-feeds h3 { margin: 14px 0 4px; font-size: 1rem; }
 .cal-links { margin-top: 4px; }
 .page[data-page="settings"] .modules { align-items: start; }
+/* "Show all 12 fences" under a shortened list. */
+.list li.more-row { justify-content: center; border: 0; padding: 6px 0; }
+/* Lists open and close with a short slide; the chevron shows they can. */
+.list-head .list-chevron { flex: none; display: inline-flex; width: 18px; height: 18px; color: var(--muted); transition: transform .2s ease-out; align-self: center; }
+.list-head .list-chevron svg { width: 18px; height: 18px; transform: rotate(-90deg); transition: transform .2s ease-out; }
+.list-card.open .list-head .list-chevron svg { transform: none; }
+.list-head .title { flex: 1; }
+.list-body { display: grid; grid-template-rows: 1fr; }
+.list-body-in { min-height: 0; overflow: hidden; }
+.list-body.opening { animation: list-open .22s ease-out; }
+.list-body.closing { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s ease-out, opacity .2s ease-out; }
+@keyframes list-open { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .list-body.opening { animation: none; } .list-head .list-chevron svg { transition: none; } }
+/* Segmented choices: the chosen one reads clearly on the accent fill, the others on the card. */
+.seg label { color: var(--text); font-weight: 500; }
+.seg label:has(input:checked), .ai-card .seg label:has(input:checked) { background: var(--accent); color: var(--accent-text); font-weight: 600; }

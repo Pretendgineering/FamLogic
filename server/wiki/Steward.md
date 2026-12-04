@@ -52,6 +52,10 @@ this way: Anthropic only allows them in its own apps, so use an API key for Clau
 OpenAI-compatible address) with your own key. Quickest and cleverest, but what the family
 asks, and what Steward reads to answer it, goes to the provider.
 
+**Anonymization** (under Privacy, on by default) sends people's names to a cloud model as
+Person 1, Person 2 and puts the real names back in the answer. Turning it off turns off a
+privacy protection: cloud models then see your family's real names.
+
 ## If it can't answer: a second model
 
 Under **If it can't answer**, add a second model (usually a cloud one). Steward hands over

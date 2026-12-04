@@ -356,7 +356,18 @@ private val EyeInk = Color(0xFF1C1830)
 private fun DrawScope.eyeDot(c: Offset, r: Float, ink: Color, lid: Float, slant: Float) {
     drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = if (ink == Color.White) .28f else .12f), Color.Transparent), center = c, radius = r * 1.7f), radius = r * 1.7f, center = c)
     val y = c.y - r + lid.coerceIn(0f, 1f) * 2f * r
-    if (lid <= .001f && kotlin.math.abs(slant) < .001f) { drawCircle(ink, radius = r, center = c); return }
+    // A hint of roundness: lit softly from the top left, with a tiny glint on a dark dot.
+    val light = c + Offset(-r * .38f, -r * .38f)
+    val dark = ink != Color.White
+    val face = Brush.radialGradient(
+        if (dark) listOf(androidx.compose.ui.graphics.lerp(ink, Color.White, .3f), ink) else listOf(Color.White, Color(0xFFD9D3EC)),
+        center = light, radius = r * 1.5f,
+    )
+    fun dot() {
+        drawCircle(face, radius = r, center = c)
+        if (dark) drawCircle(Color.White.copy(alpha = .5f), radius = r * .16f, center = light)
+    }
+    if (lid <= .001f && kotlin.math.abs(slant) < .001f) { dot(); return }
     val dy = slant * r * .55f
     val brow = androidx.compose.ui.graphics.Path().apply {
         moveTo(c.x - r * 1.3f, y - dy)
@@ -365,7 +376,7 @@ private fun DrawScope.eyeDot(c: Offset, r: Float, ink: Color, lid: Float, slant:
         lineTo(c.x - r * 1.3f, c.y + r * 1.3f)
         close()
     }
-    clipPath(brow) { drawCircle(ink, radius = r, center = c) }
+    clipPath(brow) { dot() }
 }
 
 /** While it thinks: a light that runs round and round the eye. */
@@ -378,10 +389,23 @@ private fun DrawScope.workingGlow(c: Offset, r: Float, ink: Color, alpha: Float,
     }
 }
 
-/** A tiny bow tie: two rounded wings and a knot, [w] wide, tilted [angle] degrees. */
+/** A tiny bow tie: two rounded wings and a knot, [w] wide, tilted [angle] degrees, on a jacket's lapels. */
 private fun DrawScope.bowTie(c: Offset, w: Float, ink: Color, angle: Float) {
     val h = w * .52f
     val k = w * .1f
+    // The jacket: two lapel lines meeting in a V below the tie, and a collar point under
+    // each wing, so the tie reads as clothing rather than a mouth. They don't swing with it.
+    val lapel = androidx.compose.ui.graphics.drawscope.Stroke(width = w * .07f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    for (side in listOf(-1f, 1f)) {
+        drawLine(ink.copy(alpha = .4f), Offset(c.x + side * w * .66f, c.y + h * .2f), Offset(c.x + side * w * .16f, c.y + h * 1.5f), strokeWidth = lapel.width, cap = lapel.cap)
+        val collar = androidx.compose.ui.graphics.Path().apply {
+            moveTo(c.x + side * k * 1.2f, c.y + h * .18f)
+            lineTo(c.x + side * w * .3f, c.y + h * .62f)
+            lineTo(c.x + side * k * .6f, c.y + h * .7f)
+            close()
+        }
+        drawPath(collar, ink.copy(alpha = .45f))
+    }
     rotate(angle, pivot = c) {
         for (side in listOf(-1f, 1f)) {
             val wing = androidx.compose.ui.graphics.Path().apply {

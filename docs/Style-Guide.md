@@ -107,6 +107,13 @@ picture icons). Each theme has light and dark versions.
   listed.") instead of adding a switch for it.
 - **Pick, don't retype:** when a value already exists somewhere (a contact, a fence, a person),
   choose it from a list (switches or chips) rather than writing it again.
+- **Displays are screens, not people:** a TV or wall panel is a family-wide app with no user
+  behind it. Never offer it points, chores, a location, a chat of its own or anything else
+  that belongs to a person; it shows the family's things and lets whoever is standing there
+  tick for themselves.
+- **Like lists stay alike:** when two forms ask the same kind of thing (how often, which day,
+  when it's due), they offer the same choices in the same order with the same words. Home
+  care's "what it has" items all repeat and date the same way, and match Chores.
 - **Chips:** pill-shaped, a soft outline in Accent2; chosen chips filled softly in Accent2.
 - **Tiles (app home):** a shortcut when small (icon, name, a count); a live mini version at
   2×2 or larger; one wide or tall, a strip of its newest items. All tiles use the same card

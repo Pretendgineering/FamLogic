@@ -12,6 +12,27 @@ A full round across every app version and role. Part 1 is what's new since 0.68 
 
 ---
 
+## 0.5 Dev branch: batch 001 (not released yet)
+
+Console:
+- [ ] Lists: a fence reminder on an item shows a pin and a cross, not `<svg …>` text; the same in the Meetings deck builder (job and option rows, slide remove) and on Profile list items
+- [ ] Lists: each list has a chevron; opening slides it down and closing slides it up (no jump)
+- [ ] AI settings: no stray "null" under the ChatGPT account details
+- [ ] AI settings: Privacy shows **Anonymization**, on; turning it off asks first, and says real names will go to cloud models
+- [ ] AI settings: "How Steward talks to the model": the chosen option is readable (light and dark)
+- [ ] AI test: **Stop** appears while a test runs, stops it after the question being asked, and the result says "Stopped: x of y worked"
+- [ ] Map → Fences: only 5 fences show until **Show all**, and the reminder form stays in view; the button reads **Help me find common fences** and, if the map service fails, the error says what it answered
+- [ ] Chores: the Points list doesn't include TVs or wall displays
+- [ ] Home care → What it has: every "how often" list is in the same order (shortest first)
+- [ ] Map: people quiet for over 15 minutes show gray
+
+App (all three builds):
+- [ ] **Hold for SOS** reads at full size on the Home tile and the Map bar
+- [ ] Steward's circle stands a little above the bottom bar (gesture navigation and three-button navigation)
+- [ ] Steward's bow tie sits on jacket lapels; the dot has a soft highlight
+- [ ] Tiles added from the drawer arrive 2 wide by 1 tall, with picture and name
+- [ ] Map pins (and the watch) go gray after 15 minutes without an update
+
 ## 1. New since 0.68 (check these first)
 
 ### Steward's eye (adult phone)
@@ -117,7 +138,7 @@ A full round across every app version and role. Part 1 is what's new since 0.68 
 - [ ] Pasting an old or wrong address gives a clear message, not a crash
 - [ ] Sign out: Steward stops using it; signing in again goes straight through, with no new consent
 - [ ] After an hour or more idle, Steward still works (its token is renewed)
-- [ ] Names still go out as Person 1, Person 2 (Privacy) while using the plan
+- [ ] Names still go out as Person 1, Person 2 (Privacy → Anonymization) while using the plan
 
 ### Console: everything else new
 
