@@ -184,6 +184,17 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.79.0: To-Do, who deletes what, a Steward that asks, and Bills
+- **To-Do** (Lists is renamed everywhere people see it): everyone with the app has a list of their own. A to-do can remind on **arriving at** a fence (📍) or on **leaving** it (🚪), and goes off the moment they get there (or are clearly past the edge), not after the two-minute stop. Fence reminders live in To-Do now; the older ones still work and are listed under Fences with Delete.
+- **Deleting is for whoever added it, or an admin:** calendar events, lists, to-dos and their items, fence reminders and bills. Ticking and changing work as before. Things added before this have no creator, so only an admin can delete them.
+- **Steward** understands near names for people and places ("mum", "Sammy", "the coop", a slip like "Jhon"), among those you can see. If two would fit it asks which, and it says what it took a near name as. Its reminders are To-Do items and Undo covers them. It says which list it saved to, and the error if something failed.
+- **Chat:** no more doubled messages (console, app and retries); after three quick messages a chat goes quiet for ten minutes, then one summary; an emoji picker in the console.
+- **Voices:** an admin chooses the voice each person's messages are read in; each person (children too) picks how Steward sounds to them.
+- **Moving between sections:** swipe sideways on the header (the bar at the top) to go to the next or previous section, the Map included. The map's own dragging and the phone's Back gesture from the edges work as before. Below the header, sections without sideways scrolling of their own still swipe too.
+- **Picture frame:** large Immich albums load a month at a time (newer Immich servers had shown an empty album); the TV's screen saver too.
+- **Budget, first part:** Bills in the console (grown-ups only): what's due, overdue and paid this month, and the month's total, kept in Budget/Bills.md. The rest of Budget, and Bills in the app, are still to come.
+- **Console:** the Settings calendar section no longer jumps while it's open.
+
 ### ✅ 0.78.0: Quieter fences, deductions, meeting and TV fixes
 
 - **Steward is simpler:** just the lively pupil with a faint haze for depth. The bow tie and the glint are gone (a bow tie may come back later as an optional extra).
