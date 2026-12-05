@@ -7,6 +7,14 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
+import kotlin.math.abs
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.tween
@@ -241,28 +249,78 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         },
     ) { padding ->
         // The screens have their own top bars; this just keeps them above the tab bar.
-        // A sideways swipe moves to the next or previous section, in the bar's order. Anything inside that
-        // swipes sideways itself (the map, the calendar, the feed, chat bubbles) gets the swipe first.
+        // A sideways swipe moves to the next or previous section, in the bar's order. On the header
+        // (each screen's top bar) it always does, on every section, the Map too: it's taken before the
+        // screen sees it, once it's clearly sideways, and never from the screen's edges (the phone's
+        // Back gesture lives there). Below the header, anything that swipes sideways itself (the
+        // calendar, the feed, chat bubbles) gets the swipe first, and the Map keeps all of its own.
         val density = androidx.compose.ui.platform.LocalDensity.current
         val swipeAt = with(density) { 96.dp.toPx() }
+        val headerBand = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp).toPx() }
+        val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val minEdge = with(density) { 24.dp.toPx() }
+        val edgeL = WindowInsets.systemGestures.getLeft(density, layoutDir).toFloat().coerceAtLeast(minEdge)
+        val edgeR = WindowInsets.systemGestures.getRight(density, layoutDir).toFloat().coerceAtLeast(minEdge)
+        val previewFor = { dx: Float ->
+            val i = shown.indexOf(current)
+            val j = if (dx < -swipeAt) i + 1 else if (dx > swipeAt) i - 1 else i
+            shown.getOrNull(j)?.takeIf { i >= 0 && j != i }
+        }
+        val headerHeld = androidx.compose.runtime.remember { booleanArrayOf(false) }
+        val finishSwipe = {
+            val to = preview
+            swipeDx = 0f; preview = null
+            if (to != null && to != current) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(to) }
+        }
         Box(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+                .pointerInput(shown, current, headerBand, edgeL, edgeR) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        if (down.position.y > headerBand || down.position.x < edgeL || down.position.x > size.width - edgeR) return@awaitEachGesture
+                        headerHeld[0] = true // the body's own swipe leaves this one alone
+                        val slop = viewConfiguration.touchSlop
+                        var moved = Offset.Zero
+                        var dragging = false
+                        try {
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                if (ev.changes.count { it.pressed } > 1) break // a pinch: not ours
+                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!ch.pressed) {
+                                    if (dragging) finishSwipe()
+                                    break
+                                }
+                                val d = ch.positionChange()
+                                if (!dragging) {
+                                    moved += d
+                                    if (abs(moved.y) > slop && abs(moved.y) >= abs(moved.x)) break // up or down: the screen's
+                                    if (abs(moved.x) <= slop) continue
+                                    dragging = true
+                                    swipeDx = moved.x
+                                } else {
+                                    swipeDx += d.x
+                                }
+                                ch.consume()
+                                preview = previewFor(swipeDx)
+                            }
+                        } finally {
+                            headerHeld[0] = false
+                            if (dragging && (swipeDx != 0f || preview != null)) { swipeDx = 0f; preview = null } // cut short
+                        }
+                    }
+                }
                 .pointerInput(shown, current) {
                     if (current == Tab.Map) return@pointerInput
                     detectHorizontalDragGestures(
-                        onDragStart = { swipeDx = 0f },
-                        onDragCancel = { swipeDx = 0f; preview = null },
-                        onDragEnd = {
-                            val to = preview
-                            swipeDx = 0f; preview = null
-                            if (to != null && to != current) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(to) }
-                        },
+                        onDragStart = { if (!headerHeld[0]) swipeDx = 0f },
+                        onDragCancel = { if (!headerHeld[0]) { swipeDx = 0f; preview = null } },
+                        onDragEnd = { if (!headerHeld[0]) finishSwipe() },
                     ) { change, dx ->
+                        if (headerHeld[0]) return@detectHorizontalDragGestures
                         change.consume()
                         swipeDx += dx
-                        val i = shown.indexOf(current)
-                        val j = if (swipeDx < -swipeAt) i + 1 else if (swipeDx > swipeAt) i - 1 else i
-                        preview = shown.getOrNull(j)?.takeIf { i >= 0 && j != i }
+                        preview = previewFor(swipeDx)
                     }
                 },
         ) {
