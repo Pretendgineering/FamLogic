@@ -27,6 +27,15 @@ func TestDisplay(t *testing.T) {
 	if q["on"] != true || q["by"] != "Mom" || len(b["messages"].([]any)) != 1 || b["chores"] == nil {
 		t.Fatalf("board: %v", b)
 	}
+	// Read aloud on the TV in the sender's voice, as it is now (an admin may change it later).
+	v := "mature-female"
+	if _, err := e.app.store.UpdateMember(f.momID, MemberPatch{Voice: &v}); err != nil {
+		t.Fatal(err)
+	}
+	_, b = e.status("GET", "/api/display/board", f.kid, nil)
+	if m := b["messages"].([]any)[0].(map[string]any); m["voice"] != "mature-female" || m["fromId"] != f.momID {
+		t.Fatalf("message voice: %v", m)
+	}
 	e.status("DELETE", "/api/display/quiet", f.dad, nil)
 	_, b = e.status("GET", "/api/display/board", f.kid, nil)
 	if b["quiet"].(map[string]any)["on"] != false {

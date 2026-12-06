@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.shape.CircleShape
@@ -84,7 +85,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
@@ -680,7 +680,7 @@ fun tileIcon(id: String): ImageVector = when (id) {
     "sos" -> FamIcons.Sos
     "checkin" -> Icons.Filled.CheckCircle
     "calendar" -> Icons.Filled.DateRange
-    "todos" -> Icons.AutoMirrored.Filled.List
+    "todos" -> Icons.Filled.CheckBox
     "chores" -> FamIcons.ChoreBoard
     "meals" -> Icons.Filled.ShoppingCart
     "routines" -> Icons.Filled.Refresh

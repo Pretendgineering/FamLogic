@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +60,23 @@ import java.net.URL
  * the family album on the server (the TV's screen saver photos).
  */
 
-private const val FRAME_SECONDS = 20L
+/**
+ * What the frame is showing, kept while its tile is off screen (scrolled away, another section,
+ * arranging, turning the phone), so coming back shows the same photo for the rest of its turn
+ * instead of starting over with a new one. Shared by every frame tile in the app.
+ */
+private object FrameMemory {
+    var source = ""
+    var feed: FrameFeed? = null
+    var item: FrameItem? = null
+    var bitmap: Bitmap? = null
+    var shownAt = 0L
+
+    /** Start again for [src] (a new choice, or Try again). */
+    fun reset(src: String) {
+        source = src; feed = null; item = null; bitmap = null; shownAt = 0L
+    }
+}
 
 /** Where each photo comes from: a phone photo, a web address, or a server path. */
 private sealed class FrameItem {
@@ -153,33 +170,45 @@ fun PictureFrameTile(prefs: Prefs, height: Dp) {
     var shown by remember { mutableStateOf<Bitmap?>(null) }
     var state by remember { mutableStateOf<FrameState>(FrameState.Loading) }
     var tries by remember { mutableIntStateOf(0) }
+    var seconds by remember { mutableIntStateOf(prefs.frameSeconds) }
     var choosing by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf(false) }
-    // One photo at a time, the next every 20 seconds, cross-fading. A photo that won't load is
-    // skipped; if several in a row won't, the frame says so (with Try again) rather than waiting.
-    LaunchedEffect(source, tries) {
-        shown = null; current = null; state = FrameState.Loading
+    val retry = { FrameMemory.reset(source); tries++ }
+    // One photo at a time, the next when its turn is over (Picture frame → Change photo every),
+    // cross-fading. Redrawing the tile doesn't change the photo: see FrameMemory. A photo that won't
+    // load is skipped; if several in a row won't, the frame says so (with Try again) rather than waiting.
+    LaunchedEffect(source, tries, seconds) {
+        if (FrameMemory.source != source) FrameMemory.reset(source)
+        shown = FrameMemory.bitmap; current = FrameMemory.item
+        if (shown == null) state = FrameState.Loading
         if (source.isEmpty()) return@LaunchedEffect
-        val feed = try { frameFeed(prefs) } catch (e: ImmichError) { state = FrameState.Failed(e.message.orEmpty()); return@LaunchedEffect }
+        val turn = seconds * 1000L
+        val feed = FrameMemory.feed ?: try {
+            frameFeed(prefs).also { FrameMemory.feed = it }
+        } catch (e: ImmichError) { state = FrameState.Failed(e.message.orEmpty()); return@LaunchedEffect }
+        // A photo already up stays for the rest of its turn.
+        if (shown != null) delay(FrameTiming.remainingMs(FrameMemory.shownAt, System.currentTimeMillis(), seconds))
         var misses = 0
         while (true) {
             val item = try { feed.next() } catch (e: ImmichError) {
                 if (shown == null) state = FrameState.Failed(e.message.orEmpty())
                 // Showing photos already: keep the last one up and try again later.
-                delay(FRAME_SECONDS * 1000)
+                delay(turn)
                 if (shown == null) return@LaunchedEffect else continue
             }
             if (item == null) { if (shown == null) state = FrameState.Empty; return@LaunchedEffect }
+            if (item == FrameMemory.item && shown != null) { FrameMemory.shownAt = System.currentTimeMillis(); delay(turn); continue } // one photo: keep it
             val bmp = loadFrame(context, prefs, item, 1200)
             if (bmp == null) {
                 if (++misses >= 5 && shown == null) { state = FrameState.Failed("Couldn't load the photos. Check the phone is online, or choose them again."); return@LaunchedEffect }
-                if (misses >= 5) { misses = 0; delay(FRAME_SECONDS * 1000) }
+                if (misses >= 5) { misses = 0; delay(turn) }
                 continue
             }
             misses = 0
+            FrameMemory.item = item; FrameMemory.bitmap = bmp; FrameMemory.shownAt = System.currentTimeMillis()
             shown = bmp
             current = item
-            delay(FRAME_SECONDS * 1000)
+            delay(turn)
         }
     }
     Box(
@@ -187,7 +216,7 @@ fun PictureFrameTile(prefs: Prefs, height: Dp) {
             .clickable(onClickLabel = if (shown != null) "See the photo full size" else "Choose photos") {
                 when {
                     shown != null -> viewing = true
-                    state is FrameState.Failed && source.isNotEmpty() -> tries++
+                    state is FrameState.Failed && source.isNotEmpty() -> retry()
                     state is FrameState.Loading && source.isNotEmpty() -> {}
                     else -> choosing = true
                 }
@@ -220,10 +249,10 @@ fun PictureFrameTile(prefs: Prefs, height: Dp) {
             Icon(Icons.Filled.PhotoLibrary, contentDescription = "Choose photos", modifier = Modifier.size(18.dp))
         }
     }
-    if (choosing) FrameChooser(prefs, onDone = {
+    if (choosing) FrameChooser(prefs, seconds, onSeconds = { prefs.frameSeconds = it; seconds = prefs.frameSeconds }, onDone = {
         choosing = false
         val now = prefs.frameSource
-        if (now != source) source = now else if (state is FrameState.Failed || state is FrameState.Empty) tries++
+        if (now != source) source = now else if (state is FrameState.Failed || state is FrameState.Empty) retry()
     })
     val c = current
     if (viewing && c != null) FrameViewer(prefs, c, shown) { viewing = false }
@@ -245,7 +274,7 @@ private fun FrameViewer(prefs: Prefs, item: FrameItem, preview: Bitmap?, onDone:
 }
 
 @Composable
-private fun FrameChooser(prefs: Prefs, onDone: () -> Unit) {
+private fun FrameChooser(prefs: Prefs, seconds: Int, onSeconds: (Int) -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     var immich by remember { mutableStateOf(prefs.frameSource.removePrefix("immich:").takeIf { prefs.frameSource.startsWith("immich:") }.orEmpty()) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(60)) { uris ->
@@ -260,7 +289,7 @@ private fun FrameChooser(prefs: Prefs, onDone: () -> Unit) {
         onDismissRequest = onDone,
         title = { Text("Picture frame") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Just for this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Photos from this phone (one or many)")
@@ -268,9 +297,34 @@ private fun FrameChooser(prefs: Prefs, onDone: () -> Unit) {
                 OutlinedButton(onClick = { prefs.frameSource = "family"; onDone() }, modifier = Modifier.fillMaxWidth()) { Text("The family album (the TV's photos)") }
                 OutlinedTextField(immich, { immich = it.trim() }, label = { Text("Immich shared-album link") }, placeholder = { Text("https://photos…/share/…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text("In Immich, open an album, Share, and copy the link.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FrameIntervalChoice(seconds, onSeconds)
             }
         },
         confirmButton = { TextButton(enabled = immich.startsWith("http"), onClick = { prefs.frameSource = "immich:$immich"; onDone() }) { Text("Use the link") } },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+    )
+}
+
+/** Change photo every: the usual choices, or any number of minutes. Saved on this device and used at once. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FrameIntervalChoice(seconds: Int, onSeconds: (Int) -> Unit) {
+    var other by remember { mutableStateOf(if (seconds in FrameTiming.presets) "" else (seconds / 60.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }) }
+    Text("Change photo every", style = MaterialTheme.typography.titleSmall)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FrameTiming.presets.forEach { p ->
+            androidx.compose.material3.FilterChip(selected = seconds == p, onClick = { other = ""; onSeconds(p) }, label = { Text(FrameTiming.label(p)) })
+        }
+    }
+    val parsed = FrameTiming.parseMinutes(other)
+    OutlinedTextField(
+        other,
+        { other = it; FrameTiming.parseMinutes(it)?.let(onSeconds) },
+        label = { Text("Or every … minutes") },
+        singleLine = true,
+        isError = other.isNotBlank() && parsed == null,
+        supportingText = { Text(if (other.isNotBlank() && parsed == null) "A number of minutes, up to a day" else "Now: every " + FrameTiming.label(seconds)) },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
     )
 }

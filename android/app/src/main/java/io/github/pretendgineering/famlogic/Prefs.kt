@@ -14,6 +14,11 @@ class Prefs(context: Context) {
         get() = sp.getString("frame_source", "") ?: ""
         set(v) = sp.edit { putString("frame_source", v) }
 
+    /** How long the picture frame shows each photo, in seconds (20 unless changed). */
+    var frameSeconds: Int
+        get() = FrameTiming.clamp(sp.getInt("frame_seconds", FrameTiming.DEFAULT))
+        set(v) = sp.edit { putInt("frame_seconds", FrameTiming.clamp(v)) }
+
     var serverUrl: String
         get() = sp.getString("server", "") ?: ""
         set(v) = sp.edit { putString("server", v) }
@@ -264,16 +269,16 @@ class Prefs(context: Context) {
         set(v) = sp.edit { putInt("home_columns", v) }
     /** The sections on the bottom bar, in order (names of [Tab]); empty means the usual ones. Home is always first. */
     var navTabs: String
-        get() = sp.getString("nav_tabs", "") ?: ""
-        set(v) = sp.edit { putString("nav_tabs", v) }
+        get() = liveNavTabs.value ?: (sp.getString("nav_tabs", "") ?: "")
+        set(v) { sp.edit { putString("nav_tabs", v) }; liveNavTabs.value = v }
     /** Which side the assistant's button sits on, in the bottom bar and when it floats: "right" (usual) or "left". */
     var assistantSide: String
-        get() = sp.getString("steward_side", "right") ?: "right"
-        set(v) = sp.edit { putString("steward_side", v) }
+        get() = liveSide.value ?: (sp.getString("steward_side", "right") ?: "right")
+        set(v) { sp.edit { putString("steward_side", v) }; liveSide.value = v }
     /** Whether the bottom bar stays on the home screen too (it does, unless switched off). */
     var navOnHome: Boolean
-        get() = sp.getBoolean("nav_on_home", true)
-        set(v) = sp.edit { putBoolean("nav_on_home", v) }
+        get() = liveNavOnHome.value ?: sp.getBoolean("nav_on_home", true)
+        set(v) { sp.edit { putBoolean("nav_on_home", v) }; liveNavOnHome.value = v }
     /** The chat last opened on this phone (the chat tile's quick button). */
     var lastChat: String
         get() = sp.getString("last_chat", "") ?: ""
@@ -366,6 +371,11 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        // The bottom bar's look, read on screen: a change in Settings shows at once (no restart).
+        // Null until changed on this run; the saved value is read then.
+        private val liveSide = androidx.compose.runtime.mutableStateOf<String?>(null)
+        private val liveNavTabs = androidx.compose.runtime.mutableStateOf<String?>(null)
+        private val liveNavOnHome = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
         const val DEFAULT_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         const val DEFAULT_ATTRIBUTION = "© OpenStreetMap contributors"
         val INTERVAL_CHOICES = listOf(1, 2, 5, 15)

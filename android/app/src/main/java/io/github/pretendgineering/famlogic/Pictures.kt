@@ -52,11 +52,11 @@ object Pictures {
     @Composable
     fun Calendar(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { calendarPage() }
 
-    /** Lists: a yellow notepad with colored ticks. */
+    /** To-Do: a box with a big green tick. */
     @Composable
-    fun Todos(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { notepad() }
+    fun Todos(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { tickedBox() }
 
-    /** Routines: a clock face with a little sun and moon. */
+    /** Routines: a checklist with a round arrow (steps that come round again). */
     @Composable
     fun RoutinePlans(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { dayClock() }
 
@@ -301,47 +301,56 @@ private fun DrawScope.calendarPage() {
     drawRoundRect(INK.copy(alpha = .25f), Offset(s * .1f, s * .16f), Size(s * .8f, s * .74f), r, style = Stroke(s * .035f))
 }
 
-/** A yellow notepad with three lines, each with a colored tick or box. */
-private fun DrawScope.notepad() {
+/** To-Do: a single box with a big green tick (unlike Routines' list with its round arrow). */
+private fun DrawScope.tickedBox() {
     val s = size.minDimension
-    drawRoundRect(Color(0xFFFFE07A), Offset(s * .16f, s * .1f), Size(s * .68f, s * .82f), CornerRadius(s * .1f))
-    drawRoundRect(Color(0xFFF4B740), Offset(s * .16f, s * .1f), Size(s * .68f, s * .12f), CornerRadius(s * .1f))
-    val ticks = listOf(Color(0xFF3DBE6A), Color(0xFF3DBE6A), Color(0xFF59B7F0))
-    ticks.forEachIndexed { i, c ->
-        val y = s * (.36f + i * .19f)
-        if (i < 2) {
-            drawLine(c, Offset(s * .25f, y), Offset(s * .3f, y + s * .05f), s * .05f, cap = StrokeCap.Round)
-            drawLine(c, Offset(s * .3f, y + s * .05f), Offset(s * .39f, y - s * .05f), s * .05f, cap = StrokeCap.Round)
-        } else drawRoundRect(c, Offset(s * .25f, y - s * .05f), Size(s * .12f, s * .12f), CornerRadius(s * .03f), style = Stroke(s * .04f))
-        drawLine(INK.copy(alpha = .45f), Offset(s * .45f, y), Offset(s * .74f, y), s * .04f, cap = StrokeCap.Round)
-    }
+    drawRoundRect(Color.White, Offset(s * .14f, s * .14f), Size(s * .72f, s * .72f), CornerRadius(s * .14f))
+    drawRoundRect(INK.copy(alpha = .35f), Offset(s * .14f, s * .14f), Size(s * .72f, s * .72f), CornerRadius(s * .14f), style = Stroke(s * .05f))
+    val green = Color(0xFF3DBE6A)
+    drawLine(green, Offset(s * .3f, s * .5f), Offset(s * .45f, s * .66f), s * .1f, cap = StrokeCap.Round)
+    drawLine(green, Offset(s * .45f, s * .66f), Offset(s * .74f, s * .32f), s * .1f, cap = StrokeCap.Round)
 }
 
-/** A clock face, with a little sun on one side and a moon on the other: the day's routines. */
+/** A checklist with a round arrow at its corner: steps that come round again (routines). */
 private fun DrawScope.dayClock() {
     val s = size.minDimension
-    val c = Offset(s * .5f, s * .54f)
-    drawCircle(Color(0xFFFFF4D6), s * .34f, c)
-    drawCircle(Color(0xFF6F5AA8), s * .34f, c, style = Stroke(s * .06f))
-    drawLine(INK, c, Offset(c.x, c.y - s * .2f), s * .05f, cap = StrokeCap.Round)
-    drawLine(INK, c, Offset(c.x + s * .14f, c.y + s * .06f), s * .05f, cap = StrokeCap.Round)
-    drawCircle(Color(0xFFFFB020), s * .12f, Offset(s * .17f, s * .17f))
-    drawCircle(Color(0xFF90A4EE), s * .1f, Offset(s * .84f, s * .16f))
-    drawCircle(Color(0xFFFFF4D6), s * .08f, Offset(s * .89f, s * .12f))
+    drawRoundRect(Color.White, Offset(s * .1f, s * .08f), Size(s * .62f, s * .8f), CornerRadius(s * .1f))
+    drawRoundRect(INK.copy(alpha = .25f), Offset(s * .1f, s * .08f), Size(s * .62f, s * .8f), CornerRadius(s * .1f), style = Stroke(s * .035f))
+    val green = Color(0xFF3DBE6A)
+    for (i in 0..2) {
+        val y = s * (.26f + i * .2f)
+        if (i < 2) {
+            drawLine(green, Offset(s * .18f, y), Offset(s * .23f, y + s * .05f), s * .05f, cap = StrokeCap.Round)
+            drawLine(green, Offset(s * .23f, y + s * .05f), Offset(s * .31f, y - s * .05f), s * .05f, cap = StrokeCap.Round)
+        } else drawRoundRect(Color(0xFF59B7F0), Offset(s * .18f, y - s * .05f), Size(s * .11f, s * .11f), CornerRadius(s * .03f), style = Stroke(s * .035f))
+        drawLine(INK.copy(alpha = .45f), Offset(s * .37f, y), Offset(s * .6f, y), s * .04f, cap = StrokeCap.Round)
+    }
+    // The round arrow, on a purple disc over the bottom right corner.
+    val c = Offset(s * .74f, s * .74f)
+    drawCircle(Color(0xFF6F5AA8), s * .22f, c)
+    val r = s * .12f
+    drawArc(Color.White, 300f, 280f, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke(s * .045f, cap = StrokeCap.Round))
+    val tip = Offset(c.x + r * .5f, c.y - r * .87f) // where the arc ends (300 degrees)
+    drawPath(Path().apply {
+        moveTo(tip.x + s * .07f, tip.y - s * .01f); lineTo(tip.x - s * .03f, tip.y - s * .07f); lineTo(tip.x - s * .01f, tip.y + s * .06f); close()
+    }, Color.White)
 }
 
-/** A plate with a fork and a spoon either side. */
+/** A plate with a fork and a spoon either side, the handles no longer than the plate is wide. */
 private fun DrawScope.plate() {
     val s = size.minDimension
-    val c = Offset(s * .5f, s * .52f)
-    drawCircle(Color.White, s * .3f, c)
-    drawCircle(Color(0xFF3DBE6A), s * .19f, c)
-    drawCircle(INK.copy(alpha = .2f), s * .3f, c, style = Stroke(s * .03f))
+    val c = Offset(s * .5f, s * .5f)
+    drawCircle(Color.White, s * .29f, c)
+    drawCircle(INK.copy(alpha = .2f), s * .29f, c, style = Stroke(s * .03f))
+    drawCircle(INK.copy(alpha = .12f), s * .19f, c, style = Stroke(s * .025f)) // the plate's rim
     val metal = Color(0xFF8E9AAF)
-    drawLine(metal, Offset(s * .1f, s * .2f), Offset(s * .1f, s * .88f), s * .05f, cap = StrokeCap.Round)
-    for (dx in listOf(-.04f, 0f, .04f)) drawLine(metal, Offset(s * (.1f + dx), s * .14f), Offset(s * (.1f + dx), s * .32f), s * .025f, cap = StrokeCap.Round)
-    drawOval(metal, Offset(s * .84f, s * .12f), Size(s * .1f, s * .16f))
-    drawLine(metal, Offset(s * .89f, s * .26f), Offset(s * .89f, s * .88f), s * .05f, cap = StrokeCap.Round)
+    // Fork: three short tines over a neck, then the handle.
+    for (dx in listOf(-.035f, 0f, .035f)) drawLine(metal, Offset(s * (.1f + dx), s * .24f), Offset(s * (.1f + dx), s * .36f), s * .022f, cap = StrokeCap.Round)
+    drawLine(metal, Offset(s * .065f, s * .37f), Offset(s * .135f, s * .37f), s * .03f, cap = StrokeCap.Round)
+    drawLine(metal, Offset(s * .1f, s * .37f), Offset(s * .1f, s * .76f), s * .045f, cap = StrokeCap.Round)
+    // Spoon: a bowl, then the handle.
+    drawOval(metal, Offset(s * .85f, s * .22f), Size(s * .1f, s * .15f))
+    drawLine(metal, Offset(s * .9f, s * .35f), Offset(s * .9f, s * .76f), s * .045f, cap = StrokeCap.Round)
 }
 
 /** A pink heart, with a white shine and a yellow sparkle. */

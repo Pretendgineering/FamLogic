@@ -38,6 +38,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Face
@@ -263,12 +270,12 @@ private fun VoiceCard(prefs: Prefs) {
         Voice.Engine.Server -> "your family's server"
         null -> "nothing (no speech service here, and the server has no voice)"
     }
-    SettingsCard("Voice") {
-        Hint("Talking to send a message, and hearing messages read aloud. Only changes this device.")
+    SettingsCard("Speech on This Device") {
+        Hint("What turns your talking into words, and reads things aloud, on this device. It doesn't change anyone's voice.")
         listOf(
-            "auto" to ("Automatic" to if (BuildConfig.FLAVOR == "google") "The phone's own speech when it has it (usually quickest), otherwise your family's server." else "Your family's server: private, and the same on every device."),
-            "phone" to ("This phone's speech" to "Android's speech recognition and text to speech (often Google's, which may send audio to Google)."),
-            "server" to ("Your family's server" to "Everything stays on your server."),
+            "auto" to ("Automatic" to if (BuildConfig.FLAVOR == "google") "This phone's speech when it has it (usually quickest); your family's server when it doesn't." else "Your family's server: private, and the same on every device."),
+            "phone" to ("This phone" to "Android's own speech, often Google's, which may send what you say to Google."),
+            "server" to ("Your family's server" to "Nothing you say leaves your family's server."),
         ).forEach { (id, label) ->
             Row(
                 Modifier.fillMaxWidth().selectable(selected = choice == id) {
@@ -286,7 +293,7 @@ private fun VoiceCard(prefs: Prefs) {
             }
         }
         key(choice) {
-            Hint("Listening with ${name(Voice.listener(context, features))}; reading aloud with ${name(Voice.speaker(context, features))}.")
+            Hint("Now: listening with ${name(Voice.listener(context, features))}, and reading aloud with ${name(Voice.speaker(context, features))}.")
         }
     }
 }
@@ -336,29 +343,77 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
         prefs.navTabs = chosen.joinToString(",") { it.name }.ifEmpty { "-" } // "-": none chosen, not "the usual"
     }
     SettingsCard("Bottom Bar") {
-        Hint("Choose what sits along the bottom, and in what order. Home is always first. When they don't all fit, the bar scrolls sideways.")
-        order.forEachIndexed { i, t ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Hint("Choose what sits along the bottom, and drag ☰ to put them in order (or tap it for Move up and Move down). Home is always first. When they don't all fit, the bar scrolls sideways.")
+        // Dragging: the row under the finger follows it, and swaps with a neighbor once it's
+        // halfway over it. The order is saved when it's let go.
+        var dragging by remember { mutableStateOf<Tab?>(null) }
+        var dragDy by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val rowPx = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+        fun move(t: Tab, by: Int): Boolean {
+            val i = order.indexOf(t)
+            val j = i + by
+            if (i < 0 || j !in order.indices) return false
+            order = order.toMutableList().also { java.util.Collections.swap(it, i, j) }
+            return true
+        }
+        order.forEachIndexed { i, t -> androidx.compose.runtime.key(t) {
+            val lifted = dragging == t
+            var menu by remember { mutableStateOf(false) }
+            Row(
+                Modifier.fillMaxWidth()
+                    .onGloballyPositioned { rowPx.floatValue = it.size.height.toFloat().coerceAtLeast(1f) }
+                    .zIndex(if (lifted) 1f else 0f)
+                    .graphicsLayer { translationY = if (lifted) dragDy else 0f; shadowElevation = if (lifted) 8f else 0f }
+                    .background(if (lifted) MaterialTheme.colorScheme.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
+                    Icon(
+                        Icons.Filled.DragHandle,
+                        contentDescription = "Reorder ${tabLook(t).third}",
+                        modifier = Modifier.size(48.dp).padding(12.dp)
+                            .semantics {
+                                customActions = listOfNotNull(
+                                    if (i > 0) CustomAccessibilityAction("Move up") { move(t, -1).also { if (it) save(order, chosen.toSet()) } } else null,
+                                    if (i < order.lastIndex) CustomAccessibilityAction("Move down") { move(t, 1).also { if (it) save(order, chosen.toSet()) } } else null,
+                                )
+                            }
+                            .clickable(onClickLabel = "Move ${tabLook(t).third}") { menu = true }
+                            .pointerInput(t) {
+                                detectVerticalDragGestures(
+                                    onDragStart = { dragging = t; dragDy = 0f },
+                                    onDragEnd = { dragging = null; dragDy = 0f; save(order, chosen.toSet()) },
+                                    onDragCancel = { dragging = null; dragDy = 0f; save(order, chosen.toSet()) },
+                                ) { change, dy ->
+                                    change.consume()
+                                    dragDy += dy
+                                    val h = rowPx.floatValue
+                                    if (dragDy > h / 2 && move(t, 1)) dragDy -= h
+                                    else if (dragDy < -h / 2 && move(t, -1)) dragDy += h
+                                }
+                            },
+                    )
+                    androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Move up") }, enabled = i > 0, onClick = { menu = false; if (move(t, -1)) save(order, chosen.toSet()) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Move down") }, enabled = i < order.lastIndex, onClick = { menu = false; if (move(t, 1)) save(order, chosen.toSet()) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Move to the start") }, enabled = i > 0, onClick = { menu = false; save(listOf(t) + order.filter { it != t }, chosen.toSet()) })
+                    }
+                }
                 TabIcon(t, t in chosen, 24.dp)
                 Text(tabLook(t).third, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
-                androidx.compose.material3.IconButton(enabled = i > 0, onClick = { save(order.toMutableList().also { java.util.Collections.swap(it, i, i - 1) }, chosen.toSet()) }) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up")
-                }
-                androidx.compose.material3.IconButton(enabled = i < order.lastIndex, onClick = { save(order.toMutableList().also { java.util.Collections.swap(it, i, i + 1) }, chosen.toSet()) }) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down")
-                }
                 Switch(checked = t in chosen, colors = accentSwitch(), onCheckedChange = { on ->
                     save(order, if (on) chosen.toSet() + t else chosen.toSet() - t)
                 })
             }
-        }
-        SwitchRow(title = "Keep it on the home screen", detail = "Off: the bar slides away on Home, where the tiles lead everywhere.", checked = onHome, onChange = { onHome = it; prefs.navOnHome = it })
-        var left by remember { mutableStateOf(prefs.assistantSide == "left") }
+        } }
+        SwitchRow(title = "Show the bar on Home", detail = "Off: the home screen (your tiles) has no bar along the bottom. Every other section still has it.", checked = onHome, onChange = { onHome = it; prefs.navOnHome = it })
+        val left = prefs.assistantSide == "left"
         // One button that says what it will do: the Steward button sits in one bottom corner or the other.
+        // The change shows straight away.
         OutlinedButton(
-            onClick = { left = !left; prefs.assistantSide = if (left) "left" else "right" },
+            onClick = { prefs.assistantSide = if (left) "right" else "left" },
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        ) { Text(if (left) "Tap to move ${Access.name("steward")} to the right" else "Tap to move ${Access.name("steward")} to the left") }
+        ) { Text(if (left) "Move ${Access.name("steward")} to the right" else "Move ${Access.name("steward")} to the left") }
     }
 }
 
@@ -372,12 +427,12 @@ private fun ReadingVoiceCard(prefs: Prefs, current: String, canChoose: Boolean, 
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var choice by remember(current) { mutableStateOf(current) }
-    SettingsCard("Reading Voice") {
+    SettingsCard("Your Messages' Voice") {
         if (!canChoose) {
-            val name = Voice.choices.firstOrNull { it.first == current }?.second ?: "No preference"
-            Hint("When someone has your messages read aloud, they hear this voice: $name. An admin chooses it.")
+            val name = Voice.choices.firstOrNull { it.first == current }?.second ?: "no particular voice (each device's usual)"
+            Hint("When your messages are read aloud to anyone, they're read in: $name. An admin chooses this.")
         } else {
-            Hint("When someone has your messages read aloud, they hear this voice. Admins choose everyone's in the console (Family).")
+            Hint("The voice everyone hears when your messages are read aloud. As an admin you choose this for everyone (in the console: Family, then the person).")
         }
         if (canChoose) (Voice.choices + ("" to "No preference")).forEach { (id, label) ->
             Row(
@@ -416,7 +471,7 @@ private fun StewardVoiceCard(prefs: Prefs, current: String, onChanged: () -> Uni
     val haptics = LocalHapticFeedback.current
     var choice by remember(current) { mutableStateOf(current) }
     SettingsCard("Steward's Voice") {
-        Hint("How Steward sounds to you, and anything else read aloud to you. Tap the speaker to hear one.")
+        Hint("How ${Access.name("steward")} sounds to you. Only you hear this; it doesn't change how your messages sound to others. Tap the speaker to hear one.")
         (listOf("" to "Usual") + Voice.choices).forEach { (id, label) ->
             Row(
                 Modifier.fillMaxWidth().selectable(selected = choice == id) {

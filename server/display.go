@@ -45,9 +45,13 @@ type DisplayApp struct {
 type DisplayMessage struct {
 	ID   string `json:"id"`
 	From string `json:"from"` // the sender's name
-	Text string `json:"text"`
-	Time int64  `json:"time"`
-	To   string `json:"to,omitempty"` // one display's id; "" = every display
+	// FromID is who sent it (messages from before this have none); Voice is their reading voice
+	// now, filled in when a display asks, so "Read aloud" sounds like them.
+	FromID string `json:"fromId,omitempty"`
+	Voice  string `json:"voice,omitempty"`
+	Text   string `json:"text"`
+	Time   int64  `json:"time"`
+	To     string `json:"to,omitempty"` // one display's id; "" = every display
 }
 
 const messageShowFor = 30 * time.Minute
@@ -136,7 +140,11 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 	var msgs []DisplayMessage
 	for i := len(st.Messages) - 1; i >= 0; i-- {
 		if mm := st.Messages[i]; now.Sub(time.UnixMilli(mm.Time)) < messageShowFor && (!me.Display || mm.To == "" || mm.To == me.ID) {
-			msgs = append(msgs, st.Messages[i])
+			mm.Voice = ""
+			if sender, ok := s.store.MemberByID(mm.FromID); ok && mm.FromID != "" {
+				mm.Voice = sender.Voice
+			}
+			msgs = append(msgs, mm)
 		}
 	}
 	sun := map[string]any{}
@@ -246,7 +254,7 @@ func (s *Server) handleDisplayMessage(w http.ResponseWriter, r *http.Request, me
 		writeError(w, http.StatusBadRequest, "no such display")
 		return
 	}
-	m := DisplayMessage{ID: "m" + randomHex(5), From: me.Name, Text: text, Time: time.Now().UnixMilli(), To: body.To}
+	m := DisplayMessage{ID: "m" + randomHex(5), From: me.Name, FromID: me.ID, Text: text, Time: time.Now().UnixMilli(), To: body.To}
 	_ = s.store.updateDisplay(func(d *DisplayState) { d.Messages = append(d.Messages, m) })
 	writeJSON(w, http.StatusOK, m)
 }

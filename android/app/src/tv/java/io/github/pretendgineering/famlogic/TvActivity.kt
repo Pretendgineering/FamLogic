@@ -1974,7 +1974,7 @@ private fun MessageCard(prefs: Prefs, m: JSONObject, onOk: () -> Unit) {
                     Text(m.optString("text"), color = Color(0xFF2A2638), fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 46.sp, lineHeight = 54.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         TvButton("OK", CREAM_LOOK, Modifier.focusRequester(focus)) { Voice.stop(); onOk() }
-                        TvButton("Read aloud", CREAM_LOOK, icon = Icons.AutoMirrored.Filled.VolumeUp) { scope.launch { Voice.speak(context, prefs, m.optString("text")) } }
+                        TvButton("Read aloud", CREAM_LOOK, icon = Icons.AutoMirrored.Filled.VolumeUp) { scope.launch { Voice.speak(context, prefs, m.optString("text"), m.optString("voice")) } }
                     }
                 }
             }
