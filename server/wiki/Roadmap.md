@@ -184,6 +184,15 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.81.0: who sees what, Admin Mode everywhere, and Bills in the app
+- **Admin Mode, everywhere:** an admin uses admin authority only in Admin Mode (app: Settings → You or To-Do; console: Home or To-Do), with a banner on every screen while it's on. Deleting what someone else added needs it, in the app, the console, the API and Steward (a calendar app can't be in Admin Mode, so there an admin deletes only their own).
+- **Grown-ups' own things stay theirs:** Admin Mode reaches children's own lists and reminders (older children and teens too) and the family's things, never another grown-up's own To-Do list or reminders. That holds for the console's admin login, AI agents' keys and Steward too.
+- **Children's own lists are theirs:** other grown-ups no longer see or change a child's own To-Do list.
+- **Younger children** see and tick off only the chores and routines given to them by name, unless an admin gives them that module in full.
+- **Sender's voice:** a chat no longer has a voice of its own; every message is read in its sender's voice, in the app and on the TV. Voices chosen for chats before are kept, unused.
+- **Steward's notes:** Steward reads and writes notes directly only where the person asking could in the app (not someone else's own list, and not the bills for children).
+- **Bills in the app:** grown-ups open Bills from the Budget tile: tick a bill paid, add, change or delete one, with the month's total. The rest of Budget is still to come.
+
 ### ✅ 0.80.0: Admin Mode, a steadier picture frame, and a tidier bottom bar
 - **Admin Mode** (app and console, To-Do): an admin's To-Do shows their own list and the shared ones, like anyone's; Admin Mode shows everyone's own lists too, each with whose it is. It's plain when it's on, turns off in one tap, and the server checks it on every request (refused for anyone who isn't an admin). Steward's reminders for someone else, or for everyone, are now an admin's to set.
 - **Picture frame:** choose how long each photo stays (10 seconds to an hour, or any number of minutes). Coming back to Home, scrolling or turning the phone no longer swaps the photo: it stays for the rest of its turn.
