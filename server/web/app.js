@@ -2795,9 +2795,16 @@ async function renderFamilyTime() {
   const clock = el("select", { "aria-label": "Clock" }, el("option", { value: "" }, "Follow each device's region"), el("option", { value: "12" }, "12 hour (3:30 PM)"), el("option", { value: "24" }, "24 hour (15:30)"));
   clock.value = t.clock || "";
   clock.addEventListener("change", async () => { try { await api("PUT", "/api/family/time", { clock: clock.value }); familyClock = clock.value; toast("Saved"); } catch (err) { alert(err.message); } });
+  // When the family's day ends: midnight, or a little after for late evenings.
+  const dayEnds = el("select", { "aria-label": "The day ends at" }, el("option", { value: "" }, "Midnight"),
+    ...["01:00", "02:00", "03:00", "04:00", "05:00", "06:00"].map((v) => el("option", { value: v }, new Date(2000, 0, 1, +v.slice(0, 2)).toLocaleTimeString([], clockOpts()))));
+  dayEnds.value = t.dayEnds || "";
+  dayEnds.addEventListener("change", async () => { try { await api("PUT", "/api/family/time", { dayEnds: dayEnds.value }); toast("Saved"); } catch (err) { alert(err.message); } });
   box.replaceChildren(el("label", {}, "Time zone", zone),
     el("p", { class: "muted small" }, t.fromEnv ? "Set by TZ in the container's settings; change it there." : "Event times are read in this zone." + (browserZone() && browserZone() !== t.timeZone ? ` This browser is in ${browserZone().replace(/_/g, " ")}.` : "")),
-    el("label", {}, "Clock", clock));
+    el("label", {}, "Clock", clock),
+    el("label", {}, "The family's day ends at", dayEnds),
+    el("p", { class: "muted small" }, "Until then it still counts as the day before: a chore done at 1am is that day's, an evening routine can run past midnight, and all-day routines last until then."));
 }
 
 // A server with no zone of its own (Docker on UTC, no TZ) takes the first grown-up's browser zone.
@@ -4908,21 +4915,25 @@ async function renderRoutines(box, force = false) {
   // The builder
   const ed = routineEdit && d.routines.find((r) => r.id === routineEdit) || null;
   const title = el("input", { placeholder: "e.g. Bedtime, Tidy up, Leaving the house", maxlength: "60", value: ed ? ed.title : "" });
-  const timed = el("input", { type: "checkbox", class: "switch", role: "switch", ...(ed ? (ed.starts ? { checked: "" } : {}) : { checked: "" }) });
+  // How it comes round: started by hand, all day on its days, or from a start time to an end time.
+  const mode = el("select", { "aria-label": "When it's on" }, el("option", { value: "timed" }, "Repeats, from a start time to an end time"),
+    el("option", { value: "allday" }, "Repeats, on all day"), el("option", { value: "hand" }, "Only when you start it"));
+  mode.value = ed ? (ed.allDay ? "allday" : ed.starts ? "timed" : "hand") : "timed";
+  const repeats = () => mode.value !== "hand";
   const starts = el("input", { type: "time", value: ed && ed.starts ? ed.starts : "19:30" });
   const days = el("div", { class: "toggles" }, ...DAY_KEYS.map(([k, t]) => {
     // A new routine starts with every day off: switch on the days it comes round.
-    const on = ed && ed.starts ? !(ed.days || []).length || (ed.days || []).includes(k) : false;
+    const on = ed && (ed.starts || ed.allDay) ? !(ed.days || []).length || (ed.days || []).includes(k) : false;
     const b = el("button", { type: "button", class: "toggle", "data-day": k, "aria-pressed": String(on) }, t);
     b.addEventListener("click", () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"));
     return b;
   }));
-  const ends = el("input", { type: "time", value: ed && ed.ends ? ed.ends : "" });
-  const timeBox = el("div", {}, el("div", { class: "row" }, el("label", {}, "Starts at", starts), el("label", {}, "Ends at (optional)", ends)),
-    el("div", { class: "muted small" }, "With no end time, it stays on until the next routine starts."),
-    el("div", { class: "muted small" }, "Repeat weekly on"), days);
-  const syncTimed = () => { timeBox.hidden = !timed.checked; };
-  timed.addEventListener("change", syncTimed); syncTimed();
+  const ends = el("input", { type: "time", value: ed && ed.ends ? ed.ends : "20:30" });
+  const times = el("div", {}, el("div", { class: "row" }, el("label", {}, "Starts at", starts), el("label", {}, "Ends at", ends)),
+    el("div", { class: "muted small" }, "An end time before the start is after midnight (it has to end before the family's day does: Settings → Server and backup → Time)."));
+  const timeBox = el("div", {}, times, el("div", { class: "muted small" }, "Repeat weekly on"), days);
+  const syncTimed = () => { timeBox.hidden = !repeats(); times.hidden = mode.value !== "timed"; };
+  mode.addEventListener("change", syncTimed); syncTimed();
   const who = whoPicker(people, ed ? ed.who : []);
   const stepsList = el("ul", { class: "list steps-edit" });
   const addStep = (t = "") => {
@@ -4936,7 +4947,7 @@ async function renderRoutines(box, force = false) {
   (ed ? ed.items.map((i) => (i.emoji ? i.emoji + " " : "") + i.text) : ["", "", ""]).forEach((t) => addStep(t));
   const save = el("button", { type: "submit" }, ed ? "Save changes" : "Save to the bank");
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "Name", title),
-    el("label", { class: "switch-label" }, timed, "Repeat at a set time (otherwise you start it when you need it)"), timeBox,
+    el("label", {}, "When it's on", mode), timeBox,
     el("div", { class: "muted small" }, "For"), who,
     el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture). A list to go by: steps can be ticked off, and the ticks clear each time it comes round."), stepsList,
     el("button", { type: "button", class: "link", onclick: () => addStep().focus() }, "+ Add a step"),
@@ -4944,11 +4955,13 @@ async function renderRoutines(box, force = false) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!title.value.trim()) return;
-    const body = { title: title.value.trim(), who: who.chosen(), starts: timed.checked ? starts.value : "", ends: timed.checked ? ends.value : "",
-      days: timed.checked ? [...days.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.day) : [],
+    const timed = mode.value === "timed";
+    const body = { title: title.value.trim(), who: who.chosen(), starts: timed ? starts.value : "", ends: timed ? ends.value : "", allDay: mode.value === "allday",
+      days: repeats() ? [...days.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.day) : [],
       items: [...stepsList.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean) };
-    if (timed.checked && !body.days.length) { alert("Pick the days it repeats on (or switch off the set time to start it by hand)."); return; }
-    if (timed.checked && ends.value && ends.value <= starts.value) { alert("The end time needs to be after the start time."); return; }
+    if (repeats() && !body.days.length) { alert("Pick the days it repeats on (or choose \"Only when you start it\")."); return; }
+    if (timed && (!starts.value || !ends.value)) { alert("A routine that repeats at a time needs a start and an end time."); return; }
+    if (timed && ends.value === starts.value) { alert("The end time needs to be after the start time."); return; }
     if (body.days.length === 7) body.days = [];
     try {
       if (ed) await api("PUT", `/api/routines/${ed.id}`, body);
@@ -4967,11 +4980,12 @@ async function renderRoutines(box, force = false) {
       const v = startSel.value; if (!v) return;
       act("POST", `/api/routines/${r.id}/start`, { who: v === "*" ? (r.who.length ? r.who : people.map((p) => p.id)) : [v] });
     });
-    const when = r.starts ? `${r.starts}${r.ends ? "–" + r.ends : ""}${(r.days || []).length ? " · " + r.days.join(" ") : " · every day"}` : "Started by hand";
+    const every = (r.days || []).length ? " · " + r.days.join(" ") : " · every day";
+    const when = r.allDay ? "All day" + every : r.starts ? `${r.starts}${r.ends ? "–" + r.ends : ""}${every}` : "Started by hand";
     return el("div", { class: "panel list-card routine-card" + (r.paused ? " paused" : "") },
       el("div", { class: "list-head" }, el("div", { class: "grow" }, el("div", { class: "title" }, r.title),
         el("div", { class: "muted small" }, [r.who.length ? r.who.map(name).join(", ") : "Everyone", when, `${r.items.length} steps`].join(" · "))),
-        d.canEdit && r.starts ? el("label", { class: "switch-label small" }, enabled, r.paused ? "Off" : "On") : null),
+        d.canEdit && (r.starts || r.allDay) ? el("label", { class: "switch-label small" }, enabled, r.paused ? "Off" : "On") : null),
       on.length ? el("p", { class: "small on-now" }, "On now for " + on.join(", ")) : null,
       el("div", { class: "muted small" }, r.items.slice(0, 6).map((i) => (i.emoji ? i.emoji + " " : "") + i.text).join(" · ") + (r.items.length > 6 ? " …" : "")),
       el("div", { class: "row" }, startSel,
@@ -4979,7 +4993,7 @@ async function renderRoutines(box, force = false) {
         d.canEdit ? el("button", { type: "button", class: "link", onclick: () => { routineEdit = r.id; redraw(); } }, "Change") : null,
         d.canEdit ? el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Delete "${r.title}"? Its note stays in the vault's archive.`)) act("POST", `/api/routines/${r.id}/delete`); } }, "Delete") : null));
   };
-  const timedOnes = d.routines.filter((r) => r.starts && !r.paused), others = d.routines.filter((r) => !r.starts || r.paused);
+  const timedOnes = d.routines.filter((r) => (r.starts || r.allDay) && !r.paused), others = d.routines.filter((r) => !(r.starts || r.allDay) || r.paused);
   box.replaceChildren(el("div", { class: "two-pane" },
     d.canEdit ? el("div", { class: "panel" }, el("h2", {}, ed ? `Change "${ed.title}"` : "Make a routine"), form) : el("div", {}),
     el("div", {}, el("h2", {}, "On a timetable"), ...(timedOnes.length ? timedOnes.map(card) : [el("p", { class: "muted" }, "None repeat on their own yet.")]),

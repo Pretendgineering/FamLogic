@@ -86,8 +86,8 @@ func newChores(v *Vault) *chores {
 	return &chores{dir: filepath.Join(v.dir, "Chores")}
 }
 
-// today is the family's date (TZ, or the server's clock).
-func today() string { return time.Now().Format("2006-01-02") }
+// today is the family's date (TZ, or the server's clock), which turns over when the family's day ends.
+func today() string { return familyDay(time.Now()).Format("2006-01-02") }
 
 // ---- reading notes
 

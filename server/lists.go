@@ -72,6 +72,8 @@ type List struct {
 	Days   []string `json:"days,omitempty"`
 	// Routines: when it stops being on by itself (HH:MM); "" = when the next one starts.
 	Ends string `json:"ends,omitempty"`
+	// Routines: on all day on its days (all_day), from when the family's day starts until it ends.
+	AllDay bool `json:"allDay,omitempty"`
 	// Routines: switched off (kept in the bank, not coming round on its own).
 	Paused bool       `json:"paused,omitempty"`
 	Pinned bool       `json:"pinned,omitempty"` // pinned by the person asking
@@ -200,6 +202,9 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	ls.View, ls.Edit = knownIDs(view, members), knownIDs(edit, members)
 	ls.Starts, _ = n.field("starts")
 	ls.Ends, _ = n.field("ends")
+	if v, _ := n.field("all_day"); v == "true" {
+		ls.AllDay = true
+	}
 	_, ls.Days = n.field("days")
 	if p, _ := n.field("paused"); p == "true" {
 		ls.Paused = true

@@ -136,6 +136,7 @@ func main() {
 
 	store.mu.RLock()
 	applyFamilyZone(store.d.TimeZone)
+	setDayEnds(store.d.DayEnds)
 	store.mu.RUnlock()
 	static, _ := fs.Sub(webFS, "web")
 	app := NewServer(cfg, store, static)

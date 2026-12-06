@@ -189,6 +189,10 @@ type data struct {
 	// TimeZone: the family's zone (IANA name) when the container has no TZ; Clock: "12", "24" or "" (each device's region).
 	TimeZone string `json:"timeZone,omitempty"`
 	Clock    string `json:"clock,omitempty"`
+	// DayEnds: when the family's day ends (HH:MM; "" = midnight). Before it, it still counts as
+	// yesterday: a chore done at 1am with the day ending at 3am is yesterday's, and an evening routine
+	// stays on past midnight. See familytime.go.
+	DayEnds string `json:"dayEnds,omitempty"`
 	// RoutineStarts: routines started by hand today (Routines), on top of the timed ones.
 	RoutineStarts []RoutineStart `json:"routineStarts,omitempty"`
 	// Barters: children trading chores for points (Chores).

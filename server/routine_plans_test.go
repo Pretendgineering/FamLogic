@@ -20,7 +20,11 @@ func TestRoutinesAndMeals(t *testing.T) {
 	if time.Now().Hour() == 0 && time.Now().Minute() == 0 {
 		t.Skip("midnight")
 	}
-	st, r := e.status("POST", "/api/routines", f.mom, map[string]any{"title": "Bedtime", "who": []string{f.kidID}, "starts": start, "items": []string{"Bath", "Brush teeth"}})
+	end := "23:59"
+	if time.Now().Hour() < 23 {
+		end = time.Now().Add(30 * time.Minute).Format("15:04")
+	}
+	st, r := e.status("POST", "/api/routines", f.mom, map[string]any{"title": "Bedtime", "who": []string{f.kidID}, "starts": start, "ends": end, "items": []string{"Bath", "Brush teeth"}})
 	if st != 200 {
 		t.Fatalf("routine: %d %v", st, r)
 	}
@@ -39,7 +43,11 @@ func TestRoutinesAndMeals(t *testing.T) {
 	if st, _ := e.status("PUT", "/api/routines/"+rid, f.mom, map[string]any{"ends": "25:00"}); st != 400 {
 		t.Fatalf("bad end time: %d", st)
 	}
-	e.status("PUT", "/api/routines/"+rid, f.mom, map[string]any{"ends": ""})
+	// A routine that repeats can't lose its end time (it's on all day, or has both).
+	if st, _ := e.status("PUT", "/api/routines/"+rid, f.mom, map[string]any{"ends": ""}); st != 400 {
+		t.Fatalf("no end time: %d", st)
+	}
+	e.status("PUT", "/api/routines/"+rid, f.mom, map[string]any{"ends": end})
 	if _, got := e.status("GET", "/api/routines", f.kid, nil); got["now"].(map[string]any)[f.kidID] != rid {
 		t.Fatalf("not on again: %v", got["now"])
 	}
@@ -75,7 +83,7 @@ func TestRoutineBank(t *testing.T) {
 	_, r := e.status("POST", "/api/routines", f.mom, map[string]any{"title": "Tidy up", "items": []string{"Toys away", "Books away"}})
 	id := r["id"].(string)
 	// Change it, and keep it in the bank.
-	if st, out := e.status("PUT", "/api/routines/"+id, f.mom, map[string]any{"items": []string{"Toys away", "Books away", "Shoes away"}, "paused": true, "starts": "08:00"}); st != 200 || len(out["items"].([]any)) != 3 || out["paused"] != true {
+	if st, out := e.status("PUT", "/api/routines/"+id, f.mom, map[string]any{"items": []string{"Toys away", "Books away", "Shoes away"}, "paused": true, "starts": "08:00", "ends": "08:30"}); st != 200 || len(out["items"].([]any)) != 3 || out["paused"] != true {
 		t.Fatalf("update: %d %v", st, out)
 	}
 	// Started by hand for the younger child: it's on for them.

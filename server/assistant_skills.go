@@ -55,7 +55,8 @@ var assistantSkills = []assistantSkill{
 		[]string{"calendar", "datebook", "appointment", "dentist", "doctor", "tomorrow", "tonight", "next week", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "o'clock", " at ", "pm", "am", "practice", "lesson", "party", "meeting at", "what's on", "whats on", "schedule"}},
 	{"lists", "To-Do: lists (Shopping, Packing) and each person's one-off to-dos",
 		`- Things to buy go on the Shopping list. One-off jobs and errands go on that person's to-dos.
-- Find a list's id with list_lists; make_list if the right one isn't there.`,
+- Find a list's id with list_lists; make_list if the right one isn't there.
+- A to-do with no list named goes on that person's own To-Do list: add_to_list, no list_id (who: if not the asker).`,
 		[]string{"list_lists", "add_to_list", "make_list", "tick_list_item"},
 		[]string{"list", "shopping", "buy", "get some", "we need", "we're out", "out of", "milk", "eggs", "bread", "to-do", "todo", "to do", "docket", "errand", "packing", "remind me to"}},
 	{"meals", "Meals: the week's meal plan, the recipe book, and putting a recipe's ingredients on the shopping list",

@@ -112,7 +112,7 @@ func TestAssistantAddRoutine(t *testing.T) {
 	if tool == nil {
 		t.Fatal("no add_routine tool")
 	}
-	out := tool.run(e.app, mom, map[string]any{"title": "Bedtime", "starts": "19:30", "items": []any{"🛁 Bath", "Pyjamas", "Story"}})
+	out := tool.run(e.app, mom, map[string]any{"title": "Bedtime", "starts": "19:30", "ends": "20:30", "items": []any{"🛁 Bath", "Pyjamas", "Story"}})
 	if m, ok := out.(map[string]any); !ok || m["error"] != nil {
 		t.Fatalf("add_routine: %v", out)
 	}
@@ -180,5 +180,48 @@ func TestRouteByPart(t *testing.T) {
 	c.Fallback = nil
 	if eps, _ := c.route([]string{"meals"}); len(eps) != 0 {
 		t.Fatalf("no cloud model set up: %v", eps)
+	}
+}
+
+// With no list named, a to-do goes on the person's own To-Do list.
+func TestAssistantDefaultList(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "todos": true, "agents": true}, "setupDone": true})
+	mom, _ := e.app.store.MemberByID(f.momID)
+	teen, _ := e.app.store.MemberByID(f.teenID)
+	tool := toolByName("add_to_list")
+	if out, ok := tool.run(e.app, mom, map[string]any{"text": "Call the bank"}).(map[string]any); !ok || out["error"] != nil {
+		t.Fatalf("mine: %v", out)
+	}
+	// A child's own list is theirs: a grown-up out of Admin Mode can't add to it.
+	if out, ok := tool.run(e.app, mom, map[string]any{"text": "Tidy the desk", "who": "Kid"}).(map[string]any); !ok || !strings.Contains(out["error"].(string), "private") {
+		t.Fatalf("the kid's, by Mom: %v", out)
+	}
+	if err := e.app.store.SetAccess(f.momID, AccessAdmin, true); err != nil {
+		t.Fatal(err)
+	}
+	momOn, _ := e.app.store.MemberByID(f.momID)
+	momOn.adminMode = true
+	if out, ok := tool.run(e.app, momOn, map[string]any{"text": "Tidy the desk", "who": "Kid"}).(map[string]any); !ok || out["error"] != nil {
+		t.Fatalf("the kid's, by an admin in Admin Mode: %v", out)
+	}
+	if out, ok := tool.run(e.app, teen, map[string]any{"text": "Feed the fish"}).(map[string]any); !ok || out["error"] != nil {
+		t.Fatalf("the teen's own: %v", out)
+	}
+	members := e.app.store.Members()
+	all := e.app.lists.all(members)
+	has := func(who, text string) bool {
+		l, _ := e.app.lists.get(personalOf(all, who), members)
+		for _, it := range l.Items {
+			if it.Text == text {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(f.momID, "Call the bank") || !has(f.kidID, "Tidy the desk") || !has(f.teenID, "Feed the fish") {
+		t.Fatalf("not on their own lists: %+v", all)
 	}
 }

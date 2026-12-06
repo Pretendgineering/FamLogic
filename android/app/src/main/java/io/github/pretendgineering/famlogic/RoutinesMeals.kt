@@ -63,7 +63,7 @@ import org.json.JSONObject
 // ---- Routines: routines that come round, and which one is on now.
 
 /** [ends]: when it stops being on by itself ("" = when the next one starts). */
-data class Routine(val list: FamilyList, val starts: String, val days: List<String>, val paused: Boolean = false, val ends: String = "")
+data class Routine(val list: FamilyList, val starts: String, val days: List<String>, val paused: Boolean = false, val ends: String = "", val allDay: Boolean = false)
 /** [active]: every routine on for each person now (the timed one, and any started by hand). */
 data class RoutinesData(val routines: List<Routine>, val now: Map<String, String>, val canEdit: Boolean, val active: Map<String, List<String>> = emptyMap()) {
     fun activeFor(id: String): List<Routine> = (active[id] ?: listOfNotNull(now[id])).mapNotNull { r -> routines.find { it.list.id == r } }
@@ -86,7 +86,7 @@ suspend fun Api.routines(): RoutinesData {
                 FamilyList(r.optString("id"), r.optString("title"), "routine", (0 until who.length()).map { who.getString(it) },
                     (0 until items.length()).map { j -> items.getJSONObject(j).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), "", "", it.optString("section"),
                         emoji = it.optString("emoji"), doneBy = it.optJSONArray("doneBy")?.let { a -> (0 until a.length()).map { k -> a.getString(k) } }.orEmpty()) } }),
-                r.optString("starts"), (0 until days.length()).map { days.getString(it) }, r.optBoolean("paused"), r.optString("ends"),
+                r.optString("starts"), (0 until days.length()).map { days.getString(it) }, r.optBoolean("paused"), r.optString("ends"), r.optBoolean("allDay"),
             )
         },
         now?.keys()?.asSequence()?.associateWith { now.optString(it) } ?: emptyMap(),
@@ -128,13 +128,13 @@ fun RoutinesScreen(prefs: Prefs) {
                     Column(Modifier.padding(16.dp)) {
                         Text(r.list.title, style = MaterialTheme.typography.titleLarge)
                         val whose = r.list.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ").ifEmpty { "Everyone" }
-                        Text(listOfNotNull(whose, r.starts.ifEmpty { null }?.let { "from $it" + r.ends.ifEmpty { null }?.let { e -> " to $e" }.orEmpty() }, r.days.joinToString(" ").ifEmpty { null }).joinToString(" · "),
+                        Text(listOfNotNull(whose, (if (r.allDay) "all day" else r.starts.ifEmpty { null }?.let { "from $it" + r.ends.ifEmpty { null }?.let { e -> " to $e" }.orEmpty() }), r.days.joinToString(" ").ifEmpty { null }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         r.list.items.forEach { Text(it.emoji.ifEmpty { "•" } + " " + it.text, modifier = Modifier.padding(top = 2.dp)) }
                         // Who's on which routine now (for parents).
                         val onNow = data.now.filterValues { it == r.list.id }.keys.mapNotNull { id -> people.find { it.id == id }?.name }
                         if (onNow.isNotEmpty() && !Access.isChild) Text("On now for " + onNow.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = Accent2, modifier = Modifier.padding(top = 4.dp))
-                        if (r.paused || r.starts.isEmpty()) Text("Started by hand", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (r.paused || (r.starts.isEmpty() && !r.allDay)) Text("Started by hand", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // Start it now: for me, or (grown-ups) for someone, or on the TV.
                         TextButton(onClick = { starting = r }) { Text(if (data.canEdit) "Start it now…" else "Start it now") }
                     }
@@ -228,7 +228,9 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var starts by remember { mutableStateOf("19:30") }
-    var ends by remember { mutableStateOf("") }
+    var ends by remember { mutableStateOf("20:30") }
+    // A routine that repeats is on all day, or from a start time to an end time.
+    var allDay by remember { mutableStateOf(false) }
     // Every day off to begin with: switch on the days it comes round.
     var days by remember { mutableStateOf(emptySet<String>()) }
     var who by remember { mutableStateOf(emptySet<String>()) }
@@ -240,6 +242,11 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it.take(60) }, label = { Text("Name") }, placeholder = { Text("e.g. Bedtime") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(selected = !allDay, onClick = { allDay = false }, label = { Text("From a time to a time") })
+                    Spacer(Modifier.width(6.dp))
+                    FilterChip(selected = allDay, onClick = { allDay = true }, label = { Text("All day") })
+                }
+                if (!allDay) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Starts at ")
                     TextButton(onClick = {
                         val (h, m) = starts.split(":").map { it.toInt() }
@@ -247,11 +254,11 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
                     }) { Text(starts) }
                     Text(" ends ")
                     TextButton(onClick = {
-                        val (h, m) = (ends.ifEmpty { starts }).split(":").map { it.toInt() }
+                        val (h, m) = ends.split(":").map { it.toInt() }
                         TimePickerDialog(context, { _, hh, mm -> ends = "%02d:%02d".format(hh, mm) }, h, m, true).show()
-                    }) { Text(ends.ifEmpty { "when the next starts" }) }
-                    if (ends.isNotEmpty()) IconButton(onClick = { ends = "" }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, "No end time") }
+                    }) { Text(ends) }
                 }
+                if (!allDay && ends < starts) Text("Ends after midnight (it has to end before the family's day does).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Repeats on", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     DAY_KEYS.forEach { d -> FilterChip(selected = d in days, onClick = { days = if (d in days) days - d else days + d }, label = { Text(d.replaceFirstChar { it.uppercase() }) }) }
@@ -265,10 +272,10 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
             }
         },
         confirmButton = {
-            TextButton(enabled = title.isNotBlank() && days.isNotEmpty() && (ends.isEmpty() || ends > starts), onClick = {
+            TextButton(enabled = title.isNotBlank() && days.isNotEmpty() && (allDay || ends != starts), onClick = {
                 scope.launch {
                     runCatching {
-                        Api(prefs.serverUrl, prefs.token).call("POST", "/api/routines", JSONObject().put("title", title.trim()).put("starts", starts).put("ends", ends)
+                        Api(prefs.serverUrl, prefs.token).call("POST", "/api/routines", JSONObject().put("title", title.trim()).put("starts", if (allDay) "" else starts).put("ends", if (allDay) "" else ends).put("allDay", allDay)
                             .put("days", JSONArray(if (days.size == 7) emptyList() else DAY_KEYS.filter { it in days })).put("who", JSONArray(who.toList()))
                             .put("items", JSONArray(steps.map { it.trim() }.filter { it.isNotEmpty() })))
                     }.onSuccess { onDone() }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }

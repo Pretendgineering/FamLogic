@@ -184,6 +184,11 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.87.0: when the family's day ends; routines that repeat have an end; the Steward's default list
+- **The family's day can end after midnight:** Settings → Server and backup → Time → "The family's day ends at" (midnight, or up to 6am). Until then it still counts as the day before: a chore done at 1am is that day's, an evening routine can run past midnight, and routines started by hand last until then.
+- **A routine that repeats is on all day, or from a start to an end:** the console and the app ask for both times (an end before the start is after midnight, as long as it's before the family's day ends), or "All day" on its days. Routines saved before this without an end keep working until they're changed.
+- **The Steward puts a to-do with no list named on that person's own To-Do list.** Someone else's own list stays private: it's reached only through a share they made, or by an admin in Admin Mode for a child; otherwise the Steward says so.
+
 ### ✅ 0.86.0: the app catches up (what you can do, follow mode, taking points)
 - **"What you can see and do" in the app:** Settings → You shows the same plain-words summary as the console: what your role lets you see and change, what Admin Mode reaches and what stays yours.
 - **Follow one person on the phone and TV map:** tap someone's pin or their name in the list and the map keeps them in the middle as they move, with a "Following Sam ✕" chip; dragging the map or tapping Everyone stops it. On the TV, choosing a person follows them. Pins glide a little longer than the time between fixes, so they move steadily instead of in bursts.

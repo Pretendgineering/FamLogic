@@ -60,7 +60,10 @@ func (s *Server) routineSlots(routines []List, members []Member) []routineSlot {
 			continue
 		}
 		byTitle[strings.ToLower(r.Title)] = r
-		if r.Starts != "" {
+		switch {
+		case r.AllDay: // from the start of the family's day to its end
+			out = append(out, routineSlot{r.ID, dayEndMinutes(), -1, lower(r.Days), r.Who})
+		case r.Starts != "":
 			out = append(out, routineSlot{r.ID, clockMinutes(r.Starts), endMinutes(r), lower(r.Days), r.Who})
 		}
 	}
@@ -119,44 +122,67 @@ func lower(xs []string) []string {
 }
 
 // currentRoutines: for each person, the routine that's current now (the latest
-// one to have started today), and when it started.
+// one to have started today), and when it started. "Today" is the family's day: it
+// runs until the day ends (see familytime.go), so an evening routine can run past
+// midnight, and nothing carries over into the next day.
 func (s *Server) currentRoutines(routines []List, members []Member, now time.Time) map[string]struct {
 	ID    string
 	Since time.Time
 } {
 	slots := s.routineSlots(routines, members)
-	day := weekdayKeys[now.Weekday()]
-	mins := now.Hour()*60 + now.Minute()
+	fd := familyDay(now)
+	day := weekdayKeys[fd.Weekday()]
+	mins := dayMinutes(now)
 	out := map[string]struct {
 		ID    string
 		Since time.Time
 	}{}
-	best := map[string]int{}
-	ends := map[string]int{}
 	for _, m := range members {
 		if m.role() == RoleDependent || m.Display {
 			continue
 		}
-		best[m.ID] = -1
+		best, end := -1, -1
 		for _, sl := range slots {
-			if sl.at > mins || (len(sl.days) > 0 && !containsStr(sl.days, day)) || (len(sl.who) > 0 && !containsStr(sl.who, m.ID)) {
+			at, until := slotSpan(sl)
+			if at > mins || (len(sl.days) > 0 && !containsStr(sl.days, day)) || (len(sl.who) > 0 && !containsStr(sl.who, m.ID)) {
 				continue
 			}
-			if sl.at > best[m.ID] {
-				best[m.ID] = sl.at
-				ends[m.ID] = sl.until
+			if at > best {
+				best, end = at, until
 				out[m.ID] = struct {
 					ID    string
 					Since time.Time
-				}{sl.routineID, time.Date(now.Year(), now.Month(), now.Day(), sl.at/60, sl.at%60, 0, 0, now.Location())}
+				}{sl.routineID, time.Date(fd.Year(), fd.Month(), fd.Day(), 0, at, 0, 0, now.Location())}
 			}
 		}
 		// Past its end time: nothing is on (an earlier routine doesn't come back).
-		if e := ends[m.ID]; best[m.ID] >= 0 && e > best[m.ID] && mins >= e {
+		if best >= 0 && end >= 0 && mins >= end {
 			delete(out, m.ID)
 		}
 	}
 	return out
+}
+
+// slotSpan: when a slot starts and ends in minutes into the family's day (a time before
+// the day ends is the small hours, after midnight). until is -1 when it runs until the
+// next one starts; an end before the start is after midnight.
+func slotSpan(sl routineSlot) (at, until int) {
+	b := dayEndMinutes()
+	norm := func(m int) int {
+		if m < b {
+			m += 24 * 60
+		}
+		return m
+	}
+	at, until = norm(sl.at), sl.until
+	if until >= 0 {
+		until = norm(until)
+		if until <= at {
+			until += 24 * 60
+		}
+		until = min(until, 24*60+b)
+	}
+	return at, until
 }
 
 // resetRoutines clears a routine's ticks when it comes round again.
@@ -211,7 +237,7 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 		"canEdit": isAdult(me) || levelAtLeast(me.level("routines"), LevelFull)})
 }
 
-// POST /api/routines {title, who, starts, days, items}: a parent makes a routine.
+// POST /api/routines {title, who, starts, ends, allDay, days, items}: a parent makes a routine.
 func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.moduleOn(w, me, "routines", s.routines != nil) {
 		return
@@ -225,6 +251,7 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 		Who    []string `json:"who"`
 		Starts string   `json:"starts"`
 		Ends   string   `json:"ends"`
+		AllDay bool     `json:"allDay"`
 		Days   []string `json:"days"`
 		Items  []string `json:"items"`
 	}
@@ -236,12 +263,8 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 		writeError(w, http.StatusBadRequest, "a routine needs a name")
 		return
 	}
-	if body.Starts != "" && !clockOnly.MatchString(body.Starts) {
-		writeError(w, http.StatusBadRequest, "starts is a time, HH:MM")
-		return
-	}
-	if body.Ends != "" && !clockOnly.MatchString(body.Ends) {
-		writeError(w, http.StatusBadRequest, "ends is a time, HH:MM")
+	if msg := routineTimesProblem(body.Starts, body.Ends, body.AllDay, body.Days); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
 	members := s.store.Members()
@@ -252,10 +275,13 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 	}
 	n, _, _ := s.routines.find(l.ID)
 	fields := [][2]string{}
-	if body.Starts != "" {
+	if body.AllDay {
+		fields = append(fields, [2]string{"all_day", "true"})
+	}
+	if body.Starts != "" && !body.AllDay {
 		fields = append(fields, [2]string{"starts", yamlString(body.Starts)})
 	}
-	if body.Ends != "" {
+	if body.Ends != "" && !body.AllDay {
 		fields = append(fields, [2]string{"ends", yamlString(body.Ends)})
 	}
 	if len(body.Days) > 0 {

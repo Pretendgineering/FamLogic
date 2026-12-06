@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -307,12 +308,13 @@ var assistantTools = []assistantTool{
 		"title":  str("Short, e.g. Bedtime"),
 		"items":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "The steps, in order, each short (an emoji first is fine: 🪥 Brush teeth)"},
 		"who":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names of who it's for; empty for everyone"},
-		"starts": str("Time of day it starts, HH:MM (24 hour); empty if it's only started by hand"),
-		"ends":   str("Optional time it ends, HH:MM (24 hour); empty: it stays on until the next routine starts"),
+		"starts": str("Time of day it starts, HH:MM (24 hour); empty if it's only started by hand or on all day"),
+		"ends":   str("Time it ends, HH:MM (24 hour): a routine that repeats at a time needs both; if you weren't told when it ends, ask"),
+		"allDay": map[string]any{"type": "boolean", "description": "On all day on its days (no start or end time)"},
 		"days":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Weekdays it repeats on (mon..sun); empty for every day"},
 	}, "title", "items"),
 		func(s *Server, me *Member, a map[string]any) any {
-			body := map[string]any{"title": argStr(a, "title"), "starts": argStr(a, "starts"), "ends": argStr(a, "ends"), "items": a["items"], "days": a["days"], "who": s.peopleIDs(a["who"])}
+			body := map[string]any{"title": argStr(a, "title"), "starts": argStr(a, "starts"), "ends": argStr(a, "ends"), "allDay": a["allDay"] == true, "items": a["items"], "days": a["days"], "who": s.peopleIDs(a["who"])}
 			return s.callAs(me, s.handleCreateRoutine, "POST", "/api/routines", nil, body)
 		}},
 	{"start_routine", "Start a routine now for some people.", obj(map[string]any{
@@ -424,22 +426,49 @@ var assistantTools = []assistantTool{
 			return s.callAs(me, s.handleLists, "GET", "/api/lists", nil, nil)
 		}},
 	{"add_to_list", "Add an item to a list (e.g. milk to Shopping).", obj(map[string]any{
-		"list_id": str("The list's id (from list_lists)"),
+		"list_id": str("The list's id (from list_lists); empty: the person's own To-Do list"),
 		"text":    str("The item, short"),
 		"who":     str("Optional: name or id of who it's for"),
 		"fence":   str("Optional fence, as they said it: remind them there"),
 		"when":    str("With a fence: arrive (the default) or leave"),
-	}, "list_id", "text"),
+	}, "text"),
 		func(s *Server, me *Member, a map[string]any) any {
 			id := argStr(a, "list_id")
 			body := map[string]any{"text": argStr(a, "text"), "fenceLeave": strings.HasPrefix(strings.ToLower(argStr(a, "when")), "leav")}
 			var matched []string
+			owner := me
 			if w := argStr(a, "who"); w != "" {
 				pid, how, ask := s.resolvePerson(me, w)
 				if ask != nil {
 					return ask
 				}
 				body["who"], matched = pid, appendNonEmpty(matched, how)
+				if m, ok := s.store.MemberByID(pid); ok {
+					owner = m
+				}
+			}
+			// No list named: their own To-Do list, the default home for a to-do. Adding to it is
+			// checked as usual (a grown-up who isn't a parent can't add to a child's own list).
+			if id == "" {
+				if owner.ID != me.ID {
+					// Someone else's own list is theirs: only reached through a share they made, or
+					// by an admin in Admin Mode for a child (see othersOwnList).
+					members := s.store.Members()
+					all := s.lists.all(members)
+					pid := personalOf(all, owner.ID)
+					i := slices.IndexFunc(all, func(l List) bool { return l.ID == pid })
+					if (i < 0 && !(actingAdmin(me) && adminReaches(me, owner))) || (i >= 0 && s.othersOwnList(me, all[i], all)) {
+						return map[string]any{"error": owner.Name + "'s own To-Do list is private to them: put it on a shared list (list_lists), or ask them to add it"}
+					}
+				}
+				l, err := s.personalList(owner)
+				if err != nil {
+					return map[string]any{"error": owner.Name + " has no To-Do list of their own: name a list (list_lists)"}
+				}
+				id = l.ID
+				if owner.ID != me.ID {
+					delete(body, "who") // it's their list already
+				}
 			}
 			if f := argStr(a, "fence"); f != "" {
 				p, how, ask := s.resolveFence(me, f)

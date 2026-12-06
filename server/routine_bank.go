@@ -44,16 +44,21 @@ func (s *Server) activeRoutines(all []List, members []Member, now map[string]str
 		if i < 0 {
 			return false
 		}
-		e := endMinutes(all[i])
-		now := time.Now()
-		return e >= 0 && at.Hour()*60+at.Minute() < e && now.Hour()*60+now.Minute() >= e
+		if endMinutes(all[i]) < 0 {
+			return false
+		}
+		_, e := slotSpan(routineSlot{at: clockMinutes(all[i].Starts), until: endMinutes(all[i])})
+		if all[i].Starts == "" { // started by hand, with only an end time
+			_, e = slotSpan(routineSlot{at: dayEndMinutes(), until: endMinutes(all[i])})
+		}
+		return dayMinutes(at) < e && dayMinutes(time.Now()) >= e
 	}
 	s.store.mu.RLock()
 	starts := append([]RoutineStart(nil), s.store.d.RoutineStarts...)
 	s.store.mu.RUnlock()
-	today := time.Now()
+	today := familyDay(time.Now())
 	for _, st := range starts {
-		if st.Stopped || !sameDay(time.UnixMilli(st.At), today) || !unfinished(st.RoutineID) || ended(st.RoutineID, time.UnixMilli(st.At)) {
+		if st.Stopped || !sameDay(familyDay(time.UnixMilli(st.At)), today) || !unfinished(st.RoutineID) || ended(st.RoutineID, time.UnixMilli(st.At)) {
 			continue
 		}
 		for _, who := range st.Who {
@@ -69,7 +74,7 @@ func (s *Server) canEditRoutines(me *Member) bool {
 	return isAdult(me) || levelAtLeast(me.level("routines"), LevelFull)
 }
 
-// PUT /api/routines/{id} {title?, who?, starts?, days?, items?, paused?}
+// PUT /api/routines/{id} {title?, who?, starts?, ends?, allDay?, days?, items?, paused?}
 func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.moduleOn(w, me, "routines", s.routines != nil) {
 		return
@@ -83,6 +88,7 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 		Who    *[]string `json:"who"`
 		Starts *string   `json:"starts"`
 		Ends   *string   `json:"ends"`
+		AllDay *bool     `json:"allDay"`
 		Days   *[]string `json:"days"`
 		Items  *[]string `json:"items"`
 		Paused *bool     `json:"paused"`
@@ -96,7 +102,36 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 		writeError(w, http.StatusNotFound, "no such routine")
 		return
 	}
+	// A routine that repeats is on all day, or has a start and an end time: checked when
+	// any of those change, so routines saved before this rule keep working.
+	if body.Starts != nil || body.Ends != nil || body.AllDay != nil || body.Days != nil {
+		cur, _ := s.routines.get(r.PathValue("id"), members)
+		starts, ends, allDay, days := cur.Starts, cur.Ends, cur.AllDay, cur.Days
+		if body.Starts != nil {
+			starts = *body.Starts
+		}
+		if body.Ends != nil {
+			ends = *body.Ends
+		}
+		if body.AllDay != nil {
+			allDay = *body.AllDay
+		}
+		if body.Days != nil {
+			days = *body.Days
+		}
+		if msg := routineTimesProblem(starts, ends, allDay, days); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
 	fields := [][2]string{}
+	if body.AllDay != nil {
+		v := "false"
+		if *body.AllDay {
+			v = "true"
+		}
+		fields = append(fields, [2]string{"all_day", v})
+	}
 	if body.Starts != nil {
 		if *body.Starts != "" && !clockOnly.MatchString(*body.Starts) {
 			writeError(w, http.StatusBadRequest, "starts is a time, HH:MM")
@@ -205,10 +240,10 @@ func (s *Server) handleStartRoutine(w http.ResponseWriter, r *http.Request, me *
 	}
 	stop := r.PathValue("action") == "stop"
 	s.store.mu.Lock()
-	today := time.Now()
+	today := familyDay(time.Now())
 	starts := s.store.d.RoutineStarts[:0]
 	for _, st := range s.store.d.RoutineStarts {
-		if sameDay(time.UnixMilli(st.At), today) { // only today's are kept
+		if sameDay(familyDay(time.UnixMilli(st.At)), today) { // only today's are kept
 			starts = append(starts, st)
 		}
 	}
@@ -253,4 +288,47 @@ func (s *Server) handleStartRoutine(w http.ResponseWriter, r *http.Request, me *
 	}
 	l, _ = s.routines.get(l.ID, members)
 	writeJSON(w, http.StatusOK, l)
+}
+
+// routineTimesProblem: what's wrong with when a routine comes round ("" if nothing). A
+// routine either is started by hand (no days, no times), or repeats on some days: all
+// day, or from a start time to an end time (an end before the start is after midnight,
+// as long as it's before the family's day ends).
+func routineTimesProblem(starts, ends string, allDay bool, days []string) string {
+	if starts != "" && !clockOnly.MatchString(starts) {
+		return "starts is a time, HH:MM"
+	}
+	if ends != "" && !clockOnly.MatchString(ends) {
+		return "ends is a time, HH:MM"
+	}
+	if allDay {
+		return ""
+	}
+	if starts == "" && ends == "" {
+		if len(days) > 0 {
+			return "a routine that repeats is on all day, or has a start and an end time"
+		}
+		return "" // started by hand
+	}
+	if starts == "" || ends == "" {
+		return "a routine that repeats is on all day, or has a start and an end time"
+	}
+	if starts == ends {
+		return "the end time needs to be after the start time"
+	}
+	b := dayEndMinutes()
+	norm := func(m int) int {
+		if m < b {
+			m += 24 * 60
+		}
+		return m
+	}
+	at, until := norm(clockMinutes(starts)), norm(clockMinutes(ends))
+	if until <= at {
+		until += 24 * 60
+	}
+	if until > 24*60+b {
+		return "it would run past the end of the family's day (Settings → Server and backup → Time)"
+	}
+	return ""
 }
