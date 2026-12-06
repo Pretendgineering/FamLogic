@@ -32,6 +32,17 @@ func TestDisplaySeesOnlyFamilyThings(t *testing.T) {
 	_, l1 := e.status("POST", "/api/lists/"+dadOwn+"/items", f.dad, map[string]any{"text": "Private thing"})
 	_, l2 := e.status("POST", "/api/lists/"+dadList["id"].(string)+"/items", f.dad, map[string]any{"text": "Errand"})
 	_, l3 := e.status("POST", "/api/lists/"+famList["id"].(string)+"/items", f.dad, map[string]any{"text": "Milk"})
+	// On the family's list, an item tagged to Dad alone is his, not the house's.
+	_, l4 := e.status("POST", "/api/lists/"+famList["id"].(string)+"/items", f.mom, map[string]any{"text": "Dad's razor blades", "who": f.dadID})
+	dadItem := ""
+	for _, it := range l4["items"].([]any) {
+		if m := it.(map[string]any); m["text"] == "Dad's razor blades" {
+			dadItem = m["id"].(string)
+		}
+	}
+	if dadItem == "" {
+		t.Fatalf("tagged item: %v", l4)
+	}
 	_, dadChore := e.status("POST", "/api/chores", f.mom, map[string]any{"title": "Dad's chore", "who": []string{f.dadID}})
 	e.status("POST", "/api/chores", f.mom, map[string]any{"title": "Family chore"})
 	_, dadRoutine := e.status("POST", "/api/routines", f.mom, map[string]any{"title": "Dad's routine", "who": []string{f.dadID}, "items": []string{"Stretch"}})
@@ -46,13 +57,13 @@ func TestDisplaySeesOnlyFamilyThings(t *testing.T) {
 	}
 	for _, path := range []string{"/api/lists", "/api/chores", "/api/routines", "/api/display/board"} {
 		got := body(path)
-		for _, private := range []string{"Private thing", "Dad's errands", "Errand", "Dad's chore", "Dad's routine"} {
+		for _, private := range []string{"Private thing", "Dad's errands", "Errand", "Dad's chore", "Dad's routine", "razor blades"} {
 			if strings.Contains(got, private) {
 				t.Errorf("TV %s shows %q", path, private)
 			}
 		}
 	}
-	if got := body("/api/lists"); !strings.Contains(got, "Groceries") {
+	if got := body("/api/lists"); !strings.Contains(got, "Groceries") || !strings.Contains(got, "Milk") {
 		t.Errorf("TV lists lost the family's: %s", got)
 	}
 	if got := body("/api/chores"); !strings.Contains(got, "Family chore") {
@@ -65,7 +76,7 @@ func TestDisplaySeesOnlyFamilyThings(t *testing.T) {
 	for _, c := range []struct {
 		list, item string
 		ok         bool
-	}{{dadOwn, firstItem(l1), false}, {dadList["id"].(string), firstItem(l2), false}, {famList["id"].(string), firstItem(l3), true}} {
+	}{{dadOwn, firstItem(l1), false}, {dadList["id"].(string), firstItem(l2), false}, {famList["id"].(string), firstItem(l3), true}, {famList["id"].(string), dadItem, false}} {
 		st, _ := e.status("POST", "/api/lists/"+c.list+"/items/"+c.item, tv, map[string]any{"done": true})
 		if (st == http.StatusOK) != c.ok {
 			t.Errorf("TV ticking on %s: %d", c.list, st)

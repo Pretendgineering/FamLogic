@@ -800,7 +800,29 @@ func (s *Server) visibleList(w http.ResponseWriter, r *http.Request, me *Member)
 		return List{}, false
 	}
 	s.shareView(me, &l, all)
+	if me.Display {
+		l = displayItems(me, l, members)
+		// An item on a family list that's someone's own isn't there for the display either.
+		if id := r.PathValue("item"); id != "" && !slices.ContainsFunc(l.Items, func(it ListItem) bool { return it.ID == id }) {
+			writeError(w, http.StatusNotFound, "that item isn't there any more")
+			return List{}, false
+		}
+	}
 	return l, true
+}
+
+// displayItems: what a family display shows of a list it may see: the items for the family,
+// not ones tagged to one person (@Sam) unless that's shared with the house the way a whole
+// list would be (see sharedWithHouse).
+func displayItems(display *Member, l List, members []Member) List {
+	keep := make([]ListItem, 0, len(l.Items))
+	for _, it := range l.Items {
+		if it.Who == "" || sharedWithHouse(display, []string{it.Who}, members) {
+			keep = append(keep, it)
+		}
+	}
+	l.Items = keep
+	return l
 }
 
 // Admin Mode: an admin sees and manages everyone's own things (labelled by person) only when
@@ -913,6 +935,9 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) && !s.othersOwnList(me, l, all) { // Admin Mode is in othersOwnList
 			l.Pinned = pins[l.ID]
 			s.shareView(me, &l, all)
+			if me != nil && me.Display {
+				l = displayItems(me, l, members)
+			}
 			s.markDeletable(me, &l)
 			out = append(out, l)
 		}
