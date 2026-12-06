@@ -45,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -94,9 +93,12 @@ data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canA
     val canAdminMode: Boolean = false, val adminMode: Boolean = false)
 
 /**
- * Admin Mode: an admin's To-Do usually shows their own lists and the shared ones, like anyone's.
- * Turned on, it also shows everyone's own lists, with whose each is, to manage them. It lasts
- * until turned off or the app is closed; the server checks it on every request.
+ * Admin Mode: an admin's admin authority, used only when they turn it on. Off, they're like any
+ * grown-up: To-Do shows their own lists and the shared ones, and they delete only what they added.
+ * On, To-Do also shows children's own lists (with whose each is), and they can delete what others
+ * added to the family's and children's things, everywhere (Steward too). Another grown-up's own
+ * things stay theirs, Admin Mode or not. It lasts until turned off or the app is closed; a banner
+ * shows while it's on, and the server checks it on every request.
  */
 object AdminMode {
     var on by mutableStateOf(false)
@@ -163,7 +165,7 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
     var making by remember { mutableStateOf(false) }
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
     LaunchedEffect(Unit) { runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members } }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(AdminMode.on) { // again at once when Admin Mode is turned on or off (from anywhere)
         while (true) {
             OddsEnds.refresh(prefs)
             delay(15_000)
@@ -196,14 +198,10 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
             return@Scaffold
         }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // (while Admin Mode is on, the banner along the bottom says so, on every screen)
             if (AdminMode.on && data.canAdminMode) item(key = "admin-mode") {
-                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Admin Mode is on: everyone's own lists are shown, with whose each is.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        TextButton(onClick = { AdminMode.on = false; scope.launch { OddsEnds.refresh(prefs) } }) { Text("Turn off") }
-                    }
-                }
+                Text("Children's own lists are shown too, with whose each is. Other grown-ups' own lists stay theirs.", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (data.lists.isEmpty()) item { Text("No lists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(data.lists, key = { it.id }) { l ->

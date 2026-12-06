@@ -157,6 +157,7 @@ fun HomeScreen(
     if (Profiles.open) ProfilesDialog(prefs)
     if (VehicleLog.open) VehicleLogDialog(prefs)
     if (HomeCare.open) HomeCareDialog(prefs)
+    if (Bills.open) BillsDialog(prefs)
     if (MeetingRoom.open) MeetingRoomDialog(prefs)
     if (FamilyDisplay.open) FamilyDisplayDialog(prefs)
     val context = LocalContext.current
@@ -341,6 +342,7 @@ fun HomeScreen(
                         "meetings" -> MeetingRoom.open = true
                         "profiles" -> Profiles.open = true
                         "garage" -> if (Modules.has(features, "garage")) VehicleLog.open = true else Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
+                        "ledger" -> if (billsForMe(prefs, features)) Bills.open = true else Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
                         "nudges" -> shortcut = "nudges"
                         "ride" -> shortcut = "ride"
                         "quickadd" -> shortcut = "quickadd"
@@ -401,6 +403,8 @@ fun HomeScreen(
                     }
                     "profiles" -> if (t.h() >= 2 || t.w(cols) >= 3) ProfileBookTile(prefs, h, t.w(cols), t.h(), big) { Profiles.open = true } else SimpleTile(Access.name("profiles"), "Allergies, medicines, contacts", h, big, icon = tileIcon("profiles")) { Profiles.open = true }
                     "garage" -> if (Modules.has(features, "garage")) SimpleTile(Access.name("garage"), "Fill-ups, mileage, services", h, big, icon = tileIcon("garage")) { VehicleLog.open = true }
+                        else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
+                    "ledger" -> if (billsForMe(prefs, features)) SimpleTile(Access.name("ledger"), "Bills (the rest is coming)", h, big, icon = tileIcon("ledger")) { Bills.open = true }
                         else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
                     in SOON_TILES -> SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
                     "nudges" -> ButtonTile(Access.name("nudges"), h, big, picture = { Pictures.Nudge(it) }, icon = tileIcon("nudges")) { shortcut = "nudges" }

@@ -1604,8 +1604,6 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 /* Voice menus: the choice and a Hear it button side by side. */
 .voice-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .voice-pick button svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
-.chat-voice { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
-.chat-voice select { padding: 4px 8px; font-size: .9rem; }
 
 /* A person's picture in their circle. */
 .avatar.photo { background-size: cover; background-position: center; background-repeat: no-repeat; }
@@ -1638,3 +1636,6 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 }
 .deduct-pick { margin-top: 6px; }
 .deduct-pick select { width: auto; max-width: 100%; padding-top: 6px; padding-bottom: 6px; font-size: .85rem; }
+
+/* Admin Mode: plain while it's on, on every page. */
+.admin-banner { margin: 0; border-radius: 0; text-align: center; background: var(--warn-soft, #fff3cd); color: var(--warn-soft-text, #5c4400); position: sticky; top: 0; z-index: 50; }

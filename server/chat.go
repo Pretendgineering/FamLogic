@@ -64,8 +64,9 @@ type Conversation struct {
 	// The chat's icon (family chat and groups): an emoji and a color; "" = the default.
 	Emoji string `json:"emoji,omitempty"`
 	Color string `json:"color,omitempty"`
-	// The voice its messages are read aloud in; "" = each sender's own.
-	Voice string `json:"voice,omitempty"`
+	// A voice chosen for the whole chat (0.75 to 0.80). Since 0.81 a message is always read in
+	// its sender's own voice, so this is kept as it was saved but no longer sent or used.
+	Voice string `json:"-"`
 }
 
 const (
@@ -330,7 +331,7 @@ func (c *ChatStore) ForgetMember(member string) error {
 	return err
 }
 
-// SetVoice sets the voice a chat's messages are read aloud in ("" = each sender's own).
+// SetVoice sets the voice saved for a chat (only "" now: see Conversation.Voice).
 func (c *ChatStore) SetVoice(id, voice string) error {
 	_, err := c.db.Exec(`UPDATE conversations SET voice = ? WHERE id = ?`, voice, id)
 	return err

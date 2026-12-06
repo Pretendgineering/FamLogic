@@ -475,17 +475,19 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 	if !readJSON(w, r, &body) {
 		return
 	}
-	// The voice it's read aloud in: anyone who can post in it.
+	// A chat no longer has a voice of its own: each message is read in its sender's voice (which
+	// an admin sets for each person). An older app may still send "" ("each person's own"), which
+	// clears what was chosen before; any other voice is refused, so it's never silently ignored.
 	if body.Voice != nil {
+		if *body.Voice != "" {
+			writeError(w, http.StatusBadRequest, "chats are read aloud in each sender's own voice; an admin sets each person's in Family")
+			return
+		}
 		if !post || !slices.Contains(conv.Members, me.ID) {
-			writeError(w, http.StatusForbidden, "only people in a chat can change its voice")
+			writeError(w, http.StatusForbidden, "only people in a chat can change it")
 			return
 		}
-		if !validVoice(*body.Voice) {
-			writeError(w, http.StatusBadRequest, "pick one of the voices")
-			return
-		}
-		s.chat.SetVoice(conv.ID, *body.Voice)
+		s.chat.SetVoice(conv.ID, "")
 		if body.Emoji == nil && body.Color == nil && body.Name == nil && len(body.Add) == 0 && len(body.Remove) == 0 {
 			s.writeConv(w, conv.ID, me, people)
 			return

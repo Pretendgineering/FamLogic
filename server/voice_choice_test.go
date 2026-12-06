@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// Steward voices for each person, and a voice for a chat.
+// Steward voices for each person; chats are read in each sender's voice.
 func TestVoiceChoices(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
@@ -19,23 +19,25 @@ func TestVoiceChoices(t *testing.T) {
 		t.Fatalf("voices: %v", list)
 	}
 
-	// A chat's voice: anyone in it can set it; it shows on the chat.
-	st, conv := e.status("PATCH", "/api/chat/family", f.dad, map[string]any{"voice": "bright-female"})
-	if st != 200 {
-		t.Fatalf("chat voice: %d %v", st, conv)
+	// A chat has no voice of its own any more: messages are read in each sender's voice. A voice
+	// saved for a chat before (0.75-0.80) is kept, but not sent, so no app reads in it.
+	if err := e.app.chat.SetVoice("family", "bright-female"); err != nil {
+		t.Fatal(err)
 	}
 	_, chats := e.status("GET", "/api/chat", f.teen, nil)
-	if got := convIDs(chats)["family"]["voice"]; got != "bright-female" {
-		t.Fatalf("family chat voice = %v", got)
-	}
-	if st, _ := e.status("PATCH", "/api/chat/family", f.dad, map[string]any{"voice": "robot"}); st != 400 {
-		t.Fatalf("bad chat voice: %d", st)
-	}
-	// Back to each sender's own.
-	e.status("PATCH", "/api/chat/family", f.dad, map[string]any{"voice": ""})
-	_, chats = e.status("GET", "/api/chat", f.teen, nil)
 	if got, ok := convIDs(chats)["family"]["voice"]; ok {
-		t.Fatalf("voice should be cleared, got %v", got)
+		t.Fatalf("a chat's old voice is still sent: %v", got)
+	}
+	if conv, err := e.app.chat.conversation("family", nil); err != nil || conv.Voice != "bright-female" {
+		t.Fatalf("the saved voice was lost: %q", conv.Voice)
+	}
+	st, out = e.status("PATCH", "/api/chat/family", f.dad, map[string]any{"voice": "bright-female"})
+	if st != 400 {
+		t.Fatalf("setting a chat's voice: %d %v", st, out)
+	}
+	// An older app choosing "each person's own" still works (and clears the old one).
+	if st, _ := e.status("PATCH", "/api/chat/family", f.dad, map[string]any{"voice": ""}); st != 200 {
+		t.Fatalf("each person's own: %d", st)
 	}
 	// No voice tools here: a sample says so instead of failing oddly.
 	if st, _ := e.status("GET", "/api/voice/sample?voice=butler", f.mom, nil); st != 503 {

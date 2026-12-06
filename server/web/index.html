@@ -22,6 +22,7 @@
   </section>
 
   <section id="app" hidden>
+   <p class="banner admin-banner" id="admin-banner" role="status" hidden></p>
    <div class="shell">
     <!-- The rail: FamLogic's sections. Modules that are switched off are hidden (Settings → Modules). -->
     <nav class="rail" id="rail" aria-label="Sections">
@@ -53,7 +54,7 @@
 
     <main class="page" data-page="home" hidden>
       <header class="page-head"><h1 id="home-title">FamLogic</h1><p class="muted" id="home-sub"></p>
-        <p class="muted small"><span id="whoami"></span> · <button type="button" class="link" id="logout-btn3">Log out</button></p>
+        <p class="muted small"><span id="whoami"></span><span id="admin-switch" hidden></span> · <button type="button" class="link" id="logout-btn3">Log out</button></p>
 </header>
       <div class="home-tools"><button type="button" class="secondary" id="home-arrange">Arrange</button></div>
       <div class="home-wrap">
@@ -221,7 +222,7 @@
           <ul class="list" id="chat-convs"></ul>
         </section>
         <section class="chat-thread panel">
-          <header class="chat-thread-head"><div class="grow"><h2 id="chat-title">Choose a chat</h2><span class="muted small" id="chat-sub"></span><div class="chat-voice" id="chat-voice" hidden></div></div><div class="chat-mod" id="chat-mod"></div></header>
+          <header class="chat-thread-head"><div class="grow"><h2 id="chat-title">Choose a chat</h2><span class="muted small" id="chat-sub"></span></div><div class="chat-mod" id="chat-mod"></div></header>
           <p class="chat-banner" id="chat-banner" hidden></p>
           <div class="chat-messages" id="chat-messages"></div>
           <form class="chat-compose" id="chat-compose" hidden>

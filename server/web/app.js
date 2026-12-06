@@ -40,15 +40,38 @@ try { circleFilter = localStorage.getItem("circleFilter") || ""; } catch (_) {}
 const circleName = (id) => (circles.find((c) => c.id === id) || {}).name || "?";
 const markers = new Map(); // member id -> { marker, circle }
 
-// Admin Mode (an admin who is also a family member): To-Do shows everyone's own lists, labelled
-// by person. Off unless turned on, for this tab only; the server checks it on every request.
+// Admin Mode (an admin who is also a family member): their admin authority, used only when they
+// turn it on. With it on, To-Do shows children's own lists too (labelled by whose), and they can
+// delete what others added to the family's and children's things; another grown-up's own things
+// stay theirs. With it off they're like any grown-up. Off unless turned on, for this tab only;
+// sent with every request, and the server checks it every time.
 let adminMode = false;
 try { adminMode = sessionStorage.getItem("adminMode") === "1"; } catch (_) {}
-function setAdminMode(on) { adminMode = on; try { sessionStorage.setItem("adminMode", on ? "1" : ""); } catch (_) {} }
+const canAdminMode = () => !!(me.member && me.admin);
+function setAdminMode(on, redraw) {
+  adminMode = !!on && canAdminMode();
+  try { sessionStorage.setItem("adminMode", adminMode ? "1" : ""); } catch (_) {}
+  drawAdminMode();
+  if (redraw) showView(viewFromHash());
+}
+// The banner across every page while it's on, and the switch on Home.
+function drawAdminMode() {
+  const bar = document.getElementById("admin-banner");
+  if (bar) {
+    bar.hidden = !adminMode;
+    bar.replaceChildren(el("strong", {}, "Admin Mode is on. "), "You can see and manage children's own lists, and delete what others added to the family's and children's things. Other grown-ups' own things stay theirs. ",
+      el("button", { type: "button", class: "link", onclick: () => setAdminMode(false, true) }, "Turn it off"));
+  }
+  const sw = document.getElementById("admin-switch");
+  if (sw) {
+    sw.hidden = !canAdminMode();
+    sw.replaceChildren(" · ", el("button", { type: "button", class: "link", onclick: () => setAdminMode(!adminMode, true) }, adminMode ? "Leave Admin Mode" : "Admin Mode"));
+  }
+}
 
 async function api(method, path, body) {
   const headers = body ? { "Content-Type": "application/json" } : {};
-  if (adminMode && path.startsWith("/api/lists")) headers["X-Admin-Mode"] = "1";
+  if (adminMode && path.startsWith("/api/")) headers["X-Admin-Mode"] = "1";
   const res = await fetch(path, {
     method,
     headers,
@@ -3161,18 +3184,6 @@ function renderThread(data) {
   const conv = data.conversation;
   $("#chat-title").textContent = conv.title;
   $("#chat-sub").textContent = conv.kind === "family" ? "Everyone in the family" : conv.kind === "group" ? conv.members.map(nameOf).join(", ") : "";
-  // The voice this chat is read aloud in, for the people in it.
-  const voiceBox = $("#chat-voice");
-  const inIt = !!data.canPost && !adminReader() && conv.members.includes((me.member || {}).id);
-  voiceBox.hidden = !inIt;
-  if (inIt && voiceBox.dataset.conv !== conv.id + "|" + (conv.voice || "")) {
-    voiceBox.dataset.conv = conv.id + "|" + (conv.voice || "");
-    voiceBox.replaceChildren(el("span", { class: "muted small" }, "Read aloud in"),
-      voicePicker("Voice this chat is read aloud in", conv.voice || "", "Each person's own", async (v) => {
-        await api("PATCH", `/api/chat/${encodeURIComponent(conv.id)}`, { voice: v });
-        conv.voice = v; voiceBox.dataset.conv = conv.id + "|" + v;
-      }));
-  }
   const box = $("#chat-messages");
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const mine = (me.member || {}).id;
@@ -3362,6 +3373,8 @@ async function start() {
   document.body.classList.toggle("parent-mode", !me.admin);
   document.body.classList.toggle("owner-mode", !!me.owner && !me.member);
   $("#whoami").textContent = me.member ? `Logged in as ${me.member.name}${me.admin ? " (admin)" : ""}` : "Logged in as the main admin";
+  if (adminMode && !canAdminMode()) setAdminMode(false);
+  drawAdminMode();
   $("#login").hidden = true;
   $("#app").hidden = false;
   await loadModules();
@@ -4067,7 +4080,7 @@ async function renderLists(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
   let data;
   try { data = await api("GET", "/api/lists"); } catch (err) {
-    if (adminMode && /Admin Mode/.test(err.message)) { setAdminMode(false); return renderLists(box, true); } // no longer an admin
+    if (adminMode && /Admin Mode/.test(err.message)) { setAdminMode(false); me.admin = false; drawAdminMode(); return renderLists(box, true); } // no longer an admin
     box.replaceChildren(el("p", { class: "muted" }, err.message)); return;
   }
   if (box.dataset.module !== "todos") return; // the page changed while loading
@@ -4170,11 +4183,10 @@ async function renderLists(box, force = false) {
   const todoCol = [el("h2", {}, "To-dos"), el("p", { class: "muted small" }, "Jobs to get done, each for someone (or everyone), with a day if it matters."),
     ...(todos.length ? todos.map(listCard) : [el("p", { class: "muted" }, "No to-do lists yet.")])];
   // Admins: Admin Mode, clearly on or off, at the top.
-  const modeBar = !data.canAdminMode ? null : adminMode
-    ? el("p", { class: "banner admin-mode-on" }, el("strong", {}, "Admin Mode is on. "), "You're seeing everyone's own lists, with whose each is, and can change them. ",
-      el("button", { type: "button", class: "link", onclick: () => { setAdminMode(false); renderLists(box, true); } }, "Turn it off"))
+  // (when it's on, the banner across the top says so)
+  const modeBar = !data.canAdminMode || adminMode ? null
     : el("p", { class: "muted small" }, "Your own lists and the shared ones. ",
-      el("button", { type: "button", class: "link", onclick: () => { setAdminMode(true); renderLists(box, true); } }, "Admin Mode"), ": also see and manage everyone's own lists.");
+      el("button", { type: "button", class: "link", onclick: () => setAdminMode(true, true) }, "Admin Mode"), ": also see and manage children's own lists.");
   // The list builder on the left, the lists themselves (each kind) on the right.
   box.replaceChildren(...(modeBar ? [modeBar] : []), data.canEdit
     ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a list"), make), el("div", {}, ...sharedCol, ...todoCol))

@@ -239,12 +239,15 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     Box(Modifier.fillMaxSize().stewardWatches()) {
     Scaffold(
         bottomBar = {
+            androidx.compose.foundation.layout.Column {
+            if (AdminMode.on) AdminModeBanner()
             AnimatedVisibility(
                 showNav,
                 enter = slideInVertically(tween(260)) { it } + expandVertically(tween(260), expandFrom = Alignment.Top),
                 exit = slideOutVertically(tween(220)) { it } + shrinkVertically(tween(220), shrinkTowards = Alignment.Top),
             ) {
                 AssistantNavBar(shown, preview ?: current, big, haptics, orbInBar, orbRight, onTab)
+            }
             }
         },
     ) { padding ->
@@ -499,4 +502,21 @@ fun TabIcon(t: Tab, on: Boolean, size: androidx.compose.ui.unit.Dp) {
     }
     val (filled, outlined) = tabLook(t)
     Icon(if (on) filled else outlined, contentDescription = null, modifier = Modifier.size(size))
+}
+
+/** Shown on every screen while Admin Mode is on, so it's never on by accident. */
+@Composable
+private fun AdminModeBanner() {
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Text(
+                "Admin Mode is on", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            androidx.compose.material3.TextButton(onClick = { AdminMode.on = false }) { androidx.compose.material3.Text("Turn off") }
+        }
+    }
 }

@@ -921,7 +921,6 @@ class Api(private val baseUrl: String, private val token: String = "") {
             status = o.optString("status"),
             emoji = o.optString("emoji"),
             color = o.optString("color"),
-            voice = o.optString("voice"),
         )
     }
 
@@ -975,8 +974,8 @@ class Api(private val baseUrl: String, private val token: String = "") {
                 conn.setRequestProperty("Accept", "application/json")
                 conn.setRequestProperty("User-Agent", "FamLogic-Android/${BuildConfig.VERSION_NAME}")
                 if (token.isNotEmpty()) conn.setRequestProperty("Authorization", "Bearer $token")
-                // Admin Mode (To-Do, for admins): the server checks it, and refuses it from anyone else.
-                if (AdminMode.on && path.startsWith("/api/lists")) conn.setRequestProperty("X-Admin-Mode", "1")
+                // Admin Mode (admins): sent with every request; the server checks it, and grants it only to admins.
+                if (AdminMode.on) conn.setRequestProperty("X-Admin-Mode", "1")
                 if (body != null) {
                     conn.doOutput = true
                     conn.setRequestProperty("Content-Type", "application/json")
@@ -1117,8 +1116,6 @@ data class ChatConversation(
     /** The family chat's or a group's icon ("" = the default). */
     val emoji: String = "",
     val color: String = "",
-    /** The voice its messages are read aloud in ("" = each sender's own). */
-    val voice: String = "",
 )
 
 data class ChatThread(

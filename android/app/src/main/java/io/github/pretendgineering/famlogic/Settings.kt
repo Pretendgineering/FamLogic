@@ -197,6 +197,7 @@ fun SettingsScreen(
                 }
                 SettingsPage.You -> {
                     IconCard(prefs, members.find { it.id == myId }, supports("emoji"), onProfileChanged)
+                    if (prefs.access == "admin") AdminModeCard()
                     // The voice your messages are read in is an admin's choice; Steward's voice is yours.
                     if (supports("voice-tts")) ReadingVoiceCard(prefs, members.find { it.id == myId }?.voice.orEmpty(), prefs.access == "admin", onProfileChanged)
                     if (supports("voice-tts") && prefs.access != "dependent") StewardVoiceCard(prefs, members.find { it.id == myId }?.stewardVoice.orEmpty(), onProfileChanged)
@@ -1524,5 +1525,24 @@ private fun CheckRow(label: String, ok: Boolean, onFix: () -> Unit) {
             color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
         )
         if (!ok) TextButton(onClick = onFix) { Text("Fix") }
+    }
+}
+
+/** An admin's switch for Admin Mode (also in To-Do, and the banner turns it off from anywhere). */
+@Composable
+private fun AdminModeCard() {
+    SettingsCard {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Admin Mode", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Off, you're like any grown-up: your own lists and the shared ones, and you delete only what you added. " +
+                        "On, you can also see and manage children's own lists, and delete what others added to the family's and children's things. " +
+                        "Other grown-ups' own things stay theirs either way. It turns off when the app closes.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = AdminMode.on, onCheckedChange = { AdminMode.on = it })
+        }
     }
 }
