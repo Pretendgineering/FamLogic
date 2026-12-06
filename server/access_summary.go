@@ -35,14 +35,18 @@ func (s *Server) accessSummary(m *Member) []string {
 	case AccessGrandparent:
 		out = append(out, name+" is a grandparent: the whole app for themselves (chat, the map, nudges), without the admin pages or the children's chats.")
 	case AccessOlderChild:
-		out = append(out, name+" is an older child: their own sign-in and password, with the switches a parent set.")
+		if presetFor(m) == "teen" {
+			out = append(out, name+" is an older child with the teen defaults: their own sign-in and password; they add to and change the calendar and keep a budget of their own, with the switches a parent set.")
+		} else {
+			out = append(out, name+" is an older child: their own sign-in and password, with the switches a parent set.")
+		}
 	case AccessYoungerChild:
 		out = append(out, name+" is a younger child: signed in on their own device with a code from a parent, with the switches below.")
 	}
 	if isAdult(m) || m.role() == RoleGrandparent {
 		out = append(out, "Their own To-Do list and place reminders are theirs: nobody else sees them, admins included and in Admin Mode too, unless they share a list with someone (to look at, or to look and change).")
 		if on["ledger"] {
-			out = append(out, "Budget (Bills) is for grown-ups.")
+			out = append(out, "Budget: the family's bills (for grown-ups), and a budget of their own that only they see.")
 		}
 		if mayChangePoints(m) {
 			out = append(out, "They can put points on chores, list items and lists, and take points off for habits to work on.")
@@ -87,8 +91,10 @@ func (s *Server) accessSummary(m *Member) []string {
 	if len(no) > 0 {
 		out = append(out, "Can't: "+strings.Join(no, "; ")+".")
 	}
-	out = append(out, "Budget isn't shown to children.",
-		"Their own lists, reminders and everything in their account can be seen and managed by an admin in Admin Mode; other grown-ups see only what's shared with them or the family.")
+	if on["ledger"] {
+		out = append(out, "The family's bills are for grown-ups; a child sees only a budget of their own.")
+	}
+	out = append(out, "Their own lists, reminders and everything in their account can be seen and managed by an admin in Admin Mode; other grown-ups see only what's shared with them or the family.")
 	return out
 }
 

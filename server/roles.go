@@ -254,7 +254,7 @@ func (s *Store) MemberByID(id string) (*Member, bool) {
 // restartKid: a child moved between younger and older starts again from that role's switches
 // (the role and the switches can't disagree).
 func restartKid(m *Member, preset string) {
-	if m.Kid == nil || m.Kid.Preset == preset || m.Display {
+	if m.Kid == nil || m.Kid.Preset == preset || m.Display || (preset == "older" && m.Kid.Preset == "teen") {
 		return
 	}
 	m.Kid = &KidSettings{Preset: preset}

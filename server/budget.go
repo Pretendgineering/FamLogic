@@ -9,7 +9,12 @@ package main
 // wrote there before are read too; "due on the 1st" is read as well). A bill that isn't monthly
 // ("yearly") is left as it is, for now.
 // FamLogic ticks a bill paid for the month (the "paid" month), shows what's due soon and
-// what's overdue, and the month's total. Money is for grown-ups: children can't see it.
+// what's overdue, and the month's total. The family's bills are for grown-ups.
+//
+// Each person can also keep a budget of their own (?whose=me): their own bills, in a note of
+// their own (Budget/People/<Name>.md, who_id: their id), that only they see. A teen (the teen
+// defaults) keeps one; an older child can look at theirs; an admin in Admin Mode reaches a
+// child's (?whose=<id>), never another grown-up's.
 // Lines it doesn't recognise are kept as they are. The rest of Budget (spending, debt,
 // receipts) is still to come; the module stays "coming soon" until it is.
 
@@ -106,9 +111,83 @@ func billState(b *Bill, now time.Time) {
 	}
 }
 
+// billBook: which bills a request is about: the family's, or one person's own.
+type billBook struct {
+	path     string
+	head     string
+	owner    *Member // nil: the family's
+	canWrite bool
+}
+
+// personalBillsPath: a person's own bills note (found by who_id, so a renamed note or person still matches).
+func (s *Server) personalBillsPath(m *Member) string {
+	dir := filepath.Join(s.vault.dir, "Budget", "People")
+	entries, _ := os.ReadDir(dir)
+	taken := map[string]bool{}
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		taken[strings.ToLower(e.Name())] = true
+		if n, err := readNote(filepath.Join(dir, e.Name())); err == nil {
+			if id, _ := n.field("who_id"); id == m.ID {
+				return filepath.Join(dir, e.Name())
+			}
+		}
+	}
+	name := strings.Join(strings.FieldsFunc(m.Name, func(r rune) bool { return strings.ContainsRune(`/\:*?"<>|%#^[]`, r) || r < 32 }), " ")
+	if name == "" || taken[strings.ToLower(name+".md")] {
+		name = strings.TrimSpace(name + " " + m.ID)
+	}
+	return filepath.Join(dir, name+".md")
+}
+
+// billBookFor: the bills this request may read (and whether it may change them), or an error sent.
+func (s *Server) billBookFor(w http.ResponseWriter, r *http.Request, me *Member, write bool) (billBook, bool) {
+	if s.vault == nil {
+		writeError(w, http.StatusServiceUnavailable, "Budget needs the notes vault, which isn't available on this server")
+		return billBook{}, false
+	}
+	if !s.store.Modules().Enabled["ledger"] || me.level("ledger") == LevelOff {
+		writeError(w, http.StatusForbidden, "Budget isn't switched on for you")
+		return billBook{}, false
+	}
+	whose := r.URL.Query().Get("whose")
+	if whose == "" || whose == "family" {
+		if !isAdult(me) && me.ID != "admin" {
+			writeError(w, http.StatusForbidden, "the family's bills are for grown-ups")
+			return billBook{}, false
+		}
+		return billBook{path: s.billsPath(), head: billsHead, canWrite: true}, true
+	}
+	owner := me
+	if whose != "me" && whose != me.ID {
+		o, ok := s.store.MemberByID(whose)
+		acting := withAdminMode(r, me)
+		if !ok || o.role() != RoleChild || !actingAdmin(acting) || !adminReaches(acting, o) {
+			writeError(w, http.StatusNotFound, "no such budget")
+			return billBook{}, false
+		}
+		owner = o
+	} else if !hasOwnList(me) {
+		writeError(w, http.StatusForbidden, "a budget of your own needs your own sign-in")
+		return billBook{}, false
+	}
+	b := billBook{path: s.personalBillsPath(owner), owner: owner, canWrite: true,
+		head: "---\ntype: bills\nwho_id: " + owner.ID + "\n---\n# " + owner.Name + "'s bills\n\nWhat goes out each month, for " + owner.Name + " alone. FamLogic ticks a bill paid for the month; edit freely, one bill a line.\n\n"}
+	if owner == me && me.role() == RoleChild {
+		b.canWrite = levelAtLeast(me.level("ledger"), LevelAdd)
+	}
+	if write && !b.canWrite {
+		writeError(w, http.StatusForbidden, "you can look at your budget; a parent changes it")
+		return billBook{}, false
+	}
+	return b, true
+}
+
 // readBills reads the note: every line, and the bills among them (with the line each is on).
-func (s *Server) readBills() (lines []string, bills []Bill, at []int) {
-	b, err := os.ReadFile(s.billsPath())
+func (s *Server) readBills(path string) (lines []string, bills []Bill, at []int) {
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, nil
 	}
@@ -141,55 +220,48 @@ func (s *Server) readBills() (lines []string, bills []Bill, at []int) {
 	return lines, bills, at
 }
 
-func (s *Server) writeBills(lines []string) error {
+func (s *Server) writeBills(book billBook, lines []string) error {
 	text := strings.Join(lines, "\n")
 	if strings.TrimSpace(text) == "" {
-		text = strings.TrimRight(billsHead, "\n")
+		text = strings.TrimRight(book.head, "\n")
 	}
-	if err := os.MkdirAll(filepath.Dir(s.billsPath()), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(book.path), 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(s.billsPath(), []byte(text+"\n"))
+	return writeAtomic(book.path, []byte(text+"\n"))
 }
 
-// budgetSetup: Budget is on, the vault is there, and this is a grown-up (money isn't for children).
-func (s *Server) budgetSetup(w http.ResponseWriter, me *Member) bool {
-	if s.vault == nil {
-		writeError(w, http.StatusServiceUnavailable, "Budget needs the notes vault, which isn't available on this server")
-		return false
-	}
-	if !s.store.Modules().Enabled["ledger"] || me.level("ledger") == LevelOff {
-		writeError(w, http.StatusForbidden, "Budget isn't switched on for you")
-		return false
-	}
-	if !isAdult(me) && me.ID != "admin" {
-		writeError(w, http.StatusForbidden, "the budget is for grown-ups")
-		return false
-	}
-	return true
-}
-
-func (s *Server) billsReply(w http.ResponseWriter, me *Member, status int) {
-	_, bills, _ := s.readBills()
+func (s *Server) billsReply(w http.ResponseWriter, me *Member, book billBook, status int) {
+	_, bills, _ := s.readBills(book.path)
 	now := time.Now()
 	var total int64
 	for i := range bills {
 		billState(&bills[i], now)
 		bills[i].CanDelete = mayDelete(me, bills[i].By)
+		if book.owner != nil {
+			bills[i].CanDelete = book.canWrite // their own
+		}
 		total += bills[i].Cents
 	}
 	if bills == nil {
 		bills = []Bill{}
 	}
-	writeJSON(w, status, map[string]any{"bills": bills, "monthly": centsText(total), "note": "Budget/Bills.md"})
+	rel, _ := filepath.Rel(s.vault.dir, book.path)
+	whose := "family"
+	if book.owner != nil {
+		whose = book.owner.ID
+	}
+	writeJSON(w, status, map[string]any{"bills": bills, "monthly": centsText(total), "note": filepath.ToSlash(rel),
+		"whose": whose, "canWrite": book.canWrite, "canFamily": isAdult(me) || me.ID == "admin", "canOwn": hasOwnList(me)})
 }
 
 // GET /api/budget/bills
 func (s *Server) handleBills(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.budgetSetup(w, me) {
+	book, ok := s.billBookFor(w, r, me, false)
+	if !ok {
 		return
 	}
-	s.billsReply(w, me, http.StatusOK)
+	s.billsReply(w, me, book, http.StatusOK)
 }
 
 type billInput struct {
@@ -233,7 +305,8 @@ func (in billInput) apply(b *Bill, now time.Time) error {
 
 // POST /api/budget/bills {name, amount, day}
 func (s *Server) handleAddBill(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.budgetSetup(w, me) {
+	book, ok := s.billBookFor(w, r, me, true)
+	if !ok {
 		return
 	}
 	var in billInput
@@ -253,22 +326,23 @@ func (s *Server) handleAddBill(w http.ResponseWriter, r *http.Request, me *Membe
 		return
 	}
 	budgetMu.Lock()
-	lines, _, _ := s.readBills()
+	lines, _, _ := s.readBills(book.path)
 	if lines == nil {
-		lines = strings.Split(strings.TrimSuffix(billsHead, "\n"), "\n") // ends with a blank line
+		lines = strings.Split(strings.TrimSuffix(book.head, "\n"), "\n") // ends with a blank line
 	}
-	err := s.writeBills(append(lines, billLine(b)))
+	err := s.writeBills(book, append(lines, billLine(b)))
 	budgetMu.Unlock()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save the bill")
 		return
 	}
-	s.billsReply(w, me, http.StatusCreated)
+	s.billsReply(w, me, book, http.StatusCreated)
 }
 
 // PATCH /api/budget/bills/{id} {name, amount, day, paid}: any grown-up can change a bill or tick it paid.
 func (s *Server) handleSetBill(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.budgetSetup(w, me) {
+	book, ok := s.billBookFor(w, r, me, true)
+	if !ok {
 		return
 	}
 	var in billInput
@@ -276,7 +350,7 @@ func (s *Server) handleSetBill(w http.ResponseWriter, r *http.Request, me *Membe
 		return
 	}
 	budgetMu.Lock()
-	lines, bills, at := s.readBills()
+	lines, bills, at := s.readBills(book.path)
 	i := billIndex(bills, r.PathValue("id"))
 	if i < 0 {
 		budgetMu.Unlock()
@@ -290,41 +364,42 @@ func (s *Server) handleSetBill(w http.ResponseWriter, r *http.Request, me *Membe
 		return
 	}
 	lines[at[i]] = billLine(b)
-	err := s.writeBills(lines)
+	err := s.writeBills(book, lines)
 	budgetMu.Unlock()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save the bill")
 		return
 	}
-	s.billsReply(w, me, http.StatusOK)
+	s.billsReply(w, me, book, http.StatusOK)
 }
 
 // DELETE /api/budget/bills/{id}: whoever added it, or an admin.
 func (s *Server) handleDeleteBill(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.budgetSetup(w, me) {
+	book, ok := s.billBookFor(w, r, me, true)
+	if !ok {
 		return
 	}
 	budgetMu.Lock()
-	lines, bills, at := s.readBills()
+	lines, bills, at := s.readBills(book.path)
 	i := billIndex(bills, r.PathValue("id"))
 	if i < 0 {
 		budgetMu.Unlock()
 		writeError(w, http.StatusNotFound, "no such bill")
 		return
 	}
-	if !mayDelete(me, bills[i].By) {
+	if book.owner == nil && !mayDelete(me, bills[i].By) {
 		budgetMu.Unlock()
 		writeError(w, http.StatusForbidden, cantDeleteWhy(bills[i].By, s.nameOf(bills[i].By)))
 		return
 	}
 	lines = append(lines[:at[i]], lines[at[i]+1:]...)
-	err := s.writeBills(lines)
+	err := s.writeBills(book, lines)
 	budgetMu.Unlock()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't delete the bill")
 		return
 	}
-	s.billsReply(w, me, http.StatusOK)
+	s.billsReply(w, me, book, http.StatusOK)
 }
 
 func billIndex(bills []Bill, id string) int {

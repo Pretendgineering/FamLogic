@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,14 +58,23 @@ data class Bill(
     val paid: Boolean, val nextDue: String, val status: String, val canDelete: Boolean,
 )
 
-data class BillsData(val bills: List<Bill>, val monthly: String, val note: String)
+data class BillsData(
+    val bills: List<Bill>, val monthly: String, val note: String,
+    val whose: String = "family", val canWrite: Boolean = true, val canFamily: Boolean = true, val canOwn: Boolean = false,
+)
 
-/** Grown-ups only (the server checks too): bills are on the Budget tile while Budget is being built. */
+/**
+ * Bills are on the Budget tile while Budget is being built: the family's for grown-ups, and
+ * everyone's own (a teen keeps theirs; an older child looks at theirs). The server checks too.
+ */
 fun billsForMe(prefs: Prefs, features: Collection<String>): Boolean =
-    "soon:ledger" in features && !Access.isChild && !Access.isDisplay && prefs.access != "dependent"
+    "soon:ledger" in features && !Access.isDisplay && prefs.access != "dependent" && (!Access.isChild || Access.level("ledger") != "off")
 
 object Bills {
     var open by mutableStateOf(false)
+    /** Whose bills are showing: "family" or "me" (a child has only their own). */
+    var whose by mutableStateOf("family")
+    fun q(): String = if (whose == "me") "?whose=me" else ""
     var data by mutableStateOf<BillsData?>(null)
     var error by mutableStateOf<String?>(null)
 
@@ -77,18 +87,19 @@ object Bills {
                 b.optBoolean("paid"), b.optString("nextDue"), b.optString("status"), b.optBoolean("canDelete"),
             )
         }
-        return BillsData(bills, o.optString("monthly", "0.00"), o.optString("note", "Budget/Bills.md"))
+        return BillsData(bills, o.optString("monthly", "0.00"), o.optString("note", "Budget/Bills.md"),
+            o.optString("whose", "family"), o.optBoolean("canWrite", true), o.optBoolean("canFamily", true), o.optBoolean("canOwn"))
     }
 
     suspend fun refresh(prefs: Prefs) {
-        runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/budget/bills") }
+        runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/budget/bills" + q()) }
             .onSuccess { data = parse(it); error = null }
             .onFailure { error = it.message ?: "Couldn't load the bills" }
     }
 
     /** Sends a change and shows the bills as the server has them after it. */
     suspend fun send(prefs: Prefs, method: String, path: String, body: JSONObject?): String? =
-        runCatching { Api(prefs.serverUrl, prefs.token).call(method, path, body) }
+        runCatching { Api(prefs.serverUrl, prefs.token).call(method, path + q(), body) }
             .fold({ data = parse(it); null }, { it.message ?: "Couldn't save" })
 }
 
@@ -113,7 +124,11 @@ private fun statusText(b: Bill): String = when (b.status) {
 fun BillsScreen(prefs: Prefs, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { Bills.refresh(prefs) }
+    LaunchedEffect(Bills.whose) {
+        if (Access.isChild) Bills.whose = "me" // a child has only their own
+        Bills.data = null
+        Bills.refresh(prefs)
+    }
     val d = Bills.data
     var editing by remember { mutableStateOf<Bill?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -121,10 +136,10 @@ fun BillsScreen(prefs: Prefs, onBack: () -> Unit) {
     val say = { msg: String? -> if (msg != null) Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Bills") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+            TopAppBar(title = { Text(if (Bills.whose == "me") "My bills" else "Bills") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
         },
         floatingActionButton = {
-            if (d != null) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add a bill") })
+            if (d != null && d.canWrite) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add a bill") })
         },
     ) { pad ->
         if (d == null) {
@@ -132,17 +147,23 @@ fun BillsScreen(prefs: Prefs, onBack: () -> Unit) {
             return@Scaffold
         }
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (d.canFamily && d.canOwn) item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = Bills.whose == "family", onClick = { Bills.whose = "family" }, label = { Text("The family's") })
+                    FilterChip(selected = Bills.whose == "me", onClick = { Bills.whose = "me" }, label = { Text("My own") })
+                }
+            }
             item {
                 Text("\$${d.monthly} a month", style = MaterialTheme.typography.headlineSmall)
-                Text("What goes out each month. Tick a bill when it's paid; it's ready again next month. " +
-                    "Kept in the notes vault (${d.note}). The rest of Budget is still to come.",
+                Text("What goes out each month. " + (if (d.canWrite) "Tick a bill when it's paid; it's ready again next month. " else "A parent keeps these up to date. ") +
+                    "Kept in the notes vault (${d.note}); " + (if (Bills.whose == "me") "only you see it. " else "only grown-ups see it. ") + "The rest of Budget is still to come.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (d.bills.isEmpty()) item { Text("No bills yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(d.bills, key = { it.id }) { b ->
-                ElevatedCard(onClick = { editing = b }, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                ElevatedCard(onClick = { if (d.canWrite) editing = b }, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 4.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = b.paid, onCheckedChange = { on ->
+                        Checkbox(checked = b.paid, enabled = d.canWrite, onCheckedChange = { on ->
                             scope.launch { say(Bills.send(prefs, "PATCH", "/api/budget/bills/" + enc(b.id), JSONObject().put("paid", on))) }
                         })
                         Column(Modifier.weight(1f)) {
@@ -172,7 +193,7 @@ fun BillsScreen(prefs: Prefs, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${b.name}?") },
-            text = { Text("It's taken out of the bills note for everyone.") },
+            text = { Text(if (Bills.whose == "me") "It's taken out of your bills." else "It's taken out of the bills note for everyone.") },
             confirmButton = { TextButton(onClick = { deleting = null; scope.launch { say(Bills.send(prefs, "DELETE", "/api/budget/bills/" + enc(b.id), null)) } }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )

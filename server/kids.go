@@ -15,14 +15,14 @@ import (
 //   - the family's parent PIN, which unlocks settings on a child's device (and a
 //     family display's), set by an admin;
 //   - per child, which sections and features of the app they get, starting from
-//     a preset (younger or older) that parents can then fine-tune, and what's on
+//     a preset (younger, older or teen) that parents can then fine-tune, and what's on
 //     their home screen;
 //   - chat moderation: a child's new group waits for a parent's OK, and parents
 //     can pause, block or delete any chat with a child in it, and delete messages.
 
 // KidSettings are a child's switches. Missing keys follow the preset.
 type KidSettings struct {
-	Preset string `json:"preset"` // "younger" or "older"
+	Preset string `json:"preset"` // "younger", "older" or "teen" (an older child's, by a parent's choice)
 	// Each module's access level: off, view, add or full (see levels).
 	Modules map[string]string `json:"modules,omitempty"`
 	// Before 0.20: "map" and "chat" on or off (read as the Map and Chat modules).
@@ -49,20 +49,36 @@ type kidModule struct {
 	Name    string `json:"name"`
 	Younger string `json:"younger"`
 	Older   string `json:"older"`
+	Teen    string `json:"teen"`
 }
 
 // Modules parents set a level for, per child. Keep ids stable: they're stored.
+// Older children read and understand the calendar and money but don't make their own
+// schedules or manage money yet; teens add to and change the calendar and keep a budget
+// of their own (Budget: only their own, never the family's bills).
 var kidModules = []kidModule{
-	{"thereabouts", "Map", LevelFull, LevelFull},
-	{"chat", "Chat", LevelFull, LevelFull},
-	{"calendar", "Calendar", LevelView, LevelFull},
-	{"todos", "To-Do", LevelView, LevelFull},
-	{"chores", "Chores", LevelView, LevelFull},     // younger children see and tick off their own chores
-	{"routines", "Routines", LevelView, LevelView}, // children see the routines they are tagged for; parents make them
-	{"meals", "Meals", LevelView, LevelFull},
-	{"profiles", "Profiles", LevelView, LevelFull},   // children edit only their own (older ones)
-	{"homestead", "Home care", LevelView, LevelView}, // parents set up the home
-	{"meetings", "Meetings", LevelView, LevelView},   // parents write the meetings
+	{"thereabouts", "Map", LevelFull, LevelFull, LevelFull},
+	{"chat", "Chat", LevelFull, LevelFull, LevelFull},
+	{"calendar", "Calendar", LevelView, LevelView, LevelFull},
+	{"todos", "To-Do", LevelView, LevelFull, LevelFull},
+	{"chores", "Chores", LevelView, LevelFull, LevelFull},     // younger children see and tick off their own chores
+	{"routines", "Routines", LevelView, LevelView, LevelView}, // children see the routines they are tagged for; parents make them
+	{"meals", "Meals", LevelView, LevelFull, LevelFull},
+	{"profiles", "Profiles", LevelView, LevelFull, LevelFull},   // children edit only their own (older ones)
+	{"homestead", "Home care", LevelView, LevelView, LevelView}, // parents set up the home
+	{"meetings", "Meetings", LevelView, LevelView, LevelView},   // parents write the meetings
+	{"ledger", "Budget (their own)", LevelOff, LevelView, LevelFull},
+}
+
+// levelFor: a module's default level in a preset.
+func (k kidModule) levelFor(preset string) string {
+	switch preset {
+	case "younger":
+		return k.Younger
+	case "teen":
+		return k.Teen
+	}
+	return k.Older
 }
 
 type kidSwitch struct {
@@ -118,12 +134,16 @@ var tileSizes = []string{"1x1", "2x1", "3x1", "1x2", "2x2", "3x2", "half", "wide
 // maxHomeTiles only guards against nonsense: every tile there is, many times over.
 const maxHomeTiles = 500
 
-// presetFor: the defaults a child's switches start from, which follow their role.
+// presetFor: the defaults a child's switches start from, which follow their role (and,
+// for an older child, whether a parent chose the teen defaults).
 func presetFor(m *Member) string {
 	if m.Display {
 		return "younger"
 	}
 	if m.PasswordAllowed {
+		if m.Kid != nil && m.Kid.Preset == "teen" {
+			return "teen"
+		}
 		return "older"
 	}
 	return "younger"
@@ -146,10 +166,7 @@ func (m *Member) kidSettings() kidView {
 		k = *m.Kid
 	}
 	for _, mod := range kidModules {
-		lvl := mod.Older
-		if v.Preset == "younger" {
-			lvl = mod.Younger
-		}
+		lvl := mod.levelFor(v.Preset)
 		// Settings from before levels: map/chat on or off.
 		old := map[string]string{"thereabouts": "map", "chat": "chat"}[mod.ID]
 		if on, ok := k.Sections[old]; ok && old != "" {
@@ -254,9 +271,16 @@ func (s *Store) SetKidSettings(id string, preset string, modules map[string]stri
 	if m.Kid == nil {
 		m.Kid = &KidSettings{Preset: presetFor(m)}
 	}
-	// A preset asked for: start their switches again from their role's defaults (the home screen stays).
+	// A preset asked for: start their switches again from their role's defaults (the home screen
+	// stays). An older child can have the teen defaults instead.
 	if preset != "" {
-		m.Kid = &KidSettings{Preset: presetFor(m)}
+		base := *m
+		base.Kid = nil
+		p := presetFor(&base)
+		if preset == "teen" && p == "older" {
+			p = "teen"
+		}
+		m.Kid = &KidSettings{Preset: p}
 	}
 	set := func(dst *map[string]bool, src map[string]bool) {
 		if len(src) == 0 {
@@ -482,8 +506,12 @@ func (s *Server) kidSettingsHTTP(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if body.Preset != "" && body.Preset != "younger" && body.Preset != "older" {
-		writeError(w, http.StatusBadRequest, `preset is "younger" or "older"`)
+	if body.Preset != "" && body.Preset != "younger" && body.Preset != "older" && body.Preset != "teen" {
+		writeError(w, http.StatusBadRequest, `preset is "younger", "older" or "teen"`)
+		return
+	}
+	if body.Preset == "teen" && !m.PasswordAllowed {
+		writeError(w, http.StatusBadRequest, "the teen defaults are for older children (their own sign-in)")
 		return
 	}
 	if body.Modules == nil {

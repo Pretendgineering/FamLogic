@@ -2127,13 +2127,27 @@ function drawAccess(m, body) {
   if (child) {
     const s = d.settings;
     // Their switches start from their role's defaults (set with the role above).
-    const roleName = s.preset === "younger" ? "younger child" : "older child";
+    const roleName = s.preset === "younger" ? "younger child" : s.preset === "teen" ? "teen" : "older child";
     const restart = el("button", { type: "button", class: "link" }, "Start again from the defaults");
     restart.addEventListener("click", () => {
       if (confirm(`Put ${m.name}'s switches back to the ${roleName} defaults?`)) saveAccess(m, body, { preset: s.preset }, "Back to the defaults");
     });
     parts.push(el("h3", {}, "What they can use", el("span", { class: "acc-saved" })),
       el("p", { class: "acc-note" }, `Starts from the ${roleName} defaults; change the role above to switch. `, restart));
+    // An older child: the older-child defaults (they read the calendar and their own budget) or the
+    // teen ones (they add to and change the calendar and keep a budget of their own).
+    if (s.preset !== "younger") {
+      const seg = el("div", { class: "seg", role: "radiogroup", "aria-label": `Defaults for ${m.name}` }, ...[["older", "Older child"], ["teen", "Teen"]].map(([k, t]) => {
+        const r = el("input", { type: "radio", name: `preset-${m.id}`, value: k });
+        r.checked = s.preset === k;
+        r.addEventListener("change", () => {
+          if (confirm(`Use the ${t.toLowerCase()} defaults for ${m.name}? Their switches start again from them.`)) saveAccess(m, body, { preset: k }, "Defaults changed");
+          else drawAccess(m, body);
+        });
+        return el("label", {}, r, t);
+      }));
+      parts.push(el("div", { class: "acc-mod" }, el("div", { class: "name" }, "Defaults", el("small", {}, "teens add to the calendar and keep a budget of their own")), seg));
+    }
     // Modules, each with its level and its own features underneath
     for (const mod of d.modules) {
       const info = moduleInfo(mod.id);
@@ -5767,26 +5781,35 @@ function printProfiles(list, d, sections = d.sections) {
 // chores and trash days in Chores and Calendar from it; each chore's history is the log.
 let homeDrawnH = "";
 let billsDrawn = "";
+// Whose bills are showing: "family" (grown-ups) or "me" (your own; children only have these).
+let billsWhose = "";
 
-// Budget, first part: the family's bills (grown-ups only), kept in Budget/Bills.md. The rest
-// of Budget is listed underneath as still to come.
+// Budget, first part: the family's bills (grown-ups only), kept in Budget/Bills.md, and each
+// person's own (Budget/People/), only theirs. The rest of Budget is listed underneath as still to come.
 async function renderBills(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
   let d;
-  try { d = await api("GET", "/api/budget/bills"); }
-  catch (err) { if (box.dataset.module === "ledger") box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  const q = () => (billsWhose === "me" ? "?whose=me" : "");
+  try { d = await api("GET", "/api/budget/bills" + q()); }
+  catch (err) {
+    // Not a grown-up: their own budget is the one they have.
+    if (!billsWhose) { billsWhose = "me"; return renderBills(box, true); }
+    if (box.dataset.module === "ledger") box.replaceChildren(el("p", { class: "muted" }, err.message)); return;
+  }
+  if (!billsWhose) billsWhose = d.whose === "family" ? "family" : "me";
   if (box.dataset.module !== "ledger") return;
   const sig = JSON.stringify(d);
   if (!force && sig === billsDrawn && box.childElementCount) return;
   billsDrawn = sig;
   const redraw = () => renderBills(box, true);
-  const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
+  const act = async (method, path, body) => { try { await api(method, path + q(), body); redraw(); } catch (err) { alert(err.message); } };
   const STATUS = { paid: "paid this month", overdue: "overdue", soon: "due soon" };
+  const mine = billsWhose === "me";
   const rows = d.bills.slice().sort((a, b) => a.nextDue.localeCompare(b.nextDue)).map((b) => {
-    const paid = el("input", { type: "checkbox", class: "tick", "aria-label": "Paid " + b.name + " this month" });
+    const paid = el("input", { type: "checkbox", class: "tick", "aria-label": "Paid " + b.name + " this month", ...(d.canWrite ? {} : { disabled: "" }) });
     paid.checked = b.paid;
     paid.addEventListener("change", () => act("PATCH", "/api/budget/bills/" + encodeURIComponent(b.id), { paid: paid.checked }));
-    const edit = el("button", { type: "button", class: "link", onclick: () => {
+    const edit = !d.canWrite ? null : el("button", { type: "button", class: "link", onclick: () => {
       const amount = prompt("How much is " + b.name + " now?", b.amount);
       if (amount !== null && amount !== b.amount) act("PATCH", "/api/budget/bills/" + encodeURIComponent(b.id), { amount });
     } }, "Change");
@@ -5804,14 +5827,19 @@ async function renderBills(box, force = false) {
     el("label", {}, "Day of the month it's due", day), el("button", { type: "submit" }, "Add bill")));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    try { await api("POST", "/api/budget/bills", { name: name.value, amount: amount.value, day: Number(day.value) }); redraw(); }
+    try { await api("POST", "/api/budget/bills" + q(), { name: name.value, amount: amount.value, day: Number(day.value) }); redraw(); }
     catch (err) { alert(err.message); }
   });
+  // Grown-ups switch between the family's bills and their own.
+  const pick = d.canFamily && d.canOwn ? el("div", { class: "toggles", role: "group", "aria-label": "Whose bills" },
+    ...[["family", "The family's"], ["me", "My own"]].map(([k, t]) => el("button", { type: "button", class: "toggle", "aria-pressed": String(billsWhose === k),
+      onclick: () => { billsWhose = k; billsDrawn = ""; redraw(); } }, t))) : null;
   box.replaceChildren(
-    el("h2", {}, "Bills"),
-    el("p", { class: "muted small" }, "What goes out each month: " + d.monthly + " in all. Tick one when it's paid. Kept in " + d.note + "; only grown-ups see it."),
+    el("h2", {}, mine ? "My bills" : "Bills"), pick,
+    el("p", { class: "muted small" }, "What goes out each month: " + d.monthly + " in all. " + (d.canWrite ? "Tick one when it's paid. " : "A parent keeps these up to date. ") + "Kept in " + d.note + "; " +
+      (mine ? "only you see it (and, for a child, an admin in Admin Mode)." : "only grown-ups see it.")),
     rows.length ? el("ul", { class: "list" }, ...rows) : el("p", { class: "muted small" }, "No bills yet."),
-    form,
+    d.canWrite ? form : null,
     el("h3", {}, "Still to come in Budget"),
     el("ul", { class: "plain muted small" }, ...(MODULE_PLANS.ledger || []).slice(1).map((t) => el("li", {}, t))));
 }
