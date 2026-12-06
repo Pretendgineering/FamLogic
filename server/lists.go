@@ -632,9 +632,9 @@ func (s *Server) visibleList(w http.ResponseWriter, r *http.Request, me *Member)
 	members := s.store.Members()
 	l, err := s.lists.get(r.PathValue("id"), members)
 	all := s.lists.all(members)
-	if err != nil || !canSeeList(me, l) || s.othersOwnList(me, l, all) {
+	if err != nil || !canSeeList(me, l) || s.othersOwnList(me, l, all) || (me.Display && !sharedWithHouse(me, l.Who, members)) {
 		// Someone else's own list isn't there for you, unless it's a child's and you're an admin
-		// in Admin Mode, or its owner shared it with you.
+		// in Admin Mode, or its owner shared it with you. A family display has only the family's.
 		writeError(w, http.StatusNotFound, "no such list")
 		return List{}, false
 	}

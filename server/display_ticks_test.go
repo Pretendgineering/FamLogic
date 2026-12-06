@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// The family display (a TV) ticks chores for whoever did them, and can take a tick back.
+// The family display (a TV) ticks the family's chores for whoever did them, and can take a tick back.
 func TestDisplayTicksChores(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
@@ -15,7 +15,8 @@ func TestDisplayTicksChores(t *testing.T) {
 	if tv == "" {
 		t.Fatalf("pairing: %v", joined)
 	}
-	_, ch := e.status("POST", "/api/chores", f.mom, map[string]any{"title": "Feed the cat", "who": []string{f.kidID, f.teenID}, "every": "day", "due": today()})
+	// The family's chore: a display shows and ticks only those.
+	_, ch := e.status("POST", "/api/chores", f.mom, map[string]any{"title": "Feed the cat", "every": "day", "due": today()})
 	id := ch["id"].(string)
 	if st, got := e.status("POST", "/api/chores/"+id+"/done", tv, map[string]any{"by": f.teenID}); st != 200 {
 		t.Fatalf("display ticking for the teen: %d %v", st, got)

@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
                             Tab.Calendar -> CalendarScreen(prefs)
                             Tab.Routines -> RoutinesScreen(prefs)
                             Tab.Meals -> MealsScreen(prefs)
+                            Tab.Budget -> BillsScreen(prefs) { tab = Tab.Home }
                             Tab.Chat -> ChatScreen(prefs, openRequest = openChat, onOpenHandled = { openChat = null })
                             Tab.Map -> MapScreen(
                                 prefs = prefs,

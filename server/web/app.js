@@ -67,6 +67,13 @@ function drawAdminMode() {
     sw.hidden = !canAdminMode();
     sw.replaceChildren(" · ", el("button", { type: "button", class: "link", onclick: () => setAdminMode(!adminMode, true) }, adminMode ? "Leave Admin Mode" : "Admin Mode"));
   }
+  // And in Settings → Look, the same switch.
+  const set = document.getElementById("admin-mode-set"), check = document.getElementById("admin-mode-check");
+  if (set && check) {
+    set.hidden = !canAdminMode();
+    check.checked = adminMode;
+    check.onchange = () => setAdminMode(check.checked, false);
+  }
 }
 
 async function api(method, path, body) {
@@ -3897,6 +3904,35 @@ function cloudPane(d, save, which) {
 // Which kind of model each part of the assistant may use: only one on your own computer, only a cloud one, or either.
 const ROUTE_PARTS = [["profiles", "Profiles (allergies, medicines, contacts)"], ["family", "The family (locations, the feed)"], ["places", "Fences and reminders"], ["chores", "Chores"], ["calendar", "Calendar"],
   ["lists", "Lists and to-dos"], ["meals", "Meals and recipes"], ["routines", "Routines"], ["vehicles", "Vehicles"], ["home", "Home care"], ["meetings", "Meetings"], ["notes", "Notes"]];
+// A starting point for "Which model for what", from this family's setup: the most private parts
+// (Profiles, where people are, fences) stay on a model at home even if it's small; everyday parts
+// use the home model when it's big enough to do them well (about 14B or more), otherwise either;
+// heavy, less private work (recipes) may use either. Anything can be changed by hand afterwards.
+const ROUTE_PRIVATE = ["profiles", "family", "places"], ROUTE_HEAVY = ["meals"];
+function routeIsLocal(ep) {
+  if (!ep || !ep.model) return false;
+  if (ep.source) return ep.source === "builtin" || ep.source === "server";
+  return !ep.url || /127\.0\.0\.1|localhost|:11434|:8080|\.local\b|\/\/(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(ep.url);
+}
+function modelBillions(name) {
+  const m = /(\d+(?:\.\d+)?)\s*b\b/i.exec(name || "");
+  return m ? Number(m[1]) : 0;
+}
+function recommendedRoutes(c) {
+  const main = { url: c.url, model: c.model, source: c.source };
+  const local = [main, c.fallback].find(routeIsLocal);
+  const capable = !!local && modelBillions(local.model) >= 14;
+  const next = {};
+  for (const [id] of ROUTE_PARTS) {
+    if (ROUTE_PRIVATE.includes(id)) next[id] = "local";
+    else if (!ROUTE_HEAVY.includes(id) && capable) next[id] = "local";
+  }
+  const why = !local ? "There's no model at home yet, so the most private parts (Profiles, where people are, fences) won't use Steward until there is; the rest can use either."
+    : capable ? `Your home model (${local.model}) is big enough for everyday things: everything but recipes stays at home.`
+    : `Your home model (${local.model}) is small, so it keeps only the most private parts (Profiles, where people are, fences); the rest can use either, so harder requests go to a stronger model.`;
+  return [next, why];
+}
+
 function routesCard(d, save) {
   const routes = d.config.routes || {};
   const rows = ROUTE_PARTS.map(([id, label]) => {
@@ -3908,12 +3944,18 @@ function routesCard(d, save) {
   return el("section", { class: "ai-card" }, el("h2", {}, "Which model for what"),
     el("p", { class: "muted small" }, "Keep some parts on your own computer (say, Profiles and the family) and let others use the cloud. A request about a part set to \"only local\" never goes to the cloud; if no model of that kind is set up, Steward says so. If a request touches two parts, local wins."),
     // Set every part at once, then change any one by hand.
-    el("div", { class: "row route-all" }, ...[["local", "All on my own computer"], ["cloud", "All in the cloud"], ["", "All either"]].map(([v, t]) =>
+    el("div", { class: "row route-all" },
+      el("button", { type: "button", onclick: () => {
+        const [next, why] = recommendedRoutes(d.config);
+        save({ routes: next }, "Recommended: " + why);
+      } }, "Recommended for my setup"),
+      ...[["local", "All on my own computer"], ["cloud", "All in the cloud"], ["", "All either"]].map(([v, t]) =>
       el("button", { type: "button", class: "secondary", onclick: () => {
         const next = {};
         if (v) for (const [id] of ROUTE_PARTS) next[id] = v;
         save({ routes: next }, "Saved");
       } }, t))),
+    el("p", { class: "muted small" }, recommendedRoutes(d.config)[1]),
     el("div", { class: "route-rows" }, ...rows));
 }
 

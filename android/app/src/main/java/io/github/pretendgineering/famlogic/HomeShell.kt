@@ -85,7 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** The app's sections: the home screen, then each module that's on (and that this person may use). */
-enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals }
+enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals, Budget }
 
 /** The sections on the bottom bar: Home, then the ones this person chose in Settings (the usual ones if none). */
 fun barTabs(features: Set<String>, prefs: Prefs): List<Tab> {
@@ -104,6 +104,7 @@ fun visibleTabs(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
     if (Modules.has(features, Modules.CALENDAR) && prefs.access != "dependent" && Access.can("calendar")) add(Tab.Calendar)
     if (Modules.has(features, Modules.ROUTINES) && prefs.access != "dependent" && Access.can("routines")) add(Tab.Routines)
     if (Modules.has(features, Modules.MEALS) && prefs.access != "dependent" && Access.can("meals")) add(Tab.Meals)
+    if (billsForMe(prefs, features)) add(Tab.Budget) // Bills, with or without a home tile
 }
 
 @Composable
@@ -470,6 +471,7 @@ private fun tileFor(t: Tab) = when (t) {
     Tab.Calendar -> "calendar"
     Tab.Routines -> "routines"
     Tab.Meals -> "meals"
+    Tab.Budget -> "ledger"
 }
 
 fun tabLook(t: Tab): Triple<ImageVector, ImageVector, String> = when (t) {
@@ -481,6 +483,7 @@ fun tabLook(t: Tab): Triple<ImageVector, ImageVector, String> = when (t) {
     Tab.Calendar -> Triple(tileIcon("calendar"), tileIcon("calendar"), Access.name("calendar"))
     Tab.Routines -> Triple(tileIcon("routines"), tileIcon("routines"), Access.name("routines"))
     Tab.Meals -> Triple(tileIcon("meals"), tileIcon("meals"), Access.name("meals"))
+    Tab.Budget -> Triple(tileIcon("ledger"), tileIcon("ledger"), Access.name("ledger"))
 }
 
 /** A tab's icon: the usual symbol (filled when selected), or a picture for people who use picture icons. */
@@ -497,6 +500,7 @@ fun TabIcon(t: Tab, on: Boolean, size: androidx.compose.ui.unit.Dp) {
             Tab.Calendar -> Pictures.Calendar(s)
             Tab.Routines -> Pictures.RoutinePlans(s)
             Tab.Meals -> Pictures.MealBook(s)
+            Tab.Budget -> Pictures.Budget(s)
         }
         return
     }

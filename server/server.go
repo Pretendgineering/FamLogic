@@ -1191,7 +1191,9 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request, me *Membe
 	}
 }
 
-// GET /api/reminders: yours. Grown-ups can add ?all=1 for everyone's (with names and fence names).
+// GET /api/reminders: yours. Grown-ups can add ?all=1 for the ones they may see (with names and
+// fence names): their own, the ones they set for someone else, and (an admin in Admin Mode, or
+// the console login) children's. Another grown-up's own reminders are theirs (see adminReaches).
 func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me *Member) {
 	if r.URL.Query().Get("all") == "1" && isAdult(me) {
 		places := map[string]string{}
@@ -1206,6 +1208,9 @@ func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me 
 		for _, m := range s.store.Members() {
 			for _, rem := range s.store.RemindersFor(m.ID) {
 				if _, ok := places[rem.PlaceID]; !ok {
+					continue
+				}
+				if m.ID != me.ID && rem.setBy() != me.ID && !(actingAdmin(me) && adminReaches(me, &m)) {
 					continue
 				}
 				out = append(out, map[string]any{"id": rem.ID, "memberId": m.ID, "name": m.Name, "placeId": rem.PlaceID, "place": places[rem.PlaceID],

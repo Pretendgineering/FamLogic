@@ -184,6 +184,13 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.83.0: reminders stay private, Admin Mode in Settings, Bills on the bar
+- **Everyone's place reminders** (the console's and app's "all reminders") now shows each grown-up only their own, the ones they set for someone else, and, for an admin in Admin Mode or the console login, children's. Another grown-up's own reminders were visible to every grown-up; they aren't any more.
+- **A family display keeps to the family's things:** a TV or wall tablet already showed only the family's lists, chores and routines; now it also can't tick, undo or change one person's (a list just for Dad, one person's chore or routine) by asking the server directly.
+- **Admin Mode in Settings:** the console has the switch in Settings → Look as well as on Home (the app has it in Settings → You), with the banner on every page while it's on.
+- **AI Integration → Which model for what: Recommended for my setup.** One button sets a starting point from your models: Profiles, where people are and fences stay on a model at home even if it's small; everyday parts use the home model when it's about 14B or bigger, otherwise either; recipes may use either. It says why, and each part can still be changed by hand. (A first version to refine.)
+- **Bills without a tile:** Budget (Bills) is a section on the app's bottom bar for grown-ups, so it's there without adding a home tile; pick or hide it like any other in Settings.
+
 ### ✅ 0.82.0: share your own list
 - **Share your own To-Do list** with particular people, to look at or to look and change (app: the list's menu; console: open the list). Looking doesn't let anyone tick. Anyone shared with, an admin too, gets exactly that, Admin Mode on or off; taking someone off works at once. A role still limits it: a younger child can only look, and you're told.
 - Someone who can change a shared list ticks, adds and changes items, but doesn't give them to someone else, delete yours or the list, or share it on; Steward can't rewrite a shared list's note either.

@@ -280,8 +280,9 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 	if !s.moduleOn(w, me, "routines", s.routines != nil) {
 		return
 	}
-	l, err := s.routines.get(r.PathValue("id"), s.store.Members())
-	if err != nil || !canSeeList(me, l) || !mayTick(me, "routines", l.Who) {
+	members := s.store.Members()
+	l, err := s.routines.get(r.PathValue("id"), members)
+	if err != nil || !canSeeList(me, l) || !mayTick(me, "routines", l.Who) || (me.Display && !sharedWithHouse(me, l.Who, members)) {
 		writeError(w, http.StatusNotFound, "no such routine")
 		return
 	}
