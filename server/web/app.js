@@ -1249,7 +1249,7 @@ async function renderMyTasks(box, force = false) {
   if (lists && ["all", "todos"].includes(myTasksFilter)) {
     for (const l of lists.lists || []) {
       for (const it of l.items || []) {
-        if (it.done || !(l === own || it.who === meId || (l.each && !it.who && (l.who || []).includes(meId)))) continue;
+        if (it.done || it.notYet || !(l === own || it.who === meId || (l.each && !it.who && (l.who || []).includes(meId)))) continue;
         rows.push({ kind: "todos", sort: it.due || "9999", title: it.text, sub: [l === own ? "My to-dos" : l.title, it.due ? "due " + it.due : ""].filter(Boolean).join(" · "),
           tick: () => act("POST", `/api/lists/${l.id}/items/${encodeURIComponent(it.id)}`, { done: true }) });
       }
@@ -4331,13 +4331,14 @@ async function renderLists(box, force = false) {
     const link = el("input", { type: "url", value: it.url || "", placeholder: "A link (optional): https://…", maxlength: "500", "aria-label": "Link" });
     const pts = data.canPoints ? el("input", { type: "number", min: "0", max: "1000", value: it.points || "", placeholder: "0", "aria-label": "Points for doing it", class: "points-in" }) : null;
     const done = () => { listItemEditing = ""; renderLists(box, true); };
-    const form = el("form", { class: "item-edit" }, text, el("div", { class: "row" }, who, due, fence, leave),
+    const starts = el("input", { type: "date", value: it.starts || "", "aria-label": "Not before", title: "Not before this day: until then it isn't on anyone's to-do now" });
+    const form = el("form", { class: "item-edit" }, text, el("div", { class: "row" }, who, el("label", { class: "stacked-label small" }, "Starts", starts), el("label", { class: "stacked-label small" }, "Due", due), fence, leave),
       el("div", { class: "row" }, el("label", { class: "grow" }, "Link", link), pts ? el("label", { class: "stacked-label" }, "Points", pts) : null),
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: done }, "Cancel")));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (!text.value.trim()) return;
-      const body = { text: text.value.trim(), who: who.value, due: due.value, url: link.value.trim() };
+      const body = { text: text.value.trim(), who: who.value, due: due.value, starts: starts.value, url: link.value.trim() };
       if (pts) body.points = Math.max(0, Math.min(1000, Number(pts.value) || 0));
       if (fence) { body.fence = fence.value; body.fenceLeave = !!(fence.value && leave.value); }
       listItemEditing = "";
@@ -4383,21 +4384,38 @@ async function renderLists(box, force = false) {
       // A list each person does, seen by someone it isn't for: who's done this item so far.
       const doneBy = l.each && !it.done && (it.doneBy || []).length && !(l.who || []).includes((me.member || {}).id)
         ? "done by " + it.doneBy.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "";
-      return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)), linkTag, ptsTag,
-        el("span", { class: "muted small" }, [it.section, who && who.name, it.due, doneBy].filter(Boolean).join(" · ")), fenceTag,
+      return el("li", { class: (it.done ? "done-item" : "") + (it.notYet ? " not-yet" : "") }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)), linkTag, ptsTag,
+        el("span", { class: "muted small" }, [it.section, who && who.name, it.starts && !it.done ? (it.notYet ? "from " : "since ") + it.starts : "", it.due ? "due " + it.due : "", doneBy].filter(Boolean).join(" · ")), fenceTag,
         data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null,
         // A to-do that turned out to be several things: a list of its own, named after it.
         data.canAdd && !viewOnly && it.canDelete && !it.done ? el("button", { type: "button", class: "link", title: "Make this item a list of its own, named after it",
           onclick: async () => { try { const r = await api("POST", `/api/lists/${l.id}/items/${it.id}/list`); listOpen = r.list.id; listJustOpened = r.list.id; renderLists(box, true); } catch (err) { alert(err.message); } } }, "Make it a list") : null,
         it.canDelete ? rm : null);
     });
+    // Plain lines kept for reference (a gate code, a link): no box to tick, not counted.
+    const refRows = (l.refs || []).map((rf) => {
+      let rhost = "";
+      try { rhost = rf.url ? new URL(rf.url).hostname.replace(/^www\./, "") : ""; } catch (_) {}
+      return el("li", { class: "ref-line" }, el("span", { class: "ref-dot", "aria-hidden": "true" }, "•"), el("span", { class: "ref-text" }, rf.text),
+        rf.url && rhost ? el("a", { class: "item-link", href: rf.url, target: "_blank", rel: "noopener noreferrer", title: rf.url }, iconNode("link"), rhost) : null,
+        rf.section ? el("span", { class: "muted small" }, rf.section) : null,
+        data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { const t = prompt("Change this line", rf.text); if (t && t.trim() && t.trim() !== rf.text) act("PATCH", `/api/lists/${l.id}/items/${rf.id}`, { text: t.trim() }); } }, "Edit") : null,
+        data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => act("DELETE", `/api/lists/${l.id}/items/${rf.id}`) }, "Remove") : null);
+    });
     const input = el("input", { placeholder: "Add an item", maxlength: "200" });
+    const asRef = el("input", { type: "checkbox" });
+    const asRefLabel = el("label", { class: "small", title: "A line kept for reference, like a code or a link: nothing to tick" }, asRef, " No tick box");
     const fence = places.length ? fencePicker("", "Remind at a fence…") : null;
     // A fence reminder goes off on arriving there, or on leaving.
     const leave = fence ? el("select", { "aria-label": "Arriving or leaving", hidden: "" }, el("option", { value: "" }, "on arriving"), el("option", { value: "1" }, "on leaving")) : null;
     if (fence) fence.addEventListener("change", () => { leave.hidden = !fence.value; });
-    const add = el("form", { class: "row list-add" }, input, fence, leave, el("button", { type: "submit" }, "Add"));
-    add.addEventListener("submit", (ev) => { ev.preventDefault(); if (input.value.trim()) act("POST", `/api/lists/${l.id}/items`, { text: input.value.trim(), fence: fence ? fence.value : "", fenceLeave: !!(fence && fence.value && leave.value) }); });
+    const add = el("form", { class: "row list-add" }, input, fence, leave, asRefLabel, el("button", { type: "submit" }, "Add"));
+    add.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!input.value.trim()) return;
+      if (asRef.checked) act("POST", `/api/lists/${l.id}/items`, { text: input.value.trim(), ref: true });
+      else act("POST", `/api/lists/${l.id}/items`, { text: input.value.trim(), fence: fence ? fence.value : "", fenceLeave: !!(fence && fence.value && leave.value) });
+    });
     const clear = el("button", { type: "button", class: "secondary" }, "Clear ticked");
     clear.addEventListener("click", () => act("POST", `/api/lists/${l.id}/clear`));
     const retire = el("button", { type: "button", class: "link" }, "Retire list");
@@ -4421,6 +4439,7 @@ async function renderLists(box, force = false) {
     const mine = l.personal && (l.who || [])[0] === (me.member || {}).id;
     return el("div", { class: "panel list-card open" }, head,
       el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows),
+        refRows.length ? el("ul", { class: "list compact ref-lines", "aria-label": "Kept for reference" }, ...refRows) : null,
         viewOnly ? el("p", { class: "muted small" }, "Shared with you to look at. Only its owner changes it.") : add,
         el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
         eachBox, bonus, mine ? shareBox(l) : null)));
@@ -5212,7 +5231,29 @@ async function renderRoutines(box, force = false) {
     d.canEdit ? el("div", { class: "panel" }, el("h2", {}, ed ? `Change "${ed.title}"` : "Make a routine"), form) : el("div", {}),
     el("div", {}, el("h2", {}, "On a timetable"), ...(timedOnes.length ? timedOnes.map(card) : [el("p", { class: "muted" }, "None repeat on their own yet.")]),
       el("h2", {}, "In the bank"), el("p", { class: "muted small" }, "Saved for when you need them: start one for someone, or give it a time."),
-      ...(others.length ? others.map(card) : [el("p", { class: "muted" }, "Nothing saved yet.")]))));
+      ...(others.length ? others.map(card) : [el("p", { class: "muted" }, "Nothing saved yet.")]),
+      routineHistory(name))));
+}
+
+// How routines ended lately: each end with why and what was left, opened when wanted.
+let routineHistoryOpen = false;
+function routineHistory(name) {
+  const list = el("ul", { class: "list compact" });
+  const det = el("details", { class: "panel routine-history", ...(routineHistoryOpen ? { open: "" } : {}) }, el("summary", {}, "How routines ended lately"), list);
+  det.addEventListener("toggle", async () => {
+    routineHistoryOpen = det.open;
+    if (!det.open) return;
+    list.replaceChildren(el("li", { class: "muted" }, "Loading…"));
+    try {
+      const out = await api("GET", "/api/routines/ends?days=14");
+      list.replaceChildren(...(out.ends.length ? out.ends.map((x) => {
+        const when = new Date(x.at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+        const left = x.left === 1 ? "1 step not done" : x.left > 1 ? `${x.left} steps not done` : "";
+        return el("li", {}, el("span", {}, `${x.name || name(x.who)}: ${x.title}`), el("span", { class: "muted small" }, [when, x.why, left].filter(Boolean).join(" · ")));
+      }) : [el("li", { class: "muted" }, "No routine has ended in the last two weeks.")]));
+    } catch (err) { list.replaceChildren(el("li", { class: "muted" }, err.message)); }
+  });
+  return det;
 }
 
 // Meals: the week (a column a day, a row for each meal the family uses) and the

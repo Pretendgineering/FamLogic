@@ -35,11 +35,15 @@ import (
 var errNoList = errors.New("no such list")
 
 type ListItem struct {
-	ID      string `json:"id"`
-	Text    string `json:"text"` // without the @who, 📅 and ✅ marks
-	Done    bool   `json:"done"`
-	Who     string `json:"who,omitempty"` // member id, from @Name
-	Due     string `json:"due,omitempty"`
+	ID   string `json:"id"`
+	Text string `json:"text"` // without the @who, 📅 and ✅ marks
+	Done bool   `json:"done"`
+	Who  string `json:"who,omitempty"` // member id, from @Name
+	Due  string `json:"due,omitempty"`
+	// Starts: not before this day (🛫 YYYY-MM-DD, as Obsidian's Tasks plugin writes it). Until
+	// then it's NotYet: left out of what's to do now, and its fence reminder doesn't go off.
+	Starts  string `json:"starts,omitempty"`
+	NotYet  bool   `json:"notYet,omitempty"`
 	DoneOn  string `json:"doneOn,omitempty"`
 	Section string `json:"section,omitempty"`
 	Emoji   string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
@@ -137,9 +141,10 @@ func newRoutines(v *Vault) *lists {
 var (
 	taskLineRe = regexp.MustCompile(`^(\s*)- \[( |x|X)\] (.*)$`)
 	// refLineRe: a plain bullet, not a task line (no [ ] box).
-	refLineRe  = regexp.MustCompile(`^(\s*)[-*+] (.*\S.*)$`)
-	dueMarkRe  = regexp.MustCompile(`\s*📅\s*(\d{4}-\d{2}-\d{2})`)
-	doneMarkRe = regexp.MustCompile(`\s*✅\s*(\d{4}-\d{2}-\d{2})`)
+	refLineRe   = regexp.MustCompile(`^(\s*)[-*+] (.*\S.*)$`)
+	dueMarkRe   = regexp.MustCompile(`\s*📅\s*(\d{4}-\d{2}-\d{2})`)
+	startMarkRe = regexp.MustCompile(`\s*🛫\s*(\d{4}-\d{2}-\d{2})`)
+	doneMarkRe  = regexp.MustCompile(`\s*✅\s*(\d{4}-\d{2}-\d{2})`)
 	// 📍 Grocery_store: a fence, spaces written as underscores (like @who).
 	fenceMarkRe = regexp.MustCompile(`\s*(📍|🚪)\s*(\S+)`) // 📍 on arriving, 🚪 on leaving
 	whoMarkRe   = regexp.MustCompile(`\s@([\p{L}\p{N}_\-]+)`)
@@ -324,6 +329,11 @@ func parseItem(raw string, members []Member) ListItem {
 	if m := dueMarkRe.FindStringSubmatch(text); m != nil {
 		it.Due = m[1]
 		text = dueMarkRe.ReplaceAllString(text, "")
+	}
+	if m := startMarkRe.FindStringSubmatch(text); m != nil {
+		it.Starts = m[1]
+		it.NotYet = m[1] > today()
+		text = startMarkRe.ReplaceAllString(text, "")
 	}
 	if m := fenceMarkRe.FindStringSubmatch(text); m != nil {
 		it.Fence = strings.ReplaceAll(m[2], "_", " ")
@@ -514,6 +524,14 @@ func itemLine(text, whoID, due, fence string, members []Member, leave ...bool) s
 }
 
 // itemExtras: an item's link and points, after its other marks.
+// startMark writes an item's start day (see ListItem.Starts).
+func startMark(starts string) string {
+	if starts == "" {
+		return ""
+	}
+	return " 🛫 " + starts
+}
+
 func itemExtras(url string, points int) string {
 	s := ""
 	if url != "" {
@@ -554,7 +572,12 @@ func (l *lists) addItemBy(id, text, whoID, due, section, fence, by string, membe
 
 // addItemWith adds an item with a link and points too.
 func (l *lists) addItemWith(id, text, whoID, due, section, fence, by, url string, points int, members []Member, leave ...bool) (List, error) {
-	return l.addLine(id, withBy(itemLine(text, whoID, due, fence, members, leave...)+itemExtras(url, points), by), section, members)
+	return l.addItemStarting(id, text, whoID, due, "", section, fence, by, url, points, members, leave...)
+}
+
+// addItemStarting is addItemWith for an item that starts on a day (see ListItem.Starts).
+func (l *lists) addItemStarting(id, text, whoID, due, starts, section, fence, by, url string, points int, members []Member, leave ...bool) (List, error) {
+	return l.addLine(id, withBy(itemLine(text, whoID, due, fence, members, leave...)+startMark(starts)+itemExtras(url, points), by), section, members)
 }
 
 // addRef adds a plain reference line (see List.Refs).
@@ -717,6 +740,7 @@ func (l *lists) setItem(id, item string, text, whoID, due, fence *string, member
 // itemChange: what to change on an item (nil: keep it).
 type itemChange struct {
 	Text, Who, Due, Fence, URL *string
+	Starts                     *string
 	Leave                      *bool
 	Points                     *int
 }
@@ -738,6 +762,9 @@ func (l *lists) setItemFull(id, item string, c itemChange, members []Member) (Li
 		if whoID != nil {
 			cur.Who = *whoID
 		}
+		if c.Starts != nil {
+			cur.Starts = *c.Starts
+		}
 		if due != nil {
 			cur.Due = *due
 		}
@@ -753,7 +780,7 @@ func (l *lists) setItemFull(id, item string, c itemChange, members []Member) (Li
 		if c.Points != nil {
 			cur.Points = *c.Points
 		}
-		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave) + itemExtras(cur.URL, cur.Points)
+		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave) + startMark(cur.Starts) + itemExtras(cur.URL, cur.Points)
 		if m[2] != " " {
 			ln = strings.Replace(ln, "- [ ] ", "- [x] ", 1)
 			if cur.DoneOn != "" {
@@ -1175,6 +1202,8 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		Points     int    `json:"points"`
 		// Ref: a plain line kept for reference, not something to tick.
 		Ref bool `json:"ref"`
+		// Starts: not before this day (YYYY-MM-DD).
+		Starts string `json:"starts"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -1192,8 +1221,12 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, "an item is 1 to 200 characters")
 		return
 	}
-	if body.Due != "" && !dateRe.MatchString(body.Due) {
-		writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
+	if (body.Due != "" && !dateRe.MatchString(body.Due)) || (body.Starts != "" && !dateRe.MatchString(body.Starts)) {
+		writeError(w, http.StatusBadRequest, "due and starts are dates: YYYY-MM-DD")
+		return
+	}
+	if body.Starts != "" && body.Due != "" && body.Starts > body.Due {
+		writeError(w, http.StatusBadRequest, "it can't start after it's due")
 		return
 	}
 	var got List
@@ -1201,7 +1234,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 	if body.Ref {
 		got, err = s.lists.addRef(l.ID, text, strings.TrimSpace(body.Section), url, me.ID, s.store.Members())
 	} else {
-		got, err = s.lists.addItemWith(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, url, body.Points, s.store.Members(), body.FenceLeave)
+		got, err = s.lists.addItemStarting(l.ID, text, body.Who, body.Due, body.Starts, strings.TrimSpace(body.Section), body.Fence, me.ID, url, body.Points, s.store.Members(), body.FenceLeave)
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
@@ -1226,6 +1259,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		Text   *string `json:"text"`
 		Who    *string `json:"who"`
 		Due    *string `json:"due"`
+		Starts *string `json:"starts"`
 		URL    *string `json:"url"`
 		Points *int    `json:"points"`
 		// For: on a list each person does, whose tick (a grown-up or a display ticking for someone).
@@ -1243,7 +1277,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 	}
 	var got List
 	var err error
-	if body.Text != nil || body.Who != nil || body.Due != nil || body.URL != nil || body.Points != nil {
+	if body.Text != nil || body.Who != nil || body.Due != nil || body.Starts != nil || body.URL != nil || body.Points != nil {
 		// Changing the item itself.
 		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
@@ -1257,8 +1291,8 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			}
 			body.Text = &t
 		}
-		if body.Due != nil && *body.Due != "" && !dateRe.MatchString(*body.Due) {
-			writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
+		if (body.Due != nil && *body.Due != "" && !dateRe.MatchString(*body.Due)) || (body.Starts != nil && *body.Starts != "" && !dateRe.MatchString(*body.Starts)) {
+			writeError(w, http.StatusBadRequest, "due and starts are dates: YYYY-MM-DD")
 			return
 		}
 		if body.URL != nil {
@@ -1290,7 +1324,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			}
 			got, err = s.lists.setRef(l.ID, ref, body.Text, url, s.store.Members(), nil)
 		} else {
-			got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points}, s.store.Members())
+			got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Starts: body.Starts, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points}, s.store.Members())
 		}
 	} else if strings.HasPrefix(r.PathValue("item"), "r") {
 		writeError(w, http.StatusBadRequest, "that line is kept for reference; there's nothing to tick")

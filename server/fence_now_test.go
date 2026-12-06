@@ -78,8 +78,9 @@ func TestToDoFenceArriveAndLeave(t *testing.T) {
 	_, l := e.status("POST", "/api/lists", f.mom, map[string]any{"title": "Errands", "kind": "todos", "who": []string{f.momID}})
 	id := l["id"].(string)
 	e.status("POST", "/api/lists/"+id+"/items", f.mom, map[string]any{"text": "Buy stamps", "fence": "Corner Shop"})
+	e.status("POST", "/api/lists/"+id+"/items", f.mom, map[string]any{"text": "Order the cake", "fence": "Corner Shop", "starts": "2999-01-01"}) // not yet
 	_, got := e.status("POST", "/api/lists/"+id+"/items", f.mom, map[string]any{"text": "Post the letter", "fence": "Corner Shop", "fenceLeave": true})
-	it := got["items"].([]any)[1].(map[string]any)
+	it := got["items"].([]any)[2].(map[string]any)
 	if it["fence"] != "Corner Shop" || it["fenceLeave"] != true {
 		t.Fatalf("leave item: %v", it)
 	}
@@ -101,11 +102,15 @@ func TestToDoFenceArriveAndLeave(t *testing.T) {
 	if strings.Contains(strings.Join(typesFor(s, f.momID, cur), ","), "Post the letter") {
 		t.Fatal("the leaving one went off on arriving")
 	}
+	if strings.Contains(strings.Join(typesFor(s, f.momID, cur), ","), "Order the cake") {
+		t.Fatal("a to-do that hasn't started yet went off")
+
+	}
 	at(t, s, f.momID, 400, 10)
 	wait("reminder:Mom:leave:Post the letter")
 	// Changing it to arriving keeps it.
 	_, got = e.status("PATCH", "/api/lists/"+id+"/items/"+it["id"].(string), f.mom, map[string]any{"fence": "Corner Shop", "fenceLeave": false})
-	if it := got["items"].([]any)[1].(map[string]any); it["fenceLeave"] != nil || it["fence"] != "Corner Shop" {
+	if it := got["items"].([]any)[2].(map[string]any); it["fenceLeave"] != nil || it["fence"] != "Corner Shop" {
 		t.Fatalf("changed: %v", it)
 	}
 }

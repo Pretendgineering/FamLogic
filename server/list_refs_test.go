@@ -91,3 +91,39 @@ func TestListReferenceLines(t *testing.T) {
 		t.Fatalf("items changed: %d", n)
 	}
 }
+
+// An item can wait for a day: until it starts it's not yet to do, its fence reminder stays
+// quiet, and the mark survives ticking and editing.
+func TestListItemStarts(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "tasks": true}, "setupDone": true})
+	e.cookie = nil
+	_, l := e.status("POST", "/api/lists", f.mom, map[string]any{"title": "Garden", "kind": "todos", "who": []string{}})
+	id := l["id"].(string)
+	if st, _ := e.status("POST", "/api/lists/"+id+"/items", f.mom, map[string]any{"text": "Plant bulbs", "starts": "2026-12-20", "due": "2026-12-10"}); st != 400 {
+		t.Fatalf("start after due: %d", st)
+	}
+	st, out := e.status("POST", "/api/lists/"+id+"/items", f.mom, map[string]any{"text": "Plant bulbs", "starts": "2999-03-01", "due": "2999-03-15"})
+	if st != 200 {
+		t.Fatalf("add: %d %v", st, out)
+	}
+	it := out["items"].([]any)[0].(map[string]any)
+	if it["starts"] != "2999-03-01" || it["notYet"] != true || it["due"] != "2999-03-15" || it["text"] != "Plant bulbs" {
+		t.Fatalf("item: %v", it)
+	}
+	// Moved to a day that's come: it's on now.
+	st, out = e.status("PATCH", "/api/lists/"+id+"/items/"+it["id"].(string), f.mom, map[string]any{"starts": "2020-01-01"})
+	if st != 200 {
+		t.Fatalf("patch: %d %v", st, out)
+	}
+	it = out["items"].([]any)[0].(map[string]any)
+	if it["notYet"] == true || it["starts"] != "2020-01-01" || it["due"] != "2999-03-15" {
+		t.Fatalf("after patch: %v", it)
+	}
+	st, out = e.status("POST", "/api/lists/"+id+"/items/"+it["id"].(string), f.mom, map[string]any{"done": true})
+	if it2 := out["items"].([]any)[0].(map[string]any); st != 200 || it2["done"] != true || it2["starts"] != "2020-01-01" {
+		t.Fatalf("tick: %d %v", st, out)
+	}
+}

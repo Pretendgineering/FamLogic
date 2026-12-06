@@ -63,7 +63,7 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 				continue
 			}
 			for _, it := range l.Items {
-				if it.Done || !same(it.Fence) || it.FenceLeave != leaving || (it.Who != "" && it.Who != memberID) {
+				if it.Done || it.NotYet || !same(it.Fence) || it.FenceLeave != leaving || (it.Who != "" && it.Who != memberID) {
 					continue
 				}
 				if fenceDue(memberID, "item:"+l.ID+":"+it.ID) {
