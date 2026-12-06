@@ -54,11 +54,13 @@ var noteModules = map[string]string{
 	"People": "profiles", "Pets": "profiles", "Contacts": "profiles", "Vehicles": "garage",
 	"Lists": "todos", "To-dos": "todos", "Chores": "chores", "Calendar": "calendar", "Meals": "meals",
 	"Routines": "routines", "Schedules": "routines", "Budget": "ledger", "Home": "homestead", "Meetings": "meetings",
+	"Assets": "maintenance", "Trackers": "progress",
 }
 
 var moduleWords = map[string]string{
 	"profiles": "Profiles", "garage": "Vehicles", "todos": "Tasks", "chores": "Tasks", "routines": "Tasks",
 	"calendar": "the calendar", "meals": "Meals", "ledger": "the budget", "homestead": "Home care", "meetings": "Meetings",
+	"maintenance": "Maintenance", "progress": "the Progress Tracker",
 }
 
 // cleanRel: a vault-relative path, tidied the way notePath tidies it.
@@ -106,6 +108,13 @@ func (s *Server) noteHidden(me *Member, rel string, writing ...bool) string {
 		if !isAdult(me) && (me == nil || me.ID != "admin") {
 			return "the budget is for grown-ups"
 		}
+	case "Trackers":
+		// Someone's own tracker is theirs (an admin in Admin Mode reaches a child's), as in the app.
+		if s.vault != nil && rest != "" && !strings.Contains(rest, "/") {
+			if who := frontValueFile(filepath.Join(s.vault.dir, trackerFolder, filepath.FromSlash(rest)), "who_id"); who != "" && me != nil && !s.trackerSees(me, Tracker{Who: who}) {
+				return "that's someone else's own tracker"
+			}
+		}
 	case "To-dos", "Lists":
 		if s.lists == nil || rest == "" || strings.Contains(rest, "/") {
 			return ""
@@ -152,6 +161,8 @@ func (s *Server) noteEditRule(me *Member, top, rest string) string {
 		ok = canEditMealBook(me)
 	case "Meetings":
 		ok = mayEditMeetings(me)
+	case "Assets":
+		ok = canEditAssets(me)
 	case "Pets", "Contacts":
 		ok = canEditCards(me)
 	case "People":

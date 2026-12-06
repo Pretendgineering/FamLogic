@@ -67,6 +67,8 @@ var kidModules = []kidModule{
 	{"profiles", "Profiles", LevelView, LevelFull, LevelFull},   // children edit only their own (older ones)
 	{"homestead", "Home care", LevelView, LevelView, LevelView}, // parents set up the home
 	{"meetings", "Meetings", LevelView, LevelView, LevelView},   // parents write the meetings
+	{"maintenance", "Maintenance: other things the family looks after", LevelView, LevelView, LevelView},
+	{"progress", "Progress Tracker", LevelView, LevelFull, LevelFull}, // their own trackers, and adding to the family's
 	{"ledger", "Budget (their own)", LevelOff, LevelView, LevelFull},
 }
 
@@ -121,7 +123,9 @@ var homeTiles = []string{"map", "chat", "sos", "checkin", "calendar", "todos", "
 	// 0.53: start a routine for someone (or on the TV)
 	"startroutine",
 	// a slideshow of photos chosen on each device
-	"frame"}
+	"frame",
+	// 0.91: Maintenance, the tools, and Tasks opened on one filter
+	"maintenance", "fuel", "progress", "tasks.mine", "tasks.todos", "tasks.chores", "tasks.routines"}
 
 // "2x1@0": 2 columns, 1 row, in the first column.
 var gridSize = regexp.MustCompile(`^[1-5]x[1-5](@[0-4])?$`) // up to 5 across and 5 tall (one-button tiles: the app keeps them to 2 x 1)

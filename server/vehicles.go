@@ -249,7 +249,9 @@ func (s *Server) vehicleLogSetup(w http.ResponseWriter, me *Member) bool {
 		writeError(w, http.StatusServiceUnavailable, "Vehicles needs the notes vault, which isn't available on this server")
 		return false
 	}
-	if !s.store.Modules().Enabled["garage"] || me.level("garage") == LevelOff || me.Display {
+	// Vehicles (in Maintenance) and the Fuel & Mileage tool keep the same vehicles.
+	on := s.store.Modules().Enabled
+	if !(on["garage"] && me.level("garage") != LevelOff || on["fuel"] && me.level("fuel") != LevelOff) || me.Display {
 		writeError(w, http.StatusForbidden, "Vehicles isn't switched on for you")
 		return false
 	}
