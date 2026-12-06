@@ -112,6 +112,14 @@ suspend fun Api.routines(): RoutinesData {
     )
 }
 
+/** One time a routine ended for someone: when, why, and how many steps weren't done. */
+data class RoutineEndRow(val title: String, val who: String, val name: String, val at: Long, val why: String, val left: Int)
+
+suspend fun Api.routineEnds(days: Int = 14): List<RoutineEndRow> {
+    val a = call("GET", "/api/routines/ends?days=$days").optJSONArray("ends") ?: JSONArray()
+    return (0 until a.length()).map { i -> a.getJSONObject(i).let { RoutineEndRow(it.optString("title"), it.optString("who"), it.optString("name"), it.optLong("at"), it.optString("why"), it.optInt("left")) } }
+}
+
 object RoutinePlans {
     var data by mutableStateOf<RoutinesData?>(null)
     suspend fun refresh(prefs: Prefs) { data = runCatching { Api(prefs.serverUrl, prefs.token).routines() }.getOrDefault(data) }
@@ -175,6 +183,7 @@ fun RoutinesScreen(prefs: Prefs) {
                 }
             }
             if (data.routines.isEmpty()) item { Text("No routines yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else item(key = "history") { RoutineHistory(prefs) }
         }
     }
     if (adding) NewRoutineDialog(prefs, people, placeNames) { adding = false; scope.launch { RoutinePlans.refresh(prefs) } }
@@ -626,6 +635,36 @@ fun MealsTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOp
             Spacer(Modifier.weight(1f))
             val tonight = days.firstOrNull()?.meals?.get("Dinner").orEmpty()
             Text(if (tonight.isEmpty()) "Dinner not planned" else tonight, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+
+/** How routines ended lately (the last two weeks), opened when wanted: yours, or everyone's for grown-ups. */
+@Composable
+private fun RoutineHistory(prefs: Prefs) {
+    var open by remember { mutableStateOf(false) }
+    var rows by remember { mutableStateOf<List<RoutineEndRow>?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(open) {
+        if (open) runCatching { Api(prefs.serverUrl, prefs.token).routineEnds() }.onSuccess { rows = it; err = null }.onFailure { err = it.message }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        TextButton(onClick = { open = !open }) { Text(if (open) "Hide how routines ended" else "How routines ended lately") }
+        if (open) {
+            val fmt = remember { java.text.SimpleDateFormat("EEE d MMM, h:mm a", java.util.Locale.getDefault()) }
+            when {
+                err != null -> Text(err!!, color = MaterialTheme.colorScheme.error)
+                rows == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                rows!!.isEmpty() -> Text("No routine has ended in the last two weeks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> rows!!.forEach { e ->
+                    val left = when { e.left == 1 -> "1 step not done"; e.left > 1 -> "${e.left} steps not done"; else -> null }
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text("${e.name}: ${e.title}", style = MaterialTheme.typography.bodyLarge)
+                        Text(listOfNotNull(fmt.format(java.util.Date(e.at)), e.why, left).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 }

@@ -134,7 +134,7 @@ private fun MyTasks(prefs: Prefs, parts: List<Tab>) {
     val own = lists?.lists?.find { it.personal && me in it.who }
     val rows = buildList {
         if (Tab.Lists in parts && (filter == null || filter == Tab.Lists)) lists?.lists?.forEach { l ->
-            l.items.filter { !it.done && (l == own || it.who == me || (l.each && it.who.isEmpty() && me in l.who)) }.forEach { it ->
+            l.items.filter { !it.done && !it.notYet && (l == own || it.who == me || (l.each && it.who.isEmpty() && me in l.who)) }.forEach { it ->
                 add(MyTask("l" + l.id + it.id, it.due.ifEmpty { "9999" }, it.text,
                     listOfNotNull(if (l == own) "My to-dos" else l.title, it.due.ifEmpty { null }?.let { d -> "due $d" }).joinToString(" · ")) { api -> api.tickListItem(l.id, it.id, true) })
             }

@@ -92,7 +92,11 @@ data class ListItem(val id: String, val text: String, val done: Boolean, val who
     /** A routine for several people: who has done this step this time round (each ticks their own). */
     val doneBy: List<String> = emptyList(),
     /** A routine's step that wasn't done last time it was on (for this person). */
-    val missed: Boolean = false)
+    val missed: Boolean = false,
+    /** Not before this day (YYYY-MM-DD); until then [notYet], and left out of what's to do now. */
+    val starts: String = "", val notYet: Boolean = false)
+/** A plain line on a list, kept for reference (a gate code, a link): nothing to tick. */
+data class ListRef(val id: String, val text: String, val url: String = "", val section: String = "")
 data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>,
     /** Pinned to the top by this person (each person pins their own). */
     val pinned: Boolean = false,
@@ -107,7 +111,9 @@ data class FamilyList(val id: String, val title: String, val kind: String, val w
     /** A bonus for finishing the whole list, paid once. */
     val points: Int = 0,
     /** A list for several people that each of them does: each ticks their own. */
-    val each: Boolean = false)
+    val each: Boolean = false,
+    /** Lines kept for reference, not ticked. */
+    val refs: List<ListRef> = emptyList())
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean,
     /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
     val canAdminMode: Boolean = false, val adminMode: Boolean = false,
@@ -134,7 +140,7 @@ private fun parseList(o: JSONObject): FamilyList {
         (0 until who.length()).map { who.getString(it) },
         (0 until items.length()).map { i ->
             items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence"), it.optBoolean("fenceLeave"), it.optBoolean("canDelete"), it.optString("url"), it.optInt("points"),
-                doneBy = ids(it.optJSONArray("doneBy"))) }
+                doneBy = ids(it.optJSONArray("doneBy")), starts = it.optString("starts"), notYet = it.optBoolean("notYet")) }
         },
         o.optBoolean("pinned"),
         o.optBoolean("canDelete"),
@@ -143,6 +149,7 @@ private fun parseList(o: JSONObject): FamilyList {
         o.optString("access"),
         o.optInt("points"),
         o.optBoolean("each"),
+        (o.optJSONArray("refs") ?: JSONArray()).let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { ListRef(it.optString("id"), it.optString("text"), it.optString("url"), it.optString("section")) } } },
     )
 }
 
@@ -164,14 +171,21 @@ suspend fun Api.createList(title: String, kind: String, who: List<String>): Fami
     parseList(call("POST", "/api/lists", JSONObject().put("title", title).put("kind", kind).put("who", JSONArray(who))))
 suspend fun Api.addListItem(id: String, text: String, who: String = "", section: String = "", fence: String = ""): FamilyList =
     parseList(call("POST", "/api/lists/$id/items", JSONObject().put("text", text).put("who", who).put("section", section).put("fence", fence)))
+/** Adds a line kept for reference (no tick box). */
+suspend fun Api.addListRef(id: String, text: String): FamilyList =
+    parseList(call("POST", "/api/lists/$id/items", JSONObject().put("text", text).put("ref", true)))
+/** Changes a reference line's words (its link stays). */
+suspend fun Api.editListRef(id: String, ref: String, text: String): FamilyList =
+    parseList(call("POST", "/api/lists/$id/items/$ref", JSONObject().put("text", text)))
 /** Sets (or, with "", clears) an item's fence reminder: on arriving there, or on [leave]. */
 suspend fun Api.setItemFence(id: String, item: String, fence: String, leave: Boolean = false): FamilyList =
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("fence", fence).put("fenceLeave", leave)))
 suspend fun Api.tickListItem(id: String, item: String, done: Boolean): FamilyList =
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("done", done)))
 /** Changes an item's words, who it's for and its day (fence and ticked stay). */
-suspend fun Api.editListItem(id: String, item: String, text: String, who: String, due: String, url: String? = null, points: Int? = null): FamilyList =
+suspend fun Api.editListItem(id: String, item: String, text: String, who: String, due: String, url: String? = null, points: Int? = null, starts: String? = null): FamilyList =
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("text", text).put("who", who).put("due", due).apply {
+        if (starts != null) put("starts", starts)
         if (url != null) put("url", url)
         if (points != null) put("points", points)
     }))
@@ -294,6 +308,8 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
     var text by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ListItem?>(null) }
+    var refEditing by remember { mutableStateOf<ListRef?>(null) }
+    var addingRef by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var settingPoints by remember { mutableStateOf(false) }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -315,6 +331,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (mine) DropdownMenuItem(text = { Text(if (l.view.size + l.edit.size > 0) "Sharing…" else "Share this list…") }, onClick = { menu = false; sharing = true })
+                            DropdownMenuItem(text = { Text("Add a line for reference…") }, onClick = { menu = false; addingRef = true })
                             if (data.canPoints) DropdownMenuItem(text = { Text(if (l.points > 0) "Points for finishing: ${l.points}…" else "Points for finishing…") }, onClick = { menu = false; settingPoints = true })
                             // A list for several people: done once by any of them, or by each of them.
                             if (data.canEdit && l.who.size >= 2) DropdownMenuItem(
@@ -356,7 +373,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                     // A list each person does, seen by someone it isn't for: who's done it so far.
                                     val doneBy = if (l.each && !it.done && it.doneBy.isNotEmpty() && prefs.memberId !in l.who)
                                         "done by " + it.doneBy.mapNotNull { id -> people.find { p -> p.id == id }?.name }.joinToString(", ") else null
-                                    val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.due.ifEmpty { null }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }, doneBy).joinToString(" · ")
+                                    val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.starts.takeIf { s -> s.isNotEmpty() && !it.done }?.let { s -> (if (it.notYet) "from " else "since ") + s }, it.due.ifEmpty { null }?.let { d -> "due $d" }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }, doneBy).joinToString(" · ")
                                     if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     // A link: its own tap target, apart from ticking the item.
                                     if (it.url.isNotEmpty()) {
@@ -392,6 +409,31 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         }
                     }
                 }
+                // Lines kept for reference: no tick; a long press changes or removes one.
+                if (l.refs.isNotEmpty()) item(key = "refs-h") { Text("For reference", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }
+                items(l.refs, key = { it.id }) { rf ->
+                    var refMenu by remember { mutableStateOf(false) }
+                    Box {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .combinedClickable(enabled = data.canAdd && !viewOnly, onClick = {}, onLongClick = { refMenu = true })
+                            .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("•", modifier = Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(Modifier.weight(1f)) {
+                                Text(rf.text, style = MaterialTheme.typography.bodyLarge)
+                                if (rf.section.isNotEmpty()) Text(rf.section, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (rf.url.isNotEmpty()) {
+                                    val host = runCatching { android.net.Uri.parse(rf.url).host?.removePrefix("www.") }.getOrNull() ?: rf.url
+                                    Text("🔗 $host", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
+                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Open the link") { runCatching { uri.openUri(rf.url) } }.padding(vertical = 6.dp, horizontal = 2.dp))
+                                }
+                            }
+                        }
+                        DropdownMenu(expanded = refMenu, onDismissRequest = { refMenu = false }) {
+                            DropdownMenuItem(text = { Text("Change…") }, onClick = { refMenu = false; refEditing = rf })
+                            DropdownMenuItem(text = { Text("Remove") }, onClick = { refMenu = false; act { api().removeListItem(l.id, rf.id) } })
+                        }
+                    }
+                }
                 if (l.items.isEmpty()) item { Text("Nothing on this list yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
                 if (viewOnly) item(key = "view-only") {
                     Text("Shared with you to look at. Only its owner changes it.", style = MaterialTheme.typography.bodySmall,
@@ -409,10 +451,29 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
         }
     }
     editing?.let { e ->
-        EditItemDialog(e, people, data.canPoints, onDismiss = { editing = null }) { t, w, d, u, p ->
+        EditItemDialog(e, people, data.canPoints, onDismiss = { editing = null }) { t, w, d, u, p, st ->
             editing = null
-            act { api().editListItem(l.id, e.id, t, w, d, u, p) }
+            act { api().editListItem(l.id, e.id, t, w, d, u, p, st) }
         }
+    }
+    if (addingRef || refEditing != null) {
+        val was = refEditing
+        var t by remember(was) { mutableStateOf(was?.text ?: "") }
+        AlertDialog(
+            onDismissRequest = { addingRef = false; refEditing = null },
+            title = { Text(if (was == null) "A line for reference" else "Change the line") },
+            text = {
+                OutlinedTextField(t, { t = it.take(200) }, label = { Text("Words") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    supportingText = { Text("Kept with the list to look at, like a code or where something is. Nothing to tick.") })
+            },
+            confirmButton = {
+                TextButton(enabled = t.isNotBlank(), onClick = {
+                    val words = t.trim(); addingRef = false; refEditing = null
+                    act { if (was == null) api().addListRef(l.id, words) else api().editListRef(l.id, was.id, words) }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { addingRef = false; refEditing = null }) { Text("Cancel") } },
+        )
     }
     if (settingPoints) {
         var n by remember { mutableStateOf(if (l.points > 0) l.points.toString() else "") }
@@ -476,13 +537,20 @@ private fun ShareListDialog(l: FamilyList, people: List<Member>, onDismiss: () -
 /** Changing an item after it's made: its words, who it's for and its day. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Boolean, onDismiss: () -> Unit, onSave: (String, String, String, String, Int?) -> Unit) {
+private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Boolean, onDismiss: () -> Unit, onSave: (String, String, String, String, Int?, String) -> Unit) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(item.text) }
     var url by remember { mutableStateOf(item.url) }
     var points by remember { mutableStateOf(if (item.points > 0) item.points.toString() else "") }
     var who by remember { mutableStateOf(item.who) }
     var due by remember { mutableStateOf(item.due) }
+    var starts by remember { mutableStateOf(item.starts) }
+    fun pick(cur: String, set: (String) -> Unit) {
+        val c = java.util.Calendar.getInstance()
+        val p = cur.split("-").mapNotNull { it.toIntOrNull() }
+        val (y, m, d) = if (p.size == 3) Triple(p[0], p[1] - 1, p[2]) else Triple(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
+        android.app.DatePickerDialog(context, { _, yy, mm, dd -> set("%04d-%02d-%02d".format(yy, mm + 1, dd)) }, y, m, d).show()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Change item") },
@@ -502,8 +570,13 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
                         val p = due.split("-").mapNotNull { it.toIntOrNull() }
                         val (y, m, d) = if (p.size == 3) Triple(p[0], p[1] - 1, p[2]) else Triple(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
                         android.app.DatePickerDialog(context, { _, yy, mm, dd -> due = "%04d-%02d-%02d".format(yy, mm + 1, dd) }, y, m, d).show()
-                    }) { Text(if (due.isEmpty()) "Add a day" else "Day: $due") }
+                    }) { Text(if (due.isEmpty()) "Add a day" else "Due: $due") }
                     if (due.isNotEmpty()) TextButton(onClick = { due = "" }) { Text("No day") }
+                }
+                // Not before a day: until then it isn't on anyone's to-dos now, and its fence stays quiet.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pick(starts) { starts = it } }) { Text(if (starts.isEmpty()) "Starts on a day…" else "Starts: $starts") }
+                    if (starts.isNotEmpty()) TextButton(onClick = { starts = "" }) { Text("Now") }
                 }
                 OutlinedTextField(url, { url = it.take(500).trim() }, label = { Text("Link (optional)") }, placeholder = { Text("https://…") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
@@ -511,7 +584,7 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim(), who, due, url.trim(), if (canPoints) (points.toIntOrNull() ?: 0).coerceIn(0, 1000) else null) }) { Text("Save") } },
+        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim(), who, due, url.trim(), if (canPoints) (points.toIntOrNull() ?: 0).coerceIn(0, 1000) else null, starts) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
