@@ -31,6 +31,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -173,7 +174,9 @@ func (s *Server) resetRoutines(routines []List, members []Member, now time.Time)
 		lines := strings.Split(n.body, "\n")
 		for i, l := range lines {
 			if m := taskLineRe.FindStringSubmatch(l); m != nil && m[2] != " " {
-				lines[i] = m[1] + "- [ ] " + strings.TrimSpace(doneMarkRe.ReplaceAllString(m[3], ""))
+				lines[i] = m[1] + "- [ ] " + strings.TrimSpace(doneByMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""))
+			} else if m != nil && doneByMarkRe.MatchString(m[3]) { // some had done it, not all: they start afresh too
+				lines[i] = m[1] + "- [ ] " + strings.TrimSpace(doneByMarkRe.ReplaceAllString(m[3], ""))
 			}
 		}
 		n.body = strings.Join(lines, "\n")
@@ -196,12 +199,7 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 		// A younger child sees the routines they're tagged for (see assignedOnly).
 		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.Who, members)) && mayTick(me, "routines", l.Who) {
 			// Each item's picture, for children who don't read yet.
-			items := make([]ListItem, len(l.Items))
-			for i, it := range l.Items {
-				it.Emoji, it.Text = routineEmoji(it.Text)
-				items[i] = it
-			}
-			l.Items = items
+			l = routineFor(l, me)
 			out = append(out, l)
 		}
 	}
@@ -288,16 +286,37 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 	}
 	var body struct {
 		Done bool `json:"done"`
+		// For: whose tick, on a routine for several people (a grown-up or a display ticking for
+		// someone). Without it: the person ticking, if it's for them; otherwise everyone's at once.
+		For string `json:"for"`
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
-	got, err := s.routines.setDone(l.ID, r.PathValue("item"), body.Done, s.store.Members())
+	var got List
+	person := ""
+	if sharedRoutine(l) {
+		switch {
+		case body.For != "" && body.For != me.ID:
+			if !actsForFamily(me) || !containsStr(l.Who, body.For) {
+				writeError(w, http.StatusForbidden, "you tick a routine for yourself (a grown-up can for anyone it's for)")
+				return
+			}
+			person = body.For
+		case containsStr(l.Who, me.ID):
+			person = me.ID
+		}
+	}
+	if person != "" {
+		got, err = s.routines.setDoneByPerson(l.ID, r.PathValue("item"), person, body.Done, l.Who, members)
+	} else {
+		got, err = s.routines.setDone(l.ID, r.PathValue("item"), body.Done, members)
+	}
 	if err != nil {
 		writeError(w, http.StatusNotFound, "that step isn't there any more")
 		return
 	}
-	writeJSON(w, http.StatusOK, got)
+	writeJSON(w, http.StatusOK, routineFor(got, me))
 }
 
 func (s *Server) handleArchiveRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
@@ -664,4 +683,31 @@ func (s *Server) handleShopRecipe(w http.ResponseWriter, r *http.Request, me *Me
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"added": added, "list": shop.ID})
+}
+
+// sharedRoutine: a routine for two or more particular people, where each keeps their own ticks.
+func sharedRoutine(l List) bool {
+	n := 0
+	for _, w := range l.Who {
+		if w != "everyone" {
+			n++
+		}
+	}
+	return n >= 2
+}
+
+// routineFor is a routine as one person sees it: each step's picture, and on a routine for several
+// people, their own ticks (doneBy says who's done each step).
+func routineFor(l List, me *Member) List {
+	mine := sharedRoutine(l) && me != nil && containsStr(l.Who, me.ID)
+	items := make([]ListItem, len(l.Items))
+	for i, it := range l.Items {
+		it.Emoji, it.Text = routineEmoji(it.Text)
+		if mine {
+			it.Done = it.Done || slices.Contains(it.DoneBy, me.ID)
+		}
+		items[i] = it
+	}
+	l.Items = items
+	return l
 }

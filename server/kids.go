@@ -402,6 +402,7 @@ type kidResponse struct {
 	Levels   []string    `json:"levels"`
 	Tiles    []string    `json:"tiles"`
 	Sizes    []string    `json:"sizes"`
+	Summary  []string    `json:"summary,omitempty"` // what they can see and do, in plain words
 }
 
 func kidResponseFor(m *Member) kidResponse {
@@ -464,7 +465,9 @@ func (s *Server) kidSettingsHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		writeJSON(w, http.StatusOK, kidResponseFor(m))
+		out := kidResponseFor(m)
+		out.Summary = s.accessSummary(m)
+		writeJSON(w, http.StatusOK, out)
 		return
 	}
 	var body struct {
@@ -527,7 +530,9 @@ func (s *Server) kidSettingsHTTP(w http.ResponseWriter, r *http.Request) {
 		s.store.SetAssist(m.ID, body.Big, body.Pictures)
 	}
 	m, _ = s.store.MemberByID(m.ID)
-	writeJSON(w, http.StatusOK, kidResponseFor(m))
+	out := kidResponseFor(m)
+	out.Summary = s.accessSummary(m)
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleKidSettings(w http.ResponseWriter, r *http.Request, me *Member) {

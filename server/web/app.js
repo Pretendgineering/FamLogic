@@ -440,10 +440,10 @@ function renderMembers(members) {
           }, circleName(id)))) : null,
       ),
       moreButton(`Options for ${m.name}`, !isAdmin() ? [
-        ...(m.loc ? [["Show on map", () => { map.setView([m.loc.lat, m.loc.lon], Math.max(map.getZoom(), 15)); showTrail(m); }]] : []),
+        ...(m.loc ? [["Show on map", () => { map.setView([m.loc.lat, m.loc.lon], Math.max(map.getZoom(), 15)); showTrail(m); followMember(m); }]] : []),
         ...(m.trips ? [["Trips…", () => openTrips(m)]] : []),
       ] : [
-        ...(m.loc ? [["Show on map", () => { map.setView([m.loc.lat, m.loc.lon], Math.max(map.getZoom(), 15)); showTrail(m); }], "-"] : []),
+        ...(m.loc ? [["Show on map", () => { map.setView([m.loc.lat, m.loc.lon], Math.max(map.getZoom(), 15)); showTrail(m); followMember(m); }], "-"] : []),
         ["Groups…", () => openCircles(m)],
         ["Rename…", () => rename(m)],
         ["Icon and color…", () => openIconPicker(m)],
@@ -456,6 +456,7 @@ function renderMembers(members) {
     if (m.loc) li.addEventListener("click", () => {
       map.setView([m.loc.lat, m.loc.lon], Math.max(map.getZoom(), 15));
       showTrail(m);
+      followMember(m);
     });
     list.append(li);
 
@@ -477,6 +478,7 @@ function renderMembers(members) {
       };
       markers.set(m.id, entry);
     }
+    entry.id = m.id;
     glideTo(entry, pos, m.loc.time);
     entry.marker.setIcon(icon);
     // Set the letter with textContent so names can never inject HTML.
@@ -490,6 +492,7 @@ function renderMembers(members) {
       entry.marker.remove();
       entry.circle.remove();
       markers.delete(id);
+      if (id === followId) followMember(null);
     }
   }
 
@@ -500,6 +503,24 @@ function renderMembers(members) {
   }
 }
 
+// Following one person: the map keeps them in the middle as they move, until the map is dragged
+// or Stop is pressed. Picking someone on the list (or "Show on map") follows them.
+let followId = "", followBar = null;
+function followMember(m) {
+  followId = m ? m.id : "";
+  if (!map) return;
+  if (!followBar) {
+    followBar = el("div", { class: "follow-bar", role: "status", hidden: "" });
+    map.getContainer().append(followBar);
+    map.on("dragstart", () => followMember(null));
+  }
+  followBar.hidden = !m;
+  if (m) followBar.replaceChildren(`Following ${m.name}`, el("button", { type: "button", class: "link", onclick: (ev) => { ev.stopPropagation(); followMember(null); } }, "Stop"));
+}
+function keepFollowing(entry, latlng) {
+  if (followId && entry.id === followId && map) map.panTo(latlng, { animate: false });
+}
+
 // A pin glides from one fix to the next over the time between them (so a car looks like it's
 // driving instead of hopping), a fix behind where the person is.
 function glideTo(entry, pos, fixTime) {
@@ -508,8 +529,10 @@ function glideTo(entry, pos, fixTime) {
   const same = entry.glide ? entry.glide.to.distanceTo(target) < 0.5 : here.distanceTo(target) < 0.5;
   if (same) { entry.lastFix = fixTime; return; }
   const far = here.distanceTo(target) > 3000;
-  if (entry.lastFix === undefined || far) { entry.glide = null; entry.marker.setLatLng(target); entry.circle.setLatLng(target); entry.lastFix = fixTime; return; }
-  const ms = Math.min(8000, Math.max(1500, fixTime - entry.lastFix || 4000));
+  if (entry.lastFix === undefined || far) { entry.glide = null; entry.marker.setLatLng(target); entry.circle.setLatLng(target); entry.lastFix = fixTime; keepFollowing(entry, target); return; }
+  // Over a little longer than the time between fixes, so the next fix usually comes in while it's
+  // still moving and it carries on from where it is, instead of stopping and jumping off again.
+  const ms = Math.min(45000, Math.max(1500, 1.15 * (fixTime - entry.lastFix) || 4000));
   entry.lastFix = fixTime;
   entry.glide = { from: here, to: target, start: performance.now(), ms };
   if (!entry.gliding) {
@@ -520,6 +543,7 @@ function glideTo(entry, pos, fixTime) {
       const f = Math.min(1, (now - g.start) / g.ms);
       const p = L.latLng(g.from.lat + (g.to.lat - g.from.lat) * f, g.from.lng + (g.to.lng - g.from.lng) * f);
       entry.marker.setLatLng(p); entry.circle.setLatLng(p);
+      keepFollowing(entry, p);
       if (f >= 1) { entry.glide = null; entry.gliding = false; } else requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -561,6 +585,7 @@ async function refresh(periodic = false) {
     ensureMap(data.server);
     circles = data.circles || [];
     lastMembers = data.members;
+    accessSummaries = data.summaries || {};
     places = data.places || [];
     renderCircles();
     renderPlaces();
@@ -2067,10 +2092,16 @@ function familyInitial() {
   return ch ? ch.toUpperCase() : null;
 }
 
+// What someone can see and do, in plain words (from the server, which decides it).
+let accessSummaries = {};
+const summaryBox = (lines) => (lines && lines.length) ? el("div", { class: "acc-summary" }, el("h3", {}, "In plain words"),
+  el("ul", {}, ...lines.map((l) => el("li", {}, l)))) : null;
+
 async function fillAccess(m, body) {
   const access = m.access || "parent";
-  if (access === "parent" || access === "admin") {
-    body.replaceChildren(el("p", { class: "acc-note" }, "Parents can use everything, and arrange their own home screen in the app."));
+  if (access === "parent" || access === "admin" || access === "dependent" || access === "display") {
+    body.replaceChildren(...[access === "parent" || access === "admin" ? el("p", { class: "acc-note" }, "Grown-ups can use everything, and arrange their own home screen in the app.") : null,
+      summaryBox(accessSummaries[m.id])].filter(Boolean));
     return;
   }
   if (!accessData.has(m.id)) body.replaceChildren(el("p", { class: "acc-note" }, "Loading…"));
@@ -2092,6 +2123,7 @@ function drawAccess(m, body) {
   const d = accessData.get(m.id);
   const child = !!d.settings;
   const parts = [];
+  if (d.summary) accessSummaries[m.id] = d.summary;
   if (child) {
     const s = d.settings;
     // Their switches start from their role's defaults (set with the role above).
@@ -2204,7 +2236,7 @@ function drawAccess(m, body) {
   const focusName = document.activeElement && body.contains(document.activeElement) ? (document.activeElement.name || document.activeElement.getAttribute("aria-label")) : null;
   const focusVal = document.activeElement && document.activeElement.value;
   body.style.minHeight = body.offsetHeight + "px";
-  body.replaceChildren(...parts);
+  body.replaceChildren(...parts, ...[summaryBox(d.summary || accessSummaries[m.id])].filter(Boolean));
   body.style.minHeight = "";
   scroller.scrollTop = y;
   if (main) main.scrollTop = my;
@@ -4199,7 +4231,11 @@ async function renderLists(box, force = false) {
       const ptsTag = it.points ? el("span", { class: "badge points-badge", title: `${it.points} points for doing it` }, `⭐ ${it.points}`) : null;
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)), linkTag, ptsTag,
         el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag,
-        data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, it.canDelete ? rm : null);
+        data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null,
+        // A to-do that turned out to be several things: a list of its own, named after it.
+        data.canAdd && !viewOnly && it.canDelete && !it.done ? el("button", { type: "button", class: "link", title: "Make this item a list of its own, named after it",
+          onclick: async () => { try { const r = await api("POST", `/api/lists/${l.id}/items/${it.id}/list`); listOpen = r.list.id; listJustOpened = r.list.id; renderLists(box, true); } catch (err) { alert(err.message); } } }, "Make it a list") : null,
+        it.canDelete ? rm : null);
     });
     const input = el("input", { placeholder: "Add an item", maxlength: "200" });
     const fence = places.length ? fencePicker("", "Remind at a fence…") : null;

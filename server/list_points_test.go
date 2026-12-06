@@ -84,3 +84,29 @@ func TestListPointsAndLinks(t *testing.T) {
 		t.Fatalf("note:\n%s", note)
 	}
 }
+
+// "Make it a list": the item becomes a list of its own, for the same person, named after it,
+// with its points as the list's bonus, and comes off its list. Only someone who may take it off.
+func TestItemToList(t *testing.T) {
+	f := newDeleteFamily(t)
+	e := f.e
+	e.cookie = nil
+	_, l := e.status("POST", "/api/lists", f.mom, map[string]any{"title": "Weekend jobs", "kind": "todos"})
+	base := "/api/lists/" + l["id"].(string)
+	_, got := e.status("POST", base+"/items", f.mom, map[string]any{"text": "Sort the garage", "who": f.dadID, "points": 5})
+	item := got["items"].([]any)[0].(map[string]any)["id"].(string)
+	if st, _ := e.status("POST", base+"/items/"+item+"/list", f.teen, nil); st != http.StatusForbidden {
+		t.Fatalf("the teen turning Mom's item into a list: %d", st)
+	}
+	st, out := e.status("POST", base+"/items/"+item+"/list", f.mom, nil)
+	if st != 200 {
+		t.Fatalf("make it a list: %d %v", st, out)
+	}
+	made, from := out["list"].(map[string]any), out["from"].(map[string]any)
+	if made["title"] != "Sort the garage" || made["points"] != float64(5) || len(made["who"].([]any)) != 1 || made["who"].([]any)[0] != f.dadID {
+		t.Fatalf("the new list: %v", made)
+	}
+	if len(from["items"].([]any)) != 0 {
+		t.Fatalf("the item is still on its list: %v", from)
+	}
+}

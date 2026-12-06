@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,6 +56,9 @@ type ListItem struct {
 	// it again doesn't pay twice, and taking the tick back takes them back from the same person.
 	Points int    `json:"points,omitempty"`
 	Earner string `json:"-"`
+	// DoneBy: a routine shared by several people: who has done this step this time round
+	// (%%done:<id>,<id>%% in the note). The step is ticked once everyone it's for has.
+	DoneBy []string `json:"doneBy,omitempty"`
 }
 
 type List struct {
@@ -125,6 +129,7 @@ var (
 	linkMarkRe   = regexp.MustCompile(`\s*🔗\s*(https?://\S+)`)
 	pointsMarkRe = regexp.MustCompile(`\s*⭐\s*(\d{1,4})\b`)
 	earnMarkRe   = regexp.MustCompile(`\s*%%pts:([^%\s]+)%%`)
+	doneByMarkRe = regexp.MustCompile(`\s*%%done:([^%\s]*)%%`)
 )
 
 func (l *lists) dirs() []string {
@@ -251,6 +256,14 @@ func parseItem(raw string, members []Member) ListItem {
 		it.Earner = m[1]
 		text = earnMarkRe.ReplaceAllString(text, "")
 	}
+	if m := doneByMarkRe.FindStringSubmatch(text); m != nil {
+		for _, id := range strings.Split(m[1], ",") {
+			if id != "" {
+				it.DoneBy = append(it.DoneBy, id)
+			}
+		}
+		text = doneByMarkRe.ReplaceAllString(text, "")
+	}
 	if m := linkMarkRe.FindStringSubmatch(text); m != nil {
 		it.URL = m[1]
 		text = linkMarkRe.ReplaceAllString(text, "")
@@ -284,7 +297,7 @@ func parseItem(raw string, members []Member) ListItem {
 
 // itemID: the item's text (without the done mark), plus how many identical items came first.
 func itemID(raw string, seen map[string]int) string {
-	key := strings.TrimSpace(earnMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""))
+	key := strings.TrimSpace(doneByMarkRe.ReplaceAllString(earnMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""), ""))
 	h := sha1.Sum([]byte(key))
 	id := hex.EncodeToString(h[:4])
 	seen[id]++
@@ -507,7 +520,8 @@ func (l *lists) setDoneFor(id, item string, done bool, earner string, members []
 		m := taskLineRe.FindStringSubmatch(lines[i])
 		cur := parseItem(m[3], members)
 		was := m[2] != " "
-		text := strings.TrimSpace(earnMarkRe.ReplaceAllString(byMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""), ""))
+		// (Ticking or unticking the whole step clears each person's own ticks on a shared routine.)
+		text := strings.TrimSpace(doneByMarkRe.ReplaceAllString(earnMarkRe.ReplaceAllString(byMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""), ""), ""))
 		switch {
 		case done && was:
 			return lines, nil // already done: as it is
@@ -1312,4 +1326,100 @@ func (s *Server) handleListPoints(w http.ResponseWriter, r *http.Request, me *Me
 		return
 	}
 	s.writeList(w, me, got)
+}
+
+// setDoneByPerson ticks a step of a routine shared by several people (forWho) for one of them, or
+// takes their tick back. The step itself is ticked once all of them have done it.
+func (l *lists) setDoneByPerson(id, item, person string, done bool, forWho []string, members []Member) (List, error) {
+	return l.edit(id, members, func(lines []string) ([]string, error) {
+		i := lineOf(lines, item)
+		if i < 0 {
+			return nil, errNoItem
+		}
+		m := taskLineRe.FindStringSubmatch(lines[i])
+		cur := parseItem(m[3], members)
+		had := cur.DoneBy
+		if m[2] != " " && len(had) == 0 {
+			had = forWho // ticked for everyone at once
+		}
+		by := slices.DeleteFunc(slices.Clone(had), func(x string) bool { return x == person || !slices.Contains(forWho, x) })
+		if done {
+			by = append(by, person)
+		}
+		all := len(forWho) > 0
+		for _, w := range forWho {
+			all = all && slices.Contains(by, w)
+		}
+		text := strings.TrimSpace(doneByMarkRe.ReplaceAllString(byMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""), ""))
+		ln := m[1] + "- [ ] " + text
+		if all {
+			ln = m[1] + "- [x] " + text + " ✅ " + today()
+		}
+		if len(by) > 0 {
+			ln += " %%done:" + strings.Join(by, ",") + "%%"
+		}
+		lines[i] = withBy(ln, cur.By)
+		return lines, nil
+	})
+}
+
+// POST /api/lists/{id}/items/{item}/list: "make it a list". A to-do that turned out to be several
+// things becomes a list of its own, named after it, for the same people, with its points as the
+// new list's bonus (so they can't be paid twice), and comes off the list it was on. Whoever may
+// make a list and take the item off may do it.
+func (s *Server) handleItemToList(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.listsSetup(w, me) {
+		return
+	}
+	l, ok := s.visibleList(w, r, me)
+	if !ok || !sharedMayChange(w, l) {
+		return
+	}
+	var it *ListItem
+	for i := range l.Items {
+		if l.Items[i].ID == r.PathValue("item") {
+			it = &l.Items[i]
+		}
+	}
+	if it == nil {
+		writeError(w, http.StatusNotFound, "that item isn't there any more")
+		return
+	}
+	if !mayDeleteOwn(me, it.By, s.listOwner(l)) {
+		writeError(w, http.StatusForbidden, cantDeleteWhy(it.By, s.nameOf(it.By)))
+		return
+	}
+	who := l.Who
+	if it.Who != "" {
+		who = []string{it.Who}
+	}
+	kind := "list"
+	if level := s.listsLevel(me); !isAdult(me) && !levelAtLeast(level, LevelFull) {
+		if !levelAtLeast(level, LevelAdd) || (len(who) != 1 || who[0] != me.ID) {
+			writeError(w, http.StatusForbidden, "ask a grown-up to make that list")
+			return
+		}
+		kind = "todos" // a child's own, as when they make one
+	}
+	title := it.Text
+	if r := []rune(title); len(r) > 60 {
+		title = strings.TrimSpace(string(r[:60]))
+	}
+	members := s.store.Members()
+	made, err := s.lists.create(title, kind, who, members, me.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't save the list")
+		return
+	}
+	if it.Points > 0 && !it.Done {
+		made, _ = s.lists.setPoints(made.ID, it.Points, members)
+	}
+	from, err := s.lists.removeItem(l.ID, it.ID, members, func(ListItem) bool { return true })
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't save")
+		return
+	}
+	s.markDeletable(me, &made)
+	s.markDeletable(me, &from)
+	writeJSON(w, http.StatusOK, map[string]any{"list": made, "from": from})
 }

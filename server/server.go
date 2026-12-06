@@ -113,6 +113,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/checkin", s.device(s.handleCheckIn))
 	mux.HandleFunc("POST /api/me/status", s.device(s.handleStatus))
 	mux.HandleFunc("PATCH /api/me", s.device(s.handlePatchMe))
+	mux.HandleFunc("GET /api/me/access", s.device(s.handleMyAccess))
 	mux.HandleFunc("POST /api/me", s.device(s.handlePatchMe)) // for clients that can't send PATCH
 	mux.HandleFunc("DELETE /api/me", s.device(s.handleLeave))
 
@@ -273,6 +274,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/lists/{id}/items/{item}", s.choreAuth(s.handleTickItem))
 	mux.HandleFunc("DELETE /api/lists/{id}/items/{item}", s.choreAuth(s.handleRemoveItem))
 	mux.HandleFunc("POST /api/lists/{id}/items/{item}/delete", s.choreAuth(s.handleRemoveItem))
+	mux.HandleFunc("POST /api/lists/{id}/items/{item}/list", s.choreAuth(s.handleItemToList))
 	mux.HandleFunc("POST /api/lists/{id}/clear", s.choreAuth(s.handleClearList))
 	mux.HandleFunc("PUT /api/lists/{id}/pin", s.choreAuth(s.handlePinList))
 	mux.HandleFunc("PUT /api/lists/{id}/points", s.choreAuth(s.handleListPoints))
@@ -1596,7 +1598,12 @@ func (s *Server) handleAdminMembers(w http.ResponseWriter, r *http.Request) {
 		out[i] = adminMember{pub[i], m.Username, m.PasswordHash != "", m.LastSignIn, append([]string{}, m.HiddenFrom...),
 			m.App, m.Device, publicDevices(m.Devices), append([]string{}, m.Issues...), m.StatusAt, m.LastContact, m.SilentSince != 0}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"members": out, "circles": s.store.Circles(), "places": s.store.AllPlaces(), "server": s.serverInfo()})
+	summaries := map[string][]string{}
+	for i := range ms {
+		summaries[ms[i].ID] = s.accessSummary(&ms[i])
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"members": out, "circles": s.store.Circles(), "places": s.store.AllPlaces(), "server": s.serverInfo(),
+		"summaries": summaries})
 }
 
 // handleAdminResetSignIn makes a one-time link that lets a member who forgot

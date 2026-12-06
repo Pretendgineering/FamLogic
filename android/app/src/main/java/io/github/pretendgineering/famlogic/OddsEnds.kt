@@ -88,7 +88,9 @@ data class ListItem(val id: String, val text: String, val done: Boolean, val who
     /** A link that goes with it, opened by tapping the link itself (not the tick). */
     val url: String = "",
     /** Points for doing it, paid once to whoever it's for (or whoever ticks it). */
-    val points: Int = 0)
+    val points: Int = 0,
+    /** A routine for several people: who has done this step this time round (each ticks their own). */
+    val doneBy: List<String> = emptyList())
 data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>,
     /** Pinned to the top by this person (each person pins their own). */
     val pinned: Boolean = false,
@@ -167,6 +169,9 @@ suspend fun Api.editListItem(id: String, item: String, text: String, who: String
         if (url != null) put("url", url)
         if (points != null) put("points", points)
     }))
+/** "Make it a list": the item becomes a list of its own (returned), named after it, and comes off this one. */
+suspend fun Api.itemToList(id: String, item: String): FamilyList =
+    parseList(call("POST", "/api/lists/$id/items/$item/list").getJSONObject("list"))
 /** A bonus for finishing the whole list (0: none); a parent sets it. */
 suspend fun Api.setListPoints(id: String, points: Int): FamilyList =
     parseList(call("POST", "/api/lists/$id/points", JSONObject().put("points", points)))
@@ -357,6 +362,14 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                 }
                                 if (it.fence.isNotEmpty()) DropdownMenuItem(text = { Text("No fence reminder") }, onClick = { itemMenu = false; act { api().setItemFence(l.id, it.id, "") } })
                                 DropdownMenuItem(text = { Text("Change…") }, onClick = { itemMenu = false; editing = it })
+                                if (it.canDelete && !it.done) DropdownMenuItem(text = { Text("Make it a list") }, onClick = {
+                                    itemMenu = false
+                                    scope.launch {
+                                        runCatching { api().itemToList(l.id, it.id) }
+                                            .onSuccess { made -> OddsEnds.refresh(prefs); Toast.makeText(context, "\"${made.title}\" is a list now", Toast.LENGTH_SHORT).show() }
+                                            .onFailure { e -> Toast.makeText(context, e.message, Toast.LENGTH_LONG).show() }
+                                    }
+                                })
                                 if (it.canDelete) DropdownMenuItem(text = { Text("Remove") }, onClick = { itemMenu = false; act { api().removeListItem(l.id, it.id) } })
                             }
                         }

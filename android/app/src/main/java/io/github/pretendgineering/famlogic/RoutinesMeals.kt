@@ -84,7 +84,8 @@ suspend fun Api.routines(): RoutinesData {
             val who = r.optJSONArray("who") ?: JSONArray()
             Routine(
                 FamilyList(r.optString("id"), r.optString("title"), "routine", (0 until who.length()).map { who.getString(it) },
-                    (0 until items.length()).map { j -> items.getJSONObject(j).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), "", "", it.optString("section")) } }),
+                    (0 until items.length()).map { j -> items.getJSONObject(j).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), "", "", it.optString("section"),
+                        emoji = it.optString("emoji"), doneBy = it.optJSONArray("doneBy")?.let { a -> (0 until a.length()).map { k -> a.getString(k) } }.orEmpty()) } }),
                 r.optString("starts"), (0 until days.length()).map { days.getString(it) }, r.optBoolean("paused"), r.optString("ends"),
             )
         },
@@ -120,7 +121,7 @@ fun RoutinesScreen(prefs: Prefs) {
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             mineNow.forEach { mine ->
                 item(key = "h" + mine.list.id) { Text("Now: ${mine.list.title}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary) }
-                items(mine.list.items, key = { "n" + mine.list.id + it.id }) { it -> RoutineStep(prefs, mine, it, big) }
+                items(mine.list.items, key = { "n" + mine.list.id + it.id }) { it -> RoutineStep(prefs, mine, it, big, people.associate { p -> p.id to p.name }) }
             }
             items(data.routines.filter { it !in mineNow }, key = { it.list.id }) { r ->
                 ElevatedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
@@ -195,7 +196,7 @@ fun StartRoutineDialog(prefs: Prefs, routines: List<Routine>, people: List<Membe
 }
 
 @Composable
-private fun RoutineStep(prefs: Prefs, r: Routine, it: ListItem, big: Boolean) {
+private fun RoutineStep(prefs: Prefs, r: Routine, it: ListItem, big: Boolean, names: Map<String, String> = emptyMap()) {
     val scope = rememberCoroutineScope()
     Row(
         Modifier.fillMaxWidth().clickable {
@@ -206,8 +207,15 @@ private fun RoutineStep(prefs: Prefs, r: Routine, it: ListItem, big: Boolean) {
         TickCircle(it.done, if (big) 40.dp else 28.dp)
         // The step's picture, so younger children can follow without reading.
         if (it.emoji.isNotEmpty()) Text(it.emoji, Modifier.padding(start = 12.dp), fontSize = if (big) 34.sp else 24.sp)
-        Text(it.text, Modifier.padding(start = 14.dp), style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-            textDecoration = if (it.done) TextDecoration.LineThrough else null)
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(it.text, style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                textDecoration = if (it.done) TextDecoration.LineThrough else null)
+            // A routine for several people, seen by someone it isn't for (a parent): who's done this step.
+            if (r.list.who.size >= 2 && prefs.memberId !in r.list.who && !it.done && it.doneBy.isNotEmpty()) {
+                Text("Done: " + it.doneBy.mapNotNull { id -> names[id] }.joinToString(", "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

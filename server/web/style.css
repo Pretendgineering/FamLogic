@@ -1651,3 +1651,10 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 .points-in { width: 6rem; }
 .list-points { align-items: end; }
 .stacked-label { display: flex; flex-direction: column; gap: .25rem; }
+/* What someone can see and do, in plain words. */
+.acc-summary { margin-top: 1rem; padding: .75rem 1rem; border-radius: 14px; background: var(--surface-2, rgba(127,127,127,.08)); }
+.acc-summary ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+.acc-summary li { margin: .2rem 0; line-height: 1.4; }
+/* "Following Sam · Stop" over the map. */
+.follow-bar { position: absolute; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 500; display: flex; gap: .5rem; align-items: center;
+  padding: .35rem .8rem; border-radius: 999px; background: var(--surface, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: .9rem; }
