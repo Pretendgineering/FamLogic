@@ -184,6 +184,10 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.82.0: share your own list
+- **Share your own To-Do list** with particular people, to look at or to look and change (app: the list's menu; console: open the list). Looking doesn't let anyone tick. Anyone shared with, an admin too, gets exactly that, Admin Mode on or off; taking someone off works at once. A role still limits it: a younger child can only look, and you're told.
+- Someone who can change a shared list ticks, adds and changes items, but doesn't give them to someone else, delete yours or the list, or share it on; Steward can't rewrite a shared list's note either.
+
 ### ✅ 0.81.0: who sees what, Admin Mode everywhere, and Bills in the app
 - **Admin Mode, everywhere:** an admin uses admin authority only in Admin Mode (app: Settings → You or To-Do; console: Home or To-Do), with a banner on every screen while it's on. Deleting what someone else added needs it, in the app, the console, the API and Steward (a calendar app can't be in Admin Mode, so there an admin deletes only their own).
 - **Grown-ups' own things stay theirs:** Admin Mode reaches children's own lists and reminders (older children and teens too) and the family's things, never another grown-up's own To-Do list or reminders. That holds for the console's admin login, AI agents' keys and Steward too.
