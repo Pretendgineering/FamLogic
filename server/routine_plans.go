@@ -193,7 +193,8 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 	all = s.routines.all(members)
 	out := []List{}
 	for _, l := range all {
-		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.Who, members)) {
+		// A younger child sees the routines they're tagged for (see assignedOnly).
+		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.Who, members)) && mayTick(me, "routines", l.Who) {
 			// Each item's picture, for children who don't read yet.
 			items := make([]ListItem, len(l.Items))
 			for i, it := range l.Items {
@@ -280,7 +281,7 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 		return
 	}
 	l, err := s.routines.get(r.PathValue("id"), s.store.Members())
-	if err != nil || !canSeeList(me, l) {
+	if err != nil || !canSeeList(me, l) || !mayTick(me, "routines", l.Who) {
 		writeError(w, http.StatusNotFound, "no such routine")
 		return
 	}

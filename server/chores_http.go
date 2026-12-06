@@ -138,8 +138,9 @@ func (s *Server) handleChores(w http.ResponseWriter, r *http.Request, me *Member
 		writeError(w, http.StatusInternalServerError, "couldn't read the chores")
 		return
 	}
-	// A younger child sees only the chores given to them by name: "everyone" leaves them out.
-	if me.access() == AccessYoungerChild {
+	// A younger child sees only the chores given to them by name: "everyone" leaves them out
+	// (unless an admin gave them Chores in full; see assignedOnly).
+	if assignedOnly(me, "chores") {
 		mine := list[:0:0]
 		for _, c := range list {
 			if slices.Contains(c.Who, me.ID) {
@@ -318,6 +319,10 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 	}
 	if !actsForFamily(me) && len(list[i].Who) > 0 && !slices.Contains(list[i].Who, me.ID) {
 		writeError(w, http.StatusForbidden, "that chore is someone else's")
+		return
+	}
+	if !mayTick(me, "chores", list[i].Who) {
+		writeError(w, http.StatusForbidden, "that chore isn't given to you; ask a grown-up")
 		return
 	}
 	ch, changed, err := s.chores.tick(r.PathValue("id"), body.Date, by.Name, people)

@@ -763,3 +763,16 @@ func kidChatOK(w http.ResponseWriter, me *Member) bool {
 	}
 	return true
 }
+
+// assignedOnly: a younger child, by default, ticks off (and sees) only the chores and routines
+// given to them by name: not ones for nobody in particular, or for the whole family, just
+// because they're there. An admin can give a child more by setting the module to Full for them
+// (console → Family → the child). Ticking off never lets them change, reassign or delete anything.
+func assignedOnly(m *Member, module string) bool {
+	return m != nil && !m.Display && m.access() == AccessYoungerChild && !levelAtLeast(m.level(module), LevelFull)
+}
+
+// mayTick: whether me may tick off something for these people (see assignedOnly).
+func mayTick(me *Member, module string, who []string) bool {
+	return !assignedOnly(me, module) || slices.Contains(who, me.ID)
+}
