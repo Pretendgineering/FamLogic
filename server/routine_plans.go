@@ -137,6 +137,11 @@ func (s *Server) currentRoutines(routines []List, members []Member, now time.Tim
 		ID    string
 		Since time.Time
 	}{}
+	byID := map[string]List{}
+	for _, r := range routines {
+		byID[r.ID] = r
+	}
+	slotStart := func(at int) time.Time { return time.Date(fd.Year(), fd.Month(), fd.Day(), 0, at, 0, 0, now.Location()) }
 	for _, m := range members {
 		if m.role() == RoleDependent || m.Display {
 			continue
@@ -147,6 +152,17 @@ func (s *Server) currentRoutines(routines []List, members []Member, now time.Tim
 			if at > mins || (len(sl.days) > 0 && !containsStr(sl.days, day)) || (len(sl.who) > 0 && !containsStr(sl.who, m.ID)) {
 				continue
 			}
+			// On only once they're at one of its places (see routine_conditions.go). Being there
+			// when it comes round counts as arriving, so it stays on after they go (unless it
+			// ends on leaving).
+			if r := byID[sl.routineID]; len(r.StartArrive) > 0 && (until < 0 || mins < until) {
+				if !s.arrivedFor(r.ID, m.ID, slotStart(at)) {
+					if !s.atPlace(m, r.StartArrive) {
+						continue
+					}
+					s.addArrivalStart(r.ID, m.ID, now)
+				}
+			}
 			if at > best {
 				best, end = at, until
 				out[m.ID] = struct {
@@ -155,9 +171,15 @@ func (s *Server) currentRoutines(routines []List, members []Member, now time.Tim
 				}{sl.routineID, time.Date(fd.Year(), fd.Month(), fd.Day(), 0, at, 0, 0, now.Location())}
 			}
 		}
-		// Past its end time: nothing is on (an earlier routine doesn't come back).
+		// Past its end time, or ended another way (they left, or did it all): nothing is on (an
+		// earlier routine doesn't come back).
 		if best >= 0 && end >= 0 && mins >= end {
 			delete(out, m.ID)
+		}
+		if c, ok := out[m.ID]; ok {
+			if _, ended := s.routineEnded(c.ID, m.ID, c.Since); ended {
+				delete(out, m.ID)
+			}
 		}
 	}
 	return out
@@ -197,18 +219,54 @@ func (s *Server) resetRoutines(routines []List, members []Member, now time.Time)
 		if last >= stamp {
 			continue
 		}
-		lines := strings.Split(n.body, "\n")
-		for i, l := range lines {
-			if m := taskLineRe.FindStringSubmatch(l); m != nil && m[2] != " " {
-				lines[i] = m[1] + "- [ ] " + strings.TrimSpace(doneByMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""))
-			} else if m != nil && doneByMarkRe.MatchString(m[3]) { // some had done it, not all: they start afresh too
-				lines[i] = m[1] + "- [ ] " + strings.TrimSpace(doneByMarkRe.ReplaceAllString(m[3], ""))
-			}
+		var who []string
+		if i := slices.IndexFunc(routines, func(l List) bool { return l.ID == cur.ID }); i >= 0 {
+			who = routines[i].Who
 		}
-		n.body = strings.Join(lines, "\n")
+		// What wasn't done is marked as missed, if it came round before (not on its first time).
+		n.body = clearTicks(n.body, who, last != "")
 		_ = noteWriteBody(n)
 		_ = noteWriteFront(n, [][2]string{{"famlogic_reset", stamp}})
 	}
+}
+
+// clearTicks: a routine's steps, all not done, for a fresh time round. With markMissed, a step
+// that wasn't done last time gets %%missed%% (on one for several people, %%missed:<ids>%%, for
+// those who hadn't); the marks from the time before go.
+func clearTicks(body string, who []string, markMissed bool) string {
+	people := slices.DeleteFunc(slices.Clone(who), func(w string) bool { return w == "everyone" })
+	shared := len(people) >= 2
+	lines := strings.Split(body, "\n")
+	for i, l := range lines {
+		m := taskLineRe.FindStringSubmatch(l)
+		if m == nil {
+			continue
+		}
+		raw := m[3]
+		var doneBy []string
+		if d := doneByMarkRe.FindStringSubmatch(raw); d != nil {
+			doneBy = strings.Split(d[1], ",")
+		}
+		text := strings.TrimSpace(missedMarkRe.ReplaceAllString(doneByMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""), ""))
+		ln := m[1] + "- [ ] " + text
+		if markMissed && m[2] == " " {
+			if shared {
+				var missed []string
+				for _, p := range people {
+					if !slices.Contains(doneBy, p) {
+						missed = append(missed, p)
+					}
+				}
+				if len(missed) > 0 {
+					ln += " %%missed:" + strings.Join(missed, ",") + "%%"
+				}
+			} else {
+				ln += " %%missed%%"
+			}
+		}
+		lines[i] = ln
+	}
+	return strings.Join(lines, "\n")
 }
 
 // GET /api/routines: every routine, and which is current for whom.
@@ -226,6 +284,16 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.Who, members)) && mayTick(me, "routines", l.Who) {
 			// Each item's picture, for children who don't read yet.
 			l = routineFor(l, me)
+			// How it ended today, for each person it ended for (that the person asking may see).
+			fd := familyDay(time.Now())
+			for who, e := range s.lastEnds(l.ID) {
+				if familyDay(time.UnixMilli(e.At)).Equal(fd) && (who == me.ID || actsForFamily(me) || me.Display) {
+					if l.Ended == nil {
+						l.Ended = map[string]string{}
+					}
+					l.Ended[who] = endWords(e)
+				}
+			}
 			out = append(out, l)
 		}
 	}
@@ -254,6 +322,10 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 		AllDay bool     `json:"allDay"`
 		Days   []string `json:"days"`
 		Items  []string `json:"items"`
+		// Other starts and ends (see routine_conditions.go).
+		StartArrive []string `json:"startArrive"`
+		EndLeave    []string `json:"endLeave"`
+		EndDone     bool     `json:"endDone"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -286,6 +358,15 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 	}
 	if len(body.Days) > 0 {
 		fields = append(fields, [2]string{"days", "[" + strings.Join(lower(body.Days), ", ") + "]"})
+	}
+	if len(body.StartArrive) > 0 {
+		fields = append(fields, [2]string{"start_arrive", placesField(body.StartArrive)})
+	}
+	if len(body.EndLeave) > 0 {
+		fields = append(fields, [2]string{"end_leave", placesField(body.EndLeave)})
+	}
+	if body.EndDone {
+		fields = append(fields, [2]string{"end_done", "true"})
 	}
 	if len(fields) > 0 {
 		noteWriteFront(n, fields)
@@ -341,6 +422,16 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 	if err != nil {
 		writeError(w, http.StatusNotFound, "that step isn't there any more")
 		return
+	}
+	if body.Done {
+		people := []string{person}
+		if person == "" {
+			people = got.Who
+			if len(people) == 0 {
+				people = []string{me.ID}
+			}
+		}
+		s.routineDoneBy(got, people)
 	}
 	writeJSON(w, http.StatusOK, routineFor(got, me))
 }
@@ -731,6 +822,7 @@ func routineFor(l List, me *Member) List {
 		it.Emoji, it.Text = routineEmoji(it.Text)
 		if mine {
 			it.Done = it.Done || slices.Contains(it.DoneBy, me.ID)
+			it.Missed = slices.Contains(it.MissedBy, me.ID)
 		}
 		items[i] = it
 	}

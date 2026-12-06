@@ -33,7 +33,7 @@ const (
 // Kinds of event that go on the timeline (when they're not for one person only).
 var timelineTypes = map[string]bool{
 	EventArrived: true, EventLeft: true, EventCheckIn: true, EventSOS: true, EventSOSEnd: true,
-	EventTrip: true, EventDriveStart: true, EventChoreDone: true, EventRewarded: true,
+	EventTrip: true, EventDriveStart: true, EventChoreDone: true, EventRewarded: true, EventRoutineEnd: true,
 }
 
 func (s *Store) timelineDir() string { return filepath.Join(filepath.Dir(s.path), "timeline") }
@@ -106,6 +106,10 @@ func (s *Store) Timeline(viewerID string, from, to int64) []Event {
 			}
 			// Your own things, and others' as alerts allow (and only while they're still in the family).
 			if _, still := s.d.Members[e.MemberID]; !still {
+				continue
+			}
+			// How a child's routine went is for the grown-ups (and the child), not other children.
+			if e.Type == EventRoutineEnd && !everything && e.MemberID != viewer.ID && !isAdult(viewer) {
 				continue
 			}
 			if everything || e.MemberID == viewer.ID || s.eventVisibleLocked(e, viewer) || (e.Type == EventChoreDone && len(sharedCircles(s.d.Members[e.MemberID], viewer)) > 0) {

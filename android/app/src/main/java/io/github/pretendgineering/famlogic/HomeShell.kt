@@ -96,6 +96,8 @@ val TASK_TABS = listOf(Tab.Lists, Tab.Chores, Tab.Routines)
 
 object TasksNav {
     var part by androidx.compose.runtime.mutableStateOf<Tab?>(null)
+    /** Mine: what's yours today, from every part (where Tasks opens, unless sent to a part). */
+    var mine by androidx.compose.runtime.mutableStateOf(true)
 }
 
 /** Tasks' parts this person has (each still has its own switch for a child). */
@@ -107,7 +109,7 @@ fun taskParts(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
 }
 
 /** A part of Tasks opens Tasks on that part; any other tab is itself. */
-fun toTasks(t: Tab): Tab = if (t in TASK_TABS) { TasksNav.part = t; Tab.Tasks } else t
+fun toTasks(t: Tab): Tab = if (t in TASK_TABS) { TasksNav.part = t; TasksNav.mine = false; Tab.Tasks } else t
 
 /** The sections on the bottom bar: Home, then the ones this person chose in Settings (the usual ones if none). */
 fun barTabs(features: Set<String>, prefs: Prefs): List<Tab> {

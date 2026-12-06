@@ -62,6 +62,9 @@ func (s *Server) activeRoutines(all []List, members []Member, now map[string]str
 			continue
 		}
 		for _, who := range st.Who {
+			if _, over := s.routineEnded(st.RoutineID, who, time.UnixMilli(st.At)); over {
+				continue // it ended for them since (they left, or did it all)
+			}
 			if !slices.Contains(out[who], st.RoutineID) {
 				out[who] = append(out[who], st.RoutineID)
 			}
@@ -92,6 +95,10 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 		Days   *[]string `json:"days"`
 		Items  *[]string `json:"items"`
 		Paused *bool     `json:"paused"`
+		// Other starts and ends (see routine_conditions.go).
+		StartArrive *[]string `json:"startArrive"`
+		EndLeave    *[]string `json:"endLeave"`
+		EndDone     *bool     `json:"endDone"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -159,6 +166,7 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 		}
 		fields = append(fields, [2]string{"paused", v})
 	}
+	fields = append(fields, routineConditionFields(body.StartArrive, body.EndLeave, body.EndDone)...)
 	if len(fields) > 0 {
 		if err := noteWriteFront(n, fields); err != nil {
 			writeError(w, http.StatusInternalServerError, "couldn't save")
@@ -262,6 +270,7 @@ func (s *Server) handleStartRoutine(w http.ResponseWriter, r *http.Request, me *
 	s.store.d.RoutineStarts = starts
 	err = s.store.saveLocked()
 	s.store.mu.Unlock()
+	taskChanges.ring()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
@@ -269,14 +278,11 @@ func (s *Server) handleStartRoutine(w http.ResponseWriter, r *http.Request, me *
 	if !stop {
 		// A fresh start: the ticks clear.
 		if n, _, err := s.routines.find(l.ID); err == nil {
-			lines := strings.Split(n.body, "\n")
-			for i, ln := range lines {
-				if m := taskLineRe.FindStringSubmatch(ln); m != nil && m[2] != " " {
-					lines[i] = m[1] + "- [ ] " + strings.TrimSpace(doneMarkRe.ReplaceAllString(m[3], ""))
-				}
-			}
-			n.body = strings.Join(lines, "\n")
+			last, _ := n.field("famlogic_reset")
+			ticked := slices.ContainsFunc(l.Items, func(it ListItem) bool { return it.Done || len(it.DoneBy) > 0 })
+			n.body = clearTicks(n.body, l.Who, last != "" || ticked)
 			_ = noteWriteBody(n)
+			_ = noteWriteFront(n, [][2]string{{"famlogic_reset", time.Now().Format(timeLayout)}})
 		}
 		var to []string
 		for _, id := range who {

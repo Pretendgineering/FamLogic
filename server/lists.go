@@ -59,6 +59,10 @@ type ListItem struct {
 	// DoneBy: a routine shared by several people: who has done this step this time round
 	// (%%done:<id>,<id>%% in the note). The step is ticked once everyone it's for has.
 	DoneBy []string `json:"doneBy,omitempty"`
+	// Missed: a routine's step that wasn't done last time it was on (%%missed%%; on one shared
+	// by several people, %%missed:<id>,…%% says whose), shown with a small sign.
+	Missed   bool     `json:"missed,omitempty"`
+	MissedBy []string `json:"-"`
 }
 
 type List struct {
@@ -75,10 +79,17 @@ type List struct {
 	// Routines: on all day on its days (all_day), from when the family's day starts until it ends.
 	AllDay bool `json:"allDay,omitempty"`
 	// Routines: switched off (kept in the bank, not coming round on its own).
-	Paused bool       `json:"paused,omitempty"`
-	Pinned bool       `json:"pinned,omitempty"` // pinned by the person asking
-	Items  []ListItem `json:"items"`
-	File   string     `json:"file"`
+	Paused bool `json:"paused,omitempty"`
+	// Routines' other starts and ends (see routine_conditions.go): on only once someone is at one
+	// of StartArrive's places; ends for them when they leave one of EndLeave's, or (EndDone)
+	// once they've done every step. Ended: today's ends, person id → why, in words.
+	StartArrive []string          `json:"startArrive,omitempty"`
+	EndLeave    []string          `json:"endLeave,omitempty"`
+	EndDone     bool              `json:"endDone,omitempty"`
+	Ended       map[string]string `json:"ended,omitempty"`
+	Pinned      bool              `json:"pinned,omitempty"` // pinned by the person asking
+	Items       []ListItem        `json:"items"`
+	File        string            `json:"file"`
 	// By: who made it (added_by; "" before 0.79 or written by hand); CanDelete: the person asking may delete it.
 	By        string `json:"-"`
 	CanDelete bool   `json:"canDelete,omitempty"`
@@ -94,6 +105,9 @@ type List struct {
 	// (points_to) is who got it, cleared (and the points taken back) if the list is reopened.
 	Points  int    `json:"points,omitempty"`
 	BonusTo string `json:"-"`
+	// Each: a list for several people that each of them does (front matter each: true): one
+	// list, kept up to date for all of them, and each person's own ticks (see list_each.go).
+	Each bool `json:"each,omitempty"`
 }
 
 type lists struct {
@@ -132,6 +146,7 @@ var (
 	pointsMarkRe = regexp.MustCompile(`\s*⭐\s*(\d{1,4})\b`)
 	earnMarkRe   = regexp.MustCompile(`\s*%%pts:([^%\s]+)%%`)
 	doneByMarkRe = regexp.MustCompile(`\s*%%done:([^%\s]*)%%`)
+	missedMarkRe = regexp.MustCompile(`\s*%%missed(?::([^%\s]*))?%%`)
 )
 
 func (l *lists) dirs() []string {
@@ -209,10 +224,17 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	if p, _ := n.field("paused"); p == "true" {
 		ls.Paused = true
 	}
+	ls.StartArrive, ls.EndLeave = fieldList(n, "start_arrive"), fieldList(n, "end_leave")
+	if v, _ := n.field("end_done"); v == "true" {
+		ls.EndDone = true
+	}
 	if p, _ := n.field("points"); p != "" {
 		ls.Points, _ = strconv.Atoi(p)
 	}
 	ls.BonusTo, _ = n.field("points_to")
+	if v, _ := n.field("each"); v == "true" {
+		ls.Each = true
+	}
 	section := ""
 	seen := map[string]int{}
 	for _, line := range strings.Split(n.body, "\n") {
@@ -269,6 +291,15 @@ func parseItem(raw string, members []Member) ListItem {
 		}
 		text = doneByMarkRe.ReplaceAllString(text, "")
 	}
+	if m := missedMarkRe.FindStringSubmatch(text); m != nil {
+		it.Missed = true
+		for _, id := range strings.Split(m[1], ",") {
+			if id != "" {
+				it.MissedBy = append(it.MissedBy, id)
+			}
+		}
+		text = missedMarkRe.ReplaceAllString(text, "")
+	}
 	if m := linkMarkRe.FindStringSubmatch(text); m != nil {
 		it.URL = m[1]
 		text = linkMarkRe.ReplaceAllString(text, "")
@@ -302,7 +333,7 @@ func parseItem(raw string, members []Member) ListItem {
 
 // itemID: the item's text (without the done mark), plus how many identical items came first.
 func itemID(raw string, seen map[string]int) string {
-	key := strings.TrimSpace(doneByMarkRe.ReplaceAllString(earnMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""), ""))
+	key := strings.TrimSpace(missedMarkRe.ReplaceAllString(doneByMarkRe.ReplaceAllString(earnMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""), ""), ""))
 	h := sha1.Sum([]byte(key))
 	id := hex.EncodeToString(h[:4])
 	seen[id]++
@@ -939,7 +970,7 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 				l = displayItems(me, l, members)
 			}
 			s.markDeletable(me, &l)
-			out = append(out, l)
+			out = append(out, eachFor(l, me))
 		}
 	}
 	// Pinned lists first, in their usual order.
@@ -990,6 +1021,7 @@ func (s *Server) markDeletable(me *Member, l *List) {
 func (s *Server) writeList(w http.ResponseWriter, me *Member, l List) {
 	s.shareView(me, &l, s.lists.all(s.store.Members()))
 	s.markDeletable(me, &l)
+	l = eachFor(l, me)
 	writeJSON(w, http.StatusOK, l)
 }
 
@@ -1124,6 +1156,8 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		Due    *string `json:"due"`
 		URL    *string `json:"url"`
 		Points *int    `json:"points"`
+		// For: on a list each person does, whose tick (a grown-up or a display ticking for someone).
+		For string `json:"for"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -1183,7 +1217,15 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		}
 		earner := pointsEarner(me, it.Who, members)
 		var pc pointsChange
-		got, pc, err = s.lists.setDoneFor(l.ID, r.PathValue("item"), body.Done, earner, members)
+		if person, each, msg := eachPerson(me, l, it, body.For); msg != "" {
+			writeError(w, http.StatusForbidden, msg)
+			return
+		} else if each {
+			got, err = s.lists.setDoneByPerson(l.ID, r.PathValue("item"), person, body.Done, eachPeople(l), members)
+			pc = eachPoints(it, person, body.Done)
+		} else {
+			got, pc, err = s.lists.setDoneFor(l.ID, r.PathValue("item"), body.Done, earner, members)
+		}
 		if err == nil {
 			s.payPoints(pc)
 			bonusTo := earner // the bonus: whoever the list is for, if one person; else who finished it

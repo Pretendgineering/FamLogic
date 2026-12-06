@@ -90,7 +90,9 @@ data class ListItem(val id: String, val text: String, val done: Boolean, val who
     /** Points for doing it, paid once to whoever it's for (or whoever ticks it). */
     val points: Int = 0,
     /** A routine for several people: who has done this step this time round (each ticks their own). */
-    val doneBy: List<String> = emptyList())
+    val doneBy: List<String> = emptyList(),
+    /** A routine's step that wasn't done last time it was on (for this person). */
+    val missed: Boolean = false)
 data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>,
     /** Pinned to the top by this person (each person pins their own). */
     val pinned: Boolean = false,
@@ -103,7 +105,9 @@ data class FamilyList(val id: String, val title: String, val kind: String, val w
     /** Someone else's list you have only because they shared it: "view" or "edit" ("" otherwise). */
     val access: String = "",
     /** A bonus for finishing the whole list, paid once. */
-    val points: Int = 0)
+    val points: Int = 0,
+    /** A list for several people that each of them does: each ticks their own. */
+    val each: Boolean = false)
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean,
     /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
     val canAdminMode: Boolean = false, val adminMode: Boolean = false,
@@ -129,7 +133,8 @@ private fun parseList(o: JSONObject): FamilyList {
         o.optString("id"), o.optString("title"), o.optString("kind"),
         (0 until who.length()).map { who.getString(it) },
         (0 until items.length()).map { i ->
-            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence"), it.optBoolean("fenceLeave"), it.optBoolean("canDelete"), it.optString("url"), it.optInt("points")) }
+            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence"), it.optBoolean("fenceLeave"), it.optBoolean("canDelete"), it.optString("url"), it.optInt("points"),
+                doneBy = ids(it.optJSONArray("doneBy"))) }
         },
         o.optBoolean("pinned"),
         o.optBoolean("canDelete"),
@@ -137,6 +142,7 @@ private fun parseList(o: JSONObject): FamilyList {
         ids(o.optJSONArray("view")), ids(o.optJSONArray("edit")),
         o.optString("access"),
         o.optInt("points"),
+        o.optBoolean("each"),
     )
 }
 
@@ -175,6 +181,9 @@ suspend fun Api.itemToList(id: String, item: String): FamilyList =
 /** A bonus for finishing the whole list (0: none); a parent sets it. */
 suspend fun Api.setListPoints(id: String, points: Int): FamilyList =
     parseList(call("POST", "/api/lists/$id/points", JSONObject().put("points", points)))
+/** Whether each person a list is for does it (their own ticks), or any one of them for everyone. */
+suspend fun Api.setListEach(id: String, each: Boolean): FamilyList =
+    parseList(call("PUT", "/api/lists/$id/each", JSONObject().put("each", each)))
 suspend fun Api.pinList(id: String, pinned: Boolean) { call("POST", "/api/lists/$id/pin", JSONObject().put("pinned", pinned)) }
 suspend fun Api.removeListItem(id: String, item: String): FamilyList = parseList(call("POST", "/api/lists/$id/items/$item/delete"))
 suspend fun Api.clearList(id: String): FamilyList = parseList(call("POST", "/api/lists/$id/clear"))
@@ -307,6 +316,11 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (mine) DropdownMenuItem(text = { Text(if (l.view.size + l.edit.size > 0) "Sharing…" else "Share this list…") }, onClick = { menu = false; sharing = true })
                             if (data.canPoints) DropdownMenuItem(text = { Text(if (l.points > 0) "Points for finishing: ${l.points}…" else "Points for finishing…") }, onClick = { menu = false; settingPoints = true })
+                            // A list for several people: done once by any of them, or by each of them.
+                            if (data.canEdit && l.who.size >= 2) DropdownMenuItem(
+                                text = { Text(if (l.each) "Done once, by any of them" else "Each of them does it") },
+                                onClick = { menu = false; act { api().setListEach(l.id, !l.each) } },
+                            )
                             // Clearing takes away the ticked items this person may delete; others' stay.
                             if (l.items.any { it.done && it.canDelete }) DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
                             if (l.canDelete) DropdownMenuItem(text = { Text("Retire this list") }, onClick = {
@@ -339,7 +353,10 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                     Text(it.text, style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
                                         textDecoration = if (it.done) TextDecoration.LineThrough else null,
                                         color = if (it.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                                    val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.due.ifEmpty { null }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }).joinToString(" · ")
+                                    // A list each person does, seen by someone it isn't for: who's done it so far.
+                                    val doneBy = if (l.each && !it.done && it.doneBy.isNotEmpty() && prefs.memberId !in l.who)
+                                        "done by " + it.doneBy.mapNotNull { id -> people.find { p -> p.id == id }?.name }.joinToString(", ") else null
+                                    val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.due.ifEmpty { null }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }, doneBy).joinToString(" · ")
                                     if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     // A link: its own tap target, apart from ticking the item.
                                     if (it.url.isNotEmpty()) {

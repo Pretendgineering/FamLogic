@@ -389,7 +389,11 @@ func writeAtomic(path string, data []byte) error {
 		os.Remove(tmp.Name())
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	noteTaskWrite(path)
+	return nil
 }
 
 // Status is what the console shows: where the vault is and whether it's working.

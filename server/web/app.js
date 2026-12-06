@@ -1249,7 +1249,7 @@ async function renderMyTasks(box, force = false) {
   if (lists && ["all", "todos"].includes(myTasksFilter)) {
     for (const l of lists.lists || []) {
       for (const it of l.items || []) {
-        if (it.done || !(l === own || it.who === meId)) continue;
+        if (it.done || !(l === own || it.who === meId || (l.each && !it.who && (l.who || []).includes(meId)))) continue;
         rows.push({ kind: "todos", sort: it.due || "9999", title: it.text, sub: [l === own ? "My to-dos" : l.title, it.due ? "due " + it.due : ""].filter(Boolean).join(" · "),
           tick: () => act("POST", `/api/lists/${l.id}/items/${encodeURIComponent(it.id)}`, { done: true }) });
       }
@@ -1269,7 +1269,7 @@ async function renderMyTasks(box, force = false) {
     for (const r of (routines.routines || []).filter((x) => on.includes(x.id))) {
       for (const st of r.items || []) {
         if (st.done) continue;
-        rows.push({ kind: "routines", sort: "0000", title: (st.emoji ? st.emoji + " " : "") + st.text, sub: "Routine · " + r.title,
+        rows.push({ kind: "routines", sort: "0000", title: (st.emoji ? st.emoji + " " : "") + st.text, sub: "Routine · " + r.title + (st.missed ? " · ⚑ missed last time" : ""),
           tick: () => act("POST", `/api/routines/${r.id}/items/${encodeURIComponent(st.id)}`, { done: true }) });
       }
     }
@@ -1457,6 +1457,7 @@ async function renderHome() {
     const label = { arrived: (e) => `got to ${at(e)}`, left: (e) => `left ${at(e)}`, checkin: (e) => "checked in" + (e.note ? `: ${e.note}` : ""),
       sos: () => "sent an SOS", sos_end: () => "is OK", drive_start: () => "started driving", trip: () => "finished a trip",
       chore_done: (e) => `did "${e.title}"`, reward_spent: (e) => `got "${e.title}"`,
+      routine_end: (e) => (e.note === "all done" ? `finished "${e.title}"` : `'s "${e.title}" ended (${e.note})` + (e.level ? `, ${e.level} not done` : "")),
       barter: (e) => ({ offered: `offered "${e.title}" to ${e.note} for ${e.level} points`, accepted: `'s trade with ${e.note} is on: "${e.title}"`, done: `paid ${e.note} ${e.level} points for "${e.title}"`, undone: `'s trade with ${e.note} was undone` }[e.kind] || "traded a chore") };
     out.today = (panel("#/thereabouts", "people", "Today", rows(feed.items.slice(0, 14).map((e) => li(`${e.name} ${(label[e.type] || (() => e.type))(e)}`, time(e.time))), "Nothing yet today.")));
   }
@@ -3551,6 +3552,7 @@ async function start() {
   await adoptBrowserZone();
   await refresh();
   showView(viewFromHash());
+  if (moduleOn("tasks")) tasksLive();
   if (map) map.invalidateSize();
   clearInterval(refreshTimer);
   // Every 10 seconds; every 4 while someone is driving, so their pin keeps up.
@@ -3562,6 +3564,25 @@ async function start() {
 }
 
 api("GET", "/api/admin/session").then(start).catch(() => {});
+
+// Live Tasks: the server answers /api/tasks/changes as soon as a to-do, list, chore or routine
+// changes anywhere (another phone, the TV, Assistant), and the page showing them fetches again.
+let tasksLiveOn = false;
+async function tasksLive() {
+  if (tasksLiveOn) return;
+  tasksLiveOn = true;
+  let v = 0;
+  while (true) {
+    try {
+      const d = await api("GET", "/api/tasks/changes?since=" + v);
+      if (v && d.v !== v && !document.hidden && ["tasks", "home"].includes(view)) renderView();
+      v = d.v;
+    } catch (_) {
+      await new Promise((r) => setTimeout(r, 15000)); // logged out, or the server's restarting
+    }
+    if (document.hidden) await new Promise((r) => setTimeout(r, 5000));
+  }
+}
 
 
 // ---- Chores (chores): the same chores as the app, kept as notes in the vault ----
@@ -4342,7 +4363,7 @@ async function renderLists(box, force = false) {
     const head = el("div", { class: "list-head clickable", role: "button", tabindex: "0", "aria-expanded": String(open), onclick: (ev) => toggle(ev.currentTarget.parentElement),
       onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev.currentTarget.parentElement); } } },
       el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
-      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done", l.points ? `⭐ ${l.points} for finishing` : ""].filter(Boolean).join(" · ")));
+      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done", l.each ? "each does it" : "", l.points ? `⭐ ${l.points} for finishing` : ""].filter(Boolean).join(" · ")));
     if (!open) return el("div", { class: "panel list-card" }, head);
     const viewOnly = l.access === "view"; // shared with me to look at, not to change
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
@@ -4359,8 +4380,11 @@ async function renderLists(box, force = false) {
       try { host = it.url ? new URL(it.url).hostname.replace(/^www\./, "") : ""; } catch (_) {}
       const linkTag = it.url && host ? el("a", { class: "item-link", href: it.url, target: "_blank", rel: "noopener noreferrer", title: it.url }, iconNode("link"), host) : null;
       const ptsTag = it.points ? el("span", { class: "badge points-badge", title: `${it.points} points for doing it` }, `⭐ ${it.points}`) : null;
+      // A list each person does, seen by someone it isn't for: who's done this item so far.
+      const doneBy = l.each && !it.done && (it.doneBy || []).length && !(l.who || []).includes((me.member || {}).id)
+        ? "done by " + it.doneBy.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "";
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)), linkTag, ptsTag,
-        el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag,
+        el("span", { class: "muted small" }, [it.section, who && who.name, it.due, doneBy].filter(Boolean).join(" · ")), fenceTag,
         data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null,
         // A to-do that turned out to be several things: a list of its own, named after it.
         data.canAdd && !viewOnly && it.canDelete && !it.done ? el("button", { type: "button", class: "link", title: "Make this item a list of its own, named after it",
@@ -4385,6 +4409,13 @@ async function renderLists(box, force = false) {
       bonus = el("form", { class: "row list-points" }, el("label", { class: "stacked-label" }, "Points for finishing it all", n), el("button", { type: "submit", class: "secondary" }, "Set"));
       bonus.addEventListener("submit", (ev) => { ev.preventDefault(); act("PUT", `/api/lists/${l.id}/points`, { points: Math.max(0, Math.min(1000, Number(n.value) || 0)) }); });
     }
+    // A list for several people: done once by any of them (the shopping), or by each of them (packing for camp).
+    let eachBox = null;
+    if ((l.who || []).length >= 2 && data.canEdit && !viewOnly) {
+      const sw = el("input", { type: "checkbox", class: "switch", role: "switch", ...(l.each ? { checked: "" } : {}) });
+      sw.addEventListener("change", () => act("PUT", `/api/lists/${l.id}/each`, { each: sw.checked }));
+      eachBox = el("label", { class: "switch-label small", title: "Each person ticks their own; an item is done for everyone once they all have" }, sw, "Each of them does it (their own ticks)");
+    }
     const opening = listJustOpened === l.id;
     if (opening) listJustOpened = "";
     const mine = l.personal && (l.who || [])[0] === (me.member || {}).id;
@@ -4392,7 +4423,7 @@ async function renderLists(box, force = false) {
       el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows),
         viewOnly ? el("p", { class: "muted small" }, "Shared with you to look at. Only its owner changes it.") : add,
         el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
-        bonus, mine ? shareBox(l) : null)));
+        eachBox, bonus, mine ? shareBox(l) : null)));
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
@@ -5082,6 +5113,28 @@ async function renderRoutines(box, force = false) {
   const syncTimed = () => { timeBox.hidden = !repeats(); times.hidden = mode.value !== "timed"; };
   mode.addEventListener("change", syncTimed); syncTimed();
   const who = whoPicker(people, ed ? ed.who : []);
+  // Other starts and ends, tucked away: on only once someone's at a place; ending early when they
+  // leave one, or once they've done every step. Whichever end comes first wins.
+  const placeNames = [...new Set(places.map((p) => p.name))].sort((a, b) => a.localeCompare(b));
+  const placeBoxes = (chosen) => {
+    const names = [...new Set([...placeNames, ...(chosen || [])])];
+    const box = el("div", { class: "toggles" }, ...names.map((n) => {
+      const b = el("button", { type: "button", class: "toggle", "data-place": n, "aria-pressed": String((chosen || []).some((c) => c.toLowerCase() === n.toLowerCase())) }, n);
+      b.addEventListener("click", () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"));
+      return b;
+    }));
+    box.chosen = () => [...box.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.place);
+    return box;
+  };
+  const startAt = placeBoxes(ed && ed.startArrive), leaveAt = placeBoxes(ed && ed.endLeave);
+  const endDone = el("input", { type: "checkbox", class: "switch", role: "switch", ...(ed && ed.endDone ? { checked: "" } : {}) });
+  const conds = el("details", { class: "routine-conds", ...(ed && ((ed.startArrive || []).length || (ed.endLeave || []).length || ed.endDone) ? { open: "" } : {}) },
+    el("summary", {}, "Starts and ends early (optional)"),
+    placeNames.length ? null : el("p", { class: "muted small" }, "Add places on the Map to start or end a routine there."),
+    placeNames.length ? el("div", { class: "muted small" }, "Only comes on once they're at (at once if they're already there)") : null, placeNames.length ? startAt : null,
+    placeNames.length ? el("div", { class: "muted small" }, "Ends early when they leave") : null, placeNames.length ? leaveAt : null,
+    el("label", { class: "switch-label" }, endDone, "Ends once they've done every step"),
+    el("p", { class: "muted small" }, "Its end time (or the end of the family's day) is an end too: whichever comes first ends it. Steps that weren't done stay not done, and are marked as missed next time."));
   const stepsList = el("ul", { class: "list steps-edit" });
   const addStep = (t = "") => {
     const inp = el("input", { value: t, placeholder: "A step, e.g. 🪥 Brush teeth", maxlength: "100" });
@@ -5103,7 +5156,7 @@ async function renderRoutines(box, force = false) {
   const save = el("button", { type: "submit" }, ed ? "Save changes" : "Save to the bank");
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "Name", title),
     el("label", {}, "When it's on", mode), timeBox,
-    el("div", { class: "muted small" }, "For"), who,
+    el("div", { class: "muted small" }, "For"), who, conds,
     el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture). A list to go by: steps can be ticked off, and the ticks clear each time it comes round."), stepsList,
     el("button", { type: "button", class: "link", onclick: () => addStep().focus() }, "+ Add a step"),
     el("div", { class: "row" }, save, ed ? el("button", { type: "button", class: "link", onclick: () => { routineEdit = null; redraw(); } }, "Cancel") : null));
@@ -5113,7 +5166,8 @@ async function renderRoutines(box, force = false) {
     const timed = mode.value === "timed";
     const body = { title: title.value.trim(), who: who.chosen(), starts: timed ? starts.value : "", ends: timed ? ends.value : "", allDay: mode.value === "allday",
       days: repeats() ? [...days.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.day) : [],
-      items: [...stepsList.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean) };
+      items: [...stepsList.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean),
+      startArrive: startAt.chosen(), endLeave: leaveAt.chosen(), endDone: endDone.checked };
     if (repeats() && !body.days.length) { alert("Pick the days it repeats on (or choose \"Only when you start it\")."); return; }
     if (timed && (!starts.value || !ends.value)) { alert("A routine that repeats at a time needs a start and an end time."); return; }
     if (timed && ends.value === starts.value) { alert("The end time needs to be after the start time."); return; }
@@ -5136,12 +5190,17 @@ async function renderRoutines(box, force = false) {
       act("POST", `/api/routines/${r.id}/start`, { who: v === "*" ? (r.who.length ? r.who : people.map((p) => p.id)) : [v] });
     });
     const every = (r.days || []).length ? " · " + r.days.join(" ") : " · every day";
-    const when = r.allDay ? "All day" + every : r.starts ? `${r.starts}${r.ends ? "–" + r.ends : ""}${every}` : "Started by hand";
+    const when = (r.allDay ? "All day" + every : r.starts ? `${r.starts}${r.ends ? "–" + r.ends : ""}${every}` : "Started by hand") +
+      ((r.startArrive || []).length ? " · once at " + r.startArrive.join(" or ") : "") + ((r.endLeave || []).length ? " · ends on leaving " + r.endLeave.join(" or ") : "") +
+      (r.endDone ? " · ends when done" : "");
+    const missed = r.items.filter((i) => i.missed);
     return el("div", { class: "panel list-card routine-card" + (r.paused ? " paused" : "") },
       el("div", { class: "list-head" }, el("div", { class: "grow" }, el("div", { class: "title" }, r.title),
         el("div", { class: "muted small" }, [r.who.length ? r.who.map(name).join(", ") : "Everyone", when, `${r.items.length} steps`].join(" · "))),
         d.canEdit && (r.starts || r.allDay) ? el("label", { class: "switch-label small" }, enabled, r.paused ? "Off" : "On") : null),
       on.length ? el("p", { class: "small on-now" }, "On now for " + on.join(", ")) : null,
+      ...Object.entries(r.ended || {}).map(([w, why]) => el("p", { class: "muted small" }, `${name(w)}: ${why}`)),
+      missed.length ? el("p", { class: "muted small" }, "⚑ Missed last time: " + missed.map((i) => i.text).join(", ")) : null,
       el("div", { class: "muted small" }, r.items.slice(0, 6).map((i) => (i.emoji ? i.emoji + " " : "") + i.text).join(" · ") + (r.items.length > 6 ? " …" : "")),
       el("div", { class: "row" }, startSel,
         on.length ? el("button", { type: "button", class: "link", onclick: () => act("POST", `/api/routines/${r.id}/stop`, { who: Object.entries(active).filter(([, ids]) => ids.includes(r.id)).map(([w]) => w) }) }, "Stop") : null,

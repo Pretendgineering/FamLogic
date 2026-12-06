@@ -175,6 +175,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/members/{id}/stars", s.choreAuth(s.handleStars))
 	mux.HandleFunc("GET /api/rewards", s.choreAuth(s.handleRewards))
 	mux.HandleFunc("GET /api/lists", s.choreAuth(s.handleLists))
+	mux.HandleFunc("GET /api/tasks/changes", s.choreAuth(s.handleTaskChanges))
 	mux.HandleFunc("GET /api/events", s.choreAuth(s.handleEvents))
 	mux.HandleFunc("PUT /api/calendar/week-start", s.choreAuth(s.handleWeekStart))
 	mux.HandleFunc("GET /api/family/time", s.choreAuth(s.handleFamilyTime))
@@ -278,6 +279,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/lists/{id}/clear", s.choreAuth(s.handleClearList))
 	mux.HandleFunc("PUT /api/lists/{id}/pin", s.choreAuth(s.handlePinList))
 	mux.HandleFunc("PUT /api/lists/{id}/points", s.choreAuth(s.handleListPoints))
+	mux.HandleFunc("PUT /api/lists/{id}/each", s.choreAuth(s.handleListEach))
 	mux.HandleFunc("POST /api/lists/{id}/points", s.choreAuth(s.handleListPoints))
 	mux.HandleFunc("PUT /api/lists/{id}/sharing", s.choreAuth(s.handleShareList))
 	mux.HandleFunc("POST /api/lists/{id}/sharing", s.choreAuth(s.handleShareList)) // for clients that can't send PUT

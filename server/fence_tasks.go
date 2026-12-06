@@ -33,6 +33,7 @@ func fenceDue(memberID, key string) bool {
 // to-do marked 🚪) just left. It goes off at once (see Presence.Near), not after the wait the
 // family's arrival announcements have.
 func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
+	s.routinePlace(memberID, placeName, leaving) // routines that start on arriving, or end on leaving
 	if s.vault == nil || placeName == "" {
 		return
 	}

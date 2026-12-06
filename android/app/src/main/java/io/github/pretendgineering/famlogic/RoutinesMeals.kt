@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -63,7 +64,20 @@ import org.json.JSONObject
 // ---- Routines: routines that come round, and which one is on now.
 
 /** [ends]: when it stops being on by itself ("" = when the next one starts). */
-data class Routine(val list: FamilyList, val starts: String, val days: List<String>, val paused: Boolean = false, val ends: String = "", val allDay: Boolean = false)
+data class Routine(val list: FamilyList, val starts: String, val days: List<String>, val paused: Boolean = false, val ends: String = "", val allDay: Boolean = false,
+    /** On only once someone's at one of these places; ends for them on leaving one of [endLeave], or once all done. */
+    val startArrive: List<String> = emptyList(), val endLeave: List<String> = emptyList(), val endDone: Boolean = false,
+    /** Today's ends: person id → why, in words ("Ended 8:12pm: left Home, 2 steps not done"). */
+    val ended: Map<String, String> = emptyMap()) {
+    /** Its other starts and ends, in a few words ("" if none). */
+    fun conditions(): String = listOfNotNull(
+        startArrive.ifEmpty { null }?.let { "once at " + it.joinToString(" or ") },
+        endLeave.ifEmpty { null }?.let { "ends on leaving " + it.joinToString(" or ") },
+        if (endDone) "ends when done" else null,
+    ).joinToString(" · ")
+}
+
+private fun JSONObject.strings(key: String): List<String> = optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
 /** [active]: every routine on for each person now (the timed one, and any started by hand). */
 data class RoutinesData(val routines: List<Routine>, val now: Map<String, String>, val canEdit: Boolean, val active: Map<String, List<String>> = emptyMap()) {
     fun activeFor(id: String): List<Routine> = (active[id] ?: listOfNotNull(now[id])).mapNotNull { r -> routines.find { it.list.id == r } }
@@ -85,8 +99,11 @@ suspend fun Api.routines(): RoutinesData {
             Routine(
                 FamilyList(r.optString("id"), r.optString("title"), "routine", (0 until who.length()).map { who.getString(it) },
                     (0 until items.length()).map { j -> items.getJSONObject(j).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), "", "", it.optString("section"),
-                        emoji = it.optString("emoji"), doneBy = it.optJSONArray("doneBy")?.let { a -> (0 until a.length()).map { k -> a.getString(k) } }.orEmpty()) } }),
+                        emoji = it.optString("emoji"), doneBy = it.optJSONArray("doneBy")?.let { a -> (0 until a.length()).map { k -> a.getString(k) } }.orEmpty(),
+                        missed = it.optBoolean("missed")) } }),
                 r.optString("starts"), (0 until days.length()).map { days.getString(it) }, r.optBoolean("paused"), r.optString("ends"), r.optBoolean("allDay"),
+                r.strings("startArrive"), r.strings("endLeave"), r.optBoolean("endDone"),
+                r.optJSONObject("ended")?.let { e -> e.keys().asSequence().associateWith { e.optString(it) } }.orEmpty(),
             )
         },
         now?.keys()?.asSequence()?.associateWith { now.optString(it) } ?: emptyMap(),
@@ -107,7 +124,15 @@ fun RoutinesScreen(prefs: Prefs) {
     var adding by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf<Routine?>(null) }
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
-    LaunchedEffect(Unit) { runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members } }
+    var placeNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var conditionsOf by remember { mutableStateOf<Routine?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching {
+            val got = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2)
+            people = got.members
+            placeNames = got.places.map { it.name }.distinct().sorted()
+        }
+    }
     LaunchedEffect(Unit) { while (true) { RoutinePlans.refresh(prefs); delay(30_000) } }
     val data = RoutinePlans.data
     val big = Access.big || Access.younger
@@ -130,20 +155,30 @@ fun RoutinesScreen(prefs: Prefs) {
                         val whose = r.list.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ").ifEmpty { "Everyone" }
                         Text(listOfNotNull(whose, (if (r.allDay) "all day" else r.starts.ifEmpty { null }?.let { "from $it" + r.ends.ifEmpty { null }?.let { e -> " to $e" }.orEmpty() }), r.days.joinToString(" ").ifEmpty { null }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        r.list.items.forEach { Text(it.emoji.ifEmpty { "•" } + " " + it.text, modifier = Modifier.padding(top = 2.dp)) }
+                        r.conditions().ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        r.list.items.forEach { Text(it.emoji.ifEmpty { "•" } + " " + it.text + if (it.missed) "  ⚑ missed last time" else "", modifier = Modifier.padding(top = 2.dp)) }
+                        // How it ended today, for each person it ended for.
+                        r.ended.forEach { (id, why) ->
+                            Text((people.find { it.id == id }?.name ?: "") + ": " + why, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                        }
                         // Who's on which routine now (for parents).
                         val onNow = data.now.filterValues { it == r.list.id }.keys.mapNotNull { id -> people.find { it.id == id }?.name }
                         if (onNow.isNotEmpty() && !Access.isChild) Text("On now for " + onNow.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = Accent2, modifier = Modifier.padding(top = 4.dp))
                         if (r.paused || (r.starts.isEmpty() && !r.allDay)) Text("Started by hand", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // Start it now: for me, or (grown-ups) for someone, or on the TV.
-                        TextButton(onClick = { starting = r }) { Text(if (data.canEdit) "Start it now…" else "Start it now") }
+                        Row {
+                            TextButton(onClick = { starting = r }) { Text(if (data.canEdit) "Start it now…" else "Start it now") }
+                            if (data.canEdit) TextButton(onClick = { conditionsOf = r }) { Text("Starts and ends…") }
+                        }
                     }
                 }
             }
             if (data.routines.isEmpty()) item { Text("No routines yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    if (adding) NewRoutineDialog(prefs, people) { adding = false; scope.launch { RoutinePlans.refresh(prefs) } }
+    if (adding) NewRoutineDialog(prefs, people, placeNames) { adding = false; scope.launch { RoutinePlans.refresh(prefs) } }
+    conditionsOf?.let { r -> RoutineConditionsDialog(prefs, r, placeNames) { conditionsOf = null; scope.launch { RoutinePlans.refresh(prefs) } } }
     starting?.let { r ->
         if (data?.canEdit != true) {
             LaunchedEffect(r) { runCatching { Api(prefs.serverUrl, prefs.token).startRoutine(r.list.id, listOf(prefs.memberId)) }; starting = null; RoutinePlans.refresh(prefs) }
@@ -210,6 +245,8 @@ private fun RoutineStep(prefs: Prefs, r: Routine, it: ListItem, big: Boolean, na
         Column(Modifier.padding(start = 14.dp)) {
             Text(it.text, style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                 textDecoration = if (it.done) TextDecoration.LineThrough else null)
+            // Not done last time: a small sign (a flag, not only a color).
+            if (it.missed && !it.done) Text("⚑ Missed last time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // A routine for several people, seen by someone it isn't for (a parent): who's done this step.
             if (r.list.who.size >= 2 && prefs.memberId !in r.list.who && !it.done && it.doneBy.isNotEmpty()) {
                 Text("Done: " + it.doneBy.mapNotNull { id -> names[id] }.joinToString(", "), style = MaterialTheme.typography.bodySmall,
@@ -223,7 +260,7 @@ private val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> Unit) {
+private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, placeNames: List<String>, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
@@ -235,6 +272,10 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
     var days by remember { mutableStateOf(emptySet<String>()) }
     var who by remember { mutableStateOf(emptySet<String>()) }
     val steps = remember { androidx.compose.runtime.mutableStateListOf("", "", "") }
+    var startArrive by remember { mutableStateOf(emptySet<String>()) }
+    var endLeave by remember { mutableStateOf(emptySet<String>()) }
+    var endDone by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("New routine") },
@@ -267,6 +308,9 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     people.filter { it.role != "dependent" }.forEach { p -> FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) }) }
                 }
+                // Other starts and ends, tucked away until asked for.
+                TextButton(onClick = { more = !more }) { Text(if (more) "Starts and ends early ▴" else "Starts and ends early (optional) ▾") }
+                if (more) RoutineConditions(placeNames, startArrive, { startArrive = it }, endLeave, { endLeave = it }, endDone, { endDone = it })
                 ItemsEditor("Steps (start one with an emoji for its picture)", steps, "Add a step")
                 Text("A list to go by: steps can be ticked off, and the ticks clear each time it comes round.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -277,10 +321,67 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, onDone: () -> U
                     runCatching {
                         Api(prefs.serverUrl, prefs.token).call("POST", "/api/routines", JSONObject().put("title", title.trim()).put("starts", if (allDay) "" else starts).put("ends", if (allDay) "" else ends).put("allDay", allDay)
                             .put("days", JSONArray(if (days.size == 7) emptyList() else DAY_KEYS.filter { it in days })).put("who", JSONArray(who.toList()))
-                            .put("items", JSONArray(steps.map { it.trim() }.filter { it.isNotEmpty() })))
+                            .put("items", JSONArray(steps.map { it.trim() }.filter { it.isNotEmpty() }))
+                            .put("startArrive", JSONArray(startArrive.toList())).put("endLeave", JSONArray(endLeave.toList())).put("endDone", endDone))
                     }.onSuccess { onDone() }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                 }
             }) { Text("Make it") }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+    )
+}
+
+/** A routine's other starts and ends: on only once someone's at a place; ending early when they leave one, or once all done. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RoutineConditions(
+    placeNames: List<String>,
+    startArrive: Set<String>, setStart: (Set<String>) -> Unit,
+    endLeave: Set<String>, setLeave: (Set<String>) -> Unit,
+    endDone: Boolean, setDone: (Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (placeNames.isEmpty()) Text("Add places on the Map to start or end a routine there.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else {
+            Text("Only comes on once they're at (at once if they're already there)", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                placeNames.forEach { n -> FilterChip(selected = n in startArrive, onClick = { setStart(if (n in startArrive) startArrive - n else startArrive + n) }, label = { Text(n) }) }
+            }
+            Text("Ends early when they leave", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                placeNames.forEach { n -> FilterChip(selected = n in endLeave, onClick = { setLeave(if (n in endLeave) endLeave - n else endLeave + n) }, label = { Text(n) }) }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(endDone, setDone)
+            Text("Ends once they've done every step", Modifier.padding(start = 8.dp))
+        }
+        Text("Its end time (or the end of the family's day) ends it too: whichever comes first. Steps that weren't done stay not done, and are marked as missed next time.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Change a routine's other starts and ends (a grown-up). */
+@Composable
+private fun RoutineConditionsDialog(prefs: Prefs, r: Routine, placeNames: List<String>, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var startArrive by remember { mutableStateOf(r.startArrive.toSet()) }
+    var endLeave by remember { mutableStateOf(r.endLeave.toSet()) }
+    var endDone by remember { mutableStateOf(r.endDone) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("${r.list.title}: starts and ends") },
+        text = { RoutineConditions((placeNames + r.startArrive + r.endLeave).distinct(), startArrive, { startArrive = it }, endLeave, { endLeave = it }, endDone, { endDone = it }) },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    runCatching {
+                        Api(prefs.serverUrl, prefs.token).call("PUT", "/api/routines/${r.list.id}", JSONObject()
+                            .put("startArrive", JSONArray(startArrive.toList())).put("endLeave", JSONArray(endLeave.toList())).put("endDone", endDone))
+                    }.onSuccess { onDone() }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                }
+            }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
     )

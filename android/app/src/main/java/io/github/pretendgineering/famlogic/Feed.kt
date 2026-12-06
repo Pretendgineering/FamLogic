@@ -63,7 +63,7 @@ fun HomePager(prefs: Prefs, onOpen: (AppEvent) -> Unit = {}, home: @Composable (
 /** The kinds of thing the feed can be narrowed to. */
 private val FEED_KINDS = linkedMapOf(
     "Places" to setOf("arrived", "left", "trip", "drive_start"),
-    "Jobs" to setOf("chore_done", "reward_spent", "barter"),
+    "Jobs" to setOf("chore_done", "reward_spent", "barter", "routine_end"),
     "Safety" to setOf("sos", "sos_end", "checkin"),
 )
 
@@ -162,6 +162,9 @@ fun feedText(prefs: Prefs, e: AppEvent): Pair<String, String> {
         }
         "chore_done" -> "${e.name} did “${e.title}”" to (if (e.level > 0) "★ ${e.level}" else "")
         "reward_spent" -> "${e.name} got “${e.title}”" to "★ ${e.level} spent"
+        // A child's routine ended: e.note says why ("all done", "left Home", "its time ended").
+        "routine_end" -> if (e.note == "all done") "${e.name} finished “${e.title}”" to ""
+            else "${e.name}'s “${e.title}” ended" to (e.note + if (e.level > 0) " · ${e.level} not done" else "")
         // e.note: the other child's name.
         "barter" -> when (e.kind) {
             "offered" -> "${e.name} offered “${e.title}” to ${e.note}" to "★ ${e.level}"
