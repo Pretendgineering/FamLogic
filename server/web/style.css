@@ -1644,3 +1644,10 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 .share-box { margin-top: 10px; }
 .share-box summary { cursor: pointer; color: var(--accent); }
 .share-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0; max-width: 420px; }
+/* A list item's link: its own tappable text, apart from the tick box. */
+.item-link { display: inline-flex; align-items: center; gap: .25rem; font-size: .85rem; color: var(--secondary); text-decoration: underline; text-underline-offset: 2px; padding: .2rem .3rem; border-radius: 6px; }
+.item-link svg { width: 1em; height: 1em; }
+.points-badge { white-space: nowrap; }
+.points-in { width: 6rem; }
+.list-points { align-items: end; }
+.stacked-label { display: flex; flex-direction: column; gap: .25rem; }

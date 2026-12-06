@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,7 +84,11 @@ data class ListItem(val id: String, val text: String, val done: Boolean, val who
     /** The fence reminder is for leaving there, not arriving. */
     val fenceLeave: Boolean = false,
     /** The person may delete it: who added it, or an admin (being able to tick it isn't enough). */
-    val canDelete: Boolean = false)
+    val canDelete: Boolean = false,
+    /** A link that goes with it, opened by tapping the link itself (not the tick). */
+    val url: String = "",
+    /** Points for doing it, paid once to whoever it's for (or whoever ticks it). */
+    val points: Int = 0)
 data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>,
     /** Pinned to the top by this person (each person pins their own). */
     val pinned: Boolean = false,
@@ -93,10 +99,14 @@ data class FamilyList(val id: String, val title: String, val kind: String, val w
     /** Your own list: who you let look at it, and who may also change it. */
     val view: List<String> = emptyList(), val edit: List<String> = emptyList(),
     /** Someone else's list you have only because they shared it: "view" or "edit" ("" otherwise). */
-    val access: String = "")
+    val access: String = "",
+    /** A bonus for finishing the whole list, paid once. */
+    val points: Int = 0)
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean,
     /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
-    val canAdminMode: Boolean = false, val adminMode: Boolean = false)
+    val canAdminMode: Boolean = false, val adminMode: Boolean = false,
+    /** A parent, who puts points on items and lists. */
+    val canPoints: Boolean = false)
 
 /**
  * Admin Mode: an admin's admin authority, used only when they turn it on. Off, they're like any
@@ -117,13 +127,14 @@ private fun parseList(o: JSONObject): FamilyList {
         o.optString("id"), o.optString("title"), o.optString("kind"),
         (0 until who.length()).map { who.getString(it) },
         (0 until items.length()).map { i ->
-            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence"), it.optBoolean("fenceLeave"), it.optBoolean("canDelete")) }
+            items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence"), it.optBoolean("fenceLeave"), it.optBoolean("canDelete"), it.optString("url"), it.optInt("points")) }
         },
         o.optBoolean("pinned"),
         o.optBoolean("canDelete"),
         o.optBoolean("personal"),
         ids(o.optJSONArray("view")), ids(o.optJSONArray("edit")),
         o.optString("access"),
+        o.optInt("points"),
     )
 }
 
@@ -139,7 +150,7 @@ suspend fun Api.lists(): ListsData {
     val o = call("GET", "/api/lists")
     val arr = o.optJSONArray("lists") ?: JSONArray()
     return ListsData((0 until arr.length()).map { parseList(arr.getJSONObject(it)) }, o.optBoolean("canEdit"), o.optBoolean("canAdd"),
-        o.optBoolean("canAdminMode"), o.optBoolean("adminMode"))
+        o.optBoolean("canAdminMode"), o.optBoolean("adminMode"), o.optBoolean("canPoints"))
 }
 suspend fun Api.createList(title: String, kind: String, who: List<String>): FamilyList =
     parseList(call("POST", "/api/lists", JSONObject().put("title", title).put("kind", kind).put("who", JSONArray(who))))
@@ -151,8 +162,14 @@ suspend fun Api.setItemFence(id: String, item: String, fence: String, leave: Boo
 suspend fun Api.tickListItem(id: String, item: String, done: Boolean): FamilyList =
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("done", done)))
 /** Changes an item's words, who it's for and its day (fence and ticked stay). */
-suspend fun Api.editListItem(id: String, item: String, text: String, who: String, due: String): FamilyList =
-    parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("text", text).put("who", who).put("due", due)))
+suspend fun Api.editListItem(id: String, item: String, text: String, who: String, due: String, url: String? = null, points: Int? = null): FamilyList =
+    parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("text", text).put("who", who).put("due", due).apply {
+        if (url != null) put("url", url)
+        if (points != null) put("points", points)
+    }))
+/** A bonus for finishing the whole list (0: none); a parent sets it. */
+suspend fun Api.setListPoints(id: String, points: Int): FamilyList =
+    parseList(call("POST", "/api/lists/$id/points", JSONObject().put("points", points)))
 suspend fun Api.pinList(id: String, pinned: Boolean) { call("POST", "/api/lists/$id/pin", JSONObject().put("pinned", pinned)) }
 suspend fun Api.removeListItem(id: String, item: String): FamilyList = parseList(call("POST", "/api/lists/$id/items/$item/delete"))
 suspend fun Api.clearList(id: String): FamilyList = parseList(call("POST", "/api/lists/$id/clear"))
@@ -264,6 +281,8 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ListItem?>(null) }
     var sharing by remember { mutableStateOf(false) }
+    var settingPoints by remember { mutableStateOf(false) }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val api = { Api(prefs.serverUrl, prefs.token) }
     // Shared with you to look at: no ticking, adding or changing (the server holds to it too).
     val viewOnly = l.access == "view"
@@ -282,6 +301,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (mine) DropdownMenuItem(text = { Text(if (l.view.size + l.edit.size > 0) "Sharing…" else "Share this list…") }, onClick = { menu = false; sharing = true })
+                            if (data.canPoints) DropdownMenuItem(text = { Text(if (l.points > 0) "Points for finishing: ${l.points}…" else "Points for finishing…") }, onClick = { menu = false; settingPoints = true })
                             // Clearing takes away the ticked items this person may delete; others' stay.
                             if (l.items.any { it.done && it.canDelete }) DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
                             if (l.canDelete) DropdownMenuItem(text = { Text("Retire this list") }, onClick = {
@@ -316,7 +336,17 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                         color = if (it.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                                     val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.due.ifEmpty { null }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }).joinToString(" · ")
                                     if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    // A link: its own tap target, apart from ticking the item.
+                                    if (it.url.isNotEmpty()) {
+                                        val host = runCatching { android.net.Uri.parse(it.url).host?.removePrefix("www.") }.getOrNull() ?: it.url
+                                        Text("🔗 $host", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+                                            textDecoration = TextDecoration.Underline,
+                                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Open the link") { runCatching { uri.openUri(it.url) } }
+                                                .padding(vertical = 6.dp, horizontal = 2.dp))
+                                    }
                                 }
+                                if (it.points > 0) Text("⭐ ${it.points}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 8.dp))
                             }
                             DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
                                 // A fence: arriving there while it's not done sends a reminder.
@@ -349,10 +379,24 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
         }
     }
     editing?.let { e ->
-        EditItemDialog(e, people, onDismiss = { editing = null }) { t, w, d ->
+        EditItemDialog(e, people, data.canPoints, onDismiss = { editing = null }) { t, w, d, u, p ->
             editing = null
-            act { api().editListItem(l.id, e.id, t, w, d) }
+            act { api().editListItem(l.id, e.id, t, w, d, u, p) }
         }
+    }
+    if (settingPoints) {
+        var n by remember { mutableStateOf(if (l.points > 0) l.points.toString() else "") }
+        AlertDialog(
+            onDismissRequest = { settingPoints = false },
+            title = { Text("Points for finishing") },
+            text = {
+                OutlinedTextField(n, { n = it.filter(Char::isDigit).take(4) }, label = { Text("Points (0 for none)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = { Text("Paid once when every item is done, to whoever the list is for (or whoever finishes it).") })
+            },
+            confirmButton = { TextButton(onClick = { settingPoints = false; act { api().setListPoints(l.id, (n.toIntOrNull() ?: 0).coerceIn(0, 1000)) } }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { settingPoints = false }) { Text("Cancel") } },
+        )
     }
     if (sharing) ShareListDialog(l, people.filter { it.id != prefs.memberId && it.role != "dependent" && !it.display }, onDismiss = { sharing = false }) { view, edit ->
         sharing = false
@@ -402,9 +446,11 @@ private fun ShareListDialog(l: FamilyList, people: List<Member>, onDismiss: () -
 /** Changing an item after it's made: its words, who it's for and its day. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditItemDialog(item: ListItem, people: List<Member>, onDismiss: () -> Unit, onSave: (String, String, String) -> Unit) {
+private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Boolean, onDismiss: () -> Unit, onSave: (String, String, String, String, Int?) -> Unit) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(item.text) }
+    var url by remember { mutableStateOf(item.url) }
+    var points by remember { mutableStateOf(if (item.points > 0) item.points.toString() else "") }
     var who by remember { mutableStateOf(item.who) }
     var due by remember { mutableStateOf(item.due) }
     AlertDialog(
@@ -429,9 +475,13 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, onDismiss: () -
                     }) { Text(if (due.isEmpty()) "Add a day" else "Day: $due") }
                     if (due.isNotEmpty()) TextButton(onClick = { due = "" }) { Text("No day") }
                 }
+                OutlinedTextField(url, { url = it.take(500).trim() }, label = { Text("Link (optional)") }, placeholder = { Text("https://…") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+                if (canPoints) OutlinedTextField(points, { points = it.filter(Char::isDigit).take(4) }, label = { Text("Points for doing it") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim(), who, due) }) { Text("Save") } },
+        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim(), who, due, url.trim(), if (canPoints) (points.toIntOrNull() ?: 0).coerceIn(0, 1000) else null) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

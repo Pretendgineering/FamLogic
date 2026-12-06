@@ -20,10 +20,12 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -47,6 +49,12 @@ type ListItem struct {
 	// By: who added it ("" before 0.79 or written by hand); CanDelete: the person asking may delete it.
 	By        string `json:"-"`
 	CanDelete bool   `json:"canDelete,omitempty"`
+	// URL: a link that goes with it (🔗 https://… in the note), opened by tapping it, not the box.
+	URL string `json:"url,omitempty"`
+	// Points: earned for doing it (⭐ 5), once: Earner (%%pts:<id>%%) is who got them, so ticking
+	// it again doesn't pay twice, and taking the tick back takes them back from the same person.
+	Points int    `json:"points,omitempty"`
+	Earner string `json:"-"`
 }
 
 type List struct {
@@ -76,6 +84,10 @@ type List struct {
 	View   []string `json:"view,omitempty"`
 	Edit   []string `json:"edit,omitempty"`
 	Access string   `json:"access,omitempty"`
+	// Points: a bonus for finishing the whole list (front matter points), paid once: BonusTo
+	// (points_to) is who got it, cleared (and the points taken back) if the list is reopened.
+	Points  int    `json:"points,omitempty"`
+	BonusTo string `json:"-"`
 }
 
 type lists struct {
@@ -109,6 +121,10 @@ var (
 	// byMarkRe: who added an item, as an Obsidian comment (hidden when the note is read):
 	// %%by:<member id>%%. Only for deciding who may delete it (see deletes.go).
 	byMarkRe = regexp.MustCompile(`\s*%%by:([^%\s]+)%%`)
+	// 🔗 https://…: a link; ⭐ 5: points for doing it; %%pts:<member id>%%: who earned them.
+	linkMarkRe   = regexp.MustCompile(`\s*🔗\s*(https?://\S+)`)
+	pointsMarkRe = regexp.MustCompile(`\s*⭐\s*(\d{1,4})\b`)
+	earnMarkRe   = regexp.MustCompile(`\s*%%pts:([^%\s]+)%%`)
 )
 
 func (l *lists) dirs() []string {
@@ -183,6 +199,10 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	if p, _ := n.field("paused"); p == "true" {
 		ls.Paused = true
 	}
+	if p, _ := n.field("points"); p != "" {
+		ls.Points, _ = strconv.Atoi(p)
+	}
+	ls.BonusTo, _ = n.field("points_to")
 	section := ""
 	seen := map[string]int{}
 	for _, line := range strings.Split(n.body, "\n") {
@@ -227,6 +247,18 @@ func parseItem(raw string, members []Member) ListItem {
 		it.By = m[1]
 		text = byMarkRe.ReplaceAllString(text, "")
 	}
+	if m := earnMarkRe.FindStringSubmatch(text); m != nil {
+		it.Earner = m[1]
+		text = earnMarkRe.ReplaceAllString(text, "")
+	}
+	if m := linkMarkRe.FindStringSubmatch(text); m != nil {
+		it.URL = m[1]
+		text = linkMarkRe.ReplaceAllString(text, "")
+	}
+	if m := pointsMarkRe.FindStringSubmatch(text); m != nil {
+		it.Points, _ = strconv.Atoi(m[1])
+		text = pointsMarkRe.ReplaceAllString(text, "")
+	}
 	if m := doneMarkRe.FindStringSubmatch(text); m != nil {
 		it.DoneOn = m[1]
 		text = doneMarkRe.ReplaceAllString(text, "")
@@ -252,7 +284,7 @@ func parseItem(raw string, members []Member) ListItem {
 
 // itemID: the item's text (without the done mark), plus how many identical items came first.
 func itemID(raw string, seen map[string]int) string {
-	key := strings.TrimSpace(doneMarkRe.ReplaceAllString(raw, ""))
+	key := strings.TrimSpace(earnMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""))
 	h := sha1.Sum([]byte(key))
 	id := hex.EncodeToString(h[:4])
 	seen[id]++
@@ -377,6 +409,18 @@ func itemLine(text, whoID, due, fence string, members []Member, leave ...bool) s
 	return s
 }
 
+// itemExtras: an item's link and points, after its other marks.
+func itemExtras(url string, points int) string {
+	s := ""
+	if url != "" {
+		s += " 🔗 " + url
+	}
+	if points > 0 {
+		s += " ⭐ " + strconv.Itoa(points)
+	}
+	return s
+}
+
 func fenceMark(leave bool) string {
 	if leave {
 		return " 🚪 "
@@ -401,8 +445,13 @@ func (l *lists) addItem(id, text, whoID, due, section string, members []Member, 
 // addItemBy adds an item, noting who added it (by; "" when FamLogic adds it itself). leave:
 // its fence reminder is for leaving there.
 func (l *lists) addItemBy(id, text, whoID, due, section, fence, by string, members []Member, leave ...bool) (List, error) {
+	return l.addItemWith(id, text, whoID, due, section, fence, by, "", 0, members, leave...)
+}
+
+// addItemWith adds an item with a link and points too.
+func (l *lists) addItemWith(id, text, whoID, due, section, fence, by, url string, points int, members []Member, leave ...bool) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
-		line := withBy(itemLine(text, whoID, due, fence, members, leave...), by)
+		line := withBy(itemLine(text, whoID, due, fence, members, leave...)+itemExtras(url, points), by)
 		// At the end of its section (or the end of the note).
 		at := len(lines)
 		if section != "" {
@@ -435,24 +484,94 @@ func (l *lists) addItemBy(id, text, whoID, due, section, fence, by string, membe
 }
 
 func (l *lists) setDone(id, item string, done bool, members []Member) (List, error) {
-	return l.edit(id, members, func(lines []string) ([]string, error) {
+	got, _, err := l.setDoneFor(id, item, done, "", members)
+	return got, err
+}
+
+// pointsChange: what a tick did to points. To got Points for it; From had them taken back.
+type pointsChange struct {
+	To, From string
+	Points   int
+}
+
+// setDoneFor ticks an item (or takes the tick back). Ticking one with points that isn't done yet
+// pays them to earner (if any) and notes who, in the same write; taking the tick back takes them
+// back from whoever got them. Already done (or not) changes nothing, so nothing is paid twice.
+func (l *lists) setDoneFor(id, item string, done bool, earner string, members []Member) (List, pointsChange, error) {
+	var pc pointsChange
+	got, err := l.edit(id, members, func(lines []string) ([]string, error) {
 		i := lineOf(lines, item)
 		if i < 0 {
 			return nil, errNoItem
 		}
 		m := taskLineRe.FindStringSubmatch(lines[i])
-		by := ""
-		if b := byMarkRe.FindStringSubmatch(m[3]); b != nil {
-			by = b[1]
-		}
-		text := strings.TrimSpace(byMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""))
-		if done {
-			lines[i] = withBy(m[1]+"- [x] "+text+" ✅ "+today(), by)
-		} else {
-			lines[i] = withBy(m[1]+"- [ ] "+text, by)
+		cur := parseItem(m[3], members)
+		was := m[2] != " "
+		text := strings.TrimSpace(earnMarkRe.ReplaceAllString(byMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""), ""))
+		switch {
+		case done && was:
+			return lines, nil // already done: as it is
+		case done:
+			ln := m[1] + "- [x] " + text + " ✅ " + today()
+			if cur.Points > 0 && earner != "" {
+				ln += " %%pts:" + earner + "%%"
+				pc = pointsChange{To: earner, Points: cur.Points}
+			}
+			lines[i] = withBy(ln, cur.By)
+		default:
+			if was && cur.Earner != "" && cur.Points > 0 {
+				pc = pointsChange{From: cur.Earner, Points: cur.Points}
+			}
+			lines[i] = withBy(m[1]+"- [ ] "+text, cur.By)
 		}
 		return lines, nil
 	})
+	return got, pc, err
+}
+
+// settleBonus pays a list's bonus to earner when every item is done and nobody has had it, and
+// takes it back (from whoever had it) when it's no longer all done.
+func (l *lists) settleBonus(id, earner string, members []Member) (pointsChange, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n, kind, err := l.find(id)
+	if err != nil {
+		return pointsChange{}, err
+	}
+	ls := l.parse(n, id, kind, members)
+	all := len(ls.Items) > 0
+	for _, it := range ls.Items {
+		all = all && it.Done
+	}
+	switch {
+	case all && ls.Points > 0 && ls.BonusTo == "" && earner != "":
+		return pointsChange{To: earner, Points: ls.Points}, noteWriteFront(n, [][2]string{{"points_to", earner}})
+	case !all && ls.BonusTo != "":
+		return pointsChange{From: ls.BonusTo, Points: ls.Points}, noteWriteFront(n, [][2]string{{"points_to", ""}})
+	}
+	return pointsChange{}, nil
+}
+
+// setPoints sets a list's finishing bonus (0: none).
+func (l *lists) setPoints(id string, points int, members []Member) (List, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n, kind, err := l.find(id)
+	if err != nil {
+		return List{}, err
+	}
+	v := ""
+	if points > 0 {
+		v = strconv.Itoa(points)
+	}
+	if err := noteWriteFront(n, [][2]string{{"points", v}}); err != nil {
+		return List{}, err
+	}
+	n, kind, err = l.find(id)
+	if err != nil {
+		return List{}, err
+	}
+	return l.parse(n, id, kind, members), nil
 }
 
 // setFence sets (or, with "", clears) an item's fence: on arriving there, or (leave) leaving.
@@ -478,6 +597,20 @@ func (l *lists) setFence(id, item, fence string, members []Member, leave ...bool
 // setItem changes an item's text, who and due date (nil keeps one as it is),
 // keeping whether it's done and its fence.
 func (l *lists) setItem(id, item string, text, whoID, due, fence *string, members []Member, leave ...*bool) (List, error) {
+	return l.setItemFull(id, item, itemChange{Text: text, Who: whoID, Due: due, Fence: fence, Leave: append(leave, nil)[0]}, members)
+}
+
+// itemChange: what to change on an item (nil: keep it).
+type itemChange struct {
+	Text, Who, Due, Fence, URL *string
+	Leave                      *bool
+	Points                     *int
+}
+
+// setItemFull changes an item, keeping whether it's done (and who earned its points).
+func (l *lists) setItemFull(id, item string, c itemChange, members []Member) (List, error) {
+	text, whoID, due, fence := c.Text, c.Who, c.Due, c.Fence
+	leave := []*bool{c.Leave}
 	return l.edit(id, members, func(lines []string) ([]string, error) {
 		i := lineOf(lines, item)
 		if i < 0 {
@@ -500,11 +633,20 @@ func (l *lists) setItem(id, item string, text, whoID, due, fence *string, member
 		if len(leave) > 0 && leave[0] != nil {
 			cur.FenceLeave = *leave[0]
 		}
-		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave)
+		if c.URL != nil {
+			cur.URL = *c.URL
+		}
+		if c.Points != nil {
+			cur.Points = *c.Points
+		}
+		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave) + itemExtras(cur.URL, cur.Points)
 		if m[2] != " " {
 			ln = strings.Replace(ln, "- [ ] ", "- [x] ", 1)
 			if cur.DoneOn != "" {
 				ln += " ✅ " + cur.DoneOn
+			}
+			if cur.Earner != "" {
+				ln += " %%pts:" + cur.Earner + "%%"
 			}
 		}
 		lines[i] = withBy(ln, cur.By)
@@ -760,7 +902,8 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pinned && !out[j].Pinned })
 	level := s.listsLevel(me)
 	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "level": level, "adminMode": adminMode, "canAdminMode": isFamilyAdmin(me) && hasOwnList(me),
-		"canEdit": isAdult(me) || levelAtLeast(level, LevelFull), "canAdd": isAdult(me) || levelAtLeast(level, LevelAdd)})
+		"canEdit": isAdult(me) || levelAtLeast(level, LevelFull), "canAdd": isAdult(me) || levelAtLeast(level, LevelAdd),
+		"canPoints": mayChangePoints(me)})
 }
 
 // PUT /api/lists/{id}/pin {pinned}: pins a list to the top for this person only.
@@ -887,9 +1030,19 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		Section string `json:"section"`
 		Fence   string `json:"fence"`
 		// FenceLeave: remind on leaving the fence, not arriving.
-		FenceLeave bool `json:"fenceLeave"`
+		FenceLeave bool   `json:"fenceLeave"`
+		URL        string `json:"url"`
+		Points     int    `json:"points"`
 	}
 	if !readJSON(w, r, &body) {
+		return
+	}
+	url, ok := cleanItemURL(body.URL)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "a link starts with http:// or https:// and has no spaces")
+		return
+	}
+	if !s.pointsOK(w, me, body.Points) {
 		return
 	}
 	text := strings.Join(strings.Fields(body.Text), " ")
@@ -901,7 +1054,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
 		return
 	}
-	got, err := s.lists.addItemBy(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, s.store.Members(), body.FenceLeave)
+	got, err := s.lists.addItemWith(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, url, body.Points, s.store.Members(), body.FenceLeave)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
@@ -919,12 +1072,14 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		return
 	}
 	var body struct {
-		Done  bool    `json:"done"`
-		Fence *string `json:"fence"`
-		Leave *bool   `json:"fenceLeave"`
-		Text  *string `json:"text"`
-		Who   *string `json:"who"`
-		Due   *string `json:"due"`
+		Done   bool    `json:"done"`
+		Fence  *string `json:"fence"`
+		Leave  *bool   `json:"fenceLeave"`
+		Text   *string `json:"text"`
+		Who    *string `json:"who"`
+		Due    *string `json:"due"`
+		URL    *string `json:"url"`
+		Points *int    `json:"points"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -938,7 +1093,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 	}
 	var got List
 	var err error
-	if body.Text != nil || body.Who != nil || body.Due != nil {
+	if body.Text != nil || body.Who != nil || body.Due != nil || body.URL != nil || body.Points != nil {
 		// Changing the item itself.
 		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
@@ -956,7 +1111,18 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
 			return
 		}
-		got, err = s.lists.setItem(l.ID, r.PathValue("item"), body.Text, body.Who, body.Due, body.Fence, s.store.Members(), body.Leave)
+		if body.URL != nil {
+			u, ok := cleanItemURL(*body.URL)
+			if !ok {
+				writeError(w, http.StatusBadRequest, "a link starts with http:// or https:// and has no spaces")
+				return
+			}
+			body.URL = &u
+		}
+		if body.Points != nil && !s.pointsOK(w, me, *body.Points) {
+			return
+		}
+		got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points}, s.store.Members())
 	} else if body.Fence != nil {
 		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
@@ -964,7 +1130,27 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		}
 		got, err = s.lists.setFence(l.ID, r.PathValue("item"), *body.Fence, s.store.Members(), body.Leave != nil && *body.Leave)
 	} else {
-		got, err = s.lists.setDone(l.ID, r.PathValue("item"), body.Done, s.store.Members())
+		members := s.store.Members()
+		var it ListItem
+		for _, x := range l.Items {
+			if x.ID == r.PathValue("item") {
+				it = x
+			}
+		}
+		earner := pointsEarner(me, it.Who, members)
+		var pc pointsChange
+		got, pc, err = s.lists.setDoneFor(l.ID, r.PathValue("item"), body.Done, earner, members)
+		if err == nil {
+			s.payPoints(pc)
+			bonusTo := earner // the bonus: whoever the list is for, if one person; else who finished it
+			if len(l.Who) == 1 {
+				bonusTo = pointsEarner(me, l.Who[0], members)
+			}
+			if bc, berr := s.lists.settleBonus(l.ID, bonusTo, members); berr == nil && (bc.To != "" || bc.From != "") {
+				s.payPoints(bc)
+				got, _ = s.lists.get(l.ID, members)
+			}
+		}
 	}
 	if errors.Is(err, errNoItem) {
 		writeError(w, http.StatusNotFound, "that item isn't there any more")
@@ -1029,6 +1215,98 @@ func (s *Server) handleClearList(w http.ResponseWriter, r *http.Request, me *Mem
 	// Only the ticked items this person may delete: someone else's stay, ticked, for them or an admin.
 	owner := s.listOwner(l)
 	got, err := s.lists.clearDone(l.ID, s.store.Members(), func(it ListItem) bool { return mayDeleteOwn(me, it.By, owner) })
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't save")
+		return
+	}
+	s.writeList(w, me, got)
+}
+
+// cleanItemURL: an item's link, trimmed ("" for none); ok is false for anything but a plain
+// http(s) address.
+func cleanItemURL(u string) (string, bool) {
+	u = strings.TrimSpace(u)
+	if u == "" {
+		return "", true
+	}
+	// No spaces (the note's marks are space-separated) and no %% (the note's hidden comments).
+	if len(u) > 500 || strings.ContainsAny(u, " \t\r\n") || strings.Contains(u, "%%") {
+		return "", false
+	}
+	p, err := neturl.Parse(u)
+	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" {
+		return "", false
+	}
+	return u, true
+}
+
+// pointsOK: points on a list or item are set as rewards are: by a parent, 0 to 1000.
+func (s *Server) pointsOK(w http.ResponseWriter, me *Member, points int) bool {
+	if points == 0 {
+		return true
+	}
+	if points < 0 || points > 1000 {
+		writeError(w, http.StatusBadRequest, "points are 0 to 1000")
+		return false
+	}
+	if !mayChangePoints(me) {
+		writeError(w, http.StatusForbidden, "only a parent puts points on things")
+		return false
+	}
+	return true
+}
+
+// pointsEarner: who gets the points for ticking something: the person it's for, or else the
+// person ticking it. Never a family display, the console login or an agent (nobody, then).
+func pointsEarner(me *Member, forWho string, members []Member) string {
+	id := forWho
+	if id == "" || id == "everyone" {
+		if me == nil || !hasOwnList(me) {
+			return ""
+		}
+		id = me.ID
+	}
+	for _, m := range members {
+		if m.ID == id && !m.Display && m.role() != RoleDependent {
+			return id
+		}
+	}
+	return ""
+}
+
+// payPoints applies a points change from a tick.
+func (s *Server) payPoints(pc pointsChange) {
+	if pc.To != "" && pc.Points > 0 {
+		s.store.AddStars(pc.To, pc.Points)
+	}
+	if pc.From != "" && pc.Points > 0 {
+		s.store.AddStars(pc.From, -pc.Points)
+	}
+}
+
+// PUT /api/lists/{id}/points {points}: a bonus for finishing the whole list (0: none). A parent sets it.
+func (s *Server) handleListPoints(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.listsSetup(w, me) {
+		return
+	}
+	l, ok := s.visibleList(w, r, me)
+	if !ok {
+		return
+	}
+	var body struct {
+		Points int `json:"points"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if !mayChangePoints(me) {
+		writeError(w, http.StatusForbidden, "only a parent puts points on things")
+		return
+	}
+	if !s.pointsOK(w, me, body.Points) {
+		return
+	}
+	got, err := s.lists.setPoints(l.ID, body.Points, s.store.Members())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return

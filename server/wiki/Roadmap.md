@@ -184,6 +184,10 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.84.0: links and points on list items
+- **A link with an item:** add one when changing an item (console: Edit; app: hold an item → Change…). It shows beside the item as its own tappable text (the site's name), separate from the tick, and opens in the browser. Only plain http(s) addresses.
+- **Points on items and lists:** a parent can give an item points for doing it, and a list a bonus for finishing it all. Points go once to whoever the item (or list) is for, or else whoever ticks it; ticking again pays nothing, and taking the tick back takes them back from the same person, so nothing is paid twice. Family displays never earn points. In the note, `🔗 link` and `⭐ 5` sit on the item's line, and the list's bonus is `points` in its front matter.
+
 ### ✅ 0.83.0: reminders stay private, Admin Mode in Settings, Bills on the bar
 - **Everyone's place reminders** (the console's and app's "all reminders") now shows each grown-up only their own, the ones they set for someone else, and, for an admin in Admin Mode or the console login, children's. Another grown-up's own reminders were visible to every grown-up; they aren't any more.
 - **A family display keeps to the family's things:** a TV or wall tablet already showed only the family's lists, chores and routines; now it also can't tick, undo or change one person's (a list just for Dad, one person's chore or routine) by asking the server directly.

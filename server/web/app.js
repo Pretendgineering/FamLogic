@@ -1140,6 +1140,7 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c.8 1.4 2 2.1 3.5 2.1s2.7-.7 3.5-2.1"/><path d="M9.2 9.6v.6M14.8 9.6v.6"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/>',
@@ -4144,13 +4145,17 @@ async function renderLists(box, force = false) {
     const fence = places.length ? fencePicker(it.fence || "", "No fence") : null;
     const leave = fence ? el("select", { "aria-label": "Arriving or leaving" }, el("option", { value: "" }, "on arriving"), el("option", { value: "1" }, "on leaving")) : null;
     if (leave) { leave.value = it.fenceLeave ? "1" : ""; leave.hidden = !fence.value; fence.addEventListener("change", () => { leave.hidden = !fence.value; }); }
+    const link = el("input", { type: "url", value: it.url || "", placeholder: "A link (optional): https://…", maxlength: "500", "aria-label": "Link" });
+    const pts = data.canPoints ? el("input", { type: "number", min: "0", max: "1000", value: it.points || "", placeholder: "0", "aria-label": "Points for doing it", class: "points-in" }) : null;
     const done = () => { listItemEditing = ""; renderLists(box, true); };
     const form = el("form", { class: "item-edit" }, text, el("div", { class: "row" }, who, due, fence, leave),
+      el("div", { class: "row" }, el("label", { class: "grow" }, "Link", link), pts ? el("label", { class: "stacked-label" }, "Points", pts) : null),
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: done }, "Cancel")));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (!text.value.trim()) return;
-      const body = { text: text.value.trim(), who: who.value, due: due.value };
+      const body = { text: text.value.trim(), who: who.value, due: due.value, url: link.value.trim() };
+      if (pts) body.points = Math.max(0, Math.min(1000, Number(pts.value) || 0));
       if (fence) { body.fence = fence.value; body.fenceLeave = !!(fence.value && leave.value); }
       listItemEditing = "";
       act("PATCH", `/api/lists/${l.id}/items/${it.id}`, body);
@@ -4175,7 +4180,7 @@ async function renderLists(box, force = false) {
     const head = el("div", { class: "list-head clickable", role: "button", tabindex: "0", "aria-expanded": String(open), onclick: (ev) => toggle(ev.currentTarget.parentElement),
       onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev.currentTarget.parentElement); } } },
       el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
-      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done"].filter(Boolean).join(" · ")));
+      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done", l.points ? `⭐ ${l.points} for finishing` : ""].filter(Boolean).join(" · ")));
     if (!open) return el("div", { class: "panel list-card" }, head);
     const viewOnly = l.access === "view"; // shared with me to look at, not to change
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
@@ -4187,7 +4192,12 @@ async function renderLists(box, force = false) {
       const who = people.find((p) => p.id === it.who);
       const fenceTag = it.fence ? el("button", { type: "button", class: "fence-tag", title: "Remove the fence reminder",
         onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, iconNode("pin"), (it.fenceLeave ? "leaving " : "") + it.fence, iconNode("close")) : null;
-      return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)),
+      // A link is its own tappable text beside the item, not part of the tick box.
+      let host = "";
+      try { host = it.url ? new URL(it.url).hostname.replace(/^www\./, "") : ""; } catch (_) {}
+      const linkTag = it.url && host ? el("a", { class: "item-link", href: it.url, target: "_blank", rel: "noopener noreferrer", title: it.url }, iconNode("link"), host) : null;
+      const ptsTag = it.points ? el("span", { class: "badge points-badge", title: `${it.points} points for doing it` }, `⭐ ${it.points}`) : null;
+      return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)), linkTag, ptsTag,
         el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag,
         data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, it.canDelete ? rm : null);
     });
@@ -4202,6 +4212,13 @@ async function renderLists(box, force = false) {
     clear.addEventListener("click", () => act("POST", `/api/lists/${l.id}/clear`));
     const retire = el("button", { type: "button", class: "link" }, "Retire list");
     retire.addEventListener("click", () => { if (confirm(`Retire "${l.title}"? Its note stays in the vault.`)) act("DELETE", `/api/lists/${l.id}`); });
+    // A bonus for finishing the whole list (a parent sets it): paid once, to whoever it's for.
+    let bonus = null;
+    if (data.canPoints && !viewOnly) {
+      const n = el("input", { type: "number", min: "0", max: "1000", value: l.points || "", placeholder: "0", class: "points-in", "aria-label": "Points for finishing the list" });
+      bonus = el("form", { class: "row list-points" }, el("label", { class: "stacked-label" }, "Points for finishing it all", n), el("button", { type: "submit", class: "secondary" }, "Set"));
+      bonus.addEventListener("submit", (ev) => { ev.preventDefault(); act("PUT", `/api/lists/${l.id}/points`, { points: Math.max(0, Math.min(1000, Number(n.value) || 0)) }); });
+    }
     const opening = listJustOpened === l.id;
     if (opening) listJustOpened = "";
     const mine = l.personal && (l.who || [])[0] === (me.member || {}).id;
@@ -4209,7 +4226,7 @@ async function renderLists(box, force = false) {
       el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows),
         viewOnly ? el("p", { class: "muted small" }, "Shared with you to look at. Only its owner changes it.") : add,
         el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
-        mine ? shareBox(l) : null)));
+        bonus, mine ? shareBox(l) : null)));
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
