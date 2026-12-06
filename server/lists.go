@@ -89,7 +89,10 @@ type List struct {
 	Ended       map[string]string `json:"ended,omitempty"`
 	Pinned      bool              `json:"pinned,omitempty"` // pinned by the person asking
 	Items       []ListItem        `json:"items"`
-	File        string            `json:"file"`
+	// Refs: plain bullet lines ("- the code is 4412"), kept with the list for reference and never
+	// ticked: not steps, not counted, no points. Their ids start with r.
+	Refs []ListRef `json:"refs,omitempty"`
+	File string    `json:"file"`
 	// By: who made it (added_by; "" before 0.79 or written by hand); CanDelete: the person asking may delete it.
 	By        string `json:"-"`
 	CanDelete bool   `json:"canDelete,omitempty"`
@@ -133,6 +136,8 @@ func newRoutines(v *Vault) *lists {
 
 var (
 	taskLineRe = regexp.MustCompile(`^(\s*)- \[( |x|X)\] (.*)$`)
+	// refLineRe: a plain bullet, not a task line (no [ ] box).
+	refLineRe  = regexp.MustCompile(`^(\s*)[-*+] (.*\S.*)$`)
 	dueMarkRe  = regexp.MustCompile(`\s*📅\s*(\d{4}-\d{2}-\d{2})`)
 	doneMarkRe = regexp.MustCompile(`\s*✅\s*(\d{4}-\d{2}-\d{2})`)
 	// 📍 Grocery_store: a fence, spaces written as underscores (like @who).
@@ -236,7 +241,7 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 		ls.Each = true
 	}
 	section := ""
-	seen := map[string]int{}
+	seen, seenRef := map[string]int{}, map[string]int{}
 	for _, line := range strings.Split(n.body, "\n") {
 		if h, ok := strings.CutPrefix(line, "# "); ok && ls.Title == "" {
 			ls.Title = strings.TrimSpace(h)
@@ -248,6 +253,10 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 		}
 		m := taskLineRe.FindStringSubmatch(line)
 		if m == nil {
+			if r := refLineRe.FindStringSubmatch(line); r != nil && !strings.HasPrefix(strings.TrimSpace(r[2]), "[") {
+				it := parseItem(r[2], members)
+				ls.Refs = append(ls.Refs, ListRef{ID: "r" + itemID(r[2], seenRef), Text: it.Text, URL: it.URL, Section: section})
+			}
 			continue
 		}
 		it := parseItem(m[3], members)
@@ -439,6 +448,52 @@ func lineOf(lines []string, itemIDWanted string) int {
 
 var errNoItem = errors.New("no such item")
 
+// ListRef: a plain bullet line on a list (see List.Refs).
+type ListRef struct {
+	ID      string `json:"id"`
+	Text    string `json:"text"`
+	URL     string `json:"url,omitempty"`
+	Section string `json:"section,omitempty"`
+}
+
+// refLineOf finds the line of a reference line's id.
+func refLineOf(lines []string, id string) int {
+	seen := map[string]int{}
+	for i, line := range lines {
+		if taskLineRe.MatchString(line) {
+			continue
+		}
+		if r := refLineRe.FindStringSubmatch(line); r != nil && !strings.HasPrefix(strings.TrimSpace(r[2]), "[") && "r"+itemID(r[2], seen) == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// setRef changes a reference line's words (and link), keeping who added it; with text nil it
+// removes it, if may says yes to who added it (errCantDelete if not), as for an item.
+func (l *lists) setRef(id, ref string, text *string, url string, members []Member, may func(by string) bool) (List, error) {
+	return l.edit(id, members, func(lines []string) ([]string, error) {
+		i := refLineOf(lines, ref)
+		if i < 0 {
+			return nil, errNoItem
+		}
+		by := ""
+		if b := byMarkRe.FindStringSubmatch(lines[i]); b != nil {
+			by = b[1]
+		}
+		if text == nil {
+			if !may(by) {
+				return nil, errCantDelete
+			}
+			return append(lines[:i], lines[i+1:]...), nil
+		}
+		indent := refLineRe.FindStringSubmatch(lines[i])[1]
+		lines[i] = withBy(indent+"- "+strings.TrimSpace(*text)+itemExtras(url, 0), by)
+		return lines, nil
+	})
+}
+
 // itemLine writes an item as a task line.
 func itemLine(text, whoID, due, fence string, members []Member, leave ...bool) string {
 	s := "- [ ] " + strings.TrimSpace(text)
@@ -499,8 +554,17 @@ func (l *lists) addItemBy(id, text, whoID, due, section, fence, by string, membe
 
 // addItemWith adds an item with a link and points too.
 func (l *lists) addItemWith(id, text, whoID, due, section, fence, by, url string, points int, members []Member, leave ...bool) (List, error) {
+	return l.addLine(id, withBy(itemLine(text, whoID, due, fence, members, leave...)+itemExtras(url, points), by), section, members)
+}
+
+// addRef adds a plain reference line (see List.Refs).
+func (l *lists) addRef(id, text, section, url, by string, members []Member) (List, error) {
+	return l.addLine(id, withBy("- "+strings.TrimSpace(text)+itemExtras(url, 0), by), section, members)
+}
+
+// addLine puts a line at the end of its section (made if need be), or of the note.
+func (l *lists) addLine(id, line, section string, members []Member) (List, error) {
 	return l.edit(id, members, func(lines []string) ([]string, error) {
-		line := withBy(itemLine(text, whoID, due, fence, members, leave...)+itemExtras(url, points), by)
 		// At the end of its section (or the end of the note).
 		at := len(lines)
 		if section != "" {
@@ -1109,6 +1173,8 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		FenceLeave bool   `json:"fenceLeave"`
 		URL        string `json:"url"`
 		Points     int    `json:"points"`
+		// Ref: a plain line kept for reference, not something to tick.
+		Ref bool `json:"ref"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -1130,7 +1196,13 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, "due is a date: YYYY-MM-DD")
 		return
 	}
-	got, err := s.lists.addItemWith(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, url, body.Points, s.store.Members(), body.FenceLeave)
+	var got List
+	var err error
+	if body.Ref {
+		got, err = s.lists.addRef(l.ID, text, strings.TrimSpace(body.Section), url, me.ID, s.store.Members())
+	} else {
+		got, err = s.lists.addItemWith(l.ID, text, body.Who, body.Due, strings.TrimSpace(body.Section), body.Fence, me.ID, url, body.Points, s.store.Members(), body.FenceLeave)
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
@@ -1200,7 +1272,29 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		if body.Points != nil && !s.pointsOK(w, me, *body.Points) {
 			return
 		}
-		got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points}, s.store.Members())
+		if ref := r.PathValue("item"); strings.HasPrefix(ref, "r") {
+			// A reference line: its words and link; there's no one, date or points on one.
+			if body.Text == nil {
+				writeError(w, http.StatusBadRequest, "a line kept for reference has only words and a link")
+				return
+			}
+			url := ""
+			if body.URL != nil {
+				url = *body.URL
+			} else {
+				for _, x := range l.Refs {
+					if x.ID == ref {
+						url = x.URL
+					}
+				}
+			}
+			got, err = s.lists.setRef(l.ID, ref, body.Text, url, s.store.Members(), nil)
+		} else {
+			got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points}, s.store.Members())
+		}
+	} else if strings.HasPrefix(r.PathValue("item"), "r") {
+		writeError(w, http.StatusBadRequest, "that line is kept for reference; there's nothing to tick")
+		return
 	} else if body.Fence != nil {
 		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
@@ -1266,7 +1360,13 @@ func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Me
 	}
 	owner := s.listOwner(l)
 	var who string
-	got, err := s.lists.removeItem(l.ID, r.PathValue("item"), s.store.Members(), func(it ListItem) bool { who = it.By; return mayDeleteOwn(me, it.By, owner) })
+	var got List
+	var err error
+	if item := r.PathValue("item"); strings.HasPrefix(item, "r") {
+		got, err = s.lists.setRef(l.ID, item, nil, "", s.store.Members(), func(by string) bool { who = by; return mayDeleteOwn(me, by, owner) })
+	} else {
+		got, err = s.lists.removeItem(l.ID, item, s.store.Members(), func(it ListItem) bool { who = it.By; return mayDeleteOwn(me, it.By, owner) })
+	}
 	if errors.Is(err, errNoItem) {
 		writeError(w, http.StatusNotFound, "that item isn't there any more")
 		return
