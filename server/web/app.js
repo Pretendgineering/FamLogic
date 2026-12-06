@@ -4135,9 +4135,10 @@ async function renderLists(box, force = false) {
       el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
       el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done"].filter(Boolean).join(" · ")));
     if (!open) return el("div", { class: "panel list-card" }, head);
+    const viewOnly = l.access === "view"; // shared with me to look at, not to change
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
       if (listItemEditing === l.id + ":" + it.id) return itemEditor(l, it);
-      const box2 = el("input", { type: "checkbox", ...(it.done ? { checked: "" } : {}) });
+      const box2 = el("input", { type: "checkbox", ...(it.done ? { checked: "" } : {}), ...(viewOnly ? { disabled: "" } : {}) });
       box2.addEventListener("change", () => act("POST", `/api/lists/${l.id}/items/${it.id}`, { done: box2.checked }));
       const rm = el("button", { type: "button", class: "link" }, "Remove");
       rm.addEventListener("click", () => act("DELETE", `/api/lists/${l.id}/items/${it.id}`));
@@ -4146,7 +4147,7 @@ async function renderLists(box, force = false) {
         onclick: () => act("PATCH", `/api/lists/${l.id}/items/${it.id}`, { fence: "" }) }, iconNode("pin"), (it.fenceLeave ? "leaving " : "") + it.fence, iconNode("close")) : null;
       return el("li", { class: it.done ? "done-item" : "" }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)),
         el("span", { class: "muted small" }, [it.section, who && who.name, it.due].filter(Boolean).join(" · ")), fenceTag,
-        data.canAdd ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, it.canDelete ? rm : null);
+        data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null, it.canDelete ? rm : null);
     });
     const input = el("input", { placeholder: "Add an item", maxlength: "200" });
     const fence = places.length ? fencePicker("", "Remind at a fence…") : null;
@@ -4161,8 +4162,12 @@ async function renderLists(box, force = false) {
     retire.addEventListener("click", () => { if (confirm(`Retire "${l.title}"? Its note stays in the vault.`)) act("DELETE", `/api/lists/${l.id}`); });
     const opening = listJustOpened === l.id;
     if (opening) listJustOpened = "";
+    const mine = l.personal && (l.who || [])[0] === (me.member || {}).id;
     return el("div", { class: "panel list-card open" }, head,
-      el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows), add, el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null))));
+      el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows),
+        viewOnly ? el("p", { class: "muted small" }, "Shared with you to look at. Only its owner changes it.") : add,
+        el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
+        mine ? shareBox(l) : null)));
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
@@ -4171,11 +4176,39 @@ async function renderLists(box, force = false) {
   const make = el("form", { class: "upkeep-add" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Name", title), el("label", {}, "Kind", kind)),
     el("div", { class: "muted small" }, "For (nobody picked: the whole family)"), tags, el("div", { class: "row" }, el("button", { type: "submit" }, "New list")));
   make.addEventListener("submit", (ev) => { ev.preventDefault(); if (title.value.trim()) act("POST", "/api/lists", { title: title.value.trim(), kind: kind.value, who: tags.chosen() }); });
-  // Whose own list: "own list" for yours; the person's name for someone else's (Admin Mode).
+  // Whose own list: "own list" for yours; the person's name for someone else's (a child's in
+  // Admin Mode, or one shared with you), and how it was shared.
   const ownListLabel = (l) => {
     const owner = (l.who || [])[0];
-    if (!owner || owner === (me.member || {}).id) return "own list";
-    return ((lastMembers.find((m) => m.id === owner) || {}).name || "Someone") + "'s own list";
+    if (!owner || owner === (me.member || {}).id) return "own list" + ((l.view || []).length + (l.edit || []).length ? " · shared" : "");
+    const name = ((lastMembers.find((m) => m.id === owner) || {}).name || "Someone") + "'s own list";
+    return l.access ? name + (l.access === "view" ? " · shared with you to look at" : " · shared with you to change") : name;
+  };
+  // Sharing your own list: each person can look at it, or also change it. Admins get only what
+  // you share, like anyone.
+  const shareBox = (l) => {
+    const choices = people.filter((m) => m.id !== (me.member || {}).id && m.access !== "display" && m.role !== "dependent");
+    if (!choices.length) return null;
+    const sels = choices.map((m) => {
+      const cur = (l.edit || []).includes(m.id) ? "edit" : (l.view || []).includes(m.id) ? "view" : "";
+      const sel = el("select", { "aria-label": `${m.name}: share`, "data-id": m.id },
+        el("option", { value: "" }, "Not shared"), el("option", { value: "view" }, "Can look"), el("option", { value: "edit" }, "Can look and change"));
+      sel.value = cur;
+      return el("label", { class: "share-row" }, el("span", {}, m.name), sel);
+    });
+    const save = el("button", { type: "button", class: "secondary" }, "Save sharing");
+    save.addEventListener("click", async () => {
+      const pick = (v) => sels.map((r) => r.querySelector("select")).filter((x) => x.value === v).map((x) => x.dataset.id);
+      try {
+        const out = await api("PUT", `/api/lists/${l.id}/sharing`, { view: pick("view"), edit: pick("edit") });
+        if ((out.viewOnly || []).length) alert(`${out.viewOnly.join(", ")} can only look: their access doesn't allow changing lists.`);
+        renderLists(box, true);
+      } catch (err) { alert(err.message); }
+    });
+    const shared = (l.view || []).length + (l.edit || []).length;
+    return el("details", { class: "share-box" }, el("summary", {}, shared ? `Shared with ${shared}` : "Share this list"),
+      el("p", { class: "muted small" }, "Only the people you choose see your own list. \"Can look and change\" lets them tick, add and change things, not delete yours or share it on."),
+      ...sels, el("div", { class: "row" }, save));
   };
   const shared = data.lists.filter((l) => l.kind !== "todos"), todos = data.lists.filter((l) => l.kind === "todos");
   const sharedCol = [el("h2", {}, "Shared lists"), el("p", { class: "muted small" }, "Things to get or pack, for anyone to tick off: shopping, a trip, a party."),

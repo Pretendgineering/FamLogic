@@ -70,6 +70,12 @@ type List struct {
 	CanDelete bool   `json:"canDelete,omitempty"`
 	// Personal: someone's own To-Do list, the one things for them go on by default.
 	Personal bool `json:"personal,omitempty"`
+	// Sharing someone's own list (see sharing.go): the people its owner let look at it (View)
+	// and change it (Edit), as member ids; only its owner is sent these. Access is how the
+	// person asking has it when it's only through such a share: "view" or "edit".
+	View   []string `json:"view,omitempty"`
+	Edit   []string `json:"edit,omitempty"`
+	Access string   `json:"access,omitempty"`
 }
 
 type lists struct {
@@ -168,6 +174,9 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	}
 	ls.When, _ = n.field("when")
 	ls.By, _ = n.field("added_by")
+	_, view := n.field("share_view")
+	_, edit := n.field("share_edit")
+	ls.View, ls.Edit = knownIDs(view, members), knownIDs(edit, members)
 	ls.Starts, _ = n.field("starts")
 	ls.Ends, _ = n.field("ends")
 	_, ls.Days = n.field("days")
@@ -581,9 +590,10 @@ func (s *Server) listsSetup(w http.ResponseWriter, me *Member) bool {
 	return true
 }
 
-// canSeeList: shared lists are everyone's; someone's to-dos are theirs and the grown-ups'.
+// canSeeList: shared lists are everyone's; someone's to-dos are theirs and the grown-ups' (but
+// not someone else's own list: see othersOwnList), and whoever its owner shared it with.
 func canSeeList(me *Member, l List) bool {
-	return len(l.Who) == 0 || actsForFamily(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID)
+	return len(l.Who) == 0 || actsForFamily(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID) || shareGrant(me, l) != ""
 }
 
 // sharedWithHouse: what a family display (a TV, a kitchen tablet) shows. Only things for
@@ -621,11 +631,14 @@ func (s *Server) visibleList(w http.ResponseWriter, r *http.Request, me *Member)
 	}
 	members := s.store.Members()
 	l, err := s.lists.get(r.PathValue("id"), members)
-	if err != nil || !canSeeList(me, l) || s.othersOwnList(me, l, s.lists.all(members)) {
-		// Someone else's own list isn't there for you unless you're an admin in Admin Mode.
+	all := s.lists.all(members)
+	if err != nil || !canSeeList(me, l) || s.othersOwnList(me, l, all) {
+		// Someone else's own list isn't there for you, unless it's a child's and you're an admin
+		// in Admin Mode, or its owner shared it with you.
 		writeError(w, http.StatusNotFound, "no such list")
 		return List{}, false
 	}
+	s.shareView(me, &l, all)
 	return l, true
 }
 
@@ -657,6 +670,11 @@ func adminModeFor(w http.ResponseWriter, r *http.Request, me *Member) (on, ok bo
 // before 0.79) still has it. Lists shared with several people, or with nobody named, aren't
 // anyone's own.
 func (s *Server) othersOwnList(me *Member, l List, all []List) bool {
+	return s.othersOwnListUnshared(me, l, all) && shareGrant(me, l) == ""
+}
+
+// othersOwnListUnshared is othersOwnList before any share its owner made (see sharing.go).
+func (s *Server) othersOwnListUnshared(me *Member, l List, all []List) bool {
 	if me == nil || len(l.Who) != 1 || containsStr(l.Who, me.ID) || (l.By != "" && l.By == me.ID) || personalOf(all, l.Who[0]) != l.ID {
 		return false
 	}
@@ -733,6 +751,7 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 		l.Personal = personal[l.ID]
 		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) && !s.othersOwnList(me, l, all) { // Admin Mode is in othersOwnList
 			l.Pinned = pins[l.ID]
+			s.shareView(me, &l, all)
 			s.markDeletable(me, &l)
 			out = append(out, l)
 		}
@@ -773,14 +792,16 @@ func (s *Server) handlePinList(w http.ResponseWriter, r *http.Request, me *Membe
 
 // markDeletable says, on a list and its items, which the person asking may delete.
 func (s *Server) markDeletable(me *Member, l *List) {
-	l.CanDelete = mayDelete(me, l.By)
-	items := isAdult(me) || levelAtLeast(s.listsLevel(me), LevelAdd)
+	owner := s.listOwner(*l)
+	l.CanDelete = l.Access == "" && mayDeleteOwn(me, l.By, owner)
+	items := (isAdult(me) || levelAtLeast(s.listsLevel(me), LevelAdd)) && l.Access != "view"
 	for i := range l.Items {
-		l.Items[i].CanDelete = items && mayDelete(me, l.Items[i].By)
+		l.Items[i].CanDelete = items && mayDeleteOwn(me, l.Items[i].By, owner)
 	}
 }
 
 func (s *Server) writeList(w http.ResponseWriter, me *Member, l List) {
+	s.shareView(me, &l, s.lists.all(s.store.Members()))
 	s.markDeletable(me, &l)
 	writeJSON(w, http.StatusOK, l)
 }
@@ -832,7 +853,7 @@ func (s *Server) handleArchiveList(w http.ResponseWriter, r *http.Request, me *M
 	if !ok {
 		return
 	}
-	if !mayDelete(me, l.By) {
+	if l.Access != "" || !mayDeleteOwn(me, l.By, s.listOwner(l)) {
 		writeError(w, http.StatusForbidden, cantDeleteWhy(l.By, s.nameOf(l.By)))
 		return
 	}
@@ -854,6 +875,9 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 	}
 	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 		writeError(w, http.StatusForbidden, "you can tick things off, but not add them")
+		return
+	}
+	if !sharedMayChange(w, l) {
 		return
 	}
 	var body struct {
@@ -903,6 +927,13 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		Due   *string `json:"due"`
 	}
 	if !readJSON(w, r, &body) {
+		return
+	}
+	if !sharedMayChange(w, l) { // seeing it isn't ticking it
+		return
+	}
+	if body.Who != nil && l.Access != "" {
+		writeError(w, http.StatusForbidden, "only "+s.nameOf(l.Who[0])+" gives things on their own list to someone")
 		return
 	}
 	var got List
@@ -958,8 +989,12 @@ func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Me
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
+	if !sharedMayChange(w, l) {
+		return
+	}
+	owner := s.listOwner(l)
 	var who string
-	got, err := s.lists.removeItem(l.ID, r.PathValue("item"), s.store.Members(), func(it ListItem) bool { who = it.By; return mayDelete(me, it.By) })
+	got, err := s.lists.removeItem(l.ID, r.PathValue("item"), s.store.Members(), func(it ListItem) bool { who = it.By; return mayDeleteOwn(me, it.By, owner) })
 	if errors.Is(err, errNoItem) {
 		writeError(w, http.StatusNotFound, "that item isn't there any more")
 		return
@@ -988,8 +1023,12 @@ func (s *Server) handleClearList(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
+	if !sharedMayChange(w, l) {
+		return
+	}
 	// Only the ticked items this person may delete: someone else's stay, ticked, for them or an admin.
-	got, err := s.lists.clearDone(l.ID, s.store.Members(), func(it ListItem) bool { return mayDelete(me, it.By) })
+	owner := s.listOwner(l)
+	got, err := s.lists.clearDone(l.ID, s.store.Members(), func(it ListItem) bool { return mayDeleteOwn(me, it.By, owner) })
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return

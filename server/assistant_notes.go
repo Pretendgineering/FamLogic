@@ -47,7 +47,10 @@ func (s *Server) notePath(rel string, writing bool) (string, error) {
 // note tools go by the same rules as the app. Someone else's own To-Do list (see othersOwnList),
 // a list they aren't on, and the budget (grown-ups only) stay out of reach; so does the rest of a
 // note's folder listing.
-func (s *Server) noteHidden(me *Member, rel string) string {
+//
+// Writing a note whole is for those who have the list fully: never through a share (which
+// would let an editor rewrite who it's for or who it's shared with).
+func (s *Server) noteHidden(me *Member, rel string, writing ...bool) string {
 	clean := filepath.ToSlash(filepath.Clean(strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(rel)), "/")))
 	top, rest, _ := strings.Cut(clean, "/")
 	switch top {
@@ -65,6 +68,9 @@ func (s *Server) noteHidden(me *Member, rel string) string {
 			if s.lists.folders[l.Kind] == top && strings.EqualFold(l.File, rest) {
 				if !canSeeList(me, l) || s.othersOwnList(me, l, all) {
 					return "that's someone else's own list"
+				}
+				if len(writing) > 0 && writing[0] && s.othersOwnListUnshared(me, l, all) {
+					return "that list is shared with you; change it with the list tools, not by rewriting the note"
 				}
 			}
 		}
@@ -149,7 +155,7 @@ var assistantNoteTools = []assistantTool{
 			if err != nil {
 				return map[string]any{"error": err.Error()}
 			}
-			if why := s.noteHidden(me, argStr(a, "path")); why != "" {
+			if why := s.noteHidden(me, argStr(a, "path"), true); why != "" {
 				return map[string]any{"error": why}
 			}
 			text, _ := a["text"].(string)

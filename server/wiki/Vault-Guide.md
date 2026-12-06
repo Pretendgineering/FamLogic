@@ -149,6 +149,15 @@ change it; an admin in Admin Mode does for a child's, never for a grown-up's. Wh
 for one person (before 0.79, a parent could) keeps it. Lists shared with several people, or with
 nobody named, are unchanged.
 
+**Sharing your own list.** Its owner can share it with particular people (app: the list's ⋮ menu,
+Share this list; console: open the list, Share this list): **Look**, or **Look and change**
+(tick, add and change items; not give items to someone else, delete the owner's items or the
+list, or share it on). Looking alone doesn't let anyone tick things off. It's the same for an
+admin as for anyone: they get exactly what was shared, with Admin Mode on or off, and Admin Mode
+never adds to it. A role still limits a share (a younger child, or someone whose To-Do access is
+"view", can only look, and the owner is told). Taking someone off works at once. The note keeps
+the share by member id, in `share_view: [...]` and `share_edit: [...]`.
+
 ## Types
 
 ### `person`: People/<Name>.md (FamLogic keeps these)

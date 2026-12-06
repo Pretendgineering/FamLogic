@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,7 +89,11 @@ data class FamilyList(val id: String, val title: String, val kind: String, val w
     /** The person may retire it: who made it, or an admin. */
     val canDelete: Boolean = false,
     /** Someone's own To-Do list (theirs alone; [who] says whose). */
-    val personal: Boolean = false)
+    val personal: Boolean = false,
+    /** Your own list: who you let look at it, and who may also change it. */
+    val view: List<String> = emptyList(), val edit: List<String> = emptyList(),
+    /** Someone else's list you have only because they shared it: "view" or "edit" ("" otherwise). */
+    val access: String = "")
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean,
     /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
     val canAdminMode: Boolean = false, val adminMode: Boolean = false)
@@ -116,7 +122,17 @@ private fun parseList(o: JSONObject): FamilyList {
         o.optBoolean("pinned"),
         o.optBoolean("canDelete"),
         o.optBoolean("personal"),
+        ids(o.optJSONArray("view")), ids(o.optJSONArray("edit")),
+        o.optString("access"),
     )
+}
+
+private fun ids(a: JSONArray?): List<String> = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
+
+/** Shares your own list (the whole choice each time); the names a role keeps to looking come back too. */
+suspend fun Api.shareList(id: String, view: List<String>, edit: List<String>): Pair<FamilyList, List<String>> {
+    val o = call("PUT", "/api/lists/$id/sharing", JSONObject().put("view", JSONArray(view)).put("edit", JSONArray(edit)))
+    return parseList(o.getJSONObject("list")) to ids(o.optJSONArray("viewOnly"))
 }
 
 suspend fun Api.lists(): ListsData {
@@ -218,8 +234,11 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
                                     tint = if (l.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f))
                             }
                         }
-                        val whose = if (l.personal) {
-                            if (l.who.firstOrNull() == prefs.memberId) "your own list" else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own list"
+                        val whose = if (l.personal || l.access.isNotEmpty()) {
+                            if (l.who.firstOrNull() == prefs.memberId) "your own list" + (if (l.view.size + l.edit.size > 0) " · shared" else "")
+                            else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own list" + when (l.access) {
+                                "view" -> " · shared with you to look at"; "edit" -> " · shared with you to change"; else -> ""
+                            }
                         } else l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
                         Text(listOfNotNull(if (l.kind == "todos") "To-dos" else "List", whose.ifEmpty { null }, if (left == 0) "all done" else "$left to go").joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -244,7 +263,11 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
     var text by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ListItem?>(null) }
+    var sharing by remember { mutableStateOf(false) }
     val api = { Api(prefs.serverUrl, prefs.token) }
+    // Shared with you to look at: no ticking, adding or changing (the server holds to it too).
+    val viewOnly = l.access == "view"
+    val mine = l.personal && l.who.firstOrNull() == prefs.memberId
     val big = Access.big || Access.younger
     fun act(block: suspend () -> FamilyList) = scope.launch {
         runCatching { block() }.onSuccess { OddsEnds.replace(it) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
@@ -255,9 +278,10 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                 title = { Text(l.title) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
                 actions = {
-                    if (data.canAdd) Box {
+                    if (data.canAdd && !viewOnly) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (mine) DropdownMenuItem(text = { Text(if (l.view.size + l.edit.size > 0) "Sharing…" else "Share this list…") }, onClick = { menu = false; sharing = true })
                             // Clearing takes away the ticked items this person may delete; others' stay.
                             if (l.items.any { it.done && it.canDelete }) DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
                             if (l.canDelete) DropdownMenuItem(text = { Text("Retire this list") }, onClick = {
@@ -281,7 +305,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         Box {
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .combinedClickable(onClick = { act { api().tickListItem(l.id, it.id, !it.done) } }, onLongClick = { if (data.canAdd) itemMenu = true })
+                                    .combinedClickable(enabled = !viewOnly, onClick = { act { api().tickListItem(l.id, it.id, !it.done) } }, onLongClick = { if (data.canAdd) itemMenu = true })
                                     .padding(vertical = if (big) 12.dp else 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -309,8 +333,12 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                     }
                 }
                 if (l.items.isEmpty()) item { Text("Nothing on this list yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
+                if (viewOnly) item(key = "view-only") {
+                    Text("Shared with you to look at. Only its owner changes it.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                }
             }
-            if (data.canAdd) Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (data.canAdd && !viewOnly) Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(text, { text = it.take(200) }, Modifier.weight(1f), placeholder = { Text("Add an item") }, singleLine = true, shape = RoundedCornerShape(24.dp))
                 if (text.isBlank() && Access.can("voice") && Voice.listener(context, prefs.serverFeatures) != null) {
                     TalkButton(prefs, 48.dp, onText = { said -> if (said.isNotBlank()) act { api().addListItem(l.id, said) } })
@@ -326,6 +354,49 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             act { api().editListItem(l.id, e.id, t, w, d) }
         }
     }
+    if (sharing) ShareListDialog(l, people.filter { it.id != prefs.memberId && it.role != "dependent" && !it.display }, onDismiss = { sharing = false }) { view, edit ->
+        sharing = false
+        scope.launch {
+            runCatching { api().shareList(l.id, view, edit) }
+                .onSuccess { (got, limited) ->
+                    OddsEnds.replace(got)
+                    if (limited.isNotEmpty()) Toast.makeText(context, limited.joinToString(", ") + " can only look: their access doesn't allow changing lists", Toast.LENGTH_LONG).show()
+                }
+                .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+        }
+    }
+}
+
+/** Sharing your own list: each person can look at it, or also change it; admins get only what you share. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShareListDialog(l: FamilyList, people: List<Member>, onDismiss: () -> Unit, onSave: (List<String>, List<String>) -> Unit) {
+    var choice by remember { mutableStateOf(people.associate { p -> p.id to (if (p.id in l.edit) "edit" else if (p.id in l.view) "view" else "") }) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Share ${l.title}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Only the people you choose see your own list. \"Look and change\" lets them tick, add and change things, not delete yours or share it on.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (people.isEmpty()) Text("There's nobody else in the family to share with yet.")
+                people.forEach { p ->
+                    Column {
+                        Text(p.name, style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("" to "Not shared", "view" to "Look", "edit" to "Look and change").forEach { (k, t) ->
+                                FilterChip(selected = choice[p.id] == k, onClick = { choice = choice + (p.id to k) }, label = { Text(t) })
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(choice.filterValues { it == "view" }.keys.toList(), choice.filterValues { it == "edit" }.keys.toList()) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /** Changing an item after it's made: its words, who it's for and its day. */

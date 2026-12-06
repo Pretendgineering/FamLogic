@@ -1639,3 +1639,8 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 
 /* Admin Mode: plain while it's on, on every page. */
 .admin-banner { margin: 0; border-radius: 0; text-align: center; background: var(--warn-soft, #fff3cd); color: var(--warn-soft-text, #5c4400); position: sticky; top: 0; z-index: 50; }
+
+/* Sharing your own list */
+.share-box { margin-top: 10px; }
+.share-box summary { cursor: pointer; color: var(--accent); }
+.share-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0; max-width: 420px; }
