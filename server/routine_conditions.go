@@ -17,7 +17,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -92,18 +94,26 @@ func stepsLeft(l List, who string) int {
 // endRoutine records that a routine ended for who (once for each time it's on), and tells the
 // family feed. since: when this time round began (an end before it is from an earlier time).
 func (s *Server) endRoutine(l List, who, why string, since time.Time) {
-	if _, done := s.routineEnded(l.ID, who, since); done {
-		return
-	}
 	left := stepsLeft(l, who)
 	now := time.Now()
-	today := familyDay(now)
+	keep := familyDay(now).AddDate(0, 0, -routineEndDays)
 	s.store.mu.Lock()
+	// Whether it already ended this time round is looked at under the same lock as the end is
+	// kept, so two noticing it at once (leaving a place as its time runs out) keep it once.
+	for _, e := range s.store.d.RoutineEnds {
+		if e.RoutineID == l.ID && e.Who == who && e.At >= since.UnixMilli() {
+			s.store.mu.Unlock()
+			return
+		}
+	}
 	ends := s.store.d.RoutineEnds[:0]
 	for _, e := range s.store.d.RoutineEnds {
-		if !familyDay(time.UnixMilli(e.At)).Before(today.AddDate(0, 0, -1)) { // today's and yesterday's are kept
+		if !familyDay(time.UnixMilli(e.At)).Before(keep) {
 			ends = append(ends, e)
 		}
+	}
+	if len(ends) >= maxRoutineEnds {
+		ends = append(ends[:0], ends[len(ends)-maxRoutineEnds+1:]...)
 	}
 	s.store.d.RoutineEnds = append(ends, RoutineEnd{RoutineID: l.ID, Who: who, At: now.UnixMilli(), Why: why, Left: left})
 	_ = s.store.saveLocked()
@@ -114,6 +124,12 @@ func (s *Server) endRoutine(l List, who, why string, since time.Time) {
 		s.store.AddTimeline(Event{Type: EventRoutineEnd, MemberID: who, Name: m.Name, Title: l.Title, Note: why, Level: left})
 	}
 }
+
+// How long routine ends are kept (for the history), and at most how many.
+const (
+	routineEndDays = 60
+	maxRoutineEnds = 5000
+)
 
 // routineArrive and routineLeave: someone came into, or left, a place (see fenceTasks).
 func (s *Server) routinePlace(memberID, placeName string, leaving bool) {
@@ -226,15 +242,66 @@ func (s *Server) routineDoneBy(l List, people []string) {
 func (s *Server) KeepRoutineEnds(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
-	prev := map[string]map[string]time.Time{} // person → routine → since
+	prev := s.store.RoutinesOn() // person → routine → since, as it was before a restart
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
-			prev = s.noticeRoutineEnds(prev, now)
+			next := s.noticeRoutineEnds(prev, now)
+			if !sameRoutinesOn(prev, next) {
+				s.store.SetRoutinesOn(next)
+			}
+			prev = next
 		}
 	}
+}
+
+func sameRoutinesOn(a, b map[string]map[string]time.Time) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for who, ids := range a {
+		if len(ids) != len(b[who]) {
+			return false
+		}
+		for id, since := range ids {
+			if o, ok := b[who][id]; !ok || !o.Equal(since) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// RoutinesOn: the routines on at the last look (see KeepRoutineEnds).
+func (s *Store) RoutinesOn() map[string]map[string]time.Time {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]map[string]time.Time{}
+	for who, ids := range s.d.RoutinesOn {
+		out[who] = map[string]time.Time{}
+		for id, ms := range ids {
+			out[who][id] = time.UnixMilli(ms)
+		}
+	}
+	return out
+}
+
+func (s *Store) SetRoutinesOn(on map[string]map[string]time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.d.RoutinesOn = map[string]map[string]int64{}
+	for who, ids := range on {
+		if len(ids) == 0 {
+			continue
+		}
+		s.d.RoutinesOn[who] = map[string]int64{}
+		for id, t := range ids {
+			s.d.RoutinesOn[who][id] = t.UnixMilli()
+		}
+	}
+	_ = s.saveLocked()
 }
 
 func (s *Server) noticeRoutineEnds(prev map[string]map[string]time.Time, now time.Time) map[string]map[string]time.Time {
@@ -357,4 +424,52 @@ func (s *Server) addArrivalStart(id, who string, now time.Time) {
 	}
 	s.store.d.RoutineStarts = append(starts, RoutineStart{RoutineID: id, Who: []string{who}, At: now.UnixMilli(), By: "arrive"})
 	_ = s.store.saveLocked()
+}
+
+// GET /api/routines/ends?days=14: how routines ended lately (newest first), for the routines
+// the asker may see, and only their own ends unless they're a grown-up or the family display
+// (as on the feed). Up to routineEndDays days back.
+func (s *Server) handleRoutineEnds(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+		return
+	}
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	if days <= 0 || days > routineEndDays {
+		days = 14
+	}
+	members := s.store.Members()
+	seen := map[string]List{}
+	for _, l := range s.routines.all(members) {
+		if canSeeList(me, l) && mayTick(me, "routines", l.Who) {
+			seen[l.ID] = l
+		}
+	}
+	from := familyDay(time.Now()).AddDate(0, 0, -days+1).UnixMilli()
+	s.store.mu.RLock()
+	ends := slices.Clone(s.store.d.RoutineEnds)
+	s.store.mu.RUnlock()
+	out := []map[string]any{}
+	for i := len(ends) - 1; i >= 0; i-- {
+		e := ends[i]
+		l, ok := seen[e.RoutineID]
+		if !ok || e.At < from || (e.Who != me.ID && !actsForFamily(me)) {
+			continue
+		}
+		name := ""
+		if m := memberByIDIn(members, e.Who); m != nil {
+			name = m.Name
+		}
+		out = append(out, map[string]any{"routineId": e.RoutineID, "title": l.Title, "who": e.Who, "name": name,
+			"at": e.At, "why": e.Why, "left": e.Left, "words": endWords(e)})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ends": out, "days": days})
+}
+
+func memberByIDIn(members []Member, id string) *Member {
+	for i := range members {
+		if members[i].ID == id {
+			return &members[i]
+		}
+	}
+	return nil
 }

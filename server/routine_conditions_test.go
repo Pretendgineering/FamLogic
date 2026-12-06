@@ -132,3 +132,121 @@ func TestClearTicksMarksMissed(t *testing.T) {
 		t.Fatalf("the mark changes the id")
 	}
 }
+
+// Routine ends survive a restart: what was on is kept on disk, so a routine that went off while
+// the server was down is still noticed (once) when it's back. Two noticing the same end at once
+// keep it once, and the feed hears of it once. The history keeps more than today and yesterday,
+// and shows each person only what they may see.
+func TestRoutineEndsRestartAndHistory(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "tasks": true}, "setupDone": true})
+	e.cookie = nil
+	_, r := e.status("POST", "/api/routines", f.mom, map[string]any{"title": "After school", "who": []string{f.kidID}, "allDay": true,
+		"startArrive": []string{"Home"}, "items": []string{"Snack", "Homework"}})
+	id := r["id"].(string)
+	s := e.app
+	s.routinePlace(f.kidID, "Home", false)
+	now := time.Now()
+	on := s.noticeRoutineEnds(map[string]map[string]time.Time{}, now)
+	if _, ok := on[f.kidID][id]; !ok {
+		t.Fatalf("not on after arriving: %v", on)
+	}
+	s.store.SetRoutinesOn(on)
+
+	// The server stops. While it's down the day turns over (the arrival is from yesterday).
+	s.store.mu.Lock()
+	for i := range s.store.d.RoutineStarts {
+		s.store.d.RoutineStarts[i].At -= int64(26 * time.Hour / time.Millisecond)
+	}
+	_ = s.store.saveLocked()
+	s.store.mu.Unlock()
+	back, err := OpenStore(e.dataFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := back.RoutinesOn()
+	if _, ok := prev[f.kidID][id]; !ok {
+		t.Fatalf("what was on wasn't kept: %v", prev)
+	}
+	s.store.mu.Lock()
+	s.store.d.RoutineStarts = nil // as the day's turning over lets yesterday's go
+	s.store.mu.Unlock()
+	count := func() int {
+		n := 0
+		s.store.mu.RLock()
+		for _, x := range s.store.d.RoutineEnds {
+			if x.RoutineID == id && x.Who == f.kidID {
+				n++
+			}
+		}
+		s.store.mu.RUnlock()
+		return n
+	}
+	// The first look after the restart notices it ended; two at once (the ticker and a fence)
+	// keep it once.
+	done := make(chan bool)
+	for range 2 {
+		go func() { s.noticeRoutineEnds(prev, now.Add(time.Minute)); done <- true }()
+	}
+	<-done
+	<-done
+	if n := count(); n != 1 {
+		t.Fatalf("%d ends kept, want 1", n)
+	}
+	feedEnds := func(tok string) int {
+		_, out := e.status("GET", "/api/feed", tok, nil)
+		n := 0
+		for _, x := range out["items"].([]any) {
+			if x.(map[string]any)["type"] == EventRoutineEnd {
+				n++
+			}
+		}
+		return n
+	}
+	if n := feedEnds(f.mom); n != 1 {
+		t.Fatalf("feed told %d times", n)
+	}
+	// Looking again changes nothing.
+	s.noticeRoutineEnds(prev, now.Add(2*time.Minute))
+	if count() != 1 || feedEnds(f.mom) != 1 {
+		t.Fatal("noticed twice")
+	}
+
+	// Older ends stay in the history (a week ago here); past 60 days they go.
+	s.store.mu.Lock()
+	s.store.d.RoutineEnds = append([]RoutineEnd{
+		{RoutineID: id, Who: f.kidID, At: now.AddDate(0, 0, -90).UnixMilli(), Why: "its time ended"},
+		{RoutineID: id, Who: f.kidID, At: now.AddDate(0, 0, -7).UnixMilli(), Why: "its time ended", Left: 2},
+	}, s.store.d.RoutineEnds...)
+	s.store.mu.Unlock()
+	_, r2 := e.status("POST", "/api/routines", f.mom, map[string]any{"title": "Tidy", "who": []string{f.teenID}, "allDay": true, "endDone": true, "items": []string{"Bed"}})
+	step := r2["items"].([]any)[0].(map[string]any)["id"].(string)
+	e.status("POST", "/api/routines/"+r2["id"].(string)+"/items/"+step, f.teen, map[string]any{"done": true})
+	s.store.mu.RLock()
+	for _, x := range s.store.d.RoutineEnds {
+		if time.UnixMilli(x.At).Before(now.AddDate(0, 0, -61)) {
+			t.Errorf("a 90-day-old end was kept")
+		}
+	}
+	s.store.mu.RUnlock()
+	hist := func(tok, q string) []any {
+		st, out := e.status("GET", "/api/routines/ends"+q, tok, nil)
+		if st != 200 {
+			t.Fatalf("ends: %d %v", st, out)
+		}
+		return out["ends"].([]any)
+	}
+	if h := hist(f.mom, "?days=30"); len(h) != 3 { // the kid's two and the teen's one
+		t.Fatalf("mom's history: %v", h)
+	}
+	if h := hist(f.mom, "?days=3"); len(h) != 2 {
+		t.Fatalf("mom's last 3 days: %v", h)
+	}
+	for _, x := range hist(f.teen, "?days=30") {
+		if x.(map[string]any)["who"] != f.teenID {
+			t.Fatalf("the teen sees someone else's end: %v", x)
+		}
+	}
+}

@@ -195,8 +195,11 @@ type data struct {
 	DayEnds string `json:"dayEnds,omitempty"`
 	// RoutineStarts: routines started by hand today (Routines), on top of the timed ones.
 	RoutineStarts []RoutineStart `json:"routineStarts,omitempty"`
-	// RoutineEnds: today's and yesterday's routine ends, each with why (see routine_conditions.go).
+	// RoutineEnds: the last 60 days' routine ends, each with why (see routine_conditions.go).
 	RoutineEnds []RoutineEnd `json:"routineEnds,omitempty"`
+	// RoutinesOn: the routines on for each person at the last minute's look (person → routine →
+	// when this time round began, ms), so an end while the server was down is still noticed.
+	RoutinesOn map[string]map[string]int64 `json:"routinesOn,omitempty"`
 	// Barters: children trading chores for points (Chores).
 	Barters []*Barter `json:"barters,omitempty"`
 	// OwnerMember is the main admin's own place in the family (set at first setup). They

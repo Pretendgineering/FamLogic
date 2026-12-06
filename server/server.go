@@ -238,6 +238,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/calendar/feeds/{id}", s.choreAuth(s.handleDeleteFeed))
 	mux.HandleFunc("POST /api/calendar/feeds/{id}/refresh", s.choreAuth(s.handleRefreshFeed))
 	mux.HandleFunc("GET /api/routines", s.choreAuth(s.handleRoutines))
+	mux.HandleFunc("GET /api/routines/ends", s.choreAuth(s.handleRoutineEnds))
 	mux.HandleFunc("GET /api/meetings", s.choreAuth(s.handleMeetings))
 	mux.HandleFunc("POST /api/meetings", s.choreAuth(s.handleCreateMeeting))
 	mux.HandleFunc("GET /api/meetings/{id}", s.choreAuth(s.handleMeeting))
