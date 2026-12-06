@@ -66,8 +66,13 @@ func TestStewardReminderGoesToToDo(t *testing.T) {
 		t.Fatal(err)
 	}
 	mom, _ = s.store.MemberByID(mom.ID)
+	// An admin too needs Admin Mode for it (her Steward goes by whether she's in it).
+	if got = asJSON(remind(s, mom, map[string]any{"place": "school", "text": "x", "who": []any{"Teen"}})); !strings.Contains(got, "need Admin Mode") {
+		t.Fatalf("admin, mode off, for Teen: %s", got)
+	}
+	mom.adminMode = true
 	// For the teen, by a near name, on leaving (the teen's own list, which Mom's usual view
-	// doesn't show: her Steward works in Admin Mode for this).
+	// doesn't show).
 	got = asJSON(remind(s, mom, map[string]any{"place": "school", "text": "Bring the PE kit home", "when": "leave", "who": []any{"teeen"}}))
 	if !strings.Contains(got, `"for":"Teen"`) || !strings.Contains(got, `on leaving School`) || !strings.Contains(got, `\"teeen\" is Teen`) {
 		t.Fatalf("for Teen: %s", got)

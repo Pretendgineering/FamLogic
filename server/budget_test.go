@@ -103,12 +103,15 @@ func TestBills(t *testing.T) {
 	if len(out["bills"].([]any)) != 4 { // Rent, Internet, Water, Electric (Insurance isn't monthly: left alone)
 		t.Fatalf("%v", out)
 	}
-	// Water has no creator: only an admin (Gran) may delete it.
+	// Water has no creator: only an admin (Gran) in Admin Mode may delete it.
 	if code, _ := e.status("DELETE", "/api/budget/bills/water", f.mom, nil); code != 403 {
 		t.Fatalf("legacy: %d", code)
 	}
-	if code, _ := e.status("DELETE", "/api/budget/bills/water", f.gran, nil); code != 200 {
-		t.Fatalf("admin: %d", code)
+	if code, _ := e.status("DELETE", "/api/budget/bills/water", f.gran, nil); code != 403 {
+		t.Fatalf("admin, Admin Mode off: %d", code)
+	}
+	if code, _ := e.status("DELETE", "/api/budget/bills/water?adminMode=1", f.gran, nil); code != 200 {
+		t.Fatalf("admin in Admin Mode: %d", code)
 	}
 	if code, _ := e.status("DELETE", "/api/budget/bills/rent", f.mom, nil); code != 200 {
 		t.Fatalf("mom: %d", code)

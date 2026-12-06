@@ -77,7 +77,9 @@ type Member struct {
 	// SOS: set while this person has an SOS active, until they say they're OK.
 	SOSSince int64 `json:"sosSince,omitempty"`
 
-	Username     string `json:"username,omitempty"`
+	Username string `json:"username,omitempty"`
+	// Set on this request's copy only (never saved): an admin asked for Admin Mode. See withAdminMode.
+	adminMode    bool
 	PasswordHash string `json:"passwordHash,omitempty"`
 	LastSignIn   int64  `json:"lastSignIn,omitempty"`
 	// Tokens of phones that were signed out by a newer sign-in, so they can be

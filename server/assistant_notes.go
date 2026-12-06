@@ -43,6 +43,35 @@ func (s *Server) notePath(rel string, writing bool) (string, error) {
 	return filepath.Join(s.vault.dir, filepath.FromSlash(clean)), nil
 }
 
+// noteHidden says why me may not read or change this note directly ("" = they may): Steward's
+// note tools go by the same rules as the app. Someone else's own To-Do list (see othersOwnList),
+// a list they aren't on, and the budget (grown-ups only) stay out of reach; so does the rest of a
+// note's folder listing.
+func (s *Server) noteHidden(me *Member, rel string) string {
+	clean := filepath.ToSlash(filepath.Clean(strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(rel)), "/")))
+	top, rest, _ := strings.Cut(clean, "/")
+	switch top {
+	case "Budget":
+		if !isAdult(me) && (me == nil || me.ID != "admin") {
+			return "the budget is for grown-ups"
+		}
+	case "To-dos", "Lists":
+		if s.lists == nil || rest == "" || strings.Contains(rest, "/") {
+			return ""
+		}
+		members := s.store.Members()
+		all := s.lists.all(members)
+		for _, l := range all {
+			if s.lists.folders[l.Kind] == top && strings.EqualFold(l.File, rest) {
+				if !canSeeList(me, l) || s.othersOwnList(me, l, all) {
+					return "that's someone else's own list"
+				}
+			}
+		}
+	}
+	return ""
+}
+
 var assistantNoteTools = []assistantTool{
 	{"read_vault_guide", "The vault's formatting guide: folders, note types and their exact formats, and the rules. Read it before writing any note.", obj(map[string]any{}),
 		func(s *Server, me *Member, a map[string]any) any {
@@ -76,7 +105,7 @@ var assistantNoteTools = []assistantTool{
 				}
 				if e.IsDir() {
 					folders = append(folders, n)
-				} else if strings.HasSuffix(n, ".md") {
+				} else if strings.HasSuffix(n, ".md") && s.noteHidden(me, folder+"/"+n) == "" {
 					notes = append(notes, n)
 				}
 			}
@@ -94,6 +123,9 @@ var assistantNoteTools = []assistantTool{
 			p, err := s.notePath(argStr(a, "path"), false)
 			if err != nil {
 				return map[string]any{"error": err.Error()}
+			}
+			if why := s.noteHidden(me, argStr(a, "path")); why != "" {
+				return map[string]any{"error": why}
 			}
 			b, err := os.ReadFile(p)
 			if err != nil {
@@ -116,6 +148,9 @@ var assistantNoteTools = []assistantTool{
 			p, err := s.notePath(argStr(a, "path"), true)
 			if err != nil {
 				return map[string]any{"error": err.Error()}
+			}
+			if why := s.noteHidden(me, argStr(a, "path")); why != "" {
+				return map[string]any{"error": why}
 			}
 			text, _ := a["text"].(string)
 			if strings.TrimSpace(text) == "" || !utf8.ValidString(text) || len(text) > 200_000 {

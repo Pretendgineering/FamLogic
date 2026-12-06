@@ -40,8 +40,8 @@ func TestOwnToDoList(t *testing.T) {
 	if got := own(f.kid, f.kidID); len(got) != 1 {
 		t.Fatalf("Kid's: %v", got)
 	}
-	// Mom (a grown-up) sees the kid's, marked as theirs.
-	if got := own(f.mom, f.kidID); len(got) != 1 {
+	// The kid's own list is theirs: not another grown-up's to see or change (Mom isn't an admin).
+	if got := own(f.mom, f.kidID); len(got) != 0 {
 		t.Fatalf("Mom sees Kid's: %v", got)
 	}
 	// Dad's, Mom's and Kid's: the teen hasn't opened To-Do yet.

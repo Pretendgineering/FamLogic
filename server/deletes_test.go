@@ -33,13 +33,16 @@ func newDeleteFamily(t *testing.T) *deleteFamily {
 
 func TestDeleteRule(t *testing.T) {
 	mom, admin := &Member{ID: "m1"}, &Member{ID: "g1", Admin: true}
+	adminOn := &Member{ID: "g1", Admin: true, adminMode: true}
 	for _, c := range []struct {
 		me   *Member
 		by   string
 		want bool
 	}{
 		{mom, "m1", true}, {mom, "d1", false}, {mom, "", false}, {nil, "", false},
-		{admin, "m1", true}, {admin, "", true}, {&Member{ID: "admin"}, "", true},
+		// An admin uses admin authority only in Admin Mode; the console login always.
+		{admin, "m1", false}, {admin, "", false}, {admin, "g1", true},
+		{adminOn, "m1", true}, {adminOn, "", true}, {&Member{ID: "admin"}, "", true},
 	} {
 		if got := mayDelete(c.me, c.by); got != c.want {
 			t.Errorf("mayDelete(%v, %q) = %v", c.me, c.by, got)
@@ -85,8 +88,8 @@ func TestCalendarDeleteIsForWhoAddedIt(t *testing.T) {
 		}
 		return ev["id"].(string)
 	}
-	canDelete := func(tok string) map[string]bool {
-		_, out := e.status("GET", fmt.Sprintf("/api/events?from=%d&to=%d", time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local).UnixMilli(), time.Date(2026, 12, 7, 0, 0, 0, 0, time.Local).UnixMilli()), tok, nil)
+	canDelete := func(tok string, mode ...string) map[string]bool {
+		_, out := e.status("GET", fmt.Sprintf("/api/events?from=%d&to=%d", time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local).UnixMilli(), time.Date(2026, 12, 7, 0, 0, 0, 0, time.Local).UnixMilli())+strings.Join(mode, ""), tok, nil)
 		got := map[string]bool{}
 		for _, o := range out["events"].([]any) {
 			ev := o.(map[string]any)
@@ -107,8 +110,12 @@ func TestCalendarDeleteIsForWhoAddedIt(t *testing.T) {
 	if got := fmt.Sprint(canDelete(f.dad)); got != "map[Football:true Swimming:false old:false]" {
 		t.Fatalf("Dad: %s", got)
 	}
-	if got := fmt.Sprint(canDelete(f.gran)); got != "map[Football:true Swimming:true old:true]" {
-		t.Fatalf("Gran (admin): %s", got)
+	// Gran is an admin: like any grown-up until she turns Admin Mode on.
+	if got := fmt.Sprint(canDelete(f.gran)); got != "map[Football:false Swimming:false old:false]" {
+		t.Fatalf("Gran (admin, mode off): %s", got)
+	}
+	if got := fmt.Sprint(canDelete(f.gran, "&adminMode=1")); got != "map[Football:true Swimming:true old:true]" {
+		t.Fatalf("Gran (Admin Mode): %s", got)
 	}
 
 	// Dad is in Swimming, but didn't add it: no deleting it, any part of it, by either route.
@@ -125,12 +132,15 @@ func TestCalendarDeleteIsForWhoAddedIt(t *testing.T) {
 	if st, _ := e.status("PATCH", "/api/events/"+swim, f.dad, map[string]any{"where": "Pool"}); st != 200 {
 		t.Fatalf("Dad couldn't edit: %d", st)
 	}
-	// The old one: only an admin, and the error says why.
+	// The old one: only an admin in Admin Mode, and the error says why.
 	if st, out := e.status("DELETE", "/api/events/old1", f.mom, nil); st != 403 || !strings.Contains(fmt.Sprint(out["error"]), "before FamLogic") {
 		t.Fatalf("Mom deleted the old one: %d %v", st, out)
 	}
-	if st, _ := e.status("DELETE", "/api/events/old1", f.gran, nil); st != 204 {
-		t.Fatalf("Gran couldn't delete the old one: %d", st)
+	if st, _ := e.status("DELETE", "/api/events/old1", f.gran, nil); st != 403 {
+		t.Fatalf("Gran deleted the old one without Admin Mode: %d", st)
+	}
+	if st, _ := e.status("DELETE", "/api/events/old1?adminMode=1", f.gran, nil); st != 204 {
+		t.Fatalf("Gran couldn't delete the old one in Admin Mode: %d", st)
 	}
 	// Mom deletes her own; the console owner can delete anyone's.
 	if st, _ := e.status("DELETE", "/api/events/"+swim, f.mom, nil); st != 204 {
@@ -202,16 +212,16 @@ func TestCalDAVDeleteIsForWhoAddedIt(t *testing.T) {
 	if err := b.DeleteCalendarObject(as(dad), path); err == nil {
 		t.Fatal("Dad's app deleted Mom's event")
 	}
-	if err := put(gran, skipped); err != nil {
-		t.Fatalf("Gran skipping one: %v", err)
+	// A calendar app can't be in Admin Mode, so Gran (an admin) is like any grown-up there:
+	// she deletes someone else's event from the app or the console, in Admin Mode.
+	if err := put(gran, skipped); err == nil {
+		t.Fatal("Gran's calendar app took showings out of Mom's event")
 	}
-	if err := b.DeleteCalendarObject(as(gran), b.objectPath(as(gran), "swim@phone")); err != nil {
-		t.Fatalf("Gran: %v", err)
+	if err := b.DeleteCalendarObject(as(gran), b.objectPath(as(gran), "swim@phone")); err == nil {
+		t.Fatal("Gran's calendar app deleted Mom's event")
 	}
-	for _, ev := range e.app.cal.all(members) {
-		if ev.UID == "swim@phone" {
-			t.Fatal("still there")
-		}
+	if got, _ := e.app.cal.event("swim@phone", members); got.Title == "" {
+		t.Fatal("gone anyway")
 	}
 }
 
@@ -247,7 +257,11 @@ func TestListDeleteIsForWhoAddedIt(t *testing.T) {
 		t.Fatalf("note:\n%s", b)
 	}
 	flags := func(tok string) string {
-		_, out := e.status("GET", "/api/lists", tok, nil)
+		path := "/api/lists"
+		if t, on := strings.CutSuffix(tok, "|on"); on {
+			tok, path = t, path+"?adminMode=1"
+		}
+		_, out := e.status("GET", path, tok, nil)
 		ls := out["lists"].([]any)[0].(map[string]any)
 		got := fmt.Sprint("list:", ls["canDelete"] == true)
 		for _, it := range ls["items"].([]any) {
@@ -260,9 +274,10 @@ func TestListDeleteIsForWhoAddedIt(t *testing.T) {
 		return got
 	}
 	for tok, want := range map[string]string{
-		f.mom:  "list:true Milk:true Bread:false Eggs:false",
-		f.dad:  "list:false Milk:false Bread:true Eggs:false",
-		f.gran: "list:true Milk:true Bread:true Eggs:true",
+		f.mom:          "list:true Milk:true Bread:false Eggs:false",
+		f.dad:          "list:false Milk:false Bread:true Eggs:false",
+		f.gran:         "list:false Milk:false Bread:false Eggs:false", // an admin, Admin Mode off
+		f.gran + "|on": "list:true Milk:true Bread:true Eggs:true",
 	} {
 		if got := flags(tok); got != want {
 			t.Errorf("got %q, want %q", got, want)
@@ -304,8 +319,11 @@ func TestListDeleteIsForWhoAddedIt(t *testing.T) {
 	if st, out := e.status("DELETE", "/api/lists/"+id+"/items/"+eggs, f.mom, nil); st != 403 || !strings.Contains(fmt.Sprint(out["error"]), "before FamLogic") {
 		t.Fatalf("Mom deleted the old item: %d %v", st, out)
 	}
-	if st, _ := e.status("DELETE", "/api/lists/"+id+"/items/"+eggs, f.gran, nil); st != 200 {
-		t.Fatalf("Gran couldn't: %d", st)
+	if st, _ := e.status("DELETE", "/api/lists/"+id+"/items/"+eggs, f.gran, nil); st != 403 {
+		t.Fatalf("Gran deleted it without Admin Mode: %d", st)
+	}
+	if st, _ := e.status("DELETE", "/api/lists/"+id+"/items/"+eggs+"?adminMode=1", f.gran, nil); st != 200 {
+		t.Fatalf("Gran couldn't in Admin Mode: %d", st)
 	}
 	// The list itself: not Dad, Mom yes.
 	if st, _ := e.status("DELETE", "/api/lists/"+id, f.dad, nil); st != 403 {
@@ -364,11 +382,24 @@ func TestReminderDeleteIsForWhoSetIt(t *testing.T) {
 	if st, _ := e.status("POST", "/api/reminders/"+ids["Get milk"]+"/delete", f.mom, nil); st != 204 {
 		t.Fatalf("Mom hers for Dad: %d", st)
 	}
-	// An admin may take any away.
+	// An admin, in Admin Mode, may take away a child's (set by someone else), but never another
+	// grown-up's own: Dad's reminder for himself stays his, Admin Mode or not.
 	e.status("POST", "/api/reminders", f.dad, map[string]any{"placeId": place, "text": "Post"})
 	_, mine = e.status("GET", "/api/reminders", f.dad, nil)
-	if st, _ := e.status("DELETE", "/api/reminders/"+mine["reminders"].([]any)[0].(map[string]any)["id"].(string), f.gran, nil); st != 204 {
-		t.Fatalf("Gran: %d", st)
+	post := "/api/reminders/" + mine["reminders"].([]any)[0].(map[string]any)["id"].(string)
+	for _, q := range []string{"", "?adminMode=1"} {
+		if st, _ := e.status("DELETE", post+q, f.gran, nil); st != 403 {
+			t.Fatalf("Gran deleted Dad's own reminder (%q): %d", q, st)
+		}
+	}
+	e.status("POST", "/api/reminders", f.mom, map[string]any{"placeId": place, "text": "PE kit", "who": []string{f.teenID}})
+	_, teens := e.status("GET", "/api/reminders", f.teen, nil)
+	kit := "/api/reminders/" + teens["reminders"].([]any)[0].(map[string]any)["id"].(string)
+	if st, _ := e.status("DELETE", kit, f.gran, nil); st != 403 {
+		t.Fatalf("Gran deleted the teen's without Admin Mode: %d", st)
+	}
+	if st, _ := e.status("DELETE", kit+"?adminMode=1", f.gran, nil); st != 204 {
+		t.Fatalf("Gran in Admin Mode, the teen's: %d", st)
 	}
 }
 

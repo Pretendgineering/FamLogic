@@ -2,37 +2,87 @@ package main
 
 import (
 	"errors"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 )
 
 // Who may delete what people add (calendar events, lists and to-dos, their items, place
-// reminders): the person who added it, and admins. Being in it, having it assigned to you,
-// or being able to see it isn't enough. This is only about deleting: ticking things off and
-// changing them follow each module's own rules, as before.
+// reminders, bills): the person who added it, and an admin in Admin Mode, within what Admin
+// Mode reaches (below). Being in it, having it assigned to you, or being able to see it isn't
+// enough. This is only about deleting: ticking things off and changing them follow each
+// module's own rules, as before.
 //
 // Things added before FamLogic noted who adds them (0.79), or written by hand in the notes,
-// have no creator. Nobody's ownership is guessed: only an admin can delete those (an admin
-// can also delete anything else).
+// have no creator. Nobody's ownership is guessed: only an admin in Admin Mode can delete
+// those.
+//
+// Admin Mode: an admin's admin authority is used only when they ask for it, so with it off
+// they're like any grown-up. Clients ask with the X-Admin-Mode: 1 header (or ?adminMode=1),
+// which device() reads into this request's copy of the member, so the app, the console and
+// Steward (which acts through the same handlers) all go by it. The main admin's console login
+// isn't a person and always acts as admin.
+//
+// What Admin Mode reaches (adminReaches): children's accounts (older children and teens too)
+// and what's shared or the family's. Another grown-up's own things (their own To-Do list, their
+// own place reminders) stay theirs: being an admin, in Admin Mode or not, doesn't open them.
 
-var errCantDelete = errors.New("only the person who added this, or an admin, can delete it")
+var errCantDelete = errors.New("only the person who added this, or an admin in Admin Mode, can delete it")
 
-// isFamilyAdmin: a person with the Admin access, or the main admin's console.
+// isFamilyAdmin: a person with the Admin access, or the main admin's console. Whether they
+// may use Admin Mode; actingAdmin is whether they're using it now.
 func isFamilyAdmin(m *Member) bool { return m != nil && (m.Admin || m.ID == "admin") }
 
-// mayDelete says whether me may delete something added by `by` ("" = nobody knows who).
-func mayDelete(me *Member, by string) bool {
-	return isFamilyAdmin(me) || (me != nil && by != "" && by == me.ID)
+// actingAdmin: an admin using their admin authority on this request: in Admin Mode, or the
+// main admin's console (or an admin without a To-Do list of their own: not a person, so
+// there's no "own view" to keep them to).
+func actingAdmin(m *Member) bool {
+	return isFamilyAdmin(m) && (m.ID == "admin" || m.adminMode || !hasOwnList(m))
+}
+
+// withAdminMode is the member for this request, marked as in Admin Mode if an admin asked.
+// Asked for by someone else, it's not granted (To-Do refuses it out loud; see adminModeFor).
+func withAdminMode(r *http.Request, m *Member) *Member {
+	if m == nil || !adminModeAsked(r) || !isFamilyAdmin(m) {
+		return m
+	}
+	cp := *m
+	cp.adminMode = true
+	return &cp
+}
+
+// adminReaches: whether admin authority reaches someone's own things: a child's account (a
+// younger or older child, whatever their access level), or the admin's own. Not another
+// grown-up's (a parent, a grandparent, another admin), and not someone who doesn't use the app
+// (who may be a grown-up: nobody's age is guessed).
+func adminReaches(me, owner *Member) bool {
+	if me == nil || owner == nil {
+		return false
+	}
+	return owner.ID == me.ID || (owner.role() == RoleChild && !owner.Display)
+}
+
+// mayDelete says whether me may delete something shared or the family's, added by `by`
+// ("" = nobody knows who).
+func mayDelete(me *Member, by string) bool { return mayDeleteOwn(me, by, nil) }
+
+// mayDeleteOwn is mayDelete for something that is one person's own (whose; nil = shared):
+// an admin's authority over it goes only as far as adminReaches.
+func mayDeleteOwn(me *Member, by string, whose *Member) bool {
+	if me != nil && by != "" && by == me.ID {
+		return true
+	}
+	return actingAdmin(me) && (whose == nil || adminReaches(me, whose))
 }
 
 // cantDeleteWhy is the error to show, naming who added it when that's known.
 func cantDeleteWhy(by, name string) string {
 	switch {
 	case by == "":
-		return "this was added before FamLogic noted who adds things, so only an admin can delete it"
+		return "this was added before FamLogic noted who adds things, so only an admin in Admin Mode can delete it"
 	case name != "":
-		return "only " + name + " (who added this) or an admin can delete it"
+		return "only " + name + " (who added this) or an admin in Admin Mode can delete it"
 	}
 	return errCantDelete.Error()
 }

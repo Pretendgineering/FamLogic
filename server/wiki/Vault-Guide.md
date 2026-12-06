@@ -109,13 +109,16 @@ Task lines are standard Markdown checkboxes (the same as Obsidian Tasks):
 
 ## Who can delete
 
-Calendar events, lists and to-dos, their items, and fence reminders can be deleted by the
-person who added them, and by admins. Having an item assigned to you, being in an event, or
-being able to see or tick something isn't enough. Ticking things off and changing them work as
-before. This holds everywhere: the app, the console, the TV, calendar apps (CalDAV), the API,
-AI agents with a key (an agent may delete what it added) and Steward. "Clear ticked" takes away
-only the ticked items you may delete. Things with no creator recorded are never guessed at:
-only an admin can delete them. Steward's Undo still takes back what it just did for you.
+Calendar events, lists and to-dos, their items, fence reminders and bills can be deleted by the
+person who added them, and by an admin in [Admin Mode](#admin-mode) (not another grown-up's own
+things, such as their own reminders). Having an item assigned to
+you, being in an event, or being able to see or tick something isn't enough. Ticking things off
+and changing them work as before. This holds everywhere: the app, the console, the TV, calendar
+apps (CalDAV), the API, AI agents with a key (an agent may delete what it added) and Steward.
+"Clear ticked" takes away only the ticked items you may delete. Things with no creator recorded
+are never guessed at: only an admin in Admin Mode can delete them. A calendar app can't be in
+Admin Mode, so there an admin deletes only what they added. Steward's Undo still takes back what
+it just did for you.
 
 Other modules keep their own rules for now (chores, routines, rewards, habits, recipes, the
 pantry, vehicles, profile cards, meetings, display photos: parents or those with `full`;
@@ -123,16 +126,28 @@ chat messages: your own, or parents in a chat with a child).
 
 ## Admin Mode
 
-An admin who is also a family member sees their own To-Do like anyone: their own list and the
-shared ones, not everyone else's own lists. **Admin Mode** (a switch on the To-Do page in the
-app and the console) shows everyone's own lists too, each labelled with whose it is, to look
-after them. It lasts until it's turned off (or the app or browser tab is closed). The server
-checks it on every request: clients send the `X-Admin-Mode: 1` header (or `?adminMode=1`), and
-it's refused (403) for anyone who isn't an admin. Without it, another person's own list is
-"not found" to an admin, even asked for directly. Steward does the same for an admin who asks it
-to set a reminder for someone else. The main admin's console login, which isn't a family member,
-sees everything as before; so do other grown-ups for now (who sees and changes what is being
-reworked).
+An admin uses their admin authority only in **Admin Mode**; with it off they're like any
+grown-up. Turn it on in the app (Settings → You, or the To-Do page) or the console (Home, next
+to "Logged in as", or the To-Do page). While it's on, a banner says so on every screen, with a
+button to turn it off; it also ends when the app or browser tab is closed. In Admin Mode an admin
+also sees and manages children's own To-Do lists (older children and teens too), each labelled
+with whose it is, and can delete what others added to the family's and children's things (see
+[Who can delete](#who-can-delete)). **Another grown-up's own things stay theirs**: their own
+To-Do list and their own place reminders aren't shown, changed or deleted by an admin, in Admin
+Mode or not. Being an admin isn't a key to other grown-ups' private things.
+
+The server checks it on every request: clients send the `X-Admin-Mode: 1` header (or
+`?adminMode=1`). To-Do refuses it (403) from anyone who isn't an admin; elsewhere it simply gives
+them nothing more. Steward goes by it too: it acts in Admin Mode only when the person asking is
+in it (for example, to set a reminder for a child or for everyone), and its note tools open only
+the notes the person could see in the app (not someone else's own list, and not the budget for
+children). The main admin's console login isn't a family member and always acts as admin, within
+the same limits; so do AI agents' keys.
+
+**Someone's own To-Do list** (a child's, a partner's) is theirs: other grown-ups don't see or
+change it; an admin in Admin Mode does for a child's, never for a grown-up's. Whoever made a list
+for one person (before 0.79, a parent could) keeps it. Lists shared with several people, or with
+nobody named, are unchanged.
 
 ## Types
 

@@ -192,6 +192,9 @@ func (s *Server) callAs(me *Member, h deviceHandler, method, target string, path
 	}
 	r := httptest.NewRequest(method, target, rd)
 	r.Header.Set("Content-Type", "application/json")
+	if me != nil && me.adminMode { // Steward acts in Admin Mode only when its asker is in it
+		r.Header.Set("X-Admin-Mode", "1")
+	}
 	for k, v := range pathVals {
 		r.SetPathValue(k, v)
 	}

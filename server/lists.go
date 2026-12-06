@@ -616,13 +616,13 @@ func containsStr(xs []string, x string) bool {
 }
 
 func (s *Server) visibleList(w http.ResponseWriter, r *http.Request, me *Member) (List, bool) {
-	on, ok := adminModeFor(w, r, me)
-	if !ok {
+	if _, ok := adminModeFor(w, r, me); !ok { // refused out loud if not an admin
 		return List{}, false
 	}
 	members := s.store.Members()
 	l, err := s.lists.get(r.PathValue("id"), members)
-	if err != nil || !canSeeList(me, l) || (!on && s.othersOwnList(me, l, s.lists.all(members))) {
+	if err != nil || !canSeeList(me, l) || s.othersOwnList(me, l, s.lists.all(members)) {
+		// Someone else's own list isn't there for you unless you're an admin in Admin Mode.
 		writeError(w, http.StatusNotFound, "no such list")
 		return List{}, false
 	}
@@ -650,15 +650,21 @@ func adminModeFor(w http.ResponseWriter, r *http.Request, me *Member) (on, ok bo
 	return true, true
 }
 
-// othersOwnList: l is someone else's own To-Do list, which an admin (a person with a list of
-// their own) only sees in Admin Mode, unless they made it or are on it. The main admin's console
-// login isn't a person and sees everything as before; so do other grown-ups, until the
-// family's roles are reworked.
+// othersOwnList: l is someone else's own To-Do list (a child's, a partner's), which isn't
+// anyone else's to see or change: not other grown-ups'. An admin in Admin Mode (and the main
+// admin's console login, and AI agents' keys, which an admin makes) reach a child's, but never
+// another grown-up's (see adminReaches). Whoever made it (a parent who started a child's list,
+// before 0.79) still has it. Lists shared with several people, or with nobody named, aren't
+// anyone's own.
 func (s *Server) othersOwnList(me *Member, l List, all []List) bool {
-	if !isFamilyAdmin(me) || !hasOwnList(me) || len(l.Who) != 1 || containsStr(l.Who, me.ID) || (l.By != "" && l.By == me.ID) {
+	if me == nil || len(l.Who) != 1 || containsStr(l.Who, me.ID) || (l.By != "" && l.By == me.ID) || personalOf(all, l.Who[0]) != l.ID {
 		return false
 	}
-	return personalOf(all, l.Who[0]) == l.ID
+	if actingAdmin(me) || strings.HasPrefix(me.ID, "agent:") {
+		owner, ok := s.store.MemberByID(l.Who[0])
+		return !ok || !adminReaches(me, owner)
+	}
+	return true
 }
 
 // hasOwnList: people who get a To-Do list of their own (not a family display, someone who
@@ -725,7 +731,7 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 	}
 	for _, l := range all {
 		l.Personal = personal[l.ID]
-		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) && (adminMode || !s.othersOwnList(me, l, all)) {
+		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) && !s.othersOwnList(me, l, all) { // Admin Mode is in othersOwnList
 			l.Pinned = pins[l.ID]
 			s.markDeletable(me, &l)
 			out = append(out, l)

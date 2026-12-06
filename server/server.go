@@ -524,12 +524,12 @@ func (s *Server) device(h deviceHandler) http.HandlerFunc {
 		if !ok {
 			// A parent logged in to the web console uses the same API as their phone.
 			if sess := s.session(r); sess.Member != nil {
-				h(w, r, sess.Member)
+				h(w, r, withAdminMode(r, sess.Member))
 				return
 			} else if sess.Valid() && sess.Owner {
 				// The admin password acts as the main admin's own member, once linked.
 				if m := s.ownerAsMember(); m != nil {
-					h(w, r, m)
+					h(w, r, withAdminMode(r, m))
 					return
 				}
 			}
@@ -553,7 +553,7 @@ func (s *Server) device(h deviceHandler) http.HandlerFunc {
 			return
 		}
 		s.store.Touch(me.ID, devID)
-		h(w, r.WithContext(context.WithValue(r.Context(), deviceKey{}, devID)), me)
+		h(w, r.WithContext(context.WithValue(r.Context(), deviceKey{}, devID)), withAdminMode(r, me))
 	}
 }
 
@@ -1207,7 +1207,7 @@ func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me 
 					continue
 				}
 				out = append(out, map[string]any{"id": rem.ID, "memberId": m.ID, "name": m.Name, "placeId": rem.PlaceID, "place": places[rem.PlaceID],
-					"text": rem.Text, "onLeave": rem.OnLeave, "repeat": rem.Repeat, "by": rem.By, "canDelete": mayDelete(me, rem.setBy())})
+					"text": rem.Text, "onLeave": rem.OnLeave, "repeat": rem.Repeat, "by": rem.By, "canDelete": mayDeleteOwn(me, rem.setBy(), &m)})
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"reminders": out})
@@ -1219,7 +1219,7 @@ func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me 
 	}
 	out := []mine{}
 	for _, rem := range s.store.RemindersFor(me.ID) {
-		out = append(out, mine{rem, mayDelete(me, rem.setBy())})
+		out = append(out, mine{rem, mayDeleteOwn(me, rem.setBy(), me)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"reminders": out})
 }
@@ -1306,7 +1306,7 @@ func (s *Server) handleDeleteReminder(w http.ResponseWriter, r *http.Request, me
 			if rem.ID != r.PathValue("id") {
 				continue
 			}
-			if by := rem.setBy(); !mayDelete(me, by) {
+			if by := rem.setBy(); !mayDeleteOwn(me, by, &m) { // a reminder is its person's own
 				if rem.MemberID != me.ID && !isAdult(me) {
 					break // someone else's, that they can't see: as if it weren't there
 				}

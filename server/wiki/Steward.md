@@ -12,8 +12,9 @@ Street Co-op fence, among the people and fences the person talking can see. When
 was matched, Steward says what it took it to be; when two could fit ("swim": Swim club or
 Swim school?) it asks, and saves nothing until it knows. Fence reminders go on the person's
 own To-Do list (for everyone: the shared Family to-dos), and Steward says which list, or the
-error if it couldn't save. A reminder for someone else, or for everyone, is an admin's to set
-(Steward uses Admin Mode for it); anyone else sets their own.
+error if it couldn't save. A reminder for a child, or for everyone, is an admin's to set, in
+Admin Mode; another grown-up's own To-Do is theirs. Anyone else sets their own. Steward reads and
+writes notes directly only where the person asking could in the app.
 
 Steward is optional. With it switched off, or not set up, there's no button anywhere.
 
