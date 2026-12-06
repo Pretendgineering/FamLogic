@@ -184,6 +184,14 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.80.0: Admin Mode, a steadier picture frame, and a tidier bottom bar
+- **Admin Mode** (app and console, To-Do): an admin's To-Do shows their own list and the shared ones, like anyone's; Admin Mode shows everyone's own lists too, each with whose it is. It's plain when it's on, turns off in one tap, and the server checks it on every request (refused for anyone who isn't an admin). Steward's reminders for someone else, or for everyone, are now an admin's to set.
+- **Picture frame:** choose how long each photo stays (10 seconds to an hour, or any number of minutes). Coming back to Home, scrolling or turning the phone no longer swaps the photo: it stays for the rest of its turn.
+- **Bottom bar** (Settings → Look): drag ☰ to put sections in order (tap it for Move up and Move down); "Show the bar on Home" says what it does; moving Steward to the other corner shows at once.
+- **Voices:** plainer words in the app's settings (Speech on This Device, Your Messages' Voice, Steward's Voice). The TV reads a message from a phone in the sender's voice.
+- **Pictures:** Routines is a checklist with a round arrow, To-Do a ticked box, and Meals a plate without the green middle, with shorter handles.
+- **Console:** the home-screen layout preview can show a phone or tablet, upright or sideways.
+
 ### ✅ 0.79.0: To-Do, who deletes what, a Steward that asks, and Bills
 - **To-Do** (Lists is renamed everywhere people see it): everyone with the app has a list of their own. A to-do can remind on **arriving at** a fence (📍) or on **leaving** it (🚪), and goes off the moment they get there (or are clearly past the edge), not after the two-minute stop. Fence reminders live in To-Do now; the older ones still work and are listed under Fences with Delete.
 - **Deleting is for whoever added it, or an admin:** calendar events, lists, to-dos and their items, fence reminders and bills. Ticking and changing work as before. Things added before this have no creator, so only an admin can delete them.
