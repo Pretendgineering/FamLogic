@@ -1670,3 +1670,17 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 .my-filter .toggle:not(:has(.avatar)) { padding: 2px 12px; font-size: .85rem; }
 .tasks-tabs { margin-top: 0 !important; }
 .not-yet .item-check span { opacity: .6; }
+/* Tools and Maintenance (0.91) */
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
+.tool-card .row { align-items: center; gap: .6rem; }
+.tool-card h2 { margin: 0; font-size: 1.1rem; }
+.tool-card.off { opacity: .75; }
+.tool-icon svg { width: 1.6rem; height: 1.6rem; }
+.progress-bar { height: .5rem; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: .3rem; }
+.progress-bar > span { display: block; height: 100%; background: var(--secondary); border-radius: inherit; }
+.progress-now { font-size: 1.5rem; font-weight: 600; margin: .25rem 0; }
+.maint-upcoming li.overdue .title { color: var(--danger, #b3261e); }
+.badge.warn { background: var(--danger, #b3261e); color: #fff; }
+.asset-fields .row { flex-wrap: wrap; }
+li.selected { background: color-mix(in srgb, var(--secondary) 12%, transparent); border-radius: 8px; }
+.drawer-group { flex: none; align-self: center; max-width: 6.5rem; padding: 0 4px 0 10px; border-left: 2px solid var(--line); font-size: .75rem; font-weight: 600; color: var(--muted, #777); text-transform: uppercase; letter-spacing: .04em; }

@@ -1171,6 +1171,8 @@ const ICONS = {
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/>',
   print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6.5H7z"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.8 1.8 0 0 0 2.6 2.6l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/>',
   gear: '<path d="M19.21 10.34 L21.70 10.64 L21.70 13.36 L19.21 13.66 L18.28 15.92 L19.83 17.90 L17.90 19.83 L15.92 18.28 L13.66 19.21 L13.36 21.70 L10.64 21.70 L10.34 19.21 L8.08 18.28 L6.10 19.83 L4.17 17.90 L5.72 15.92 L4.79 13.66 L2.30 13.36 L2.30 10.64 L4.79 10.34 L5.72 8.08 L4.17 6.10 L6.10 4.17 L8.08 5.72 L10.34 4.79 L10.64 2.30 L13.36 2.30 L13.66 4.79 L15.92 5.72 L17.90 4.17 L19.83 6.10 L18.28 8.08Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
@@ -1180,7 +1182,7 @@ document.querySelectorAll("[data-icon]").forEach((s) => { s.innerHTML = icon(s.d
 
 let modules = [];      // from /api/admin/modules: id, name, description, available, enabled
 let modulesLoaded = false;
-const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "chores", meals: "meal", display: "tv", agents: "spark", routines: "cycle", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book" };
+const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "chores", meals: "meal", display: "tv", agents: "spark", routines: "cycle", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book", maintenance: "wrench", fuel: "car", progress: "star" };
 const moduleInfo = (id) => modules.find((m) => m.id === id);
 const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 
@@ -1310,15 +1312,17 @@ function showView(name) {
   // Access & Control is part of Family now (old links still open the person).
   if (name === "access") { const id = location.hash.split("/")[2]; if (id) accessOpen.add(id); name = "family"; }
   // To-Do, Chores and Routines are in Tasks now: old links open Tasks on that part.
-  if (TASK_PARTS.includes(name)) { setTasksTab(name); name = "tasks"; }
+  if (TASK_PARTS.includes(name) || name === "mine") { setTasksTab(name); name = "tasks"; }
+  // Home care and Vehicles are areas of Maintenance now: old links open it on that area.
+  if (["homestead", "garage"].includes(name) && moduleOn("maintenance")) { setMaintTab(name); name = "maintenance"; }
   if (!isAdmin() && name === "devices") name = "home";
-  const known = ["home", "family", "devices", "settings"].includes(name) || !!moduleInfo(name) || name === "thereabouts";
+  const known = ["home", "family", "devices", "settings"].includes(name) || !!moduleInfo(name) || name === "thereabouts" || (name === "tools" && toolsOn());
   if (!known || ((moduleInfo(name) || name === "thereabouts") && !moduleOn(name))) name = "home";
   view = name;
   try { localStorage.setItem("view", name); } catch (_) {}
   if (viewFromHash() !== name) history.replaceState(null, "", "#/" + name);
   const built = (moduleInfo(name) || {}).available;
-  const pageName = name === "chat" && built ? "chat" : (moduleInfo(name) && name !== "thereabouts" ? "module" : name);
+  const pageName = name === "chat" && built ? "chat" : ((moduleInfo(name) && name !== "thereabouts") || name === "tools" ? "module" : name);
   document.querySelectorAll("[data-page]").forEach((p) => { p.hidden = p.dataset.page !== pageName; });
   document.querySelectorAll(".rail a[data-view]").forEach((a) => {
     if (a.dataset.view === name) a.setAttribute("aria-current", "page");
@@ -1333,9 +1337,9 @@ window.addEventListener("hashchange", () => showView(viewFromHash()));
 
 // The rail's module sections in this browser's order (Settings → Look), Home first.
 // The usual order: the day-to-day things first (what's on, talk, where), then the household, then the rest.
-const DEFAULT_NAV = ["calendar", "chat", "thereabouts", "tasks", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"]
+const DEFAULT_NAV = ["calendar", "chat", "thereabouts", "tasks", "meals", "profiles", "maintenance", "homestead", "garage", "tools", "meetings", "ledger", "outings", "display"]
   .filter((v) => document.querySelector(`.rail a[data-view="${v}"]`))
-  .concat([...document.querySelectorAll(".rail a[data-module]")].map((a) => a.dataset.view).filter((v) => !["calendar", "chat", "thereabouts", "tasks", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"].includes(v)));
+  .concat([...document.querySelectorAll(".rail a[data-module]")].map((a) => a.dataset.view).filter((v) => !["calendar", "chat", "thereabouts", "tasks", "meals", "profiles", "maintenance", "homestead", "garage", "tools", "meetings", "ledger", "outings", "display"].includes(v)));
 function navOrder() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem("navOrder") || "[]"); } catch (_) {}
@@ -1387,12 +1391,15 @@ applyNavOrder();
 function renderRail() {
   document.querySelectorAll(".rail a[data-module]").forEach((a) => {
     const m = moduleInfo(a.dataset.module);
-    a.hidden = !!m && !m.enabled;
+    // Home care and Vehicles open from Maintenance, the tools from Tools (their pages stay).
+    a.hidden = (!!m && !m.enabled) || (!!m && !!m.group && !!moduleInfo(m.group === "tools" ? "progress" : "maintenance"));
     if (m) a.querySelector("span:last-child").textContent = displayName(m);
     const soon = !!m && m.enabled && !m.available;
     a.classList.toggle("soon", soon);
     a.title = soon ? `${m.name}: coming soon` : "";
   });
+  const tools = document.querySelector('.rail a[data-view="tools"]');
+  if (tools) tools.hidden = !toolsOn();
 }
 
 function renderView() {
@@ -1401,6 +1408,7 @@ function renderView() {
   else if (view === "devices") renderDevices();
   else if (view === "settings") renderSettings();
   else if (view === "chat" && (moduleInfo("chat") || {}).available) renderChat();
+  else if (view === "tools") renderToolsPage();
   else if (moduleInfo(view) && view !== "thereabouts") renderModulePage(view);
 }
 
@@ -1417,14 +1425,15 @@ async function renderHome() {
   const on = (id) => moduleOn(id) && (moduleInfo(id) || {}).available !== false;
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const get = (cond, path) => cond ? api("GET", path).catch(() => null) : Promise.resolve(null);
-  const [feed, events, chores, lists, meals, routines, profiles, home] = await Promise.all([
+  const [feed, events, chores, lists, meals, routines, profiles, home, maint, progress] = await Promise.all([
     get(true, `/api/feed?from=${midnight.getTime()}&to=${Date.now() + 60000}`),
     get(on("calendar"), `/api/events?from=${midnight.getTime()}&to=${midnight.getTime() + 8 * 86400000}`),
     get(on("chores"), "/api/chores"), get(on("todos"), "/api/lists"), get(on("meals"), "/api/meals"), get(on("routines"), "/api/routines"),
     get(on("profiles"), "/api/profiles"), get(on("homestead"), "/api/home"),
+    get(on("maintenance"), "/api/maintenance"), get(on("progress"), "/api/progress"),
   ]);
   if (view !== "home") return;
-  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
+  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, maint, progress, chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
   const extra = await homeGlance();
   if (view !== "home") return;
   homeSigData = sig; homeExtra = extra;
@@ -1487,6 +1496,19 @@ async function renderHome() {
     out.homestead = (panel("#/homestead", "house", displayName(moduleInfo("homestead")),
       rows(soon.map((c) => li(c.title, (c.due && c.due <= new Date().toISOString().slice(0, 10) ? "Due now" : "Next " + c.due) + " · " + EVERY_TEXT(c.every))), "Set up your home to see its upkeep here.")));
   }
+  // Maintenance: what's coming up across homes, vehicles and everything else.
+  if (maint) out.maintenance = (panel("#/maintenance", "wrench", displayName(moduleInfo("maintenance")),
+    rows(maint.upcoming.slice(0, 6).map((j) => li(j.title, (j.overdue ? "Overdue since " : "") + j.due + " · " + (ASSET_KIND_NAMES[j.assetKind] || j.assetKind))), "Nothing coming up.")));
+  // Progress: each tracker toward its goal.
+  if (progress) out.progress = (panel("#/progress", "star", displayName(moduleInfo("progress")),
+    rows(progress.trackers.slice(0, 5).map((t) => li(t.title, `${Math.round(t.current * 100) / 100}${t.unit ? " " + t.unit : ""}` + (t.goal ? ` of ${t.goal} (${t.percent}%)` : ""))), "Nothing tracked yet.")));
+  // Tasks, just mine: my open to-dos and my chores due (Tasks opens on Mine).
+  if (me.member && (lists || chores)) {
+    const meId = me.member.id, mine = [];
+    for (const l of (lists && lists.lists) || []) for (const it of l.items || []) if (!it.done && !it.notYet && (it.who === meId || (l.personal && (l.who || []).includes(meId)))) mine.push(li(it.text, l.personal ? "My to-dos" : l.title));
+    for (const c of (chores && chores.chores) || []) if (!c.finished && c.due && c.due <= chores.today && (c.who || []).includes(meId)) mine.push(li(c.title, "Chore"));
+    out.mine = (panel("#/mine", "check", "My tasks", rows(mine.slice(0, 8), "Nothing for you right now.")));
+  }
   // Profiles: allergies at a glance, and whose birthday is next.
   if (profiles) {
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -1528,6 +1550,9 @@ const HOME_TILES = {
   meals: { name: () => modName("meals"), size: "2x2", icon: "meal", ok: () => moduleOn("meals") },
   routines: { name: () => modName("routines"), size: "2x2", icon: "cycle", ok: () => moduleOn("routines") },
   homestead: { name: () => modName("homestead"), size: "2x2", icon: "house", ok: () => moduleOn("homestead") },
+  maintenance: { name: () => modName("maintenance"), size: "2x2", icon: "wrench", ok: () => moduleOn("maintenance") },
+  progress: { name: () => modName("progress"), size: "2x2", icon: "star", ok: () => moduleOn("progress") },
+  mine: { name: () => "My tasks", size: "2x2", icon: "check", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
   weather: { name: () => "Weather", size: "2x1", icon: "sun", ok: () => !!me.member },
@@ -1991,8 +2016,16 @@ function homeDrawer(content, cols) {
     });
     return card;
   });
-  $("#home-drawer-list").replaceChildren(...(cards.length ? cards : [el("p", { class: "muted small" }, "Every tile is on your home.")]));
+  // Module first: each module's tiles together, under its name (Tasks: Mine, to-dos, chores, routines).
+  const groupOf = (id) => TILE_GROUPS.find(([, ids]) => ids.includes(id)) || ["Glance", []];
+  const groups = [];
+  missing.forEach((id, i) => { const g = groupOf(id)[0]; let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(cards[i]); });
+  groups.sort((a, b) => TILE_GROUPS.findIndex(([g]) => g === a[0]) - TILE_GROUPS.findIndex(([g]) => g === b[0]));
+  $("#home-drawer-list").replaceChildren(...(cards.length ? groups.flatMap(([g, cs]) => [el("div", { class: "drawer-group" }, typeof g === "function" ? g() : g), ...cs]) : [el("p", { class: "muted small" }, "Every tile is on your home.")]));
 }
+// The drawer's groups, by module ("Glance" last: the rest).
+const TILE_GROUPS = [["Where everyone is", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
+  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["progress"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
@@ -2781,7 +2814,7 @@ function moduleRows(target, checked) {
     return el("li", { class: shade ? "has-shade" : "" }, el("label", {},
       box,
       el("div", { class: "grow" },
-        el("div", { class: "title" }, m.name, m.available ? null : el("span", { class: "badge" }, "coming soon")),
+        el("div", { class: "title" }, m.name, m.available ? null : el("span", { class: "badge" }, "coming soon"), m.group ? el("span", { class: "badge" }, m.group === "tools" ? "a tool" : "in Maintenance") : null),
         el("div", { class: "sub" }, m.description))), chevron, shade);
   }));
 }
@@ -3010,9 +3043,15 @@ function renderModulePage(id) {
   $("#module-title").textContent = displayName(m);
   $("#module-desc").textContent = m.description;
   const box = $("#module-soon");
+  // Fuel & Mileage is the vehicle log, opened as a tool.
+  if (id === "fuel") {
+    if (box.dataset.tool !== "fuel") { box.dataset.tool = "fuel"; box.dataset.module = "garage"; box.replaceChildren(); vehicleLogDrawn = ""; }
+    box.classList.remove("soon"); renderVehicleLog(box); return;
+  }
   // Switching between module pages: start from an empty page (and forget what the
   // last one drew), so one page's content never lingers on another's.
-  if (box.dataset.module !== id) {
+  if (box.dataset.module !== id || box.dataset.tool) {
+    box.dataset.tool = "";
     box.dataset.module = id;
     box.replaceChildren();
     choreBoardDrawn = listsDrawn = calDrawn = profilesDrawn = homeDrawnH = corkDrawn = billsDrawn = "";
@@ -3025,6 +3064,8 @@ function renderModulePage(id) {
   if (id === "meals" && m.available) { box.classList.remove("soon"); renderMeals(box); return; }
   if (id === "profiles" && m.available) { box.classList.remove("soon"); renderProfiles(box); return; }
   if (id === "garage" && m.available) { box.classList.remove("soon"); renderVehicleLog(box); return; }
+  if (id === "maintenance") { box.classList.remove("soon"); renderMaintenance(box); return; }
+  if (id === "progress") { box.classList.remove("soon"); renderProgress(box); return; }
   if (id === "homestead" && m.available) { box.classList.remove("soon"); renderHomeCare(box); return; }
   if (id === "meetings" && m.available) { box.classList.remove("soon"); renderMeetings(box); return; }
   if (id === "display" && m.available) { box.classList.remove("soon"); renderFamilyDisplay(box); return; }
@@ -6465,3 +6506,200 @@ $("#look-around-btn").addEventListener("click", async () => {
   });
   body.replaceChildren(el("p", { class: "muted small" }, "Found by asking OpenStreetMap about this area (only the spot's coordinates are sent). Tick the ones that matter."), list, add);
 });
+
+// ---- Maintenance: everything the family looks after. Homes (Home care), vehicles (Vehicles)
+// and everything else (appliances, computers, servers, their own kinds) each keep their own
+// records and pages; Maintenance shows them together, with what's coming up, soonest first,
+// and what's been spent. The tabs open Home care and Vehicles as they always were.
+let maintTab = (() => { try { return localStorage.getItem("maintTab") || "overview"; } catch (_) { return "overview"; } })();
+function setMaintTab(t) { maintTab = t; try { localStorage.setItem("maintTab", t); } catch (_) {} }
+let maintDrawn = "", assetOpen = "";
+const ASSET_KIND_NAMES = { property: "Home", car: "Car", truck: "Truck", van: "Van", motorcycle: "Motorcycle", rv: "RV", trailer: "Trailer", boat: "Boat", appliance: "Appliance", computer: "Computer", server: "Server", tool: "Tool", other: "Other" };
+const money0 = (n) => (n || 0).toLocaleString([], { style: "currency", currency: (Intl.NumberFormat().resolvedOptions().currency) || "USD", maximumFractionDigits: 0 }).replace(/^[A-Z]{3}\s?/, "");
+
+async function renderMaintenance(box, force = false) {
+  const tabs = [["overview", "Coming up"], ["homestead", modName("homestead")], ["garage", modName("garage")], ["assets", "Other things"]]
+    .filter(([k]) => !["homestead", "garage"].includes(k) || moduleOn(k));
+  if (!tabs.some(([k]) => k === maintTab)) setMaintTab("overview");
+  let bar = box.querySelector(":scope > .tasks-tabs"), body = box.querySelector(":scope > .tasks-body");
+  if (!bar || !body) {
+    bar = el("div", { class: "toggles tasks-tabs", role: "tablist", "aria-label": "Maintenance" });
+    body = el("div", { class: "tasks-body" });
+    box.replaceChildren(bar, body);
+  }
+  bar.replaceChildren(...tabs.map(([k, t]) => el("button", { type: "button", class: "toggle", role: "tab", "aria-selected": String(k === maintTab), "aria-pressed": String(k === maintTab),
+    onclick: () => { if (k !== maintTab) { setMaintTab(k); renderMaintenance(box, true); } } }, t)));
+  if (body.dataset.module !== maintTab) {
+    body.dataset.module = maintTab;
+    body.replaceChildren();
+    maintDrawn = homeDrawnH = vehicleLogDrawn = "";
+  }
+  if (maintTab === "homestead") return renderHomeCare(body, force);
+  if (maintTab === "garage") return renderVehicleLog(body, force);
+  if (maintTab === "assets") return renderAssets(body, force);
+  return renderMaintOverview(body, force);
+}
+
+async function renderMaintOverview(box, force) {
+  let d;
+  try { d = await api("GET", "/api/maintenance"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  if (box.dataset.module !== "overview") return;
+  const sig = JSON.stringify(d);
+  if (!force && sig === maintDrawn && box.childElementCount) return;
+  maintDrawn = sig;
+  const go = (area, id) => () => {
+    if (area === "home") { homeProperty = id; setMaintTab("homestead"); }
+    else if (area === "vehicles") { vehicleOpen = id; setMaintTab("garage"); }
+    else { assetOpen = id; setMaintTab("assets"); }
+    renderMaintenance(box.parentElement, true);
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  const up = d.upcoming.slice(0, 30).map((j) => el("li", { class: j.overdue ? "overdue" : "" },
+    el("div", { class: "grow" }, el("div", { class: "title" }, j.title), el("div", { class: "sub" }, [ASSET_KIND_NAMES[j.assetKind] || j.assetKind, j.asset, EVERY_TEXT(j.every)].filter(Boolean).join(" · "))),
+    el("span", { class: "badge" + (j.overdue ? " warn" : "") }, j.overdue ? "overdue since " + j.due : j.due === today ? "today" : j.due)));
+  const groups = { home: [], vehicles: [], assets: [] };
+  d.assets.forEach((a) => groups[a.area].push(a));
+  const assetList = (title, list) => list.length ? [el("h3", {}, title), el("ul", { class: "list compact" }, ...list.map((a) => el("li", { class: "clickable", onclick: go(a.area, a.id) },
+    el("div", { class: "grow" }, el("div", { class: "title" }, a.name), el("div", { class: "sub" }, [ASSET_KIND_NAMES[a.kind] || a.kind, a.next ? "next " + a.next : "", a.spend12 ? money0(a.spend12) + " this year" : ""].filter(Boolean).join(" · "))))))] : [];
+  const sp = d.spend12 || {};
+  const spend = [["vehicles", "Vehicle service"], ["fuel", "Fuel"], ["assets", "Other things"]].filter(([k]) => sp[k]).map(([k, t]) => `${t} ${money0(sp[k])}`);
+  box.replaceChildren(el("div", { class: "two-pane" },
+    el("div", { class: "panel" }, el("h2", {}, "Coming up"), up.length ? el("ul", { class: "list compact maint-upcoming" }, ...up) : el("p", { class: "muted" }, "Nothing coming up. Upkeep that repeats shows here once it's set up (in Home care, on a vehicle's service, or on another thing)."),
+      el("p", { class: "muted small" }, "Each job is one chore in Tasks: tick it there, or here, and it moves on.")),
+    el("div", { class: "panel" }, el("h2", {}, "Everything you look after"), ...assetList(modName("homestead"), groups.home), ...assetList(modName("garage"), groups.vehicles), ...assetList("Other things", groups.assets),
+      d.assets.length ? null : el("p", { class: "muted" }, "Nothing yet."),
+      el("p", { class: "muted small" }, spend.length ? "Spent in the last 12 months: " + spend.join(" · ") : "No costs logged in the last 12 months."))));
+}
+
+async function renderAssets(box, force) {
+  if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+  let d;
+  try { d = await api("GET", "/api/assets"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  if (box.dataset.module !== "assets") return;
+  const sig = JSON.stringify([d, assetOpen]);
+  if (!force && sig === maintDrawn && box.childElementCount) return;
+  maintDrawn = sig;
+  const redraw = () => renderAssets(box, true);
+  const act = async (method, path, body) => { try { const r = await api(method, path, body); if (r && r.id && method === "POST" && path === "/api/assets") assetOpen = r.id; redraw(); } catch (err) { alert(err.message); } };
+  if (!d.assets.some((a) => a.id === assetOpen)) assetOpen = d.assets[0] ? d.assets[0].id : "";
+  const kindSel = (v) => { const s = el("select", { "aria-label": "Kind" }, ...d.kinds.map((k) => el("option", { value: k }, ASSET_KIND_NAMES[k] || k))); s.value = v || "appliance"; return s; };
+  const fields = (a) => {
+    const f = { name: el("input", { value: a.name || "", maxlength: "60", placeholder: "e.g. Dishwasher, Office laptop, Home server", required: "" }), kind: kindSel(a.kind),
+      make: el("input", { value: a.make || "", maxlength: "60" }), model: el("input", { value: a.model || "", maxlength: "60" }), serial: el("input", { value: a.serial || "", maxlength: "80" }),
+      where: el("input", { value: a.where || "", maxlength: "60", placeholder: "Kitchen, the cabin…" }), bought: el("input", { type: "date", value: a.bought || "" }), warranty: el("input", { type: "date", value: a.warranty || "" }) };
+    const lab = (t, x) => el("label", { class: "stacked-label" }, t, x);
+    return { f, node: el("div", { class: "asset-fields" }, el("div", { class: "row" }, lab("Name", f.name), lab("Kind", f.kind), lab("Where", f.where)),
+      el("div", { class: "row" }, lab("Make", f.make), lab("Model", f.model), lab("Serial", f.serial)), el("div", { class: "row" }, lab("Bought", f.bought), lab("Warranty to", f.warranty))) };
+  };
+  const values = (f) => Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value.trim()]));
+  const list = el("ul", { class: "list compact" }, ...d.assets.map((a) => el("li", { class: "clickable" + (a.id === assetOpen ? " selected" : ""), onclick: () => { assetOpen = a.id; redraw(); } },
+    el("div", { class: "grow" }, el("div", { class: "title" }, a.name), el("div", { class: "sub" }, [ASSET_KIND_NAMES[a.kind], a.where].filter(Boolean).join(" · "))))));
+  let addForm = null;
+  if (d.canEdit) {
+    const { f, node } = fields({});
+    addForm = el("details", { class: "panel" }, el("summary", {}, "+ Add something to look after"), el("form", { class: "upkeep-add", onsubmit: (ev) => { ev.preventDefault(); act("POST", "/api/assets", values(f)); } }, node, el("button", { type: "submit" }, "Add")));
+  }
+  const a = d.assets.find((x) => x.id === assetOpen);
+  let detail = el("p", { class: "muted" }, d.assets.length ? "" : "Nothing here yet: appliances, computers, servers, tools or anything else you look after.");
+  if (a) {
+    const today = new Date().toISOString().slice(0, 10);
+    const warrantyNote = a.warranty ? (a.warranty >= today ? `Under warranty to ${a.warranty}` : `Warranty ended ${a.warranty}`) : "";
+    const hist = a.service.slice().reverse().map((e, ri) => {
+      const i = a.service.length - 1 - ri;
+      return el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, e.what), el("div", { class: "sub" }, [e.date, e.cost ? money0(e.cost) : ""].filter(Boolean).join(" · "))),
+        d.canEdit ? el("button", { type: "button", class: "link", onclick: () => { if (confirm("Take this entry back?")) act("DELETE", `/api/assets/${a.id}/service/${i}`); } }, "Remove") : null);
+    });
+    const jobs = a.reminders.map((c) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, c.title), el("div", { class: "sub" }, [EVERY_TEXT(c.every), c.due ? "next " + c.due : ""].filter(Boolean).join(" · ")))));
+    let log = null, edit = null;
+    if (d.canEdit) {
+      const what = el("input", { placeholder: "What was done", maxlength: "80", required: "" }), date = el("input", { type: "date", value: today }), cost = el("input", { type: "number", min: "0", step: "0.01", placeholder: "Cost", class: "points-in" });
+      const every = el("select", { "aria-label": "Comes round" }, ...[["", "Just this once"], ["month", "Every month"], ["3 months", "Every 3 months"], ["6 months", "Every 6 months"], ["12 months", "Every year"], ["24 months", "Every 2 years"]].map(([v, t]) => el("option", { value: v }, t)));
+      log = el("form", { class: "row upkeep-add", onsubmit: (ev) => { ev.preventDefault(); act("POST", `/api/assets/${a.id}/service`, { what: what.value.trim(), date: date.value, cost: Number(cost.value) || 0, every: every.value }); } },
+        what, date, cost, every, el("button", { type: "submit" }, "Log it"));
+      const { f, node } = fields(a);
+      edit = el("details", {}, el("summary", {}, "Change its details"), el("form", { onsubmit: (ev) => { ev.preventDefault(); act("PUT", `/api/assets/${a.id}`, values(f)); } }, node,
+        el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove "${a.name}"? Its upkeep chores go too.`)) { assetOpen = ""; act("DELETE", `/api/assets/${a.id}`); } } }, "Remove it"))));
+    }
+    detail = el("div", { class: "panel" }, el("h2", {}, a.name), el("p", { class: "muted small" }, [ASSET_KIND_NAMES[a.kind], [a.make, a.model].filter(Boolean).join(" "), a.serial && "serial " + a.serial, a.where, a.bought && "bought " + a.bought, warrantyNote].filter(Boolean).join(" · ")),
+      el("h3", {}, "Comes round"), jobs.length ? el("ul", { class: "list compact" }, ...jobs) : el("p", { class: "muted small" }, "Nothing repeats yet: log a job and say how often it comes round."),
+      el("h3", {}, "History"), log, hist.length ? el("ul", { class: "list compact" }, ...hist) : el("p", { class: "muted small" }, "Nothing logged yet."),
+      a.spend12 ? el("p", { class: "muted small" }, `Spent in the last 12 months: ${money0(a.spend12)}`) : null, edit);
+  }
+  box.replaceChildren(el("div", { class: "two-pane" }, el("div", {}, el("div", { class: "panel" }, list), addForm), detail));
+}
+
+// ---- Tools: small things, each opened on its own. Switched on and off here (by an admin) or in
+// Settings → Modules, like any module.
+const TOOL_IDS = ["meetings", "fuel", "progress"];
+const toolsOn = () => TOOL_IDS.some((id) => moduleOn(id));
+async function renderToolsPage() {
+  $("#module-title").textContent = "Tools";
+  $("#module-desc").textContent = "Small things for the family, each opened on its own.";
+  const box = $("#module-soon");
+  box.classList.remove("soon");
+  box.dataset.module = "tools";
+  const icons = { meetings: "people", fuel: "car", progress: "star" };
+  const cards = TOOL_IDS.map((id) => moduleInfo(id)).filter(Boolean).map((m) => {
+    const sw = isAdmin() ? el("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": `${m.name} on`, ...(m.enabled ? { checked: "" } : {}) }) : null;
+    if (sw) sw.addEventListener("change", async () => {
+      const enabled = Object.fromEntries(modules.map((x) => [x.id, !!x.enabled]));
+      enabled[m.id] = sw.checked;
+      try { setModules(await api("PUT", "/api/admin/modules", { enabled, setupDone: true })); renderToolsPage(); } catch (err) { alert(err.message); sw.checked = !sw.checked; }
+    });
+    const shape = el("span", { class: "tool-icon" }); shape.innerHTML = icon(icons[m.id] || "spark");
+    return el("div", { class: "panel tool-card" + (m.enabled ? "" : " off") }, el("div", { class: "row" }, shape, el("h2", { class: "grow" }, displayName(m)), sw),
+      el("p", { class: "muted small" }, m.description),
+      m.enabled ? el("a", { class: "button", href: "#/" + m.id }, "Open") : el("p", { class: "muted small" }, isAdmin() ? "Switched off." : "Switched off. An admin switches it on."));
+  });
+  box.replaceChildren(el("div", { class: "tool-grid" }, ...cards));
+}
+
+// Fuel & Mileage: the vehicles' fill-ups, mileage and spend (the same vehicles as Maintenance).
+async function renderFuelTool(box) {
+  box.dataset.module = "garage"; // the vehicle log draws itself into a box marked as its own
+  vehicleLogDrawn = "";
+  return renderVehicleLog(box, true);
+}
+
+// Progress Tracker: numbers toward a goal, the family's and each person's own.
+let progressDrawn = "", progressOpen = "";
+async function renderProgress(box, force = false) {
+  if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+  let d;
+  try { d = await api("GET", "/api/progress"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  if (box.dataset.module !== "progress") return;
+  const sig = JSON.stringify([d, progressOpen]);
+  if (!force && sig === progressDrawn && box.childElementCount) return;
+  progressDrawn = sig;
+  const redraw = () => renderProgress(box, true);
+  const act = async (method, path, body) => { try { const r = await api(method, path, body); if (r && r.id && path === "/api/progress") progressOpen = r.id; redraw(); } catch (err) { alert(err.message); } };
+  const fmt = (n, u) => (u === "$" ? money0(n) : `${Math.round(n * 100) / 100}${u ? " " + u : ""}`);
+  if (!d.trackers.some((t) => t.id === progressOpen)) progressOpen = d.trackers[0] ? d.trackers[0].id : "";
+  const whose = (t) => t.who ? (t.who === (me.member || {}).id ? "Yours" : ((lastMembers.find((m) => m.id === t.who) || {}).name || "Someone") + "'s") : "The family's";
+  const bar = (t) => t.goal ? el("div", { class: "progress-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(t.percent) }, el("span", { style: `width:${t.percent}%` })) : null;
+  const list = el("ul", { class: "list compact" }, ...d.trackers.map((t) => el("li", { class: "clickable" + (t.id === progressOpen ? " selected" : ""), onclick: () => { progressOpen = t.id; redraw(); } },
+    el("div", { class: "grow" }, el("div", { class: "title" }, t.title), el("div", { class: "sub" }, [whose(t), fmt(t.current, t.unit) + (t.goal ? " of " + fmt(t.goal, t.unit) : "")].join(" · ")), bar(t)))));
+  let add = null;
+  if (d.canAdd) {
+    const title = el("input", { placeholder: "e.g. Bike fund, Reading minutes", maxlength: "60", required: "" }), unit = el("input", { placeholder: "$, minutes, km", maxlength: "20", class: "points-in" }),
+      goal = el("input", { type: "number", min: "0", step: "any", placeholder: "Goal", class: "points-in" }),
+      count = el("select", { "aria-label": "How it counts" }, el("option", { value: "total" }, "Adds up"), el("option", { value: "latest" }, "Latest reading")),
+      mine = el("select", { "aria-label": "Whose" }, el("option", { value: "" }, "The family's"), me.member ? el("option", { value: "mine" }, "Just mine") : null);
+    add = el("details", { class: "panel" }, el("summary", {}, "+ Track something"), el("form", { class: "upkeep-add", onsubmit: (ev) => { ev.preventDefault(); act("POST", "/api/progress", { title: title.value.trim(), unit: unit.value.trim(), goal: Number(goal.value) || 0, count: count.value, mine: mine.value === "mine" }); } },
+      el("div", { class: "row" }, title, unit, goal), el("div", { class: "row" }, count, mine, el("button", { type: "submit" }, "Start"))));
+  }
+  const t = d.trackers.find((x) => x.id === progressOpen);
+  let detail = el("p", { class: "muted" }, d.trackers.length ? "" : "Nothing tracked yet.");
+  if (t) {
+    const today = new Date().toISOString().slice(0, 10);
+    const v = el("input", { type: "number", step: "any", placeholder: t.count === "latest" ? "Reading" : "Amount", required: "", class: "points-in" }), day = el("input", { type: "date", value: today }), note = el("input", { placeholder: "Note (optional)", maxlength: "120" });
+    const entries = t.entries.slice().reverse().map((x, ri) => { const i = t.entries.length - 1 - ri; return el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, fmt(x.value, t.unit)), el("div", { class: "sub" }, [x.date, x.note].filter(Boolean).join(" · "))),
+      t.canEdit ? el("button", { type: "button", class: "link", onclick: () => act("DELETE", `/api/progress/${t.id}/entries/${i}`) }, "Remove") : null); });
+    detail = el("div", { class: "panel" }, el("h2", {}, t.title), el("p", { class: "muted small" }, [whose(t), t.count === "latest" ? "the latest reading counts" : "entries add up"].join(" · ")),
+      el("p", { class: "progress-now" }, fmt(t.current, t.unit), t.goal ? el("span", { class: "muted" }, ` of ${fmt(t.goal, t.unit)} (${t.percent}%)`) : null), bar(t),
+      t.canEdit ? el("form", { class: "row upkeep-add", onsubmit: (ev) => { ev.preventDefault(); act("POST", `/api/progress/${t.id}/entries`, { value: Number(v.value), date: day.value, note: note.value.trim() }); } }, v, day, note, el("button", { type: "submit" }, "Add")) : null,
+      entries.length ? el("ul", { class: "list compact" }, ...entries) : el("p", { class: "muted small" }, "No entries yet."),
+      t.canDelete ? el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Delete "${t.title}" and its entries?`)) { progressOpen = ""; act("DELETE", `/api/progress/${t.id}`); } } }, "Delete this tracker") : null);
+  }
+  box.replaceChildren(el("div", { class: "two-pane" }, el("div", {}, el("div", { class: "panel" }, list), add), detail));
+}
