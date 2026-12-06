@@ -287,8 +287,15 @@ func (s *Server) stewardRemind(me *Member, a map[string]any) any {
 		}
 		who = []string{me.ID}
 	}
-	if (everyone || len(who) > 1 || who[0] != me.ID) && !isAdult(me) {
-		return map[string]any{"error": "only grown-ups can set reminders for someone else; you can ask a parent"}
+	// Someone else's To-Do, or the family's, is an admin's to change (other grown-ups and children
+	// set their own); an admin's Steward does it in Admin Mode, as they would by hand.
+	forOthers := everyone || len(who) > 1 || who[0] != me.ID
+	if forOthers && !isFamilyAdmin(me) {
+		return map[string]any{"error": "only an admin can set reminders for someone else or for everyone; set it for yourself, or ask an admin"}
+	}
+	mode := ""
+	if forOthers {
+		mode = "?adminMode=1"
 	}
 	type target struct {
 		list  List
@@ -318,7 +325,7 @@ func (s *Server) stewardRemind(me *Member, a map[string]any) any {
 	var saved []map[string]any
 	when := map[bool]string{false: "on arriving at ", true: "on leaving "}[leave] + p.Name
 	for _, t := range targets {
-		res := s.callAs(me, s.handleAddItem, "POST", "/api/lists/"+url.PathEscape(t.list.ID)+"/items", map[string]string{"id": t.list.ID},
+		res := s.callAs(me, s.handleAddItem, "POST", "/api/lists/"+url.PathEscape(t.list.ID)+"/items"+mode, map[string]string{"id": t.list.ID},
 			map[string]any{"text": text, "fence": p.Name, "fenceLeave": leave})
 		if m, isMap := res.(map[string]any); isMap && m["error"] != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", t.whose, m["error"]))

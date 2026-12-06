@@ -121,6 +121,19 @@ Other modules keep their own rules for now (chores, routines, rewards, habits, r
 pantry, vehicles, profile cards, meetings, display photos: parents or those with `full`;
 chat messages: your own, or parents in a chat with a child).
 
+## Admin Mode
+
+An admin who is also a family member sees their own To-Do like anyone: their own list and the
+shared ones, not everyone else's own lists. **Admin Mode** (a switch on the To-Do page in the
+app and the console) shows everyone's own lists too, each labelled with whose it is, to look
+after them. It lasts until it's turned off (or the app or browser tab is closed). The server
+checks it on every request: clients send the `X-Admin-Mode: 1` header (or `?adminMode=1`), and
+it's refused (403) for anyone who isn't an admin. Without it, another person's own list is
+"not found" to an admin, even asked for directly. Steward does the same for an admin who asks it
+to set a reminder for someone else. The main admin's console login, which isn't a family member,
+sees everything as before; so do other grown-ups for now (who sees and changes what is being
+reworked).
+
 ## Types
 
 ### `person`: People/<Name>.md (FamLogic keeps these)

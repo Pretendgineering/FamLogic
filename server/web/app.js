@@ -40,10 +40,18 @@ try { circleFilter = localStorage.getItem("circleFilter") || ""; } catch (_) {}
 const circleName = (id) => (circles.find((c) => c.id === id) || {}).name || "?";
 const markers = new Map(); // member id -> { marker, circle }
 
+// Admin Mode (an admin who is also a family member): To-Do shows everyone's own lists, labelled
+// by person. Off unless turned on, for this tab only; the server checks it on every request.
+let adminMode = false;
+try { adminMode = sessionStorage.getItem("adminMode") === "1"; } catch (_) {}
+function setAdminMode(on) { adminMode = on; try { sessionStorage.setItem("adminMode", on ? "1" : ""); } catch (_) {} }
+
 async function api(method, path, body) {
+  const headers = body ? { "Content-Type": "application/json" } : {};
+  if (adminMode && path.startsWith("/api/lists")) headers["X-Admin-Mode"] = "1";
   const res = await fetch(path, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
     credentials: "same-origin",
   });
@@ -2230,11 +2238,30 @@ function layoutBuilder(m, d, save) {
   const dlg = el("dialog", { class: "layout-dialog" });
   const colsSel = el("select", { "aria-label": "Columns on their phone" }, ...[2, 3, 4, 5].map((n) => el("option", { value: String(n) }, `${n} across`)));
   colsSel.value = "3";
-  colsSel.addEventListener("change", () => { cols = +colsSel.value; draw(); });
+  // The device to preview: phones usually upright, tablets either way. Turned sideways, the app
+  // shows two across when Map is on Home (the map beside the rest), so the preview does too.
+  const DEVICES = { "phone": "Phone, upright", "phone-wide": "Phone, sideways", "tablet": "Tablet, upright", "tablet-wide": "Tablet, sideways" };
+  let device = "phone";
+  try { device = DEVICES[localStorage.getItem("lbDevice")] ? localStorage.getItem("lbDevice") : "phone"; } catch (_) {}
+  const deviceSel = el("select", { "aria-label": "Preview on" }, ...Object.entries(DEVICES).map(([v, t]) => el("option", { value: v }, t)));
+  deviceSel.value = device;
+  const sideways = () => device.endsWith("-wide");
+  const fit = () => {
+    cols = sideways() && tiles.some((t) => t.id === "map") ? 2 : +colsSel.value;
+    colsSel.disabled = cols !== +colsSel.value;
+    colsNote.hidden = !colsSel.disabled;
+  };
+  const colsNote = el("span", { class: "muted small", hidden: "" }, "Sideways with Map: two across.");
+  colsSel.addEventListener("change", () => { fit(); draw(); });
+  deviceSel.addEventListener("change", () => {
+    device = deviceSel.value;
+    try { localStorage.setItem("lbDevice", device); } catch (_) {}
+    phone.className = "lb-phone lb-" + device; fit(); draw();
+  });
   const drawer = el("ul", { class: "lb-drawer" });
   const grid = el("div", { class: "lb-grid" });
   const ghost = el("div", { class: "lb-ghost" });
-  const phone = el("div", { class: "lb-phone" }, el("div", { class: "lb-bar" }, m.name), grid);
+  const phone = el("div", { class: "lb-phone lb-" + device }, el("div", { class: "lb-bar" }, m.name), grid);
   const tileFace = (id) => { const ic = el("span", { class: "lb-icon" }); ic.innerHTML = icon(TILE_ICONS[id] || "home"); return [ic, el("span", { class: "lb-name" }, tileName(id))]; };
 
   // Where the pointer is on the grid, in cells (the tile's top-left, given where it was grabbed).
@@ -2256,6 +2283,7 @@ function layoutBuilder(m, d, save) {
   };
 
   function draw() {
+    fit(); // Map on or off Home changes how many fit across sideways
     const placed = packHomeTiles(tiles, cols);
     const rows = Math.max(4, ...placed.map((p) => p.row + p.h)) + 1;
     grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
@@ -2377,7 +2405,8 @@ function layoutBuilder(m, d, save) {
       el("p", { class: "muted small" }, "Drag tiles from the list onto the phone. Click a tile to choose it, then drag its edges to resize it or ✕ to take it off. Arrow keys move it; Shift and the arrows resize it.")),
     el("div", { class: "lb-body" },
       el("div", { class: "lb-side" }, el("h3", {}, "Tiles"), drawer),
-      el("div", { class: "lb-main" }, phone, el("label", { class: "lb-cols" }, "Their phone shows ", colsSel))),
+      el("div", { class: "lb-main" }, phone, el("div", { class: "lb-opts" }, el("label", { class: "lb-cols" }, "Preview on ", deviceSel),
+        el("label", { class: "lb-cols" }, "Tiles across ", colsSel), colsNote))),
     el("div", { class: "lb-foot" },
       el("button", { type: "button", class: "link", onclick: () => { if (confirm(`Go back to the app's usual layout for ${m.name}?`)) { save([]); dlg.close(); } } }, "Use the usual layout"),
       el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"), done));
@@ -4037,8 +4066,12 @@ let listItemEditing = ""; // "<list>:<item>" being changed in place
 async function renderLists(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
   let data;
-  try { data = await api("GET", "/api/lists"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  try { data = await api("GET", "/api/lists"); } catch (err) {
+    if (adminMode && /Admin Mode/.test(err.message)) { setAdminMode(false); return renderLists(box, true); } // no longer an admin
+    box.replaceChildren(el("p", { class: "muted" }, err.message)); return;
+  }
   if (box.dataset.module !== "todos") return; // the page changed while loading
+  if (adminMode && !data.canAdminMode) setAdminMode(false);
   const sig = JSON.stringify([data, listOpen, listItemEditing]);
   if (!force && sig === listsDrawn && box.childElementCount) return;
   listsDrawn = sig;
@@ -4087,7 +4120,7 @@ async function renderLists(box, force = false) {
     const head = el("div", { class: "list-head clickable", role: "button", tabindex: "0", "aria-expanded": String(open), onclick: (ev) => toggle(ev.currentTarget.parentElement),
       onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev.currentTarget.parentElement); } } },
       el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
-      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [(l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", l.personal ? "own list" : "", left ? left + " to go" : "all done"].filter(Boolean).join(" · ")));
+      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done"].filter(Boolean).join(" · ")));
     if (!open) return el("div", { class: "panel list-card" }, head);
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
       if (listItemEditing === l.id + ":" + it.id) return itemEditor(l, it);
@@ -4125,13 +4158,25 @@ async function renderLists(box, force = false) {
   const make = el("form", { class: "upkeep-add" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Name", title), el("label", {}, "Kind", kind)),
     el("div", { class: "muted small" }, "For (nobody picked: the whole family)"), tags, el("div", { class: "row" }, el("button", { type: "submit" }, "New list")));
   make.addEventListener("submit", (ev) => { ev.preventDefault(); if (title.value.trim()) act("POST", "/api/lists", { title: title.value.trim(), kind: kind.value, who: tags.chosen() }); });
+  // Whose own list: "own list" for yours; the person's name for someone else's (Admin Mode).
+  const ownListLabel = (l) => {
+    const owner = (l.who || [])[0];
+    if (!owner || owner === (me.member || {}).id) return "own list";
+    return ((lastMembers.find((m) => m.id === owner) || {}).name || "Someone") + "'s own list";
+  };
   const shared = data.lists.filter((l) => l.kind !== "todos"), todos = data.lists.filter((l) => l.kind === "todos");
   const sharedCol = [el("h2", {}, "Shared lists"), el("p", { class: "muted small" }, "Things to get or pack, for anyone to tick off: shopping, a trip, a party."),
     ...(shared.length ? shared.map(listCard) : [el("p", { class: "muted" }, "No shared lists yet.")])];
   const todoCol = [el("h2", {}, "To-dos"), el("p", { class: "muted small" }, "Jobs to get done, each for someone (or everyone), with a day if it matters."),
     ...(todos.length ? todos.map(listCard) : [el("p", { class: "muted" }, "No to-do lists yet.")])];
+  // Admins: Admin Mode, clearly on or off, at the top.
+  const modeBar = !data.canAdminMode ? null : adminMode
+    ? el("p", { class: "banner admin-mode-on" }, el("strong", {}, "Admin Mode is on. "), "You're seeing everyone's own lists, with whose each is, and can change them. ",
+      el("button", { type: "button", class: "link", onclick: () => { setAdminMode(false); renderLists(box, true); } }, "Turn it off"))
+    : el("p", { class: "muted small" }, "Your own lists and the shared ones. ",
+      el("button", { type: "button", class: "link", onclick: () => { setAdminMode(true); renderLists(box, true); } }, "Admin Mode"), ": also see and manage everyone's own lists.");
   // The list builder on the left, the lists themselves (each kind) on the right.
-  box.replaceChildren(data.canEdit
+  box.replaceChildren(...(modeBar ? [modeBar] : []), data.canEdit
     ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a list"), make), el("div", {}, ...sharedCol, ...todoCol))
     : el("div", { class: "two-pane" }, el("div", {}, ...sharedCol), el("div", {}, ...todoCol)));
 }

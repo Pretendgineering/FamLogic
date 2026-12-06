@@ -975,6 +975,8 @@ class Api(private val baseUrl: String, private val token: String = "") {
                 conn.setRequestProperty("Accept", "application/json")
                 conn.setRequestProperty("User-Agent", "FamLogic-Android/${BuildConfig.VERSION_NAME}")
                 if (token.isNotEmpty()) conn.setRequestProperty("Authorization", "Bearer $token")
+                // Admin Mode (To-Do, for admins): the server checks it, and refuses it from anyone else.
+                if (AdminMode.on && path.startsWith("/api/lists")) conn.setRequestProperty("X-Admin-Mode", "1")
                 if (body != null) {
                     conn.doOutput = true
                     conn.setRequestProperty("Content-Type", "application/json")

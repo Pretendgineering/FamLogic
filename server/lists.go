@@ -616,12 +616,49 @@ func containsStr(xs []string, x string) bool {
 }
 
 func (s *Server) visibleList(w http.ResponseWriter, r *http.Request, me *Member) (List, bool) {
-	l, err := s.lists.get(r.PathValue("id"), s.store.Members())
-	if err != nil || !canSeeList(me, l) {
+	on, ok := adminModeFor(w, r, me)
+	if !ok {
+		return List{}, false
+	}
+	members := s.store.Members()
+	l, err := s.lists.get(r.PathValue("id"), members)
+	if err != nil || !canSeeList(me, l) || (!on && s.othersOwnList(me, l, s.lists.all(members))) {
 		writeError(w, http.StatusNotFound, "no such list")
 		return List{}, false
 	}
 	return l, true
+}
+
+// Admin Mode: an admin sees and manages everyone's own things (labelled by person) only when
+// they ask for it, so their usual view is their own, like anyone's. Clients ask with the
+// X-Admin-Mode: 1 header (or ?adminMode=1). Asked for by someone who isn't an admin, it's
+// refused, never quietly ignored. Without it nothing changes for anyone else.
+func adminModeAsked(r *http.Request) bool {
+	return r.Header.Get("X-Admin-Mode") == "1" || r.URL.Query().Get("adminMode") == "1"
+}
+
+// adminModeFor: whether this request is in Admin Mode; ok is false (and the error written) if
+// someone who isn't an admin asked for it.
+func adminModeFor(w http.ResponseWriter, r *http.Request, me *Member) (on, ok bool) {
+	if !adminModeAsked(r) {
+		return false, true
+	}
+	if !isFamilyAdmin(me) {
+		writeError(w, http.StatusForbidden, "Admin Mode is only for admins")
+		return false, false
+	}
+	return true, true
+}
+
+// othersOwnList: l is someone else's own To-Do list, which an admin (a person with a list of
+// their own) only sees in Admin Mode, unless they made it or are on it. The main admin's console
+// login isn't a person and sees everything as before; so do other grown-ups, until the
+// family's roles are reworked.
+func (s *Server) othersOwnList(me *Member, l List, all []List) bool {
+	if !isFamilyAdmin(me) || !hasOwnList(me) || len(l.Who) != 1 || containsStr(l.Who, me.ID) || (l.By != "" && l.By == me.ID) {
+		return false
+	}
+	return personalOf(all, l.Who[0]) == l.ID
 }
 
 // hasOwnList: people who get a To-Do list of their own (not a family display, someone who
@@ -674,6 +711,10 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 			log.Printf("lists: own list for %s: %v", me.ID, err)
 		}
 	}
+	adminMode, ok := adminModeFor(w, r, me)
+	if !ok {
+		return
+	}
 	members := s.store.Members()
 	all := s.lists.all(members)
 	personal := map[string]bool{}
@@ -684,7 +725,7 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 	}
 	for _, l := range all {
 		l.Personal = personal[l.ID]
-		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) {
+		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) && (adminMode || !s.othersOwnList(me, l, all)) {
 			l.Pinned = pins[l.ID]
 			s.markDeletable(me, &l)
 			out = append(out, l)
@@ -693,7 +734,7 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 	// Pinned lists first, in their usual order.
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pinned && !out[j].Pinned })
 	level := s.listsLevel(me)
-	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "level": level,
+	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "level": level, "adminMode": adminMode, "canAdminMode": isFamilyAdmin(me) && hasOwnList(me),
 		"canEdit": isAdult(me) || levelAtLeast(level, LevelFull), "canAdd": isAdult(me) || levelAtLeast(level, LevelAdd)})
 }
 

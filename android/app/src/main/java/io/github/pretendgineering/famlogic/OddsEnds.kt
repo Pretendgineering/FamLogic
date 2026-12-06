@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -85,8 +86,21 @@ data class FamilyList(val id: String, val title: String, val kind: String, val w
     /** Pinned to the top by this person (each person pins their own). */
     val pinned: Boolean = false,
     /** The person may retire it: who made it, or an admin. */
-    val canDelete: Boolean = false)
-data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean)
+    val canDelete: Boolean = false,
+    /** Someone's own To-Do list (theirs alone; [who] says whose). */
+    val personal: Boolean = false)
+data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean,
+    /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
+    val canAdminMode: Boolean = false, val adminMode: Boolean = false)
+
+/**
+ * Admin Mode: an admin's To-Do usually shows their own lists and the shared ones, like anyone's.
+ * Turned on, it also shows everyone's own lists, with whose each is, to manage them. It lasts
+ * until turned off or the app is closed; the server checks it on every request.
+ */
+object AdminMode {
+    var on by mutableStateOf(false)
+}
 
 private fun parseList(o: JSONObject): FamilyList {
     val items = o.optJSONArray("items") ?: JSONArray()
@@ -99,13 +113,15 @@ private fun parseList(o: JSONObject): FamilyList {
         },
         o.optBoolean("pinned"),
         o.optBoolean("canDelete"),
+        o.optBoolean("personal"),
     )
 }
 
 suspend fun Api.lists(): ListsData {
     val o = call("GET", "/api/lists")
     val arr = o.optJSONArray("lists") ?: JSONArray()
-    return ListsData((0 until arr.length()).map { parseList(arr.getJSONObject(it)) }, o.optBoolean("canEdit"), o.optBoolean("canAdd"))
+    return ListsData((0 until arr.length()).map { parseList(arr.getJSONObject(it)) }, o.optBoolean("canEdit"), o.optBoolean("canAdd"),
+        o.optBoolean("canAdminMode"), o.optBoolean("adminMode"))
 }
 suspend fun Api.createList(title: String, kind: String, who: List<String>): FamilyList =
     parseList(call("POST", "/api/lists", JSONObject().put("title", title).put("kind", kind).put("who", JSONArray(who))))
@@ -127,7 +143,11 @@ suspend fun Api.archiveList(id: String) { call("POST", "/api/lists/$id/delete") 
 object OddsEnds {
     var data by mutableStateOf<ListsData?>(null)
     suspend fun refresh(prefs: Prefs) {
-        data = runCatching { Api(prefs.serverUrl, prefs.token).lists() }.getOrDefault(data)
+        val got = runCatching { Api(prefs.serverUrl, prefs.token).lists() }
+        // No longer an admin: Admin Mode goes off, and the usual view comes back.
+        if (AdminMode.on && got.exceptionOrNull()?.message.orEmpty().contains("Admin Mode")) { AdminMode.on = false; return refresh(prefs) }
+        data = got.getOrDefault(data)
+        if (AdminMode.on && data?.canAdminMode == false) AdminMode.on = false
     }
     fun replace(l: FamilyList) {
         val d = data ?: return
@@ -155,7 +175,16 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
         return
     }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(Access.name("todos")) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(Access.name("todos")) },
+                actions = {
+                    if (data?.canAdminMode == true) TextButton(onClick = { AdminMode.on = !AdminMode.on; scope.launch { OddsEnds.refresh(prefs) } }) {
+                        Text(if (AdminMode.on) "Leave Admin Mode" else "Admin Mode")
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             if (data?.canEdit == true || data?.canAdd == true) {
                 ExtendedFloatingActionButton(onClick = { making = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New list") }, modifier = Modifier.pageFab())
@@ -167,6 +196,15 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
             return@Scaffold
         }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (AdminMode.on && data.canAdminMode) item(key = "admin-mode") {
+                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Admin Mode is on: everyone's own lists are shown, with whose each is.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        TextButton(onClick = { AdminMode.on = false; scope.launch { OddsEnds.refresh(prefs) } }) { Text("Turn off") }
+                    }
+                }
+            }
             if (data.lists.isEmpty()) item { Text("No lists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(data.lists, key = { it.id }) { l ->
                 val left = l.items.count { !it.done }
@@ -182,7 +220,9 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
                                     tint = if (l.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f))
                             }
                         }
-                        val whose = l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
+                        val whose = if (l.personal) {
+                            if (l.who.firstOrNull() == prefs.memberId) "your own list" else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own list"
+                        } else l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
                         Text(listOfNotNull(if (l.kind == "todos") "To-dos" else "List", whose.ifEmpty { null }, if (left == 0) "all done" else "$left to go").joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         l.items.filter { !it.done }.take(3).forEach { Text("• " + it.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }

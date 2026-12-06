@@ -54,7 +54,20 @@ func TestStewardReminderGoesToToDo(t *testing.T) {
 	if len(l.Items) != 1 || l.Items[0].Fence != "Main Street Co-op" || l.Items[0].By != mom.ID {
 		t.Fatalf("Mom's list: %+v", l.Items)
 	}
-	// For the teen, by a near name, on leaving.
+	// Someone else's To-Do, or everyone's, is an admin's to change: Mom isn't one yet.
+	got = asJSON(remind(s, mom, map[string]any{"place": "school", "text": "x", "who": []any{"Teen"}}))
+	if !strings.Contains(got, "only an admin") {
+		t.Fatalf("non-admin for Teen: %s", got)
+	}
+	if got = asJSON(remind(s, mom, map[string]any{"place": "school", "text": "x", "who": []any{"everyone"}})); !strings.Contains(got, "only an admin") {
+		t.Fatalf("non-admin for everyone: %s", got)
+	}
+	if err := s.store.SetAccess(mom.ID, AccessAdmin, true); err != nil {
+		t.Fatal(err)
+	}
+	mom, _ = s.store.MemberByID(mom.ID)
+	// For the teen, by a near name, on leaving (the teen's own list, which Mom's usual view
+	// doesn't show: her Steward works in Admin Mode for this).
 	got = asJSON(remind(s, mom, map[string]any{"place": "school", "text": "Bring the PE kit home", "when": "leave", "who": []any{"teeen"}}))
 	if !strings.Contains(got, `"for":"Teen"`) || !strings.Contains(got, `on leaving School`) || !strings.Contains(got, `\"teeen\" is Teen`) {
 		t.Fatalf("for Teen: %s", got)
@@ -75,7 +88,7 @@ func TestStewardReminderGoesToToDo(t *testing.T) {
 		t.Fatalf("Bob: %s", got)
 	}
 	// A child can't set one for someone else; for themselves, yes.
-	if got = asJSON(remind(s, teen, map[string]any{"place": "School", "text": "x", "who": []any{"Mom"}})); !strings.Contains(got, "only grown-ups") {
+	if got = asJSON(remind(s, teen, map[string]any{"place": "School", "text": "x", "who": []any{"Mom"}})); !strings.Contains(got, "only an admin") {
 		t.Fatalf("teen for Mom: %s", got)
 	}
 	if got = asJSON(remind(s, teen, map[string]any{"place": "School", "text": "Locker key"})); !strings.Contains(got, `"for":"Teen"`) {
