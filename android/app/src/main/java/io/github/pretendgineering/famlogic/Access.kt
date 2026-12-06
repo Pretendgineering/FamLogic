@@ -105,6 +105,8 @@ object Access {
         "ride" to "Pickup", "convo.new" to "Chat shortcut",
         "outings" to "Health", "garage" to "Vehicles", "ledger" to "Budget",
         "pets" to "Pets", "profiles" to "Profiles", "homestead" to "Home care", "meetings" to "Meetings",
+        "maintenance" to "Maintenance", "fuel" to "Fuel & Mileage", "progress" to "Progress", "tools" to "Tools", "tasks.mine" to "My tasks",
+        "tasks.todos" to "To-Do", "tasks.chores" to "Chores", "tasks.routines" to "Routines",
         "today" to "Today", "feed" to "Feed", "whoshome" to "Who's home", "countdown" to "Countdown",
         "clock" to "Clock", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",
         "weather" to "Weather",

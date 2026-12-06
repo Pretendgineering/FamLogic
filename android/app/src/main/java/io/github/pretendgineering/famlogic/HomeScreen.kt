@@ -103,6 +103,11 @@ import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.HomeRepairService
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material3.AlertDialog
@@ -159,6 +164,9 @@ fun HomeScreen(
     if (HomeCare.open) HomeCareDialog(prefs)
     if (Bills.open) BillsDialog(prefs)
     if (MeetingRoom.open) MeetingRoomDialog(prefs)
+    if (Maintenance.open) MaintenanceDialog(prefs)
+    if (Tools.open) ToolsDialog(prefs, features)
+    if (Progress.open) ProgressDialog(prefs)
     if (FamilyDisplay.open) FamilyDisplayDialog(prefs)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -199,7 +207,7 @@ fun HomeScreen(
     }
 
     // Tiles this person can use, in their order, with their sizes.
-    fun usable(t: String) = when (t) {
+    fun usable(t: String): Boolean = when (t) {
         "map" -> locationOn && Access.can("map")
         "chat" -> chatOn && Access.can("chat")
         "sos" -> locationOn && Access.can("sos") && "sos" in features && !Access.isDisplay
@@ -214,6 +222,14 @@ fun HomeScreen(
         "homestead" -> Modules.has(features, "homestead") && Access.can("homestead") && prefs.access != "dependent"
         "meetings" -> Modules.has(features, "meetings") && Access.can("meetings") && prefs.access != "dependent"
         "garage" -> (Modules.has(features, "garage") && Access.can("garage") && prefs.access != "dependent") || "soon:garage" in features
+        "maintenance" -> Modules.has(features, "maintenance") && Access.can("maintenance") && prefs.access != "dependent" && !Access.isDisplay
+        "fuel" -> (Modules.has(features, "fuel") && Access.can("fuel") || Modules.has(features, "garage") && Access.can("garage")) && prefs.access != "dependent" && !Access.isDisplay
+        "progress" -> Modules.has(features, "progress") && Access.can("progress") && prefs.access != "dependent" && !Access.isDisplay
+        "tools" -> TOOL_IDS.any { Modules.has(features, it) && Access.can(it) } && prefs.access != "dependent" && !Access.isDisplay
+        "tasks.mine" -> taskParts(features, prefs).isNotEmpty() && !Access.isDisplay
+        "tasks.todos" -> usable("todos")
+        "tasks.chores" -> usable("chores")
+        "tasks.routines" -> usable("routines")
         in SOON_TILES -> "soon:$t" in features
         // Glance tiles.
         "today", "countdown", "clock" -> true
@@ -237,7 +253,7 @@ fun HomeScreen(
     // displays' homes are set by a parent, so they're left alone.
     LaunchedEffect(features, Access.home) {
         if (Access.isChild || Access.isDisplay || features.isEmpty()) return@LaunchedEffect
-        val moduleTiles = listOf("calendar", "todos", "chores", "routines", "meals", "profiles", "homestead", "meetings", "display") + SOON_TILES
+        val moduleTiles = listOf("calendar", "todos", "chores", "routines", "meals", "profiles", "maintenance", "homestead", "meetings", "progress", "display") + SOON_TILES
         val placed = saved.map { it.id }.toSet()
         val seen = prefs.seenTiles ?: placed
         val fresh = moduleTiles.filter { usable(it) && it !in placed && it !in seen }
@@ -388,6 +404,15 @@ fun HomeScreen(
                     "calendar" -> CalendarTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }
                     "routines" -> RoutinesTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Routines) }
                     "meals" -> MealsTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Meals) }
+                    // Tasks opened on one filter.
+                    "tasks.todos" -> ListsTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Lists) }
+                    "tasks.chores" -> ChoreBoardTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Chores) }
+                    "tasks.routines" -> RoutinesTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Routines) }
+                    "tasks.mine" -> SimpleTile(Access.name("tasks.mine"), "What's yours today", h, big, icon = tileIcon("tasks.mine")) { TasksNav.part = null; TasksNav.mine = true; onOpen(Tab.Tasks) }
+                    "maintenance" -> SimpleTile(Access.name("maintenance"), "Homes, vehicles and things: what's coming up", h, big, icon = tileIcon("maintenance")) { Maintenance.open = true }
+                    "fuel" -> SimpleTile(Access.name("fuel"), "Fill-ups and mileage", h, big, icon = tileIcon("fuel")) { VehicleLog.open = true }
+                    "progress" -> SimpleTile(Access.name("progress"), "Numbers toward a goal", h, big, icon = tileIcon("progress")) { Progress.open = true }
+                    "tools" -> SimpleTile(Access.name("tools"), "Meetings, fuel, progress", h, big, icon = tileIcon("tools")) { Tools.open = true }
                     "steward" -> SimpleTile(Access.name("steward"), "Ask, add or change anything", h, big, icon = FamIcons.Spark) { Assistant.sheetOpen = true }
                     "display" -> if (t.h() >= 2 || t.w(cols) >= 3) FamilyDisplayTile(prefs, h, t.w(cols), t.h(), big) { FamilyDisplay.open = true } else SimpleTile(Access.name("display"), if (FamilyDisplay.quietOn) "Quiet time is on" else "Quiet time, messages", h, big, icon = tileIcon("display")) { FamilyDisplay.open = true }
                     "homestead" -> if (t.h() >= 2 || t.w(cols) >= 3) HomeCareTile(prefs, h, t.w(cols), t.h(), big) { HomeCare.open = true } else {
@@ -665,6 +690,9 @@ fun fitUnit(height: Dp, base: Dp, gap: Dp = 12.dp, pad: Dp = 12.dp): Dp {
 
 val PLACEHOLDER_TILES = listOf("nudges", "ride")
 
+/** Tools: opened on their own (and from the Tools tile). */
+val TOOL_IDS = listOf("meetings", "fuel", "progress")
+
 /** Modules switched on but still being built: a tile that says so (and opens Assistant, which can keep their notes already). */
 val SOON_TILES = listOf("outings", "garage", "ledger", "pets", "contacts")
 
@@ -672,7 +700,7 @@ val SOON_TILES = listOf("outings", "garage", "ledger", "pets", "contacts")
 val GLANCE_TILES = listOf("today", "whoshome", "weather", "clock", "countdown", "note", "feed", "quickadd", "quiet", "startroutine", "frame")
 
 /** Every kind of tile, in the order the drawer shows them. "convo.new" becomes a shortcut to one chat. */
-val ALL_TILES = listOf("map", "chat", "convo.new", "sos", "checkin", "chores", "todos", "calendar", "routines", "meals", "profiles", "homestead", "meetings", "display") + GLANCE_TILES + SOON_TILES + PLACEHOLDER_TILES
+val ALL_TILES = listOf("map", "chat", "convo.new", "sos", "checkin", "tasks.mine", "chores", "todos", "calendar", "routines", "meals", "profiles", "maintenance", "homestead", "tools", "meetings", "fuel", "progress", "display") + GLANCE_TILES + SOON_TILES + PLACEHOLDER_TILES
 
 private val DRAWER_HEIGHT = 132.dp
 
@@ -710,6 +738,14 @@ fun tileIcon(id: String): ImageVector = when (id) {
     "profiles" -> Icons.Filled.Badge
     "homestead" -> Icons.Filled.HomeRepairService
     "meetings" -> Icons.Filled.Groups
+    "maintenance" -> Icons.Filled.Handyman
+    "fuel" -> Icons.Filled.LocalGasStation
+    "progress" -> Icons.AutoMirrored.Filled.TrendingUp
+    "tools" -> Icons.Filled.Apps
+    "tasks.mine" -> Icons.Filled.TaskAlt
+    "tasks.todos" -> Icons.Filled.CheckBox
+    "tasks.chores" -> FamIcons.ChoreBoard
+    "tasks.routines" -> Icons.Filled.Refresh
     "contacts" -> Icons.Filled.Contacts
     else -> Icons.Filled.Build
 }
