@@ -546,17 +546,17 @@ func (c *chores) update(id string, in ChoreInput, members []Member) (Chore, erro
 }
 
 // tick marks a chore done on a date by someone; a repeating chore moves on to its
-// next date. Returns the chore and whether anything changed.
-func (c *chores) tick(id, date, byName string, members []Member) (Chore, bool, error) {
+// next date. Returns the chore, the day it was ticked for and whether anything changed.
+func (c *chores) tick(id, date, byName string, members []Member) (Chore, string, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n, err := c.find(id)
 	if err != nil {
-		return Chore{}, false, err
+		return Chore{}, date, false, err
 	}
 	ch := c.parse(n, members)
 	if ch.Finished {
-		return ch, false, nil
+		return ch, date, false, nil
 	}
 	if date == "" {
 		date = ch.Due
@@ -566,7 +566,7 @@ func (c *chores) tick(id, date, byName string, members []Member) (Chore, bool, e
 	}
 	for _, d := range ch.Done {
 		if d.Date == date {
-			return ch, false, nil // already done for that day
+			return ch, date, false, nil // already done for that day
 		}
 	}
 	doneLine := "- [x] " + date + " done by [[" + noteName(byName) + "]]"
@@ -596,30 +596,31 @@ func (c *chores) tick(id, date, byName string, members []Member) (Chore, bool, e
 			}
 			n.body = strings.Join(lines, "\n") + "\n"
 			if err := c.writeBody(n); err != nil {
-				return Chore{}, false, err
+				return Chore{}, date, false, err
 			}
 			if err := c.writeFront(n, [][2]string{{"due", next}}); err != nil {
-				return Chore{}, false, err
+				return Chore{}, date, false, err
 			}
 			n, _ = readNote(n.path)
-			return c.parse(n, members), true, nil
+			return c.parse(n, members), date, true, nil
 		}
 	}
 	n.body = strings.Join(lines, "\n") + "\n"
 	if err := c.writeBody(n); err != nil {
-		return Chore{}, false, err
+		return Chore{}, date, false, err
 	}
 	n, _ = readNote(n.path)
-	return c.parse(n, members), true, nil
+	return c.parse(n, members), date, true, nil
 }
 
-// untick takes back the tick for a date (it wasn't really done). Returns who had ticked it.
-func (c *chores) untick(id, date string, members []Member) (Chore, string, error) {
+// untick takes back the tick for a date (it wasn't really done). Returns who had ticked it,
+// and the day.
+func (c *chores) untick(id, date string, members []Member) (Chore, string, string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n, err := c.find(id)
 	if err != nil {
-		return Chore{}, "", err
+		return Chore{}, "", date, err
 	}
 	ch := c.parse(n, members)
 	if date == "" && len(ch.Done) > 0 {
@@ -645,19 +646,19 @@ func (c *chores) untick(id, date string, members []Member) (Chore, string, error
 		}
 	}
 	if !found {
-		return ch, "", nil
+		return ch, "", date, nil
 	}
 	n.body = strings.Join(out, "\n") + "\n"
 	if err := c.writeBody(n); err != nil {
-		return Chore{}, "", err
+		return Chore{}, "", date, err
 	}
 	if ch.Every != "" {
 		if err := c.writeFront(n, [][2]string{{"due", date}}); err != nil {
-			return Chore{}, "", err
+			return Chore{}, "", date, err
 		}
 	}
 	n, _ = readNote(n.path)
-	return c.parse(n, members), by, nil
+	return c.parse(n, members), by, date, nil
 }
 
 // archive retires a chore: kept in the vault, hidden in the apps (the guide asks

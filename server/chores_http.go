@@ -325,7 +325,7 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusForbidden, "that chore isn't given to you; ask a grown-up")
 		return
 	}
-	ch, changed, err := s.chores.tick(r.PathValue("id"), body.Date, by.Name, people)
+	ch, day, changed, err := s.chores.tick(r.PathValue("id"), body.Date, by.Name, people)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save the chore")
 		return
@@ -335,6 +335,7 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 			s.store.AddStars(by.ID, ch.Stars)
 		}
 		s.settleBarters(ch.ID, by.ID, ch.Every != "")
+		s.logUpkeepDone(ch, day) // a vehicle's or thing's upkeep: in its history too
 		s.store.AddTimeline(Event{Type: EventChoreDone, MemberID: by.ID, Name: by.Name, Title: ch.Title, Level: ch.Stars, Note: ch.ID})
 		// Parents hear about it (not the one who did it).
 		var to []string
@@ -391,7 +392,7 @@ func (s *Server) handleChoreUndo(w http.ResponseWriter, r *http.Request, me *Mem
 			return
 		}
 	}
-	ch, by, err := s.chores.untick(r.PathValue("id"), body.Date, people)
+	ch, by, day, err := s.chores.untick(r.PathValue("id"), body.Date, people)
 	if errors.Is(err, errNoChore) {
 		writeError(w, http.StatusNotFound, "no such chore")
 		return
@@ -402,6 +403,9 @@ func (s *Server) handleChoreUndo(w http.ResponseWriter, r *http.Request, me *Mem
 	}
 	if by != "" && ch.Stars > 0 {
 		s.store.AddStars(by, -ch.Stars)
+	}
+	if by != "" {
+		s.unlogUpkeepDone(ch, day)
 	}
 	writeJSON(w, http.StatusOK, ch)
 }

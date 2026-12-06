@@ -324,6 +324,8 @@ func (s *Server) assetNameTaken(name, except string) bool {
 
 // POST /api/assets {name, kind, make, model, serial, where, bought, warranty}
 func (s *Server) handleAddAsset(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
@@ -355,6 +357,8 @@ func (s *Server) handleAddAsset(w http.ResponseWriter, r *http.Request, me *Memb
 // PUT /api/assets/{id} (the fields to change); DELETE /api/assets/{id} (its note goes to the
 // Steward's undo journal, as a vehicle's does; its upkeep chores are archived).
 func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
@@ -402,6 +406,8 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request, me *Member)
 // POST /api/assets/{id}/service {date, what, cost, every}: log work done; with every, the job
 // comes round again as a chore for the asset (one per job: logging it again moves it on).
 func (s *Server) handleAssetService(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
@@ -466,6 +472,8 @@ func (s *Server) keepUpkeep(src, title, forName, every, from string, have []Chor
 
 // DELETE /api/assets/{id}/service/{i}: take back an entry (by its place in the history).
 func (s *Server) handleDeleteAssetService(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.maintenanceSetup(w, me) {
 		return
 	}

@@ -425,6 +425,8 @@ func (s *Server) handleAddVehicle(w http.ResponseWriter, r *http.Request, me *Me
 
 // PUT /api/vehicles/{id} (details), DELETE /api/vehicles/{id} (and its reminders retire).
 func (s *Server) handleVehicle(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
@@ -469,6 +471,8 @@ func (s *Server) handleVehicle(w http.ResponseWriter, r *http.Request, me *Membe
 
 // POST /api/vehicles/{id}/fuel {date?, odometer, amount, cost, full?}: a fill-up.
 func (s *Server) handleAddFuel(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
@@ -515,6 +519,8 @@ func (s *Server) handleAddFuel(w http.ResponseWriter, r *http.Request, me *Membe
 // POST /api/vehicles/{id}/service {date?, odometer?, what, cost?, every?}: a job done
 // (an oil change, new tires). With every ("6 months"), it's also a reminder in ChoreBoard.
 func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
@@ -570,6 +576,8 @@ func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Me
 
 // DELETE /api/vehicles/{id}/{fuel|service}/{i}: take back an entry (by its place in the list).
 func (s *Server) handleDeleteVehicleEntry(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
+	defer upkeepWrites.Unlock()
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
