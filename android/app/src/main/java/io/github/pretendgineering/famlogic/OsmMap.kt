@@ -97,6 +97,9 @@ private class MapState {
     var pulse: SosPulseOverlay? = null
     var inset = 0
     var fence: FenceEditOverlay? = null
+    /** The person being followed: the map keeps them in the middle as they move. */
+    var follow: String? = null
+    var onFollowStop: () -> Unit = {}
 }
 
 // A location older than this is shown gray: they may have moved (a Wi-Fi-only tablet away from home goes quiet).
@@ -124,6 +127,7 @@ private fun glidePins(map: MapView, state: MapState) {
         if (marker == null) { done += id; continue }
         val f = ((now - g.start).toDouble() / g.ms).coerceIn(0.0, 1.0)
         marker.position = GeoPoint(g.from.latitude + (g.to.latitude - g.from.latitude) * f, g.from.longitude + (g.to.longitude - g.from.longitude) * f)
+        if (id == state.follow) map.controller.setCenter(aboveInset(marker.position, map.zoomLevelDouble, state.inset))
         if (f >= 1.0) done += id
     }
     done.forEach { state.glides.remove(it) }
@@ -159,6 +163,9 @@ fun OsmMap(
     corner: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
     /** False when something sits under the map (the tile's bar): only the top corners are rounded. */
     roundBottom: Boolean = true,
+    /** Someone to follow (their id): kept in the middle as they move, until the map is dragged ([onFollowStop]). */
+    follow: String? = null,
+    onFollowStop: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { corner.toPx() }
@@ -170,6 +177,8 @@ fun OsmMap(
     state.onGroupClick = onGroupClick
     state.onMapTap = onMapTap
     state.inset = bottomInset
+    state.follow = follow
+    state.onFollowStop = onFollowStop
     val mapView = remember {
         MapView(context).apply {
             setMultiTouchControls(true)
@@ -192,6 +201,13 @@ fun OsmMap(
                 }),
             )
             overlays.add(CopyrightOverlay(context))
+            // Dragging the map stops following someone.
+            overlays.add(object : org.osmdroid.views.overlay.Overlay() {
+                override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent?, dx: Float, dy: Float, mapView: MapView?): Boolean {
+                    if (state.follow != null) { state.follow = null; state.onFollowStop() }
+                    return false
+                }
+            })
             // Zooming changes who is "in the same spot": regroup the pins.
             addMapListener(object : org.osmdroid.events.MapListener {
                 override fun onScroll(event: org.osmdroid.events.ScrollEvent?) = false
@@ -617,8 +633,10 @@ private fun drawPeople(map: MapView, state: MapState) {
         if (fresh || shownAt == null || (shownAt.latitude == 0.0 && shownAt.longitude == 0.0)) {
             marker.position = target
         } else if (before == null || metresBetween(before.to, target) > 0.5) {
+            // A little longer than the time between fixes, so the next one usually comes in while
+            // it's still moving and it carries on from there, instead of stopping and jumping off again.
             val gap = state.lastFixAt[m.id]?.let { loc.time - it } ?: 4_000L
-            val ms = gap.coerceIn(1_500L, 8_000L)
+            val ms = (gap * 1.15).toLong().coerceIn(1_500L, 45_000L)
             if (metresBetween(shownAt, target) in 0.5..3_000.0) {
                 state.glides[m.id] = Glide(GeoPoint(shownAt.latitude, shownAt.longitude), target, android.os.SystemClock.uptimeMillis(), ms)
             } else if (metresBetween(shownAt, target) > 3_000.0) {
@@ -626,6 +644,7 @@ private fun drawPeople(map: MapView, state: MapState) {
             }
         }
         state.lastFixAt[m.id] = loc.time
+        if (m.id == state.follow && state.glides[m.id] == null) map.controller.setCenter(aboveInset(marker.position, map.zoomLevelDouble, state.inset))
         marker.setInfoWindow(null) // the app shows its own card for the person
         val id = m.id
         marker.setOnMarkerClickListener { _, _ -> state.onMemberClick(id); true }

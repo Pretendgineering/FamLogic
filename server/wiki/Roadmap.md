@@ -184,6 +184,11 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.86.0: the app catches up (what you can do, follow mode, taking points)
+- **"What you can see and do" in the app:** Settings → You shows the same plain-words summary as the console: what your role lets you see and change, what Admin Mode reaches and what stays yours.
+- **Follow one person on the phone and TV map:** tap someone's pin or their name in the list and the map keeps them in the middle as they move, with a "Following Sam ✕" chip; dragging the map or tapping Everyone stops it. On the TV, choosing a person follows them. Pins glide a little longer than the time between fixes, so they move steadily instead of in bursts.
+- **Taking points away from the phone:** a parent taps a child's points on the Points page → "Take points for…" and picks one of the family's habits; it asks before taking them, like the console.
+
 ### ✅ 0.85.0: shared routines, each their own ticks; make it a list
 - **One routine, several people, each their own progress:** a routine for two or more people (Bedtime for Sam and Mia) has one set of steps, and each person ticks their own. A step is ticked for the family once everyone it's for has done it. A grown-up (or a family display) can tick for one of them, or tick a step for all of them at once. When the routine comes round again everyone starts afresh. A parent's app shows who has done each step. In the note, who's done a step is a hidden `%%done:…%%` comment.
 - **Step pictures in the app:** routine steps show their picture again on the phone.

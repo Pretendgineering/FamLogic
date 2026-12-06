@@ -202,6 +202,7 @@ fun SettingsScreen(
                     if (supports("voice-tts")) ReadingVoiceCard(prefs, members.find { it.id == myId }?.voice.orEmpty(), prefs.access == "admin", onProfileChanged)
                     if (supports("voice-tts") && prefs.access != "dependent") StewardVoiceCard(prefs, members.find { it.id == myId }?.stewardVoice.orEmpty(), onProfileChanged)
                     AccountPage(prefs, username, hasPassword, onPasswordSaved)
+                    AccessSummaryCard(prefs)
                 }
                 SettingsPage.Look -> {
                     LookCards(prefs)
@@ -1529,6 +1530,25 @@ private fun CheckRow(label: String, ok: Boolean, onFix: () -> Unit) {
 }
 
 /** An admin's switch for Admin Mode (also in To-Do, and the banner turns it off from anywhere). */
+@Composable
+private fun AccessSummaryCard(prefs: Prefs) {
+    var lines by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(prefs.token) {
+        lines = runCatching {
+            val a = Api(prefs.serverUrl, prefs.token).call("GET", "/api/me/access").optJSONArray("summary")
+            (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
+        }.getOrNull()
+    }
+    val l = lines ?: return // an older server, or offline: nothing to show
+    if (l.isEmpty()) return
+    SettingsCard {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("What you can see and do", style = MaterialTheme.typography.titleMedium)
+            l.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
 @Composable
 private fun AdminModeCard() {
     SettingsCard {

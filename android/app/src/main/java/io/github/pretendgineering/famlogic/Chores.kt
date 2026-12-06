@@ -123,6 +123,7 @@ fun ChoreBoardScreen(prefs: Prefs) {
     var addingReward by remember { mutableStateOf(false) }
     var barters by remember { mutableStateOf<List<Barter>>(emptyList()) }
     var trading by remember { mutableStateOf(false) }
+    var deducting by remember { mutableStateOf<Pair<Member, Habit>?>(null) }
     val refreshAll: suspend () -> Unit = {
         ChoreBoard.refresh(prefs)
         rewards = runCatching { Api(prefs.serverUrl, prefs.token).rewards() }.getOrDefault(rewards)
@@ -173,6 +174,23 @@ fun ChoreBoardScreen(prefs: Prefs) {
         val doneToday = data.chores.filter { c -> c.done.any { it.first == today } }
         val later = data.chores.filter { !it.finished && it.due > today && it.done.none { d -> d.first == today } }
         val myPoints = data.stars[me] ?: 0
+        deducting?.let { (p, h) ->
+            AlertDialog(
+                onDismissRequest = { deducting = null },
+                title = { Text("Take ${h.points} points from ${p.name}?") },
+                text = { Text("For \"${h.title}\". ${p.name} gets a note saying why; points never go below zero.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        deducting = null
+                        scope.launch {
+                            runCatching { api().applyHabit(h.id, p.id) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                            refreshAll()
+                        }
+                    }) { Text("Take points") }
+                },
+                dismissButton = { TextButton(onClick = { deducting = null }) { Text("Cancel") } },
+            )
+        }
         val siblings = people.filter { it.role == "child" && it.id != me }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // A child's points, and trades with brothers and sisters.
@@ -235,9 +253,21 @@ fun ChoreBoardScreen(prefs: Prefs) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         data.stars.forEach { (id, n) ->
                             val p = people.find { it.id == id } ?: return@forEach
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Avatar(p, 28)
-                                Text("  ${p.name}  ★ $n", style = MaterialTheme.typography.titleSmall)
+                            // A parent taps a child to take points off for a habit to work on.
+                            val theirs = rewards?.takeIf { it.canDeduct }?.habits?.filter { h -> h.who.isEmpty() || id in h.who }.orEmpty()
+                            var menu by remember { mutableStateOf(false) }
+                            Box {
+                                Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = theirs.isNotEmpty() && p.role == "child", onClickLabel = "Take points for a habit") { menu = true }
+                                    .padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Avatar(p, 28)
+                                    Text("  ${p.name}  ★ $n", style = MaterialTheme.typography.titleSmall)
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    Text("Take points for…", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                    theirs.forEach { h ->
+                                        DropdownMenuItem(text = { Text("${h.title} (−${h.points})") }, onClick = { menu = false; deducting = p to h })
+                                    }
+                                }
                             }
                         }
                     }

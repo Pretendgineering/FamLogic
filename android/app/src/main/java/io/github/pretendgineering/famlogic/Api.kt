@@ -617,8 +617,17 @@ class Api(private val baseUrl: String, private val token: String = "") {
                 }
             },
             canEdit = o.optBoolean("canEdit"),
+            habits = o.optJSONArray("habits")?.let { hs ->
+                (0 until hs.length()).map { i ->
+                    hs.getJSONObject(i).let { h -> Habit(h.optString("id"), h.optString("title"), h.optInt("points"), h.optJSONArray("who")?.let { w -> (0 until w.length()).map { w.getString(it) } }.orEmpty()) }
+                }
+            }.orEmpty(),
+            canDeduct = o.optBoolean("canDeduct"),
         )
     }
+
+    /** Takes a habit's points off a child (a parent only; the server checks). */
+    suspend fun applyHabit(id: String, memberId: String) { request("POST", "/api/habits/" + enc(id) + "/apply", JSONObject().put("memberId", memberId)) }
 
     suspend fun addReward(title: String, cost: Int) { request("POST", "/api/rewards", JSONObject().put("title", title).put("cost", cost)) }
     suspend fun deleteReward(id: String) { request("POST", "/api/rewards/" + enc(id) + "/delete") }
@@ -1160,6 +1169,11 @@ data class CheckPlan(val id: String, val memberId: String, val placeId: String, 
 
 data class Reward(val id: String, val title: String, val cost: Int)
 data class RewardAsk(val id: String, val title: String, val cost: Int, val memberId: String, val time: Long, val status: String)
-data class RewardList(val rewards: List<Reward>, val asks: List<RewardAsk>, val canEdit: Boolean)
+data class RewardList(val rewards: List<Reward>, val asks: List<RewardAsk>, val canEdit: Boolean,
+    /** Habits to work on, each taking points off when a parent picks it for a child. */
+    val habits: List<Habit> = emptyList(), val canDeduct: Boolean = false)
+
+/** A habit to work on: picking it for a child takes [points] off them (with a note saying why). Empty [who]: every child. */
+data class Habit(val id: String, val title: String, val points: Int, val who: List<String>)
 
 data class ChoreList(val chores: List<Chore>, val stars: Map<String, Int>, val today: String, val canEdit: Boolean, val level: String)

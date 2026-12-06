@@ -1527,6 +1527,8 @@ private fun MapView(prefs: Prefs, api: Api, look: Look, focusOn: String? = null,
                     statusOf = { Seen.where(it) },
                     places = r.places,
                     modifier = Modifier.fillMaxSize(),
+                    // Keep the chosen person in the middle as they move.
+                    follow = who?.takeIf { it.loc != null }?.id,
                 )
             }
         }

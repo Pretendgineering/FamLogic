@@ -5,6 +5,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -195,6 +196,8 @@ fun MapScreen(
     var trailHours by remember { mutableStateOf<Int?>(null) }
     // The person you tapped, whose trail (if they keep one) is drawn on the map.
     var selected by remember { mutableStateOf<String?>(null) }
+    /** The person the map follows (kept in the middle as they move); tapping someone follows them. */
+    var follow by remember { mutableStateOf<String?>(null) }
     var trail by remember { mutableStateOf<List<TrailPoint>>(emptyList()) }
     var tripDays by remember { mutableStateOf<Int?>(null) }
     // The person whose sheet (directions, alerts, trips) is open, and a trip drawn on the map.
@@ -747,6 +750,7 @@ fun MapScreen(
                         shownTrip = null
                         bubbleFor = id
                         bubbleSeq++
+                        follow = id
                         val m = members.find { it.id == id }
                         if (m != null && selected != id) {
                             selected = id
@@ -766,8 +770,19 @@ fun MapScreen(
                     statusOf = statusOf,
                     corner = if (kidCard) 24.dp else 0.dp,
                     modifier = Modifier.fillMaxSize(),
+                    follow = follow,
+                    onFollowStop = { follow = null },
                 )
-                Box(Modifier.fillMaxWidth().padding(top = 4.dp)) { chips() }
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    chips()
+                    members.find { it.id == follow }?.let { f ->
+                        androidx.compose.material3.InputChip(
+                            selected = true, onClick = { follow = null },
+                            label = { Text("Following ${f.name}") },
+                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Stop following") },
+                        )
+                    }
+                }
                 fenceDraft?.let { f ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         FenceEditBar(
@@ -856,6 +871,7 @@ fun MapScreen(
                 FilledTonalButton(
                     onClick = {
                         selected = null
+                        follow = null
                         trail = emptyList()
                         shownTrip = null
                         bubbleFor = null
@@ -902,6 +918,7 @@ fun MapScreen(
                                 bubbleFor = null
                                 m.loc?.let { camera = CameraCommand.Center(it.lat, it.lon, ++cameraSeq) }
                                 selected = m.id
+                                if (m.loc != null) follow = m.id
                                 trail = emptyList()
                                 if (m.trail && prefs.showTrails) scope.launch {
                                     trail = runCatching { Api(prefs.serverUrl, prefs.token).trail(m.id) }.getOrDefault(emptyList())
