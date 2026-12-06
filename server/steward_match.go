@@ -219,6 +219,7 @@ func (s *Server) confirmAdd(res any, text string, matched []string) any {
 	for i := len(items) - 1; i >= 0; i-- {
 		it, _ := items[i].(map[string]any)
 		if it["text"] == text {
+			saved["itemId"] = it["id"] // so it can be changed straight after (edit_list_item)
 			if f, _ := it["fence"].(string); f != "" {
 				saved["goesOff"] = map[bool]string{false: "on arriving at ", true: "on leaving "}[it["fenceLeave"] == true] + f
 			}

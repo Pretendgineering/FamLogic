@@ -40,7 +40,7 @@ type assistantSkill struct {
 }
 
 var assistantSkills = []assistantSkill{
-	{"chores", "Chores: chores (jobs done again and again), ticking them off, stars and rewards",
+	{"chores", "Chores: repeating jobs, ticking them off, stars and rewards",
 		`- Only tick off a chore for the person who says they did it, or when a parent says so. A child can't tick off a sibling's chore.
 - Keep chore names short ("Unload the dishwasher"); put details in notes.
 - Only give stars when a parent asks. Never retire chores or change who they're for unless a parent asks.
@@ -59,11 +59,11 @@ var assistantSkills = []assistantSkill{
 - A to-do with no list named goes on that person's own To-Do list: add_to_list, no list_id (who: if not the asker).`,
 		[]string{"list_lists", "add_to_list", "make_list", "tick_list_item"},
 		[]string{"list", "shopping", "buy", "get some", "we need", "we're out", "out of", "milk", "eggs", "bread", "to-do", "todo", "to do", "docket", "errand", "packing", "remind me to"}},
-	{"meals", "Meals: the week's meal plan, the recipe book, and putting a recipe's ingredients on the shopping list",
+	{"meals", "Meals: the meal plan, recipes, and a recipe's ingredients onto Shopping",
 		`- Recipes: when someone reads or talks through a recipe (maybe over several messages), tidy it into a clean one: a short title, one ingredient per entry with amounts, and the method as short numbered steps. Keep the cook's tips. Don't invent amounts or steps; ask if something important is missing. Then save it with add_recipe and say its name and how many ingredients and steps it has.`,
 		[]string{"list_meals", "plan_meal", "add_recipe", "shop_recipe", "list_pantry", "add_pantry"},
 		[]string{"meal", "dinner", "lunch", "breakfast", "recipe", "cook", "pantry", "bought", "groceries", "in the fridge", "tacos", "pasta", "menu", "what's for", "whats for"}},
-	{"family", "The family: who's who, and the feed of what happened today (arrivals, check-ins, chores done)",
+	{"family", "The family: who's who, and today's feed (arrivals, check-ins, chores done)",
 		`- A child asking for something they can't do with a tap: ask_a_parent, then tell them you've asked.`,
 		[]string{"list_people", "read_feed", "ask_a_parent"},
 		[]string{"who's home", "whos home", "where is", "happened", "today so far", "arrived", "feed"}},
@@ -78,7 +78,7 @@ var assistantSkills = []assistantSkill{
 - Tell them where it was saved. list_lists shows them; list_reminders shows older ones set before reminders moved to To-Do.`,
 		[]string{"list_reminders", "add_reminder"},
 		[]string{"when i get to", "when i get home", "when i arrive", "when i leave", "when we get to", "when she gets", "when he gets", "remind me at", "remind us"}},
-	{"profiles", "Profiles: each person's profile (birthday, allergies, medicines, sleep, likes, sizes, doctor, emergency contacts)",
+	{"profiles", "Profiles: birthdays, allergies, medicines, sleep, likes, sizes, doctors, emergency contacts",
 		`- Read a profile before changing it, and keep what's there unless asked to remove it.`,
 		[]string{"list_profiles", "set_profile"},
 		[]string{"allerg", "medicine", "medication", "birthday", "shoe size", "size", "doctor", "emergency contact", "profile", "dossier", "likes", "dislikes"}},
@@ -87,7 +87,7 @@ var assistantSkills = []assistantSkill{
 - When someone did a home job, tick its chore (open the chores skill) instead.`,
 		[]string{"get_home", "set_home"},
 		[]string{"homestead", "furnace", "filter", "gutter", "smoke alarm", "trash day", "bin day", "recycling", "the house", "our home"}},
-	{"routines", "Routines: routines (steps in order at a time of day: Morning, Bedtime); make or start one",
+	{"routines", "Routines: steps in order at a time of day (Morning, Bedtime)",
 		`- "Make a routine", "a bedtime routine", "a morning checklist" means add_routine (steps in order), never a list or a chore.
 - A routine can start at a time on chosen days, or only when started by hand (leave starts empty).
 - Find an existing routine with list_routines; start_routine starts it now for the people named (yourself if none).`,
@@ -105,7 +105,7 @@ var assistantSkills = []assistantSkill{
 		`- Parents only. Read a meeting with list_meetings before changing it, and send it all back.`,
 		[]string{"list_meetings", "create_meeting", "update_meeting"},
 		[]string{"meeting", "huddle", "agenda", "family meeting"}},
-	{"notes", "The notes vault: anything else (pets, cars, the house, budgets, logs), read and written as Markdown notes",
+	{"notes", "The notes vault: anything else (pets, the house, budgets, logs), as Markdown notes",
 		`- Use the specific skills when one fits. For anything else, read the vault guide (read_vault_guide) first, then list_notes, read_note and write_note, keeping formats exactly.
 - Re-read a note before changing it, keep what you don't mean to change, and never delete what someone else wrote unless asked.
 - Things still coming to FamLogic keep their notes in a folder named after them (Pets/Biscuit.md, Cars/Sienna.md), front matter first; logs are dated lines ("- 2026-11-25: 15 gal, $56.00, 84,210 mi").
