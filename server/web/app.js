@@ -1197,6 +1197,111 @@ const MODULE_PLANS = {
 
 const accessOpen = new Set();   // whose Family panels are open
 let view = "";
+// Tasks: everything to do in one place. To-Do (to-dos and lists), Chores and Routines are its
+// parts, each on its own tab, with "Mine" first: what's yours to do now, from all three.
+const TASK_PARTS = ["todos", "chores", "routines"];
+let tasksTab = (() => { try { return localStorage.getItem("tasksTab") || ""; } catch (_) { return ""; } })();
+function setTasksTab(t) { tasksTab = t; try { localStorage.setItem("tasksTab", t); } catch (_) {} }
+let myTasksDrawn = "";
+let myTasksFilter = "all";
+
+async function renderTasks(box, force = false) {
+  const tabs = [["mine", "Mine"], ["todos", "To-dos & lists"], ["chores", "Chores"], ["routines", "Routines"]]
+    .filter(([k]) => (k === "mine" ? !!me.member : moduleOn(k)));
+  if (!tabs.length) { box.replaceChildren(el("p", { class: "muted" }, "Nothing here for you.")); return; }
+  if (!tabs.some(([k]) => k === tasksTab)) setTasksTab(tabs[0][0]);
+  let bar = box.querySelector(":scope > .tasks-tabs"), body = box.querySelector(":scope > .tasks-body");
+  if (!bar || !body) {
+    bar = el("div", { class: "toggles tasks-tabs", role: "tablist", "aria-label": "Tasks" });
+    body = el("div", { class: "tasks-body" });
+    box.replaceChildren(bar, body);
+  }
+  bar.replaceChildren(...tabs.map(([k, t]) => el("button", { type: "button", class: "toggle", role: "tab", "aria-selected": String(k === tasksTab), "aria-pressed": String(k === tasksTab),
+    onclick: () => { if (k !== tasksTab) { setTasksTab(k); renderTasks(box, true); } } }, t)));
+  // A new tab starts from an empty page, so one part never lingers on another's.
+  if (body.dataset.module !== tasksTab) {
+    body.dataset.module = tasksTab;
+    body.replaceChildren();
+    choreBoardDrawn = listsDrawn = myTasksDrawn = "";
+  }
+  if (tasksTab === "mine") return renderMyTasks(body, force);
+  if (tasksTab === "todos") return renderLists(body, force);
+  if (tasksTab === "chores") return renderChoreBoard(body, force);
+  if (tasksTab === "routines") return renderRoutines(body, force);
+}
+
+// Mine: my to-dos (on my own list, or tagged to me), my chores that are due, and the steps of
+// the routine I'm on now, each ticked right here; a new to-do goes on my own list.
+async function renderMyTasks(box, force = false) {
+  if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
+  const meId = me.member && me.member.id;
+  const get = (on, path) => (on ? api("GET", path).catch(() => null) : Promise.resolve(null));
+  const [lists, chores, routines] = await Promise.all([get(moduleOn("todos"), "/api/lists"), get(moduleOn("chores"), "/api/chores"), get(moduleOn("routines"), "/api/routines")]);
+  if (box.dataset.module !== "mine") return; // the tab changed while loading
+  const sig = JSON.stringify([lists, chores, routines, myTasksFilter]);
+  if (!force && sig === myTasksDrawn && box.childElementCount) return;
+  myTasksDrawn = sig;
+  const redraw = () => renderMyTasks(box, true);
+  const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
+  const rows = [];
+  // To-dos: open items on my own list, or tagged to me on any list I see.
+  const own = lists && (lists.lists || []).find((l) => l.personal && (l.who || []).includes(meId));
+  if (lists && ["all", "todos"].includes(myTasksFilter)) {
+    for (const l of lists.lists || []) {
+      for (const it of l.items || []) {
+        if (it.done || !(l === own || it.who === meId)) continue;
+        rows.push({ kind: "todos", sort: it.due || "9999", title: it.text, sub: [l === own ? "My to-dos" : l.title, it.due ? "due " + it.due : ""].filter(Boolean).join(" · "),
+          tick: () => act("POST", `/api/lists/${l.id}/items/${encodeURIComponent(it.id)}`, { done: true }) });
+      }
+    }
+  }
+  // Chores: mine (or anyone's), due today or before, not finished.
+  if (chores && ["all", "chores"].includes(myTasksFilter)) {
+    for (const c of chores.chores || []) {
+      if (c.finished || !c.due || c.due > chores.today || ((c.who || []).length && !c.who.includes(meId))) continue;
+      rows.push({ kind: "chores", sort: c.due, title: c.title, sub: ["Chore", c.due < chores.today ? "overdue since " + c.due : "due today", c.stars ? "⭐ " + c.stars : ""].filter(Boolean).join(" · "),
+        tick: () => act("POST", `/api/chores/${c.id}/done`, {}) });
+    }
+  }
+  // Routines: the steps left of the ones on for me now.
+  if (routines && ["all", "routines"].includes(myTasksFilter)) {
+    const on = ((routines.active || {})[meId] || []).concat(routines.now && routines.now[meId] ? [routines.now[meId]] : []);
+    for (const r of (routines.routines || []).filter((x) => on.includes(x.id))) {
+      for (const st of r.items || []) {
+        if (st.done) continue;
+        rows.push({ kind: "routines", sort: "0000", title: (st.emoji ? st.emoji + " " : "") + st.text, sub: "Routine · " + r.title,
+          tick: () => act("POST", `/api/routines/${r.id}/items/${encodeURIComponent(st.id)}`, { done: true }) });
+      }
+    }
+  }
+  rows.sort((a, b) => a.sort.localeCompare(b.sort));
+  const filters = el("div", { class: "toggles my-filter", role: "group", "aria-label": "Show" }, ...[["all", "All"], ["todos", "To-dos"], ["chores", "Chores"], ["routines", "Routines"]]
+    .filter(([k]) => k === "all" || moduleOn(k))
+    .map(([k, t]) => el("button", { type: "button", class: "toggle", "aria-pressed": String(k === myTasksFilter), onclick: () => { myTasksFilter = k; redraw(); } }, t)));
+  // New To-Do (on my own list) and New List.
+  const text = el("input", { placeholder: "A new to-do for me, e.g. Call the dentist", maxlength: "200", "aria-label": "New to-do" });
+  const add = el("form", { class: "row my-add" }, text, el("button", { type: "submit" }, "Add"));
+  add.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!text.value.trim() || !own) return;
+    try { await api("POST", `/api/lists/${own.id}/items`, { text: text.value.trim() }); text.value = ""; redraw(); } catch (err) { alert(err.message); }
+  });
+  const newList = el("button", { type: "button", class: "link", onclick: async () => {
+    const title = (prompt("What's the new list called? (e.g. Packing, Hardware store)") || "").trim();
+    if (!title) return;
+    try { await api("POST", "/api/lists", { title, kind: "list" }); setTasksTab("todos"); renderTasks(box.parentElement, true); } catch (err) { alert(err.message); }
+  } }, "+ New list");
+  if (own) add.append(moduleOn("todos") ? newList : null);
+  box.replaceChildren(
+    own ? add : (moduleOn("todos") ? newList : null),
+    el("div", { class: "my-filter-row" }, el("span", { class: "muted small" }, "Show"), filters),
+    rows.length ? el("ul", { class: "list" }, ...rows.map((r) => {
+      const box = el("input", { type: "checkbox", class: "tick", "aria-label": "Done: " + r.title });
+      box.addEventListener("change", r.tick);
+      return el("li", {}, box, el("div", { class: "grow" }, el("div", { class: "title" }, r.title), el("div", { class: "sub" }, r.sub)));
+    })) : el("p", { class: "muted" }, "Nothing to do right now."));
+}
+
 function viewFromHash() { return location.hash.replace(/^#\/?/, "").split("/")[0]; }
 
 function showView(name) {
@@ -1204,6 +1309,8 @@ function showView(name) {
   if (!name) name = "home";
   // Access & Control is part of Family now (old links still open the person).
   if (name === "access") { const id = location.hash.split("/")[2]; if (id) accessOpen.add(id); name = "family"; }
+  // To-Do, Chores and Routines are in Tasks now: old links open Tasks on that part.
+  if (TASK_PARTS.includes(name)) { setTasksTab(name); name = "tasks"; }
   if (!isAdmin() && name === "devices") name = "home";
   const known = ["home", "family", "devices", "settings"].includes(name) || !!moduleInfo(name) || name === "thereabouts";
   if (!known || ((moduleInfo(name) || name === "thereabouts") && !moduleOn(name))) name = "home";
@@ -1226,12 +1333,14 @@ window.addEventListener("hashchange", () => showView(viewFromHash()));
 
 // The rail's module sections in this browser's order (Settings → Look), Home first.
 // The usual order: the day-to-day things first (what's on, talk, where), then the household, then the rest.
-const DEFAULT_NAV = ["calendar", "chat", "thereabouts", "todos", "chores", "routines", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"]
+const DEFAULT_NAV = ["calendar", "chat", "thereabouts", "tasks", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"]
   .filter((v) => document.querySelector(`.rail a[data-view="${v}"]`))
-  .concat([...document.querySelectorAll(".rail a[data-module]")].map((a) => a.dataset.view).filter((v) => !["calendar", "chat", "thereabouts", "todos", "chores", "routines", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"].includes(v)));
+  .concat([...document.querySelectorAll(".rail a[data-module]")].map((a) => a.dataset.view).filter((v) => !["calendar", "chat", "thereabouts", "tasks", "meals", "profiles", "homestead", "garage", "meetings", "ledger", "outings", "display"].includes(v)));
 function navOrder() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem("navOrder") || "[]"); } catch (_) {}
+  // Before Tasks: To-Do, Chores and Routines each had a place; Tasks takes the first of them.
+  saved = saved.map((v) => (TASK_PARTS.includes(v) ? "tasks" : v)).filter((v, i, a) => a.indexOf(v) === i);
   return saved.filter((v) => DEFAULT_NAV.includes(v)).concat(DEFAULT_NAV.filter((v) => !saved.includes(v)));
 }
 function applyNavOrder() {
@@ -2658,7 +2767,8 @@ function moduleRows(target, checked) {
   const scrollTo = target.id === "module-list" ? modulesOpenShade : "";
   modulesOpenShade = "";
   if (scrollTo) setTimeout(() => target.querySelector(`[data-module="${scrollTo}"]`)?.closest("li")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
-  target.replaceChildren(...modules.map((m) => {
+  // To-Do, Chores and Routines are parts of Tasks: they switch with it.
+  target.replaceChildren(...modules.filter((m) => !m.partOf).map((m) => {
     const box = el("input", { type: "checkbox", class: "switch", role: "switch", "data-module": m.id });
     box.checked = checked(m);
     const make = MODULE_SHADES[m.id];
@@ -2680,9 +2790,7 @@ const MODULE_QUESTIONS = [
   ["See where everyone is, and SOS?", ["thereabouts"]],
   ["Family chat?", ["chat"]],
   ["A shared calendar (appointments, activities, co-op or school)?", ["calendar"]],
-  ["One-off jobs, errands and projects to keep track of, and shopping lists?", ["todos"]],
-  ["Chores, maybe with stars for the children?", ["chores"]],
-  ["Daily routines (mornings, bedtime, a homeschool day)?", ["routines"]],
+  ["To-dos, shopping lists, chores (maybe with points for the children) or daily routines?", ["tasks"]],
   ["Plan meals and keep recipes?", ["meals"]],
   ["An AI helper you can just tell things to?", ["agents"]],
   ["Pets?", ["profiles"]],
@@ -2729,7 +2837,7 @@ function renderSettings() {
   if (settingsTab === "agents" && !$("#agents-panel").childElementCount) renderKeys();
   if (settingsTab === "server") {
     const facts = [["Family", $("#family-name").textContent], ["Server", $("#server-version").textContent.replace(/^server /, "")],
-      ["Modules on", modules.filter((m) => m.enabled).map((m) => m.name + (m.available ? "" : " (soon)")).join(", ") || "none"],
+      ["Modules on", modules.filter((m) => m.enabled && !m.partOf).map((m) => m.name + (m.available ? "" : " (soon)")).join(", ") || "none"],
       ["Address search", serverFeatures.includes("geocode") ? "on" : "off"], ["Quiet-phone alerts", serverFeatures.includes("silence") ? "on" : "off"]];
     $("#server-facts").replaceChildren(...facts.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
     renderVault();
@@ -2908,6 +3016,7 @@ function renderModulePage(id) {
     box.replaceChildren();
     choreBoardDrawn = listsDrawn = calDrawn = profilesDrawn = homeDrawnH = corkDrawn = billsDrawn = "";
   }
+  if (id === "tasks" && m.available) { box.classList.remove("soon"); renderTasks(box); return; }
   if (id === "chores" && m.available) { box.classList.remove("soon"); renderChoreBoard(box); return; }
   if (id === "todos" && m.available) { box.classList.remove("soon"); renderLists(box); return; }
   if (id === "calendar" && m.available) { box.classList.remove("soon"); renderCalendar(box); return; }
@@ -4376,6 +4485,25 @@ function calStep(mode, anchor, by) {
 const calOn = (events, day) => events.filter((e) => e.start < calDay(day, 1) && Math.max(e.end || 0, e.start + 1) > day);
 const calColor = (e) => e.color || "var(--accent)";
 
+let calShowRoutines = (() => { try { return localStorage.getItem("calRoutines") !== "0"; } catch (_) { return true; } })();
+
+// The routines that come round on a day, as entries on the calendar: from their start to their end
+// (an end before the start is after midnight), or all day. Not events: they open in Tasks.
+async function calRoutines(day) {
+  let d;
+  try { d = await api("GET", "/api/routines"); } catch (_) { return []; }
+  const wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(day).getDay()];
+  const at = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return new Date(new Date(day).setHours(h, m, 0, 0)).getTime(); };
+  return (d.routines || []).filter((r) => !r.paused && (r.starts || r.allDay) && (!(r.days || []).length || r.days.includes(wd))).map((r) => {
+    const base = { id: "routine:" + r.id, title: "↻ " + r.title, routine: true, color: "var(--secondary)" };
+    if (r.allDay) return { ...base, allDay: true, start: day, end: calDay(day, 1) - 1 };
+    const start = at(r.starts);
+    let end = r.ends ? at(r.ends) : start + 30 * 60000;
+    if (end <= start) end += 86400000;
+    return { ...base, start, end };
+  });
+}
+
 async function calendarViews(box, rerender) {
   const modes = el("div", { class: "cal-modes" }, ...CAL_MODES.map(([m, t]) => {
     const b = el("button", { type: "button", class: m === calMode ? "toggle on" : "toggle", "aria-pressed": String(m === calMode) }, t);
@@ -4386,16 +4514,21 @@ async function calendarViews(box, rerender) {
   const days = calDaysFor(calMode, calAnchor);
   let events = [];
   try { const res = await api("GET", `/api/events?from=${days[0]}&to=${calDay(days[days.length - 1], 1)}`); events = res.events; setWeekStart(res.weekStart); } catch (_) {}
+  // The day on its own: the routines that come round that day, over the events (Tasks → Routines).
+  const routinesHere = calMode === "day" && moduleOn("routines");
+  if (routinesHere && calShowRoutines) events = events.concat(await calRoutines(days[0]));
   const nav = (by, label) => { const b = el("button", { type: "button", class: "secondary" }, label); b.addEventListener("click", () => { calAnchor = by === 0 ? calDay(Date.now()) : calStep(calMode, calAnchor, by); calPicked = by === 0 ? calAnchor : calPicked; rerender(); }); return b; };
   const fmt = (t, o) => new Date(t).toLocaleDateString([], o);
   const title = calMode === "month" ? fmt(calAnchor, { month: "long", year: "numeric" })
     : calMode === "day" ? fmt(days[0], { weekday: "long", day: "numeric", month: "long" })
     : `${fmt(days[0], { day: "numeric", month: "short" })} – ${fmt(days[days.length - 1], { day: "numeric", month: "short" })}`;
-  const head = el("div", { class: "cal-head" }, nav(-1, "‹"), el("h2", { class: "grow" }, title), nav(1, "›"), nav(0, "Today"));
+  const showR = routinesHere ? el("button", { type: "button", class: "toggle", "aria-pressed": String(calShowRoutines), title: "Show the day's routines",
+    onclick: () => { calShowRoutines = !calShowRoutines; try { localStorage.setItem("calRoutines", calShowRoutines ? "1" : "0"); } catch (_) {} rerender(); } }, "Routines") : null;
+  const head = el("div", { class: "cal-head" }, nav(-1, "‹"), el("h2", { class: "grow" }, title), showR, nav(1, "›"), nav(0, "Today"));
   const today = calDay(Date.now());
   // Double-clicking a day opens it on its own.
   const openDay = (d) => { calMode = "day"; calAnchor = d; calPicked = d; try { localStorage.setItem("calMode", "day"); } catch (_) {} rerender(); };
-  const open = (e) => openEventDialog(e, rerender);
+  const open = (e) => (e.routine ? (location.hash = "#/routines") : openEventDialog(e, rerender));
   const chip = (e) => el("button", { type: "button", class: "cal-chip", style: `--cal:${calColor(e)}`, onclick: () => open(e) },
     el("span", { class: "muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())), el("span", {}, e.title));
   if (calMode !== "month") return [modes, head, calTimeline(days, events, today, openDay, (d, mins) => { calStartEvent(d, mins); rerender(); }, open)];
@@ -4953,6 +5086,14 @@ async function renderRoutines(box, force = false) {
   const addStep = (t = "") => {
     const inp = el("input", { value: t, placeholder: "A step, e.g. 🪥 Brush teeth", maxlength: "100" });
     const li = el("li", { draggable: "true" }, el("span", { class: "handle" }, "☰"), inp, el("button", { type: "button", class: "link", onclick: () => li.remove() }, "✕"));
+    // Enter in a step starts the next one (it doesn't save the routine half-written).
+    inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      const next = li.nextElementSibling && li.nextElementSibling.querySelector("input");
+      if (next && !next.value) next.focus();
+      else { const n = addStep(); li.after(n.closest("li")); n.focus(); }
+    });
     li.addEventListener("dragstart", () => { stepsList.dragging = li; });
     li.addEventListener("dragover", (e) => { e.preventDefault(); const dr = stepsList.dragging; if (dr && dr !== li) stepsList.insertBefore(dr, li.nextSibling === dr ? li : li.nextSibling); });
     stepsList.append(li);

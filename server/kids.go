@@ -60,9 +60,9 @@ var kidModules = []kidModule{
 	{"thereabouts", "Map", LevelFull, LevelFull, LevelFull},
 	{"chat", "Chat", LevelFull, LevelFull, LevelFull},
 	{"calendar", "Calendar", LevelView, LevelView, LevelFull},
-	{"todos", "To-Do", LevelView, LevelFull, LevelFull},
-	{"chores", "Chores", LevelView, LevelFull, LevelFull},     // younger children see and tick off their own chores
-	{"routines", "Routines", LevelView, LevelView, LevelView}, // children see the routines they are tagged for; parents make them
+	{"todos", "Tasks: to-dos and lists", LevelView, LevelFull, LevelFull},
+	{"chores", "Tasks: chores", LevelView, LevelFull, LevelFull},     // younger children see and tick off their own chores
+	{"routines", "Tasks: routines", LevelView, LevelView, LevelView}, // children see the routines they are tagged for; parents make them
 	{"meals", "Meals", LevelView, LevelFull, LevelFull},
 	{"profiles", "Profiles", LevelView, LevelFull, LevelFull},   // children edit only their own (older ones)
 	{"homestead", "Home care", LevelView, LevelView, LevelView}, // parents set up the home

@@ -184,6 +184,13 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.89.0: one Tasks module
+- **To-dos and lists, chores and routines are one module, Tasks:** one switch in Settings → Modules, one entry on the console's rail and the app's bar, with tabs inside (To-dos & lists, Chores, Routines). Old links and saved bars that pointed at the three go to the right tab. A child's switches for each part are unchanged.
+- **Mine:** the console's Tasks opens on what's yours today: your open to-dos, chores due or overdue, and the steps left in routines that are on now, each ticked in place. A to-do typed there goes on your own list; "+ New list" starts another.
+- **Enter adds the next step:** typing a routine's steps (console) or list items (app), Enter starts a new line instead of saving.
+- **Routines on the calendar:** the day view shows routines that are on that day (all day, or from their start to end), with a Routines button to hide them; clicking one opens it.
+- **A family display hides an item tagged for one person** on a family list (Dad's razor blades on Groceries), unless that person shares with the house.
+
 ### ✅ 0.88.0: teens, and a budget of your own
 - **Teen defaults for older children:** on the Family page an older child can have the older-child defaults or the teen ones. Older children read and understand the calendar and money but don't make their own schedules or manage money yet: they look at the calendar and at a budget of their own. Teens add to and change the calendar and keep a budget of their own. A parent can still change any switch; "Start again from the defaults" goes back to the ones chosen.
 - **A budget of your own:** besides the family's bills (grown-ups only), everyone can keep bills of their own (console Budget → "My own"; app Bills → "My own"; a child sees only theirs). They're in their own note in the vault (Budget/People/), seen only by them; an admin in Admin Mode reaches a child's, never another grown-up's. Shared budgets for joint finances are still to come.

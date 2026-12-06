@@ -406,8 +406,8 @@ class Api(private val baseUrl: String, private val token: String = "") {
         val got = request("GET", "/api/modules")
         Clock.style = got.optString("clock")
         val arr = got.optJSONArray("modules") ?: return emptyList()
-        return (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
+        // To-Do, Chores and Routines are parts of Tasks: they switch (and hide) with it.
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("partOf").isEmpty() }.map { o ->
             ModuleInfo(o.optString("id"), o.optString("name"), o.optString("plain"), o.optString("description"), o.optBoolean("available"), o.optBoolean("enabled"))
         }
     }

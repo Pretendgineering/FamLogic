@@ -98,7 +98,7 @@ object Access {
     private val NAMES = mapOf(
         "map" to "Map", "thereabouts" to "Map",
         "chat" to "Chat", "calendar" to "Calendar",
-        "todos" to "To-Do", "chores" to "Chores",
+        "todos" to "To-Do", "chores" to "Chores", "tasks" to "Tasks",
         "meals" to "Meals", "display" to "Family display",
         "agents" to "Steward", "sos" to "SOS", "checkin" to "Check in",
         "steward" to "Steward", "routines" to "Routines", "nudges" to "Nudges",

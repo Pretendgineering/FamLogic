@@ -60,6 +60,9 @@ func (s *Server) accessSummary(m *Member) []string {
 		}
 		lvl := m.level(km.ID)
 		n := km.Name
+		if rest, ok := strings.CutPrefix(n, "Tasks: "); ok { // "Tasks: chores" reads as Chores here
+			n = strings.ToUpper(rest[:1]) + rest[1:]
+		}
 		switch {
 		case lvl == LevelOff:
 			out = append(out, "Doesn't see "+n+".")

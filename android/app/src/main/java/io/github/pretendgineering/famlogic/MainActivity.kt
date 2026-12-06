@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
                         prefs = prefs,
                         features = features,
                         tab = tab,
-                        onTab = { tab = it },
+                        onTab = { tab = toTasks(it) },
                     ) { current ->
                         // Settings → Arrange home screen: back to Home, where the editor opens.
                         LaunchedEffect(HomeEditor.requested) { if (HomeEditor.requested) tab = Tab.Home }
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                                 // A feed item opens where it happened: Chores for chores and
                                 // rewards, the map (on that person) for everything else.
                                 if (e.type == "chore_done" || e.type == "reward_spent") {
-                                    if (Tab.Chores in visibleTabs(features, prefs)) tab = Tab.Chores
+                                    if (Tab.Chores in taskParts(features, prefs)) tab = toTasks(Tab.Chores)
                                 } else if (Tab.Map in visibleTabs(features, prefs)) {
                                     focusMember = e.memberId
                                     tab = Tab.Map
@@ -87,11 +87,12 @@ class MainActivity : ComponentActivity() {
                                 HomeScreen(
                                 prefs = prefs,
                                 features = features,
-                                onOpen = { tab = it },
+                                onOpen = { tab = toTasks(it) },
                                 onOpenSettings = { full -> settingsRequest = if (full) "full" else "limited"; tab = Tab.Map },
                                 onOpenChat = { id -> openChat = id; tab = Tab.Chat },
                             )
                             }
+                            Tab.Tasks -> TasksScreen(prefs, taskParts(features, prefs))
                             Tab.Chores -> ChoreBoardScreen(prefs)
                             Tab.Lists -> ListsScreen(prefs)
                             Tab.Calendar -> CalendarScreen(prefs)
@@ -181,7 +182,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent?.getStringExtra(Alerts.EXTRA_FOCUS_MEMBER)?.let { focusMember = it; tab = if (Access.can("map")) Tab.Map else Tab.Home }
-        if (intent?.getBooleanExtra(Alerts.EXTRA_OPEN_UPKEEP, false) == true) tab = Tab.Chores
+        if (intent?.getBooleanExtra(Alerts.EXTRA_OPEN_UPKEEP, false) == true) tab = toTasks(Tab.Chores)
         intent?.getStringExtra(ChatNotify.EXTRA_OPEN_CHAT)?.let { openChat = it; tab = Tab.Chat }
         when (intent?.getStringExtra(Alerts.EXTRA_OPEN_SCREEN)) {
             "pantry" -> { MealBook.openTab = 2; tab = Tab.Meals }

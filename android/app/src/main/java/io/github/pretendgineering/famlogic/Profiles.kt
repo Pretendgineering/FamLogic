@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.foundation.clickable
@@ -347,11 +348,25 @@ private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 /** A list people type into: a field per item, a button to add one (click to add, no line breaks to manage). */
 internal fun ItemsEditor(label: String, items: androidx.compose.runtime.snapshots.SnapshotStateList<String>, addText: String = "Add") {
+    // Enter (Next on the keyboard) goes to the next line, making one at the end: no tapping "Add" between items.
+    val focus = androidx.compose.runtime.remember { mutableMapOf<Int, androidx.compose.ui.focus.FocusRequester>() }
+    var focusAt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    androidx.compose.runtime.LaunchedEffect(focusAt, items.size) {
+        if (focusAt >= 0) { runCatching { focus[focusAt]?.requestFocus() }; focusAt = -1 }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
         items.forEachIndexed { i, v ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(v, { items[i] = it.take(200) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(
+                    v, { items[i] = it.take(200) }, singleLine = true,
+                    modifier = Modifier.weight(1f).focusRequester(focus.getOrPut(i) { androidx.compose.ui.focus.FocusRequester() }),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = {
+                        if (i == items.lastIndex) items.add("")
+                        focusAt = i + 1
+                    }),
+                )
                 IconButton(onClick = { items.removeAt(i) }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, "Remove") }
             }
         }

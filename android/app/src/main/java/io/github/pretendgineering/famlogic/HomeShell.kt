@@ -85,12 +85,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** The app's sections: the home screen, then each module that's on (and that this person may use). */
-enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals, Budget }
+enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals, Budget, Tasks }
+
+/**
+ * Tasks: To-Do (Lists), Chores and Routines are one section with a tab for each part. The parts
+ * stay as tabs to open ("open Chores" from a tile or a notification): [toTasks] turns them into
+ * Tasks, on that part.
+ */
+val TASK_TABS = listOf(Tab.Lists, Tab.Chores, Tab.Routines)
+
+object TasksNav {
+    var part by androidx.compose.runtime.mutableStateOf<Tab?>(null)
+}
+
+/** Tasks' parts this person has (each still has its own switch for a child). */
+fun taskParts(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
+    if (prefs.access == "dependent") return@buildList
+    if (Modules.has(features, Modules.TODOS) && Access.can("todos")) add(Tab.Lists)
+    if (Modules.has(features, Modules.CHORES) && Access.can("chores")) add(Tab.Chores)
+    if (Modules.has(features, Modules.ROUTINES) && Access.can("routines")) add(Tab.Routines)
+}
+
+/** A part of Tasks opens Tasks on that part; any other tab is itself. */
+fun toTasks(t: Tab): Tab = if (t in TASK_TABS) { TasksNav.part = t; Tab.Tasks } else t
 
 /** The sections on the bottom bar: Home, then the ones this person chose in Settings (the usual ones if none). */
 fun barTabs(features: Set<String>, prefs: Prefs): List<Tab> {
     val all = visibleTabs(features, prefs)
-    val chosen = prefs.navTabs.split(",").mapNotNull { n -> runCatching { Tab.valueOf(n) }.getOrNull() }.filter { it in all && it != Tab.Home }
+    // Chosen before Tasks: To-Do, Chores or Routines on the bar are Tasks now (in the first one's place).
+    val chosen = prefs.navTabs.split(",").mapNotNull { n -> runCatching { Tab.valueOf(n) }.getOrNull() }
+        .map { if (it in TASK_TABS) Tab.Tasks else it }.distinct().filter { it in all && it != Tab.Home }
     return listOf(Tab.Home) + (if (prefs.navTabs.isEmpty()) all.filter { it != Tab.Home } else chosen)
 }
 
@@ -99,10 +123,8 @@ fun visibleTabs(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
     add(Tab.Home)
     if (Modules.on(features, Modules.THEREABOUTS) && Access.can("map")) add(Tab.Map)
     if (Modules.has(features, Modules.CHAT) && prefs.access != "dependent" && Access.can("chat")) add(Tab.Chat)
-    if (Modules.has(features, Modules.CHORES) && prefs.access != "dependent" && Access.can("chores")) add(Tab.Chores)
-    if (Modules.has(features, Modules.TODOS) && prefs.access != "dependent" && Access.can("todos")) add(Tab.Lists)
+    if (taskParts(features, prefs).isNotEmpty()) add(Tab.Tasks)
     if (Modules.has(features, Modules.CALENDAR) && prefs.access != "dependent" && Access.can("calendar")) add(Tab.Calendar)
-    if (Modules.has(features, Modules.ROUTINES) && prefs.access != "dependent" && Access.can("routines")) add(Tab.Routines)
     if (Modules.has(features, Modules.MEALS) && prefs.access != "dependent" && Access.can("meals")) add(Tab.Meals)
     if (billsForMe(prefs, features)) add(Tab.Budget) // Bills, with or without a home tile
 }
@@ -116,7 +138,8 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     val assistantInBar = Assistant.available(prefs) && !Access.isChild && !Access.isDisplay
     // A section that was switched off goes back home. (Map still hosts settings for
     // people without the map: MainActivity sends them back when they close it.)
-    val current = if (tab in tabs || tab == Tab.Map) tab else Tab.Home
+    val asked = if (tab in TASK_TABS) Tab.Tasks else tab
+    val current = if (asked in tabs || asked == Tab.Map) asked else Tab.Home
     // Back from a section goes home first.
     if (current != Tab.Home) BackHandler { onTab(Tab.Home) }
     // A family display is all home screen; tiles open sections, Back returns.
@@ -472,6 +495,7 @@ private fun tileFor(t: Tab) = when (t) {
     Tab.Routines -> "routines"
     Tab.Meals -> "meals"
     Tab.Budget -> "ledger"
+    Tab.Tasks -> when (TasksNav.part) { Tab.Chores -> "chores"; Tab.Routines -> "routines"; else -> "todos" }
 }
 
 fun tabLook(t: Tab): Triple<ImageVector, ImageVector, String> = when (t) {
@@ -484,6 +508,7 @@ fun tabLook(t: Tab): Triple<ImageVector, ImageVector, String> = when (t) {
     Tab.Routines -> Triple(tileIcon("routines"), tileIcon("routines"), Access.name("routines"))
     Tab.Meals -> Triple(tileIcon("meals"), tileIcon("meals"), Access.name("meals"))
     Tab.Budget -> Triple(tileIcon("ledger"), tileIcon("ledger"), Access.name("ledger"))
+    Tab.Tasks -> Triple(tileIcon("todos"), tileIcon("todos"), Access.name("tasks"))
 }
 
 /** A tab's icon: the usual symbol (filled when selected), or a picture for people who use picture icons. */
@@ -501,6 +526,7 @@ fun TabIcon(t: Tab, on: Boolean, size: androidx.compose.ui.unit.Dp) {
             Tab.Routines -> Pictures.RoutinePlans(s)
             Tab.Meals -> Pictures.MealBook(s)
             Tab.Budget -> Pictures.Budget(s)
+            Tab.Tasks -> Pictures.Todos(s)
         }
         return
     }

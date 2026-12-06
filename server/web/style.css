@@ -1658,3 +1658,11 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 /* "Following Sam · Stop" over the map. */
 .follow-bar { position: absolute; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 500; display: flex; gap: .5rem; align-items: center;
   padding: .35rem .8rem; border-radius: 999px; background: var(--surface, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: .9rem; }
+
+/* Tasks → Mine: the new to-do on one line, and a small "Show" filter under it. */
+.my-add { align-items: center; margin-top: 0; }
+.my-add input { flex: 1 1 16rem; min-width: 0; }
+.my-filter-row { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; }
+#module-soon .my-filter { margin: 0; }
+.my-filter .toggle:not(:has(.avatar)) { padding: 2px 12px; font-size: .85rem; }
+.tasks-tabs { margin-top: 0 !important; }
