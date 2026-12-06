@@ -194,6 +194,7 @@ func TestAssistantUndo(t *testing.T) {
 	vault := filepath.Join(filepath.Dir(e.path), "vault")
 	os.MkdirAll(filepath.Join(vault, "Pets"), 0o755)
 	os.WriteFile(filepath.Join(vault, "Pets", "Rex.md"), []byte("---\ntype: pet\n---\n# Rex\n"), 0o644)
+	rexVersion := noteVersion([]byte("---\ntype: pet\n---\n# Rex\n")) // as read_note gives it
 	turn := 0
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req map[string]any
@@ -205,7 +206,7 @@ func TestAssistantUndo(t *testing.T) {
 		}
 		turn++
 		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[`+
-			`{"id":"1","type":"function","function":{"name":"write_note","arguments":"{\"path\":\"Pets/Rex.md\",\"text\":\"---\\ntype: pet\\nshots: 2026-11-25\\n---\\n# Rex\\n\"}"}},`+
+			`{"id":"1","type":"function","function":{"name":"write_note","arguments":"{\"path\":\"Pets/Rex.md\",\"version\":\"`+rexVersion+`\",\"text\":\"---\\ntype: pet\\nshots: 2026-11-25\\n---\\n# Rex\\n\"}"}},`+
 			`{"id":"2","type":"function","function":{"name":"write_note","arguments":"{\"path\":\"Pets/Biscuit.md\",\"text\":\"# Biscuit\\n\"}"}}]}}]}`)
 	}))
 	defer llm.Close()

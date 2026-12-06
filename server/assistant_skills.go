@@ -107,10 +107,10 @@ var assistantSkills = []assistantSkill{
 		[]string{"meeting", "huddle", "agenda", "family meeting"}},
 	{"notes", "The notes vault: anything else (pets, the house, budgets, logs), as Markdown notes",
 		`- Use the specific skills when one fits. For anything else, read the vault guide (read_vault_guide) first, then list_notes, read_note and write_note, keeping formats exactly.
-- Re-read a note before changing it, keep what you don't mean to change, and never delete what someone else wrote unless asked.
+- For a small change or a log line use edit_note. To rewrite one, read all of it (every page) and pass its version; keep what you don't mean to change, and never delete what someone else wrote unless asked.
 - Things still coming to FamLogic keep their notes in a folder named after them (Pets/Biscuit.md, Cars/Sienna.md), front matter first; logs are dated lines ("- 2026-11-25: 15 gal, $56.00, 84,210 mi").
 - Grown-ups only.`,
-		[]string{"read_vault_guide", "list_notes", "read_note", "write_note"},
+		[]string{"read_vault_guide", "list_notes", "read_note", "write_note", "edit_note"},
 		[]string{"note", "vault", "pet", "dog", "cat", "car", "vehicle", "fuel", "gas", "filled up", "mileage", "vet", "budget", "bill"}},
 	{"sorting", "Sorting out a ramble: someone lists everything they need to do, and each thing goes where it belongs",
 		`- Sort each thing without asking about each one: a regular household job that repeats (dishes, trash day) is a chore (add_chore, with how often); anything at a set day or time is an event (add_event); a one-off job, errand or project goes on that person's to-dos (list_lists, then add_to_list, or make_list if they have none); things to buy go on the Shopping list.
