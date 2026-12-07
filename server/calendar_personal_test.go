@@ -9,7 +9,7 @@ import (
 )
 
 // Personal events: seen by who made them and who's tagged in them (admins too: no special view).
-// standard account's. Everywhere: the list, by id, edits and deletes, the TV, Steward, its notes,
+// Everywhere: the list, by id, edits and deletes, the TV, Steward, its notes,
 // and CalDAV (where each person has their own calendar beside the family's).
 func TestPersonalEvents(t *testing.T) {
 	f := newChatFamily(t)
