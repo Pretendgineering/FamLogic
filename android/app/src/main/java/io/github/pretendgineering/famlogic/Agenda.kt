@@ -98,7 +98,7 @@ suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id")
         strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optString("rrule"), it.optBoolean("canDelete"))
 }
 suspend fun Api.saveEvent(id: String?, body: JSONObject) { call("POST", if (id == null) "/api/events" else "/api/events/$id", body) }
-/** Deletes an event. For a repeat, scope "one" or "after" takes out just the showing at [at] (or it and later ones). */
+/** Deletes an event. For a repeat, scope "one", "after" or "before" takes out just the showing at [at], it and later ones, or the ones before it. */
 suspend fun Api.deleteEvent(id: String, scope: String = "all", at: Long = 0) {
     call("POST", if (scope == "all") "/api/events/$id/delete" else "/api/events/$id/delete?scope=$scope&at=$at")
 }
@@ -309,6 +309,7 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                     Text("It repeats. Which ones go?")
                     OutlinedButton(onClick = { gone("one") }, modifier = Modifier.fillMaxWidth()) { Text("Only this one") }
                     OutlinedButton(onClick = { gone("after") }, modifier = Modifier.fillMaxWidth()) { Text("This and all after") }
+                    OutlinedButton(onClick = { gone("before") }, modifier = Modifier.fillMaxWidth()) { Text("All before this one") }
                     OutlinedButton(onClick = { gone("all") }, modifier = Modifier.fillMaxWidth()) { Text("The whole series", color = MaterialTheme.colorScheme.error) }
                 }
             },

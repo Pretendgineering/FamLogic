@@ -469,9 +469,10 @@ func skipList(keys []string) string {
 
 // Ways to delete a repeating event.
 const (
-	DeleteOne   = "one"   // only this showing
-	DeleteAfter = "after" // this showing and every one after it
-	DeleteAll   = "all"   // the whole series
+	DeleteOne    = "one"    // only this showing
+	DeleteAfter  = "after"  // this showing and every one after it
+	DeleteBefore = "before" // every showing before this one (it and the rest stay)
+	DeleteAll    = "all"    // the whole series
 )
 
 // event is one event as it's written (not an occurrence).
@@ -497,6 +498,9 @@ func (c *calendar) removeShowings(id, scope string, at time.Time, members []Memb
 	}
 	ev := c.parse(n, members)
 	start, allDay, err := parseWhen(ev.Start)
+	if scope == DeleteBefore && ev.RRule != "" && err == nil {
+		return c.dropEarlier(n, ev, start, allDay, at)
+	}
 	if ev.RRule == "" || err != nil || (scope != DeleteOne && scope != DeleteAfter) {
 		return noteWriteFront(n, [][2]string{{"archived", "true"}})
 	}
@@ -533,6 +537,66 @@ func (c *calendar) removeShowings(id, scope string, at time.Time, members []Memb
 		}
 	}
 	return noteWriteFront(n, [][2]string{{"skip", skipList(append(ev.Skip, key))}})
+}
+
+var errNotShowing = errors.New("that isn't one of its showings")
+
+// dropEarlier deletes the showings of a repeat before at (a showing): the series now starts at
+// at, the same length as before, with a count shortened by the showings dropped. Nothing
+// before the first showing: nothing changes.
+func (c *calendar) dropEarlier(n *note, ev CalEvent, start time.Time, allDay bool, at time.Time) error {
+	if allDay {
+		at = time.Date(at.In(time.Local).Year(), at.In(time.Local).Month(), at.In(time.Local).Day(), 0, 0, 0, 0, time.Local)
+	}
+	if !at.After(start) {
+		return nil
+	}
+	opt, err := rrule.StrToROption(ev.RRule)
+	if err != nil {
+		return err
+	}
+	opt.Dtstart = start
+	r, err := rrule.NewRRule(*opt)
+	if err != nil {
+		return err
+	}
+	if len(r.Between(at, at, true)) == 0 {
+		return errNotShowing
+	}
+	earlier := len(r.Between(start, at.Add(-time.Second), true))
+	var parts []string
+	for _, p := range strings.Split(ev.RRule, ";") {
+		kv := strings.SplitN(p, "=", 2)
+		if p == "" {
+			continue
+		}
+		if strings.EqualFold(kv[0], "COUNT") && len(kv) == 2 {
+			left, _ := strconv.Atoi(kv[1])
+			if left -= earlier; left <= 0 {
+				return noteWriteFront(n, [][2]string{{"archived", "true"}})
+			}
+			p = "COUNT=" + strconv.Itoa(left)
+		}
+		parts = append(parts, p)
+	}
+	layout := timeLayout
+	if allDay {
+		layout = dayLayout
+	}
+	fields := [][2]string{{"start", at.In(time.Local).Format(layout)}, {"rrule", strings.Join(parts, ";")}, {"every", ""}}
+	if ev.End != "" {
+		if end, _, err := parseWhen(ev.End); err == nil && !end.Before(start) {
+			fields = append(fields, [2]string{"end", at.Add(end.Sub(start)).In(time.Local).Format(layout)})
+		}
+	}
+	key := showingKey(at, allDay)
+	var keep []string
+	for _, k := range ev.Skip {
+		if k >= key {
+			keep = append(keep, k)
+		}
+	}
+	return noteWriteFront(n, append(fields, [2]string{"skip", skipList(keep)}))
 }
 
 // ---- iCalendar, for CalDAV
@@ -928,10 +992,11 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 		return
 	}
 	// A repeating event can lose just one showing (?scope=one&at=<ms>), that
-	// showing and the rest (?scope=after&at=<ms>), or all of it (no scope, or "all").
+	// showing and the rest (?scope=after&at=<ms>), the ones before it (?scope=before&at=<ms>),
+	// or all of it (no scope, or "all").
 	scope := r.URL.Query().Get("scope")
 	var at time.Time
-	if scope == DeleteOne || scope == DeleteAfter {
+	if scope == DeleteOne || scope == DeleteAfter || scope == DeleteBefore {
 		ms, err := strconv.ParseInt(r.URL.Query().Get("at"), 10, 64)
 		if err != nil || ms <= 0 {
 			writeError(w, http.StatusBadRequest, "say which showing (at)")
@@ -948,7 +1013,10 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusForbidden, cantDeleteWhy(ev.By, s.nameOf(ev.By)))
 		return
 	}
-	if err := s.cal.removeShowings(r.PathValue("id"), scope, at, s.store.Members()); err != nil {
+	if err := s.cal.removeShowings(r.PathValue("id"), scope, at, s.store.Members()); errors.Is(err, errNotShowing) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	} else if err != nil {
 		writeError(w, http.StatusNotFound, "no such event")
 		return
 	}

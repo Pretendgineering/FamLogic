@@ -4865,6 +4865,7 @@ function askDeleteEvent(occ) {
       el("div", { class: "delete-scopes" },
         el("button", { type: "button", onclick: () => pick("one") }, "Only this one"),
         el("button", { type: "button", onclick: () => pick("after") }, "This and all after"),
+        el("button", { type: "button", onclick: () => pick("before") }, "All before this one"),
         el("button", { type: "button", class: "danger", onclick: () => pick("all") }, "The whole series"),
         el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"))));
     dlg.addEventListener("close", () => { dlg.remove(); resolve(picked); });

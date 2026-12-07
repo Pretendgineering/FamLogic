@@ -159,12 +159,17 @@ var stewardEditTools = []assistantTool{
 	{"delete_event", "Take an event off the calendar (whoever added it, or an admin, may). For one showing of a repeat give at.", obj(map[string]any{
 		"event_id": str("The event's id"),
 		"at":       map[string]any{"type": "integer", "description": "Optional: one showing's start (unix ms, from list_events): only that one goes"},
+		"which":    str("With at: one, after (it and later) or before (earlier ones)"),
 	}, "event_id"),
 		func(s *Server, me *Member, a map[string]any) any {
 			id := argStr(a, "event_id")
 			target := "/api/events/" + url.PathEscape(id)
 			if at, ok := a["at"].(float64); ok && at > 0 {
-				target += "?scope=one&at=" + strconv.FormatInt(int64(at), 10)
+				which := argStr(a, "which")
+				if which != DeleteAfter && which != DeleteBefore {
+					which = DeleteOne
+				}
+				target += "?scope=" + which + "&at=" + strconv.FormatInt(int64(at), 10)
 			}
 			return s.callAs(me, s.handleDeleteEvent, "DELETE", target, map[string]string{"id": id}, nil)
 		}},
