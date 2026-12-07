@@ -103,7 +103,7 @@ var assistantSkills = []assistantSkill{
 		[]string{"tv", "television", "corkboard", "quiet time", "nap", "display", "on the screen"}},
 	{"meetings", "Meetings: family meetings (slides of topics, jobs to hand out, notes)",
 		`- Parents only. Read a meeting with list_meetings before changing it, and send it all back.`,
-		[]string{"list_meetings", "create_meeting", "update_meeting"},
+		[]string{"list_meetings", "create_meeting", "update_meeting", "end_meeting"},
 		[]string{"meeting", "huddle", "agenda", "family meeting"}},
 	{"notes", "The notes vault: anything else (pets, the house, budgets, logs), as Markdown notes",
 		`- Use the specific skills when one fits. For anything else, read the vault guide (read_vault_guide) first, then list_notes, read_note and write_note, keeping formats exactly.

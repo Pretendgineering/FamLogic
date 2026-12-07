@@ -102,3 +102,22 @@ func TestEndMeeting(t *testing.T) {
 		t.Fatalf("rake leaves on the list %d times", n)
 	}
 }
+
+// Steward ends a meeting as the person asking: a child is refused, a parent applies it.
+func TestStewardEndMeeting(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "meetings": true, "todos": true}, "setupDone": true})
+	_, b := e.status("POST", "/api/meetings", f.mom, map[string]any{"slides": []map[string]any{{"title": "Jobs", "jobs": []map[string]string{{"text": "Sweep", "who": "Teen"}}}}})
+	id := b["meeting"].(map[string]any)["id"].(string)
+	kid, mom := memberByID(e.app, f.kidID), memberByID(e.app, f.momID)
+	if r, _ := e.app.runCall(kid, "end_meeting", `{"id":"`+id+`"}`); !strings.Contains(asJSON(r), "error") {
+		got := asJSON(r)
+		t.Fatalf("a child ended it: %s", got)
+	}
+	if r, _ := e.app.runCall(mom, "end_meeting", `{"id":"`+id+`"}`); !strings.Contains(asJSON(r), `"jobs":1`) {
+		got := asJSON(r)
+		t.Fatalf("mom: %s", got)
+	}
+}

@@ -33,7 +33,7 @@ var actionScope = map[string]string{
 	"list_profiles": "profiles", "set_profile": "profiles",
 	"get_home": "home", "set_home": "home",
 	"tv_quiet": "tv", "tv_message": "tv",
-	"list_meetings": "meetings", "create_meeting": "meetings", "update_meeting": "meetings",
+	"list_meetings": "meetings", "create_meeting": "meetings", "update_meeting": "meetings", "end_meeting": "meetings",
 	"read_vault_guide": "notes", "list_notes": "notes", "read_note": "notes", "write_note": "notes", "edit_note": "notes",
 }
 

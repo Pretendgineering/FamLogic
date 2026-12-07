@@ -617,16 +617,23 @@ var assistantTools = []assistantTool{
 			return s.callAs(me, s.handleMeetings, "GET", "/api/meetings", nil, nil)
 		}},
 	{"create_meeting", "Make a family meeting to click through together on the TV. Each slide is a topic: a short title, a line or two of text, and optionally jobs to hand out (who: a name, or empty to ask for a volunteer). Parents only.", obj(map[string]any{
-		"title": str("e.g. Sunday family meeting"),
+		"title": str("Empty: Meeting from <date>"),
 		"date":  str("YYYY-MM-DD; empty for today"),
 		"slides": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 			"title": str("The topic, short"),
 			"text":  str("A line or two about it"),
 			"jobs":  map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"text": str("The job"), "who": str("A name, or empty for a volunteer")}}},
 		}, "required": []string{"title"}}},
-	}, "title", "slides"),
+	}, "slides"),
 		func(s *Server, me *Member, a map[string]any) any {
 			return s.callAs(me, s.handleCreateMeeting, "POST", "/api/meetings", nil, a)
+		}},
+	{"end_meeting", "Apply what a meeting settled and end it: jobs with someone go to to-dos, stars are given (a parent), vote winners kept. Again: only what's left.", obj(map[string]any{
+		"id": str("The meeting's id"),
+	}, "id"),
+		func(s *Server, me *Member, a map[string]any) any {
+			id := argStr(a, "id")
+			return s.callAs(me, s.handleEndMeeting, "POST", "/api/meetings/"+url.PathEscape(id)+"/end", map[string]string{"id": id}, nil)
 		}},
 	{"update_meeting", "Change a family meeting: send the whole meeting back (read it first with list_meetings) with your changes. Parents only.", obj(map[string]any{
 		"id":     str("The meeting's id"),
