@@ -377,34 +377,14 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                     items(its, key = { it.id }) { it ->
                         var itemMenu by remember { mutableStateOf(false) }
                         Box {
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .combinedClickable(enabled = !viewOnly, onClick = { act { api().tickListItem(l.id, it.id, !it.done) } }, onLongClick = { if (data.canAdd) itemMenu = true })
-                                    .padding(vertical = if (big) 12.dp else 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                TickCircle(it.done, if (big) 34.dp else 26.dp)
-                                Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                                    Text(it.text, style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
-                                        textDecoration = if (it.done) TextDecoration.LineThrough else null,
-                                        color = if (it.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                                    // A list each person does, seen by someone it isn't for: who's done it so far.
-                                    val doneBy = if (l.each && !it.done && it.doneBy.isNotEmpty() && prefs.memberId !in l.who)
-                                        "done by " + it.doneBy.mapNotNull { id -> people.find { p -> p.id == id }?.name }.joinToString(", ") else null
-                                    val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.starts.takeIf { s -> s.isNotEmpty() && !it.done }?.let { s -> (if (it.notYet) "from " else "since ") + s }, it.due.ifEmpty { null }?.let { d -> "due $d" }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }, doneBy).joinToString(" · ")
-                                    if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    // A link: its own tap target, apart from ticking the item.
-                                    if (it.url.isNotEmpty()) {
-                                        val host = runCatching { android.net.Uri.parse(it.url).host?.removePrefix("www.") }.getOrNull() ?: it.url
-                                        Text("🔗 $host", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
-                                            textDecoration = TextDecoration.Underline,
-                                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Open the link") { runCatching { uri.openUri(it.url) } }
-                                                .padding(vertical = 6.dp, horizontal = 2.dp))
-                                    }
-                                }
-                                if (it.points > 0) Text("⭐ ${it.points}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 8.dp))
-                            }
+                            // A list each person does, seen by someone it isn't for: who's done it so far.
+                            val doneBy = if (l.each && !it.done && it.doneBy.isNotEmpty() && prefs.memberId !in l.who)
+                                "done by " + it.doneBy.mapNotNull { id -> people.find { p -> p.id == id }?.name }.joinToString(", ") else null
+                            val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.starts.takeIf { s -> s.isNotEmpty() && !it.done }?.let { s -> (if (it.notYet) "from " else "since ") + s }, it.due.ifEmpty { null }?.let { d -> "due $d" }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }, doneBy).joinToString(" · ")
+                            ListItemRow(it.text, it.done, it.url, sub, it.points, big, tickable = !viewOnly,
+                                onTick = { act { api().tickListItem(l.id, it.id, !it.done) } },
+                                onLongPress = { if (data.canAdd) itemMenu = true },
+                                onOpenLink = { u -> runCatching { uri.openUri(u) } })
                             DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
                                 // A fence: arriving there while it's not done sends a reminder.
                                 // It goes off the moment you get there (or go), each visit until it's ticked.
@@ -605,6 +585,38 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
         confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim(), who, due, url.trim(), if (canPoints) (points.toIntOrNull() ?: 0).coerceIn(0, 1000) else null, starts) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** One list item: tapping the row ticks it; its link (if any) is its own tap target and only
+ *  opens the link, never ticks (see ListItemRowTest). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ListItemRow(text: String, done: Boolean, url: String, sub: String, points: Int, big: Boolean, tickable: Boolean,
+                onTick: () -> Unit, onLongPress: () -> Unit, onOpenLink: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .combinedClickable(enabled = tickable, onClickLabel = if (done) "Untick" else "Tick off", onClick = onTick, onLongClick = onLongPress)
+            .padding(vertical = if (big) 12.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TickCircle(done, if (big) 34.dp else 26.dp)
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(text, style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+                textDecoration = if (done) TextDecoration.LineThrough else null,
+                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // A link: its own tap target, apart from ticking the item.
+            if (url.isNotEmpty()) {
+                val host = runCatching { android.net.Uri.parse(url).host?.removePrefix("www.") }.getOrNull() ?: url
+                Text("🔗 $host", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Open the link") { onOpenLink(url) }
+                        .padding(vertical = 6.dp, horizontal = 2.dp))
+            }
+        }
+        if (points > 0) Text("⭐ $points", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp))
+    }
 }
 
 @Composable

@@ -70,6 +70,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true // Robolectric
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -100,6 +104,13 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2") // plain JVM tests of app logic (src/test)
+    // Compose UI tests on the JVM (Robolectric), no device needed: src/test, test builds only.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.14.1") {
+        exclude(group = "org.robolectric", module = "nativeruntime-dist-compat") // native SQLite/graphics: not used by these tests
+    }
+    debugImplementation("androidx.compose.ui:ui-test-manifest") // the empty activity those tests run in (debug only)
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7") // photo rotation in chat
