@@ -222,7 +222,7 @@ fun MeetingRoomScreen(prefs: Prefs, onBack: () -> Unit) {
     var making by remember { mutableStateOf(false) }
     var presenting by remember { mutableStateOf<Meeting?>(null) }
     val d = MeetingRoom.data
-    presenting?.let { m -> MeetingPresenter(prefs, m, people, d?.canRun == true) { presenting = null; scope.launch { MeetingRoom.refresh(prefs) } }; return }
+    presenting?.let { m -> MeetingPresenter(prefs, m, people, d?.canRun == true, d?.canEdit == true) { presenting = null; scope.launch { MeetingRoom.refresh(prefs) } }; return }
     if (making || editing != null) {
         MeetingEditor(prefs, editing, people) { making = false; editing = null; scope.launch { MeetingRoom.refresh(prefs) } }
         return
@@ -425,7 +425,7 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
 /** Clicking through a meeting on a phone or tablet: jobs handed out, notes kept, then onto the Lists. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>, canRun: Boolean, onDone: () -> Unit) {
+private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>, canRun: Boolean, parent: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var m by remember { mutableStateOf(start) }
@@ -484,8 +484,11 @@ private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>,
                 s.stars.forEach { st ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("⭐ ${st.stars}  ${people.find { it.id == st.who }?.name ?: "?"}" + if (st.forWhat.isNotEmpty()) " · ${st.forWhat}" else "", Modifier.weight(1f))
-                        if (st.given) Text("given", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else TextButton(onClick = { act { meetingStars(m.id, slideAt, st.who, 0) } }) { Text("Remove") }
+                        if (st.given) {
+                            Text("given", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            // On the person's stars already: a parent can take them back (it's in the feed).
+                            if (parent) TextButton(onClick = { act { meetingStars(m.id, slideAt, st.who, 0) } }) { Text("Take back", color = MaterialTheme.colorScheme.error) }
+                        } else TextButton(onClick = { act { meetingStars(m.id, slideAt, st.who, 0) } }) { Text("Remove") }
                     }
                 }
                 var starsFor by remember(at) { mutableStateOf(false) }

@@ -4,10 +4,11 @@ package main
 // work done well, votes. At the end one "Apply changes & end meeting" sends what's settled to
 // where it belongs, once: jobs onto the "From family meetings" to-dos, stars onto each person's
 // stars, and a vote's winner kept as the slide's decision. What the person ending it may not do
-// stays waiting (stars are a parent's to give: ended from the TV, they wait for a parent), so
-// nothing goes round a permission. Applying again only applies what's still waiting.
+// is given there and then, from the TV too (children run meetings as well): each is in the feed,
+// and a parent can take stars back afterwards. Applying again only applies what's still waiting.
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -148,7 +149,8 @@ func (s *Server) sendMeetingJobs(m *Meeting, members []Member) (int, error) {
 
 // POST /api/meetings/{id}/slides/{slide}/stars {who, stars, for}: stars for someone, given at the
 // end. Whoever runs the meeting (a parent, or the TV) stages them; stars 0 takes back ones not
-// given yet. Given stars stay as they are (a parent changes stars on the person).
+// given yet. Stars already given are taken back by a parent only (stars 0, or a new number: the
+// difference comes off the person's stars), and that's in the feed too.
 func (s *Server) handleMeetingStars(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.meetingsOn(w, me) {
 		return
@@ -180,6 +182,7 @@ func (s *Server) handleMeetingStars(w http.ResponseWriter, r *http.Request, me *
 		return
 	}
 	why := strings.TrimSpace(strings.NewReplacer("\n", " ", " ✓", "").Replace(body.For))
+	var takenBack []MeetingStar
 	m, err := s.meetings.change(r.PathValue("id"), members, func(m *Meeting) error {
 		sl, err := slideAt(m, r)
 		if err != nil {
@@ -187,16 +190,40 @@ func (s *Server) handleMeetingStars(w http.ResponseWriter, r *http.Request, me *
 		}
 		keep := sl.Stars[:0]
 		for _, st := range sl.Stars {
-			if st.Given || st.Who != who {
+			if st.Who != who {
 				keep = append(keep, st)
+				continue
+			}
+			if st.Given {
+				if me.role() != RoleParent {
+					return errMeetingStarsGiven
+				}
+				takenBack = append(takenBack, st)
 			}
 		}
 		sl.Stars = keep
 		if body.Stars > 0 {
-			sl.Stars = append(sl.Stars, MeetingStar{Who: who, Stars: body.Stars, For: why})
+			sl.Stars = append(sl.Stars, MeetingStar{Who: who, Stars: body.Stars, For: why, Given: len(takenBack) > 0})
 		}
 		return nil
 	})
+	if err == nil {
+		// A parent changing stars already given: the person's stars follow, and the feed says so.
+		for i, st := range takenBack {
+			give := 0
+			if i == 0 {
+				give = body.Stars
+			}
+			if d := give - st.Stars; d != 0 {
+				s.store.AddStars(who, d)
+				s.logMeetingStars(members, MeetingStar{Who: who, Stars: d, For: st.For}, m.Title, "changed", me)
+			}
+		}
+	}
+	if errors.Is(err, errMeetingStarsGiven) {
+		writeError(w, http.StatusForbidden, "those stars are given already: a parent can take them back")
+		return
+	}
 	s.meetingReply(w, me, m, err)
 }
 
@@ -226,15 +253,12 @@ func (s *Server) handleEndMeeting(w http.ResponseWriter, r *http.Request, me *Me
 				if st.Given {
 					continue
 				}
-				if me.role() != RoleParent {
-					waiting = append(waiting, "stars wait for a parent")
-					continue
-				}
 				if _, err := s.store.AddStars(st.Who, st.Stars); err != nil {
 					continue // they've left the family: it stays as it was
 				}
 				st.Given = true
 				applied["stars"] += st.Stars
+				s.logMeetingStars(members, *st, m.Title, "given", me)
 			}
 			if len(sl.Options) > 0 && !decided(*sl) {
 				if win, _ := voteResult(*sl); win != "" {
@@ -267,4 +291,22 @@ func (s *Server) handleEndMeeting(w http.ResponseWriter, r *http.Request, me *Me
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "applied": applied, "waiting": waiting, "pending": p,
 		"canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
+}
+
+var errMeetingStarsGiven = errors.New("stars given already")
+
+// logMeetingStars puts stars given (or changed) at a meeting in the feed, for whoever can see the
+// person's chores: Level is how many (less than 0: taken back).
+func (s *Server) logMeetingStars(members []Member, st MeetingStar, meeting, kind string, by *Member) {
+	name := st.Who
+	for _, p := range members {
+		if p.ID == st.Who {
+			name = p.Name
+		}
+	}
+	title := st.For
+	if title == "" {
+		title = meeting
+	}
+	s.store.AddTimeline(Event{Type: EventStars, Kind: kind, MemberID: st.Who, Name: name, Title: title, Level: st.Stars, Note: by.Name})
 }

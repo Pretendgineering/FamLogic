@@ -1468,6 +1468,7 @@ async function renderHome() {
     const label = { arrived: (e) => `got to ${at(e)}`, left: (e) => `left ${at(e)}`, checkin: (e) => "checked in" + (e.note ? `: ${e.note}` : ""),
       sos: () => "sent an SOS", sos_end: () => "is OK", drive_start: () => "started driving", trip: () => "finished a trip",
       chore_done: (e) => `did "${e.title}"`, reward_spent: (e) => `got "${e.title}"`,
+      stars: (e) => (e.level < 0 ? `had ${-e.level} ★ taken back` : e.kind === "changed" ? `got ${e.level} more ★` : `got ${e.level} ★`) + ` for "${e.title}"` + (e.note ? ` (${e.note})` : ""),
       routine_end: (e) => (e.note === "all done" ? `finished "${e.title}"` : `'s "${e.title}" ended (${e.note})` + (e.level ? `, ${e.level} not done` : "")),
       barter: (e) => ({ offered: `offered "${e.title}" to ${e.note} for ${e.level} points`, accepted: `'s trade with ${e.note} is on: "${e.title}"`, done: `paid ${e.note} ${e.level} points for "${e.title}"`, undone: `'s trade with ${e.note} was undone` }[e.kind] || "traded a chore") };
     out.today = (panel("#/thereabouts", "people", "Today", rows(feed.items.slice(0, 14).map((e) => li(`${e.name} ${(label[e.type] || (() => e.type))(e)}`, time(e.time))), "Nothing yet today.")));
@@ -5184,7 +5185,7 @@ function meetingPendingOf(m) {
 }
 
 // Stars for work done well, staged during the meeting and given when it's applied.
-function meetingStarsBox(m, at, people, act) {
+function meetingStarsBox(m, at, people, act, parent) {
   const sl = m.slides[at];
   const nameOf = (id) => (people.find((p) => p.id === id) || {}).name || "?";
   const who = el("select", { "aria-label": "Stars for" }, ...people.map((p) => el("option", { value: p.id }, p.name)));
@@ -5193,7 +5194,8 @@ function meetingStarsBox(m, at, people, act) {
   const f = el("form", { class: "row" }, el("span", {}, "⭐"), who, n, el("label", { class: "grow" }, why), el("button", { type: "submit", class: "secondary" }, "Give"));
   f.addEventListener("submit", (ev) => { ev.preventDefault(); act("POST", `/api/meetings/${m.id}/slides/${at}/stars`, { who: who.value, stars: Number(n.value) || 1, for: why.value.trim() }); });
   const rows = (sl.stars || []).map((st) => el("li", {}, el("span", {}, "⭐ " + st.stars), el("div", { class: "grow" }, el("div", { class: "title" }, nameOf(st.who)), st.for ? el("div", { class: "sub" }, st.for) : null),
-    st.given ? el("span", { class: "muted small" }, "given") : el("button", { type: "button", class: "link danger", onclick: () => act("POST", `/api/meetings/${m.id}/slides/${at}/stars`, { who: st.who, stars: 0 }) }, "Remove")));
+    // Given ones are on the person's stars: a parent can take them back (it's in the feed).
+    st.given ? el("span", { class: "row" }, el("span", { class: "muted small" }, "given"), parent ? el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Take ${st.stars} ★ back from ${nameOf(st.who)}?`)) act("POST", `/api/meetings/${m.id}/slides/${at}/stars`, { who: st.who, stars: 0 }); } }, "Take back") : null) : el("button", { type: "button", class: "link danger", onclick: () => act("POST", `/api/meetings/${m.id}/slides/${at}/stars`, { who: st.who, stars: 0 }) }, "Remove")));
   return el("div", { class: "meeting-stars" }, el("h2", {}, "Stars for work done well"), rows.length ? el("ul", { class: "list compact" }, ...rows) : null, f,
     el("p", { class: "muted small" }, "Given when the meeting's changes are applied."));
 }
@@ -5284,7 +5286,7 @@ async function presentMeeting(box, d, people) {
       el("div", { class: "panel slide" }, el("h1", { class: "slide-title" }, s.title), s.text ? el("p", { class: "slide-text" }, s.text) : null, voteBox, winBox),
       ...(hasJobs ? [el("h2", {}, "Jobs"), s.jobs.length ? jobs : el("p", { class: "muted small" }, "None yet."), d.canRun ? add("jobs", "Add a job") : null] : []),
       ...(hasNotes ? [el("h2", {}, "Notes"), ...(s.notes.length ? s.notes.map((n) => el("p", {}, "• " + n)) : [el("p", { class: "muted small" }, "None yet.")]), d.canRun ? add("notes", "Add a note") : null] : []),
-      d.canRun && (hasJobs || s.kind === "wins") ? meetingStarsBox(m, at, people, act) : null,
+      d.canRun && (hasJobs || s.kind === "wins") ? meetingStarsBox(m, at, people, act, d.canEdit) : null,
       send].filter(Boolean));
   };
   draw();

@@ -63,7 +63,7 @@ fun HomePager(prefs: Prefs, onOpen: (AppEvent) -> Unit = {}, home: @Composable (
 /** The kinds of thing the feed can be narrowed to. */
 private val FEED_KINDS = linkedMapOf(
     "Places" to setOf("arrived", "left", "trip", "drive_start"),
-    "Jobs" to setOf("chore_done", "reward_spent", "barter", "routine_end"),
+    "Jobs" to setOf("chore_done", "stars", "reward_spent", "barter", "routine_end"),
     "Safety" to setOf("sos", "sos_end", "checkin"),
 )
 
@@ -162,6 +162,8 @@ fun feedText(prefs: Prefs, e: AppEvent): Pair<String, String> {
         }
         "chore_done" -> "${e.name} did “${e.title}”" to (if (e.level > 0) "★ ${e.level}" else "")
         "reward_spent" -> "${e.name} got “${e.title}”" to "★ ${e.level} spent"
+        "stars" -> (if (e.level < 0) "${e.name} had stars taken back for “${e.title}”" else "${e.name} got stars for “${e.title}”") to
+            ((if (e.level < 0) "★ ${e.level}" else "★ +${e.level}") + (if (e.note.isNotEmpty()) " · ${e.note}" else ""))
         // A child's routine ended: e.note says why ("all done", "left Home", "its time ended").
         "routine_end" -> if (e.note == "all done") "${e.name} finished “${e.title}”" to ""
             else "${e.name}'s “${e.title}” ended" to (e.note + if (e.level > 0) " · ${e.level} not done" else "")
@@ -182,7 +184,7 @@ private fun FeedRow(prefs: Prefs, e: AppEvent, onClick: () -> Unit) {
     val (text, sub) = feedText(prefs, e)
     val color = when (e.type) {
         "sos" -> SOS_RED
-        "chore_done", "reward_spent" -> androidx.compose.ui.graphics.Color(0xFFE0A82E)
+        "chore_done", "stars", "reward_spent" -> androidx.compose.ui.graphics.Color(0xFFE0A82E)
         else -> MaterialTheme.colorScheme.primary
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

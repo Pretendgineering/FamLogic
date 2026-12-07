@@ -906,8 +906,8 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
                 TvButton("‹ Back", look, enabled = i > 0) { at = i - 1 }
                 TvButton("Next ›", look, Modifier.focusRequester(next), enabled = i < m.slides.size - 1) { at = i + 1 }
                 Spacer(Modifier.weight(1f))
-                // At the end of the deck: what it settled, and one button to apply it all (stars wait
-                // for a parent: the TV can't give them).
+                // At the end of the deck: what it settled, and one button to apply it all (stars too:
+                // the family runs meetings here, and it's all in the feed).
                 if (canRun && i == m.slides.size - 1) {
                     val lines = MeetingEnd.pending(m) { id -> people.find { it.id == id }?.name ?: "?" }
                     Text(if (lines.isEmpty()) (if (m.ended.isNotEmpty()) "Everything's applied." else "Nothing to apply yet.") else lines.joinToString("   ·   "),

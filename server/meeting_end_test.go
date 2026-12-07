@@ -8,8 +8,9 @@ import (
 )
 
 // Ending a meeting: a default "Meeting from <date>" title; stars staged by whoever runs it; one
-// Apply sends jobs, gives stars (a parent only: from the TV they wait), keeps the vote's winner,
-// and applying again does nothing more. Stars survive editing the meeting and read in the note.
+// Apply sends jobs, gives stars (from the TV too, and into the feed), keeps the vote's winner,
+// and applying again does nothing more. Stars survive editing the meeting and read in the note;
+// once given, only a parent takes them back.
 func TestEndMeeting(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
@@ -61,23 +62,34 @@ func TestEndMeeting(t *testing.T) {
 		t.Fatalf("stars in the note:\n%s", body)
 	}
 	teenBefore, kidBefore := memberByID(e.app, f.teenID).Stars, memberByID(e.app, f.kidID).Stars
-	// Ended from the TV: jobs go and the vote is kept, but stars wait for a parent.
+	// Ended from the TV: jobs go, stars are given, the vote is kept.
 	st, b = e.status("POST", "/api/meetings/"+id+"/end", tv, nil)
-	if st != 200 || b["applied"].(map[string]any)["jobs"].(float64) != 1 || b["applied"].(map[string]any)["stars"].(float64) != 0 ||
-		!strings.Contains(asJSON(b["waiting"]), "parent") || b["meeting"].(map[string]any)["ended"] == nil {
+	if st != 200 || b["applied"].(map[string]any)["jobs"].(float64) != 1 || b["applied"].(map[string]any)["stars"].(float64) != 4 ||
+		b["applied"].(map[string]any)["votes"].(float64) != 1 || b["meeting"].(map[string]any)["ended"] == nil {
 		t.Fatalf("TV end: %d %v", st, b)
-	}
-	if memberByID(e.app, f.teenID).Stars != teenBefore {
-		t.Fatal("the TV gave stars")
-	}
-	// A parent applies: the stars now, nothing twice.
-	_, b = e.status("POST", "/api/meetings/"+id+"/end", f.mom, nil)
-	if b["applied"].(map[string]any)["stars"].(float64) != 4 || b["applied"].(map[string]any)["jobs"].(float64) != 0 || b["applied"].(map[string]any)["votes"].(float64) != 0 {
-		t.Fatalf("parent end: %v", b["applied"])
 	}
 	if memberByID(e.app, f.teenID).Stars != teenBefore+3 || memberByID(e.app, f.kidID).Stars != kidBefore+1 {
 		t.Fatal("stars not given")
 	}
+	_, fd := e.status("GET", "/api/feed", f.mom, nil)
+	if !strings.Contains(asJSON(fd), `"type":"stars"`) || !strings.Contains(asJSON(fd), "the garden") {
+		t.Fatalf("stars not in the feed: %s", asJSON(fd))
+	}
+	// Given stars: the TV can't take them back; a parent can (2 of Teen's 3).
+	if st, _ := e.status("POST", "/api/meetings/"+id+"/slides/2/stars", tv, map[string]any{"who": "Teen", "stars": 0}); st != 403 {
+		t.Fatalf("the TV took given stars back: %d", st)
+	}
+	if st, _ := e.status("POST", "/api/meetings/"+id+"/slides/2/stars", f.mom, map[string]any{"who": "Teen", "stars": 1, "for": "the garden"}); st != 200 {
+		t.Fatalf("parent change: %d", st)
+	}
+	if memberByID(e.app, f.teenID).Stars != teenBefore+1 {
+		t.Fatalf("taken back: %d", memberByID(e.app, f.teenID).Stars-teenBefore)
+	}
+	_, fd = e.status("GET", "/api/feed", f.mom, nil)
+	if !strings.Contains(asJSON(fd), `"level":-2`) {
+		t.Fatalf("taking back not in the feed: %s", asJSON(fd))
+	}
+	teenBefore -= 2 // so the one star left given reads as +3 below, as before
 	_, b = e.status("POST", "/api/meetings/"+id+"/end", f.mom, nil)
 	a := b["applied"].(map[string]any)
 	if a["stars"].(float64)+a["jobs"].(float64)+a["votes"].(float64) != 0 || memberByID(e.app, f.teenID).Stars != teenBefore+3 {

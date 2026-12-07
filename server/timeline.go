@@ -27,13 +27,14 @@ const (
 	EventRoutineStart = "routine_start" // to a person: someone started a routine for them
 	EventAskParent    = "ask_parent"    // to parents: a child asked for something through Assistant
 	EventBarter       = "barter"        // the timeline: a chore traded for points (Kind: offered, accepted, done, undone)
+	EventStars        = "stars"         // the timeline: stars given at a family meeting (Kind: given, changed; Note: by whom)
 	timelineDays      = 60
 )
 
 // Kinds of event that go on the timeline (when they're not for one person only).
 var timelineTypes = map[string]bool{
 	EventArrived: true, EventLeft: true, EventCheckIn: true, EventSOS: true, EventSOSEnd: true,
-	EventTrip: true, EventDriveStart: true, EventChoreDone: true, EventRewarded: true, EventRoutineEnd: true,
+	EventTrip: true, EventDriveStart: true, EventChoreDone: true, EventStars: true, EventRewarded: true, EventRoutineEnd: true,
 }
 
 func (s *Store) timelineDir() string { return filepath.Join(filepath.Dir(s.path), "timeline") }
@@ -112,7 +113,7 @@ func (s *Store) Timeline(viewerID string, from, to int64) []Event {
 			if e.Type == EventRoutineEnd && !everything && e.MemberID != viewer.ID && !isAdult(viewer) {
 				continue
 			}
-			if everything || e.MemberID == viewer.ID || s.eventVisibleLocked(e, viewer) || (e.Type == EventChoreDone && len(sharedCircles(s.d.Members[e.MemberID], viewer)) > 0) {
+			if everything || e.MemberID == viewer.ID || s.eventVisibleLocked(e, viewer) || ((e.Type == EventChoreDone || e.Type == EventStars) && len(sharedCircles(s.d.Members[e.MemberID], viewer)) > 0) {
 				out = append(out, e)
 			}
 		}
