@@ -208,7 +208,7 @@ func TestCalDAVDeleteIsForWhoAddedIt(t *testing.T) {
 		t.Fatalf("changed anyway: %+v", got)
 	}
 	// Deleting the whole thing: refused for Dad, fine for Gran (an admin).
-	path := b.objectPath(as(dad), "swim@phone")
+	path := b.objectPath(as(dad), CalEvent{UID: "swim@phone"})
 	if err := b.DeleteCalendarObject(as(dad), path); err == nil {
 		t.Fatal("Dad's app deleted Mom's event")
 	}
@@ -217,7 +217,7 @@ func TestCalDAVDeleteIsForWhoAddedIt(t *testing.T) {
 	if err := put(gran, skipped); err == nil {
 		t.Fatal("Gran's calendar app took showings out of Mom's event")
 	}
-	if err := b.DeleteCalendarObject(as(gran), b.objectPath(as(gran), "swim@phone")); err == nil {
+	if err := b.DeleteCalendarObject(as(gran), b.objectPath(as(gran), CalEvent{UID: "swim@phone"})); err == nil {
 		t.Fatal("Gran's calendar app deleted Mom's event")
 	}
 	if got, _ := e.app.cal.event("swim@phone", members); got.Title == "" {

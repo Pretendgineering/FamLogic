@@ -58,7 +58,8 @@ func TestCalendarAndCalDAV(t *testing.T) {
 		t.Fatalf("home: %v", err)
 	}
 	cals, err := cl.FindCalendars(ctx, home)
-	if err != nil || len(cals) != 1 {
+	// The family's calendar, and the person's own (personal events).
+	if err != nil || len(cals) != 2 || !strings.HasSuffix(cals[0].Path, "/family/") || !strings.HasSuffix(cals[1].Path, "/personal/") {
 		t.Fatalf("calendars: %v %v", cals, err)
 	}
 	objs, err := cl.QueryCalendar(ctx, cals[0].Path, &caldav.CalendarQuery{CompRequest: caldav.CalendarCompRequest{Name: "VCALENDAR", AllProps: true, AllComps: true}, CompFilter: caldav.CompFilter{Name: "VCALENDAR"}})

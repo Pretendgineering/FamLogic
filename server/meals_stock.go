@@ -445,7 +445,8 @@ func (s *Server) wrapUpText(now time.Time) string {
 		tom := now.AddDate(0, 0, 1).Format(dayLayout)
 		var names []string
 		for _, ev := range s.cal.all(members) {
-			if strings.HasPrefix(ev.Start, tom) && len(names) < 3 { // (one-off events; repeating ones aren't expanded here)
+			// (One-off family events: repeating ones aren't expanded here, and personal ones are nobody else's.)
+			if !ev.Personal && strings.HasPrefix(ev.Start, tom) && len(names) < 3 {
 				names = append(names, ev.Title)
 			}
 		}

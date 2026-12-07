@@ -1,7 +1,10 @@
 package main
 
 // CalDAV for Calendar: phones and computers sync the family calendar both ways.
-// One shared calendar, the family's, at /dav/<person>/calendars/family/. Sign in with your
+// The family's calendar is at /dav/<person>/calendars/family/, and each person's own (their
+// personal events, and others' shared with them) at /dav/<person>/calendars/personal/; an
+// event made in the personal one is personal. CalDAV is per person: nobody's personal events
+// reach anyone else's phone. Sign in with your
 // FamLogic username and password (Basic auth, so use it over HTTPS). Setting up:
 // DAVx5 on Android, Settings → Calendar → Accounts on an iPhone, or Thunderbird,
 // with the server's address; they find the calendar themselves
@@ -51,6 +54,33 @@ func (b *davBackend) calPath(ctx context.Context) string {
 	return davPrefix + "/" + davUser(ctx).ID + "/calendars/family/"
 }
 
+func (b *davBackend) personalPath(ctx context.Context) string {
+	return davPrefix + "/" + davUser(ctx).ID + "/calendars/personal/"
+}
+
+// inPersonal: whether a path is in the person's own calendar.
+func (b *davBackend) inPersonal(ctx context.Context, p string) bool {
+	return strings.HasPrefix(strings.TrimSuffix(p, "/")+"/", b.personalPath(ctx))
+}
+
+// davSees: the events in a CalDAV calendar: the family's (not personal), or the person's own
+// (theirs, and ones they're tagged in).
+func (b *davBackend) davSees(ctx context.Context, ev CalEvent, personal bool) bool {
+	me := davUser(ctx)
+	if !personal {
+		return !ev.Personal
+	}
+	return ev.Personal && (ev.By == me.ID || containsStr(ev.Who, me.ID))
+}
+
+func (b *davBackend) personalCalendar(ctx context.Context) caldav.Calendar {
+	return caldav.Calendar{
+		Path: b.personalPath(ctx), Name: davUser(ctx).Name + " (personal)", Description: "Your own events, and others' shared with you (FamLogic Calendar)",
+		SupportedComponentSet: []string{ical.CompEvent}, Color: davUser(ctx).Color, MaxResourceSize: 1 << 20,
+		ReadOnly: !b.s.canEditCalendar(davUser(ctx)),
+	}
+}
+
 func (b *davBackend) familyCalendar(ctx context.Context) caldav.Calendar {
 	return caldav.Calendar{
 		Path: b.calPath(ctx), Name: b.s.familyName(), Description: "The family calendar (FamLogic Calendar)",
@@ -64,7 +94,7 @@ func (b *davBackend) CreateCalendar(ctx context.Context, cal *caldav.Calendar) e
 }
 
 func (b *davBackend) ListCalendars(ctx context.Context) ([]caldav.Calendar, error) {
-	out := []caldav.Calendar{b.familyCalendar(ctx)}
+	out := []caldav.Calendar{b.familyCalendar(ctx), b.personalCalendar(ctx)}
 	// Outside calendars (school, holidays...), read-only, each its own calendar.
 	for _, f := range b.s.store.Feeds() {
 		out = append(out, caldav.Calendar{Path: b.feedCalPath(ctx, f.ID), Name: f.Name, Description: "An outside calendar, added in FamLogic (read-only)",
@@ -145,14 +175,29 @@ func (b *davBackend) feedObjects(ctx context.Context, id string) []caldav.Calend
 	return out
 }
 
-func (b *davBackend) objectPath(ctx context.Context, uid string) string {
-	return b.calPath(ctx) + strings.NewReplacer("/", "_", "?", "_", "#", "_").Replace(uid) + ".ics"
+func (b *davBackend) objectPath(ctx context.Context, ev CalEvent) string {
+	dir := b.calPath(ctx)
+	if ev.Personal {
+		dir = b.personalPath(ctx)
+	}
+	return dir + strings.NewReplacer("/", "_", "?", "_", "#", "_").Replace(ev.UID) + ".ics"
 }
 
 func (b *davBackend) object(ctx context.Context, ev CalEvent, members []Member) caldav.CalendarObject {
 	cal := b.s.cal.toICS(ev, members)
 	data := encodeICS(cal)
-	return caldav.CalendarObject{Path: b.objectPath(ctx, ev.UID), ModTime: ev.mod, ContentLength: int64(len(data)), ETag: etagOf(data), Data: cal}
+	return caldav.CalendarObject{Path: b.objectPath(ctx, ev), ModTime: ev.mod, ContentLength: int64(len(data)), ETag: etagOf(data), Data: cal}
+}
+
+// davEvent: the event at a path, if the person's calendar there holds it.
+func (b *davBackend) davEvent(ctx context.Context, p string, members []Member) (CalEvent, bool) {
+	personal := b.inPersonal(ctx, p)
+	for _, ev := range b.s.cal.all(members) {
+		if b.davSees(ctx, ev, personal) && b.objectPath(ctx, ev) == p {
+			return ev, true
+		}
+	}
+	return CalEvent{}, false
 }
 
 func (b *davBackend) ListCalendarObjects(ctx context.Context, p string, req *caldav.CalendarCompRequest) ([]caldav.CalendarObject, error) {
@@ -160,9 +205,12 @@ func (b *davBackend) ListCalendarObjects(ctx context.Context, p string, req *cal
 		return b.feedObjects(ctx, id), nil
 	}
 	members := b.s.store.Members()
+	personal := b.inPersonal(ctx, p)
 	out := []caldav.CalendarObject{}
 	for _, ev := range b.s.cal.all(members) {
-		out = append(out, b.object(ctx, ev, members))
+		if b.davSees(ctx, ev, personal) {
+			out = append(out, b.object(ctx, ev, members))
+		}
 	}
 	return out, nil
 }
@@ -177,11 +225,9 @@ func (b *davBackend) GetCalendarObject(ctx context.Context, p string, req *calda
 		return nil, webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("no such event"))
 	}
 	members := b.s.store.Members()
-	for _, ev := range b.s.cal.all(members) {
-		if b.objectPath(ctx, ev.UID) == p {
-			o := b.object(ctx, ev, members)
-			return &o, nil
-		}
+	if ev, ok := b.davEvent(ctx, p, members); ok {
+		o := b.object(ctx, ev, members)
+		return &o, nil
 	}
 	return nil, webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("no such event"))
 }
@@ -200,7 +246,28 @@ func (b *davBackend) PutCalendarObject(ctx context.Context, p string, cal *ical.
 		return nil, webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("you can see the calendar, but not change it"))
 	}
 	members := b.s.store.Members()
-	ev, err := b.s.cal.fromICS(cal, members, me)
+	personal := b.inPersonal(ctx, p)
+	ev, err := b.s.cal.fromICS(cal, members, me, func(old *CalEvent) (*bool, error) {
+		// Someone else's event the person can't see: as if it weren't there (never overwritten).
+		if old != nil && !b.s.seesEvent(me, *old) {
+			return nil, errCantSee
+		}
+		by := me.ID
+		if old != nil {
+			by = old.By
+		}
+		// Put in (or moved to) the other calendar: personal or not, if it's theirs to say.
+		if (old == nil || old.Personal != personal) && mayKeepPersonal(me, by) {
+			return &personal, nil
+		}
+		if old == nil && personal {
+			return nil, errCantSee
+		}
+		return nil, nil
+	})
+	if errors.Is(err, errCantSee) {
+		return nil, webdav.NewHTTPError(http.StatusForbidden, errors.New("that event isn't yours to change"))
+	}
 	if errors.Is(err, errCantDelete) {
 		return nil, webdav.NewHTTPError(http.StatusForbidden, errors.New(cantDeleteWhy(ev.By, b.s.nameOf(ev.By))))
 	}
@@ -221,13 +288,11 @@ func (b *davBackend) DeleteCalendarObject(ctx context.Context, p string) error {
 		return webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("you can see the calendar, but not change it"))
 	}
 	members := b.s.store.Members()
-	for _, ev := range b.s.cal.all(members) {
-		if b.objectPath(ctx, ev.UID) == p {
-			if !mayDelete(me, ev.By) {
-				return webdav.NewHTTPError(http.StatusForbidden, errors.New(cantDeleteWhy(ev.By, b.s.nameOf(ev.By))))
-			}
-			return b.s.cal.archive(ev.ID)
+	if ev, ok := b.davEvent(ctx, p, members); ok {
+		if !mayDelete(me, ev.By) {
+			return webdav.NewHTTPError(http.StatusForbidden, errors.New(cantDeleteWhy(ev.By, b.s.nameOf(ev.By))))
 		}
+		return b.s.cal.archive(ev.ID)
 	}
 	return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("no such event"))
 }

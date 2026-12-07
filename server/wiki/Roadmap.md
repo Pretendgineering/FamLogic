@@ -184,11 +184,12 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
-### ✅ 0.93.0: Your own agent, stars on the TV, trackers kept
+### ✅ 0.93.0: Your own agent, personal calendars, stars on the TV, trackers kept
 - **Fix:** switching a tool on or off in the app's Tools page (as an admin) switched every other module off. Now only that tool changes.
 - **Your own AI agent:** outside agents (Hermes, OpenClaw, Claude Desktop, any MCP client) have their own switch, AI & API access, and work with Steward off. A key can be someone's own: their agent acts as them, sees and changes what they can, their own things included, and nobody else's. Any grown-up makes one for themselves (console: Settings → Look; app: Settings → Account); admins can make one for any grown-up, or a key for the family's agent.
 - **Agents reach everything Steward does:** every Steward action has a key scope (with a test so new ones can't be missed), and over HTTP keys also reach meetings, Maintenance, profiles, the home, the pantry, the budget and (someone's own key) chat.
 - **Stars on the TV:** ending a family meeting on the TV gives its stars there and then, like anywhere else; each is in the feed, and a parent can take stars back from the meeting afterwards.
+- **Personal calendars:** an event can be "just mine" (console, app, Steward, and each person's own calendar in their phone over CalDAV). It's seen by whoever made it and the people tagged in it; admins see other admins' personal events but never a standard account's (children's included) unless they're tagged. Nobody else finds it anywhere: the list, the TV, Steward, notes or sync. Only its maker moves it back to the family's calendar.
 - **Trackers are kept:** removing a progress tracker puts it away with its entries; "Put away" (console and app) and Steward bring it back.
 
 ### ✅ 0.92.0: Upkeep history, starts and ends, meetings that finish

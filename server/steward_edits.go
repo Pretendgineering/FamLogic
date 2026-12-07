@@ -23,10 +23,13 @@ func given(a map[string]any, k string) bool { _, ok := a[k]; return ok }
 
 // eventMatches: the events whose title has every word of find in it (and, with on, that are on
 // that day: a one-off starting then, or a repeat that started by then).
-func (s *Server) eventMatches(find, on string) []CalEvent {
+func (s *Server) eventMatches(me *Member, find, on string) []CalEvent {
 	words := strings.Fields(strings.ToLower(find))
 	var out []CalEvent
 	for _, e := range s.cal.all(s.store.Members()) {
+		if !s.seesEvent(me, e) {
+			continue // someone's personal event: not even its title
+		}
 		t := strings.ToLower(e.Title)
 		ok := len(words) > 0
 		for _, w := range words {
@@ -57,7 +60,7 @@ func (s *Server) stewardEditEvent(me *Member, a map[string]any) any {
 	id := argStr(a, "event_id")
 	var ev CalEvent
 	if id == "" {
-		found := s.eventMatches(argStr(a, "find"), argStr(a, "on"))
+		found := s.eventMatches(me, argStr(a, "find"), argStr(a, "on"))
 		switch len(found) {
 		case 0:
 			return map[string]any{"error": "no event matches that; look with list_events"}
@@ -72,7 +75,7 @@ func (s *Server) stewardEditEvent(me *Member, a map[string]any) any {
 		}
 	} else {
 		var err error
-		if ev, err = s.cal.event(id, members); err != nil {
+		if ev, err = s.cal.event(id, members); err != nil || !s.seesEvent(me, ev) {
 			return map[string]any{"error": "no such event"}
 		}
 	}

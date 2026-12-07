@@ -75,11 +75,15 @@ import java.util.Date
  */
 data class CalOccurrence(val id: String, val title: String, val start: Long, val end: Long, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val recurring: Boolean,
     /** An outside calendar's name (school, holidays...) and color; "" for the family's own events, which can be changed. */
-    val calendar: String = "", val color: String = "")
+    val calendar: String = "", val color: String = "",
+    /** On its maker's own calendar: only they, the people tagged and (for admins' events) admins see it. */
+    val personal: Boolean = false)
 data class CalData(val events: List<CalOccurrence>, val canEdit: Boolean)
 data class CalEventFull(val id: String, val title: String, val start: String, val end: String, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val rrule: String,
     /** The person may delete it: who added it, or an admin. */
-    val canDelete: Boolean = false)
+    val canDelete: Boolean = false,
+    /** Personal, and who made it: only its maker moves it between their own calendar and the family's. */
+    val personal: Boolean = false, val by: String = "")
 
 private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
 
@@ -90,13 +94,14 @@ suspend fun Api.events(from: Long, to: Long): CalData {
         arr.getJSONObject(i).let {
             CalOccurrence(it.optString("id"), it.optString("title"), it.optLong("start"), it.optLong("end"), it.optBoolean("allDay"),
                 strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optBoolean("recurring"),
-                it.optString("calendar"), it.optString("color"))
+                it.optString("calendar"), it.optString("color"), it.optBoolean("personal"))
         }
     }, o.optBoolean("canEdit")).also { CalDays.setWeekStart(o.optString("weekStart")); Clock.style = o.optString("clock") }
 }
 suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id").let {
     CalEventFull(it.optString("id"), it.optString("title"), it.optString("start"), it.optString("end"), it.optBoolean("allDay"),
-        strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optString("rrule"), it.optBoolean("canDelete"))
+        strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optString("rrule"), it.optBoolean("canDelete"),
+        it.optBoolean("personal"), it.optString("by"))
 }
 /** A routine as the calendar shows it: when it comes round. */
 data class RoutineSlot(val id: String, val title: String, val paused: Boolean, val starts: String, val ends: String, val allDay: Boolean, val days: List<String>)
@@ -288,7 +293,7 @@ fun CalendarScreen(prefs: Prefs) {
                             Text(Agenda.timeText(o), Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge, color = Accent2)
                             Column(Modifier.weight(1f)) {
                                 Text(o.title, style = MaterialTheme.typography.titleMedium)
-                                val sub = listOfNotNull(o.calendar.ifEmpty { null }, o.where.ifEmpty { null }, o.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ").ifEmpty { null }).joinToString(" · ")
+                                val sub = listOfNotNull(if (o.personal) "Personal" else null, o.calendar.ifEmpty { null }, o.where.ifEmpty { null }, o.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ").ifEmpty { null }).joinToString(" · ")
                                 if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -310,6 +315,7 @@ fun CalendarScreen(prefs: Prefs) {
                     val names = o.who.mapNotNull { id -> people.find { it.id == id }?.name }
                     if (names.isNotEmpty()) Text(names.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (o.calendar.isNotEmpty()) Text("From ${o.calendar}. Change it there.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (o.personal) Text("Personal: only its maker and the people tagged see it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
         )
@@ -336,6 +342,9 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
     var who by remember { mutableStateOf(existing?.who?.toSet() ?: emptySet()) }
     var every by remember { mutableStateOf(when (existing?.rrule) { null, "" -> ""; "FREQ=DAILY" -> "day"; "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" -> "weekdays"; "FREQ=WEEKLY" -> "week"; "FREQ=WEEKLY;INTERVAL=2" -> "2 weeks"; "FREQ=MONTHLY" -> "month"; "FREQ=YEARLY" -> "year"; else -> "keep" }) }
     var askScope by remember { mutableStateOf(false) }
+    // Personal (just mine): a new event by a person, or their own event; never on a display.
+    val canPersonal = prefs.deviceMode != "display" && (existing == null || existing.by == prefs.memberId)
+    var personal by remember { mutableStateOf(existing?.personal ?: false) }
     if (askScope && existing != null) {
         // A repeating event: which showings go.
         fun gone(which: String) {
@@ -394,6 +403,13 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                     people.forEach { p -> FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) }) }
                 }
                 OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                if (canPersonal) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Just mine (personal)")
+                        Text("Only you and the people you tag see it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(personal, { personal = it }, colors = accentSwitch())
+                }
                 if (existing != null && existing.canDelete) TextButton(onClick = {
                     if (existing.rrule.isNotEmpty() && at > 0) askScope = true
                     else scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).deleteEvent(existing.id) }; onDone() }
@@ -405,6 +421,7 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                 val body = JSONObject().put("title", title.trim()).put("where", where.trim()).put("notes", notes.trim()).put("who", JSONArray(who.toList()))
                     .put("start", if (allDay) day else "${day}T$from").put("end", if (allDay) "" else "${day}T$until")
                 if (every != "keep") body.put("every", every)
+                if (canPersonal && (existing != null || personal)) body.put("personal", personal)
                 scope.launch {
                     runCatching { Api(prefs.serverUrl, prefs.token).saveEvent(existing?.id, body) }
                         .onSuccess { onDone() }.onFailure { Toast.makeText(context, "Couldn't save: ${it.message}", Toast.LENGTH_LONG).show() }

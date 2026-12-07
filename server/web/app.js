@@ -4829,7 +4829,7 @@ async function renderCalendar(box, force = false) {
       rm.addEventListener("click", async (ev) => { ev.stopPropagation(); const path = await askDeleteEvent(e); if (path) act("DELETE", path); });
       // Outside calendars' events: their color and name, and read-only. A click opens it.
       return el("li", { class: "cal-open" + (e.calendar ? " outside" : ""), style: `--cal:${calColor(e)}`, tabindex: "0", onclick: () => openEv(e), onkeydown: (ev) => { if (ev.key === "Enter") openEv(e); } }, el("span", { class: "feed-time muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())),
-        el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
+        el("div", { class: "grow" }, el("div", { class: "title" }, e.title, e.personal ? el("span", { class: "badge", title: "Personal: only its maker and the people tagged see it" }, "personal") : null, e.recurring ? el("span", { class: "badge" }, "repeats") : null),
           el("div", { class: "sub" }, [e.calendar, e.where, (e.who || []).map((id) => (people.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")].filter(Boolean).join(" · "))),
         data.canEdit && !e.calendar && e.canDelete ? rm : null);
     }))];
@@ -4845,17 +4845,22 @@ async function renderCalendar(box, force = false) {
   const where = el("input", { placeholder: "Where (optional)", maxlength: "100" });
   const every = el("select", {}, ...[["", "Once"], ["day", "Every day"], ["weekdays", "Weekdays"], ["week", "Every week"], ["2 weeks", "Every 2 weeks"], ["month", "Every month"], ["year", "Every year"]].map(([v, t]) => el("option", { value: v }, t)));
   const who = whoPicker(people);
+  // Personal: on my own calendar, seen by me and whoever I tag (and admins, unless I'm a standard account).
+  const mine = el("input", { type: "checkbox", class: "switch", role: "switch" });
+  const canPersonal = me.member && me.member.access !== "display";
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "What", title),
     el("div", { class: "row" }, el("label", {}, "Day", day), el("label", {}, "From", t1), el("label", {}, "To", t2), el("label", { class: "switch-label" }, allDay, "All day")),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", every)),
-    el("div", { class: "muted small" }, "Who"), who, el("div", { class: "row" }, el("button", { type: "submit" }, "Add event")));
+    el("div", { class: "muted small" }, "Who"), who,
+    canPersonal ? el("label", { class: "switch-label", title: "Only you and the people you tag see it" }, mine, "Just mine (personal)") : null,
+    el("div", { class: "row" }, el("button", { type: "submit" }, "Add event")));
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (!title.value.trim()) return;
     (async () => {
       try {
         const made = await api("POST", "/api/events", { title: title.value.trim(), start: allDay.checked ? day.value : `${day.value}T${t1.value}`, end: allDay.checked ? "" : `${day.value}T${t2.value}`,
-          where: where.value.trim(), every: every.value, who: who.chosen() });
+          where: where.value.trim(), every: every.value, who: who.chosen(), ...(mine.checked ? { personal: true } : {}) });
         renderCalendar(box, true);
         // A kind of place the family has no fence for (a dentist, the vet): offer one.
         if (made.suggestFence && confirm(`Make a fence for the ${made.suggestFence.toLowerCase()}? Then FamLogic knows when someone gets there.`)) openPlaceDialog({ name: made.suggestFence });
@@ -4933,6 +4938,7 @@ async function openEventDialog(occ, onChanged) {
   const view = () => {
     const rows = [
       el("div", { class: "event-when" }, el("span", { class: "cal-dot", style: `background:${calColor(occ)}` }), when()),
+      occ.personal ? el("p", { class: "muted small" }, (occ.by && me.member && occ.by === me.member.id) ? "Personal: only you and the people you tag see it." : "Personal: shared with you.") : null,
       occ.calendar ? el("p", { class: "muted small" }, "From the outside calendar ", el("strong", {}, occ.calendar), ". Change it where it comes from.") : null,
       occ.recurring || (full && full.rrule) ? el("p", { class: "small" }, "Repeats: " + (CAL_EVERY_TEXT[every] || "on its own schedule")) : null,
       occ.where ? el("p", {}, el("strong", {}, "Where: "), occ.where) : null,
@@ -4963,6 +4969,9 @@ async function openEventDialog(occ, onChanged) {
     rep.value = every;
     const notes = el("textarea", { rows: "3", maxlength: "2000", placeholder: "Notes (optional)" }, full.notes || "");
     const who = whoPicker(people, full.who || []);
+    // Only its maker moves an event between their own calendar and the family's.
+    const mine = me.member && full.by === me.member.id && me.member.access !== "display"
+      ? el("input", { type: "checkbox", class: "switch", role: "switch", ...(full.personal ? { checked: "" } : {}) }) : null;
     const times = el("div", { class: "row" }, el("label", {}, "From", t1), el("label", {}, "To", t2));
     const sync = () => { times.hidden = allDay.checked; };
     allDay.addEventListener("change", sync); sync();
@@ -4972,6 +4981,7 @@ async function openEventDialog(occ, onChanged) {
       el("div", { class: "row" }, el("label", {}, "Day", day), el("label", { class: "switch-label" }, allDay, "All day")), times,
       el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", rep)),
       el("div", { class: "muted small" }, "Who"), who, el("label", {}, "Notes", notes),
+      mine ? el("label", { class: "switch-label" }, mine, "Just mine (personal)") : null,
       full.rrule ? el("p", { class: "muted small" }, "Changes apply every time it repeats.") : null,
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: view }, "Cancel")));
     form.addEventListener("submit", async (ev) => {
@@ -4979,6 +4989,7 @@ async function openEventDialog(occ, onChanged) {
       if (!title.value.trim() || !day.value) return;
       const body = { title: title.value.trim(), start: allDay.checked ? day.value : `${day.value}T${t1.value}`, end: allDay.checked ? "" : (t2.value ? `${day.value}T${t2.value}` : ""),
         where: where.value.trim(), notes: notes.value.trim(), who: who.chosen() };
+      if (mine) body.personal = mine.checked;
       if (rep.value !== "custom") body.every = rep.value;
       try { await api("POST", `/api/events/${encodeURIComponent(occ.id)}`, body); close(); toast("Saved"); onChanged(); } catch (err) { alert(err.message); }
     });

@@ -108,6 +108,16 @@ func (s *Server) noteHidden(me *Member, rel string, writing ...bool) string {
 		if !isAdult(me) && (me == nil || me.ID != "admin") {
 			return "the budget is for grown-ups"
 		}
+	case "Calendar":
+		// Someone's personal event: only for those who'd see it in the app (calendar_personal.go).
+		if s.vault != nil && rest != "" && !strings.Contains(rest, "/") {
+			f := filepath.Join(s.vault.dir, "Calendar", filepath.FromSlash(rest))
+			if frontValueFile(f, "personal") == "true" {
+				if n, err := readNote(f); err == nil && s.cal != nil && !s.seesEvent(me, s.cal.parse(n, s.store.Members())) {
+					return "that's someone else's personal event"
+				}
+			}
+		}
 	case "Trackers":
 		// Someone's own tracker is theirs (an admin in Admin Mode reaches a child's), as in the app.
 		if s.vault != nil && rest != "" && !strings.Contains(rest, "/") {

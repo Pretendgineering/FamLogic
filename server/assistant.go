@@ -406,17 +406,21 @@ var assistantTools = []assistantTool{
 			return s.callAs(me, s.handleEvents, "GET", fmt.Sprintf("/api/events?from=%d&to=%d", from.UnixMilli(), from.AddDate(0, 0, d).UnixMilli()), nil, nil)
 		}},
 	{"add_event", "Add an event to the family calendar.", obj(map[string]any{
-		"title": str("Short, e.g. Dentist (Sam)"),
-		"start": str("YYYY-MM-DDTHH:MM (local time), or YYYY-MM-DD for all day"),
-		"end":   str("Optional, same format"),
-		"where": str("Optional"),
-		"who":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names or ids"},
-		"every": str("Optional: day, weekdays, week, 2 weeks, month, year"),
+		"title":    str("Short, e.g. Dentist (Sam)"),
+		"start":    str("YYYY-MM-DDTHH:MM (local time), or YYYY-MM-DD for all day"),
+		"end":      str("Optional, same format"),
+		"where":    str("Optional"),
+		"who":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names or ids"},
+		"every":    str("Optional: day, weekdays, week, 2 weeks, month, year"),
+		"personal": map[string]any{"type": "boolean", "description": "On the asker's own calendar, not the family's"},
 	}, "title", "start"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{"title": argStr(a, "title"), "start": argStr(a, "start"), "end": argStr(a, "end"), "where": argStr(a, "where")}
 			if e := argStr(a, "every"); e != "" {
 				body["every"] = e
+			}
+			if p, _ := a["personal"].(bool); p {
+				body["personal"] = true
 			}
 			body["who"] = s.peopleIDs(a["who"])
 			return s.callAs(me, s.handleSaveEvent, "POST", "/api/events", nil, body)
