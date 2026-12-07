@@ -5014,6 +5014,72 @@ const MEETING_SECTIONS = [
   ["vote", "A vote", "A question with choices; everyone taps their pick."],
   ["", "A topic", "Something to talk about, with jobs if any come up."],
 ];
+// meetingSlideDrag: the card follows the pointer; the cards it passes slide aside to show where
+// it'll land. done(to) with the new place on release (the same place: nothing moved).
+function meetingSlideDrag(ev, list, card, from, done) {
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  const cards = [...list.children];
+  // What scrolls: the page, or (narrow screens) a panel inside it.
+  let sc = list.parentElement;
+  while (sc && sc !== document.body && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+  if (!sc || sc === document.body) sc = document.scrollingElement;
+  const box = () => sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+  // Places on the page (not the window), so they hold while the page scrolls under the drag.
+  const rects = cards.map((c) => { const r = c.getBoundingClientRect(); return { top: r.top + sc.scrollTop, height: r.height }; });
+  const gap = cards.length > 1 ? rects[1].top - rects[0].top - rects[0].height : 8;
+  const h = rects[from].height + gap;
+  const y0 = ev.clientY + sc.scrollTop;
+  let y = ev.clientY, to = from, edge = 0;
+  card.classList.add("dragging");
+  cards.forEach((c) => { if (c !== card) c.style.transition = "transform .15s ease"; });
+  const place = () => {
+    // Kept within the list: from the first card's place to the last's.
+    const dy = Math.max(rects[0].top - rects[from].top, Math.min(rects[rects.length - 1].top + rects[rects.length - 1].height - rects[from].top - rects[from].height, y + sc.scrollTop - y0));
+    card.style.transform = `translateY(${dy}px)`;
+    const mid = rects[from].top + rects[from].height / 2 + dy;
+    to = from;
+    rects.forEach((r, k) => {
+      if (k < from && mid <= r.top + r.height / 2) to = Math.min(to, k);
+      if (k > from && mid >= r.top + r.height / 2) to = Math.max(to, k);
+    });
+    cards.forEach((c, k) => {
+      if (c === card) return;
+      c.style.transform = k >= to && k < from ? `translateY(${h}px)` : k <= to && k > from ? `translateY(${-h}px)` : "";
+    });
+  };
+  // Near the top or bottom of the window, the page scrolls along.
+  const roll = () => {
+    if (!edge) return;
+    // Only as far as the list goes: not past its first or last card.
+    const l = list.getBoundingClientRect(), b = box();
+    if ((edge < 0 && l.top >= b.top + 8) || (edge > 0 && l.bottom <= b.bottom - 8)) { edge = 0; return; }
+    const before = sc.scrollTop;
+    sc.scrollTop += edge;
+    if (sc.scrollTop !== before) place();
+    requestAnimationFrame(roll);
+  };
+  const onMove = (e) => {
+    y = e.clientY;
+    const was = edge;
+    const b = box();
+    edge = y < b.top + 60 ? -12 : y > b.bottom - 60 ? 12 : 0;
+    if (edge && !was) requestAnimationFrame(roll);
+    place();
+  };
+  const onUp = () => {
+    edge = 0;
+    removeEventListener("pointermove", onMove);
+    removeEventListener("pointerup", onUp);
+    removeEventListener("pointercancel", onUp);
+    cards.forEach((c) => { c.style.transform = ""; c.style.transition = ""; });
+    card.classList.remove("dragging");
+    done(to);
+  };
+  addEventListener("pointermove", onMove);
+  addEventListener("pointerup", onUp);
+  addEventListener("pointercancel", onUp);
+}
 function meetingBuilder(box, draft, people) {
   const slides = draft.slides;
   const title = el("input", { maxlength: "80", value: draft.title, placeholder: "Meeting from " + new Date((draft.date || new Date().toISOString().slice(0, 10)) + "T12:00").toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" }) });
@@ -5053,12 +5119,21 @@ function meetingBuilder(box, draft, people) {
       }), el("button", { type: "button", class: "link add-item", onclick: () => { sl.options.push(""); draw(); list.querySelector(`[data-item="${i}:${sl.options.length - 1}"]`)?.focus(); } }, "+ Add a choice"));
     }
     if (sl.kind === "wins") body.push(el("p", { class: "muted small" }, "During the meeting, each person's win or thank-you is added here: " + people.map((p) => p.name).join(", ") + "."));
-    return el("div", { class: "panel meeting-slide-edit" },
-      el("div", { class: "row" }, el("span", { class: "muted small" }, String(i + 1)), el("span", { class: "badge" }, sectionName(sl.kind)), el("span", { class: "grow" }),
-        el("button", { type: "button", class: "link", title: "Earlier", disabled: i === 0 ? "" : null, onclick: () => move(-1) }, "↑"),
-        el("button", { type: "button", class: "link", title: "Later", disabled: i === slides.length - 1 ? "" : null, onclick: () => move(1) }, "↓"),
+    // Drag the handle to move the slide; the others slide out of the way as it goes. Arrow keys
+    // on the handle move it one place, for keyboards.
+    const grip = el("button", { type: "button", class: "slide-grip", title: "Drag to move", "aria-label": `Move slide ${i + 1} (arrow keys)` }, "⠿");
+    grip.addEventListener("keydown", (ev) => {
+      const by = ev.key === "ArrowUp" ? -1 : ev.key === "ArrowDown" ? 1 : 0;
+      if (!by) return;
+      ev.preventDefault(); move(by);
+      list.children[i + by]?.querySelector(".slide-grip")?.focus();
+    });
+    grip.addEventListener("pointerdown", (ev) => meetingSlideDrag(ev, list, card, i, (to) => { if (to !== i) { slides.splice(to, 0, ...slides.splice(i, 1)); draw(); } }));
+    const card = el("div", { class: "panel meeting-slide-edit" },
+      el("div", { class: "row" }, grip, el("span", { class: "muted small" }, String(i + 1)), el("span", { class: "badge" }, sectionName(sl.kind)), el("span", { class: "grow" }),
         el("button", { type: "button", class: "icon-btn", title: "Remove this slide", "aria-label": "Remove this slide", onclick: () => { slides.splice(i, 1); draw(); } }, iconNode("trash"))),
       t, ...body);
+    return card;
   }));
   const addButtons = el("div", { class: "meeting-add" }, ...MEETING_SECTIONS.map(([kind, name, hint]) => el("button", { type: "button", class: "meeting-add-btn", onclick: async () => {
     const sl = { title: kind === "custom" ? "" : name, kind, text: "", jobs: [], notes: [], options: kind === "vote" ? ["", ""] : [] };

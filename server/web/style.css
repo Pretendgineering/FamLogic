@@ -1686,3 +1686,6 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 .asset-fields .row { flex-wrap: wrap; }
 li.selected { background: color-mix(in srgb, var(--secondary) 12%, transparent); border-radius: 8px; }
 .drawer-group { flex: none; align-self: center; max-width: 6.5rem; padding: 0 4px 0 10px; border-left: 2px solid var(--line); font-size: .75rem; font-weight: 600; color: var(--muted, #777); text-transform: uppercase; letter-spacing: .04em; }
+.meeting-slide-edit .slide-grip { cursor: grab; touch-action: none; background: none; border: 0; box-shadow: none; color: var(--muted); font-size: 1.2rem; line-height: 1; padding: 4px 6px; min-width: 0; user-select: none; }
+.meeting-slide-edit .slide-grip:active { cursor: grabbing; }
+.meeting-slide-edit.dragging { position: relative; z-index: 2; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: .95; }
