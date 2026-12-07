@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Personal events: seen by who made them, who's tagged in them, and admins unless they're another
+// Personal events: seen by who made them and who's tagged in them (admins too: no special view).
 // standard account's. Everywhere: the list, by id, edits and deletes, the TV, Steward, its notes,
 // and CalDAV (where each person has their own calendar beside the family's).
 func TestPersonalEvents(t *testing.T) {
@@ -89,9 +89,9 @@ func TestPersonalEvents(t *testing.T) {
 	if st, _ := e.status("PATCH", "/api/events/"+recital, f.mom, map[string]any{"personal": false}); st != 403 {
 		t.Fatalf("Mom moved the teen's event to the family's: %d", st)
 	}
-	// Another admin sees an admin's personal events (not a standard account's).
+	// An admin is a person like anyone else: another admin's personal events stay theirs too.
 	e.app.store.SetAccess(f.dadID, AccessAdmin, true)
-	if got := titles(f.dad); !strings.Contains(got, "Mom spa") || strings.Contains(got, "Teen party") {
+	if got := titles(f.dad); strings.Contains(got, "Mom spa") || strings.Contains(got, "Teen party") || !strings.Contains(got, "Dad dentist") {
 		t.Fatalf("Dad as an admin: %s", got)
 	}
 	e.app.store.SetAccess(f.dadID, AccessParent, true)

@@ -4,8 +4,10 @@ package main
 // as always. A personal event is seen by:
 //   - the one who made it,
 //   - whoever is tagged in it (tagging someone shares it with them, like any share),
-//   - an admin, unless it's another standard (not admin) account's: admins don't see children's
-//     or other grown-ups' personal events, unless they're tagged in them.
+// and nobody else: an admin is a person like anyone else, with a few more things they may
+// change, so admins don't see anyone's personal events (another admin's included) unless
+// they're tagged in them. The one exception: once its maker has left the family, admins see
+// it, so it can be tidied up.
 //
 // Nobody else is told it exists: it's not listed, not found by id (404), not on the TV, not in
 // Steward's or an agent's answers, not in the Calendar notes Steward reads, and not over CalDAV,
@@ -31,9 +33,9 @@ func (s *Server) eventSees(me *Member, by string, who []string, personal bool) b
 	if me.ID != "admin" && me.access() != AccessAdmin {
 		return false
 	}
-	// An admin: not another standard account's (one who's left counts as nobody's: admins tidy up).
-	o, ok := s.store.MemberByID(by)
-	return !ok || o.access() == AccessAdmin
+	// An admin: only one whose maker has left (it's nobody's now, and needs tidying up).
+	_, ok := s.store.MemberByID(by)
+	return !ok
 }
 
 func (s *Server) seesEvent(me *Member, ev CalEvent) bool {
