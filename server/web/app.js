@@ -1504,6 +1504,12 @@ async function renderHome() {
   // Progress: each tracker toward its goal.
   if (progress) out.progress = (panel("#/progress", "star", displayName(moduleInfo("progress")),
     rows(progress.trackers.slice(0, 5).map((t) => li(t.title, `${Math.round(t.current * 100) / 100}${t.unit ? " " + t.unit : ""}` + (t.goal ? ` of ${t.goal} (${t.percent}%)` : ""))), "Nothing tracked yet.")));
+  // Tools: the ones on, each a link; Meetings and Fuel & Mileage open their own pages.
+  const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal" };
+  if (toolsOn()) out.tools = panel("#/tools", "grid", "Tools",
+    rows(TOOL_IDS.filter((id) => moduleOn(id)).map((id) => { const r = li(modName(id), TOOL_SUBS[id]); r.classList.add("clickable"); r.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); location.hash = "#/" + id; }); return r; }), "No tools on."));
+  if (moduleOn("meetings")) out.meetings = panel("#/meetings", "people", modName("meetings"), el("p", { class: "muted small" }, "Family meetings: agenda, notes and votes."));
+  if (moduleOn("fuel")) out.fuel = panel("#/fuel", "car", modName("fuel"), el("p", { class: "muted small" }, "Fill-ups, mileage and spend."));
   // Tasks, just mine: my open to-dos and my chores due (Tasks opens on Mine).
   if (me.member && (lists || chores)) {
     const meId = me.member.id, mine = [];
@@ -1554,6 +1560,9 @@ const HOME_TILES = {
   homestead: { name: () => modName("homestead"), size: "2x2", icon: "house", ok: () => moduleOn("homestead") },
   maintenance: { name: () => modName("maintenance"), size: "2x2", icon: "wrench", ok: () => moduleOn("maintenance") },
   progress: { name: () => modName("progress"), size: "2x2", icon: "star", ok: () => moduleOn("progress") },
+  tools: { name: () => "Tools", size: "2x2", icon: "grid", ok: () => toolsOn() },
+  meetings: { name: () => modName("meetings"), size: "2x1", icon: "people", ok: () => moduleOn("meetings") },
+  fuel: { name: () => modName("fuel"), size: "2x1", icon: "car", ok: () => moduleOn("fuel") },
   mine: { name: () => "My tasks", size: "2x2", icon: "check", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
@@ -2027,7 +2036,7 @@ function homeDrawer(content, cols) {
 }
 // The drawer's groups, by module ("Glance" last: the rest).
 const TILE_GROUPS = [["Where everyone is", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
-  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["progress"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
+  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
@@ -6688,13 +6697,6 @@ async function renderToolsPage() {
       m.enabled ? el("a", { class: "button", href: "#/" + m.id }, "Open") : el("p", { class: "muted small" }, isAdmin() ? "Switched off." : "Switched off. An admin switches it on."));
   });
   box.replaceChildren(el("div", { class: "tool-grid" }, ...cards));
-}
-
-// Fuel & Mileage: the vehicles' fill-ups, mileage and spend (the same vehicles as Maintenance).
-async function renderFuelTool(box) {
-  box.dataset.module = "garage"; // the vehicle log draws itself into a box marked as its own
-  vehicleLogDrawn = "";
-  return renderVehicleLog(box, true);
 }
 
 // Progress Tracker: numbers toward a goal, the family's and each person's own.
