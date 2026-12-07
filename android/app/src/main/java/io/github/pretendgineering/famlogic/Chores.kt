@@ -1,6 +1,7 @@
 package io.github.pretendgineering.famlogic
 
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -474,6 +475,9 @@ private fun ChoreCard(
                     ChoreBoard.repeatText(c.every),
                     c.whenOfDay.takeIf { it.isNotEmpty() },
                     if (late) "late (${c.due})" else if (!done && c.due > today) "from ${c.due}" else null,
+                    c.ends.takeIf { it.isNotEmpty() }?.let { "missed after $it" },
+                    c.endLeave.takeIf { it.isNotEmpty() }?.let { "missed on leaving ${it.joinToString(", ")}" },
+                    c.missed.firstOrNull()?.let { (d, why) -> "last missed $d" + if (why.isNotEmpty()) " ($why)" else "" },
                 ).joinToString(" · ")
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = if (late) SOS_RED else MaterialTheme.colorScheme.onSurfaceVariant)
                 if (big && c.notes.isNotEmpty()) Text(c.notes, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
@@ -506,6 +510,8 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var whenOfDay by remember { mutableStateOf(existing?.whenOfDay ?: "") }
     var fence by remember { mutableStateOf(existing?.fence ?: "") }
+    var ends by remember { mutableStateOf(existing?.ends ?: "") }
+    var endLeave by remember { mutableStateOf(existing?.endLeave?.firstOrNull() ?: "") }
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDone,
@@ -542,6 +548,22 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                         fences.forEach { f -> FilterChip(selected = fence == f, onClick = { fence = f }, label = { Text(f) }) }
                     }
                 }
+                // A repeating chore can end without being done: missed at a cutoff, or on leaving a place.
+                if (every.isNotEmpty()) {
+                    Text("Missed if not done", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = ends == "", onClick = { ends = "" }, label = { Text("No cutoff") })
+                        FilterChip(selected = ends != "", onClick = {
+                            val (h, m) = ends.split(":").mapNotNull { it.toIntOrNull() }.let { (it.getOrNull(0) ?: 20) to (it.getOrNull(1) ?: 0) }
+                            TimePickerDialog(context, { _, hh, mm -> ends = "%02d:%02d".format(hh, mm) }, h, m, android.text.format.DateFormat.is24HourFormat(context)).show()
+                        }, label = { Text(if (ends == "") "By a time…" else "By $ends") })
+                    }
+                    val leaveAt = (prefs.fenceNames.values.distinct().sorted() + listOfNotNull(endLeave.ifEmpty { null })).distinct()
+                    if (leaveAt.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = endLeave == "", onClick = { endLeave = "" }, label = { Text("Not on leaving") })
+                        leaveAt.forEach { f -> FilterChip(selected = endLeave == f, onClick = { endLeave = f }, label = { Text("Leaving $f") }) }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("From ", style = MaterialTheme.typography.labelLarge)
                     TextButton(enabled = existing?.fromHome != true, onClick = {
@@ -565,9 +587,10 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                 scope.launch {
                     try {
                         val api = Api(prefs.serverUrl, prefs.token)
-                        if (existing == null) api.addChore(title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence)
-                        else if (existing.fromHome) api.updateChore(existing.id, existing.title, who.toList(), existing.every, existing.due, stars, notes, whenOfDay, fence)
-                        else api.updateChore(existing.id, title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence)
+                        val leave = listOfNotNull(endLeave.ifEmpty { null })
+                        if (existing == null) api.addChore(title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence, ends, leave)
+                        else if (existing.fromHome) api.updateChore(existing.id, existing.title, who.toList(), existing.every, existing.due, stars, notes, whenOfDay, fence, ends, leave)
+                        else api.updateChore(existing.id, title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence, ends, leave)
                         onDone()
                     } catch (e: Exception) {
                         Toast.makeText(context, "Couldn't save it: ${e.message}", Toast.LENGTH_LONG).show()

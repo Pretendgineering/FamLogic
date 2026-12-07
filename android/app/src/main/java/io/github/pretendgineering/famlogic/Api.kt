@@ -576,9 +576,11 @@ class Api(private val baseUrl: String, private val token: String = "") {
         )
     }
 
-    suspend fun addChore(title: String, who: List<String>, every: String, due: String, stars: Int, notes: String = "", whenOfDay: String = "", fence: String = ""): Chore =
+    suspend fun addChore(title: String, who: List<String>, every: String, due: String, stars: Int, notes: String = "", whenOfDay: String = "", fence: String = "",
+        ends: String = "", endLeave: List<String> = emptyList()): Chore =
         parseChore(request("POST", "/api/chores", JSONObject().put("title", title).put("who", org.json.JSONArray(who))
-            .put("every", every).put("due", due).put("stars", stars).put("notes", notes).put("when", whenOfDay).put("fence", fence)))
+            .put("every", every).put("due", due).put("stars", stars).put("notes", notes).put("when", whenOfDay).put("fence", fence)
+            .also { if (every.isNotEmpty()) it.put("ends", ends).put("endLeave", org.json.JSONArray(endLeave)) }))
 
     suspend fun choreDone(id: String, date: String = "", by: String = ""): Chore {
         val body = JSONObject()
@@ -599,9 +601,11 @@ class Api(private val baseUrl: String, private val token: String = "") {
         return parseEvents(JSONObject().put("events", o.optJSONArray("items") ?: org.json.JSONArray()).put("cursor", 0), -1)?.events.orEmpty()
     }
 
-    suspend fun updateChore(id: String, title: String, who: List<String>, every: String, due: String, stars: Int, notes: String, whenOfDay: String, fence: String = ""): Chore =
+    suspend fun updateChore(id: String, title: String, who: List<String>, every: String, due: String, stars: Int, notes: String, whenOfDay: String, fence: String = "",
+        ends: String = "", endLeave: List<String> = emptyList()): Chore =
         parseChore(request("POST", "/api/chores/" + enc(id), JSONObject().put("title", title).put("who", org.json.JSONArray(who))
-            .put("every", every).put("due", due).put("stars", stars).put("notes", notes).put("when", whenOfDay).put("fence", fence)))
+            .put("every", every).put("due", due).put("stars", stars).put("notes", notes).put("when", whenOfDay).put("fence", fence)
+            .also { if (every.isNotEmpty()) it.put("ends", ends).put("endLeave", org.json.JSONArray(endLeave)) }))
 
     // ---- Rewards: what stars are for
 
@@ -645,6 +649,9 @@ class Api(private val baseUrl: String, private val token: String = "") {
             done = (0 until (done?.length() ?: 0)).map { done!!.getJSONObject(it).let { d -> d.optString("date") to d.optString("by") } },
             fence = o.optString("fence"),
             source = o.optString("source"),
+            ends = o.optString("ends"),
+            endLeave = o.optJSONArray("endLeave")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
+            missed = o.optJSONArray("missed")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { m -> m.optString("date") to m.optString("why") } } }.orEmpty(),
         )
     }
 
@@ -1160,6 +1167,12 @@ data class Chore(
     val fence: String = "",
     /** Where it came from; "home:..." means Home care owns its name and repeat. */
     val source: String = "",
+    /** A repeating chore not done by this time (HH:MM) that day is missed and moves on. */
+    val ends: String = "",
+    /** Places: someone it's for leaving one while it's due misses it. */
+    val endLeave: List<String> = emptyList(),
+    /** Days it was missed, newest first: (date, why). */
+    val missed: List<Pair<String, String>> = emptyList(),
 ) {
     val fromHome get() = source.startsWith("home:") || source.startsWith("home/")
 }

@@ -57,6 +57,18 @@ type Chore struct {
 	Source   string      `json:"source,omitempty"`     // the rule that made it ("home:furnace-filter"); "" if made by hand
 	// Fence: a fence's name. Arriving there while the chore is due sends whoever it's for a reminder.
 	Fence string `json:"fence,omitempty"`
+	// A repeating chore can end each time without being done (see chore_ends.go): at a cutoff
+	// (Ends, HH:MM on the day it's due) or when someone it's for leaves one of EndLeave's places.
+	// Then that day is Missed (newest first, with why), not done, and it moves on to the next.
+	Ends     string        `json:"ends,omitempty"`
+	EndLeave []string      `json:"endLeave,omitempty"`
+	Missed   []ChoreMissed `json:"missed,omitempty"`
+}
+
+// ChoreMissed is a day a chore ended without being done.
+type ChoreMissed struct {
+	Date string `json:"date"`
+	Why  string `json:"why,omitempty"`
 }
 
 // ChoreDone is one time it was done.
@@ -69,6 +81,7 @@ var (
 	errNoChore   = errors.New("no such chore")
 	errNoVault   = errors.New("the notes vault isn't available")
 	choreLineRe  = regexp.MustCompile(`^\s*- \[( |x|X)\] (\d{4}-\d{2}-\d{2})(?: done by \[\[([^\]]+)\]\])?`)
+	missedLineRe = regexp.MustCompile(`^\s*- \[-\] (\d{4}-\d{2}-\d{2}) missed(?: \((.*)\))?\s*$`)
 	dateRe       = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	weekdayNames = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
 )
@@ -227,8 +240,9 @@ func (c *chores) parse(n *note, members []Member) Chore {
 	forS, _ := n.field("for")
 	source, _ := n.field("source")
 	fence, _ := n.field("fence")
+	ends, _ := n.field("ends")
 	ch := Chore{Fence: fence, ID: id, Every: every, Due: due, When: when, Stars: max(stars, 0), Who: []string{}, Done: []ChoreDone{},
-		For: linkName(forS), Source: source,
+		For: linkName(forS), Source: source, Ends: ends, EndLeave: fieldList(n, "end_leave"),
 		File: filepath.ToSlash(filepath.Join("Chores", filepath.Base(n.path)))}
 	for _, w := range whoL {
 		name := linkName(w)
@@ -243,6 +257,10 @@ func (c *chores) parse(n *note, members []Member) Chore {
 	for _, l := range strings.Split(n.body, "\n") {
 		if ch.Title == "" && strings.HasPrefix(l, "# ") {
 			ch.Title = strings.TrimSpace(l[2:])
+			continue
+		}
+		if m := missedLineRe.FindStringSubmatch(l); m != nil {
+			ch.Missed = append([]ChoreMissed{{Date: m[1], Why: m[2]}}, ch.Missed...)
 			continue
 		}
 		if m := choreLineRe.FindStringSubmatch(l); m != nil {
@@ -264,6 +282,7 @@ func (c *chores) parse(n *note, members []Member) Chore {
 	}
 	ch.Notes = strings.TrimSpace(strings.Join(notes, "\n"))
 	sort.SliceStable(ch.Done, func(i, j int) bool { return ch.Done[i].Date > ch.Done[j].Date })
+	sort.SliceStable(ch.Missed, func(i, j int) bool { return ch.Missed[i].Date > ch.Missed[j].Date })
 	ch.Finished = ch.Every == "" && len(ch.Done) > 0
 	return ch
 }
@@ -340,6 +359,9 @@ type ChoreInput struct {
 	Stars  *int      `json:"stars"`
 	Notes  *string   `json:"notes"`
 	Fence  *string   `json:"fence"` // a fence's name; "" for none
+	// Ends: a cutoff (HH:MM, "" for none); EndLeave: places whose leaving ends it ([] for none).
+	Ends     *string   `json:"ends"`
+	EndLeave *[]string `json:"endLeave"`
 }
 
 // validEvery checks a repeat rule.
@@ -458,6 +480,12 @@ func (c *chores) create(in ChoreInput, members []Member) (Chore, error) {
 	if src := deref(in.Source); src != "" {
 		fields = append(fields, [2]string{"source", src})
 	}
+	if e := deref(in.Ends); e != "" {
+		fields = append(fields, [2]string{"ends", e})
+	}
+	if in.EndLeave != nil && len(*in.EndLeave) > 0 {
+		fields = append(fields, [2]string{"end_leave", placesField(*in.EndLeave)})
+	}
 	if f := strings.TrimSpace(deref(in.Fence)); f != "" {
 		fields = append(fields, [2]string{"fence", yamlString(f)})
 	}
@@ -499,6 +527,12 @@ func (c *chores) update(id string, in ChoreInput, members []Member) (Chore, erro
 	}
 	if in.Stars != nil {
 		fields = append(fields, [2]string{"stars", strconv.Itoa(max(*in.Stars, 0))})
+	}
+	if in.Ends != nil {
+		fields = append(fields, [2]string{"ends", *in.Ends})
+	}
+	if in.EndLeave != nil {
+		fields = append(fields, [2]string{"end_leave", placesField(*in.EndLeave)})
 	}
 	if in.Fence != nil {
 		fields = append(fields, [2]string{"fence", yamlString(strings.TrimSpace(*in.Fence))})
@@ -571,18 +605,23 @@ func (c *chores) tick(id, date, byName string, members []Member) (Chore, string,
 	}
 	doneLine := "- [x] " + date + " done by [[" + noteName(byName) + "]]"
 	lines := strings.Split(strings.TrimRight(n.body, "\n"), "\n")
-	replaced := false
+	replaced, wasMissed := false, false
 	for i, l := range lines {
 		if m := choreLineRe.FindStringSubmatch(l); m != nil && m[1] == " " && m[2] == date {
 			lines[i] = doneLine
 			replaced = true
 			break
 		}
+		if m := missedLineRe.FindStringSubmatch(l); m != nil && m[1] == date { // done after all:
+			lines[i] = doneLine // it has moved on already, so the next time stays as it is
+			replaced, wasMissed = true, true
+			break
+		}
 	}
 	if !replaced {
 		lines = append(lines, doneLine)
 	}
-	if ch.Every != "" {
+	if ch.Every != "" && !wasMissed {
 		next := nextDue(ch.Every, max(date, ch.Due))
 		if next != "" {
 			has := false

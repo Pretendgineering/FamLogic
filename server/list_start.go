@@ -1,0 +1,122 @@
+package main
+
+// A list that starts on arriving somewhere: "Cabin opening" starts once someone it's for gets
+// to the cabin; until then it waits (its items aren't in Mine, and their own place reminders
+// don't go off). It starts once: the day is kept (front matter started), so leaving and coming
+// back doesn't start it again. Starting isn't a reminder or a presence notice: nothing is sent,
+// the list is simply there to do. (Routines have their own starts: routine_conditions.go.)
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+)
+
+// listsArrive: someone arrived at a place: start the lists waiting for them to get there.
+func (s *Server) listsArrive(memberID, placeName string) {
+	if s.lists == nil || !s.store.Modules().Enabled["todos"] {
+		return
+	}
+	members := s.store.Members()
+	i := slices.IndexFunc(members, func(m Member) bool { return m.ID == memberID })
+	if i < 0 || members[i].Display {
+		return
+	}
+	me := &members[i]
+	all := s.lists.all(members)
+	for _, l := range all {
+		if !l.Waiting || !placeIn(l.StartArrive, placeName) || !s.listStartsFor(me, l, all) {
+			continue
+		}
+		s.startList(l.ID, me.ID)
+	}
+}
+
+// listStartsFor: whether m's arriving starts the list: it's for them (or for everyone, and they
+// can see it), not someone else's own list.
+func (s *Server) listStartsFor(m *Member, l List, all []List) bool {
+	if len(l.Who) > 0 && !slices.Contains(l.Who, m.ID) {
+		return false
+	}
+	if len(l.Who) == 0 && m.role() == RoleDependent {
+		return false
+	}
+	return canSeeList(m, l) && !s.othersOwnList(m, l, all)
+}
+
+// startList marks a waiting list started (once: a list started already is left alone).
+func (s *Server) startList(id, by string) {
+	s.lists.mu.Lock()
+	n, _, err := s.lists.find(id)
+	if err == nil {
+		if v, _ := n.field("started"); v == "" {
+			err = noteWriteFront(n, [][2]string{{"started", familyDay(time.Now()).Format("2006-01-02")}, {"started_by", by}})
+		}
+	}
+	s.lists.mu.Unlock()
+	if err == nil {
+		taskChanges.ring()
+	}
+}
+
+// PUT /api/lists/{id}/start {arrive: [place names]}: the list waits until someone it's for gets
+// to one of them (empty: it doesn't wait). Setting it makes it wait again, unless one of them is
+// there already: then it starts now. Whoever may change the list sets it, from places they can see.
+func (s *Server) handleListStart(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.listsSetup(w, me) {
+		return
+	}
+	l, ok := s.visibleList(w, r, me)
+	if !ok || !sharedMayChange(w, l) {
+		return
+	}
+	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelFull) {
+		writeError(w, http.StatusForbidden, "ask a grown-up")
+		return
+	}
+	var body struct {
+		Arrive []string `json:"arrive"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	var names []string
+	for _, a := range body.Arrive {
+		a = strings.TrimSpace(a)
+		if a == "" {
+			continue
+		}
+		j := slices.IndexFunc(s.store.PlacesFor(me.ID), func(p Place) bool { return strings.EqualFold(p.Name, a) })
+		if j < 0 {
+			writeError(w, http.StatusBadRequest, "no place called "+a)
+			return
+		}
+		names = append(names, s.store.PlacesFor(me.ID)[j].Name)
+	}
+	s.lists.mu.Lock()
+	n, _, err := s.lists.find(l.ID)
+	if err == nil {
+		err = noteWriteFront(n, [][2]string{{"start_arrive", placesField(names)}, {"started", ""}, {"started_by", ""}})
+	}
+	s.lists.mu.Unlock()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't save")
+		return
+	}
+	// Someone it's for is there already: it starts now.
+	members := s.store.Members()
+	got, _ := s.lists.get(l.ID, members)
+	if got.Waiting {
+		all := s.lists.all(members)
+		for i := range members {
+			if s.listStartsFor(&members[i], got, all) && s.atPlace(members[i], got.StartArrive) {
+				s.startList(got.ID, members[i].ID)
+				break
+			}
+		}
+		got, _ = s.lists.get(l.ID, members)
+	}
+	taskChanges.ring()
+	s.writeList(w, me, got)
+}

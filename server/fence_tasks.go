@@ -34,6 +34,12 @@ func fenceDue(memberID, key string) bool {
 // family's arrival announcements have.
 func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 	s.routinePlace(memberID, placeName, leaving) // routines that start on arriving, or end on leaving
+	if leaving {
+		s.choresLeave(memberID, placeName) // chores that end on leaving
+	}
+	if !leaving {
+		s.listsArrive(memberID, placeName) // lists that start on arriving (first, so their items can remind there)
+	}
 	if s.vault == nil || placeName == "" {
 		return
 	}

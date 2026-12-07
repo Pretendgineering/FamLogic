@@ -113,7 +113,9 @@ data class FamilyList(val id: String, val title: String, val kind: String, val w
     /** A list for several people that each of them does: each ticks their own. */
     val each: Boolean = false,
     /** Lines kept for reference, not ticked. */
-    val refs: List<ListRef> = emptyList())
+    val refs: List<ListRef> = emptyList(),
+    /** Starts once someone it's for gets to one of these places; until then it's [waiting]. [started]: the day it did. */
+    val startArrive: List<String> = emptyList(), val waiting: Boolean = false, val started: String = "")
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean,
     /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
     val canAdminMode: Boolean = false, val adminMode: Boolean = false,
@@ -150,6 +152,7 @@ private fun parseList(o: JSONObject): FamilyList {
         o.optInt("points"),
         o.optBoolean("each"),
         (o.optJSONArray("refs") ?: JSONArray()).let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { ListRef(it.optString("id"), it.optString("text"), it.optString("url"), it.optString("section")) } } },
+        ids(o.optJSONArray("startArrive")), o.optBoolean("waiting"), o.optString("started"),
     )
 }
 
@@ -198,6 +201,9 @@ suspend fun Api.setListPoints(id: String, points: Int): FamilyList =
 /** Whether each person a list is for does it (their own ticks), or any one of them for everyone. */
 suspend fun Api.setListEach(id: String, each: Boolean): FamilyList =
     parseList(call("PUT", "/api/lists/$id/each", JSONObject().put("each", each)))
+/** The list waits until someone it's for gets to [place] ("": it doesn't wait). */
+suspend fun Api.setListStart(id: String, place: String): FamilyList =
+    parseList(call("PUT", "/api/lists/$id/start", JSONObject().put("arrive", JSONArray(listOfNotNull(place.ifEmpty { null })))))
 suspend fun Api.pinList(id: String, pinned: Boolean) { call("POST", "/api/lists/$id/pin", JSONObject().put("pinned", pinned)) }
 suspend fun Api.removeListItem(id: String, item: String): FamilyList = parseList(call("POST", "/api/lists/$id/items/$item/delete"))
 suspend fun Api.clearList(id: String): FamilyList = parseList(call("POST", "/api/lists/$id/clear"))
@@ -338,6 +344,13 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                 text = { Text(if (l.each) "Done once, by any of them" else "Each of them does it") },
                                 onClick = { menu = false; act { api().setListEach(l.id, !l.each) } },
                             )
+                            // A list that waits until someone it's for gets to a place (nothing is sent when it starts).
+                            if (data.canEdit && l.access != "view") {
+                                prefs.fenceNames.values.distinct().sorted().forEach { f ->
+                                    if (f !in l.startArrive) DropdownMenuItem(text = { Text("Start once someone gets to $f") }, onClick = { menu = false; act { api().setListStart(l.id, f) } })
+                                }
+                                if (l.startArrive.isNotEmpty()) DropdownMenuItem(text = { Text("Start any time (don't wait)") }, onClick = { menu = false; act { api().setListStart(l.id, "") } })
+                            }
                             // Clearing takes away the ticked items this person may delete; others' stay.
                             if (l.items.any { it.done && it.canDelete }) DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
                             if (l.canDelete) DropdownMenuItem(text = { Text("Retire this list") }, onClick = {
@@ -352,6 +365,11 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp)) {
+                if (l.startArrive.isNotEmpty()) item(key = "waiting") {
+                    Text(if (l.waiting) "Waiting: starts once someone it's for gets to ${l.startArrive.joinToString(" or ")}."
+                        else "Started ${l.started} (on getting to ${l.startArrive.joinToString(" or ")}).",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+                }
                 val sections = (l.items.filter { !it.done } + l.items.filter { it.done }).groupBy { if (it.done) "\u0000done" else it.section }
                 sections.forEach { (section, its) ->
                     if (section == "\u0000done") item(key = "hd") { Text("Done", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }

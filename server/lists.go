@@ -115,6 +115,11 @@ type List struct {
 	// Each: a list for several people that each of them does (front matter each: true): one
 	// list, kept up to date for all of them, and each person's own ticks (see list_each.go).
 	Each bool `json:"each,omitempty"`
+	// A list (not a routine) can wait to start until someone it's for arrives at one of
+	// StartArrive's places (see list_start.go): until then it's Waiting, and its items are
+	// NotYet. Started: the day it started (front matter started), kept so it starts once.
+	Started string `json:"started,omitempty"`
+	Waiting bool   `json:"waiting,omitempty"`
 }
 
 type lists struct {
@@ -272,6 +277,14 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	}
 	if t := noteTitle(n); t != "" {
 		ls.Title = t
+	}
+	if kind != "routine" && len(ls.StartArrive) > 0 {
+		ls.Started, _ = n.field("started")
+		if ls.Waiting = ls.Started == ""; ls.Waiting {
+			for i := range ls.Items {
+				ls.Items[i].NotYet = true // out of what's to do now, and no place reminders yet
+			}
+		}
 	}
 	return ls
 }

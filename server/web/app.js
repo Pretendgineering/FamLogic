@@ -951,6 +951,8 @@ function tripTitle(t) {
 }
 // The family's clock: "12", "24" or "" (this browser's region).
 let familyClock = "";
+// clockText: "20:00" in the family's clock style ("8:00 PM").
+function clockText(hhmm) { const [h, m] = String(hhmm).split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], clockOpts()); }
 function clockOpts() { return { hour: "numeric", minute: "2-digit", ...(familyClock ? { hour12: familyClock === "12" } : {}) }; }
 const hm = (ms) => new Date(ms).toLocaleTimeString([], clockOpts());
 function dayOf(ms) {
@@ -3677,6 +3679,13 @@ async function renderChoreBoard(box, force = false) {
   const due = el("input", { type: "date", value: ed && ed.due ? ed.due : today });
   const fence = fencePicker(ed ? ed.fence || "" : "");
   const stars = el("input", { type: "number", min: "0", max: "100", value: ed ? String(ed.stars || 0) : "0", style: "width:4.5em" });
+  // A repeating chore can end without being done: missed at a cutoff, or on leaving a place.
+  const ends = el("input", { type: "time", value: ed && ed.ends ? ed.ends : "", "aria-label": "Missed if not done by" });
+  const endLeave = fencePicker(ed && ed.endLeave && ed.endLeave[0] ? ed.endLeave[0] : "", "Not on leaving");
+  endLeave.setAttribute("aria-label", "Missed on leaving");
+  const endsRow = el("div", { class: "row" }, el("label", {}, "Missed if not done by ", ends), el("label", {}, "or on leaving ", endLeave));
+  const showEnds = () => { endsRow.hidden = !every.value; };
+  every.addEventListener("change", showEnds); showEnds();
   const nudge = (n) => { const b = el("button", { type: "button", class: "secondary small" }, (n > 0 ? "+" : "−") + Math.abs(n));
     b.addEventListener("click", () => { stars.value = Math.max(0, Math.min(100, (Number(stars.value) || 0) + n)); }); return b; };
   const starPicker = el("div", { class: "stars-pick" }, el("span", {}, "Points"), nudge(-10), nudge(-5), nudge(-1), stars, nudge(1), nudge(5), nudge(10));
@@ -3687,13 +3696,14 @@ async function renderChoreBoard(box, force = false) {
   const add = el("form", { class: "upkeep-add" },
     el("label", {}, "Chore ", title), fromHome ? el("div", { class: "muted small" }, "From Home care: change its name or how often it repeats there.") : null,
     el("div", { class: "muted small" }, "For"), who,
-    el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when), el("label", {}, "Remind at ", fence)), starPicker,
+    el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when), el("label", {}, "Remind at ", fence)), endsRow, starPicker,
     notes, el("div", { class: "row" }, el("button", { type: "submit" }, ed ? "Save changes" : "Add chore"), ed ? cancel : null));
   add.addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (!title.value.trim()) return;
     const body = { title: title.value.trim(), who: who.chosen(),
       every: every.value, due: due.value, when: when.value, stars: Number(stars.value) || 0, notes: notes.value, fence: fence.value };
+    if (every.value) { body.ends = ends.value; body.endLeave = endLeave.value ? [endLeave.value] : []; }
     if (fromHome) { delete body.title; delete body.every; delete body.due; }
     if (ed) { choreBoardEdit = null; act("PATCH", `/api/chores/${ed.id}`, body); } else act("POST", "/api/chores", body);
   });
@@ -3727,7 +3737,9 @@ async function renderChoreBoard(box, force = false) {
       el("div", { class: "faces" }, ...faces),
       el("div", { class: "grow" },
         el("div", { class: "title" }, c.title, c.stars ? el("span", { class: "badge" }, c.stars + " pts") : null),
-        el("div", { class: "sub" }, [repeatText(c.every), c.finished ? "done" : (c.due ? (late ? "late: " : "due ") + c.due : ""), c.fence ? "at " + c.fence : "", /^home[:/]/.test(c.source || "") ? "from Home care" : "",
+        el("div", { class: "sub" }, [repeatText(c.every), c.finished ? "done" : (c.due ? (late ? "late: " : "due ") + c.due : ""), c.fence ? "at " + c.fence : "",
+          c.ends ? "missed after " + clockText(c.ends) : "", c.endLeave && c.endLeave.length ? "missed on leaving " + c.endLeave.join(", ") : "",
+          c.missed && c.missed[0] ? "last missed " + c.missed[0].date + (c.missed[0].why ? " (" + c.missed[0].why + ")" : "") : "", /^home[:/]/.test(c.source || "") ? "from Home care" : "",
           last ? `last done ${last.date}${last.by ? " by " + name(last.by) : ""}` : ""].filter(Boolean).join(" · ")),
         c.notes ? el("div", { class: "muted small" }, c.notes) : null),
       c.finished ? null : done, last ? undo : null, data.canEdit ? change : null, data.canEdit && !/^home[:/]/.test(c.source || "") ? retire : null);
@@ -4475,15 +4487,28 @@ async function renderLists(box, force = false) {
       sw.addEventListener("change", () => act("PUT", `/api/lists/${l.id}/each`, { each: sw.checked }));
       eachBox = el("label", { class: "switch-label small", title: "Each person ticks their own; an item is done for everyone once they all have" }, sw, "Each of them does it (their own ticks)");
     }
+    // A list that starts once someone it's for gets to a place (packing at the cabin): until then
+    // it waits, quietly (not in Mine; its items' place reminders don't go off). Starting sends nothing.
+    let startBox = null;
+    const placeNames = [...new Set(places.map((p) => p.name))].sort((a, b) => a.localeCompare(b));
+    if (data.canEdit && !viewOnly && (placeNames.length || (l.startArrive || []).length)) {
+      const sel = el("select", { "aria-label": "Starts on arriving at" }, el("option", { value: "" }, "Any time (doesn't wait)"),
+        ...[...new Set([...placeNames, ...(l.startArrive || [])])].map((n) => el("option", { value: n }, "Once someone it's for gets to " + n)));
+      sel.value = (l.startArrive || [])[0] || "";
+      sel.addEventListener("change", () => act("PUT", `/api/lists/${l.id}/start`, { arrive: sel.value ? [sel.value] : [] }));
+      startBox = el("label", { class: "stacked-label small" }, "Starts", sel);
+    }
+    const waitNote = l.waiting ? el("p", { class: "muted small list-waiting" }, `Waiting: starts once someone it's for gets to ${(l.startArrive || []).join(" or ")}.`)
+      : (l.startArrive || []).length && l.started ? el("p", { class: "muted small" }, `Started ${l.started} (on getting to ${(l.startArrive || []).join(" or ")}).`) : null;
     const opening = listJustOpened === l.id;
     if (opening) listJustOpened = "";
     const mine = l.personal && (l.who || [])[0] === (me.member || {}).id;
     return el("div", { class: "panel list-card open" }, head,
-      el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, el("ul", { class: "list compact" }, ...rows),
+      el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, waitNote, el("ul", { class: "list compact" }, ...rows),
         refRows.length ? el("ul", { class: "list compact ref-lines", "aria-label": "Kept for reference" }, ...refRows) : null,
         viewOnly ? el("p", { class: "muted small" }, "Shared with you to look at. Only its owner changes it.") : add,
         el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
-        eachBox, bonus, mine ? shareBox(l) : null)));
+        eachBox, startBox, bonus, mine ? shareBox(l) : null)));
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });

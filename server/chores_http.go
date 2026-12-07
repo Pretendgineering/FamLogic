@@ -103,6 +103,12 @@ func validChoreInput(in ChoreInput, members []Member, creating bool) string {
 			}
 		}
 	}
+	if in.Ends != nil && *in.Ends != "" && !clockOnly.MatchString(*in.Ends) {
+		return "ends is a time of day: HH:MM"
+	}
+	if creating && (deref(in.Ends) != "" || len(derefList(in.EndLeave)) > 0) && deref(in.Every) == "" {
+		return "only a repeating chore ends without being done"
+	}
 	return ""
 }
 
@@ -178,6 +184,10 @@ func (s *Server) handleCreateChore(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := s.choreEndPlaces(me, &in); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	if !s.canEditChores(me) {
 		own := in.Who != nil && len(*in.Who) == 1 && (*in.Who)[0] == me.ID
 		if !levelAtLeast(s.choresLevel(me), LevelAdd) || !own {
@@ -217,6 +227,10 @@ func (s *Server) handleUpdateChore(w http.ResponseWriter, r *http.Request, me *M
 	}
 	people := s.chorePeople()
 	if msg := validChoreInput(in, people, false); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if msg := s.choreEndPlaces(me, &in); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -443,4 +457,28 @@ func (s *Server) handleStars(w http.ResponseWriter, r *http.Request, me *Member)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// choreEndPlaces: the places a chore ends on leaving, by their own names, from places the person
+// setting it can see.
+func (s *Server) choreEndPlaces(me *Member, in *ChoreInput) string {
+	if in.EndLeave == nil {
+		return ""
+	}
+	places := s.store.PlacesFor(me.ID)
+	var names []string
+	for _, a := range *in.EndLeave {
+		if a = strings.TrimSpace(a); a == "" {
+			continue
+		}
+		j := slices.IndexFunc(places, func(p Place) bool { return strings.EqualFold(p.Name, a) })
+		if j < 0 {
+			return "no place called " + a
+		}
+		if !slices.Contains(names, places[j].Name) {
+			names = append(names, places[j].Name)
+		}
+	}
+	in.EndLeave = &names
+	return ""
 }

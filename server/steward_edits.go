@@ -210,10 +210,12 @@ var stewardEditTools = []assistantTool{
 		"stars":    map[string]any{"type": "integer", "description": "Stars for doing it"},
 		"notes":    str("Notes"),
 		"fence":    str("A fence's name to remind at; empty for none"),
+		"ends":     str("HH:MM it's missed by; empty for none"),
+		"endLeave": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Places: missed on leaving"},
 	}, "chore_id"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{}
-			optional(a, body, map[string]string{"title": "title", "every": "every", "due": "due", "when": "when", "stars": "stars", "notes": "notes", "fence": "fence"})
+			optional(a, body, map[string]string{"title": "title", "every": "every", "due": "due", "when": "when", "stars": "stars", "notes": "notes", "fence": "fence", "ends": "ends", "endLeave": "endLeave"})
 			if given(a, "who") {
 				body["who"] = s.peopleIDs(a["who"])
 			}
