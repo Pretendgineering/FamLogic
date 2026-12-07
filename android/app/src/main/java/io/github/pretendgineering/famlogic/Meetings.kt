@@ -1,6 +1,15 @@
 package io.github.pretendgineering.famlogic
 
 import android.widget.Toast
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -264,7 +273,7 @@ private val SECTIONS = listOf("custom" to "Custom", "wins" to "Wins and thank-yo
 private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var title by remember { mutableStateOf(existing?.title ?: "Family meeting") }
+    var title by remember { mutableStateOf(existing?.title ?: "") }
     var date by remember { mutableStateOf(existing?.date ?: java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())) }
     val slides = remember {
         androidx.compose.runtime.mutableStateListOf<DraftSlide>().apply {
@@ -272,6 +281,10 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
         }
     }
     var busy by remember { mutableStateOf(false) }
+    var dragging by remember { mutableStateOf<DraftSlide?>(null) }
+    var dragDy by remember { mutableStateOf(0f) }
+    val heights = remember { mutableMapOf<DraftSlide, Float>() }
+    val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     val sectionName = { k: String -> SECTIONS.find { it.first == k }?.second ?: "A topic" }
     Scaffold(topBar = {
         TopAppBar(title = { Text(if (existing == null) "New meeting" else "Edit meeting") }, navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
@@ -294,15 +307,60 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
             })
     }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(title, { title = it.take(80) }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+            OutlinedTextField(title, { title = it.take(80) }, label = { Text("Title") }, placeholder = { Text("Meeting from " + runCatching { java.time.LocalDate.parse(date.trim()).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy")) }.getOrDefault("the day")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
             OutlinedTextField(date, { date = it.take(10) }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
-            slides.forEachIndexed { i, sl ->
-                ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            // Drag a slide by its handle: it follows the finger and the slides it passes trade places
+            // with it as it goes. Tapping the handle (or TalkBack's actions) moves it one place.
+            fun move(sl: DraftSlide, by: Int): Boolean {
+                val i = slides.indexOf(sl)
+                val j = i + by
+                if (i < 0 || j !in slides.indices) return false
+                slides.add(j, slides.removeAt(i))
+                return true
+            }
+            slides.forEachIndexed { i, sl -> androidx.compose.runtime.key(sl) {
+                val lifted = dragging == sl
+                var moveMenu by remember { mutableStateOf(false) }
+                ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()
+                    .onGloballyPositioned { heights[sl] = it.size.height.toFloat() + gapPx }
+                    .zIndex(if (lifted) 1f else 0f)
+                    .graphicsLayer { translationY = if (lifted) dragDy else 0f; shadowElevation = if (lifted) 16f else 0f }) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box {
+                                Icon(Icons.Filled.DragHandle, contentDescription = "Move slide ${i + 1}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(44.dp).padding(10.dp)
+                                        .semantics {
+                                            customActions = listOfNotNull(
+                                                if (i > 0) CustomAccessibilityAction("Move up") { move(sl, -1) } else null,
+                                                if (i < slides.lastIndex) CustomAccessibilityAction("Move down") { move(sl, 1) } else null,
+                                            )
+                                        }
+                                        .clickable(onClickLabel = "Move this slide") { moveMenu = true }
+                                        .pointerInput(sl) {
+                                            detectVerticalDragGestures(
+                                                onDragStart = { dragging = sl; dragDy = 0f },
+                                                onDragEnd = { dragging = null; dragDy = 0f },
+                                                onDragCancel = { dragging = null; dragDy = 0f },
+                                            ) { change, dy ->
+                                                change.consume()
+                                                dragDy += dy
+                                                val at = slides.indexOf(sl)
+                                                val below = slides.getOrNull(at + 1)?.let { heights[it] }
+                                                val above = slides.getOrNull(at - 1)?.let { heights[it] }
+                                                if (below != null && dragDy > below / 2 && move(sl, 1)) dragDy -= below
+                                                else if (above != null && dragDy < -above / 2 && move(sl, -1)) dragDy += above
+                                            }
+                                        })
+                                DropdownMenu(moveMenu, { moveMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Move up") }, enabled = i > 0, onClick = { moveMenu = false; move(sl, -1) })
+                                    DropdownMenuItem(text = { Text("Move down") }, enabled = i < slides.lastIndex, onClick = { moveMenu = false; move(sl, 1) })
+                                    DropdownMenuItem(text = { Text("Move to the start") }, enabled = i > 0, onClick = { moveMenu = false; slides.add(0, slides.removeAt(slides.indexOf(sl))) })
+                                    DropdownMenuItem(text = { Text("Move to the end") }, enabled = i < slides.lastIndex, onClick = { moveMenu = false; slides.add(slides.removeAt(slides.indexOf(sl))) })
+                                }
+                            }
                             Text(sectionName(sl.kind), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Accent2)
-                            TextButton(enabled = i > 0, onClick = { slides.add(i - 1, slides.removeAt(i)) }) { Text("↑") }
-                            TextButton(enabled = i < slides.size - 1, onClick = { slides.add(i + 1, slides.removeAt(i)) }) { Text("↓") }
                             TextButton(onClick = { slides.removeAt(i) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                         }
                         OutlinedTextField(sl.title, { sl.title = it.take(80) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -330,7 +388,7 @@ private fun MeetingEditor(prefs: Prefs, existing: Meeting?, people: List<Member>
                         if (sl.kind == "wins") Text("During the meeting, each person's win or thank-you is added here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-            }
+            } }
             Text("Add a section", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SECTIONS.forEach { (kind, name) ->
