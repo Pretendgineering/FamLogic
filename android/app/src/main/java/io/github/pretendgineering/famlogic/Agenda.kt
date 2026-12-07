@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -97,6 +98,38 @@ suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id")
     CalEventFull(it.optString("id"), it.optString("title"), it.optString("start"), it.optString("end"), it.optBoolean("allDay"),
         strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optString("rrule"), it.optBoolean("canDelete"))
 }
+/** A routine as the calendar shows it: when it comes round. */
+data class RoutineSlot(val id: String, val title: String, val paused: Boolean, val starts: String, val ends: String, val allDay: Boolean, val days: List<String>)
+
+suspend fun Api.routineSlots(): List<RoutineSlot> {
+    val arr = call("GET", "/api/routines").optJSONArray("routines") ?: JSONArray()
+    return (0 until arr.length()).map { i -> arr.getJSONObject(i).let { r ->
+        RoutineSlot(r.optString("id"), r.optString("title"), r.optBoolean("paused"), r.optString("starts"), r.optString("ends"), r.optBoolean("allDay"), strings(r.optJSONArray("days")))
+    } }
+}
+
+/** The routines on a day, as read-only entries on the calendar ("Routines" is their calendar):
+ *  from their start to their end (an end before the start is after midnight), or all day. */
+object CalRoutines {
+    private val WEEKDAYS = listOf("sun", "mon", "tue", "wed", "thu", "fri", "sat")
+    fun forDay(routines: List<RoutineSlot>, day: Long, color: String): List<CalOccurrence> {
+        val c = Calendar.getInstance().apply { timeInMillis = day }
+        val wd = WEEKDAYS[c.get(Calendar.DAY_OF_WEEK) - 1]
+        fun at(hhmm: String): Long? {
+            val p = hhmm.split(":").mapNotNull { it.toIntOrNull() }
+            if (p.size != 2) return null
+            return Calendar.getInstance().apply { timeInMillis = day; set(Calendar.HOUR_OF_DAY, p[0]); set(Calendar.MINUTE, p[1]); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        }
+        return routines.filter { !it.paused && (it.allDay || it.starts.isNotEmpty()) && (it.days.isEmpty() || wd in it.days) }.mapNotNull { r ->
+            if (r.allDay) return@mapNotNull CalOccurrence("routine:" + r.id, "↻ " + r.title, day, CalDays.addDays(day, 1) - 1, true, emptyList(), "", "", true, "Routines", color)
+            val start = at(r.starts) ?: return@mapNotNull null
+            var end = at(r.ends) ?: (start + 30 * 60_000L)
+            if (end <= start) end += 86_400_000L
+            CalOccurrence("routine:" + r.id, "↻ " + r.title, start, end, false, emptyList(), "", "", true, "Routines", color)
+        }
+    }
+}
+
 suspend fun Api.saveEvent(id: String?, body: JSONObject) { call("POST", if (id == null) "/api/events" else "/api/events/$id", body) }
 /** Deletes an event. For a repeat, scope "one", "after" or "before" takes out just the showing at [at], it and later ones, or the ones before it. */
 suspend fun Api.deleteEvent(id: String, scope: String = "all", at: Long = 0) {
@@ -145,10 +178,17 @@ fun CalendarScreen(prefs: Prefs) {
     var anchor by rememberSaveable { mutableStateOf(Agenda.midnight()) }
     var picked by rememberSaveable { mutableStateOf(Agenda.midnight()) }
     var range by remember { mutableStateOf<List<CalOccurrence>>(emptyList()) }
-    LaunchedEffect(mode, anchor, data) {
+    // The day on its own: the routines that come round that day, over the events (as on the web).
+    var showRoutines by rememberSaveable { mutableStateOf(true) }
+    val routineColor = "#%06X".format(0xFFFFFF and MaterialTheme.colorScheme.secondary.toArgb())
+    LaunchedEffect(mode, anchor, data, showRoutines) {
         if (mode != CalMode.List) {
             val days = CalDays.days(mode, anchor)
-            runCatching { Api(prefs.serverUrl, prefs.token).events(days.first(), CalDays.addDays(days.last(), 1)) }.onSuccess { range = it.events }
+            val api = Api(prefs.serverUrl, prefs.token)
+            runCatching { api.events(days.first(), CalDays.addDays(days.last(), 1)) }.onSuccess { got ->
+                val routines = if (mode == CalMode.Day && showRoutines) runCatching { CalRoutines.forDay(api.routineSlots(), days.first(), routineColor) }.getOrDefault(emptyList()) else emptyList()
+                range = got.events + routines
+            }
         }
     }
     Scaffold(
@@ -191,6 +231,7 @@ fun CalendarScreen(prefs: Prefs) {
                     TextButton(onClick = { anchor = CalDays.step(mode, anchor, 1) }) { Text("›", style = MaterialTheme.typography.titleLarge) }
                     TextButton(onClick = { anchor = Agenda.midnight(); picked = anchor }) { Text("Today") }
                 }
+                if (mode == CalMode.Day) FilterChip(selected = showRoutines, onClick = { showRoutines = !showRoutines }, label = { Text("Routines") })
                 // A tap picks a day; a double tap opens it on its own.
                 val pick: @Composable (Long) -> Modifier = { d -> Modifier.pointerInput(d) { detectTapGestures(onTap = { picked = d }, onDoubleTap = { mode = CalMode.Day; anchor = d; picked = d }) } }
                 // The new days slide in from the side they were swiped to.
