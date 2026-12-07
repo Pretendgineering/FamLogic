@@ -209,6 +209,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/progress", s.choreAuth(s.handleAddTracker))
 	mux.HandleFunc("PUT /api/progress/{id}", s.choreAuth(s.handleTracker))
 	mux.HandleFunc("DELETE /api/progress/{id}", s.choreAuth(s.handleTracker))
+	mux.HandleFunc("POST /api/progress/{id}/restore", s.choreAuth(s.handleRestoreTracker))
 	mux.HandleFunc("POST /api/progress/{id}/entries", s.choreAuth(s.handleTrackerEntry))
 	mux.HandleFunc("DELETE /api/progress/{id}/entries/{i}", s.choreAuth(s.handleDeleteTrackerEntry))
 	mux.HandleFunc("GET /api/vehicles", s.choreAuth(s.handleVehicles))

@@ -398,11 +398,13 @@ fun ProgressScreen(prefs: Prefs, onBack: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var entryFor by remember { mutableStateOf<JSONObject?>(null) }
     var showing by remember { mutableStateOf<String?>(null) }
+    var away by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     suspend fun load() {
         runCatching {
             val o = api().call("GET", "/api/progress")
             list = o.arr("trackers").objs()
             canAdd = o.optBoolean("canAdd", true)
+            away = runCatching { api().call("GET", "/api/progress?putAway=1").arr("trackers").objs() }.getOrDefault(emptyList())
         }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
     }
     fun act(method: String, path: String, body: JSONObject? = null) = scope.launch {
@@ -452,6 +454,17 @@ fun ProgressScreen(prefs: Prefs, onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+            // Removed trackers are put away with their entries, and can be brought back.
+            if (away.isNotEmpty()) item { Text("Put away", style = MaterialTheme.typography.titleMedium) }
+            items(away, key = { "p" + it.optString("id") }) { t ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t.optString("title"), style = MaterialTheme.typography.bodyLarge)
+                        Text("${t.arr("entries").length()} entries", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { act("POST", "/api/progress/${t.optString("id")}/restore") }) { Text("Bring back") }
                 }
             }
         }

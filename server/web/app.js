@@ -6836,13 +6836,14 @@ let progressDrawn = "", progressOpen = "";
 async function renderProgress(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
   let d;
-  try { d = await api("GET", "/api/progress"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  let away = { trackers: [] };
+  try { [d, away] = await Promise.all([api("GET", "/api/progress"), api("GET", "/api/progress?putAway=1").catch(() => ({ trackers: [] }))]); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "progress") return;
-  const sig = JSON.stringify([d, progressOpen]);
+  const sig = JSON.stringify([d, away, progressOpen]);
   if (!force && sig === progressDrawn && box.childElementCount) return;
   progressDrawn = sig;
   const redraw = () => renderProgress(box, true);
-  const act = async (method, path, body) => { try { const r = await api(method, path, body); if (r && r.id && path === "/api/progress") progressOpen = r.id; redraw(); } catch (err) { alert(err.message); } };
+  const act = async (method, path, body) => { try { const r = await api(method, path, body); if (r && r.id && (path === "/api/progress" || path.endsWith("/restore"))) progressOpen = r.id; redraw(); } catch (err) { alert(err.message); } };
   const fmt = (n, u) => (u === "$" ? money0(n) : `${Math.round(n * 100) / 100}${u ? " " + u : ""}`);
   if (!d.trackers.some((t) => t.id === progressOpen)) progressOpen = d.trackers[0] ? d.trackers[0].id : "";
   const whose = (t) => t.who ? (t.who === (me.member || {}).id ? "Yours" : ((lastMembers.find((m) => m.id === t.who) || {}).name || "Someone") + "'s") : "The family's";
@@ -6869,7 +6870,12 @@ async function renderProgress(box, force = false) {
       el("p", { class: "progress-now" }, fmt(t.current, t.unit), t.goal ? el("span", { class: "muted" }, ` of ${fmt(t.goal, t.unit)} (${t.percent}%)`) : null), bar(t),
       t.canEdit ? el("form", { class: "row upkeep-add", onsubmit: (ev) => { ev.preventDefault(); act("POST", `/api/progress/${t.id}/entries`, { value: Number(v.value), date: day.value, note: note.value.trim() }); } }, v, day, note, el("button", { type: "submit" }, "Add")) : null,
       entries.length ? el("ul", { class: "list compact" }, ...entries) : el("p", { class: "muted small" }, "No entries yet."),
-      t.canDelete ? el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Delete "${t.title}" and its entries?`)) { progressOpen = ""; act("DELETE", `/api/progress/${t.id}`); } } }, "Delete this tracker") : null);
+      t.canDelete ? el("button", { type: "button", class: "link danger", onclick: () => { progressOpen = ""; act("DELETE", `/api/progress/${t.id}`); } }, "Remove this tracker") : null);
   }
-  box.replaceChildren(el("div", { class: "two-pane" }, el("div", {}, el("div", { class: "panel" }, list), add), detail));
+  // Removed trackers are put away with their entries, and can be brought back.
+  const putAway = away.trackers.length ? el("details", { class: "panel" }, el("summary", {}, `Put away (${away.trackers.length})`),
+    el("ul", { class: "list compact" }, ...away.trackers.map((x) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, x.title),
+      el("div", { class: "sub" }, [whose(x), `${x.entries.length} entr${x.entries.length === 1 ? "y" : "ies"}`].join(" · "))),
+      el("button", { type: "button", class: "link", onclick: () => act("POST", `/api/progress/${x.id}/restore`) }, "Bring back"))))) : null;
+  box.replaceChildren(el("div", { class: "two-pane" }, el("div", {}, el("div", { class: "panel" }, list), add, putAway), detail));
 }

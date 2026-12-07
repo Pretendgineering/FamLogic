@@ -149,12 +149,22 @@ func (s *Server) stewardProgress(me *Member, a map[string]any) any {
 	op := argStr(a, "op")
 	switch op {
 	case "list":
-		return s.callAs(me, s.handleTrackers, "GET", "/api/progress", nil, nil)
+		out := s.callAs(me, s.handleTrackers, "GET", "/api/progress", nil, nil)
+		if m, ok := out.(map[string]any); ok && m["error"] == nil {
+			if away := listOf(s.callAs(me, s.handleTrackers, "GET", "/api/progress?putAway=1", nil, nil), "trackers"); len(away) > 0 {
+				m["putAway"] = away
+			}
+		}
+		return out
 	case "add":
 		return s.callAs(me, s.handleAddTracker, "POST", "/api/progress", nil, copyArgs(a, "title", "unit", "goal", "count", "mine"))
 	}
 	find := argStr(a, "tracker")
-	t, names := pickByName(listOf(s.callAs(me, s.handleTrackers, "GET", "/api/progress", nil, nil), "trackers"), find)
+	from := "/api/progress"
+	if op == "restore" {
+		from += "?putAway=1"
+	}
+	t, names := pickByName(listOf(s.callAs(me, s.handleTrackers, "GET", from, nil, nil), "trackers"), find)
 	if t == nil {
 		return notFound("tracker", find, names)
 	}
@@ -165,6 +175,10 @@ func (s *Server) stewardProgress(me *Member, a map[string]any) any {
 		return s.callAs(me, s.handleTracker, "PUT", "/api/progress/"+url.PathEscape(id), path, copyArgs(a, "title", "unit", "goal", "count"))
 	case "log":
 		return s.callAs(me, s.handleTrackerEntry, "POST", "/api/progress/"+url.PathEscape(id)+"/entries", path, copyArgs(a, "value", "date", "note"))
+	case "remove":
+		return s.callAs(me, s.handleTracker, "DELETE", "/api/progress/"+url.PathEscape(id), path, nil)
+	case "restore":
+		return s.callAs(me, s.handleRestoreTracker, "POST", "/api/progress/"+url.PathEscape(id)+"/restore", path, nil)
 	case "unlog":
 		// The entry on that day (with that value, when two share the day): never a guess.
 		entries, _ := t["entries"].([]any)
@@ -183,7 +197,7 @@ func (s *Server) stewardProgress(me *Member, a map[string]any) any {
 		return s.callAs(me, s.handleDeleteTrackerEntry, "DELETE", fmt.Sprintf("/api/progress/%s/entries/%d", url.PathEscape(id), at[0]),
 			map[string]string{"id": id, "i": fmt.Sprint(at[0])}, nil)
 	}
-	return map[string]any{"error": "op is list, add, edit, log or unlog"}
+	return map[string]any{"error": "op is list, add, edit, log, unlog, remove (put away) or restore"}
 }
 
 var stewardUpkeepTools = []assistantTool{
@@ -196,7 +210,7 @@ var stewardUpkeepTools = []assistantTool{
 		"what": str("log: what was done"), "date": str("log: YYYY-MM-DD if not today"), "cost": map[string]any{"type": "number"},
 		"every": str("log: how often it comes round, e.g. 6 months; empty if not"), "odometer": map[string]any{"type": "number"},
 	}, "op"), (*Server).stewardUpkeep},
-	{"progress", "Progress Tracker: numbers over time toward a goal. op list, add (title, unit, goal, count, mine), edit (fields not given stay), log (value, date, note), unlog (date, value).", obj(map[string]any{
+	{"progress", "Progress Tracker: numbers over time toward a goal. op list, add (title, unit, goal, count, mine), edit (fields not given stay), log (value, date, note), unlog (date, value), remove (put away), restore.", obj(map[string]any{
 		"op":      str("list, add, edit, log or unlog"),
 		"tracker": str("Its title or id (not for list or add)"),
 		"title":   str(""), "unit": str("$, minutes, kg…"), "goal": map[string]any{"type": "number"},

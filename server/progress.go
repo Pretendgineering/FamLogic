@@ -6,7 +6,8 @@ package main
 //
 // A tracker is the family's (anyone with the tool sees it) or one person's own. Someone's own is
 // theirs alone, like their own To-Do list: an admin in Admin Mode reaches a child's, never
-// another grown-up's. Deleting goes by who made it, as everywhere.
+// another grown-up's. Removing goes by who made it, as everywhere, and only puts it away (front
+// matter archived: true, entries kept): whoever could remove it brings it back.
 
 import (
 	"fmt"
@@ -44,6 +45,7 @@ type Tracker struct {
 	Percent   float64 `json:"percent,omitempty"`
 	CanEdit   bool    `json:"canEdit"`
 	CanDelete bool    `json:"canDelete"`
+	PutAway   bool    `json:"putAway,omitempty"`
 	path      string
 }
 
@@ -70,7 +72,8 @@ func (s *Server) trackers() []Tracker {
 			writeAtomic(path, []byte("---\n"+strings.Join(n.front, "\n")+"\n---\n"+n.body))
 		}
 		t := Tracker{ID: id, Title: strings.TrimSuffix(e.Name(), ".md"), Unit: frontValue(front, "unit"), Count: frontValue(front, "count"),
-			Who: frontValue(front, "who_id"), By: frontValue(front, "added_by"), Entries: []TrackerEntry{}, path: path}
+			Who: frontValue(front, "who_id"), By: frontValue(front, "added_by"), Entries: []TrackerEntry{}, path: path,
+			PutAway: frontValue(front, "archived") == "true"}
 		t.Goal, _ = strconv.ParseFloat(frontValue(front, "goal"), 64)
 		if t.Count != "latest" {
 			t.Count = "total"
@@ -197,7 +200,7 @@ func (s *Server) withRights(me *Member, t Tracker) Tracker {
 // isn't said to exist).
 func (s *Server) visibleTracker(w http.ResponseWriter, r *http.Request, me *Member) (Tracker, bool) {
 	for _, t := range s.trackers() {
-		if t.ID == r.PathValue("id") && s.trackerSees(me, t) {
+		if t.ID == r.PathValue("id") && !t.PutAway && s.trackerSees(me, t) {
 			return t, true
 		}
 	}
@@ -210,9 +213,11 @@ func (s *Server) handleTrackers(w http.ResponseWriter, r *http.Request, me *Memb
 	if !s.progressSetup(w, me) {
 		return
 	}
+	// ?putAway=1: the ones put away that I could bring back.
+	away := r.URL.Query().Get("putAway") == "1"
 	out := []Tracker{}
 	for _, t := range s.trackers() {
-		if s.trackerSees(me, t) {
+		if t.PutAway == away && s.trackerSees(me, t) && (!away || s.withRights(me, t).CanDelete) {
 			out = append(out, s.withRights(me, t))
 		}
 	}
@@ -289,8 +294,8 @@ func (s *Server) handleAddTracker(w http.ResponseWriter, r *http.Request, me *Me
 	}
 	trackerWrites.Lock()
 	defer trackerWrites.Unlock()
-	if _, err := os.Stat(filepath.Join(s.vault.dir, trackerFolder, t.Title+".md")); err == nil {
-		writeError(w, http.StatusConflict, "there's a tracker called that already")
+	if why := s.trackerNameTaken(t.Title); why != "" {
+		writeError(w, http.StatusConflict, why)
 		return
 	}
 	if err := s.writeTracker(t); err != nil {
@@ -326,12 +331,11 @@ func (s *Server) handleTracker(w http.ResponseWriter, r *http.Request, me *Membe
 			writeError(w, http.StatusForbidden, cantDeleteWhy(t.By, s.nameOf(t.By)))
 			return
 		}
-		journalBefore(t.path)
-		if err := os.Remove(t.path); err != nil {
+		if err := s.putAwayNote(t.path, nil); err != nil {
 			writeError(w, http.StatusInternalServerError, "couldn't remove it")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "putAway": true})
 		return
 	}
 	if !s.trackerEdits(me, t) {
@@ -349,8 +353,8 @@ func (s *Server) handleTracker(w http.ResponseWriter, r *http.Request, me *Membe
 		return
 	}
 	if !strings.EqualFold(old, t.Title) {
-		if _, err := os.Stat(filepath.Join(s.vault.dir, trackerFolder, t.Title+".md")); err == nil {
-			writeError(w, http.StatusConflict, "there's a tracker called that already")
+		if why := s.trackerNameTaken(t.Title); why != "" {
+			writeError(w, http.StatusConflict, why)
 			return
 		}
 	}
@@ -359,6 +363,48 @@ func (s *Server) handleTracker(w http.ResponseWriter, r *http.Request, me *Membe
 		return
 	}
 	s.trackerReply(w, me, t.ID)
+}
+
+// trackerNameTaken: why a tracker can't be called that ("" if it can): each is a note by its name,
+// put away ones too.
+func (s *Server) trackerNameTaken(title string) string {
+	for _, t := range s.trackers() {
+		if strings.EqualFold(t.Title, title) {
+			if t.PutAway {
+				return "there's one called that put away: bring it back instead"
+			}
+			return "there's a tracker called that already"
+		}
+	}
+	if _, err := os.Stat(filepath.Join(s.vault.dir, trackerFolder, title+".md")); err == nil {
+		return "there's a tracker called that already"
+	}
+	return ""
+}
+
+// POST /api/progress/{id}/restore: bring back a tracker that was put away (whoever could remove it).
+func (s *Server) handleRestoreTracker(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.progressSetup(w, me) {
+		return
+	}
+	trackerWrites.Lock()
+	defer trackerWrites.Unlock()
+	for _, t := range s.trackers() {
+		if t.ID != r.PathValue("id") || !t.PutAway || !s.trackerSees(me, t) {
+			continue
+		}
+		if !s.withRights(me, t).CanDelete {
+			writeError(w, http.StatusForbidden, cantDeleteWhy(t.By, s.nameOf(t.By)))
+			return
+		}
+		if err := s.bringBackNote(t.path); err != nil {
+			writeError(w, http.StatusInternalServerError, "couldn't bring it back")
+			return
+		}
+		s.trackerReply(w, me, t.ID)
+		return
+	}
+	writeError(w, http.StatusNotFound, "nothing put away with that id")
 }
 
 // POST /api/progress/{id}/entries {date, value, note}: add an entry.

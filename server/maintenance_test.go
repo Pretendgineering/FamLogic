@@ -268,6 +268,33 @@ func TestProgressTracker(t *testing.T) {
 	if st, _ := e.status("DELETE", "/api/progress/"+fid, f.mom, nil); st != 200 {
 		t.Fatalf("Mom deletes hers: %d", st)
 	}
+	// Removing puts it away: gone from the list, kept with its entries, and back again (by whoever
+	// could remove it). Its name stays taken meanwhile.
+	if sees(f.teen, fid) {
+		t.Fatal("a removed tracker is still listed")
+	}
+	if st, _ := e.status("POST", "/api/progress", f.mom, map[string]any{"title": "Holiday fund"}); st != 409 {
+		t.Fatalf("a second Holiday fund while one is put away: %d", st)
+	}
+	_, away := e.status("GET", "/api/progress?putAway=1", f.mom, nil)
+	if !strings.Contains(asJSON(away), fid) {
+		t.Fatalf("not among the put away: %v", away)
+	}
+	if st, _ := e.status("POST", "/api/progress/"+fid+"/restore", f.dad, nil); st != 403 {
+		t.Fatalf("Dad brought back Mom's: %d", st)
+	}
+	mom, _ := e.app.store.MemberByID(f.momID)
+	if r, _ := e.app.runCall(mom, "progress", `{"op":"restore","tracker":"holiday"}`); !strings.Contains(asJSON(r), `"current":150.5`) {
+		got := asJSON(r)
+		t.Fatalf("Steward restore (entries kept): %s", got)
+	}
+	if !sees(f.teen, fid) {
+		t.Fatal("not back")
+	}
+	if r, _ := e.app.runCall(mom, "progress", `{"op":"remove","tracker":"Holiday fund"}`); !strings.Contains(asJSON(r), "putAway") {
+		got := asJSON(r)
+		t.Fatalf("Steward remove: %s", got)
+	}
 	// The kid (younger) looks but doesn't start one for the family.
 	if st, _ := e.status("POST", "/api/progress", f.kid, map[string]any{"title": "Kid fund"}); st != 403 {
 		t.Fatalf("a younger child started a family tracker: %d", st)
