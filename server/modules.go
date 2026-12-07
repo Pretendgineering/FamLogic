@@ -37,7 +37,10 @@ var allModules = []ModuleInfo{
 	{"routines", "Routines", "Checklists that change with the day.", true, true, "tasks", ""},
 	{"meals", "Meals", "Meal plans and recipes.", true, false, "", ""},
 	{"display", "Family display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false, "", ""},
-	{"agents", "Steward", "Your family's Steward, and API keys for your own agent.", true, false, "", ""},
+	{"agents", "Steward", "Your family's built-in AI helper: tell it what to add, change or remove.", true, false, "", ""},
+	// 0.93: keys for an agent of your own (Hermes, OpenClaw, Claude Desktop…) over MCP and the
+	// HTTP API, on their own switch, so they work with Steward off.
+	{"api", "AI & API access", "Keys for your own AI agent (Hermes, OpenClaw, Claude Desktop, any MCP client) or scripts, with or without Steward.", true, false, "", ""},
 	// Coming soon: they can be switched on now (a placeholder, and Assistant can keep
 	// their notes in the vault already) and fill in as each is built.
 	{"outings", "Health", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false, "", ""},
@@ -67,6 +70,9 @@ func moduleCatalogByID(id string) (ModuleInfo, bool) {
 type ModuleSettings struct {
 	Enabled   map[string]bool `json:"enabled"`
 	SetupDone bool            `json:"setupDone"`
+	// APISwitch: saved since "AI & API access" had its own switch. Before, Steward's switch also
+	// let keys in, so a family that had it on keeps its keys working.
+	APISwitch bool `json:"apiSwitch,omitempty"`
 }
 
 func moduleKnown(id string) bool {
@@ -80,6 +86,10 @@ func (s *Store) modulesLocked() ModuleSettings {
 	if s.d.Modules != nil {
 		m := *s.d.Modules
 		m.Enabled = withMaintenance(withTaskParts(m.Enabled))
+		if !m.APISwitch && m.Enabled["agents"] && !m.Enabled["api"] {
+			m.Enabled = cloneBoolMap(m.Enabled)
+			m.Enabled["api"] = true
+		}
 		return m
 	}
 	if len(s.d.Members) > 0 {
@@ -164,7 +174,7 @@ func (s *Store) SetModules(enabled map[string]bool, setupDone bool) error {
 			clean[id] = true
 		}
 	}
-	s.d.Modules = &ModuleSettings{Enabled: clean, SetupDone: setupDone || s.modulesLocked().SetupDone}
+	s.d.Modules = &ModuleSettings{Enabled: clean, SetupDone: setupDone || s.modulesLocked().SetupDone, APISwitch: true}
 	return s.saveLocked()
 }
 
@@ -241,7 +251,16 @@ func (s *Server) handleDeviceSetModules(w http.ResponseWriter, r *http.Request, 
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if err := s.store.SetModules(body.Enabled, true); err != nil {
+	// Only what's sent changes: the app's Tools page sends the one it switched, and everything
+	// else stays as it was (before 0.93 the rest went off).
+	merged := s.store.Modules().Enabled
+	for id, on := range body.Enabled {
+		merged[id] = on
+		if slices.Contains(taskParts, id) {
+			merged["tasks"] = on // a part switches Tasks, and so the others
+		}
+	}
+	if err := s.store.SetModules(merged, true); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save")
 		return
 	}

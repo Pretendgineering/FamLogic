@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -116,7 +118,7 @@ func TestMCP(t *testing.T) {
 	f := newChatFamily(t)
 	e := f.e
 	e.cookie = f.owner
-	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "chores": true, "todos": true, "agents": true}, "setupDone": true})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "chores": true, "todos": true, "api": true}, "setupDone": true})
 	_, k := e.status("POST", "/api/admin/keys", "", map[string]any{"name": "Hermes", "scopes": []string{"lists"}})
 	key := k["key"].(string)
 	call := func(body string) map[string]any {
@@ -199,5 +201,80 @@ func TestEvalStop(t *testing.T) {
 	}
 	if full := runEval(context.Background(), AssistantEndpoint{URL: llm.URL, Model: "fake", Source: "server"}, "skills", []string{"quick"}, nil); full.Stopped || len(full.Results) != full.Total {
 		t.Fatalf("a full run: stopped %v, %d of %d", full.Stopped, len(full.Results), full.Total)
+	}
+}
+
+// Every Steward action can be used by an outside agent with some scope (web search aside: an
+// agent has its own), so MCP keeps up with Steward.
+func TestEveryActionHasAScope(t *testing.T) {
+	for _, tool := range assistantTools {
+		if tool.name == "web_search" {
+			continue
+		}
+		sc := actionScope[tool.name]
+		if !slices.ContainsFunc(keyScopes, func(k struct{ ID, Text string }) bool { return k.ID == sc }) {
+			t.Errorf("%s has no key scope (%q)", tool.name, sc)
+		}
+	}
+}
+
+// A grown-up's own key: their agent (Hermes as their personal steward) acts as them, with their
+// own things and nobody else's, over MCP and HTTP, with Steward switched off.
+func TestOwnAgentKey(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "progress": true, "api": true}, "setupDone": true})
+	e.cookie = nil
+	e.status("POST", "/api/progress", f.mom, map[string]any{"title": "Mom weight", "mine": true})
+	e.status("POST", "/api/progress", f.dad, map[string]any{"title": "Dad run", "mine": true})
+	if st, _ := e.status("POST", "/api/me/keys", f.kid, map[string]any{"name": "Kid bot", "scopes": []string{"progress"}}); st != 403 {
+		t.Fatalf("a child made a key: %d", st)
+	}
+	st, k := e.status("POST", "/api/me/keys", f.mom, map[string]any{"name": "Hermes", "scopes": []string{"progress", "chat"}})
+	if st != 200 || k["info"].(map[string]any)["member"] != f.momID {
+		t.Fatalf("mom's key: %d %v", st, k)
+	}
+	key := k["key"].(string)
+	// The family's agent can't have chat: it's in nobody's chats.
+	e.cookie = f.owner
+	if st, _ := e.status("POST", "/api/admin/keys", "", map[string]any{"name": "Family bot", "scopes": []string{"chat"}}); st != 400 {
+		t.Fatalf("a family key with chat: %d", st)
+	}
+	e.cookie = nil
+	mcp := func(body string) string {
+		req, _ := http.NewRequest("POST", e.srv.URL+"/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+key)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return string(b)
+	}
+	got := mcp(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"act","arguments":{"action":"progress","args":{"op":"list"}}}}`)
+	if !strings.Contains(got, "Mom weight") || strings.Contains(got, "Dad run") {
+		t.Fatalf("mom's agent sees: %s", got)
+	}
+	if st, b := e.status("GET", "/api/progress", key, nil); st != 200 || !strings.Contains(asJSON(b), "Mom weight") || strings.Contains(asJSON(b), "Dad run") {
+		t.Fatalf("over HTTP: %d %v", st, b)
+	}
+	// A key can't make keys, and only its owner revokes it.
+	if st, _ := e.status("GET", "/api/me/keys", key, nil); st != 403 {
+		t.Fatalf("a key reached its keys: %d", st)
+	}
+	id := k["info"].(map[string]any)["id"].(string)
+	if st, _ := e.status("DELETE", "/api/me/keys/"+id, f.dad, nil); st != 404 {
+		t.Fatalf("dad revoked mom's key: %d", st)
+	}
+	if _, l := e.status("GET", "/api/me/keys", f.mom, nil); len(l["keys"].([]any)) != 1 {
+		t.Fatalf("mom's keys: %v", l)
+	}
+	if st, _ := e.status("DELETE", "/api/me/keys/"+id, f.mom, nil); st != 204 {
+		t.Fatalf("revoke: %d", st)
+	}
+	if st, _ := e.status("GET", "/api/progress", key, nil); st != 401 {
+		t.Fatalf("a revoked key still works: %d", st)
 	}
 }

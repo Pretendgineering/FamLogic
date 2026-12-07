@@ -2839,6 +2839,7 @@ const MODULE_QUESTIONS = [
   ["To-dos, shopping lists, chores (maybe with points for the children) or daily routines?", ["tasks"]],
   ["Plan meals and keep recipes?", ["meals"]],
   ["An AI helper you can just tell things to?", ["agents"]],
+  ["Your own AI agent (Hermes, OpenClaw, Claude Desktop) or scripts working with the family's things?", ["api"]],
   ["Pets?", ["profiles"]],
   ["A car, or a few?", ["garage"]],
   ["A home to look after, owned or rented (filters, trash day)?", ["homestead"]],
@@ -2863,7 +2864,7 @@ const chosenModules = (target) => Object.fromEntries([...target.querySelectorAll
 
 function renderSettings() {
   if (!isAdmin() && settingsTab !== "look") settingsTab = "look";
-  if (settingsTab === "look") drawNavOrder();
+  if (settingsTab === "look") { drawNavOrder(); drawOwnKeys(); }
   document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.sub === settingsTab)));
   document.querySelectorAll("[data-sub-panel]").forEach((p) => { p.hidden = p.dataset.subPanel !== settingsTab; });
   // The module list is drawn again only when the modules themselves changed: redrawing it on
@@ -3909,7 +3910,7 @@ function aiPage(d, full, redraw) {
   const parts = [];
   if (full) {
     const on = (moduleInfo("agents") || {}).enabled;
-    if (!on) parts.push(el("p", { class: "banner" }, "Switch on ", el("strong", {}, "Steward"), " in Modules for any of this to work."));
+    if (!on) parts.push(el("p", { class: "banner" }, "Steward is off in Modules. ", (moduleInfo("api") || {}).enabled ? "Outside agents (below) still work: they have their own switch, AI & API access." : "Switch on Steward for the family's helper, or AI & API access for an agent of your own."));
   }
   // 1. On or off, and who.
   const [en, enRow] = aiSwitch(c.enabled, "Let the family use Steward", "The round button in the corner of each page, in the app and here.");
@@ -4312,6 +4313,41 @@ function testCard(d) {
   return sec;
 }
 
+// Your own AI agent (Settings → Look): a key for an agent that acts as you (Hermes or OpenClaw as
+// your personal steward), with your permissions and your own things, nobody else's. Works with
+// Steward off; needs AI & API access on. Grown-ups only (the server says).
+async function drawOwnKeys() {
+  const box = $("#own-keys");
+  if (!box) return;
+  if (!me.member || !moduleOn("api")) { box.replaceChildren(); return; }
+  let d;
+  try { d = await api("GET", "/api/me/keys"); } catch (_) { box.replaceChildren(); return; }
+  const scopes = el("div", { class: "ai-scopes" }, ...d.scopes.map((sc) => {
+    const i = el("input", { type: "checkbox", class: "switch", role: "switch", value: sc.id, ...(["location", "notes", "budget"].includes(sc.id) ? {} : { checked: "" }) });
+    return el("label", { class: "ai-switch" }, el("span", { class: "grow" }, el("span", { class: "title" }, sc.id.charAt(0).toUpperCase() + sc.id.slice(1)), el("span", { class: "sub" }, sc.text)), i);
+  }));
+  const name = el("input", { placeholder: "e.g. Hermes on my laptop", maxlength: "40", required: "" });
+  const days = el("select", { "aria-label": "Expires" }, ...[["90", "Expires in 90 days"], ["365", "In a year"], ["30", "In 30 days"], ["0", "Never expires"]].map(([v, t]) => el("option", { value: v }, t)));
+  const shown = el("div");
+  const form = el("form", { class: "ai-form" }, el("label", {}, "Name", name), el("p", { class: "muted small" }, "It may:"), scopes, el("div", { class: "row end" }, days, el("button", { type: "submit" }, "Make a key")));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      const res = await api("POST", "/api/me/keys", { name: name.value.trim(), scopes: [...scopes.querySelectorAll("input:checked")].map((i) => i.value), days: Number(days.value) });
+      await drawOwnKeys();
+      $("#own-keys .own-key-shown").replaceChildren(el("p", {}, el("strong", {}, "Copy this key now: "), "it won't be shown again."),
+        el("div", { class: "copy" }, el("input", { readonly: "", value: res.key }), el("button", { type: "button", class: "secondary", onclick: (e) => { navigator.clipboard.writeText(res.key); e.target.textContent = "Copied"; } }, "Copy")));
+    } catch (err) { alert(err.message); }
+  });
+  const list = d.keys.map((k) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, k.name, " ", el("code", {}, k.prefix + "…")),
+    el("div", { class: "sub" }, [k.scopes.join(", "), k.expires ? (k.expires < Date.now() ? "expired" : `expires ${new Date(k.expires).toLocaleDateString()}`) : "never expires", k.uses ? `used ${k.uses} times` : "not used yet"].join(" · "))),
+    el("button", { type: "button", class: "secondary small", onclick: async () => { if (confirm(`Revoke "${k.name}"? It stops working at once.`)) { try { await api("DELETE", `/api/me/keys/${k.id}`); drawOwnKeys(); } catch (err) { alert(err.message); } } } }, "Revoke")));
+  box.replaceChildren(el("h2", {}, "Your own AI agent"),
+    el("p", { class: "muted small" }, "An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own lists and calendar, nobody else's. Give it this address and a key."),
+    el("div", { class: "copy" }, el("input", { readonly: "", value: d.mcpURL, "aria-label": "MCP address" }), el("button", { type: "button", class: "secondary", onclick: (e) => { navigator.clipboard.writeText(d.mcpURL); e.target.textContent = "Copied"; } }, "Copy")),
+    list.length ? el("ul", { class: "list" }, ...list) : null, el("details", {}, el("summary", {}, "Make a key"), form), el("div", { class: "own-key-shown" }));
+}
+
 function agentsCard(d) {
   const box = el("div");
   (async () => {
@@ -4323,15 +4359,19 @@ function agentsCard(d) {
       return el("label", { class: "ai-switch" }, el("span", { class: "grow" }, el("span", { class: "title" }, sc.id.charAt(0).toUpperCase() + sc.id.slice(1)), el("span", { class: "sub" }, sc.text)), i);
     }));
     const shown = el("div");
+    // Whose it is: the family's agent (a grown-up named after the key), or someone's own (it acts
+    // as them, with their permissions and their own things).
+    const grownUps = (lastMembers || []).filter((m) => !m.display && (m.role === "parent" || m.role === "grandparent"));
+    const forWho = el("select", { "aria-label": "For" }, el("option", { value: "" }, "The family's agent"), ...grownUps.map((m) => el("option", { value: m.id }, `${m.name}'s own (acts as ${m.name})`)));
     const days = el("select", {}, ...[["0", "Never"], ["30", "In 30 days"], ["90", "In 90 days"], ["365", "In a year"]].map(([v, t]) => el("option", { value: v }, t)));
     days.value = "90";
     const make = el("button", { type: "submit" }, "Make a key");
-    const form = el("form", { class: "ai-form" }, el("label", {}, "Name", name), el("p", { class: "muted small" }, "It may:"), scopes,
+    const form = el("form", { class: "ai-form" }, el("label", {}, "Name", name), el("label", {}, "For", forWho), el("p", { class: "muted small" }, "It may:"), scopes,
       el("div", { class: "row end" }, el("label", { class: "grow" }, "Expires", days), make));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       try {
-        const res = await api("POST", "/api/admin/keys", { name: name.value.trim(), scopes: [...scopes.querySelectorAll("input:checked")].map((i) => i.value), days: Number(days.value) });
+        const res = await api("POST", "/api/admin/keys", { name: name.value.trim(), member: forWho.value, scopes: [...scopes.querySelectorAll("input:checked")].map((i) => i.value).filter((v) => forWho.value || v !== "chat"), days: Number(days.value) });
         shown.replaceChildren(el("p", {}, el("strong", {}, "Copy this key now: "), "it won't be shown again."),
           el("div", { class: "copy" }, el("input", { readonly: "", value: res.key }), el("button", { type: "button", class: "secondary", onclick: (e) => { navigator.clipboard.writeText(res.key); e.target.textContent = "Copied"; } }, "Copy")));
         name.value = "";
@@ -4344,7 +4384,7 @@ function agentsCard(d) {
         const revoke = el("button", { type: "button", class: "secondary small" }, "Revoke");
         revoke.addEventListener("click", async () => { if (confirm(`Revoke "${k.name}"? It stops working at once.`)) { await api("DELETE", `/api/admin/keys/${k.id}`); drawList(await api("GET", "/api/admin/keys")); } });
         return el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, k.name, " ", el("code", {}, k.prefix + "…")),
-          el("div", { class: "sub" }, [k.scopes.join(", "), k.expires ? (k.expires < Date.now() ? "expired" : `expires ${new Date(k.expires).toLocaleDateString()}`) : "never expires",
+          el("div", { class: "sub" }, [k.member ? `acts as ${((lastMembers || []).find((m) => m.id === k.member) || {}).name || "someone who left"}` : "the family's agent", k.scopes.join(", "), k.expires ? (k.expires < Date.now() ? "expired" : `expires ${new Date(k.expires).toLocaleDateString()}`) : "never expires",
             k.uses ? `used ${k.uses} times, last ${new Date(k.lastUsed).toLocaleString()}` : "not used yet"].join(" · "))), revoke);
       }) : [el("li", { class: "muted" }, "No keys yet.")]));
       const names = Object.fromEntries(dd.keys.map((k) => [k.id, k.name]));
@@ -4357,7 +4397,8 @@ function agentsCard(d) {
       el("p", { class: "muted small" }, "For Hermes, download ", el("a", { href: "/api/v1/agent-skill", download: "SKILL.md" }, "FamLogic's skill"), " into ~/.hermes/skills/famlogic/: it teaches Hermes FamLogic once, instead of with every request. Plain HTTP is described at ", el("a", { href: "/api/v1/openapi.json", target: "_blank" }, "/api/v1/openapi.json"), "."),
       el("h3", {}, "Keys"), list, el("h3", {}, "Make a key"), form, shown, el("h3", {}, "Recent uses"), log);
   })();
-  return el("section", { class: "ai-card" }, el("h2", {}, "Outside agents"), box);
+  return el("section", { class: "ai-card" }, el("h2", {}, "Outside agents"),
+    (moduleInfo("api") || {}).enabled ? null : el("p", { class: "banner" }, "Switch on ", el("strong", {}, "AI & API access"), " in Modules for keys to work. It doesn't need Steward."), box);
 }
 
 // Lists: shared lists and to-dos (Markdown notes in the vault's Lists/ and To-dos/).

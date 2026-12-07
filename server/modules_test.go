@@ -113,4 +113,36 @@ func TestDeviceModuleSwitches(t *testing.T) {
 	if m := store.Modules(); m.Enabled["chat"] || !m.Enabled["thereabouts"] || !m.SetupDone {
 		t.Fatalf("after: %+v", m)
 	}
+	// The app's Tools page sends just the tool it switched: nothing else changes.
+	store.SetModules(map[string]bool{"thereabouts": true, "calendar": true, "tasks": true, "meals": true}, true)
+	rec := httptest.NewRecorder()
+	s.handleDeviceSetModules(rec, httptest.NewRequest("POST", "/api/modules", strings.NewReader(`{"enabled":{"progress":true}}`)), ms[0])
+	if m := store.Modules().Enabled; !m["progress"] || !m["calendar"] || !m["meals"] || !m["thereabouts"] || !m["tasks"] || !m["chores"] {
+		t.Fatalf("one tool switched others off: %v", m)
+	}
+	rec = httptest.NewRecorder()
+	s.handleDeviceSetModules(rec, httptest.NewRequest("POST", "/api/modules", strings.NewReader(`{"enabled":{"progress":false}}`)), ms[0])
+	if m := store.Modules().Enabled; m["progress"] || !m["calendar"] {
+		t.Fatalf("switching it off: %v", m)
+	}
+}
+
+// AI & API access has its own switch since 0.93: a family that had Steward on keeps its keys
+// working; once modules are saved, each goes by its own switch.
+func TestAPIModuleSplit(t *testing.T) {
+	store, _ := newStoreWithMembers(t, "Mom")
+	store.mu.Lock()
+	store.d.Modules = &ModuleSettings{Enabled: map[string]bool{"thereabouts": true, "agents": true}, SetupDone: true}
+	store.mu.Unlock()
+	if !store.Modules().Enabled["api"] {
+		t.Fatal("a family with Steward on lost its keys")
+	}
+	store.SetModules(map[string]bool{"thereabouts": true, "agents": true}, true)
+	if store.Modules().Enabled["api"] {
+		t.Fatal("switched off, it stays off")
+	}
+	store.SetModules(map[string]bool{"thereabouts": true, "api": true}, true)
+	if m := store.Modules().Enabled; !m["api"] || m["agents"] {
+		t.Fatalf("keys without Steward: %v", m)
+	}
 }

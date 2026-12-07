@@ -27,7 +27,7 @@ func newDeleteFamily(t *testing.T) *deleteFamily {
 	if err := e.app.store.SetAccess(out["member"].(map[string]any)["id"].(string), AccessAdmin, true); err != nil {
 		t.Fatal(err)
 	}
-	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "calendar": true, "lists": true, "todos": true, "agents": true}, "setupDone": true})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "calendar": true, "lists": true, "todos": true, "api": true}, "setupDone": true})
 	return &deleteFamily{chatFamily: f, gran: out["token"].(string), granID: out["member"].(map[string]any)["id"].(string)}
 }
 

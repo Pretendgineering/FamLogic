@@ -201,7 +201,7 @@ func TestAgentKeys(t *testing.T) {
 		t.Fatalf("Assistant off: %d", st)
 	}
 	e.cookie = f.owner
-	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "chores": true, "agents": true}, "setupDone": true})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "chores": true, "api": true}, "setupDone": true})
 	e.cookie = nil
 
 	// "Tell Kid to unload the dishwasher."
@@ -321,7 +321,7 @@ func TestAssistant(t *testing.T) {
 		t.Fatalf("not set up yet: %d", st)
 	}
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
-	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "chores": true, "agents": true}, "setupDone": true})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "chores": true, "agents": true, "api": true}, "setupDone": true})
 	if st, c := e.status("PUT", "/api/admin/steward", "", map[string]any{"enabled": true, "url": llm.URL, "model": "test", "key": "secret"}); st != 200 || c["hasKey"] != true {
 		t.Fatalf("config: %d %v", st, c)
 	}

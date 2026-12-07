@@ -1212,6 +1212,72 @@ private fun AccountPage(
         }
         phoneMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
+    if (!Access.isChild && !Access.isDisplay) OwnAgentCard(prefs)
+}
+
+/**
+ * Your own AI agent: a key for an agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client)
+ * that acts as you, with your permissions and your own things. Shown when the family has AI & API
+ * access on (the server answers; otherwise the card stays away).
+ */
+@Composable
+private fun OwnAgentCard(prefs: Prefs) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var data by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var made by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    val api = { Api(prefs.serverUrl, prefs.token) }
+    suspend fun load() { data = runCatching { api().call("GET", "/api/me/keys") }.getOrNull() }
+    LaunchedEffect(Unit) { load() }
+    val d = data ?: return
+    val keys = d.optJSONArray("keys") ?: org.json.JSONArray()
+    SettingsCard("Your Own AI Agent") {
+        Hint("An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own lists and calendar, nobody else's. Give it this address and a key.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(d.optString("mcpURL"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(d.optString("mcpURL"))) }) { Text("Copy") }
+        }
+        for (i in 0 until keys.length()) {
+            val k = keys.getJSONObject(i)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(k.optString("name"), style = MaterialTheme.typography.bodyLarge)
+                    Text(k.optString("prefix") + "… · " + (if (k.optInt("uses") > 0) "used ${k.optInt("uses")} times" else "not used yet"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = {
+                    scope.launch {
+                        runCatching { api().call("DELETE", "/api/me/keys/${k.optString("id")}") }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                        load()
+                    }
+                }) { Text("Revoke", color = MaterialTheme.colorScheme.error) }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(name, { name = it.take(40) }, placeholder = { Text("e.g. Hermes on my laptop") }, singleLine = true, modifier = Modifier.weight(1f))
+            Button(enabled = name.isNotBlank(), onClick = {
+                scope.launch {
+                    // Everything it could need except where people are, the whole vault and the budget
+                    // (those can be added from the console).
+                    val all = d.optJSONArray("scopes") ?: org.json.JSONArray()
+                    val scopes = org.json.JSONArray((0 until all.length()).map { all.getJSONObject(it).optString("id") }.filter { it !in setOf("location", "notes", "budget") })
+                    runCatching { api().call("POST", "/api/me/keys", org.json.JSONObject().put("name", name.trim()).put("scopes", scopes).put("days", 365)) }
+                        .onSuccess { made = it.optString("key"); name = "" }
+                        .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                    load()
+                }
+            }) { Text("Make a key") }
+        }
+        made?.let { key ->
+            Text("Copy this key now: it won't be shown again. It expires in a year.", style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(key, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(key)) }) { Text("Copy") }
+            }
+        }
+    }
 }
 
 /** Your icon (an emoji and a color), at the top of Customize. */

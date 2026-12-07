@@ -133,7 +133,7 @@ func TestAssistantRecipe(t *testing.T) {
 	}))
 	defer llm.Close()
 	e.do("POST", "/api/admin/login", "", map[string]string{"password": "correct horse"})
-	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "meals": true, "agents": true}, "setupDone": true})
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "meals": true, "agents": true, "api": true}, "setupDone": true})
 	e.status("PUT", "/api/admin/steward", "", map[string]any{"enabled": true, "url": llm.URL, "model": "test", "key": "secret"})
 	if st, res := e.status("POST", "/api/steward", f.mom, map[string]any{"text": "Save my banana bread: three bananas, two cups of flour, an egg..."}); st != 200 || !strings.Contains(res["reply"].(string), "Saved") {
 		t.Fatalf("say: %d %v", st, res)

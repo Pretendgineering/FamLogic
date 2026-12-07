@@ -1,9 +1,10 @@
 package main
 
-// FamLogic for outside AI agents: the same skills and actions Assistant uses, over
-// the Model Context Protocol (MCP), so an agent like Hermes, Claude Desktop or any
-// MCP client can look after the family's chores, calendar and lists with an API
-// key (Settings → AI). It's small on purpose: the agent sees three tools (the skill
+// FamLogic for outside AI agents: the same skills and actions Steward uses, over
+// the Model Context Protocol (MCP), so an agent like Hermes, OpenClaw, Claude Desktop or
+// any MCP client can look after the family's things with an API key: the family's agent
+// (Settings → AI), or someone's own that acts as them (Settings → Look). It works with
+// Steward switched off: it has its own switch, AI & API access. It's small on purpose: the agent sees three tools (the skill
 // index, open_skill and act) and opens only the skills it needs, so its prompt
 // doesn't fill up with FamLogic.
 //
@@ -27,8 +28,10 @@ import (
 var actionScope = map[string]string{
 	"web_search": "read", "list_reminders": "people", "add_reminder": "people", "list_pantry": "meals", "add_pantry": "meals", "list_routines": "lists", "add_routine": "lists", "start_routine": "lists", "list_vehicles": "vehicles", "log_fuel": "vehicles", "log_service": "vehicles", "list_people": "people", "read_feed": "feed", "ask_a_parent": "people",
 	"list_chores": "chores", "add_chore": "chores", "complete_chore": "chores", "list_rewards": "chores",
-	"list_events": "calendar", "add_event": "calendar",
-	"list_lists": "lists", "add_to_list": "lists", "make_list": "lists", "tick_list_item": "lists",
+	"list_events": "calendar", "add_event": "calendar", "edit_event": "calendar", "delete_event": "calendar",
+	"list_lists": "lists", "add_to_list": "lists", "make_list": "lists", "tick_list_item": "lists", "edit_list_item": "lists", "remove_list_item": "lists",
+	"update_chore": "chores", "update_routine": "lists", "stop_routine": "lists",
+	"upkeep": "vehicles", "progress": "progress",
 	"list_meals": "meals", "plan_meal": "meals", "add_recipe": "meals", "shop_recipe": "meals",
 	"list_profiles": "profiles", "set_profile": "profiles",
 	"get_home": "home", "set_home": "home",
@@ -76,8 +79,8 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "send a FamLogic API key (Settings → AI) as Authorization: Bearer fl_...")
 		return
 	}
-	if !s.store.Modules().Enabled["agents"] {
-		writeError(w, http.StatusForbidden, "AI & API access is switched off for this family")
+	if !s.store.Modules().Enabled["api"] {
+		writeError(w, http.StatusForbidden, "AI & API access is switched off for this family (Settings → Modules)")
 		return
 	}
 	k := s.store.useKey(strings.TrimSpace(token), r)
@@ -121,6 +124,14 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// mcpActingAs: who the agent is, for its instructions.
+func (s *Server) mcpActingAs(k *APIKey) string {
+	if m := s.agentMember(k); m != nil && k.Member != "" {
+		return "\nYou act as " + m.Name + ", their own agent: you see and change what they can, including their own things, and nobody else's."
+	}
+	return "\nYou are the family's agent, called " + k.Name + "."
+}
+
 func (s *Server) mcpOne(k *APIKey, req rpcReq) map[string]any {
 	if len(req.ID) == 0 { // a notification (initialized, cancelled): nothing to say back
 		return nil
@@ -139,7 +150,7 @@ func (s *Server) mcpOne(k *APIKey, req rpcReq) map[string]any {
 			"protocolVersion": pv,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "famlogic", "title": "FamLogic", "version": version},
-			"instructions":    mcpInstructions + "\nSkills:\n" + skillIndex(k.Scopes),
+			"instructions":    mcpInstructions + s.mcpActingAs(k) + "\nSkills:\n" + skillIndex(k.Scopes),
 		})
 	case "ping":
 		return rpcResult(req.ID, map[string]any{})
@@ -180,8 +191,12 @@ func (s *Server) mcpCall(k *APIKey, name string, args map[string]any) (string, b
 			return fmt.Sprintf("this key may not do %s (it needs the %q scope; Settings → AI → keys)", action, actionScope[action]), true
 		}
 	}
+	me := s.agentMember(k)
+	if me == nil {
+		return "the person this key is for has left the family", true
+	}
 	b, _ := json.Marshal(args)
-	result, _ := s.runCall(agentMember(k), name, string(b))
+	result, _ := s.runCall(me, name, string(b))
 	out := compactResult(result)
 	m, _ := result.(map[string]any)
 	return out, m != nil && m["error"] != nil
