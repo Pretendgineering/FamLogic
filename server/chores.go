@@ -63,6 +63,13 @@ type Chore struct {
 	Ends     string        `json:"ends,omitempty"`
 	EndLeave []string      `json:"endLeave,omitempty"`
 	Missed   []ChoreMissed `json:"missed,omitempty"`
+	// Starts on the day it's due (task_conditions.go): not before a time (HH:MM) and/or not until
+	// someone it's for arrives at one of StartArrive's places (Started: the day someone did).
+	// NotYet: due today but not started, so not something to do now (and no fence reminder).
+	Starts      string   `json:"starts,omitempty"`
+	StartArrive []string `json:"startArrive,omitempty"`
+	Started     string   `json:"started,omitempty"`
+	NotYet      bool     `json:"notYet,omitempty"`
 }
 
 // ChoreMissed is a day a chore ended without being done.
@@ -284,6 +291,10 @@ func (c *chores) parse(n *note, members []Member) Chore {
 	sort.SliceStable(ch.Done, func(i, j int) bool { return ch.Done[i].Date > ch.Done[j].Date })
 	sort.SliceStable(ch.Missed, func(i, j int) bool { return ch.Missed[i].Date > ch.Missed[j].Date })
 	ch.Finished = ch.Every == "" && len(ch.Done) > 0
+	ch.Starts, _ = n.field("starts")
+	ch.StartArrive = fieldList(n, "start_arrive")
+	ch.Started, _ = n.field("started")
+	ch.NotYet = choreNotYet(ch, time.Now())
 	return ch
 }
 
@@ -362,6 +373,10 @@ type ChoreInput struct {
 	// Ends: a cutoff (HH:MM, "" for none); EndLeave: places whose leaving ends it ([] for none).
 	Ends     *string   `json:"ends"`
 	EndLeave *[]string `json:"endLeave"`
+	// Starts: not before a time (HH:MM, "" for none) on the day it's due; StartArrive: not until
+	// someone it's for arrives at one of these places ([] for none).
+	Starts      *string   `json:"starts"`
+	StartArrive *[]string `json:"startArrive"`
 }
 
 // validEvery checks a repeat rule.
@@ -486,6 +501,12 @@ func (c *chores) create(in ChoreInput, members []Member) (Chore, error) {
 	if in.EndLeave != nil && len(*in.EndLeave) > 0 {
 		fields = append(fields, [2]string{"end_leave", placesField(*in.EndLeave)})
 	}
+	if st := deref(in.Starts); st != "" {
+		fields = append(fields, [2]string{"starts", st})
+	}
+	if in.StartArrive != nil && len(*in.StartArrive) > 0 {
+		fields = append(fields, [2]string{"start_arrive", placesField(*in.StartArrive)})
+	}
 	if f := strings.TrimSpace(deref(in.Fence)); f != "" {
 		fields = append(fields, [2]string{"fence", yamlString(f)})
 	}
@@ -533,6 +554,12 @@ func (c *chores) update(id string, in ChoreInput, members []Member) (Chore, erro
 	}
 	if in.EndLeave != nil {
 		fields = append(fields, [2]string{"end_leave", placesField(*in.EndLeave)})
+	}
+	if in.Starts != nil {
+		fields = append(fields, [2]string{"starts", *in.Starts})
+	}
+	if in.StartArrive != nil {
+		fields = append(fields, [2]string{"start_arrive", placesField(*in.StartArrive)}, [2]string{"started", ""})
 	}
 	if in.Fence != nil {
 		fields = append(fields, [2]string{"fence", yamlString(strings.TrimSpace(*in.Fence))})

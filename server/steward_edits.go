@@ -177,17 +177,20 @@ var stewardEditTools = []assistantTool{
 			return s.callAs(me, s.handleDeleteEvent, "DELETE", target, map[string]string{"id": id}, nil)
 		}},
 	{"edit_list_item", "Change an item on a list or to-do: its words, who it's for, its day, link or points. Anything not given stays as it is.", obj(map[string]any{
-		"list_id": str("The list's id"),
-		"item_id": str("The item's id"),
-		"text":    str("New words"),
-		"who":     str("Name of who it's for now (empty: anyone)"),
-		"due":     str("Day it's due, YYYY-MM-DD (empty to clear)"),
-		"url":     str("A link (https://…), empty to clear"),
-		"points":  map[string]any{"type": "integer", "description": "Points for doing it (parents only)"},
+		"list_id":     str("The list's id"),
+		"item_id":     str("The item's id"),
+		"text":        str("New words"),
+		"who":         str("Name of who it's for now (empty: anyone)"),
+		"due":         str("Day it's due, YYYY-MM-DD (empty to clear)"),
+		"url":         str("A link (https://…), empty to clear"),
+		"points":      map[string]any{"type": "integer", "description": "Points for doing it (parents only)"},
+		"startArrive": str("Place: starts on arriving"),
+		"endsAt":      str("YYYY-MM-DD HH:MM it ends by"),
+		"endLeave":    str("Place: ends on leaving"),
 	}, "list_id", "item_id"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{}
-			optional(a, body, map[string]string{"text": "text", "due": "due", "url": "url", "points": "points"})
+			optional(a, body, map[string]string{"text": "text", "due": "due", "url": "url", "points": "points", "startArrive": "startArrive", "endsAt": "endsAt", "endLeave": "endLeave"})
 			if given(a, "who") {
 				body["who"] = ""
 				if w := argStr(a, "who"); w != "" {
@@ -208,22 +211,24 @@ var stewardEditTools = []assistantTool{
 			id, item := argStr(a, "list_id"), argStr(a, "item_id")
 			return s.callAs(me, s.handleRemoveItem, "DELETE", "/api/lists/"+url.PathEscape(id)+"/items/"+url.PathEscape(item), map[string]string{"id": id, "item": item}, nil)
 		}},
-	{"update_chore", "Change a chore (parents): its name, who does it, how often, next due day, time of day, stars, notes or fence. Anything not given stays as it is.", obj(map[string]any{
-		"chore_id": str("The chore's id (from list_chores)"),
-		"title":    str("New name"),
-		"who":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names of who does it now"},
-		"every":    str("day, weekdays, week, 2 weeks, month, or days like mon,thu; empty for once"),
-		"due":      str("Next day it's due, YYYY-MM-DD"),
-		"when":     str("Time of day: morning, evening, or HH:MM"),
-		"stars":    map[string]any{"type": "integer", "description": "Stars for doing it"},
-		"notes":    str("Notes"),
-		"fence":    str("A fence's name to remind at; empty for none"),
-		"ends":     str("HH:MM it's missed by; empty for none"),
-		"endLeave": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Places: missed on leaving"},
+	{"update_chore", "Change a chore (parents); anything not given stays as it is.", obj(map[string]any{
+		"chore_id":    str("The chore's id (from list_chores)"),
+		"title":       str("New name"),
+		"who":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names of who does it now"},
+		"every":       str("day, weekdays, week, 2 weeks, month, or days like mon,thu; empty for once"),
+		"due":         str("Next day it's due, YYYY-MM-DD"),
+		"when":        str("Time of day: morning, evening, or HH:MM"),
+		"stars":       map[string]any{"type": "integer", "description": "Stars for doing it"},
+		"notes":       str("Notes"),
+		"fence":       str("A fence's name to remind at; empty for none"),
+		"ends":        str("HH:MM it's missed by; empty for none"),
+		"endLeave":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Places: missed on leaving"},
+		"starts":      str("HH:MM it starts"),
+		"startArrive": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Places: starts on arriving"},
 	}, "chore_id"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{}
-			optional(a, body, map[string]string{"title": "title", "every": "every", "due": "due", "when": "when", "stars": "stars", "notes": "notes", "fence": "fence", "ends": "ends", "endLeave": "endLeave"})
+			optional(a, body, map[string]string{"title": "title", "every": "every", "due": "due", "when": "when", "stars": "stars", "notes": "notes", "fence": "fence", "ends": "ends", "endLeave": "endLeave", "starts": "starts", "startArrive": "startArrive"})
 			if given(a, "who") {
 				body["who"] = s.peopleIDs(a["who"])
 			}

@@ -38,8 +38,10 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 		s.choresLeave(memberID, placeName) // chores that end on leaving
 	}
 	if !leaving {
-		s.listsArrive(memberID, placeName) // lists that start on arriving (first, so their items can remind there)
+		s.listsArrive(memberID, placeName)  // lists that start on arriving (first, so their items can remind there)
+		s.choresArrive(memberID, placeName) // chores that start on arriving
 	}
+	s.itemsPlace(memberID, placeName, leaving) // to-dos that start on arriving or end on leaving, lists that end on leaving
 	if s.vault == nil || placeName == "" {
 		return
 	}
@@ -51,7 +53,7 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 	if s.chores != nil && s.store.Modules().Enabled["chores"] && !leaving {
 		if all, err := s.chores.list(members, false); err == nil {
 			for _, c := range all {
-				if !same(c.Fence) || c.Finished || (c.Due != "" && c.Due > today()) {
+				if !same(c.Fence) || c.Finished || c.NotYet || (c.Due != "" && c.Due > today()) {
 					continue
 				}
 				if len(c.Who) > 0 && !containsStr(c.Who, memberID) {

@@ -118,9 +118,11 @@ func (s *Server) choreEndsAt(now time.Time) bool {
 	return changed
 }
 
-// KeepChoreEnds looks once a minute for chores whose cutoff has passed.
+// KeepChoreEnds looks once a minute for chores whose cutoff has passed (and to-dos and lists
+// whose end time has: task_conditions.go).
 func (s *Server) KeepChoreEnds(ctx context.Context) {
 	s.choreEndsAt(time.Now()) // days that went by while the server was down
+	s.taskEndsAt(time.Now())
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -129,6 +131,7 @@ func (s *Server) KeepChoreEnds(ctx context.Context) {
 			return
 		case now := <-t.C:
 			s.choreEndsAt(now)
+			s.taskEndsAt(now)
 		}
 	}
 }

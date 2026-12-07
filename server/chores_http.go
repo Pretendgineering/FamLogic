@@ -106,6 +106,12 @@ func validChoreInput(in ChoreInput, members []Member, creating bool) string {
 	if in.Ends != nil && *in.Ends != "" && !clockOnly.MatchString(*in.Ends) {
 		return "ends is a time of day: HH:MM"
 	}
+	if in.Starts != nil && *in.Starts != "" && !clockOnly.MatchString(*in.Starts) {
+		return "starts is a time of day: HH:MM"
+	}
+	if deref(in.Starts) != "" && deref(in.Ends) != "" && endsMinutes(*in.Starts) >= endsMinutes(*in.Ends) {
+		return "it can't start after it ends"
+	}
 	if creating && (deref(in.Ends) != "" || len(derefList(in.EndLeave)) > 0) && deref(in.Every) == "" {
 		return "only a repeating chore ends without being done"
 	}
@@ -459,26 +465,21 @@ func (s *Server) handleStars(w http.ResponseWriter, r *http.Request, me *Member)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// choreEndPlaces: the places a chore ends on leaving, by their own names, from places the person
-// setting it can see.
+// choreEndPlaces: the places a chore ends on leaving (and starts on arriving), by their own
+// names, from places the person setting it can see.
 func (s *Server) choreEndPlaces(me *Member, in *ChoreInput) string {
-	if in.EndLeave == nil {
-		return ""
-	}
-	places := s.store.PlacesFor(me.ID)
-	var names []string
-	for _, a := range *in.EndLeave {
-		if a = strings.TrimSpace(a); a == "" {
+	for _, p := range []**[]string{&in.EndLeave, &in.StartArrive} {
+		if *p == nil {
 			continue
 		}
-		j := slices.IndexFunc(places, func(p Place) bool { return strings.EqualFold(p.Name, a) })
-		if j < 0 {
-			return "no place called " + a
+		got, msg := s.placeNames(me, **p)
+		if msg != "" {
+			return msg
 		}
-		if !slices.Contains(names, places[j].Name) {
-			names = append(names, places[j].Name)
+		if got == nil {
+			got = []string{}
 		}
+		*p = &got
 	}
-	in.EndLeave = &names
 	return ""
 }

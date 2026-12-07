@@ -184,6 +184,11 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.95.0: Starts and ends for to-dos, lists and chores
+- **To-dos:** besides a start day, a to-do can start at a time, or once someone it's for gets to a place; and end at a day and time, or when they leave a place. One that ends without being done says so and leaves Mine; ticking it afterwards still counts. Console: "Starts and ends" in the item editor; app: "Starts and ends…"; Steward can set the place and end ones.
+- **Lists:** a list can end on a day (and time) or when someone it's for leaves a place, along with starting on arrival. What isn't done by then ends with it. Changing the end reopens it.
+- **Chores:** a chore can start at a time, or once someone it's for arrives somewhere, on the day it's due. Until then it shows "not yet" and stays out of Mine and place reminders. Ends work as before.
+
 ### ✅ 0.94.0: Tagging says whose calendar it's on
 - **Calendar:** an event with nobody tagged (or everyone) is the family's: everyone sees it, and the TV shows it. Tagging only some people makes it theirs: only they and whoever added it see it, in the console, the app, Steward, agents, phone sync and the evening wrap-up, and it's not on the TV. Pets never narrow it. The event form says so under "Who", and Steward leaves "who" empty for family things.
 - **Admin Mode reaches children's calendars:** an admin in Admin Mode sees children's events (ones a child added or is tagged in, personal ones included), never another grown-up's. Without Admin Mode, an admin's calendar is their own like anyone's.

@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -42,11 +43,21 @@ type ListItem struct {
 	Due  string `json:"due,omitempty"`
 	// Starts: not before this day (🛫 YYYY-MM-DD, as Obsidian's Tasks plugin writes it). Until
 	// then it's NotYet: left out of what's to do now, and its fence reminder doesn't go off.
-	Starts  string `json:"starts,omitempty"`
-	NotYet  bool   `json:"notYet,omitempty"`
-	DoneOn  string `json:"doneOn,omitempty"`
-	Section string `json:"section,omitempty"`
-	Emoji   string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
+	Starts string `json:"starts,omitempty"`
+	NotYet bool   `json:"notYet,omitempty"`
+	// Its other starts and ends (task_conditions.go): a time on its start day (StartTime,
+	// HH:MM), on arriving somewhere (StartArrive; started once someone has), at a time
+	// (EndsAt, YYYY-MM-DD or YYYY-MM-DD HH:MM) or on leaving somewhere (EndLeave). Ended:
+	// why it ended without being done (not done, and out of what's to do now: NotYet).
+	StartTime   string `json:"startTime,omitempty"`
+	StartArrive string `json:"startArrive,omitempty"`
+	EndsAt      string `json:"endsAt,omitempty"`
+	EndLeave    string `json:"endLeave,omitempty"`
+	Ended       string `json:"ended,omitempty"`
+	started     bool
+	DoneOn      string `json:"doneOn,omitempty"`
+	Section     string `json:"section,omitempty"`
+	Emoji       string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
 	// Fence: a fence's name (📍 Name in the note). Arriving there while it's not done sends a reminder.
 	Fence string `json:"fence,omitempty"`
 	// FenceLeave: the reminder is for leaving the fence (🚪 Name), not arriving (📍 Name).
@@ -120,6 +131,10 @@ type List struct {
 	// NotYet. Started: the day it started (front matter started), kept so it starts once.
 	Started string `json:"started,omitempty"`
 	Waiting bool   `json:"waiting,omitempty"`
+	// A list (not a routine) ends at Ends (YYYY-MM-DD or YYYY-MM-DD HH:MM; a routine's Ends is
+	// HH:MM) or when someone it's for leaves one of EndLeave's places (task_conditions.go):
+	// EndedWhy says why (front matter ended), and its items not done end with it.
+	EndedWhy string `json:"endedWhy,omitempty"`
 }
 
 type lists struct {
@@ -148,7 +163,7 @@ var (
 	// refLineRe: a plain bullet, not a task line (no [ ] box).
 	refLineRe   = regexp.MustCompile(`^(\s*)[-*+] (.*\S.*)$`)
 	dueMarkRe   = regexp.MustCompile(`\s*📅\s*(\d{4}-\d{2}-\d{2})`)
-	startMarkRe = regexp.MustCompile(`\s*🛫\s*(\d{4}-\d{2}-\d{2})`)
+	startMarkRe = regexp.MustCompile(`\s*🛫\s*(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2})\b)?`)
 	doneMarkRe  = regexp.MustCompile(`\s*✅\s*(\d{4}-\d{2}-\d{2})`)
 	// 📍 Grocery_store: a fence, spaces written as underscores (like @who).
 	fenceMarkRe = regexp.MustCompile(`\s*(📍|🚪)\s*(\S+)`) // 📍 on arriving, 🚪 on leaving
@@ -271,12 +286,23 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 		}
 		it := parseItem(m[3], members)
 		it.Done = m[2] != " "
+		it.settleNotYet(time.Now())
 		it.Section = section
 		it.ID = itemID(m[3], seen)
 		ls.Items = append(ls.Items, it)
 	}
 	if t := noteTitle(n); t != "" {
 		ls.Title = t
+	}
+	if kind != "routine" {
+		ls.EndedWhy, _ = n.field("ended")
+		if ls.EndedWhy != "" {
+			for i := range ls.Items {
+				if !ls.Items[i].Done && ls.Items[i].Ended == "" {
+					ls.Items[i].Ended, ls.Items[i].NotYet = ls.EndedWhy, true // it ended with its list
+				}
+			}
+		}
 	}
 	if kind != "routine" && len(ls.StartArrive) > 0 {
 		ls.Started, _ = n.field("started")
@@ -344,10 +370,11 @@ func parseItem(raw string, members []Member) ListItem {
 		text = dueMarkRe.ReplaceAllString(text, "")
 	}
 	if m := startMarkRe.FindStringSubmatch(text); m != nil {
-		it.Starts = m[1]
+		it.Starts, it.StartTime = m[1], m[2]
 		it.NotYet = m[1] > today()
 		text = startMarkRe.ReplaceAllString(text, "")
 	}
+	text = parseConds(&it, text)
 	if m := fenceMarkRe.FindStringSubmatch(text); m != nil {
 		it.Fence = strings.ReplaceAll(m[2], "_", " ")
 		it.FenceLeave = m[1] == "🚪"
@@ -365,6 +392,7 @@ func parseItem(raw string, members []Member) ListItem {
 
 // itemID: the item's text (without the done mark), plus how many identical items came first.
 func itemID(raw string, seen map[string]int) string {
+	raw = endedMarkRe.ReplaceAllString(startedMarkRe.ReplaceAllString(raw, ""), "") // how it stands isn't what it is
 	key := strings.TrimSpace(missedMarkRe.ReplaceAllString(doneByMarkRe.ReplaceAllString(earnMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""), ""), ""))
 	h := sha1.Sum([]byte(key))
 	id := hex.EncodeToString(h[:4])
@@ -538,9 +566,12 @@ func itemLine(text, whoID, due, fence string, members []Member, leave ...bool) s
 
 // itemExtras: an item's link and points, after its other marks.
 // startMark writes an item's start day (see ListItem.Starts).
-func startMark(starts string) string {
+func startMark(starts string, at ...string) string {
 	if starts == "" {
 		return ""
+	}
+	if len(at) > 0 && at[0] != "" {
+		return " 🛫 " + starts + " " + at[0]
 	}
 	return " 🛫 " + starts
 }
@@ -658,6 +689,9 @@ func (l *lists) setDoneFor(id, item string, done bool, earner string, members []
 		was := m[2] != " "
 		// (Ticking or unticking the whole step clears each person's own ticks on a shared routine.)
 		text := strings.TrimSpace(doneByMarkRe.ReplaceAllString(earnMarkRe.ReplaceAllString(byMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(m[3], ""), ""), ""), ""))
+		if done {
+			text = strings.TrimSpace(endedMarkRe.ReplaceAllString(text, "")) // done after all: no longer ended
+		}
 		switch {
 		case done && was:
 			return lines, nil // already done: as it is
@@ -754,8 +788,10 @@ func (l *lists) setItem(id, item string, text, whoID, due, fence *string, member
 type itemChange struct {
 	Text, Who, Due, Fence, URL *string
 	Starts                     *string
-	Leave                      *bool
-	Points                     *int
+	// Its other starts and ends (task_conditions.go); changing one starts its state afresh.
+	StartTime, StartArrive, EndsAt, EndLeave *string
+	Leave                                    *bool
+	Points                                   *int
 }
 
 // setItemFull changes an item, keeping whether it's done (and who earned its points).
@@ -793,7 +829,22 @@ func (l *lists) setItemFull(id, item string, c itemChange, members []Member) (Li
 		if c.Points != nil {
 			cur.Points = *c.Points
 		}
-		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave) + startMark(cur.Starts) + itemExtras(cur.URL, cur.Points)
+		if c.StartTime != nil {
+			cur.StartTime = *c.StartTime
+		}
+		if c.StartArrive != nil && *c.StartArrive != cur.StartArrive {
+			cur.StartArrive, cur.started = *c.StartArrive, false
+		}
+		if c.EndsAt != nil && *c.EndsAt != cur.EndsAt {
+			cur.EndsAt, cur.Ended = *c.EndsAt, ""
+		}
+		if c.EndLeave != nil && *c.EndLeave != cur.EndLeave {
+			cur.EndLeave, cur.Ended = *c.EndLeave, ""
+		}
+		if cur.Starts == "" {
+			cur.StartTime = ""
+		}
+		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave) + startMark(cur.Starts, cur.StartTime) + itemExtras(cur.URL, cur.Points) + condMarks(cur)
 		if m[2] != " " {
 			ln = strings.Replace(ln, "- [ ] ", "- [x] ", 1)
 			if cur.DoneOn != "" {
@@ -1217,9 +1268,17 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		Ref bool `json:"ref"`
 		// Starts: not before this day (YYYY-MM-DD).
 		Starts string `json:"starts"`
+		condInput
 	}
 	if !readJSON(w, r, &body) {
 		return
+	}
+	if msg := s.checkConds(me, &body.condInput); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if body.StartTime != nil && *body.StartTime != "" && body.Starts == "" {
+		body.Starts = today() // a start time alone: today
 	}
 	url, ok := cleanItemURL(body.URL)
 	if !ok {
@@ -1248,6 +1307,15 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		got, err = s.lists.addRef(l.ID, text, strings.TrimSpace(body.Section), url, me.ID, s.store.Members())
 	} else {
 		got, err = s.lists.addItemStarting(l.ID, text, body.Who, body.Due, body.Starts, strings.TrimSpace(body.Section), body.Fence, me.ID, url, body.Points, s.store.Members(), body.FenceLeave)
+		if err == nil && body.any() {
+			// Its other starts and ends, on the item just added (the last one with these words).
+			for i := len(got.Items) - 1; i >= 0; i-- {
+				if it := got.Items[i]; it.Text == text && !it.Done {
+					got, err = s.lists.setItemFull(l.ID, it.ID, itemChange{StartTime: body.StartTime, StartArrive: body.StartArrive, EndsAt: body.EndsAt, EndLeave: body.EndLeave}, s.store.Members())
+					break
+				}
+			}
+		}
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
@@ -1277,6 +1345,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		Points *int    `json:"points"`
 		// For: on a list each person does, whose tick (a grown-up or a display ticking for someone).
 		For string `json:"for"`
+		condInput
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -1290,7 +1359,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 	}
 	var got List
 	var err error
-	if body.Text != nil || body.Who != nil || body.Due != nil || body.Starts != nil || body.URL != nil || body.Points != nil {
+	if body.Text != nil || body.Who != nil || body.Due != nil || body.Starts != nil || body.URL != nil || body.Points != nil || body.any() {
 		// Changing the item itself.
 		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
@@ -1319,6 +1388,10 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		if body.Points != nil && !s.pointsOK(w, me, *body.Points) {
 			return
 		}
+		if msg := s.checkConds(me, &body.condInput); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 		if ref := r.PathValue("item"); strings.HasPrefix(ref, "r") {
 			// A reference line: its words and link; there's no one, date or points on one.
 			if body.Text == nil {
@@ -1337,7 +1410,8 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			}
 			got, err = s.lists.setRef(l.ID, ref, body.Text, url, s.store.Members(), nil)
 		} else {
-			got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Starts: body.Starts, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points}, s.store.Members())
+			got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Starts: body.Starts, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points,
+				StartTime: body.StartTime, StartArrive: body.StartArrive, EndsAt: body.EndsAt, EndLeave: body.EndLeave}, s.store.Members())
 		}
 	} else if strings.HasPrefix(r.PathValue("item"), "r") {
 		writeError(w, http.StatusBadRequest, "that line is kept for reference; there's nothing to tick")

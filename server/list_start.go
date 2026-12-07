@@ -60,9 +60,13 @@ func (s *Server) startList(id, by string) {
 	}
 }
 
-// PUT /api/lists/{id}/start {arrive: [place names]}: the list waits until someone it's for gets
-// to one of them (empty: it doesn't wait). Setting it makes it wait again, unless one of them is
-// there already: then it starts now. Whoever may change the list sets it, from places they can see.
+// PUT /api/lists/{id}/start {arrive?, ends?, endLeave?}: when the list starts and ends (each
+// left out stays as it is). arrive: it waits until someone it's for gets to one of these places
+// (empty: it doesn't wait); setting it makes it wait again, unless one of them is there already:
+// then it starts now. ends (YYYY-MM-DD or YYYY-MM-DD HH:MM, "" for none) and endLeave (places):
+// it ends then, or when someone it's for leaves one of them, its items not done ending with it
+// (task_conditions.go); changing either opens it again. Whoever may change the list sets them,
+// from places they can see.
 func (s *Server) handleListStart(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.listsSetup(w, me) {
 		return
@@ -75,39 +79,59 @@ func (s *Server) handleListStart(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
+	if l.Kind == "routine" {
+		writeError(w, http.StatusBadRequest, "a routine has its own starts and ends")
+		return
+	}
 	var body struct {
-		Arrive []string `json:"arrive"`
+		Arrive   *[]string `json:"arrive"`
+		Ends     *string   `json:"ends"`
+		EndLeave *[]string `json:"endLeave"`
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
-	var names []string
-	for _, a := range body.Arrive {
-		a = strings.TrimSpace(a)
-		if a == "" {
-			continue
-		}
-		j := slices.IndexFunc(s.store.PlacesFor(me.ID), func(p Place) bool { return strings.EqualFold(p.Name, a) })
-		if j < 0 {
-			writeError(w, http.StatusBadRequest, "no place called "+a)
+	var fields [][2]string
+	if body.Arrive != nil {
+		names, msg := s.placeNames(me, *body.Arrive)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
-		names = append(names, s.store.PlacesFor(me.ID)[j].Name)
+		fields = append(fields, [2]string{"start_arrive", placesField(names)}, [2]string{"started", ""}, [2]string{"started_by", ""})
 	}
-	s.lists.mu.Lock()
-	n, _, err := s.lists.find(l.ID)
-	if err == nil {
-		err = noteWriteFront(n, [][2]string{{"start_arrive", placesField(names)}, {"started", ""}, {"started_by", ""}})
+	if body.Ends != nil {
+		v := strings.Join(strings.Fields(*body.Ends), " ")
+		if !validCond(v) {
+			writeError(w, http.StatusBadRequest, "ends is a day (YYYY-MM-DD), or a day and a time (YYYY-MM-DD HH:MM)")
+			return
+		}
+		fields = append(fields, [2]string{"ends", v}, [2]string{"ended", ""})
 	}
-	s.lists.mu.Unlock()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "couldn't save")
-		return
+	if body.EndLeave != nil {
+		names, msg := s.placeNames(me, *body.EndLeave)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+		fields = append(fields, [2]string{"end_leave", placesField(names)}, [2]string{"ended", ""})
+	}
+	if len(fields) > 0 {
+		s.lists.mu.Lock()
+		n, _, err := s.lists.find(l.ID)
+		if err == nil {
+			err = noteWriteFront(n, fields)
+		}
+		s.lists.mu.Unlock()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "couldn't save")
+			return
+		}
 	}
 	// Someone it's for is there already: it starts now.
 	members := s.store.Members()
 	got, _ := s.lists.get(l.ID, members)
-	if got.Waiting {
+	if got.Waiting && body.Arrive != nil {
 		all := s.lists.all(members)
 		for i := range members {
 			if s.listStartsFor(&members[i], got, all) && s.atPlace(members[i], got.StartArrive) {
@@ -117,6 +141,8 @@ func (s *Server) handleListStart(w http.ResponseWriter, r *http.Request, me *Mem
 		}
 		got, _ = s.lists.get(l.ID, members)
 	}
+	s.taskEndsAt(time.Now()) // an end already gone by
+	got, _ = s.lists.get(l.ID, members)
 	taskChanges.ring()
 	s.writeList(w, me, got)
 }
