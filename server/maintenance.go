@@ -40,7 +40,10 @@ type Asset struct {
 	// Worked out: the jobs that come round (chores), what was spent in the last 12 months.
 	Reminders []Chore `json:"reminders"`
 	Spend12   float64 `json:"spend12"`
-	path      string
+	// Put away: removed from Maintenance, kept with its history so it can be brought back
+	// (front matter archived: true, as for chores; the upkeep chores it had are in put_away_chores).
+	PutAway bool `json:"putAway,omitempty"`
+	path    string
 }
 
 const assetFolder = "Assets"
@@ -70,7 +73,17 @@ func (s *Server) sourcedChores(prefix string) []Chore {
 	return out
 }
 
+// assets: the things in Maintenance (not those put away).
 func (s *Server) assets() []Asset {
+	return slices.DeleteFunc(s.allAssets(), func(a Asset) bool { return a.PutAway })
+}
+
+// putAwayAssets: the things removed from Maintenance, which can be brought back.
+func (s *Server) putAwayAssets() []Asset {
+	return slices.DeleteFunc(s.allAssets(), func(a Asset) bool { return !a.PutAway })
+}
+
+func (s *Server) allAssets() []Asset {
 	dir := filepath.Join(s.vault.dir, assetFolder)
 	entries, _ := os.ReadDir(dir)
 	reminders := s.sourcedChores("asset/")
@@ -94,7 +107,7 @@ func (s *Server) assets() []Asset {
 		}
 		a := Asset{ID: id, Name: strings.TrimSuffix(e.Name(), ".md"), Kind: cleanAssetKind(frontValue(front, "kind")), Make: frontValue(front, "make"),
 			Model: frontValue(front, "model"), Serial: frontValue(front, "serial"), Where: frontValue(front, "where"), Bought: frontValue(front, "bought"),
-			Warranty: frontValue(front, "warranty"), Service: []ServiceEntry{}, Reminders: []Chore{}, path: path}
+			Warranty: frontValue(front, "warranty"), Service: []ServiceEntry{}, Reminders: []Chore{}, PutAway: frontValue(front, "archived") == "true", path: path}
 		secs := readSections(n.body, []string{serviceSection})
 		for _, r := range tableRows("x\n" + secs[serviceSection]) {
 			if len(r) >= 2 && dateRe.MatchString(r[0]) {
@@ -277,7 +290,36 @@ func (s *Server) handleAssets(w http.ResponseWriter, r *http.Request, me *Member
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
+	if r.URL.Query().Get("putAway") == "1" {
+		writeJSON(w, http.StatusOK, map[string]any{"assets": s.putAwayAssets(), "kinds": assetKinds, "canEdit": canEditAssets(me)})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"assets": s.assets(), "kinds": assetKinds, "canEdit": canEditAssets(me)})
+}
+
+// POST /api/assets/{id}/restore: bring back a thing that was put away, with the upkeep
+// chores it had (by whoever may change Maintenance).
+func (s *Server) handleRestoreAsset(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock()
+	defer upkeepWrites.Unlock()
+	if !s.maintenanceSetup(w, me) {
+		return
+	}
+	if !canEditAssets(me) {
+		writeError(w, http.StatusForbidden, "ask a parent to bring it back")
+		return
+	}
+	i := slices.IndexFunc(s.putAwayAssets(), func(a Asset) bool { return a.ID == r.PathValue("id") })
+	if i < 0 {
+		writeError(w, http.StatusNotFound, "nothing put away with that id")
+		return
+	}
+	if err := s.bringBackNote(s.putAwayAssets()[i].path); err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't bring it back")
+		return
+	}
+	out, _ := s.findAsset(r.PathValue("id"))
+	writeJSON(w, http.StatusOK, out)
 }
 
 type assetBody struct {
@@ -313,8 +355,9 @@ func (b assetBody) apply(a *Asset) string {
 	return ""
 }
 
+// assetNameTaken: another thing has that name (one put away too: its note keeps the name).
 func (s *Server) assetNameTaken(name, except string) bool {
-	for _, a := range s.assets() {
+	for _, a := range s.allAssets() {
 		if strings.EqualFold(a.Name, name) && a.ID != except {
 			return true
 		}
@@ -354,8 +397,8 @@ func (s *Server) handleAddAsset(w http.ResponseWriter, r *http.Request, me *Memb
 	writeJSON(w, http.StatusOK, out)
 }
 
-// PUT /api/assets/{id} (the fields to change); DELETE /api/assets/{id} (its note goes to the
-// Steward's undo journal, as a vehicle's does; its upkeep chores are archived).
+// PUT /api/assets/{id} (the fields to change); DELETE /api/assets/{id} (put away: kept, with
+// its history, and its upkeep chores archived; POST /api/assets/{id}/restore brings it back).
 func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request, me *Member) {
 	upkeepWrites.Lock() // one change at a time to a vehicle's or thing's note: none lost
 	defer upkeepWrites.Unlock()
@@ -372,15 +415,13 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request, me *Member)
 		return
 	}
 	if r.Method == http.MethodDelete {
-		for _, c := range a.Reminders {
-			s.chores.archive(c.ID)
-		}
-		journalBefore(a.path)
-		if err := os.Remove(a.path); err != nil {
+		// Put away, not deleted: the note stays (with its history), and its upkeep chores
+		// stop; POST …/restore brings both back.
+		if err := s.putAwayNote(a.path, a.Reminders); err != nil {
 			writeError(w, http.StatusInternalServerError, "couldn't remove it")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "putAway": true})
 		return
 	}
 	var body assetBody

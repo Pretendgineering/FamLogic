@@ -673,6 +673,17 @@ func (c *chores) archive(id string) error {
 	return c.writeFront(n, [][2]string{{"archived", "true"}})
 }
 
+// unarchive brings back a retired chore (one put away with the thing it kept).
+func (c *chores) unarchive(id string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n, err := c.find(id)
+	if err != nil {
+		return err
+	}
+	return c.writeFront(n, [][2]string{{"archived", "false"}})
+}
+
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func deref(s *string) string {

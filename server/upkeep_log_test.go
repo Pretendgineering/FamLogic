@@ -95,7 +95,10 @@ func TestUpkeepChoreLogsService(t *testing.T) {
 	days := []string{"2026-08-01", "2026-09-01", "2026-10-01"}
 	for _, d := range days {
 		wg.Add(2)
-		go func() { defer wg.Done(); e.status("POST", "/api/chores/"+ac.ID+"/done", f.mom, map[string]any{"date": d}) }()
+		go func() {
+			defer wg.Done()
+			e.status("POST", "/api/chores/"+ac.ID+"/done", f.mom, map[string]any{"date": d})
+		}()
 		go func() {
 			defer wg.Done()
 			e.status("POST", "/api/assets/"+aid+"/service", f.dad, map[string]any{"date": d, "what": "Descale " + d})
@@ -112,5 +115,52 @@ func TestUpkeepChoreLogsService(t *testing.T) {
 		if got.Service[i].Date < got.Service[i-1].Date {
 			t.Fatalf("history out of order: %+v", got.Service)
 		}
+	}
+}
+
+// Removing a vehicle puts it away with its fill-ups and services; a parent brings it back
+// with its reminders. Renaming one onto another's name is refused, not written over.
+func TestVehiclePutAwayAndBack(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.cookie = f.owner
+	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "tasks": true, "garage": true}, "setupDone": true})
+	e.cookie = nil
+	_, v := e.status("POST", "/api/vehicles", f.mom, map[string]any{"name": "Van"})
+	vid := v["id"].(string)
+	_, other := e.status("POST", "/api/vehicles", f.mom, map[string]any{"name": "Truck"})
+	e.status("POST", "/api/vehicles/"+vid+"/service", f.mom, map[string]any{"date": "2026-06-01", "what": "Oil", "cost": 50, "every": "6 months"})
+	e.status("POST", "/api/vehicles/"+vid+"/fuel", f.mom, map[string]any{"odometer": 1000, "amount": 10, "cost": 30, "full": true})
+	if st, _ := e.status("PUT", "/api/vehicles/"+other["id"].(string), f.mom, map[string]any{"name": "Van"}); st != 409 {
+		t.Fatalf("renamed onto another vehicle: %d", st)
+	}
+	if st, _ := e.status("DELETE", "/api/vehicles/"+vid, f.kid, nil); st != 403 {
+		t.Fatalf("a child removed it: %d", st)
+	}
+	if st, _ := e.status("DELETE", "/api/vehicles/"+vid, f.mom, nil); st != 204 {
+		t.Fatalf("remove: %d", st)
+	}
+	st, list := e.status("GET", "/api/vehicles", f.mom, nil)
+	if st != 200 || len(list["vehicles"].([]any)) != 1 || len(list["putAway"].([]any)) != 1 {
+		t.Fatalf("after removing: %d %v", st, list)
+	}
+	all, _ := e.app.chores.list(e.app.store.Members(), false)
+	for _, c := range all {
+		if strings.HasPrefix(c.Source, "vehicle/"+vid+":") {
+			t.Fatal("its reminder carried on")
+		}
+	}
+	if st, _ := e.status("POST", "/api/vehicles", f.mom, map[string]any{"name": "Van"}); st != 409 {
+		t.Fatalf("a new vehicle took a put-away one's name: %d", st)
+	}
+	if st, _ := e.status("POST", "/api/vehicles/"+vid+"/restore", f.kid, nil); st != 403 {
+		t.Fatalf("a child brought it back: %d", st)
+	}
+	st, back := e.status("POST", "/api/vehicles/"+vid+"/restore", f.dad, nil)
+	if st != 200 || len(back["service"].([]any)) != 1 || len(back["fuel"].([]any)) != 1 || len(back["reminders"].([]any)) != 1 {
+		t.Fatalf("restore: %d %v", st, back)
+	}
+	if st, _ := e.status("POST", "/api/vehicles/"+vid+"/restore", f.dad, nil); st != 404 {
+		t.Fatalf("restored twice: %d", st)
 	}
 }

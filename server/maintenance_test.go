@@ -105,7 +105,7 @@ func TestMaintenance(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(vault, "Assets", "Closet server.md")); err != nil {
 		t.Fatal("the note wasn't renamed")
 	}
-	// Removing it takes its chore off too.
+	// Removing it takes its chore off too, and puts it away (it can be brought back).
 	if st, _ := e.status("DELETE", "/api/assets/"+id, f.kid, nil); st != 403 {
 		t.Fatalf("a child removed it: %d", st)
 	}
@@ -117,6 +117,47 @@ func TestMaintenance(t *testing.T) {
 		if strings.HasPrefix(c.Source, "asset/"+id+":") {
 			t.Fatal("its chore is still there")
 		}
+	}
+	// Put away, not lost: gone from Maintenance, listed as put away, history and note kept.
+	if _, ok := e.app.findAsset(id); ok {
+		t.Fatal("still in Maintenance after removing")
+	}
+	if _, err := os.Stat(filepath.Join(vault, "Assets", "Closet server.md")); err != nil {
+		t.Fatal("its note was deleted")
+	}
+	st, pa := e.status("GET", "/api/assets?putAway=1", f.mom, nil)
+	if st != 200 || len(pa["assets"].([]any)) != 1 || len(pa["assets"].([]any)[0].(map[string]any)["service"].([]any)) != 2 {
+		t.Fatalf("put away: %d %v", st, pa)
+	}
+	// Its name stays taken while it's put away (the note keeps the name).
+	if st, _ := e.status("POST", "/api/assets", f.mom, map[string]any{"name": "Closet server"}); st != 409 {
+		t.Fatalf("a new one took a put-away thing's name: %d", st)
+	}
+	// Can't be changed or logged while put away; only a parent brings it back.
+	if st, _ := e.status("POST", "/api/assets/"+id+"/service", f.mom, map[string]any{"what": "x"}); st != 404 {
+		t.Fatalf("logged on a put-away thing: %d", st)
+	}
+	if st, _ := e.status("POST", "/api/assets/"+id+"/restore", f.kid, nil); st != 403 {
+		t.Fatalf("a child brought it back: %d", st)
+	}
+	if st, out := e.status("POST", "/api/assets/"+id+"/restore", f.dad, nil); st != 200 || len(out["service"].([]any)) != 2 || len(out["reminders"].([]any)) != 1 {
+		t.Fatalf("restore: %d %v", st, out)
+	}
+	if st, _ := e.status("POST", "/api/assets/"+id+"/restore", f.dad, nil); st != 404 {
+		t.Fatalf("restored twice: %d", st)
+	}
+	jobs = 0
+	all, _ = e.app.chores.list(e.app.store.Members(), false)
+	for _, c := range all {
+		if strings.HasPrefix(c.Source, "asset/"+id+":") {
+			jobs++
+		}
+	}
+	if jobs != 1 {
+		t.Fatalf("%d upkeep chores after bringing it back, want 1", jobs)
+	}
+	if st, _ := e.status("DELETE", "/api/assets/"+id, f.mom, nil); st != 200 {
+		t.Fatal("remove again")
 	}
 	// Switched off: not there.
 	e.cookie = f.owner

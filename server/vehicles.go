@@ -51,7 +51,10 @@ type Vehicle struct {
 	CostPerDist float64 `json:"costPerDist"`
 	Spend30     float64 `json:"spend30"`
 	Reminders   []Chore `json:"reminders"`
-	path        string
+	// Put away: removed, kept with its history so it can be brought back (front matter
+	// archived: true; the reminder chores it had are in put_away_chores).
+	PutAway bool `json:"putAway,omitempty"`
+	path    string
 }
 
 const fuelSection, serviceSection = "Fuel", "Service"
@@ -78,7 +81,12 @@ func tableRows(text string) [][]string {
 	return out
 }
 
+// vehicles: the family's vehicles (not those put away).
 func (s *Server) vehicles(units string) []Vehicle {
+	return slices.DeleteFunc(s.allVehicles(units), func(v Vehicle) bool { return v.PutAway })
+}
+
+func (s *Server) allVehicles(units string) []Vehicle {
 	dir := filepath.Join(s.vault.dir, "Vehicles")
 	entries, _ := os.ReadDir(dir)
 	var reminders []Chore
@@ -108,7 +116,7 @@ func (s *Server) vehicles(units string) []Vehicle {
 			writeAtomic(path, []byte("---\n"+strings.Join(n.front, "\n")+"\n---\n"+n.body))
 		}
 		v := Vehicle{ID: id, Name: strings.TrimSuffix(e.Name(), ".md"), Make: frontValue(front, "make"), Model: frontValue(front, "model"),
-			Year: frontValue(front, "year"), Plate: frontValue(front, "plate"), Kind: cleanVehicleKind(frontValue(front, "kind")), Fuel: []FuelEntry{}, Service: []ServiceEntry{}, Reminders: []Chore{}, path: path}
+			Year: frontValue(front, "year"), Plate: frontValue(front, "plate"), Kind: cleanVehicleKind(frontValue(front, "kind")), Fuel: []FuelEntry{}, Service: []ServiceEntry{}, Reminders: []Chore{}, PutAway: frontValue(front, "archived") == "true", path: path}
 		secs := readSections(n.body, []string{fuelSection, serviceSection})
 		for _, r := range tableRows("x\n" + secs[fuelSection]) {
 			if len(r) >= 4 && dateRe.MatchString(r[0]) {
@@ -291,7 +299,13 @@ func (s *Server) handleVehicles(w http.ResponseWriter, r *http.Request, me *Memb
 	if units != "km" {
 		units = "mi"
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"vehicles": s.vehicles(units), "units": units, "unitsChosen": chosen, "canEdit": canEditVehicles(me)})
+	away := []map[string]any{} // put away: can be brought back (POST /api/vehicles/{id}/restore)
+	for _, v := range s.allVehicles(units) {
+		if v.PutAway {
+			away = append(away, map[string]any{"id": v.ID, "name": v.Name, "kind": v.Kind, "services": len(v.Service), "fills": len(v.Fuel)})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"vehicles": s.vehicles(units), "putAway": away, "units": units, "unitsChosen": chosen, "canEdit": canEditVehicles(me)})
 }
 
 // PUT /api/vehicles/units {units: mi|km|""}: the family's units (a parent).
@@ -440,11 +454,9 @@ func (s *Server) handleVehicle(w http.ResponseWriter, r *http.Request, me *Membe
 		return
 	}
 	if r.Method == http.MethodDelete {
-		for _, c := range v.Reminders {
-			s.chores.archive(c.ID)
-		}
-		journalBefore(v.path)
-		if err := os.Remove(v.path); err != nil {
+		// Put away, not deleted: its fill-ups and services stay, its reminders stop;
+		// POST …/restore brings both back.
+		if err := s.putAwayNote(v.path, v.Reminders); err != nil {
 			writeError(w, http.StatusInternalServerError, "couldn't remove it")
 			return
 		}
@@ -457,7 +469,12 @@ func (s *Server) handleVehicle(w http.ResponseWriter, r *http.Request, me *Membe
 	}
 	body.apply(&v)
 	if body.Name != nil {
-		if name := cleanCardName(*body.Name); name != "" {
+		if name := cleanCardName(*body.Name); name != "" && name != v.Name {
+			// Its note is named after it: another vehicle's (one put away too) mustn't be written over.
+			if _, err := os.Stat(filepath.Join(s.vault.dir, "Vehicles", name+".md")); err == nil && !strings.EqualFold(name, v.Name) {
+				writeError(w, http.StatusConflict, "there's already one called "+name)
+				return
+			}
 			v.Name = name
 		}
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"strings"
 	"sync"
 )
@@ -116,4 +117,71 @@ func sortService(list []ServiceEntry) {
 			list[j], list[j-1] = list[j-1], list[j]
 		}
 	}
+}
+
+// putAwayNote removes a vehicle or thing from Maintenance without losing it: its note is marked
+// archived (history kept), and the upkeep chores it kept are archived and remembered.
+func (s *Server) putAwayNote(path string, reminders []Chore) error {
+	n, err := readNote(path)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for _, c := range reminders {
+		if s.chores.archive(c.ID) == nil {
+			ids = append(ids, c.ID)
+		}
+	}
+	journalBefore(path)
+	if err := noteWriteFront(n, [][2]string{{"archived", "true"}, {"put_away_chores", strings.Join(ids, ",")}}); err != nil {
+		for _, id := range ids { // nothing half done: its chores carry on
+			s.chores.unarchive(id)
+		}
+		return err
+	}
+	return nil
+}
+
+// bringBackNote undoes putAwayNote: the note and the chores it had are back.
+func (s *Server) bringBackNote(path string) error {
+	n, err := readNote(path)
+	if err != nil {
+		return err
+	}
+	ids, _ := n.field("put_away_chores")
+	journalBefore(path)
+	if err := noteWriteFront(n, [][2]string{{"archived", "false"}, {"put_away_chores", ""}}); err != nil {
+		return err
+	}
+	for _, id := range strings.Split(ids, ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			s.chores.unarchive(id)
+		}
+	}
+	return nil
+}
+
+// POST /api/vehicles/{id}/restore: bring back a vehicle that was put away, with its reminders.
+func (s *Server) handleRestoreVehicle(w http.ResponseWriter, r *http.Request, me *Member) {
+	upkeepWrites.Lock()
+	defer upkeepWrites.Unlock()
+	if !s.vehicleLogSetup(w, me) {
+		return
+	}
+	if !canEditVehicles(me) {
+		writeError(w, http.StatusForbidden, "ask a parent to bring it back")
+		return
+	}
+	for _, v := range s.allVehicles(s.vehicleLogUnits()) {
+		if v.ID == r.PathValue("id") && v.PutAway {
+			if err := s.bringBackNote(v.path); err != nil {
+				writeError(w, http.StatusInternalServerError, "couldn't bring it back")
+				return
+			}
+			out, _ := s.findVehicle(v.ID)
+			writeJSON(w, http.StatusOK, out)
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "nothing put away with that id")
 }

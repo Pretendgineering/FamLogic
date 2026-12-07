@@ -5992,7 +5992,12 @@ async function renderVehicleLog(box, force = false) {
   const tabs = el("nav", { class: "tabs subtabs", role: "tablist" }, ...d.vehicles.map((v) => el("button", { role: "tab", "data-id": v.id, class: "veh-tab", title: d.canEdit && d.vehicles.length > 1 ? "Drag to reorder" : null, "aria-selected": String(v.id === vehicleOpen), onclick: () => { vehicleOpen = v.id; redraw(); } }, v.name)),
     d.canEdit ? el("button", { type: "button", class: "link", onclick: () => vehicleDialog(null, async (b) => {
       try { const made = await api("POST", "/api/vehicles", b); vehicleOpen = made.id || vehicleOpen; redraw(); } catch (err) { alert(err.message); }
-    }) }, "+ Add a vehicle") : null);
+    }) }, "+ Add a vehicle") : null,
+    // Removed vehicles are put away with their fill-ups and services: bring one back here.
+    d.canEdit && (d.putAway || []).length ? el("select", { "aria-label": "Bring back a vehicle", class: "link", onchange: async (ev) => {
+      const id = ev.target.value; if (!id) return;
+      try { await api("POST", `/api/vehicles/${id}/restore`); vehicleOpen = id; redraw(); } catch (err) { alert(err.message); }
+    } }, el("option", { value: "" }, `Put away (${d.putAway.length})…`), ...d.putAway.map((x) => el("option", { value: x.id }, "Bring back " + x.name))) : null);
   if (d.canEdit) liveReorder(tabs, { items: ".veh-tab", axis: "x", onDone: (ids) => { api("PUT", "/api/vehicles/order", { ids }).then(() => { vehicleLogDrawn = ""; }).catch((err) => alert(err.message)); } });
   const v = d.vehicles.find((x) => x.id === vehicleOpen);
   if (!v) { box.replaceChildren(tabs, el("p", { class: "muted" }, d.canEdit ? "No vehicles yet. Press + Add a vehicle." : "No vehicles yet.")); return; }
@@ -6038,7 +6043,7 @@ async function renderVehicleLog(box, force = false) {
       el("div", { class: "panel" }, el("h2", {}, v.name), details,
         !fuels ? null : el("div", { class: "stats" }, stat(v.odometer ? Math.round(v.odometer).toLocaleString() : "", U.dist + " on the clock"), stat(v.avgEconomy ? String(v.avgEconomy) : "", "average " + U.econ),
           stat(v.costPerDist ? money(v.costPerDist) : "", "fuel per " + U.dist), stat(v.spend30 ? money(v.spend30) : "", "fuel, last 30 days")), chart,
-        d.canEdit ? el("div", { class: "row" }, el("button", { type: "button", class: "secondary", onclick: () => vehicleDialog(v, (b) => act("PUT", `/api/vehicles/${v.id}`, b)) }, "Details"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove ${v.name} and its reminders?`)) { vehicleOpen = ""; act("DELETE", `/api/vehicles/${v.id}`); } } }, "Remove")) : null),
+        d.canEdit ? el("div", { class: "row" }, el("button", { type: "button", class: "secondary", onclick: () => vehicleDialog(v, (b) => act("PUT", `/api/vehicles/${v.id}`, b)) }, "Details"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove ${v.name}? It's put away with its fill-ups and services (you can bring it back), and its reminders stop.`)) { vehicleOpen = ""; act("DELETE", `/api/vehicles/${v.id}`); } } }, "Remove")) : null),
       el("div", { class: "panel" }, el("h2", {}, "Maintenance"), d.canEdit ? sForm : null,
         ...(remRows.length ? [el("h3", {}, "Coming up (in Chores)"), el("ul", { class: "list" }, ...remRows)] : []),
         el("h3", {}, "Done"), svcRows.length ? el("ul", { class: "list" }, ...svcRows) : el("p", { class: "muted" }, "Nothing logged yet."))));
@@ -6574,9 +6579,10 @@ async function renderMaintOverview(box, force) {
 async function renderAssets(box, force) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
   let d;
-  try { d = await api("GET", "/api/assets"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  let away = { assets: [] };
+  try { [d, away] = await Promise.all([api("GET", "/api/assets"), api("GET", "/api/assets?putAway=1").catch(() => ({ assets: [] }))]); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "assets") return;
-  const sig = JSON.stringify([d, assetOpen]);
+  const sig = JSON.stringify([d, away, assetOpen]);
   if (!force && sig === maintDrawn && box.childElementCount) return;
   maintDrawn = sig;
   const redraw = () => renderAssets(box, true);
@@ -6618,14 +6624,19 @@ async function renderAssets(box, force) {
         what, date, cost, every, el("button", { type: "submit" }, "Log it"));
       const { f, node } = fields(a);
       edit = el("details", {}, el("summary", {}, "Change its details"), el("form", { onsubmit: (ev) => { ev.preventDefault(); act("PUT", `/api/assets/${a.id}`, values(f)); } }, node,
-        el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove "${a.name}"? Its upkeep chores go too.`)) { assetOpen = ""; act("DELETE", `/api/assets/${a.id}`); } } }, "Remove it"))));
+        el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove "${a.name}"? It's put away with its history (you can bring it back), and its upkeep chores stop.`)) { assetOpen = ""; act("DELETE", `/api/assets/${a.id}`); } } }, "Remove it"))));
     }
     detail = el("div", { class: "panel" }, el("h2", {}, a.name), el("p", { class: "muted small" }, [ASSET_KIND_NAMES[a.kind], [a.make, a.model].filter(Boolean).join(" "), a.serial && "serial " + a.serial, a.where, a.bought && "bought " + a.bought, warrantyNote].filter(Boolean).join(" · ")),
       el("h3", {}, "Comes round"), jobs.length ? el("ul", { class: "list compact" }, ...jobs) : el("p", { class: "muted small" }, "Nothing repeats yet: log a job and say how often it comes round."),
       el("h3", {}, "History"), log, hist.length ? el("ul", { class: "list compact" }, ...hist) : el("p", { class: "muted small" }, "Nothing logged yet."),
       a.spend12 ? el("p", { class: "muted small" }, `Spent in the last 12 months: ${money0(a.spend12)}`) : null, edit);
   }
-  box.replaceChildren(el("div", { class: "two-pane" }, el("div", {}, el("div", { class: "panel" }, list), addForm), detail));
+  // Put away: removed, kept with their history; bringing one back brings its upkeep chores back too.
+  const putAway = away.assets.length ? el("details", { class: "panel" }, el("summary", {}, `Put away (${away.assets.length})`),
+    el("ul", { class: "list compact" }, ...away.assets.map((x) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, x.name),
+      el("div", { class: "sub" }, [ASSET_KIND_NAMES[x.kind], x.service.length ? `${x.service.length} in its history` : ""].filter(Boolean).join(" · "))),
+      d.canEdit ? el("button", { type: "button", class: "link", onclick: () => { assetOpen = x.id; act("POST", `/api/assets/${x.id}/restore`); } }, "Bring back") : null)))) : null;
+  box.replaceChildren(el("div", { class: "two-pane" }, el("div", {}, el("div", { class: "panel" }, list), addForm, putAway), detail));
 }
 
 // ---- Tools: small things, each opened on its own. Switched on and off here (by an admin) or in

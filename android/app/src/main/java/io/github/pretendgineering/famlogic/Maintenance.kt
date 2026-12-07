@@ -84,6 +84,7 @@ fun MaintenanceScreen(prefs: Prefs, onBack: () -> Unit) {
     val api = { Api(prefs.serverUrl, prefs.token) }
     var hub by remember { mutableStateOf<JSONObject?>(null) }
     var things by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var putAway by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var failed by remember { mutableStateOf("") }
     var openThing by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -91,6 +92,7 @@ fun MaintenanceScreen(prefs: Prefs, onBack: () -> Unit) {
         runCatching {
             hub = api().call("GET", "/api/maintenance")
             things = api().call("GET", "/api/assets").arr("assets").objs()
+            putAway = runCatching { api().call("GET", "/api/assets?putAway=1").arr("assets").objs() }.getOrDefault(emptyList())
             failed = ""
         }.onFailure { failed = it.message ?: "Couldn't load it" }
     }
@@ -162,6 +164,22 @@ fun MaintenanceScreen(prefs: Prefs, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     money(a.optDouble("spend12", 0.0)).takeIf { it.isNotEmpty() }?.let { Text(it, color = Accent2) }
+                }
+            }
+            // Removed things are put away with their history: bringing one back brings its upkeep chores back.
+            if (putAway.isNotEmpty()) item { Text("Put away", style = MaterialTheme.typography.titleMedium) }
+            items(putAway, key = { "p" + it.optString("id") }) { a ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(a.optString("name"), style = MaterialTheme.typography.bodyLarge)
+                        Text(a.optString("kind") + " · " + a.arr("service").length() + " in its history", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (canEdit) TextButton(onClick = {
+                        scope.launch {
+                            runCatching { api().call("POST", "/api/assets/${a.optString("id")}/restore") }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                            load()
+                        }
+                    }) { Text("Bring back") }
                 }
             }
         }
@@ -292,7 +310,7 @@ private fun AssetScreen(prefs: Prefs, a: JSONObject, canEdit: Boolean, onBack: (
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Remove ${a.optString("name")}?") },
-        text = { Text("Its service history goes with it, and its upkeep chores are put away.") },
+        text = { Text("It's put away with its history, and its upkeep chores stop. You can bring it back from Put away.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; act("DELETE", "/api/assets/$id") { onBack() } }) { Text("Remove") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep it") } },
     )
