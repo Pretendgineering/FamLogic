@@ -184,6 +184,10 @@ In this order (each is finished before the next starts):
 - **Fewer warnings:** a TV or display tablet no longer lists location, battery or notification warnings; a family tablet still gets the battery one; phones get everything. The app version shows once on the Devices page. Children aren't told they have no password.
 - **Smaller fixes:** the picture frame tile can be resized, "coming soon" tiles say so instead of opening Assistant, the 1 x 1 weather tile is centered, and the console's module pages have even spacing on every side.
 
+### ✅ 0.94.0: Tagging says whose calendar it's on
+- **Calendar:** an event with nobody tagged (or everyone) is the family's: everyone sees it, and the TV shows it. Tagging only some people makes it theirs: only they and whoever added it see it, in the console, the app, Steward, agents, phone sync and the evening wrap-up, and it's not on the TV. Pets never narrow it. The event form says so under "Who", and Steward leaves "who" empty for family things.
+- **Admin Mode reaches children's calendars:** an admin in Admin Mode sees children's events (ones a child added or is tagged in, personal ones included), never another grown-up's. Without Admin Mode, an admin's calendar is their own like anyone's.
+
 ### ✅ 0.93.1: Admins see only their own personal events
 - **Privacy fix:** in 0.93.0 an admin could see another admin's personal events. Being an admin now gives no view of anyone's personal events unless they're tagged in them (once someone has left the family, admins see theirs, to tidy up).
 

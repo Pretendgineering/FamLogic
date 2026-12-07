@@ -410,9 +410,9 @@ var assistantTools = []assistantTool{
 		"start":    str("YYYY-MM-DDTHH:MM (local time), or YYYY-MM-DD for all day"),
 		"end":      str("Optional, same format"),
 		"where":    str("Optional"),
-		"who":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names or ids"},
+		"who":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Names or ids; only they see it. None: family"},
 		"every":    str("Optional: day, weekdays, week, 2 weeks, month, year"),
-		"personal": map[string]any{"type": "boolean", "description": "On the asker's own calendar, not the family's"},
+		"personal": map[string]any{"type": "boolean", "description": "Private: the asker's own"},
 	}, "title", "start"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{"title": argStr(a, "title"), "start": argStr(a, "start"), "end": argStr(a, "end"), "where": argStr(a, "where")}

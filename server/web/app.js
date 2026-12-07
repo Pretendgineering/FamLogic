@@ -4851,7 +4851,7 @@ async function renderCalendar(box, force = false) {
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "What", title),
     el("div", { class: "row" }, el("label", {}, "Day", day), el("label", {}, "From", t1), el("label", {}, "To", t2), el("label", { class: "switch-label" }, allDay, "All day")),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", every)),
-    el("div", { class: "muted small" }, "Who"), who,
+    el("div", { class: "muted small" }, "Who: nobody or everyone is the whole family (and the TV); only some people keeps it to them"), who,
     canPersonal ? el("label", { class: "switch-label", title: "Only you and the people you tag see it" }, mine, "Just mine (personal)") : null,
     el("div", { class: "row" }, el("button", { type: "submit" }, "Add event")));
   form.addEventListener("submit", (ev) => {
@@ -4980,7 +4980,7 @@ async function openEventDialog(occ, onChanged) {
       el("label", {}, "What", title),
       el("div", { class: "row" }, el("label", {}, "Day", day), el("label", { class: "switch-label" }, allDay, "All day")), times,
       el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", rep)),
-      el("div", { class: "muted small" }, "Who"), who, el("label", {}, "Notes", notes),
+      el("div", { class: "muted small" }, "Who: nobody or everyone is the whole family (and the TV); only some people keeps it to them"), who, el("label", {}, "Notes", notes),
       mine ? el("label", { class: "switch-label" }, mine, "Just mine (personal)") : null,
       full.rrule ? el("p", { class: "muted small" }, "Changes apply every time it repeats.") : null,
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: view }, "Cancel")));

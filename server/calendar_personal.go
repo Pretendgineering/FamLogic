@@ -1,18 +1,20 @@
 package main
 
-// Personal events: on someone's own calendar, not the family's. A family event is the family's,
-// as always. A personal event is seen by:
-//   - the one who made it,
-//   - whoever is tagged in it (tagging someone shares it with them, like any share),
-// and nobody else: an admin is a person like anyone else, with a few more things they may
-// change, so admins don't see anyone's personal events (another admin's included) unless
-// they're tagged in them. The one exception: once its maker has left the family, admins see
-// it, so it can be tidied up.
+// Who sees an event. Tagging people says whose calendar it's on:
+//   - A family event (nobody tagged, or everyone) is everyone's, and on the TV.
+//   - An event tagged with some people is theirs: whoever added it and the people tagged see it;
+//     nobody else does, and it's not on the TV.
+//   - A personal event (on someone's own calendar) is the same, even with nobody tagged: whoever
+//     made it and the people tagged.
+// An admin is a person like anyone else, with Admin Mode for what needs it: in Admin Mode they
+// see children's events too (one a child added or is tagged in), never another grown-up's. And
+// once its maker has left, admins see a personal event nobody's tagged in, to tidy it up.
+// Pets and others without the app (dependents) never narrow who sees an event.
 //
 // Nobody else is told it exists: it's not listed, not found by id (404), not on the TV, not in
-// Steward's or an agent's answers, not in the Calendar notes Steward reads, and not over CalDAV,
-// where each person has their own calendar for it beside the family's. No "busy" markers: this
-// isn't an office suite.
+// Steward's or an agent's answers, not in the Calendar notes Steward reads, not in the evening
+// wrap-up and not over CalDAV, where each person has their own calendar for personal events
+// beside the family's. No "busy" markers: this isn't an office suite.
 
 // personalBy: whose a personal event is (shown with it), or "" for a family event.
 func personalBy(ev CalEvent) string {
@@ -22,24 +24,65 @@ func personalBy(ev CalEvent) string {
 	return ""
 }
 
-// eventSees: whether me may see an event (made by by, tagged who, personal or not).
-func (s *Server) eventSees(me *Member, by string, who []string, personal bool) bool {
-	if !personal || me == nil {
-		return !personal
+// eventPeople: the family's people with the app (who tags can narrow an event to), by id.
+func eventPeople(members []Member) map[string]*Member {
+	out := map[string]*Member{}
+	for i := range members {
+		if m := &members[i]; m.role() != RoleDependent && !m.Display {
+			out[m.ID] = m
+		}
+	}
+	return out
+}
+
+// familyWide: an event everyone sees (and the TV shows): not personal, and tagged with nobody
+// who has the app, or with all of them.
+func familyWide(people map[string]*Member, who []string, personal bool) bool {
+	if personal {
+		return false
+	}
+	n := 0
+	for id := range people {
+		if containsStr(who, id) {
+			n++
+		}
+	}
+	return n == 0 || n == len(people)
+}
+
+// eventSees: whether me may see an event (added by by, tagged who, personal or not).
+func (s *Server) eventSees(me *Member, people map[string]*Member, by string, who []string, personal bool) bool {
+	if familyWide(people, who, personal) {
+		return true
+	}
+	if me == nil {
+		return false
 	}
 	if me.ID == by || containsStr(who, me.ID) {
 		return true
 	}
-	if me.ID != "admin" && me.access() != AccessAdmin {
-		return false
+	if actingAdmin(me) {
+		// Admin Mode reaches children's events.
+		for _, id := range append([]string{by}, who...) {
+			if m := people[id]; m != nil && adminReaches(me, m) && m.ID != me.ID {
+				return true
+			}
+		}
 	}
-	// An admin: only one whose maker has left (it's nobody's now, and needs tidying up).
-	_, ok := s.store.MemberByID(by)
-	return !ok
+	// One nobody can see any more (its maker left, nobody's tagged): admins tidy it up.
+	if isFamilyAdmin(me) && personal && people[by] == nil {
+		for _, id := range who {
+			if people[id] != nil {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func (s *Server) seesEvent(me *Member, ev CalEvent) bool {
-	return s.eventSees(me, ev.By, ev.Who, ev.Personal)
+	return s.eventSees(me, eventPeople(s.store.Members()), ev.By, ev.Who, ev.Personal)
 }
 
 // mayKeepPersonal: whether me may make an event personal (theirs), or change whether it is: the

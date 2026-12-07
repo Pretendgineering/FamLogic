@@ -81,8 +81,10 @@ func TestDeleteRule(t *testing.T) {
 func TestCalendarDeleteIsForWhoAddedIt(t *testing.T) {
 	f := newDeleteFamily(t)
 	e := f.e
+	// Everyone's in them (family events, which everyone sees: who may delete is the question here).
+	everyone := []string{f.momID, f.dadID, f.kidID, f.teenID, f.granID}
 	add := func(tok, title string) string {
-		st, ev := e.status("POST", "/api/events", tok, map[string]any{"title": title, "start": "2026-12-01T17:00", "end": "2026-12-01T18:00", "every": "week", "who": []string{f.dadID}})
+		st, ev := e.status("POST", "/api/events", tok, map[string]any{"title": title, "start": "2026-12-01T17:00", "end": "2026-12-01T18:00", "every": "week", "who": everyone})
 		if st != 200 {
 			t.Fatalf("add %s: %d %v", title, st, ev)
 		}

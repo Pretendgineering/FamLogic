@@ -50,7 +50,8 @@ var assistantSkills = []assistantSkill{
 		[]string{"chore", "upkeep", "dishwasher", "dishes", "bins", "trash", "rubbish", "laundry", "vacuum", "hoover", "sweep", "tidy", "clean", "feed the", "walk the", "star", "reward", "i did", "i've done", "i finished", "done with"}},
 	{"calendar", "Calendar: the family calendar (appointments, activities, anything at a set day or time)",
 		`- Times are local. Use YYYY-MM-DD for all-day things, YYYY-MM-DDTHH:MM otherwise.
-- Put whose it is in "who" (names are fine).`,
+- "who" says whose calendar it's on, and only they see it: leave it empty for family things (everyone, and the TV). Names are fine.
+- personal: only if the asker says it's just theirs or private.`,
 		[]string{"list_events", "add_event"},
 		[]string{"calendar", "datebook", "appointment", "dentist", "doctor", "tomorrow", "tonight", "next week", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "o'clock", " at ", "pm", "am", "practice", "lesson", "party", "meeting at", "what's on", "whats on", "schedule"}},
 	{"lists", "To-Do: lists (Shopping, Packing) and each person's one-off to-dos",

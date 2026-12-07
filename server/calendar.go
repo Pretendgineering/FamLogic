@@ -907,10 +907,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 	}
 	members := s.store.Members()
 	events := append(s.cal.occurrences(members, from, to), s.feedOccurrences(from, to)...)
-	// Personal events only for those who see them (calendar_personal.go).
+	// Personal events, and those for some people only, only for those who see them (calendar_personal.go).
+	people := eventPeople(members)
 	shown := events[:0]
 	for _, o := range events {
-		if s.eventSees(me, o.by, o.Who, o.Personal) {
+		if s.eventSees(me, people, o.by, o.Who, o.Personal) {
 			shown = append(shown, o)
 		}
 	}

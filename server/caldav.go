@@ -63,12 +63,12 @@ func (b *davBackend) inPersonal(ctx context.Context, p string) bool {
 	return strings.HasPrefix(strings.TrimSuffix(p, "/")+"/", b.personalPath(ctx))
 }
 
-// davSees: the events in a CalDAV calendar: the family's (not personal), or the person's own
+// davSees: the events in a CalDAV calendar: the family's (not personal: the ones this person sees), or their own
 // (theirs, and ones they're tagged in).
 func (b *davBackend) davSees(ctx context.Context, ev CalEvent, personal bool) bool {
 	me := davUser(ctx)
 	if !personal {
-		return !ev.Personal
+		return !ev.Personal && b.s.seesEvent(me, ev) // the family's, and those for some people I see
 	}
 	return ev.Personal && (ev.By == me.ID || containsStr(ev.Who, me.ID))
 }

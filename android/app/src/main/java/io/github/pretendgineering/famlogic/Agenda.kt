@@ -399,6 +399,7 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                     if (every == "keep") FilterChip(selected = true, onClick = {}, label = { Text("As set elsewhere") })
                 }
                 Text("Who", style = MaterialTheme.typography.labelLarge)
+                Text("Nobody or everyone: the whole family (and the TV). Only some people: just theirs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     people.forEach { p -> FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) }) }
                 }

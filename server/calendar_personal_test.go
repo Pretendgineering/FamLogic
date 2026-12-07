@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -148,10 +149,49 @@ func TestPersonalEvents(t *testing.T) {
 	}
 	_ = dadDentist
 
+	// Tagging says whose calendar an event is on: tagged with some people, it's theirs (and its
+	// maker's); with everyone, or nobody, it's the family's and on the TV. An admin in Admin Mode
+	// sees children's events too, never another grown-up's.
+	e.status("POST", "/api/events", f.mom, map[string]any{"title": "Kid dentist", "start": "2026-12-11T15:00", "who": []string{f.kidID}})
+	e.status("POST", "/api/events", f.dad, map[string]any{"title": "Fishing trip", "start": "2026-12-11T06:00", "who": []string{f.dadID, f.teenID}})
+	e.status("POST", "/api/events", f.dad, map[string]any{"title": "Dad golf", "start": "2026-12-11T09:00", "who": []string{f.dadID}})
+	e.status("POST", "/api/events", f.teen, map[string]any{"title": "Movie night", "start": "2026-12-11T19:00", "who": []string{f.momID, f.dadID, f.kidID, f.teenID}})
+	all := map[string]string{"Kid dentist": "", "Fishing trip": "", "Dad golf": "", "Movie night": "", "Teen party": "", "Dad dentist": ""}
+	sees := func(tok, mode string) string {
+		_, b := e.status("GET", fmt.Sprintf("/api/events?from=%d&to=%d%s", time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local).UnixMilli(), time.Date(2026, 12, 20, 0, 0, 0, 0, time.Local).UnixMilli(), mode), tok, nil)
+		var out []string
+		for _, x := range b["events"].([]any) {
+			if title := x.(map[string]any)["title"].(string); all[title] == "" && strings.Contains(fmt.Sprint(all), title) {
+				out = append(out, title)
+			}
+		}
+		slices.Sort(out)
+		return strings.Join(out, ",")
+	}
+	for _, c := range []struct{ who, tok, mode, want string }{
+		{"Mom", f.mom, "", "Kid dentist,Movie night"},
+		{"Mom in Admin Mode", f.mom, "&adminMode=1", "Fishing trip,Kid dentist,Movie night,Teen party"},
+		{"Dad", f.dad, "", "Dad dentist,Dad golf,Fishing trip,Movie night"},
+		{"Teen", f.teen, "", "Fishing trip,Movie night,Teen party"},
+		{"Kid", f.kid, "", "Kid dentist,Movie night"},
+		{"the TV", tv, "", "Movie night"},
+	} {
+		if got := sees(c.tok, c.mode); got != c.want {
+			t.Errorf("%s sees %s, want %s", c.who, got, c.want)
+		}
+	}
+	if got := sees(f.dad, "&adminMode=1"); got != "Dad dentist,Dad golf,Fishing trip,Movie night" {
+		t.Errorf("Dad (not an admin) asking for Admin Mode sees more: %s", got)
+	}
+	if got := list(b.calPath(ctx)); strings.Contains(got, "Kid dentist") || !strings.Contains(got, "Dad golf") || !strings.Contains(got, "Movie night") {
+		t.Fatalf("Dad's family calendar, tagged events: %s", got)
+	}
+
 	// The evening wrap-up goes to everyone: only family events.
 	e.status("POST", "/api/events", f.dad, map[string]any{"title": "Secret gift shopping", "start": "2026-12-15T10:00", "personal": true})
 	e.status("POST", "/api/events", f.mom, map[string]any{"title": "Bin day", "start": "2026-12-15T07:00"})
-	if got := e.app.wrapUpText(time.Date(2026, 12, 14, 20, 0, 0, 0, time.Local)); strings.Contains(got, "Secret") || !strings.Contains(got, "Bin day") {
+	e.status("POST", "/api/events", f.mom, map[string]any{"title": "Kid haircut", "start": "2026-12-15T16:00", "who": []string{f.kidID}})
+	if got := e.app.wrapUpText(time.Date(2026, 12, 14, 20, 0, 0, 0, time.Local)); strings.Contains(got, "Secret") || strings.Contains(got, "haircut") || !strings.Contains(got, "Bin day") {
 		t.Fatalf("wrap-up: %s", got)
 	}
 }

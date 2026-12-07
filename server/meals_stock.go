@@ -444,9 +444,11 @@ func (s *Server) wrapUpText(now time.Time) string {
 	if s.cal != nil && s.store.Modules().Enabled["calendar"] {
 		tom := now.AddDate(0, 0, 1).Format(dayLayout)
 		var names []string
+		people := eventPeople(members)
 		for _, ev := range s.cal.all(members) {
-			// (One-off family events: repeating ones aren't expanded here, and personal ones are nobody else's.)
-			if !ev.Personal && strings.HasPrefix(ev.Start, tom) && len(names) < 3 {
+			// (One-off family events: repeating ones aren't expanded here, and personal ones and
+			// those for some people only are nobody else's.)
+			if familyWide(people, ev.Who, ev.Personal) && strings.HasPrefix(ev.Start, tom) && len(names) < 3 {
 				names = append(names, ev.Title)
 			}
 		}
