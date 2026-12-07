@@ -63,7 +63,7 @@ var assistantSkills = []assistantSkill{
 		`- Recipes: when someone reads or talks through a recipe (maybe over several messages), tidy it into a clean one: a short title, one ingredient per entry with amounts, and the method as short numbered steps. Keep the cook's tips. Don't invent amounts or steps; ask if something important is missing. Then save it with add_recipe and say its name and how many ingredients and steps it has.`,
 		[]string{"list_meals", "plan_meal", "add_recipe", "shop_recipe", "list_pantry", "add_pantry"},
 		[]string{"meal", "dinner", "lunch", "breakfast", "recipe", "cook", "pantry", "bought", "groceries", "in the fridge", "tacos", "pasta", "menu", "what's for", "whats for"}},
-	{"family", "The family: who's who, and today's feed (arrivals, check-ins, chores done)",
+	{"family", "The family: who's who, today's feed, progress trackers",
 		`- A child asking for something they can't do with a tap: ask_a_parent, then tell them you've asked.`,
 		[]string{"list_people", "read_feed", "ask_a_parent"},
 		[]string{"who's home", "whos home", "where is", "happened", "today so far", "arrived", "feed"}},
@@ -82,7 +82,7 @@ var assistantSkills = []assistantSkill{
 		`- Read a profile before changing it, and keep what's there unless asked to remove it.`,
 		[]string{"list_profiles", "set_profile"},
 		[]string{"allerg", "medicine", "medication", "birthday", "shoe size", "size", "doctor", "emergency contact", "profile", "dossier", "likes", "dislikes"}},
-	{"home", "Home care: the home's profile (what it has, trash day) and the upkeep it keeps",
+	{"home", "Maintenance: the home's profile and upkeep, other things looked after, vehicles",
 		`- Read it with get_home first, and send the whole profile back with your change.
 - When someone did a home job, tick its chore (open the chores skill) instead.`,
 		[]string{"get_home", "set_home"},
