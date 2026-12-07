@@ -64,16 +64,18 @@ fun TasksScreen(prefs: Prefs, parts: List<Tab>) {
     // what's showing is fetched again (only what this person may see comes back).
     LaunchedEffect(Unit) {
         var v = 0L
+        var wasOffline = false
         while (true) {
             val got = runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/tasks/changes?since=$v", timeoutMs = 40_000).optLong("v") }
             val now = got.getOrNull()
-            if (now == null) { delay(15_000); continue }
-            if (v != 0L && now != v) {
+            if (now == null) { wasOffline = true; delay(15_000); continue }
+            if (TasksLive.shouldRefresh(v, now, wasOffline)) {
                 if (Tab.Lists in parts) OddsEnds.refresh(prefs)
                 if (Tab.Chores in parts) ChoreBoard.refresh(prefs)
                 if (Tab.Routines in parts) RoutinePlans.refresh(prefs)
             }
             v = now
+            wasOffline = false
         }
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -204,4 +206,11 @@ private fun MyTasks(prefs: Prefs, parts: List<Tab>) {
             }
         }
     }
+}
+
+/** Tasks' live updates (GET /api/tasks/changes). */
+object TasksLive {
+    /** Fetch again: something changed since [prev] (a server restart counts: its version is just
+     *  different), or the last tries failed, so what's shown may be from before going offline. */
+    fun shouldRefresh(prev: Long, now: Long, wasOffline: Boolean) = wasOffline || (prev != 0L && now != prev)
 }
