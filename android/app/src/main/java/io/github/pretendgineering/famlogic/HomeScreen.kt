@@ -77,6 +77,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -702,6 +703,26 @@ val GLANCE_TILES = listOf("today", "whoshome", "weather", "clock", "countdown", 
 /** Every kind of tile, in the order the drawer shows them. "convo.new" becomes a shortcut to one chat. */
 val ALL_TILES = listOf("map", "chat", "convo.new", "sos", "checkin", "tasks.mine", "chores", "todos", "calendar", "routines", "meals", "profiles", "maintenance", "homestead", "tools", "meetings", "fuel", "progress", "display") + GLANCE_TILES + SOON_TILES + PLACEHOLDER_TILES
 
+/** The drawer goes module by module (as on the web): each module's tiles together, under its name. */
+object TileGroups {
+    val GROUPS = listOf(
+        "Where everyone is" to listOf("map", "whoshome", "checkin", "sos"),
+        "Chat" to listOf("chat", "convo.new"),
+        "Tasks" to listOf("tasks.mine", "todos", "chores", "routines", "startroutine", "quickadd"),
+        "Calendar" to listOf("calendar", "today", "countdown"),
+        "Meals" to listOf("meals"),
+        "Maintenance" to listOf("maintenance", "homestead"),
+        "Tools" to listOf("tools", "meetings", "fuel", "progress"),
+        "Profiles" to listOf("profiles"),
+    )
+    fun groupOf(id: String): String = GROUPS.firstOrNull { id in it.second }?.first
+        ?: if (id in SOON_TILES || id in PLACEHOLDER_TILES) "Coming" else "Glance"
+    private fun rank(g: String) = GROUPS.indexOfFirst { it.first == g }.let { if (it >= 0) it else if (g == "Glance") GROUPS.size else GROUPS.size + 1 }
+    /** ids in drawer order: by module, then as ALL_TILES has them (a chat shortcut by its own id). */
+    fun order(ids: List<String>): List<String> = ids.sortedWith(compareBy<String>({ rank(groupOf(base(it))) }, { ALL_TILES.indexOf(base(it)).let { i -> if (i < 0) Int.MAX_VALUE else i } }))
+    private fun base(id: String) = if (id.startsWith("convo:")) "convo.new" else id
+}
+
 private val DRAWER_HEIGHT = 132.dp
 
 /** A tile's name in the drawer, and its symbol. */
@@ -767,8 +788,17 @@ private fun TileDrawer(ids: List<String>, modifier: Modifier, onBounds: (Rect) -
             )
             // The tiles slide aside to make room for one being dragged down into its place,
             // and close up when one is taken out, like the tiles on the board.
-            val slots: List<String> = if (incoming != null && incoming in ALL_TILES && incoming !in ids)
-                ALL_TILES.filter { it in ids || it == incoming }.map { if (it == incoming) "gap:$it" else it } else ids
+            val tiles: List<String> = TileGroups.order(if (incoming != null && incoming in ALL_TILES && incoming !in ids) ids + incoming else ids)
+                .map { if (it == incoming && it !in ids) "gap:$it" else it }
+            // A module's name before its first tile.
+            val slots = buildList {
+                var last = ""
+                tiles.forEach { t ->
+                    val g = TileGroups.groupOf(t.removePrefix("gap:").let { if (it.startsWith("convo:")) "convo.new" else it })
+                    if (g != last) { add("group:$g"); last = g }
+                    add(t)
+                }
+            }
             androidx.compose.foundation.lazy.LazyRow(
                 Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -776,6 +806,12 @@ private fun TileDrawer(ids: List<String>, modifier: Modifier, onBounds: (Rect) -
             ) {
                 items(slots.size, key = { slots[it] }) { i ->
                     val id = slots[i]
+                    if (id.startsWith("group:")) {
+                        Box(Modifier.animateItem().height(80.dp).widthIn(max = 72.dp), contentAlignment = Alignment.CenterStart) {
+                            Text(id.removePrefix("group:"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                        }
+                        return@items
+                    }
                     if (id.startsWith("gap:")) {
                         Box(
                             Modifier.animateItem().size(width = 92.dp, height = 80.dp)
