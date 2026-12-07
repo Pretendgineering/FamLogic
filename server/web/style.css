@@ -1625,7 +1625,9 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 .meeting-slide-edit .add-item { align-self: center; }
 .meeting-nav { align-items: center; gap: 8px; }
 .meeting-nav .meeting-at { min-width: 4.5em; text-align: center; }
-.meeting-end { justify-content: center; margin-top: 16px; }
+.meeting-end { margin-top: 16px; }
+.meeting-end .row { justify-content: center; }
+.meeting-stars { margin-top: 12px; }
 /* A clearly visible Delete button (the calendar's event popup). */
 button.danger-btn { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); box-shadow: none; }
 button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); filter: none; }

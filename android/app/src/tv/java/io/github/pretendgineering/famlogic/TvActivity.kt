@@ -837,6 +837,8 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
     var jobMenu by remember { mutableStateOf<Int?>(null) }
     var voteFor by remember { mutableStateOf<Int?>(null) } // a choice picked: whose vote is it?
     var asking by remember { mutableStateOf<String?>(null) } // "job" or "note": typing or saying one
+    var starsWho by remember { mutableStateOf<Person?>(null) } // giving stars: picked who, now how many
+    var starsPick by remember { mutableStateOf(false) }
     fun act(f: suspend Api.() -> Meeting) = scope.launch {
         runCatching { api.f() }.onSuccess { m = it }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
     }
@@ -887,6 +889,10 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
                         MenuRow((if (j.sent) "📋  " else "") + j.text + "  —  " + (who?.name ?: "needs a volunteer"), look) { if (canRun) jobMenu = k }
                     }
                     if (canRun) item { TvButton("Add a job", look, icon = Icons.Filled.Add) { asking = "job" } }
+                    // Stars for work done well: given when the meeting's changes are applied.
+                    item { Heading("Stars", look) }
+                    items(s.stars) { st -> Text("⭐ ${st.stars}  ${people.find { it.id == st.who }?.name ?: "?"}" + (if (st.forWhat.isNotEmpty()) "  ·  ${st.forWhat}" else "") + if (st.given) "  (given)" else "", color = look.ink, fontSize = 16.sp) }
+                    if (canRun) item { TvButton("Give stars", look) { starsPick = true } }
                     if (s.kind.isEmpty()) {
                         item { Heading("Notes", look) }
                         if (s.notes.isEmpty()) item { Text("None yet.", color = look.soft, fontSize = 15.sp) }
@@ -900,13 +906,19 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
                 TvButton("‹ Back", look, enabled = i > 0) { at = i - 1 }
                 TvButton("Next ›", look, Modifier.focusRequester(next), enabled = i < m.slides.size - 1) { at = i + 1 }
                 Spacer(Modifier.weight(1f))
-                // At the end of the deck: send the jobs on.
-                if (canRun && i == m.slides.size - 1) TvButton("Send jobs to To-Do", look) {
-                    scope.launch {
-                        runCatching { api.sendMeeting(m.id) }.onSuccess { (mm, n) ->
-                            m = mm
-                            Toast.makeText(context, if (n == 0) "Nothing new to send (jobs need someone first)" else "$n ${if (n == 1) "job" else "jobs"} on To-Do", Toast.LENGTH_LONG).show()
-                        }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                // At the end of the deck: what it settled, and one button to apply it all (stars wait
+                // for a parent: the TV can't give them).
+                if (canRun && i == m.slides.size - 1) {
+                    val lines = MeetingEnd.pending(m) { id -> people.find { it.id == id }?.name ?: "?" }
+                    Text(if (lines.isEmpty()) (if (m.ended.isNotEmpty()) "Everything's applied." else "Nothing to apply yet.") else lines.joinToString("   ·   "),
+                        color = look.soft, fontSize = 15.sp, maxLines = 2, modifier = Modifier.weight(3f))
+                    TvButton(if (m.ended.isNotEmpty()) "Apply what's left" else "Apply changes & end meeting", look) {
+                        scope.launch {
+                            runCatching { api.endMeeting(m.id) }.onSuccess { r ->
+                                m = r.meeting
+                                Toast.makeText(context, MeetingEnd.said(r), Toast.LENGTH_LONG).show()
+                            }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                        }
                     }
                 }
             }
@@ -914,6 +926,11 @@ private fun MeetingTv(api: Api, look: Look, start: Meeting, people: List<Person>
         voteFor?.let { k ->
         val i = at.coerceIn(0, maxOf(0, m.slides.size - 1))
         TvMenu("Who's voting for ${m.slides.getOrNull(i)?.options?.getOrNull(k)?.text.orEmpty()}?", people.map { p -> p.name to { voteFor = null; act { meetingVote(m.id, i, k, p.id) }; Unit } }, look) { voteFor = null }
+    }
+    if (starsPick) TvMenu("Stars for who?", people.map { p -> p.name to { starsPick = false; starsWho = p; Unit } }, look) { starsPick = false }
+    starsWho?.let { p ->
+        val i = at.coerceIn(0, maxOf(0, m.slides.size - 1))
+        TvMenu("How many stars for ${p.name}?", listOf(1, 2, 3, 5).map { n -> "⭐ $n" to { starsWho = null; act { meetingStars(m.id, i, p.id, n) }; Unit } }, look) { starsWho = null }
     }
     jobMenu?.let { k ->
             val opts = people.map { p -> "${p.name} will do it" to { act { setMeetingJob(m.id, i, k, p.id) }; Unit } } +

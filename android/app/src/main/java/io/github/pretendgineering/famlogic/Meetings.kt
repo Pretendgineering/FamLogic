@@ -3,6 +3,7 @@ package io.github.pretendgineering.famlogic
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -67,8 +68,38 @@ import org.json.JSONObject
 data class MeetingJob(val text: String, val who: String, val sent: Boolean)
 /** A vote's choice, and who picked it. */
 data class MeetingOption(val text: String, val votes: List<String>)
-data class MeetingSlide(val title: String, val text: String, val jobs: List<MeetingJob>, val notes: List<String>, val kind: String = "", val options: List<MeetingOption> = emptyList())
-data class Meeting(val id: String, val title: String, val date: String, val slides: List<MeetingSlide>)
+/** Stars for someone, for something done well: staged during the meeting, given when it's applied. */
+data class MeetingStar(val who: String, val stars: Int, val forWhat: String, val given: Boolean)
+data class MeetingSlide(val title: String, val text: String, val jobs: List<MeetingJob>, val notes: List<String>, val kind: String = "", val options: List<MeetingOption> = emptyList(),
+    val stars: List<MeetingStar> = emptyList())
+/** [ended]: the day its changes were applied ("" while it's on). */
+data class Meeting(val id: String, val title: String, val date: String, val slides: List<MeetingSlide>, val ended: String = "")
+/** What "Apply changes & end meeting" did, and what still waits (and why). */
+data class MeetingEnded(val meeting: Meeting, val jobs: Int, val stars: Int, val votes: Int, val waiting: List<String>)
+
+/** The end of a meeting, as words (the server applies the same: meeting_end.go). */
+object MeetingEnd {
+    /** What applying would do now, a line each. */
+    fun pending(m: Meeting, nameOf: (String) -> String): List<String> = buildList {
+        m.slides.forEach { sl -> sl.jobs.filter { !it.sent && it.who.isNotEmpty() }.forEach { add("📋 ${it.text} → ${nameOf(it.who)}'s to-dos") } }
+        m.slides.forEach { sl -> sl.stars.filter { !it.given }.forEach { add("⭐ ${it.stars} for ${nameOf(it.who)}" + if (it.forWhat.isNotEmpty()) " (${it.forWhat})" else "") } }
+        m.slides.forEach { sl ->
+            if (sl.options.isEmpty() || sl.notes.any { it.startsWith("Decided: ") }) return@forEach
+            val best = sl.options.maxOf { it.votes.size }
+            val top = sl.options.filter { best > 0 && it.votes.size == best }.map { it.text }
+            if (top.size == 1) add("🗳 ${sl.title}: ${top[0]}") else if (top.size > 1) add("🗳 ${sl.title}: tied (${top.joinToString(", ")}): not decided")
+        }
+    }
+    fun unassigned(m: Meeting) = m.slides.sumOf { sl -> sl.jobs.count { !it.sent && it.who.isEmpty() } }
+    fun said(r: MeetingEnded): String {
+        val parts = listOfNotNull(
+            r.jobs.takeIf { it > 0 }?.let { "$it ${if (it == 1) "job" else "jobs"} sent" },
+            r.stars.takeIf { it > 0 }?.let { "$it ${if (it == 1) "star" else "stars"} given" },
+            r.votes.takeIf { it > 0 }?.let { "$it ${if (it == 1) "vote" else "votes"} decided" })
+        return (if (parts.isEmpty()) "Nothing new to apply." else parts.joinToString(", ") + ".") +
+            if (r.waiting.isNotEmpty()) " Still waiting: " + r.waiting.joinToString("; ") + "." else ""
+    }
+}
 data class MeetingsData(val meetings: List<Meeting>, val canEdit: Boolean, val canRun: Boolean)
 
 private fun strs(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
@@ -81,9 +112,10 @@ fun parseMeeting(o: JSONObject): Meeting {
             MeetingSlide(s.optString("title"), s.optString("text"),
                 (0 until jobs.length()).map { k -> jobs.getJSONObject(k).let { MeetingJob(it.optString("text"), it.optString("who"), it.optBoolean("sent")) } },
                 strs(s.optJSONArray("notes")), s.optString("kind"),
-                (s.optJSONArray("options") ?: JSONArray()).let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { MeetingOption(it.optString("text"), strs(it.optJSONArray("votes"))) } } })
+                (s.optJSONArray("options") ?: JSONArray()).let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { MeetingOption(it.optString("text"), strs(it.optJSONArray("votes"))) } } },
+                (s.optJSONArray("stars") ?: JSONArray()).let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { MeetingStar(it.optString("who"), it.optInt("stars"), it.optString("for"), it.optBoolean("given")) } } })
         }
-    })
+    }, o.optString("ended"))
 }
 
 suspend fun Api.meetings(): MeetingsData {
@@ -106,6 +138,14 @@ suspend fun Api.addMeetingNote(id: String, slide: Int, text: String): Meeting =
 suspend fun Api.meetingVote(id: String, slide: Int, option: Int, who: String): Meeting =
     meetingFrom(call("POST", "/api/meetings/$id/slides/$slide/vote", JSONObject().put("option", option).put("who", who)))
 suspend fun Api.sendMeeting(id: String): Pair<Meeting, Int> = call("POST", "/api/meetings/$id/send").let { meetingFrom(it) to it.optInt("sent") }
+/** Stages stars for someone on a slide (0 takes back ones not given yet). */
+suspend fun Api.meetingStars(id: String, slide: Int, who: String, stars: Int, forWhat: String = ""): Meeting =
+    meetingFrom(call("POST", "/api/meetings/$id/slides/$slide/stars", JSONObject().put("who", who).put("stars", stars).put("for", forWhat)))
+/** Applies what the meeting settled and ends it (again: only what's still waiting). */
+suspend fun Api.endMeeting(id: String): MeetingEnded = call("POST", "/api/meetings/$id/end").let { o ->
+    val a = o.optJSONObject("applied") ?: JSONObject()
+    MeetingEnded(meetingFrom(o), a.optInt("jobs"), a.optInt("stars"), a.optInt("votes"), strs(o.optJSONArray("waiting")))
+}
 
 /**
  * The agenda as plain text, the same as the note: "## Topic" starts a slide, the lines
@@ -379,6 +419,33 @@ private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>,
                     }
                 }
             }
+            // Stars for work done well (on job and wins slides): given when the meeting is applied.
+            if (canRun && (s.kind.isEmpty() || s.kind == "jobs" || s.kind == "wins")) {
+                val slideAt = at.coerceIn(0, m.slides.size - 1)
+                Text("Stars for work done well", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                s.stars.forEach { st ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("⭐ ${st.stars}  ${people.find { it.id == st.who }?.name ?: "?"}" + if (st.forWhat.isNotEmpty()) " · ${st.forWhat}" else "", Modifier.weight(1f))
+                        if (st.given) Text("given", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else TextButton(onClick = { act { meetingStars(m.id, slideAt, st.who, 0) } }) { Text("Remove") }
+                    }
+                }
+                var starsFor by remember(at) { mutableStateOf(false) }
+                var starsWho by remember(at) { mutableStateOf<Member?>(null) }
+                Box {
+                    OutlinedButton(onClick = { starsFor = true }) { Text("⭐ Give stars") }
+                    // Who, then how many.
+                    DropdownMenu(expanded = starsFor, onDismissRequest = { starsFor = false }) {
+                        people.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { starsFor = false; starsWho = p }) }
+                    }
+                    DropdownMenu(expanded = starsWho != null, onDismissRequest = { starsWho = null }) {
+                        val p = starsWho
+                        listOf(1, 2, 3, 5).forEach { n ->
+                            DropdownMenuItem(text = { Text("⭐ $n for ${p?.name.orEmpty()}") }, onClick = { starsWho = null; if (p != null) act { meetingStars(m.id, slideAt, p.id, n) } })
+                        }
+                    }
+                }
+            }
             if (canRun && s.kind != "custom") Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(newJob, { newJob = it.take(120) }, placeholder = { Text("Add a job") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp))
                 TextButton(enabled = newJob.isNotBlank(), onClick = { val t = newJob.trim(); newJob = ""; act { addMeetingJob(m.id, at, t) } }) { Text("Add") }
@@ -394,14 +461,23 @@ private fun MeetingPresenter(prefs: Prefs, start: Meeting, people: List<Member>,
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(enabled = at > 0, onClick = { at-- }) { Text("‹ Back") }
                 FilledTonalButton(enabled = at < m.slides.size - 1, onClick = { at++ }) { Text("Next ›") }
-                if (canRun && at == m.slides.size - 1) FilledTonalButton(onClick = {
+            }
+            // At the end of the deck: what the meeting settled, and one button to apply it all.
+            if (canRun && at == m.slides.size - 1) {
+                val nameOf = { id: String -> people.find { it.id == id }?.name ?: "?" }
+                Text(if (m.ended.isNotEmpty()) "Ended ${m.ended}" else "Before you finish", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                val lines = MeetingEnd.pending(m, nameOf)
+                if (lines.isEmpty()) Text(if (m.ended.isNotEmpty()) "Everything's applied." else "Nothing to apply yet: give jobs, stars or votes on the slides.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                lines.forEach { Text(it) }
+                MeetingEnd.unassigned(m).takeIf { it > 0 }?.let { Text("$it ${if (it == 1) "job" else "jobs"} nobody took will stay on the slides.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                androidx.compose.material3.Button(onClick = {
                     scope.launch {
-                        runCatching { api().sendMeeting(m.id) }.onSuccess { (mm, n) ->
-                            m = mm
-                            Toast.makeText(context, if (n == 0) "Nothing new to send" else "$n ${if (n == 1) "job" else "jobs"} on To-Do", Toast.LENGTH_SHORT).show()
+                        runCatching { api().endMeeting(m.id) }.onSuccess { r ->
+                            m = r.meeting
+                            Toast.makeText(context, MeetingEnd.said(r), Toast.LENGTH_LONG).show()
                         }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                     }
-                }) { Text("Send jobs to To-Do") }
+                }) { Text(if (m.ended.isNotEmpty()) "Apply what's left" else "Apply changes & end meeting") }
             }
         }
     }

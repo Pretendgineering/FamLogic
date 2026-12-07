@@ -260,6 +260,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/meetings/{id}", s.choreAuth(s.handleSaveMeeting))
 	mux.HandleFunc("POST /api/meetings/{id}/delete", s.choreAuth(s.handleDeleteMeeting))
 	mux.HandleFunc("POST /api/meetings/{id}/send", s.choreAuth(s.handleMeetingSend))
+	mux.HandleFunc("POST /api/meetings/{id}/end", s.choreAuth(s.handleEndMeeting))
+	mux.HandleFunc("POST /api/meetings/{id}/slides/{slide}/stars", s.choreAuth(s.handleMeetingStars))
 	mux.HandleFunc("POST /api/meetings/{id}/slides/{slide}/jobs", s.choreAuth(s.handleMeetingJob))
 	mux.HandleFunc("POST /api/meetings/{id}/slides/{slide}/jobs/{job}", s.choreAuth(s.handleMeetingJobWho))
 	mux.HandleFunc("POST /api/meetings/{id}/slides/{slide}/notes", s.choreAuth(s.handleMeetingNote))

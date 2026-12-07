@@ -51,6 +51,8 @@ type MeetingSlide struct {
 	Notes []string     `json:"notes"`
 	// A vote: the choices, and who picked each (member ids).
 	Options []MeetingOption `json:"options"`
+	// Stars for work done well, given out at the end ("+ ⭐3 @Sam for the garden", ✓ once given).
+	Stars []MeetingStar `json:"stars"`
 }
 
 // MeetingOption is one choice in a vote: "? The park — Sam, Pip" in the note.
@@ -69,6 +71,8 @@ type Meeting struct {
 	Date   string         `json:"date,omitempty"` // YYYY-MM-DD
 	Slides []MeetingSlide `json:"slides"`
 	File   string         `json:"file"`
+	// Ended: the day its outcomes were applied (see meeting_end.go); "" while it's still on.
+	Ended string `json:"ended,omitempty"`
 }
 
 type meetings struct {
@@ -88,7 +92,8 @@ var meetingSentRe = regexp.MustCompile(`\s*📋\s*$`)
 func (mt *meetings) parse(n *note, members []Member) Meeting {
 	id, _ := n.field("famlogic_id")
 	date, _ := n.field("date")
-	m := Meeting{ID: id, Date: date, Slides: []MeetingSlide{}, File: filepath.Join("Meetings", filepath.Base(n.path))}
+	ended, _ := n.field("ended")
+	m := Meeting{ID: id, Date: date, Ended: ended, Slides: []MeetingSlide{}, File: filepath.Join("Meetings", filepath.Base(n.path))}
 	var cur *MeetingSlide
 	var text []string
 	flush := func() {
@@ -105,11 +110,17 @@ func (mt *meetings) parse(n *note, members []Member) Meeting {
 			m.Title = strings.TrimSpace(t[2:])
 		case strings.HasPrefix(t, "## "):
 			flush()
-			cur = &MeetingSlide{Title: strings.TrimSpace(t[3:]), Jobs: []MeetingJob{}, Notes: []string{}, Options: []MeetingOption{}}
+			cur = &MeetingSlide{Title: strings.TrimSpace(t[3:]), Jobs: []MeetingJob{}, Notes: []string{}, Options: []MeetingOption{}, Stars: []MeetingStar{}}
 		case cur == nil:
 			continue
 		case meetingKindRe.MatchString(strings.TrimSpace(t)):
 			cur.Kind = meetingKindRe.FindStringSubmatch(strings.TrimSpace(t))[1]
+		case meetingStarRe.MatchString(t):
+			g := meetingStarRe.FindStringSubmatch(t)
+			if mem := memberByName(members, strings.ReplaceAll(g[2], "_", " ")); mem != nil {
+				n, _ := strconv.Atoi(g[1])
+				cur.Stars = append(cur.Stars, MeetingStar{Who: mem.ID, Stars: n, For: strings.TrimSpace(g[3]), Given: g[4] != ""})
+			}
 		case strings.HasPrefix(t, "? "):
 			opt, voters, _ := strings.Cut(strings.TrimSpace(t[2:]), " — ")
 			o := MeetingOption{Text: strings.TrimSpace(opt), Votes: []string{}}
@@ -190,6 +201,20 @@ func renderMeeting(m Meeting, members []Member) string {
 				line += " — " + strings.Join(names, ", ")
 			}
 			b.WriteString(line + "\n")
+		}
+		for _, st := range s.Stars {
+			for _, mem := range members {
+				if mem.ID == st.Who {
+					line := fmt.Sprintf("+ ⭐%d @%s", st.Stars, strings.ReplaceAll(noteName(mem.Name), " ", "_"))
+					if st.For != "" {
+						line += " " + st.For
+					}
+					if st.Given {
+						line += " ✓"
+					}
+					b.WriteString(line + "\n")
+				}
+			}
 		}
 		for _, n := range s.Notes {
 			b.WriteString("> " + n + "\n")
@@ -308,7 +333,7 @@ func (s *Server) meetingReply(w http.ResponseWriter, me *Member, m Meeting, err 
 	case err != nil:
 		writeError(w, http.StatusBadRequest, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
+		writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "pending": meetingPending(m), "canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
 	}
 }
 
@@ -353,8 +378,15 @@ type meetingInput struct {
 
 func (s *Server) meetingFromInput(in meetingInput) (Meeting, error) {
 	m := Meeting{Title: strings.TrimSpace(in.Title), Date: strings.TrimSpace(in.Date), Slides: []MeetingSlide{}}
-	if m.Title == "" || utf8.RuneCountInString(m.Title) > 80 {
-		return m, fmt.Errorf("a meeting needs a title (80 characters at most)")
+	if m.Title == "" { // a deck of its own: "Meeting from December 7, 2026" unless named
+		day := time.Now()
+		if d, err := time.Parse("2006-01-02", m.Date); err == nil {
+			day = d
+		}
+		m.Title = "Meeting from " + day.Format("January 2, 2006")
+	}
+	if utf8.RuneCountInString(m.Title) > 80 {
+		return m, fmt.Errorf("a meeting's title is 80 characters at most")
 	}
 	if m.Date != "" {
 		if _, err := time.Parse("2006-01-02", m.Date); err != nil {
@@ -374,7 +406,7 @@ func (s *Server) meetingFromInput(in meetingInput) (Meeting, error) {
 		if !meetingKinds[kind] {
 			kind = ""
 		}
-		slide := MeetingSlide{Title: t, Kind: kind, Text: strings.TrimSpace(sl.Text), Jobs: []MeetingJob{}, Notes: []string{}, Options: []MeetingOption{}}
+		slide := MeetingSlide{Title: t, Kind: kind, Text: strings.TrimSpace(sl.Text), Jobs: []MeetingJob{}, Notes: []string{}, Options: []MeetingOption{}, Stars: []MeetingStar{}}
 		for _, o := range sl.Options {
 			if o = strings.TrimSpace(strings.NewReplacer("\n", " ", " — ", " - ").Replace(o)); o != "" && len(slide.Options) < 12 {
 				slide.Options = append(slide.Options, MeetingOption{Text: o, Votes: []string{}})
@@ -465,7 +497,14 @@ func (s *Server) handleSaveMeeting(w http.ResponseWriter, r *http.Request, me *M
 				votes[sl.Title+"\x00"+o.Text] = o.Votes
 			}
 		}
+		stars := map[string][]MeetingStar{} // stars given out during it aren't in the editor: they stay
+		for _, sl := range m.Slides {
+			stars[sl.Title] = append(stars[sl.Title], sl.Stars...)
+		}
 		for i := range next.Slides {
+			if st := stars[next.Slides[i].Title]; st != nil {
+				next.Slides[i].Stars = st
+			}
 			for k := range next.Slides[i].Jobs {
 				next.Slides[i].Jobs[k].Sent = sent[next.Slides[i].Title+"\x00"+next.Slides[i].Jobs[k].Text]
 			}
@@ -625,39 +664,15 @@ func (s *Server) handleMeetingSend(w http.ResponseWriter, r *http.Request, me *M
 	members := s.store.Members()
 	sent := 0
 	m, err := s.meetings.change(r.PathValue("id"), members, func(m *Meeting) error {
-		var listID string
-		for _, l := range s.lists.all(members) {
-			if l.Kind == "todos" && l.Title == "From family meetings" {
-				listID = l.ID
-			}
-		}
-		for i := range m.Slides {
-			for k := range m.Slides[i].Jobs {
-				j := &m.Slides[i].Jobs[k]
-				if j.Sent || j.Who == "" {
-					continue
-				}
-				if listID == "" {
-					l, err := s.lists.create("From family meetings", "todos", nil, members)
-					if err != nil {
-						return err
-					}
-					listID = l.ID
-				}
-				if _, err := s.lists.addItem(listID, j.Text, j.Who, "", "", members); err != nil {
-					return err
-				}
-				j.Sent = true
-				sent++
-			}
-		}
-		return nil
+		n, err := s.sendMeetingJobs(m, members)
+		sent = n
+		return err
 	})
 	if err != nil {
 		s.meetingReply(w, me, m, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "sent": sent, "canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "sent": sent, "pending": meetingPending(m), "canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
 }
 
 // POST /api/meetings/{id}/slides/{slide}/vote {option, who?}: a vote for one choice (each

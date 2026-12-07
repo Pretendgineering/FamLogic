@@ -4997,7 +4997,7 @@ async function renderMeetings(box, editingId = null) {
       el("div", { class: "sub" }, [m.date, `${m.slides.length} ${m.slides.length === 1 ? "slide" : "slides"}`, jobs ? `${jobs} ${jobs === 1 ? "job" : "jobs"}` : null].filter(Boolean).join(" · ") + " — " + m.slides.map((s) => s.title).join(", "))), start, edit);
   })));
   if (d.canEdit) {
-    if (!meetingDraft) meetingDraft = { id: "", title: "Family meeting", date: new Date().toISOString().slice(0, 10), slides: [] };
+    if (!meetingDraft) meetingDraft = { id: "", title: "", date: new Date().toISOString().slice(0, 10), slides: [] };
     parts.push(el("h2", {}, meetingDraft.id ? "Edit the meeting" : "New meeting"), meetingBuilder(box, meetingDraft, people));
   }
   box.replaceChildren(...parts);
@@ -5016,7 +5016,7 @@ const MEETING_SECTIONS = [
 ];
 function meetingBuilder(box, draft, people) {
   const slides = draft.slides;
-  const title = el("input", { maxlength: "80", value: draft.title });
+  const title = el("input", { maxlength: "80", value: draft.title, placeholder: "Meeting from " + new Date((draft.date || new Date().toISOString().slice(0, 10)) + "T12:00").toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" }) });
   title.addEventListener("input", () => { draft.title = title.value; });
   const date = el("input", { type: "date", value: draft.date });
   date.addEventListener("input", () => { draft.date = date.value; });
@@ -5086,11 +5086,67 @@ function meetingBuilder(box, draft, people) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!slides.length) { alert("Add a slide first."); return; }
-    const body = { title: draft.title.trim() || "Family meeting", date: draft.date, slides: slides.map((sl) => ({ title: (sl.title || "").trim() || sectionName(sl.kind), kind: sl.kind || "", text: sl.text || "",
+    const body = { title: draft.title.trim(), date: draft.date, slides: slides.map((sl) => ({ title: (sl.title || "").trim() || sectionName(sl.kind), kind: sl.kind || "", text: sl.text || "",
       jobs: sl.jobs.filter((j) => j.text.trim()), options: (sl.options || []).filter((o) => o.trim()), notes: sl.notes || [] })) };
     try { await api(draft.id ? "PUT" : "POST", draft.id ? `/api/meetings/${draft.id}` : "/api/meetings", body); done(); } catch (err) { alert(err.message); }
   });
   return form;
+}
+
+// What applying a meeting would do now (the server works out the same: meeting_end.go).
+function meetingPendingOf(m) {
+  const p = { jobs: [], stars: [], votes: [], unassigned: 0 };
+  for (const sl of m.slides) {
+    for (const j of sl.jobs) { if (j.sent) continue; if (!j.who) p.unassigned++; else p.jobs.push({ slide: sl.title, text: j.text, who: j.who }); }
+    for (const st of sl.stars || []) if (!st.given) p.stars.push({ slide: sl.title, ...st });
+    if ((sl.options || []).length && !(sl.notes || []).some((n) => n.startsWith("Decided: "))) {
+      const best = Math.max(0, ...sl.options.map((o) => o.votes.length));
+      const top = sl.options.filter((o) => best && o.votes.length === best).map((o) => o.text);
+      if (top.length === 1) p.votes.push({ slide: sl.title, winner: top[0] }); else if (top.length > 1) p.votes.push({ slide: sl.title, tied: top });
+    }
+  }
+  return p;
+}
+
+// Stars for work done well, staged during the meeting and given when it's applied.
+function meetingStarsBox(m, at, people, act) {
+  const sl = m.slides[at];
+  const nameOf = (id) => (people.find((p) => p.id === id) || {}).name || "?";
+  const who = el("select", { "aria-label": "Stars for" }, ...people.map((p) => el("option", { value: p.id }, p.name)));
+  const n = el("input", { type: "number", min: "1", max: "20", value: "1", class: "points-in", "aria-label": "Stars" });
+  const why = el("input", { placeholder: "For… (optional)", maxlength: "100" });
+  const f = el("form", { class: "row" }, el("span", {}, "⭐"), who, n, el("label", { class: "grow" }, why), el("button", { type: "submit", class: "secondary" }, "Give"));
+  f.addEventListener("submit", (ev) => { ev.preventDefault(); act("POST", `/api/meetings/${m.id}/slides/${at}/stars`, { who: who.value, stars: Number(n.value) || 1, for: why.value.trim() }); });
+  const rows = (sl.stars || []).map((st) => el("li", {}, el("span", {}, "⭐ " + st.stars), el("div", { class: "grow" }, el("div", { class: "title" }, nameOf(st.who)), st.for ? el("div", { class: "sub" }, st.for) : null),
+    st.given ? el("span", { class: "muted small" }, "given") : el("button", { type: "button", class: "link danger", onclick: () => act("POST", `/api/meetings/${m.id}/slides/${at}/stars`, { who: st.who, stars: 0 }) }, "Remove")));
+  return el("div", { class: "meeting-stars" }, el("h2", {}, "Stars for work done well"), rows.length ? el("ul", { class: "list compact" }, ...rows) : null, f,
+    el("p", { class: "muted small" }, "Given when the meeting's changes are applied."));
+}
+
+// The end of the deck: what it settled, and "Apply changes & end meeting".
+function meetingEndBox(m, people, done) {
+  const nameOf = (id) => (people.find((p) => p.id === id) || {}).name || "?";
+  const p = meetingPendingOf(m);
+  const items = [
+    ...p.jobs.map((j) => el("li", {}, `📋 ${j.text} → ${nameOf(j.who)}'s to-dos`)),
+    ...p.stars.map((st) => el("li", {}, `⭐ ${st.stars} for ${nameOf(st.who)}${st.for ? " (" + st.for + ")" : ""}`)),
+    ...p.votes.map((v) => el("li", {}, v.winner ? `🗳 ${v.slide}: ${v.winner}` : `🗳 ${v.slide}: tied (${v.tied.join(", ")}): not decided`)),
+  ];
+  const apply = el("button", { type: "button" }, m.ended ? "Apply what's left" : "Apply changes & end meeting");
+  apply.addEventListener("click", async () => {
+    apply.disabled = true;
+    try {
+      const r = await api("POST", `/api/meetings/${m.id}/end`);
+      const a = r.applied || {};
+      const said = [a.jobs ? `${a.jobs} job${a.jobs === 1 ? "" : "s"} sent` : "", a.stars ? `${a.stars} star${a.stars === 1 ? "" : "s"} given` : "", a.votes ? `${a.votes} vote${a.votes === 1 ? "" : "s"} decided` : ""].filter(Boolean);
+      alert((said.length ? said.join(", ") + "." : "Nothing new to apply.") + ((r.waiting || []).length ? "\nStill waiting: " + r.waiting.join("; ") + "." : ""));
+      done(r.meeting);
+    } catch (err) { alert(err.message); apply.disabled = false; }
+  });
+  return el("div", { class: "panel meeting-end" }, el("h2", {}, m.ended ? `Ended ${m.ended}` : "Before you finish"),
+    items.length ? el("ul", { class: "list compact" }, ...items) : el("p", { class: "muted small" }, m.ended ? "Everything's applied." : "Nothing to apply yet: give jobs, stars or votes on the slides."),
+    p.unassigned ? el("p", { class: "muted small" }, `${p.unassigned} job${p.unassigned === 1 ? "" : "s"} nobody took will stay on the slides.`) : null,
+    el("div", { class: "row" }, apply));
 }
 
 async function presentMeeting(box, d, people) {
@@ -5124,12 +5180,9 @@ async function presentMeeting(box, d, people) {
     const next = el("button", { type: "button" }, "Next ›");
     next.disabled = at >= m.slides.length - 1;
     next.addEventListener("click", () => { meetingOpen.at = at + 1; draw(); });
-    // At the end of the deck: send the jobs on.
+    // At the end of the deck: what the meeting settled, and one button to apply it all.
     const last = at === m.slides.length - 1;
-    const send = d.canRun && last ? el("button", { type: "button", class: "tonal" }, "Send jobs to Lists") : null;
-    if (send) send.addEventListener("click", async () => {
-      try { const r = await api("POST", `/api/meetings/${m.id}/send`); m = r.meeting; draw(); alert(r.sent ? `${r.sent} ${r.sent === 1 ? "job" : "jobs"} on the Lists` : "Nothing new to send (jobs need someone first)."); } catch (err) { alert(err.message); }
-    });
+    const send = d.canRun && last ? meetingEndBox(m, people, (got) => { m = got; draw(); }) : null;
     // A vote: each choice with who picked it; pick a person, then tap their choice.
     let voteBox = null;
     if (s.kind === "vote" && (s.options || []).length) {
@@ -5150,13 +5203,14 @@ async function presentMeeting(box, d, people) {
     }
     // Jobs on topic and job slides; notes on topics (Coming up, votes and wins have their own).
     const hasJobs = !s.kind || s.kind === "jobs", hasNotes = !s.kind;
-    box.replaceChildren(
+    box.replaceChildren(...[
       // Back and Next stay put at the top, whatever the slide holds.
       el("div", { class: "row meeting-nav" }, el("h2", { class: "grow" }, m.title), prev, el("span", { class: "muted small meeting-at" }, `${at + 1} of ${m.slides.length}`), next, back),
       el("div", { class: "panel slide" }, el("h1", { class: "slide-title" }, s.title), s.text ? el("p", { class: "slide-text" }, s.text) : null, voteBox, winBox),
       ...(hasJobs ? [el("h2", {}, "Jobs"), s.jobs.length ? jobs : el("p", { class: "muted small" }, "None yet."), d.canRun ? add("jobs", "Add a job") : null] : []),
       ...(hasNotes ? [el("h2", {}, "Notes"), ...(s.notes.length ? s.notes.map((n) => el("p", {}, "• " + n)) : [el("p", { class: "muted small" }, "None yet.")]), d.canRun ? add("notes", "Add a note") : null] : []),
-      send ? el("div", { class: "row meeting-end" }, send) : null);
+      d.canRun && (hasJobs || s.kind === "wins") ? meetingStarsBox(m, at, people, act) : null,
+      send].filter(Boolean));
   };
   draw();
 }
