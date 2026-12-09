@@ -1,0 +1,224 @@
+package io.github.pretendgineering.famlogic
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HourglassBottom
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Tiles set up as they're placed, each copy on its own: a "Start a routine" button for one routine
+ * (and the people it starts for), and a countdown to the person's own date and label. The settings
+ * ride in the tile's id (so they're saved with the layout, on every device): "startroutine.<code>"
+ * and "countdown.<code>", the code being "routine id|person,person" or "2027-01-31|Label" in URL-safe
+ * base64. A plain "startroutine" or "countdown" (from before) still works as it did.
+ */
+object TileSetup {
+    private const val MAX = 240 // what the server keeps
+
+    private fun code(s: String) = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(s.toByteArray())
+    private fun uncode(s: String) = runCatching { String(java.util.Base64.getUrlDecoder().decode(s)) }.getOrNull()
+
+    /** The kind of tile an id is ("countdown.…" is a countdown). */
+    fun kind(id: String) = when {
+        id.startsWith("startroutine.") -> "startroutine"
+        id.startsWith("countdown.") -> "countdown"
+        else -> id
+    }
+
+    /** Tiles with settings to change (an Edit button while arranging). */
+    fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown"
+
+    fun routineId(routine: String, who: List<String>): String {
+        var people = who
+        while (true) {
+            val id = "startroutine." + code(routine + "|" + people.joinToString(","))
+            if (id.length - "startroutine.".length <= MAX || people.size <= 1) return id
+            people = people.dropLast(1)
+        }
+    }
+
+    /** The routine and the people a configured "Start a routine" tile starts it for (null: plain or unreadable). */
+    fun routine(id: String): Pair<String, List<String>>? {
+        if (!id.startsWith("startroutine.")) return null
+        val s = uncode(id.removePrefix("startroutine.")) ?: return null
+        val r = s.substringBefore('|').takeIf { it.isNotEmpty() } ?: return null
+        return r to s.substringAfter('|', "").split(',').filter { it.isNotEmpty() }
+    }
+
+    fun countdownId(date: String, label: String): String {
+        var l = label.trim().take(40)
+        while (true) {
+            val id = "countdown." + code("$date|$l")
+            if (id.length - "countdown.".length <= MAX || l.isEmpty()) return id
+            l = l.dropLast(1)
+        }
+    }
+
+    /** A configured countdown's date ("2027-01-31") and label (null: plain or unreadable). */
+    fun countdown(id: String): Pair<String, String>? {
+        if (!id.startsWith("countdown.")) return null
+        val s = uncode(id.removePrefix("countdown.")) ?: return null
+        val date = s.substringBefore('|')
+        if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(date)) return null
+        return date to s.substringAfter('|', "")
+    }
+
+    /** Whole days from today to [date] (yyyy-MM-dd) on this phone's calendar: negative once it's past. */
+    fun daysUntil(date: String, now: Long = System.currentTimeMillis()): Int? {
+        val p = date.split('-').mapNotNull { it.toIntOrNull() }
+        if (p.size != 3) return null
+        val day = Calendar.getInstance().apply { clear(); set(p[0], p[1] - 1, p[2]) }
+        val today = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        // Rounded, so a day that's 23 or 25 hours long (the clocks changing) still counts as one.
+        return Math.round((day.timeInMillis - today.timeInMillis) / 86_400_000.0).toInt()
+    }
+
+    fun howLong(days: Int) = when {
+        days == 0 -> "Today"
+        days == 1 -> "Tomorrow"
+        days > 1 -> "$days days"
+        days == -1 -> "Yesterday"
+        else -> "${-days} days ago"
+    }
+}
+
+/** Which routine a "Start a routine" tile starts, and for whom. Shown as it's placed, and from its Edit button. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RoutineTileSetup(prefs: Prefs, people: List<Member>, current: String?, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    LaunchedEffect(Unit) { RoutinePlans.refresh(prefs) }
+    val routines = RoutinePlans.data?.routines.orEmpty()
+    val was = current?.let { TileSetup.routine(it) }
+    var pick by remember(routines) { mutableStateOf(routines.find { it.list.id == was?.first } ?: routines.singleOrNull()) }
+    var who by remember { mutableStateOf(was?.second?.toSet() ?: setOfNotNull(prefs.memberId.takeIf { it.isNotEmpty() })) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Which routine does this button start?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (RoutinePlans.data == null) Text("Loading routines…")
+                else if (routines.isEmpty()) Text("There are no routines you can start yet. Make one in Tasks → Routines.")
+                else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        routines.forEach { r -> FilterChip(selected = pick?.list?.id == r.list.id, onClick = { pick = r }, label = { Text(r.list.title) }) }
+                    }
+                    Text("Starts it for", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        people.filter { it.role != "dependent" && !it.display }.forEach { p ->
+                            FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) })
+                        }
+                    }
+                    Text("Tapping the button then starts it straight away.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = pick != null && who.isNotEmpty(), onClick = { pick?.let { onSave(TileSetup.routineId(it.list.id, who.toList())) } }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** A countdown's own date and name. Shown as it's placed, and from its Edit button. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CountdownTileSetup(current: String?, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    val was = current?.let { TileSetup.countdown(it) }
+    val utc = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") } }
+    // The picker works in UTC midnights; the date itself has no time zone (it's a day, wherever you are).
+    val start = was?.first?.let { runCatching { utc.parse(it)?.time }.getOrNull() }
+        ?: Calendar.getInstance().let { c -> utc.parse(String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)))?.time }
+    val picker = rememberDatePickerState(initialSelectedDateMillis = start)
+    var label by remember { mutableStateOf(was?.second.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Count down to…") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(label, { label = it.take(40) }, label = { Text("What's happening (\"Beach trip\")") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                DatePicker(picker, title = null, headline = null, showModeToggle = true)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = picker.selectedDateMillis != null && label.isNotBlank(), onClick = {
+                onSave(TileSetup.countdownId(utc.format(java.util.Date(picker.selectedDateMillis!!)), label))
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** A countdown to the person's own date: days to go (or since, once it's past) and its name. */
+@Composable
+fun ChosenCountdownTile(date: String, label: String, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+    var today by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_YEAR)) }
+    // Ticks over at midnight.
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) } }
+    val days = remember(date, today) { TileSetup.daysUntil(date) }
+    GlanceFrame(label.ifEmpty { "Countdown" }, Icons.Filled.HourglassBottom, height, wide, big, onOpen, tall = tall) {
+        if (days == null) { Text("Tap Edit while arranging to choose a date.", style = MaterialTheme.typography.bodySmall); return@GlanceFrame }
+        if (wide == 1 && tall == 1) {
+            Column {
+                BigFact(if (days == 0) "Today" else if (days > 0) "${days}d" else "${-days}d ago", Accent2, max = 24)
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp, lineHeight = 11.sp)
+            }
+            return@GlanceFrame
+        }
+        Column {
+            BigFact(TileSetup.howLong(days), Accent2)
+            Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            val shown = runCatching { SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(date)!!) }.getOrDefault(date)
+            if (tall >= 2) Text(shown, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        }
+    }
+}
+
+/** Starts a "Start a routine" tile's routine for its people, saying how it went. */
+@Composable
+fun rememberRoutineStarter(prefs: Prefs): (String) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return { id ->
+        val (rid, who) = TileSetup.routine(id) ?: (null to emptyList())
+        scope.launch {
+            if (rid == null) { Toast.makeText(context, "This button isn't set up: arrange Home and tap Edit on it.", Toast.LENGTH_LONG).show(); return@launch }
+            RoutinePlans.refresh(prefs)
+            val r = RoutinePlans.data?.routines?.find { it.list.id == rid }
+            if (r == null) { Toast.makeText(context, "That routine is gone, or you can't start it any more. Arrange Home and tap Edit on the button to choose another.", Toast.LENGTH_LONG).show(); return@launch }
+            runCatching { Api(prefs.serverUrl, prefs.token).startRoutine(rid, who) }
+                .onSuccess { Toast.makeText(context, "${r.list.title} started", Toast.LENGTH_SHORT).show(); RoutinePlans.refresh(prefs) }
+                .onFailure { Toast.makeText(context, "Couldn't start ${r.list.title}: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+}

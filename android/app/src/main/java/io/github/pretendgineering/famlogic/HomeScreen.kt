@@ -249,7 +249,11 @@ fun HomeScreen(
         "calendar" -> Modules.has(features, Modules.CALENDAR) && Access.can("calendar") && prefs.access != "dependent"
         "meals" -> Modules.has(features, Modules.MEALS) && Access.can("meals") && prefs.access != "dependent"
         "routines" -> Modules.has(features, Modules.ROUTINES) && Access.can("routines") && prefs.access != "dependent"
-        else -> t.startsWith("convo.") && chatOn && Access.can("chat")
+        else -> when {
+            t.startsWith("startroutine.") -> usable("startroutine")
+            t.startsWith("countdown.") -> true
+            else -> t.startsWith("convo.") && chatOn && Access.can("chat")
+        }
     }
     val saved = parseTiles(Access.home.ifEmpty { Access.defaultHome() })
     // A module switched on (or newly built) gets its tile on Home once, so new things
@@ -282,6 +286,8 @@ fun HomeScreen(
     }
     val tiles = (draft ?: saved).filter { usable(it.id) || (draft != null && it.id == "convo.new") }
     var pickingChat by remember { mutableStateOf(false) }
+    var chatFor by remember { mutableStateOf<String?>(null) } // an existing chat shortcut being changed (null: a new one)
+    var configuring by remember { mutableStateOf<String?>(null) } // a routine or countdown tile being set up
     val config = LocalConfiguration.current
     val landscape = config.screenWidthDp > config.screenHeightDp
     val big = Access.big || Access.isDisplay
@@ -365,6 +371,8 @@ fun HomeScreen(
                 )
             }
             // What tapping a tile in its small forms does (its icon, or its icon and name).
+            val startRoutine = rememberRoutineStarter(prefs)
+            LaunchedEffect(tiles.any { it.id.startsWith("startroutine.") }) { if (tiles.any { it.id.startsWith("startroutine.") }) RoutinePlans.refresh(prefs) }
             val openTile: (String) -> Unit = { id ->
                     when (id) {
                         "chat" -> onOpen(Tab.Chat)
@@ -400,7 +408,11 @@ fun HomeScreen(
                         "weather" -> shortcut = "weather"
                         "clock" -> {}
                         in SOON_TILES -> Toast.makeText(context, "${Access.name(id)} isn't built yet", Toast.LENGTH_SHORT).show()
-                        else -> if (id.startsWith("convo.")) onOpenChat(id.removePrefix("convo."))
+                        else -> when {
+                            id.startsWith("convo.") -> onOpenChat(id.removePrefix("convo."))
+                            id.startsWith("startroutine.") -> startRoutine(id)
+                            id.startsWith("countdown.") -> onOpen(Tab.Calendar)
+                        }
                     }
             }
             val tile: @Composable (HomeTile, Dp) -> Unit = { t, h ->
@@ -412,7 +424,7 @@ fun HomeScreen(
                 //  - one column and taller: what fits a column (chats as faces, chores and lists as single items);
                 //  - 2 x 2 and up: the tile's full view.
                 // The map, the picture frame and SOS are always themselves.
-                val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.")
+                val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.") || t.id.startsWith("startroutine.") || t.id.startsWith("countdown.")
                 val glance1 = t.id in setOf("clock", "weather", "countdown") // a time, a temperature, a count: their 1 x 1 is a fact
                 val columnViews = setOf("chores", "todos", "calendar", "routines", "meals", "today", "feed", "whoshome", "countdown", "clock", "weather", "note")
                 if (!own && w == 1 && hh == 1 && !glance1) IconTile(t.id, h) { openTile(t.id) }
@@ -478,6 +490,13 @@ fun HomeScreen(
                     "convo.new" -> SimpleTile(Access.name(t.id), "Choosing a chat…", h, big, icon = tileIcon(t.id)) {}
                     else -> if (t.id.startsWith("convo.")) {
                         ConvoTile(chats.find { it.id == t.id.removePrefix("convo.") }, members, prefs.memberId, big, h, onOpenChat, label = t.w(cols) > 1, row = t.h() == 1 && t.w(cols) >= 2)
+                    } else if (t.id.startsWith("startroutine.")) {
+                        // One routine's own button: "Start Bedtime", started straight away when tapped.
+                        val title = TileSetup.routine(t.id)?.first?.let { rid -> RoutinePlans.data?.routines?.find { it.list.id == rid }?.list?.title }
+                        ButtonTile(title?.let { "Start $it" } ?: Access.name("startroutine"), h, big, icon = tileIcon("startroutine")) { startRoutine(t.id) }
+                    } else if (t.id.startsWith("countdown.")) {
+                        val (date, label) = TileSetup.countdown(t.id) ?: ("" to "")
+                        ChosenCountdownTile(date, label, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }
                     }
                 }
             }
@@ -507,6 +526,7 @@ fun HomeScreen(
                                 else usable(id) && d.none { it.id == id }
                             },
                             onPickChat = { pickingChat = true },
+                            onConfigure = { id -> if (id.startsWith("convo.")) { chatFor = id; pickingChat = true } else configuring = id },
                         )
                     },
                     modifier = Modifier.fillMaxSize(),
@@ -523,7 +543,7 @@ fun HomeScreen(
     if (pickingChat) {
         val taken = draft.orEmpty().map { it.id }.toSet()
         AlertDialog(
-            onDismissRequest = { pickingChat = false; draft = draft?.filter { it.id != "convo.new" } },
+            onDismissRequest = { pickingChat = false; chatFor = null; draft = draft?.filter { it.id != "convo.new" } },
             title = { Text("Which chat?") },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
@@ -531,7 +551,9 @@ fun HomeScreen(
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 pickingChat = false
-                                draft = draft?.map { if (it.id == "convo.new") it.copy(id = "convo.${c.id}") else it }
+                                val target = chatFor ?: "convo.new"
+                                chatFor = null
+                                draft = draft?.map { if (it.id == target) it.copy(id = "convo.${c.id}") else it }
                             }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -543,8 +565,27 @@ fun HomeScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { pickingChat = false; draft = draft?.filter { it.id != "convo.new" } }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickingChat = false; chatFor = null; draft = draft?.filter { it.id != "convo.new" } }) { Text("Cancel") } },
         )
+    }
+
+    // A routine or countdown tile: what it's for, as it's placed or from its Edit button. Saving swaps the
+    // tile for one carrying its settings (same size and place); Cancel leaves it as it was (a new
+    // one then works as before: Start a routine asks which, a countdown shows what's next).
+    configuring?.let { id ->
+        fun save(newId: String) {
+            configuring = null
+            if (newId != id && draft.orEmpty().any { it.id == newId }) {
+                Toast.makeText(context, "That one's already on Home.", Toast.LENGTH_SHORT).show(); return
+            }
+            draft = draft?.map { if (it.id == id) it.copy(id = newId) else it }
+        }
+        val current = id.takeIf { it.contains('.') }
+        when (TileSetup.kind(id)) {
+            "startroutine" -> RoutineTileSetup(prefs, members, current, ::save) { configuring = null }
+            "countdown" -> CountdownTileSetup(current, ::save) { configuring = null }
+            else -> configuring = null
+        }
     }
 
     when (shortcut) {
@@ -609,7 +650,7 @@ fun maxH(id: String) = if (isButtonTile(id)) 1 else 5
  * nothing. Every other tile goes from 1 x 1 up to 5 x 5 (as wide as the grid allows),
  * taller than wide if you like.
  */
-fun isButtonTile(id: String) = id in BUTTON_TILES || id.startsWith("convo.")
+fun isButtonTile(id: String) = id in BUTTON_TILES || id.startsWith("convo.") || id.startsWith("startroutine.")
 val BUTTON_TILES = setOf("sos", "checkin", "ride", "nudges", "steward", "quickadd", "quiet", "startroutine")
 fun maxW(id: String, cols: Int) = if (isButtonTile(id)) minOf(2, cols) else cols
 
@@ -714,7 +755,10 @@ val TILE_START_SIZE: Map<String, String> =
 fun drawerTile(id: String): HomeTile = HomeTile(id, TILE_START_SIZE[id] ?: "2x1")
 
 /** How the tiles are being arranged (null when they aren't). [onPickChat] asks which chat a new chat shortcut opens. */
-class TileEdit(val onChange: (List<HomeTile>) -> Unit, val hidden: List<String>, val onPickChat: () -> Unit = {})
+class TileEdit(val onChange: (List<HomeTile>) -> Unit, val hidden: List<String>, val onPickChat: () -> Unit = {}, val onConfigure: (String) -> Unit = {})
+
+/** Tiles that ask what they're for as they're placed (a routine to start, a date to count down to). */
+fun needsSetup(id: String) = id == "startroutine" || id == "countdown"
 
 /** Tiles for modules still being built: they show "coming soon" so a layout can be planned. */
 /**
@@ -765,7 +809,7 @@ object TileGroups {
 private val DRAWER_HEIGHT = 132.dp
 
 /** A tile's name in the drawer, and its symbol. */
-fun tileIcon(id: String): ImageVector = when (id) {
+fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
     "map" -> Icons.Filled.LocationOn
     "chat" -> Icons.Filled.Email
     "convo.new" -> Icons.Filled.Face
@@ -923,6 +967,7 @@ private fun TileBoard(
     val editing by rememberUpdatedState(edit)
     var skip by remember { mutableStateOf<String?>(null) }
     var pickedByHold by remember { mutableStateOf<String?>(null) }
+    var fresh by remember { mutableStateOf<String?>(null) } // just brought out of the drawer (asks what it's for when let go)
     var lastCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val drawerItems = remember { mutableStateMapOf<String, Rect>() }
     var drawerRect by remember { mutableStateOf(Rect.Zero) }
@@ -931,6 +976,7 @@ private fun TileBoard(
     fun add(id: String) {
         editing?.onChange?.invoke(current + drawerTile(id))
         if (id == "convo.new") editing?.onPickChat?.invoke()
+        if (needsSetup(id)) editing?.onConfigure?.invoke(id)
     }
     fun move(id: String, to: String) {
         val list = current.toMutableList()
@@ -1136,7 +1182,10 @@ private fun TileBoard(
                     editing?.onChange?.invoke(current.filter { it.id != id })
                 } else if (id == "convo.new") {
                     editing?.onPickChat?.invoke()
+                } else if (id == fresh && needsSetup(id)) {
+                    editing?.onConfigure?.invoke(id)
                 }
+                fresh = null
             }
             // Picked up by holding it before arranging started: carry it now.
             pickedByHold?.let { id ->
@@ -1160,6 +1209,7 @@ private fun TileBoard(
                         finger = boardAt + c.position
                         grab = Offset(-1f, -1f) // held by its middle
                         editing?.onChange?.invoke(current + drawerTile(fromDrawer))
+                        fresh = fromDrawer
                         carry(fromDrawer)
                         return@awaitEachGesture
                     }
@@ -1266,7 +1316,7 @@ private fun TileBoard(
                         key(t.id) {
                             val h = unit * p.h + gap * (p.h - 1)
                             val isDragged = dragging == t.id
-                            DisposableEffect(t.id) { onDispose { bounds.remove(t.id); closes.remove(t.id) } }
+                            DisposableEffect(t.id) { onDispose { bounds.remove(t.id); closes.remove(t.id); closes.remove(t.id + "#edit") } }
                             // Tiles glide to their new places (and sizes) instead of jumping.
                             val glide = androidx.compose.animation.core.spring<Dp>(dampingRatio = 0.85f, stiffness = 380f)
                             val x by androidx.compose.animation.core.animateDpAsState((colW + gap) * p.col, glide, label = "x")
@@ -1393,6 +1443,15 @@ private fun androidx.compose.foundation.layout.BoxScope.EditChrome(
             .clickable(onClickLabel = "Remove") { edit.onChange(tiles.filter { it.id != id }) },
         contentAlignment = Alignment.Center,
     ) { Icon(Icons.Filled.Close, contentDescription = "Remove from home", modifier = Modifier.size(18.dp)) }
+    // Opposite the ✕, on tiles with something to set (which chat, which routine, what date): change it
+    // without taking the tile off. Single-purpose tiles have none.
+    if (TileSetup.configurable(id)) Box(
+        Modifier.align(Alignment.TopStart).padding(5.dp).size(30.dp).clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface).border(1.dp, accent.copy(alpha = .5f), CircleShape)
+            .onGloballyPositioned { closes[id + "#edit"] = it.boundsInRoot() }
+            .clickable(onClickLabel = "Edit") { edit.onConfigure(id) },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.Edit, contentDescription = "Change what this tile shows", modifier = Modifier.size(17.dp)) }
 }
 
 @Composable

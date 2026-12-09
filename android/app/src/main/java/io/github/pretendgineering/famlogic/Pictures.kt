@@ -92,7 +92,7 @@ object Pictures {
     @Composable fun WhosHome(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { houseWithFaces() }
 
     /** The picture for a module, for the bright picture icons (children, Easier to Use); null if it has none. */
-    fun forModule(id: String): (@Composable (Dp) -> Unit)? = when (id) {
+    fun forModule(id: String): (@Composable (Dp) -> Unit)? = when (TileSetup.kind(id)) {
         "map", "thereabouts" -> { d -> Map(d) }
         "chat" -> { d -> Talk(d) }
         "sos" -> { d -> Sos(d) }

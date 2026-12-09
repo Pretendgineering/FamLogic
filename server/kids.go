@@ -132,6 +132,12 @@ var gridSize = regexp.MustCompile(`^[1-5]x[1-5](@[0-4])?$`) // up to 5 across an
 
 var convoTile = regexp.MustCompile(`^convo\.[A-Za-z0-9_-]{1,64}$`)
 
+// configuredTile: a tile set up when it was placed, so several can sit side by side: a "Start a
+// routine" button for one routine ("startroutine.<routine id>") or a countdown to the person's own
+// date and label ("countdown.<base64url of 2027-01-31|Label>"). What they point at is checked when
+// they're used (a routine the person can no longer start just says so), not here.
+var configuredTile = regexp.MustCompile(`^(startroutine\.[A-Za-z0-9_-]{1,240}|countdown\.[A-Za-z0-9_-]{1,240})$`)
+
 // Tile sizes: "WxH" (1-3 columns wide, 1-2 rows tall), and the older half/wide/big.
 var tileSizes = []string{"1x1", "2x1", "3x1", "1x2", "2x2", "3x2", "half", "wide", "big"}
 
@@ -241,7 +247,7 @@ func cleanHome(tiles []string) ([]string, bool) {
 	for _, t := range tiles {
 		id, size, sized := strings.Cut(t, ":")
 		// A tile this server doesn't know (a newer app) is left out, not refused.
-		if !(slices.Contains(homeTiles, id) || convoTile.MatchString(id)) {
+		if !(slices.Contains(homeTiles, id) || convoTile.MatchString(id) || configuredTile.MatchString(id)) {
 			continue
 		}
 		if sized && !slices.Contains(tileSizes, size) && !gridSize.MatchString(size) {

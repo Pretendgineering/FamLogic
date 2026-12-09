@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParentPIN(t *testing.T) {
 	f := newChatFamily(t)
@@ -221,5 +224,17 @@ func TestAccessLevelsAndGrandparents(t *testing.T) {
 	}
 	if !got {
 		t.Fatalf("no unlock event: %v", after["events"])
+	}
+}
+
+// Configured tiles (one routine's start button, a countdown to one's own date) are kept, each copy
+// on its own; odd ones are left out.
+func TestCleanHomeConfiguredTiles(t *testing.T) {
+	in := []string{"startroutine.r1:2x1", "startroutine.r2:2x1", "countdown.MjAyNy0wMS0zMXxUcmlw:2x2", "countdown.MjAyNy0wMi0xNHxQYXJ0eQ:2x1",
+		"startroutine.r1:2x1", "countdown.bad/slash:2x1", "startroutine.:2x1", "startroutine:2x1"}
+	out, ok := cleanHome(in)
+	want := []string{"startroutine.r1:2x1", "startroutine.r2:2x1", "countdown.MjAyNy0wMS0zMXxUcmlw:2x2", "countdown.MjAyNy0wMi0xNHxQYXJ0eQ:2x1", "startroutine:2x1"}
+	if !ok || strings.Join(out, " ") != strings.Join(want, " ") {
+		t.Fatalf("got %v", out)
 	}
 }

@@ -68,7 +68,7 @@ import java.util.Locale
 private val muted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable
-private fun GlanceFrame(title: String, icon: ImageVector, height: Dp, wide: Int, big: Boolean, onClick: (() -> Unit)?, tall: Int = 2, body: @Composable () -> Unit) {
+internal fun GlanceFrame(title: String, icon: ImageVector, height: Dp, wide: Int, big: Boolean, onClick: (() -> Unit)?, tall: Int = 2, body: @Composable () -> Unit) {
     if (wide == 1 && tall == 1) {
         // One square: no room for a title, just the icon and the fact.
         Column(Modifier.fillMaxWidth().height(height).then(if (onClick != null) Modifier.clickable(onClickLabel = title, onClick = onClick) else Modifier).padding(10.dp)) {
@@ -87,7 +87,7 @@ private fun GlanceFrame(title: String, icon: ImageVector, height: Dp, wide: Int,
 
 /** A big line of text that shrinks to fit (a time, a temperature, a count). */
 @Composable
-private fun BigFact(text: String, color: Color = MaterialTheme.colorScheme.onSurface, max: Int = 40) {
+internal fun BigFact(text: String, color: Color = MaterialTheme.colorScheme.onSurface, max: Int = 40) {
     val style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold, color = color, fontSize = max.sp)
     androidx.compose.foundation.text.BasicText(text, style = style, maxLines = 1,
         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = max.sp, stepSize = 1.sp))
