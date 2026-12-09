@@ -162,7 +162,8 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 	board := map[string]any{
 		"family": s.familyName(), "now": now.UnixMilli(), "sun": sun, "quiet": quiet, "messages": msgs,
 		"canControl": mayControlDisplays(me),
-		"steward":    s.mayTalkToAssistant(me),
+		"steward":    s.mayTalkToAssistant(me) && me.screenLevel("agents") != ScreenOff,
+		"access":     me.displayAccess(),
 		"modules":    enabledIDs(on),
 		"apps":       st.Apps,
 		"photos":     st.Photos,
@@ -174,20 +175,20 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 		// Bulletin Board: the TV shows the family's posts (never a group's).
 		"bulletin": s.callAs(me, s.handleBoard, "GET", "/api/board", nil, nil),
 	}
-	if on["calendar"] {
+	if on["calendar"] && me.screenLevel("calendar") != ScreenOff {
 		board["events"] = s.callAs(me, s.handleEvents, "GET", fmt.Sprintf("/api/events?from=%d&to=%d", midnight.UnixMilli(), midnight.AddDate(0, 0, 4).UnixMilli()), nil, nil)
 	}
-	if on["routines"] {
+	if on["routines"] && me.screenLevel("routines") != ScreenOff {
 		board["routines"] = s.callAs(me, s.handleRoutines, "GET", "/api/routines", nil, nil)
 		board["routinesLater"] = s.routinesLater(me, now)
 	}
-	if on["todos"] {
+	if on["todos"] && me.screenLevel("todos") != ScreenOff {
 		board["lists"] = s.callAs(me, s.handleLists, "GET", "/api/lists", nil, nil)
 	}
-	if on["meals"] {
+	if on["meals"] && me.screenLevel("meals") != ScreenOff {
 		board["meals"] = s.callAs(me, s.handleMeals, "GET", "/api/meals", nil, nil)
 	}
-	if on["chores"] {
+	if on["chores"] && me.screenLevel("chores") != ScreenOff {
 		board["chores"] = s.callAs(me, s.handleChores, "GET", "/api/chores", nil, nil)
 	}
 	writeJSON(w, http.StatusOK, board)

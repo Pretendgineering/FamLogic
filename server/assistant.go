@@ -192,6 +192,10 @@ func (s *Server) callAs(me *Member, h deviceHandler, method, target string, path
 		rd = bytes.NewReader(b)
 	}
 	r := httptest.NewRequest(method, target, rd)
+	// Steward on a family display does only what that display may.
+	if why := displayRefuses(me, method, r.URL.Path); why != "" {
+		return map[string]any{"error": capitalize(why), "status": http.StatusForbidden}
+	}
 	r.Header.Set("Content-Type", "application/json")
 	if me != nil && me.adminMode { // Steward acts in Admin Mode only when its asker is in it
 		r.Header.Set("X-Admin-Mode", "1")

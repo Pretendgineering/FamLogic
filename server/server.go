@@ -181,6 +181,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/calendar/week-start", s.choreAuth(s.handleWeekStart))
 	mux.HandleFunc("GET /api/family/time", s.choreAuth(s.handleFamilyTime))
 	mux.HandleFunc("PUT /api/family/time", s.choreAuth(s.handleSetFamilyTime))
+	mux.HandleFunc("GET /api/display/access", s.device(s.handleDisplayAccess))
+	mux.HandleFunc("PUT /api/display/access/{id}", s.device(s.handleDisplayAccess))
 	mux.HandleFunc("GET /api/display/board", s.choreAuth(s.handleDisplayBoard))
 	mux.HandleFunc("POST /api/display/quiet", s.choreAuth(s.handleQuietStart))
 	mux.HandleFunc("DELETE /api/display/quiet", s.choreAuth(s.handleQuietEnd))
@@ -590,6 +592,10 @@ func (s *Server) device(h deviceHandler) http.HandlerFunc {
 			return
 		}
 		s.store.Touch(me.ID, devID)
+		if why := displayRefuses(me, r.Method, r.URL.Path); why != "" {
+			writeError(w, http.StatusForbidden, why)
+			return
+		}
 		h(w, r.WithContext(context.WithValue(r.Context(), deviceKey{}, devID)), withAdminMode(r, me))
 	}
 }

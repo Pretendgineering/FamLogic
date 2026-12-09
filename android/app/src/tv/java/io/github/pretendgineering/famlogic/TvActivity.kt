@@ -1131,7 +1131,7 @@ private fun CalendarView(api: Api, look: Look, names: Map<String, String>, onBac
 }
 
 /** Whether a side button can work here: its module is on (and Assistant is set up for the TV). */
-private fun available(id: String, modules: Set<String>, board: JSONObject?) = when (id) {
+private fun available(id: String, modules: Set<String>, board: JSONObject?) = board?.optJSONObject("access")?.optString(id) != "off" && when (id) {
     "map" -> "thereabouts" in modules
     "calendar" -> "calendar" in modules
     "meals" -> "meals" in modules
@@ -2465,6 +2465,20 @@ private fun rememberAct(api: Api, reload: () -> Unit): (suspend Api.() -> Unit) 
     }
 }
 
+/**
+ * Whether a grown-up made this part View only for this display (Settings → Family display):
+ * the TV then shows it and says so when ticked, instead of trying and failing.
+ */
+@Composable
+private fun rememberViewOnly(board: JSONObject?, part: String): () -> Boolean {
+    val context = LocalContext.current
+    val viewOnly = board?.optJSONObject("access")?.optString(part) == "view"
+    return {
+        if (viewOnly) Toast.makeText(context, "This display can show ${Access.name(part)}, not change it", Toast.LENGTH_LONG).show()
+        viewOnly
+    }
+}
+
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun ChoresTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit, onBack: () -> Unit) {
@@ -2480,7 +2494,9 @@ private fun ChoresTv(api: Api, board: JSONObject?, look: Look, reload: () -> Uni
     var unticked by remember { mutableStateOf(setOf<String>()) }
     var askWho by remember { mutableStateOf<JSONObject?>(null) }
     val act = rememberAct(api, reload)
+    val viewOnly = rememberViewOnly(board, "chores")
     fun tick(ch: JSONObject, by: String) {
+        if (viewOnly()) return
         val id = ch.optString("id")
         ticked = ticked + id; unticked = unticked - id
         act { call("POST", "/api/chores/$id/done", JSONObject().put("by", by)) }
@@ -2508,7 +2524,7 @@ private fun ChoresTv(api: Api, board: JSONObject?, look: Look, reload: () -> Uni
                     val by = objs(ch.optJSONArray("done")).firstOrNull()?.optString("by").orEmpty()
                     TickRow(ch.optString("title"), names[by]?.let { "Done by $it" } ?: "Done", id !in unticked, look,
                         if (i == 0 && due.isEmpty()) Modifier.focusRequester(first) else Modifier) {
-                        if (id in unticked) return@TickRow
+                        if (id in unticked || viewOnly()) return@TickRow
                         unticked = unticked + id
                         act { call("POST", "/api/chores/$id/undo", JSONObject().put("date", today)) }
                     }
@@ -2535,6 +2551,7 @@ private fun RoutinesTv(api: Api, board: JSONObject?, look: Look, reload: () -> U
     var flipped by remember { mutableStateOf(mapOf<String, Boolean>()) } // "routine/item" -> done, until the board catches up
     LaunchedEffect(board) { flipped = emptyMap() }
     val act = rememberAct(api, reload)
+    val viewOnly = rememberViewOnly(board, "routines")
     val first = remember { FocusRequester() }
     ViewFrame(Access.name("routines"), look, onBack, start = if (routines.isNotEmpty()) first else null, bleed = true) {
         if (routines.isEmpty()) { Empty("No routines yet. Make them in the app or the console.", look); return@ViewFrame }
@@ -2559,6 +2576,7 @@ private fun RoutinesTv(api: Api, board: JSONObject?, look: Look, reload: () -> U
                         val done = flipped[key] ?: it.optBoolean("done")
                         item(key = key) {
                             TickRow(it.optString("text"), whoText(listOfNotNull(it.optString("who").takeIf { w -> w.isNotEmpty() }), names), done, look, Modifier.padding(start = 28.dp), pic = it.optString("emoji")) {
+                                if (viewOnly()) return@TickRow
                                 flipped = flipped + (key to !done)
                                 act { call("POST", "/api/routines/$id/items/${it.optString("id")}", JSONObject().put("done", !done)) }
                             }
@@ -2580,6 +2598,7 @@ private fun ListsTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit
     var flipped by remember { mutableStateOf(mapOf<String, Boolean>()) }
     LaunchedEffect(board) { flipped = emptyMap() }
     val act = rememberAct(api, reload)
+    val viewOnly = rememberViewOnly(board, "todos")
     val first = remember { FocusRequester() }
     ViewFrame(Access.name("todos"), look, onBack, start = if (lists.isNotEmpty()) first else null, bleed = true) {
         if (lists.isEmpty()) { Empty("Nothing on the lists.", look); return@ViewFrame }
@@ -2602,6 +2621,7 @@ private fun ListsTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit
                         }
                         item(key = key) {
                             TickRow(it.optString("text"), listOfNotNull(names[it.optString("who")], due).joinToString(" · "), done, look, Modifier.padding(start = 28.dp)) {
+                                if (viewOnly()) return@TickRow
                                 flipped = flipped + (key to !done)
                                 act { call("POST", "/api/lists/$id/items/${it.optString("id")}", JSONObject().put("done", !done)) }
                             }

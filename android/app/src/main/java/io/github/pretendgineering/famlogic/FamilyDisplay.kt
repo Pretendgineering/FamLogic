@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -99,6 +100,7 @@ fun FamilyDisplayDialog(prefs: Prefs) {
                         }
                     }
                 }
+                if (to.isNotEmpty() && FamilyDisplay.mayControl(prefs)) DisplayAccess(prefs, to)
                 Text("Message", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(text, { text = it.take(200) }, placeholder = { Text("e.g. Inside voices please") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -117,4 +119,51 @@ fun FamilyDisplayDialog(prefs: Prefs) {
         confirmButton = { TextButton(onClick = { FamilyDisplay.open = false }) { Text(if (choose) "Cancel" else "Done") } },
         dismissButton = if (!choose && FamilyDisplay.displays.size > 1) ({ TextButton(onClick = { target = null }) { Text("Back") } }) else null,
     )
+}
+
+/**
+ * What this display may do (Edit, View only or Off for each part). A display acts only as
+ * itself, so Steward on it can do no more; the server holds the line.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DisplayAccess(prefs: Prefs, id: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var parts by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var levels by remember(id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val api = { Api(prefs.serverUrl, prefs.token) }
+    LaunchedEffect(id) {
+        runCatching { api().call("GET", "/api/display/access") }.onSuccess { d ->
+            val ps = d.optJSONArray("parts")
+            parts = (0 until (ps?.length() ?: 0)).map { ps!!.getJSONObject(it).let { p -> p.optString("id") to p.optString("name") } }
+            val ds = d.optJSONArray("displays")
+            for (i in 0 until (ds?.length() ?: 0)) {
+                val x = ds!!.getJSONObject(i)
+                if (x.optString("id") == id) {
+                    val lv = x.optJSONObject("levels")
+                    levels = parts.associate { (pid, _) -> pid to (lv?.optString(pid) ?: "edit") }
+                }
+            }
+        }
+    }
+    if (parts.isEmpty()) return
+    Text("What it may do", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
+    Text("It acts as itself, never as a person. Steward on it can do only this much too.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    parts.forEach { (pid, pname) ->
+        Text(pname, style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("edit" to "Edit", "view" to "View only", "off" to "Off").forEach { (lv, label) ->
+                FilterChip(selected = levels[pid] == lv, onClick = {
+                    val before = levels
+                    levels = levels + (pid to lv)
+                    scope.launch {
+                        runCatching { api().call("PUT", "/api/display/access/$id", JSONObject().put("levels", JSONObject().put(pid, lv))) }
+                            .onFailure { levels = before; Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                    }
+                }, label = { Text(label) })
+            }
+        }
+    }
 }

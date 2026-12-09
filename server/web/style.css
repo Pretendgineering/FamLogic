@@ -1775,3 +1775,9 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .board-posts li { align-items: flex-start; }
 .board-taken { margin-top: 12px; }
 .board-taken summary { cursor: pointer; color: var(--muted); }
+
+/* Settings → Family display: what each display may do */
+.screen-access { border: 1px solid var(--line, #ddd); border-radius: 10px; padding: 8px 12px 10px; margin: 0 0 12px; }
+.screen-access legend { font-weight: 600; padding: 0 4px; }
+.screen-access-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.screen-access-row select { min-width: 9em; }

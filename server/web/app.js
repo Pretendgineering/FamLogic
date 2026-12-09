@@ -6762,6 +6762,32 @@ function screensaverPanel(redraw, b) {
 }
 
 let corkTarget = "";
+// What each display may do: Edit, View or Off for each part. A display acts only as itself
+// (nobody in front of it is taken to be anyone in particular), so this is all Steward on it
+// may do too. The server holds the line; the TV hides what it may not use.
+function displayAccessPanel() {
+  const box = el("div", {}, el("h2", {}, "What each display may do"), el("p", { class: "muted small" }, "Loading…"));
+  const LEVELS = [["edit", "Edit"], ["view", "View only"], ["off", "Off"]];
+  const draw = async () => {
+    let d;
+    try { d = await api("GET", "/api/display/access"); } catch (err) { box.replaceChildren(el("h2", {}, "What each display may do"), el("p", { class: "muted" }, err.message)); return; }
+    const intro = el("p", { class: "muted small" }, "Each TV or wall tablet acts as itself, never as a person. Edit lets it tick off and add things, View only shows them, Off hides them. Steward on a display can do only what the display may.");
+    if (!d.displays.length) { box.replaceChildren(el("h2", {}, "What each display may do"), intro, el("p", { class: "muted small" }, "No displays are paired yet.")); return; }
+    const cards = d.displays.map((disp) => el("fieldset", { class: "screen-access" }, el("legend", {}, disp.name),
+      ...d.parts.map((p) => {
+        const sel = el("select", { "aria-label": `${p.name} on ${disp.name}` }, ...LEVELS.map(([v, label]) => el("option", { value: v, selected: disp.levels[p.id] === v ? "" : null }, label)));
+        sel.addEventListener("change", async () => {
+          try { await api("PUT", `/api/display/access/${encodeURIComponent(disp.id)}`, { levels: { [p.id]: sel.value } }); }
+          catch (err) { alert(err.message); draw(); }
+        });
+        return el("label", { class: "screen-access-row" }, el("span", {}, p.name), sel);
+      })));
+    box.replaceChildren(el("h2", {}, "What each display may do"), intro, ...cards);
+  };
+  draw();
+  return box;
+}
+
 // The Family display's settings that rarely change (Settings → Modules): pictures for the
 // TV's apps, the screensaver, and how to set up a TV. Day-to-day things (quiet time,
 // messages) stay on the module's page.
@@ -6797,6 +6823,7 @@ function displayShade() {
     })));
   }
   if (b.canControl) parts.push(...screensaverPanel(redraw, b));
+  if (b.canControl) parts.push(displayAccessPanel());
   parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install famlogic-tv.apk on the TV (with Obtainium or a file manager). On the Devices page, choose Pair a family display, then type the server address and the code on the TV. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
     target.replaceChildren(...parts.filter(Boolean));
   };
