@@ -4820,7 +4820,43 @@ function calStep(mode, anchor, by) {
 const calOn = (events, day) => events.filter((e) => e.start < calDay(day, 1) && Math.max(e.end || 0, e.start + 1) > day);
 const calColor = (e) => e.color || "var(--accent)";
 
-let calShowRoutines = (() => { try { return localStorage.getItem("calRoutines") !== "0"; } catch (_) { return true; } })();
+// Calendar layers: the calendars this person can tick on or off (Family, theirs, outside
+// calendars, Routines), and the ones they've unticked, kept with their account on the server.
+let calLayers = [];
+let calHidden = new Set();
+const calShown = (e) => !calHidden.has(e.layer || "family");
+function calLearn(res) {
+  if (!res) return;
+  if (Array.isArray(res.hidden)) calHidden = new Set(res.hidden);
+  if (Array.isArray(res.calendars)) {
+    // Keep ones seen earlier (another person's calendar shows up only when it has something on).
+    const byId = new Map(calLayers.map((c) => [c.id, c]));
+    for (const c of res.calendars) byId.set(c.id, c);
+    calLayers = [...byId.values()];
+  }
+}
+function calLayerMenu(rerender) {
+  const box = el("details", { class: "cal-layers" });
+  const off = calLayers.filter((c) => calHidden.has(c.id)).length;
+  box.append(el("summary", { class: "secondary-btn", "aria-label": `Calendars shown${off ? `, ${off} hidden` : ""}` }, "Calendars", off ? el("span", { class: "badge" }, `${off} hidden`) : null));
+  const list = el("div", { class: "cal-layers-list", role: "group", "aria-label": "Calendars to show" });
+  for (const c of calLayers) {
+    const cb = el("input", { type: "checkbox", checked: calHidden.has(c.id) ? null : "" });
+    cb.addEventListener("change", async () => {
+      const before = new Set(calHidden);
+      if (cb.checked) calHidden.delete(c.id); else calHidden.add(c.id);
+      try { calLearn(await api("PUT", "/api/me/calendars", { id: c.id, shown: cb.checked })); }
+      catch (err) { calHidden = before; alert(err.message); }
+      calLayersOpen = true;
+      rerender();
+    });
+    list.append(el("label", { class: "cal-layer", style: c.color ? `--cal:${c.color}` : "" }, cb, el("span", { class: "cal-layer-dot", "aria-hidden": "true" }), el("span", {}, c.name)));
+  }
+  box.append(list);
+  if (calLayersOpen) { box.open = true; calLayersOpen = false; }
+  return box;
+}
+let calLayersOpen = false;
 
 // The routines that come round on a day, as entries on the calendar: from their start to their end
 // (an end before the start is after midnight), or all day. Not events: they open in Tasks.
@@ -4844,10 +4880,11 @@ async function calendarViews(box, rerender) {
   const pick = el("select", { "aria-label": "Calendar view" }, ...CAL_MODES.map(([m, t]) => el("option", { value: m, ...(m === calMode ? { selected: "" } : {}) }, t)));
   pick.addEventListener("change", () => { calMode = pick.value; try { localStorage.setItem("calMode", calMode); } catch (_) {} rerender(); });
   const modes = el("label", { class: "cal-modes cal-view-pick" }, el("span", { class: "muted small" }, "View"), pick);
-  if (calMode === "list") return [modes];
+  if (calMode === "list") return [el("div", { class: "cal-tools" }, modes, calLayerMenu(rerender))];
   const days = calDaysFor(calMode, calAnchor);
   let events = [];
-  try { const res = await api("GET", `/api/events?from=${days[0]}&to=${calDay(days[days.length - 1], 1)}`); events = res.events; setWeekStart(res.weekStart); } catch (_) {}
+  try { const res = await api("GET", `/api/events?from=${days[0]}&to=${calDay(days[days.length - 1], 1)}`); calLearn(res); events = res.events.filter(calShown); setWeekStart(res.weekStart); } catch (_) {}
+  const calShowRoutines = !calHidden.has("routines");
   // The day on its own: the routines that come round that day, over the events (Tasks → Routines).
   const routinesHere = calMode === "day" && moduleOn("routines");
   if (routinesHere && calShowRoutines) events = events.concat(await calRoutines(days[0]));
@@ -4856,16 +4893,15 @@ async function calendarViews(box, rerender) {
   const title = calMode === "month" ? fmt(calAnchor, { month: "long", year: "numeric" })
     : calMode === "day" ? fmt(days[0], { weekday: "long", day: "numeric", month: "long" })
     : `${fmt(days[0], { day: "numeric", month: "short" })} – ${fmt(days[days.length - 1], { day: "numeric", month: "short" })}`;
-  const showR = routinesHere ? el("button", { type: "button", class: "toggle", "aria-pressed": String(calShowRoutines), title: "Show the day's routines",
-    onclick: () => { calShowRoutines = !calShowRoutines; try { localStorage.setItem("calRoutines", calShowRoutines ? "1" : "0"); } catch (_) {} rerender(); } }, "Routines") : null;
-  const head = el("div", { class: "cal-head" }, nav(-1, "‹"), el("h2", { class: "grow" }, title), showR, nav(1, "›"), nav(0, "Today"));
+  const head = el("div", { class: "cal-head" }, nav(-1, "‹"), el("h2", { class: "grow" }, title), nav(1, "›"), nav(0, "Today"));
   const today = calDay(Date.now());
   // Double-clicking a day opens it on its own.
   const openDay = (d) => { calMode = "day"; calAnchor = d; calPicked = d; try { localStorage.setItem("calMode", "day"); } catch (_) {} rerender(); };
   const open = (e) => (e.routine ? (location.hash = "#/routines") : openEventDialog(e, rerender));
   const chip = (e) => el("button", { type: "button", class: "cal-chip", style: `--cal:${calColor(e)}`, onclick: () => open(e) },
     el("span", { class: "muted small" }, e.allDay ? "All day" : new Date(e.start).toLocaleTimeString([], clockOpts())), el("span", {}, e.title));
-  if (calMode !== "month") return [modes, head, calTimeline(days, events, today, openDay, (d, mins) => { calStartEvent(d, mins); rerender(); }, open)];
+  const tools = el("div", { class: "cal-tools" }, modes, calLayerMenu(rerender));
+  if (calMode !== "month") return [tools, head, calTimeline(days, events, today, openDay, (d, mins) => { calStartEvent(d, mins); rerender(); }, open)];
   const month = new Date(calAnchor).getMonth();
   const grid = el("div", { class: "cal-month" }, ...days.slice(0, 7).map((d) => el("div", { class: "cal-wd muted small" }, fmt(d, { weekday: "short" }))),
     ...days.map((d) => {
@@ -4886,7 +4922,7 @@ async function calendarViews(box, rerender) {
       ...(picked.length ? picked.map(chip) : [el("p", { class: "muted" }, "No events.")]));
   }
   drawPicked();
-  return [modes, head, grid, dayList];
+  return [tools, head, grid, dayList];
 }
 
 // The day, 3-day, work-week and week views: a timeline, hours down the side, each day a
@@ -4972,6 +5008,8 @@ async function renderCalendar(box, force = false) {
     [data, feeds] = await Promise.all([api("GET", `/api/events?from=${from.getTime()}&to=${from.getTime() + 45 * 86400000}`), api("GET", "/api/calendar/feeds").catch(() => feeds)]);
   } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "calendar") return; // the page changed while loading
+  calLearn(data);
+  data = { ...data, events: data.events.filter(calShown) };
   const sig = JSON.stringify([data, feeds]);
   if (!force && sig === calDrawn && box.childElementCount) return;
   calDrawn = sig;

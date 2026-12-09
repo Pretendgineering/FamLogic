@@ -81,7 +81,9 @@ data class CalOccurrence(val id: String, val title: String, val start: Long, val
     /** An outside calendar's name (school, holidays...) and color; "" for the family's own events, which can be changed. */
     val calendar: String = "", val color: String = "",
     /** On its maker's own calendar: only they, the people tagged and (for admins' events) admins see it. */
-    val personal: Boolean = false)
+    val personal: Boolean = false,
+    /** Which calendar it's on: "family", "personal:<member>" or "feed:<outside calendar>". */
+    val layer: String = "family")
 data class CalData(val events: List<CalOccurrence>, val canEdit: Boolean)
 data class CalEventFull(val id: String, val title: String, val start: String, val end: String, val allDay: Boolean, val who: List<String>, val where: String, val notes: String, val rrule: String,
     /** The person may delete it: who added it, or an admin. */
@@ -91,16 +93,40 @@ data class CalEventFull(val id: String, val title: String, val start: String, va
 
 private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
 
+/**
+ * The calendars this person can tick on or off (Family, their own, outside calendars, Routines),
+ * and the ones they've unticked: kept with their account, so the same on every device.
+ */
+object CalLayers {
+    var all by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    var hidden by mutableStateOf<Set<String>>(emptySet())
+    fun learn(o: JSONObject) {
+        o.optJSONArray("hidden")?.let { h -> hidden = (0 until h.length()).map { h.getString(it) }.toSet() }
+        o.optJSONArray("calendars")?.let { c ->
+            val got = (0 until c.length()).map { c.getJSONObject(it).let { x -> x.optString("id") to x.optString("name") } }
+            // Keep ones seen earlier: someone else's calendar shows up only when it has something on.
+            all = (got + all.filter { old -> got.none { it.first == old.first } })
+        }
+    }
+    suspend fun set(api: Api, id: String, shown: Boolean) {
+        val before = hidden
+        hidden = if (shown) hidden - id else hidden + id
+        runCatching { learn(api.call("PUT", "/api/me/calendars", JSONObject().put("id", id).put("shown", shown))) }
+            .onFailure { hidden = before; throw it }
+    }
+}
+
 suspend fun Api.events(from: Long, to: Long): CalData {
     val o = call("GET", "/api/events?from=$from&to=$to")
+    CalLayers.learn(o)
     val arr = o.optJSONArray("events") ?: JSONArray()
     return CalData((0 until arr.length()).map { i ->
         arr.getJSONObject(i).let {
             CalOccurrence(it.optString("id"), it.optString("title"), it.optLong("start"), it.optLong("end"), it.optBoolean("allDay"),
                 strings(it.optJSONArray("who")), it.optString("where"), it.optString("notes"), it.optBoolean("recurring"),
-                it.optString("calendar"), it.optString("color"), it.optBoolean("personal"))
+                it.optString("calendar"), it.optString("color"), it.optBoolean("personal"), it.optString("layer").ifEmpty { "family" })
         }
-    }, o.optBoolean("canEdit")).also { CalDays.setWeekStart(o.optString("weekStart")); Clock.style = o.optString("clock") }
+    }.filter { it.layer !in CalLayers.hidden }, o.optBoolean("canEdit")).also { CalDays.setWeekStart(o.optString("weekStart")); Clock.style = o.optString("clock") }
 }
 suspend fun Api.event(id: String): CalEventFull = call("GET", "/api/events/$id").let {
     CalEventFull(it.optString("id"), it.optString("title"), it.optString("start"), it.optString("end"), it.optBoolean("allDay"),
@@ -188,7 +214,7 @@ fun CalendarScreen(prefs: Prefs) {
     var picked by rememberSaveable { mutableStateOf(Agenda.midnight()) }
     var range by remember { mutableStateOf<List<CalOccurrence>>(emptyList()) }
     // The day on its own: the routines that come round that day, over the events (as on the web).
-    var showRoutines by rememberSaveable { mutableStateOf(true) }
+    val showRoutines = "routines" !in CalLayers.hidden
     val routineColor = "#%06X".format(0xFFFFFF and MaterialTheme.colorScheme.secondary.toArgb())
     LaunchedEffect(mode, anchor, data, showRoutines) {
         if (mode != CalMode.List) {
@@ -205,6 +231,7 @@ fun CalendarScreen(prefs: Prefs) {
             // The view is one compact menu in the bar (it was a row of chips that scrolled sideways).
             var viewMenu by remember { mutableStateOf(false) }
             TopAppBar(title = { Text(Access.name("calendar")) }, actions = {
+                CalLayersButton(prefs)
                 if (modes.size > 1) androidx.compose.foundation.layout.Box {
                     androidx.compose.material3.OutlinedButton(onClick = { viewMenu = true }, modifier = Modifier.padding(end = 8.dp)
                         .semantics { contentDescription = "View: ${mode.label}. Change the view" }) {
@@ -254,7 +281,6 @@ fun CalendarScreen(prefs: Prefs) {
                     TextButton(onClick = { anchor = CalDays.step(mode, anchor, 1) }) { Text("›", style = MaterialTheme.typography.titleLarge) }
                     TextButton(onClick = { anchor = Agenda.midnight(); picked = anchor }) { Text("Today") }
                 }
-                if (mode == CalMode.Day) FilterChip(selected = showRoutines, onClick = { showRoutines = !showRoutines }, label = { Text("Routines") })
                 // A tap picks a day; a double tap opens it on its own.
                 val pick: @Composable (Long) -> Modifier = { d -> Modifier.pointerInput(d) { detectTapGestures(onTap = { picked = d }, onDoubleTap = { mode = CalMode.Day; anchor = d; picked = d }) } }
                 // The new days slide in from the side they were swiped to.
@@ -508,6 +534,37 @@ fun CalendarTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, o
             Spacer(Modifier.weight(1f))
             Text(next.first().title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Text(Agenda.timeText(next.first()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** "Calendars": a menu of the calendars with a tick for each shown one. */
+@Composable
+private fun CalLayersButton(prefs: Prefs) {
+    if (CalLayers.all.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val off = CalLayers.all.count { it.first in CalLayers.hidden }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics {
+            contentDescription = "Calendars shown" + if (off > 0) ", $off hidden" else ""
+        }) { Text(if (off > 0) "Calendars ($off off)" else "Calendars") }
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            CalLayers.all.forEach { (id, name) ->
+                val shown = id !in CalLayers.hidden
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(name) },
+                    leadingIcon = { androidx.compose.material3.Checkbox(checked = shown, onCheckedChange = null) },
+                    modifier = Modifier.semantics { contentDescription = "$name, " + if (shown) "shown" else "hidden" },
+                    onClick = {
+                        scope.launch {
+                            runCatching { CalLayers.set(Api(prefs.serverUrl, prefs.token), id, !shown); Agenda.refresh(prefs) }
+                                .onFailure { android.widget.Toast.makeText(context, it.message, android.widget.Toast.LENGTH_LONG).show() }
+                        }
+                    },
+                )
+            }
         }
     }
 }

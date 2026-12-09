@@ -181,6 +181,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/calendar/week-start", s.choreAuth(s.handleWeekStart))
 	mux.HandleFunc("GET /api/family/time", s.choreAuth(s.handleFamilyTime))
 	mux.HandleFunc("PUT /api/family/time", s.choreAuth(s.handleSetFamilyTime))
+	mux.HandleFunc("PUT /api/me/calendars", s.device(s.handleCalendarShown))
 	mux.HandleFunc("GET /api/display/access", s.device(s.handleDisplayAccess))
 	mux.HandleFunc("PUT /api/display/access/{id}", s.device(s.handleDisplayAccess))
 	mux.HandleFunc("GET /api/display/board", s.choreAuth(s.handleDisplayBoard))

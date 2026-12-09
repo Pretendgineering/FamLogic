@@ -131,6 +131,8 @@ type Member struct {
 	Display bool `json:"display,omitempty"`
 	// What this display may do with each part (see display_access.go); missing = Edit.
 	ScreenLevels map[string]string `json:"screenLevels,omitempty"`
+	// The calendars this person has unticked in Calendar (calendar_layers.go), on every device.
+	CalHidden []string `json:"calHidden,omitempty"`
 
 	// A child's switches, set by parents (see kids.go), and the tiles on this
 	// person's home screen (nil = the app's default).

@@ -207,7 +207,7 @@ func (s *Server) feedOccurrences(from, to time.Time) []Occurrence {
 	for _, f := range s.store.Feeds() {
 		for _, ev := range s.feedEventsOf(f.ID) {
 			for _, o := range expandEvent(ev, from, to) {
-				o.Calendar, o.Color = f.Name, f.Color
+				o.Calendar, o.Color, o.Layer = f.Name, f.Color, "feed:"+f.ID
 				out = append(out, o)
 			}
 		}

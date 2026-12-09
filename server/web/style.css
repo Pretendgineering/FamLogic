@@ -1781,3 +1781,16 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .screen-access legend { font-weight: 600; padding: 0 4px; }
 .screen-access-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .screen-access-row select { min-width: 9em; }
+
+/* Calendar: the View menu and the Calendars checkboxes, side by side */
+.cal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cal-layers { position: relative; }
+.cal-layers > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, #ccc); }
+.cal-layers > summary::-webkit-details-marker { display: none; }
+.cal-layers-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 220px; background: var(--surface, #fff); border: 1px solid var(--line, #ddd); border-radius: 12px; padding: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+.cal-layer { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; cursor: pointer; }
+.cal-layer:hover { background: var(--hover, rgba(0,0,0,.05)); }
+.cal-layer-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cal, var(--primary, #6750a4)); }
+.cal-layer input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; }
+.cal-layer > span:last-child { flex: 1; white-space: nowrap; }
+.cal-layer-dot { flex: none; }

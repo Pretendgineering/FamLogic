@@ -83,7 +83,10 @@ type Occurrence struct {
 	CanDelete bool   `json:"canDelete,omitempty"`
 	Personal  bool   `json:"personal,omitempty"` // on its maker's own calendar
 	By        string `json:"by,omitempty"`       // who added it (shown on personal events: whose)
-	by        string // who added it
+	// Layer: which calendar it's on, for showing and hiding calendars (calendar_layers.go):
+	// "family", "personal:<member>" or "feed:<outside calendar>".
+	Layer string `json:"layer,omitempty"`
+	by    string // who added it
 }
 
 type calendar struct {
@@ -932,7 +935,9 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 	s.store.mu.RLock()
 	weekStart, clock := s.store.d.WeekStart, s.store.d.Clock
 	s.store.mu.RUnlock()
-	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": s.canEditCalendar(me), "weekStart": weekStart, "clock": clock})
+	cals, hidden := s.calendarLayers(me, events)
+	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": s.canEditCalendar(me), "weekStart": weekStart, "clock": clock,
+		"calendars": cals, "hidden": hidden})
 }
 
 // GET /api/events/{id}: the event itself (not an occurrence).
