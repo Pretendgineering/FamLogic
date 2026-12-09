@@ -124,3 +124,26 @@ dependencies {
     // OpenStreetMap map view (Apache 2.0).
     implementation("org.osmdroid:osmdroid-android:6.1.20")
 }
+
+// Robolectric's Android runtime for the JVM UI tests, fetched by Gradle (cached with the other
+// dependencies, retried like them) instead of by Robolectric itself at test time, which fails
+// when Maven Central rate-limits that one download. SDK 34 = the @Config in the tests; 35 = the
+// compile SDK, which Robolectric uses for the app's resources. Both match Robolectric 4.14.1.
+// One configuration each: in a single one Gradle would keep only the newer version.
+val robolectricSdks = listOf("14-robolectric-10818077-i7", "15-robolectric-12650502-i7").map { v ->
+    configurations.create("robolectricSdk${v.substringBefore('-')}") { isTransitive = false }.also {
+        dependencies.add(it.name, "org.robolectric:android-all-instrumented:$v")
+    }
+}
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    robolectricSdks.forEach { from(it) }
+    into(layout.buildDirectory.dir("robolectric-jars"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    val dir = robolectricJars.map { it.destinationDir.absolutePath }
+    doFirst {
+        systemProperty("robolectric.offline", "true")
+        systemProperty("robolectric.dependency.dir", dir.get())
+    }
+}
