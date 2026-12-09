@@ -1,5 +1,10 @@
 package io.github.pretendgineering.famlogic
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -343,11 +348,24 @@ fun ToolsScreen(prefs: Prefs, features: Set<String>, onBack: () -> Unit) {
         "progress" -> Progress.open = true
         else -> Toast.makeText(context, "Open that one in the web console", Toast.LENGTH_SHORT).show()
     }
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("Tools") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
-    }) { pad ->
-        val list = tools
-        if (list == null) { Text("Loading…", Modifier.padding(pad).padding(16.dp)); return@Scaffold }
+    // The workspace: on a tablet (or a wide window) the tools down the left and the chosen one beside
+    // them; on a phone the list, and the chosen tool in its place (Back returns to the list), so a tool
+    // never gets squeezed into a narrow column. Nothing opens as a separate page.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    var chosen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var managing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val list = tools
+    val usable = list.orEmpty().filter { it.optBoolean("enabled") && Access.can(it.optString("id")) && prefs.access != "dependent" && it.optString("id") in TOOL_IDS }
+    if (chosen != null && list != null && usable.none { it.optString("id") == chosen }) chosen = null
+    val shown = chosen ?: if (wide && !managing) usable.firstOrNull()?.optString("id") else null
+    @Composable fun Tool(id: String, back: () -> Unit) = when (id) {
+        "meetings" -> MeetingRoomScreen(prefs, back)
+        "fuel" -> VehicleLogScreen(prefs, back)
+        "progress" -> ProgressScreen(prefs, back)
+        else -> {}
+    }
+    @Composable fun Cards(pad: PaddingValues) {
+        if (list == null) { Text("Loading…", Modifier.padding(pad).padding(16.dp)); return }
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(list, key = { it.optString("id") }) { t ->
                 val id = t.optString("id")
@@ -359,7 +377,8 @@ fun ToolsScreen(prefs: Prefs, features: Set<String>, onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(t.optString("name"), style = MaterialTheme.typography.titleMedium)
                             Text(t.optString("description"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (mine) TextButton(onClick = { openTool(id) }) { Text("Open") }
+                            if (mine && id in TOOL_IDS) TextButton(onClick = { managing = false; chosen = id }) { Text("Open") }
+                            else if (mine) TextButton(onClick = { openTool(id) }) { Text("Open") }
                             else if (!on) Text("Off", style = MaterialTheme.typography.bodySmall)
                         }
                         if (admin) Switch(on, { want ->
@@ -373,6 +392,46 @@ fun ToolsScreen(prefs: Prefs, features: Set<String>, onBack: () -> Unit) {
                 }
             }
             if (!admin) item { Text("An admin switches tools on and off.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+    if (!wide) {
+        val c = chosen
+        if (c != null) {
+            androidx.activity.compose.BackHandler { chosen = null }
+            Tool(c) { chosen = null }
+        } else Scaffold(topBar = {
+            TopAppBar(title = { Text("Tools") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        }) { pad -> Cards(pad) }
+        return
+    }
+    Row(Modifier.fillMaxSize()) {
+        Scaffold(Modifier.width(240.dp).fillMaxHeight(), topBar = {
+            TopAppBar(title = { Text("Tools") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        }) { pad ->
+            Column(Modifier.padding(pad).padding(horizontal = 8.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                usable.forEach { t ->
+                    val id = t.optString("id")
+                    androidx.compose.material3.NavigationDrawerItem(
+                        label = { Text(t.optString("name")) },
+                        icon = { Icon(tileIcon(id), contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        selected = id == shown,
+                        onClick = { managing = false; chosen = id },
+                    )
+                }
+                if (usable.isEmpty() && list != null) Text("No tools are on.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                androidx.compose.material3.NavigationDrawerItem(
+                    label = { Text(if (admin) "Switch tools on or off" else "All tools") },
+                    selected = shown == null,
+                    onClick = { managing = true; chosen = null },
+                )
+            }
+        }
+        androidx.compose.material3.VerticalDivider()
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            val s = shown
+            if (s != null) Tool(s, onBack)
+            else Scaffold(topBar = { TopAppBar(title = { Text(if (admin) "Switch tools on or off" else "All tools") }) }) { pad -> Cards(pad) }
         }
     }
 }

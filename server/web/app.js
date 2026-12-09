@@ -1376,8 +1376,10 @@ function showView(name) {
   const built = (moduleInfo(name) || {}).available;
   const pageName = name === "chat" && built ? "chat" : ((moduleInfo(name) && name !== "thereabouts") || name === "tools" ? "module" : name);
   document.querySelectorAll("[data-page]").forEach((p) => { p.hidden = p.dataset.page !== pageName; });
+  // A tool without its own place in the bar is shown under Tools.
+  const railName = TOOL_IDS.includes(name) && !document.querySelector(`.rail a[data-view="${name}"]:not([hidden])`) ? "tools" : name;
   document.querySelectorAll(".rail a[data-view]").forEach((a) => {
-    if (a.dataset.view === name) a.setAttribute("aria-current", "page");
+    if (a.dataset.view === railName) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
   closeMenu();
@@ -3136,11 +3138,9 @@ function renderModulePage(id) {
   $("#module-title").textContent = displayName(m);
   $("#module-desc").textContent = m.description;
   const box = $("#module-soon");
-  // Fuel & Mileage is the vehicle log, opened as a tool.
-  if (id === "fuel") {
-    if (box.dataset.tool !== "fuel") { box.dataset.tool = "fuel"; box.dataset.module = "garage"; box.replaceChildren(); vehicleLogDrawn = ""; }
-    box.classList.remove("soon"); renderVehicleLog(box); return;
-  }
+  // The tools open inside the Tools workspace (the tools down the left, this one beside them),
+  // so their own addresses (#/progress, …) still work and Back goes from tool to tool.
+  if (TOOL_IDS.includes(id)) { renderToolsPage(id); return; }
   // Switching between module pages: start from an empty page (and forget what the
   // last one drew), so one page's content never lingers on another's.
   if (box.dataset.module !== id || box.dataset.tool) {
@@ -6997,11 +6997,49 @@ async function renderAssets(box, force) {
 // Settings → Modules, like any module.
 const TOOL_IDS = ["meetings", "fuel", "progress"];
 const toolsOn = () => TOOL_IDS.some((id) => moduleOn(id));
-async function renderToolsPage() {
+// The Tools workspace: the tools switched on down the left, and the one chosen beside them (on a
+// phone, the list across the top). #/tools opens the last one used (or the first); an admin's
+// "Switch tools on or off" shows the cards with their switches.
+let toolLast = (() => { try { return localStorage.getItem("toolLast") || ""; } catch (_) { return ""; } })();
+let toolsManaging = false;
+function renderToolsPage(chosen) {
   $("#module-title").textContent = "Tools";
-  $("#module-desc").textContent = "Small things for the family, each opened on its own.";
+  $("#module-desc").textContent = "Small things for the family, side by side.";
   const box = $("#module-soon");
   box.classList.remove("soon");
+  const on = TOOL_IDS.map((id) => moduleInfo(id)).filter((m) => m && m.enabled && m.available !== false);
+  if (chosen) toolsManaging = false;
+  const id = toolsManaging ? "" : (chosen || (on.some((m) => m.id === toolLast) ? toolLast : (on[0] || {}).id || ""));
+  if (id && !on.some((m) => m.id === id)) toolsManaging = !!isAdmin();
+  if (id) { toolLast = id; try { localStorage.setItem("toolLast", id); } catch (_) {} }
+  let work = box.querySelector(":scope > .tools-work");
+  if (!work || box.dataset.module !== "tools") {
+    box.dataset.module = "tools"; box.dataset.tool = "";
+    work = el("div", { class: "tools-work" }, el("nav", { class: "tools-nav", "aria-label": "Tools" }), el("div", { class: "tools-pane" }));
+    box.replaceChildren(work);
+  }
+  const nav = work.querySelector(".tools-nav"), pane = work.querySelector(".tools-pane");
+  const icons = { meetings: "people", fuel: "car", progress: "star" };
+  const current = toolsManaging ? "" : id;
+  nav.replaceChildren(...on.map((m) => {
+    const i = el("span", { class: "tool-icon", "aria-hidden": "true" }); i.innerHTML = icon(icons[m.id] || "spark");
+    return el("a", { href: "#/" + routeOf(m.id), class: "tools-link" + (m.id === current ? " on" : ""), ...(m.id === current ? { "aria-current": "page" } : {}),
+      onclick: () => { toolsManaging = false; } }, i, displayName(m));
+  }), isAdmin() ? el("button", { type: "button", class: "tools-link manage" + (toolsManaging || !on.length ? " on" : ""), onclick: () => { toolsManaging = true; renderToolsPage(); } }, "Switch tools on or off") : null);
+  if (!on.length && !isAdmin()) { pane.replaceChildren(el("p", { class: "muted" }, "No tools are switched on. An admin switches them on.")); return; }
+  if (toolsManaging || !id) { pane.dataset.module = "tools"; pane.dataset.tool = ""; renderToolCards(pane); return; }
+  // The chosen tool draws into the pane, starting fresh when it changes.
+  const mod = id === "fuel" ? "garage" : id;
+  if (pane.dataset.module !== mod || pane.dataset.tool !== id) {
+    pane.dataset.module = mod; pane.dataset.tool = id; pane.replaceChildren();
+    vehicleLogDrawn = progressDrawn = meetingsDrawn = "";
+  }
+  if (id === "fuel") renderVehicleLog(pane);
+  else if (id === "progress") renderProgress(pane);
+  else if (id === "meetings") renderMeetings(pane);
+}
+
+function renderToolCards(box) {
   box.dataset.module = "tools";
   const icons = { meetings: "people", fuel: "car", progress: "star" };
   const cards = TOOL_IDS.map((id) => moduleInfo(id)).filter(Boolean).map((m) => {
@@ -7018,6 +7056,7 @@ async function renderToolsPage() {
   });
   box.replaceChildren(el("div", { class: "tool-grid" }, ...cards));
 }
+
 
 // Progress Tracker: numbers toward a goal, the family's and each person's own.
 let progressDrawn = "", progressOpen = "";
