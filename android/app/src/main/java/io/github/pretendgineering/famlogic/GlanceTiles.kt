@@ -260,50 +260,6 @@ fun ClockTile(height: Dp, wide: Int, tall: Int, big: Boolean) {
     }
 }
 
-// ---- the sticky note on the fridge
-
-@Composable
-fun NoteTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var text by remember { mutableStateOf("") }
-    var by by remember { mutableStateOf("") }
-    var editing by remember { mutableStateOf(false) }
-    suspend fun load() {
-        runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/fridge") }.onSuccess { text = it.optString("text"); by = it.optString("by") }
-    }
-    LaunchedEffect(Unit) { while (true) { load(); delay(60_000) } }
-    // Only grown-ups change the note (the server says so too); children and the TV read it.
-    val canEdit = !Access.isDisplay && !Access.isChild
-    // A sticky note: soft yellow, whatever the theme.
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFFFFF1A8)).clickable(enabled = canEdit, onClickLabel = "Change the note") { editing = true }.padding(14.dp),
-    ) {
-        Text(text.ifEmpty { if (canEdit) "Tap to leave the family a note." else "No note right now." }, Modifier.weight(1f), color = if (text.isEmpty()) Color(0xFF8A7A30) else Color(0xFF3A3210),
-            style = if (wide * tall >= 4) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge, overflow = TextOverflow.Ellipsis)
-        if (by.isNotEmpty() && (tall >= 2 || wide >= 2)) Text("— $by", color = Color(0xFF6B5E20), style = MaterialTheme.typography.labelMedium)
-    }
-    if (editing) {
-        var draft by remember { mutableStateOf(text) }
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text("The family's note") },
-            text = { OutlinedTextField(draft, { draft = it.take(300) }, minLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    editing = false
-                    scope.launch {
-                        runCatching { Api(prefs.serverUrl, prefs.token).call("PUT", "/api/fridge", JSONObject().put("text", draft)) }
-                            .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
-                        load()
-                    }
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
-        )
-    }
-}
-
 // ---- weather at home
 
 private fun weatherIcon(code: Int): ImageVector = when {

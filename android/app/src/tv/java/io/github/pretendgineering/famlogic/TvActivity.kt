@@ -666,6 +666,8 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                         if (chores != null) Panel("Chores", look, onOpen = { nav.view = "chores" }) { ChoreLines(chores, names, look) }
                         if (lists != null) Panel("To-Do", look, onOpen = { nav.view = "lists" }) { TodosLines(lists, names, look) }
                         if (routines == null && chores == null && lists == null) Panel("Today", look, onOpen = { nav.view = "feed" }) { FeedLines(b.optJSONObject("feed"), look) }
+                        val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
+                        if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -1257,6 +1259,12 @@ private fun TodosLines(l: JSONObject, names: Map<String, String>, look: Look) {
         Line(i.optString("text"), listOfNotNull(title, names[i.optString("who")], due).joinToString(" · "), look, mark = "○", markColor = look.soft)
     }
     others.forEach { (title, left) -> Line(title, "$left left", look, mark = "≡", markColor = look.soft) }
+}
+
+// The family's newest announcements, as they were posted.
+@Composable
+private fun BulletinLines(posts: List<JSONObject>, look: Look) {
+    posts.take(4).forEach { p -> Line(p.optString("text"), "— " + p.optString("byName"), look, mark = "📌") }
 }
 
 @Composable

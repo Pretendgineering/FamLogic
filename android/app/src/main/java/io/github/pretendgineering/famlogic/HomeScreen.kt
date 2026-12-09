@@ -173,6 +173,7 @@ fun HomeScreen(
     if (Maintenance.open) MaintenanceDialog(prefs)
     if (Tools.open) ToolsDialog(prefs, features)
     if (Progress.open) ProgressDialog(prefs)
+    if (Board.open) BoardDialog(prefs)
     if (FamilyDisplay.open) FamilyDisplayDialog(prefs)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -406,7 +407,8 @@ fun HomeScreen(
                         "tasks.chores" -> onOpen(Tab.Chores)
                         "tasks.routines" -> onOpen(Tab.Routines)
                         // Small glance tiles: a pop-up with what the tile shows when it's big.
-                        "today", "whoshome", "countdown", "note" -> shortcut = "pop.$id"
+                        "today", "whoshome", "countdown" -> shortcut = "pop.$id"
+                        "note" -> Board.open = true
                         "weather" -> shortcut = "weather"
                         "clock" -> {}
                         in SOON_TILES -> Toast.makeText(context, "${Access.name(id)} isn't built yet", Toast.LENGTH_SHORT).show()
@@ -487,7 +489,7 @@ fun HomeScreen(
                     "whoshome" -> WhosHomeTile(members, h, t.w(cols), t.h(), big) { onOpen(Tab.Map) }
                     "countdown" -> CountdownTile(prefs, h, t.w(cols), t.h(), big) { if (t.w(cols) == 1 && t.h() == 1) shortcut = "pop.countdown" else onOpen(Tab.Calendar) }
                     "clock" -> ClockTile(h, t.w(cols), t.h(), big)
-                    "note" -> NoteTile(prefs, h, t.w(cols), t.h(), big)
+                    "note" -> BoardTile(prefs, h, t.w(cols), t.h(), big)
                     "weather" -> WeatherTile(prefs, h, t.w(cols), t.h(), big) { shortcut = "weather" }
                     "convo.new" -> SimpleTile(Access.name(t.id), "Choosing a chat…", h, big, icon = tileIcon(t.id)) {}
                     else -> if (t.id.startsWith("convo.")) {
@@ -599,7 +601,6 @@ fun HomeScreen(
         "pop.today" -> TilePopup(Access.name("today"), { shortcut = "" }) { h -> TodayTile(prefs, h, 3, 3, false) { tab -> shortcut = ""; onOpen(tab) } }
         "pop.whoshome" -> TilePopup(Access.name("whoshome"), { shortcut = "" }, open = "Open the map" to { shortcut = ""; onOpen(Tab.Map) }) { h -> WhosHomeTile(members, h, 3, 3, false) { shortcut = ""; onOpen(Tab.Map) } }
         "pop.countdown" -> TilePopup(Access.name("countdown"), { shortcut = "" }, open = "Open the calendar" to { shortcut = ""; onOpen(Tab.Calendar) }) { h -> CountdownTile(prefs, h, 3, 3, false) { shortcut = ""; onOpen(Tab.Calendar) } }
-        "pop.note" -> TilePopup(Access.name("note"), { shortcut = "" }) { h -> NoteTile(prefs, h, 3, 3, false) }
         "startroutine" -> {
             LaunchedEffect(Unit) { RoutinePlans.refresh(prefs) }
             val rs = RoutinePlans.data?.routines.orEmpty()

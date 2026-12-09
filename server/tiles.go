@@ -199,34 +199,23 @@ type FridgeNote struct {
 	Time int64  `json:"time,omitempty"`
 }
 
-func (s *Store) Fridge() FridgeNote {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.d.Fridge == nil {
-		return FridgeNote{}
-	}
-	return *s.d.Fridge
-}
-
-func (s *Store) SetFridge(n FridgeNote) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.d.Fridge = &n
-	return s.saveLocked()
-}
-
-// GET /api/fridge: the sticky note. PUT {text}: change it (grown-ups only: not a TV, a child of
-// any age or someone without the app; "" clears it).
+// GET /api/fridge: the sticky note, for older apps: the Bulletin Board's newest post for the
+// whole family. PUT {text}: a grown-up posts it there (quietly, no notification); "" takes down
+// the newest family post of theirs. Children, a TV and people without the app only read it.
 func (s *Server) handleFridge(w http.ResponseWriter, r *http.Request, me *Member) {
 	if r.Method == http.MethodGet {
-		writeJSON(w, http.StatusOK, s.store.Fridge())
+		n := FridgeNote{}
+		if p, ok := s.newestFamilyPost(); ok {
+			n = FridgeNote{Text: p.Text, By: p.ByName, Time: p.Time}
+		}
+		writeJSON(w, http.StatusOK, n)
 		return
 	}
 	if me.Display || me.role() == RoleDependent {
 		writeError(w, http.StatusForbidden, "the TV can show the note, not change it")
 		return
 	}
-	if me.role() == RoleChild {
+	if !mayPostBoard(me) {
 		writeError(w, http.StatusForbidden, "only grown-ups change the sticky note")
 		return
 	}
@@ -241,13 +230,24 @@ func (s *Server) handleFridge(w http.ResponseWriter, r *http.Request, me *Member
 		writeError(w, http.StatusBadRequest, "a short note: 300 characters at most")
 		return
 	}
-	n := FridgeNote{}
-	if text != "" {
-		n = FridgeNote{Text: text, By: me.Name, Time: time.Now().UnixMilli()}
+	if text == "" {
+		if p, ok := s.newestFamilyPost(); ok && mayTakeDown(me, p) {
+			if _, _, err := s.store.SetBoardTaken(p.ID, time.Now().UnixMilli(), me.ID); err != nil {
+				writeError(w, http.StatusInternalServerError, "could not save")
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, FridgeNote{})
+		return
 	}
-	if err := s.store.SetFridge(n); err != nil {
+	p, msg := s.newBoardPost(me, text, "", false)
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if err := s.store.PostBoard(p); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save")
 		return
 	}
-	writeJSON(w, http.StatusOK, n)
+	writeJSON(w, http.StatusOK, FridgeNote{Text: p.Text, By: p.ByName, Time: p.Time})
 }

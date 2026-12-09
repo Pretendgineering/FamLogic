@@ -191,6 +191,7 @@ class MainActivity : ComponentActivity() {
         when (intent?.getStringExtra(Alerts.EXTRA_OPEN_SCREEN)) {
             "pantry" -> { MealBook.openTab = 2; tab = Tab.Meals }
             "fillup" -> { VehicleLog.fillNow = true; VehicleLog.open = true; tab = Tab.Home }
+            "board" -> { Board.open = true; tab = Tab.Home }
         }
         val data: Uri = intent?.data ?: return
         if (data.scheme != "famlogic" || data.host != "join") return

@@ -56,6 +56,7 @@ var keyScopes = []struct{ ID, Text string }{
 	{"calendar", "See and change the family calendar (Calendar)"},
 	{"lists", "See, add to and tick off lists and to-dos (To-Do)"},
 	{"feed", "Read the family feed (who arrived where, who did which chore)"},
+	{"board", "Read the Bulletin Board, and post on it as the key's grown-up"},
 	{"location", "See where everyone is (the map)"},
 	{"meals", "See and plan meals, and save recipes (Meals)"},
 	{"profiles", "See and change people's profiles (Profiles: allergies, medicines, contacts)"},
@@ -94,8 +95,10 @@ func scopesFor(method, path string) []string {
 		return []string{"lists"}
 	case under("/api/meals", "/api/recipes"):
 		return []string{"lists", "meals"}
-	case under("/api/pantry", "/api/fridge"):
+	case under("/api/pantry"):
 		return []string{"meals"}
+	case under("/api/fridge", "/api/board"):
+		return []string{"board", "meals"} // the sticky note was under Meals before it grew into the board
 	case path == "/api/feed":
 		return []string{"feed"}
 	case path == "/api/members" && method == http.MethodGet, under("/api/places"):

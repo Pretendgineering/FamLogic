@@ -109,7 +109,7 @@ object Access {
         "maintenance" to "Maintenance", "fuel" to "Fuel & Mileage", "progress" to "Progress", "tools" to "Tools", "tasks.mine" to "My tasks",
         "tasks.todos" to "To-Do", "tasks.chores" to "Chores", "tasks.routines" to "Routines",
         "today" to "Today", "feed" to "Feed", "whoshome" to "Who's home", "countdown" to "Countdown",
-        "clock" to "Clock", "note" to "Sticky note", "quickadd" to "Add to a list", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",
+        "clock" to "Clock", "note" to "Bulletin Board", "quickadd" to "Add to a list", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",
         "weather" to "Weather",
         "contacts" to "Contacts",
     )

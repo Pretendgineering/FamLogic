@@ -171,6 +171,8 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 		"displays":   s.store.displayList(),
 		"members":    s.callAs(me, s.handleMembers, "GET", "/api/members?since="+strconv.FormatInt(now.UnixMilli()*2, 10), nil, nil),
 		"feed":       s.callAs(me, s.handleFeed, "GET", fmt.Sprintf("/api/feed?from=%d&to=%d", midnight.UnixMilli(), now.UnixMilli()+60000), nil, nil),
+		// Bulletin Board: the TV shows the family's posts (never a group's).
+		"bulletin": s.callAs(me, s.handleBoard, "GET", "/api/board", nil, nil),
 	}
 	if on["calendar"] {
 		board["events"] = s.callAs(me, s.handleEvents, "GET", fmt.Sprintf("/api/events?from=%d&to=%d", midnight.UnixMilli(), midnight.AddDate(0, 0, 4).UnixMilli()), nil, nil)

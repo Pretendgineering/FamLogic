@@ -1760,3 +1760,18 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .who-row:focus-visible { outline: 2px solid var(--secondary); outline-offset: -2px; }
 .who-row[aria-pressed="true"] { background: color-mix(in srgb, var(--secondary) 22%, transparent); border-left-color: var(--secondary); font-weight: 600; }
 .who-row.everyone .avatar { background: var(--secondary); color: var(--surface); }
+
+/* Bulletin Board */
+.board-glance { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.board-glance-post + .board-glance-post { border-top: 1px dashed var(--line); padding-top: 6px; }
+.board-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 48px); border: none; border-radius: 18px; padding: 18px 20px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.board-dialog::backdrop { background: rgba(20, 10, 40, .35); }
+.board-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.board-top h2 { margin: 0; font-family: var(--serif); }
+.board-new { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 16px; }
+.board-new textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.board-new .row { flex-wrap: wrap; align-items: center; gap: 12px; }
+.board-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.board-posts li { align-items: flex-start; }
+.board-taken { margin-top: 12px; }
+.board-taken summary { cursor: pointer; color: var(--muted); }

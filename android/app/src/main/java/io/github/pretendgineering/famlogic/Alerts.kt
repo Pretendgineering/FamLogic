@@ -123,6 +123,8 @@ object Alerts {
             // The end-of-day note for grown-ups.
             "wrap_up" -> notify(context, CHANNEL_ALERTS, eventId(e), e.title.ifEmpty { "How today went" }, e.note, "")
             "notice" -> notify(context, CHANNEL_ALERTS, eventId(e), e.name, e.note, "")
+            // A Bulletin Board post for you (never your own).
+            "board" -> notify(context, CHANNEL_ALERTS, eventId(e), "📌 ${e.name} posted on the Bulletin Board", e.note, "", open = "board")
             "sos_end" -> {
                 // Replaces (and silences) that person's SOS notification.
                 if (!prefs.notifySos) return

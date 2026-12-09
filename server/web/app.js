@@ -1622,7 +1622,7 @@ const HOME_TILES = {
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
   weather: { name: () => "Weather", size: "2x2", icon: "sun", ok: () => !!me.member },
-  note: { name: () => "Sticky note", size: "2x2", icon: "note", ok: () => !!me.member },
+  note: { name: () => "Bulletin Board", size: "2x2", icon: "note", ok: () => !!me.member },
   clock: { name: () => "Clock", size: "2x1", icon: "home", ok: () => true },
 };
 // Each tile starts at Taylor's size (never more than two columns wide; 2 x 1 for buttons and
@@ -1716,7 +1716,7 @@ async function homeGlance() {
   const want = (id) => homeLayout && homeTilesFor(homeCols()).some((t) => t.id === id) && HOME_TILES[id].ok();
   const [weather, note] = await Promise.all([
     want("weather") ? api("GET", "/api/weather?unit=" + (navigator.language === "en-US" ? "f" : "c")).catch((e) => ({ error: e.message })) : null,
-    want("note") ? api("GET", "/api/fridge").catch(() => null) : null,
+    want("note") ? api("GET", "/api/board").catch(() => null) : null,
   ]);
   return { weather, note, minute: Math.floor(Date.now() / 60000) };
 }
@@ -1727,20 +1727,63 @@ function glanceTiles(x) {
     ? el("p", { class: "muted small" }, x.weather.error)
     : el("div", { class: "glance-big" }, `${Math.round(x.weather.temp)}${x.weather.unit}`, el("span", { class: "dash-sub" }, ` ${x.weather.text} · ${Math.round(x.weather.high)}° / ${Math.round(x.weather.low)}°` + (x.weather.rain ? ` · rain ${x.weather.rain}%` : ""))));
   if (x.note) {
-    const canNote = !(me.member && ["child", "dependent"].includes(me.member.role)) && !(me.member && me.member.display);
-    const box = el("div", { class: "dash-panel glance note-tile", title: canNote ? "Change the note" : "", onclick: async () => {
-      if (homeEditing || !canNote) return;
-      const text = prompt("The family's sticky note (empty to clear):", x.note.text || "");
-      if (text === null) return;
-      try { await api("PUT", "/api/fridge", { text }); homeDrawn = ""; renderHome(); } catch (err) { alert(err.message); }
-    } }, head("note", "Sticky note"), el("div", { class: "glance-note" }, x.note.text || (canNote ? "Tap to leave the family a note." : "No note right now.")),
-      x.note.by ? el("div", { class: "dash-sub" }, "— " + x.note.by) : null);
-    t.note = box;
+    // Bulletin Board: the newest few posts; tapping opens the board.
+    const posts = (x.note.posts || []).slice(0, 3);
+    t.note = el("div", { class: "dash-panel glance note-tile", role: "button", tabindex: "0", "aria-label": "Open Bulletin Board",
+      onclick: () => { if (!homeEditing) boardDialog(); }, onkeydown: (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !homeEditing) { ev.preventDefault(); boardDialog(); } } },
+      head("note", "Bulletin Board"),
+      posts.length ? el("div", { class: "board-glance" }, ...posts.map((p) => el("div", { class: "board-glance-post" },
+        el("div", { class: "glance-note" }, p.text), el("div", { class: "dash-sub" }, "— " + [p.byName, boardGroupName(p.circle, x.note.groupNames)].filter(Boolean).join(" · ")))))
+        : el("div", { class: "glance-note" }, x.note.canPost ? "Nothing posted. Tap to post for the family." : "Nothing posted right now."));
   }
   const now = new Date();
   t.clock = el("div", { class: "dash-panel glance clock-tile" }, el("div", { class: "glance-big" }, now.toLocaleTimeString([], clockOpts())),
     el("div", { class: "dash-sub" }, now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })));
   return t;
+}
+// A post's group by name ("" for the whole family).
+function boardGroupName(id, groups) {
+  if (!id) return "";
+  return (groups || {})[id] || "a group";
+}
+// Bulletin Board: the family's announcements. Grown-ups post (to the family or a group, with a
+// notification unless they say not to); everyone reads; posts come down and can go back up.
+async function boardDialog() {
+  const dlg = el("dialog", { class: "board-dialog", "aria-label": "Bulletin Board" });
+  const close = () => dlg.close();
+  const draw = async () => {
+    let d;
+    try { d = await api("GET", "/api/board"); } catch (err) { dlg.replaceChildren(el("p", {}, err.message), el("button", { type: "button", onclick: close }, "Close")); return; }
+    const act = async (method, path) => { try { await api(method, path); homeDrawn = ""; draw(); } catch (err) { alert(err.message); } };
+    const mine = (p) => me.member && p.by === me.member.id;
+    const when = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit", day: "numeric", month: "short" });
+    const parts = [el("div", { class: "board-top" }, el("h2", {}, "Bulletin Board"), el("button", { type: "button", class: "secondary", onclick: close }, "Close"))];
+    if (d.canPost) {
+      const text = el("textarea", { rows: "3", maxlength: "500", placeholder: "e.g. Dentist moved to Friday at 4", "aria-label": "Announcement" });
+      const to = el("select", { "aria-label": "Who it's for" }, el("option", { value: "" }, "The whole family"), ...(d.groups || []).map((g) => el("option", { value: g.id }, g.name)));
+      const notify = el("input", { type: "checkbox", class: "switch", role: "switch", checked: "" });
+      const f = el("form", { class: "board-new" }, text, el("div", { class: "row" }, el("label", {}, "For ", to), el("label", { class: "switch-label" }, notify, "Send a notification"), el("span", { class: "grow" }), el("button", { type: "submit" }, "Post")));
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        if (!text.value.trim()) return;
+        try { await api("POST", "/api/board", { text: text.value.trim(), circle: to.value, notify: notify.checked }); toast("Posted"); homeDrawn = ""; draw(); } catch (err) { alert(err.message); }
+      });
+      parts.push(f);
+    }
+    parts.push(d.posts.length ? el("ul", { class: "list board-posts" }, ...d.posts.map((p) => el("li", {},
+      el("div", { class: "grow" }, el("div", { class: "board-text" }, p.text),
+        el("div", { class: "sub" }, [p.byName, when(p.time), p.circle ? "for " + boardGroupName(p.circle, d.groupNames) : "for the family", p.notify ? "" : "no notification"].filter(Boolean).join(" · "))),
+      (mine(p) || adminMode) ? el("button", { type: "button", class: "secondary", onclick: () => act("DELETE", "/api/board/" + encodeURIComponent(p.id)) }, "Take down") : null)))
+      : el("p", { class: "muted" }, "Nothing on the board right now."));
+    if ((d.taken || []).length) parts.push(el("details", { class: "board-taken" }, el("summary", {}, `Taken down in the last 30 days (${d.taken.length})`),
+      el("ul", { class: "list" }, ...d.taken.map((p) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "board-text" }, p.text), el("div", { class: "sub" }, [p.byName, when(p.time)].join(" · "))),
+        el("button", { type: "button", class: "tonal", onclick: () => act("POST", "/api/board/" + encodeURIComponent(p.id) + "/restore") }, "Put back"))))));
+    dlg.replaceChildren(...parts);
+  };
+  dlg.addEventListener("close", () => { dlg.remove(); renderHome(); });
+  dlg.addEventListener("click", (ev) => { if (ev.target === dlg) close(); });
+  document.body.append(dlg); dlg.showModal();
+  await draw();
 }
 // Where each tile sits on screen, in pixels, for a grid this wide.
 const HOME_UNIT = 120, HOME_GAP = 14;
@@ -2297,7 +2340,7 @@ const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
   calendar: "Calendar", todos: "To-Do", chores: "Chores", meals: "Meals",
   routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Steward", display: "Family display", meetings: "Meetings",
   outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home care", contacts: "Contacts",
-  today: "Today", feed: "Feed", whoshome: "Who's home", countdown: "Countdown", clock: "Clock", note: "Sticky note",
+  today: "Today", feed: "Feed", whoshome: "Who's home", countdown: "Countdown", clock: "Clock", note: "Bulletin Board",
   quickadd: "Add to a list", quiet: "Quiet time", weather: "Weather", startroutine: "Start a routine", frame: "Picture frame" };
 const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "check", chores: "chores", meals: "meal",
   routines: "cycle", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",

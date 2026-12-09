@@ -349,6 +349,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/fridge", s.device(s.handleFridge))
 	mux.HandleFunc("PUT /api/fridge", s.device(s.handleFridge))
 	mux.HandleFunc("POST /api/fridge", s.device(s.handleFridge)) // for clients that can't send PUT
+	mux.HandleFunc("GET /api/board", s.device(s.handleBoard))
+	mux.HandleFunc("POST /api/board", s.device(s.handlePostBoard))
+	mux.HandleFunc("DELETE /api/board/{id}", s.device(s.handleBoardTake))
+	mux.HandleFunc("POST /api/board/{id}/restore", s.device(s.handleBoardTake))
 	mux.HandleFunc("GET /api/v1/agent-skill", s.handleAgentSkill)
 	mux.HandleFunc("GET /api/admin/keys", s.admin(s.handleAdminKeys))
 	mux.HandleFunc("POST /api/admin/keys", s.admin(s.handleAdminCreateKey))
@@ -503,7 +507,7 @@ func toPublic(ms []Member) []publicMember {
 // an older server can hide what won't work instead of failing.
 var serverFeatures = []string{"accounts", "instant-alerts", "sos", "checkin", "circles", "places", "trails",
 	"emoji", "status", "schedules", "trips", "driving", "sos-seen", "requests", "nudges", "reminders", "index01",
-	"modules", "roles", "kids", "chat-moderation", "access-levels", "grandparents", "unlock", "nudges2", "rides", "checkplans", "phones"}
+	"modules", "roles", "kids", "chat-moderation", "access-levels", "grandparents", "unlock", "nudges2", "rides", "checkplans", "phones", "board"}
 
 func (s *Server) serverInfo() map[string]any {
 	features := slices.Clone(serverFeatures)

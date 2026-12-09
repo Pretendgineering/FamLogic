@@ -137,7 +137,7 @@ fun PictureGallery() {
         "meals" to "Meals", "homestead" to "Home care", "profiles" to "Profiles", "pets" to "Pets", "contacts" to "Contacts",
         "garage" to "Vehicles", "outings" to "Health", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family display",
         "steward" to "Steward", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
-        "countdown" to "Countdown", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "whoshome" to "Who's home",
+        "countdown" to "Countdown", "note" to "Bulletin Board", "quickadd" to "Quick add", "quiet" to "Quiet time", "whoshome" to "Who's home",
     )
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
         all.chunked(4).forEach { row ->
