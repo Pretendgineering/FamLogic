@@ -2088,14 +2088,34 @@ function homeDrawer(content, cols) {
   const groups = [];
   missing.forEach((id, i) => { const g = groupOf(id)[0]; let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(cards[i]); });
   groups.sort((a, b) => TILE_GROUPS.findIndex(([g]) => g === a[0]) - TILE_GROUPS.findIndex(([g]) => g === b[0]));
-  $("#home-drawer-list").replaceChildren(...(cards.length ? groups.flatMap(([g, cs]) => [el("div", { class: "drawer-group" }, typeof g === "function" ? g() : g), ...cs]) : [el("p", { class: "muted small" }, "Every tile is on your home.")]));
+  // Two steps: the modules as buttons, then one module's tiles in their place (with a way back), so
+  // only one module's tiles are open at a time. A module whose tiles are all on the home closes.
+  const list = $("#home-drawer-list");
+  if (homeDrawerGroup && !groups.some(([g]) => g === homeDrawerGroup)) homeDrawerGroup = null;
+  list.classList.toggle("modules", !homeDrawerGroup);
+  if (!cards.length) list.replaceChildren(el("p", { class: "muted small" }, "Every tile is on your home."));
+  else if (!homeDrawerGroup) list.replaceChildren(el("p", { class: "muted small drawer-step" }, "Choose what the tile is for:"), ...groups.map(([g, cs]) => {
+    const b = el("button", { type: "button", class: "drawer-module", "aria-label": `${g}: ${cs.length} tile${cs.length === 1 ? "" : "s"}`,
+      onclick: () => { homeDrawerGroup = g; homeDrawer(content, cols); list.querySelector(".drawer-back")?.focus(); } });
+    const i = el("span", { class: "drawer-module-icon", "aria-hidden": "true" }); i.innerHTML = cs[0].querySelector(".drawer-shape").innerHTML;
+    b.append(i, el("span", {}, g), el("span", { class: "dash-sub" }, String(cs.length)));
+    return b;
+  }));
+  else {
+    const back = el("button", { type: "button", class: "drawer-back", "aria-label": "Back to all modules",
+      onclick: () => { const was = homeDrawerGroup; homeDrawerGroup = null; homeDrawer(content, cols); [...list.querySelectorAll(".drawer-module")].find((b) => b.textContent.startsWith(was))?.focus(); } }, "‹ ", homeDrawerGroup);
+    list.replaceChildren(back, ...groups.find(([g]) => g === homeDrawerGroup)[1]);
+  }
 }
+let homeDrawerGroup = null; // the module open in the drawer (null: the list of modules)
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && homeDrawerGroup && homeEditing) { homeDrawerGroup = null; homeDrawn = ""; renderHome(); } });
 // The drawer's groups, by module ("Glance" last: the rest).
 const TILE_GROUPS = [["Where everyone is", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
   ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
+  homeDrawerGroup = null;
   $("#home-arrange").textContent = homeEditing ? "Done" : "Arrange";
   homeDrawn = ""; renderHome();
 });

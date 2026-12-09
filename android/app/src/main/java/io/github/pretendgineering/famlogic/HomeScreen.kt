@@ -52,6 +52,8 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -806,7 +808,7 @@ object TileGroups {
     private fun base(id: String) = if (id.startsWith("convo:")) "convo.new" else id
 }
 
-private val DRAWER_HEIGHT = 132.dp
+private val DRAWER_HEIGHT = 148.dp
 
 /** A tile's name in the drawer, and its symbol. */
 fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
@@ -854,61 +856,83 @@ fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
     else -> Icons.Filled.Build
 }
 
-/** The drawer of tiles under the board while arranging: drag one up to add it. */
+/**
+ * The drawer of tiles under the board while arranging, in two steps: the modules as buttons
+ * (Tasks, Calendar, …), and once one is chosen, its tiles in their place (with a back arrow to the
+ * modules): drag one up, or tap it, to add it. Only one module's tiles are ever open at once.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TileDrawer(ids: List<String>, modifier: Modifier, onBounds: (Rect) -> Unit, items: MutableMap<String, Rect>, incoming: String? = null) {
+    fun groupOf(id: String) = TileGroups.groupOf(if (id.startsWith("convo:")) "convo.new" else id)
+    val groups = TileGroups.order(ids).map { groupOf(it) }.distinct()
+    var open by remember { mutableStateOf<String?>(null) }
+    // A module whose tiles are all on the board closes by itself.
+    LaunchedEffect(groups) { if (open != null && open !in groups) open = null }
+    androidx.activity.compose.BackHandler(enabled = open != null) { open = null }
     androidx.compose.material3.Surface(
         modifier.fillMaxWidth().height(DRAWER_HEIGHT).onGloballyPositioned { onBounds(it.boundsInRoot()) },
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 10.dp,
     ) {
-        Column {
-            Text(
-                if (ids.isEmpty()) "Every tile is on your home screen" else "Tiles: drag one up, or tap it",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 10.dp),
-            )
-            // The tiles slide aside to make room for one being dragged down into its place,
-            // and close up when one is taken out, like the tiles on the board.
-            val tiles: List<String> = TileGroups.order(if (incoming != null && incoming in ALL_TILES && incoming !in ids) ids + incoming else ids)
-                .map { if (it == incoming && it !in ids) "gap:$it" else it }
-            // A module's name before its first tile.
-            val slots = buildList {
-                var last = ""
-                tiles.forEach { t ->
-                    val g = TileGroups.groupOf(t.removePrefix("gap:").let { if (it.startsWith("convo:")) "convo.new" else it })
-                    if (g != last) { add("group:$g"); last = g }
-                    add(t)
-                }
-            }
-            androidx.compose.foundation.lazy.LazyRow(
-                Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(slots.size, key = { slots[it] }) { i ->
-                    val id = slots[i]
-                    if (id.startsWith("group:")) {
-                        Box(Modifier.animateItem().height(80.dp).widthIn(max = 72.dp), contentAlignment = Alignment.CenterStart) {
-                            Text(id.removePrefix("group:"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+        androidx.compose.animation.AnimatedContent(open, label = "drawer", transitionSpec = {
+            val forward = targetState != null
+            (androidx.compose.animation.slideInHorizontally { w -> if (forward) w / 3 else -w / 3 } + androidx.compose.animation.fadeIn()) togetherWith
+                (androidx.compose.animation.slideOutHorizontally { w -> if (forward) -w / 3 else w / 3 } + androidx.compose.animation.fadeOut())
+        }) { g ->
+            if (g == null) Column {
+                Text(
+                    if (ids.isEmpty()) "Every tile is on your home screen" else "Add a tile: choose what it's for",
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 10.dp),
+                )
+                FlowRow(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    groups.forEach { name ->
+                        val first = TileGroups.order(ids).first { groupOf(it) == name }
+                        val n = ids.count { groupOf(it) == name }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { open = name },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.semantics { contentDescription = "$name: $n tile${if (n == 1) "" else "s"}" },
+                        ) {
+                            Icon(tileIcon(first), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(name, Modifier.padding(start = 6.dp))
                         }
-                        return@items
                     }
-                    if (id.startsWith("gap:")) {
-                        Box(
-                            Modifier.animateItem().size(width = 92.dp, height = 80.dp)
-                                .border(1.5.dp, Accent2.copy(alpha = .6f), RoundedCornerShape(12.dp)),
-                        )
-                        return@items
+                }
+            } else Column {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.IconButton(onClick = { open = null }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to all modules")
                     }
-                    run {
+                    Text(g, style = MaterialTheme.typography.titleSmall)
+                    Text("  ·  drag one up, or tap it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // This module's tiles; they slide aside to make room for one being dragged back down into its place.
+                val mine = ids.filter { groupOf(it) == g }
+                val tiles = TileGroups.order(if (incoming != null && incoming in ALL_TILES && incoming !in ids && groupOf(incoming) == g) mine + incoming else mine)
+                    .map { if (it == incoming && it !in ids) "gap:$it" else it }
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(tiles.size, key = { tiles[it] }) { i ->
+                        val id = tiles[i]
+                        if (id.startsWith("gap:")) {
+                            Box(Modifier.animateItem().size(width = 92.dp, height = 80.dp).border(1.5.dp, Accent2.copy(alpha = .6f), RoundedCornerShape(12.dp)))
+                            return@items
+                        }
                         DisposableEffect(id) { onDispose { items.remove(id) } }
                         Column(
                             Modifier.animateItem().size(width = 92.dp, height = 80.dp).clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .5f))
                                 .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = .6f), RoundedCornerShape(12.dp))
                                 .onGloballyPositioned { items[id] = it.boundsInRoot() }
+                                .semantics { contentDescription = "Add ${Access.name(id)}" }
                                 .padding(6.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1196,6 +1220,8 @@ private fun TileBoard(
                 return@awaitEachGesture
             }
             val fromDrawer = drawerItems.entries.firstOrNull { it.value.contains(at) }?.key
+            // Anywhere else in the drawer (its module buttons, its back arrow): the drawer's own, not a tile underneath.
+            if (fromDrawer == null && drawerRect.contains(at)) return@awaitEachGesture
             if (fromDrawer != null) {
                 // Up and out of the drawer carries the tile onto the board; sideways scrolls
                 // the drawer; a tap adds it at the end.

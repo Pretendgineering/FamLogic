@@ -1181,6 +1181,12 @@ button.small { padding: .35rem .8rem; font-size: .85rem; border-radius: 999px; }
 .drawer-shape { display: grid; place-items: center; width: calc(var(--w) * 16px); height: calc(var(--h) * 16px); border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
 .drawer-shape svg { width: 18px; height: 18px; }
 .drawer-name { font-weight: 600; font-size: .9rem; text-align: center; }
+.drawer-list.modules { flex-wrap: wrap; overflow-x: visible; align-items: center; }
+.drawer-step { flex-basis: 100%; margin: 0; }
+.drawer-module { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface-2); color: var(--text); border: 0; box-shadow: none; font-weight: 600; }
+.drawer-module .dash-sub { font-weight: 400; }
+.drawer-module-icon svg { width: 18px; height: 18px; display: block; color: var(--accent); }
+.drawer-back { flex: none; align-self: stretch; padding: 8px 14px; border-radius: 16px; background: none; color: var(--accent); border: 1px solid var(--line); box-shadow: none; font-weight: 600; }
 body.home-arranging main[data-page="home"] { padding-bottom: 200px; }
 .glance-big { font-family: var(--serif); font-size: 2rem; font-weight: 700; line-height: 1.1; }
 .glance-note { font-size: 1.05rem; white-space: pre-wrap; flex: 1; overflow: hidden; }
