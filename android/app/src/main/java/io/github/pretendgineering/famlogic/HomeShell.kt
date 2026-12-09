@@ -323,6 +323,8 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         if (down.position.y > headerBand || down.position.x < edgeL || down.position.x > size.width - edgeR) return@awaitEachGesture
+                        // Arranging the home screen: a tile carried up to the top isn't a swipe to another section.
+                        if (HomeEditor.arranging) return@awaitEachGesture
                         headerHeld[0] = true // the body's own swipe leaves this one alone
                         val slop = viewConfiguration.touchSlop
                         var moved = Offset.Zero
@@ -332,6 +334,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                                 val ev = awaitPointerEvent(PointerEventPass.Initial)
                                 if (ev.changes.count { it.pressed } > 1) break // a pinch: not ours
                                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (HomeEditor.arranging) break // a held tile started arranging
                                 if (!ch.pressed) {
                                     if (dragging) finishSwipe()
                                     break
@@ -363,6 +366,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                         onDragEnd = { if (!headerHeld[0]) finishSwipe() },
                     ) { change, dx ->
                         if (headerHeld[0]) return@detectHorizontalDragGestures
+                        if (HomeEditor.arranging) { swipeDx = 0f; preview = null; return@detectHorizontalDragGestures }
                         change.consume()
                         swipeDx += dx
                         preview = previewFor(swipeDx)

@@ -1229,6 +1229,7 @@ private fun TileBoard(
                     }
                 }
                 if (waited != null || !still) return@awaitEachGesture
+                HomeEditor.arranging = true // no swipes to the feed or other sections from here on
                 begin()
                 selected = id
                 // Wait (still holding) until the board is in arranging mode, then carry the tile.
@@ -1237,7 +1238,7 @@ private fun TileBoard(
                     val c = withTimeoutOrNull(25) { awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } }
                     if (c != null) { c.consume(); if (!c.pressed) return@awaitEachGesture }
                 }
-                if (editing == null) return@awaitEachGesture
+                if (editing == null) { HomeEditor.arranging = false; return@awaitEachGesture }
                 pickedByHold = id
             }
             if (pickedByHold == null && closes.values.any { it.contains(at) }) return@awaitEachGesture // ✕ handles itself

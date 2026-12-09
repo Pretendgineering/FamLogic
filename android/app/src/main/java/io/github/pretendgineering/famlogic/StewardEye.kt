@@ -374,7 +374,12 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, 
         eyeInRoot = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) + with(density) { Offset(at.x.dp.toPx(), at.y.dp.toPx()) }
     }) {
         val r = radius.toPx() * grow
-        val c = center + Offset(at.x.dp.toPx(), at.y.dp.toPx()) + gaze.value * (r * .9f)
+        var c = center + Offset(at.x.dp.toPx(), at.y.dp.toPx()) + gaze.value * (r * .9f)
+        // However far he looks, the whole eye stays well inside his circle, never grazing its rim.
+        val room = size.minDimension / 2f - r - maxOf(6.dp.toPx(), r * .3f)
+        val off = c - center
+        val far = off.getDistance()
+        if (room > 0f && far > room) c = center + off * (room / far)
         if (thinking > 0f) workingGlow(c, r, ink, thinking, turn)
         eyeDot(c, r, ink, lid.value, frown.value * inward)
     }

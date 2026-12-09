@@ -294,6 +294,23 @@ fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, on
         }
         return
     }
+    // One row tall: everything side by side, so nothing falls off the bottom of the tile.
+    if (w != null && tall < 2) {
+        val unit = w.optString("unit")
+        Row(Modifier.fillMaxWidth().height(height).then(tap).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(weatherIcon(w.optInt("code")), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 36.dp else 28.dp))
+            Spacer(Modifier.width(6.dp))
+            BigFact("${w.optDouble("temp").toInt()}${unit.take(1)}", max = if (big) 34 else 28)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                val hiLo = "${w.optDouble("high").toInt()}° / ${w.optDouble("low").toInt()}°"
+                Text(if (wide >= 3) w.optString("text") + " · " + hiLo else hiLo, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val rain = w.optInt("rain")
+                Text(if (rain >= 20) "$rain% rain" else w.optString("text"), color = muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().height(height).then(tap).padding(14.dp)) {
         if (w == null) { Text(err.ifEmpty { "Weather…" }, color = muted, style = MaterialTheme.typography.bodySmall); return@Column }
         val unit = w.optString("unit")
