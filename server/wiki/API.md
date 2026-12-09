@@ -17,6 +17,7 @@ FamLogic's HTTP API, used by the Android app, the web console, the Pebble bridge
 | `POST /api/me/password` `{currentPassword, newPassword, username?}` | `Bearer <token>` | Set or change your password |
 | `POST /api/me/circles/<id>` `{sharing}` | `Bearer <token>` | Share or stop sharing your location with one group |
 | `POST /api/me/circles/join` `{code}` | `Bearer <token>` | Join another group with an invite code |
+| `POST /api/me {home: ["id:WxH", …]}` | `Bearer <token>` | Your home screen's tiles. Besides the usual ids, set-up tiles keep their settings in the id: `startroutine.<code>` (a routine and who it starts for) and `countdown.<code>` (a date and a label), the code being URL-safe base64 of `routine|person,person` or `2027-01-31|Label`. Several copies are kept, each on its own |
 | `POST /api/places` `{circleId, name, lat, lon, radius, kind?, category?}`, `POST`/`PATCH`/`DELETE /api/places/<id>` | `Bearer <token>` | Add, change or delete a fence in one of your groups. `kind`: `grocery` or `fuel` asks the person who left a question (a `place_prompt` event) |
 | `GET /api/geocode?q=<address>` | `Bearer <token>` | Address search for fences (results: `[{name, lat, lon}]`) |
 | `GET /api/members/<id>/trail` | `Bearer <token>` | Someone's trail, if they keep one and you can see their location |

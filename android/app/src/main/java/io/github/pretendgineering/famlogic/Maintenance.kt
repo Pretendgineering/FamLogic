@@ -351,7 +351,7 @@ fun ToolsScreen(prefs: Prefs, features: Set<String>, onBack: () -> Unit) {
     // The workspace: on a tablet (or a wide window) the tools down the left and the chosen one beside
     // them; on a phone the list, and the chosen tool in its place (Back returns to the list), so a tool
     // never gets squeezed into a narrow column. Nothing opens as a separate page.
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val wide = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
     var chosen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var managing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val list = tools

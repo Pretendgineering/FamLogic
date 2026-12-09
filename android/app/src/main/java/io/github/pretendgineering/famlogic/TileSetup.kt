@@ -182,7 +182,7 @@ fun CountdownTileSetup(current: String?, onSave: (String) -> Unit, onCancel: () 
 /** A countdown to the person's own date: days to go (or since, once it's past) and its name. */
 @Composable
 fun ChosenCountdownTile(date: String, label: String, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
-    var today by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_YEAR)) }
+    var today by remember { androidx.compose.runtime.mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_YEAR)) }
     // Ticks over at midnight.
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) } }
     val days = remember(date, today) { TileSetup.daysUntil(date) }
