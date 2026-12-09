@@ -106,6 +106,8 @@ object TasksNav {
     var part by androidx.compose.runtime.mutableStateOf<Tab?>(null)
     /** Mine: what's yours today, from every part (where Tasks opens, unless sent to a part). */
     var mine by androidx.compose.runtime.mutableStateOf(true)
+    /** What Mine shows: everything (null) or one part. */
+    var mineShows by androidx.compose.runtime.mutableStateOf<Tab?>(null)
 }
 
 /** Tasks' parts this person has (each still has its own switch for a child). */

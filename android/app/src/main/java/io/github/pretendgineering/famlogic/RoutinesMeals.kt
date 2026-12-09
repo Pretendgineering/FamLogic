@@ -145,7 +145,7 @@ fun RoutinesScreen(prefs: Prefs) {
     val data = RoutinePlans.data
     val big = Access.big || Access.younger
     Scaffold(
-        topBar = { TopAppBar(title = { Text(Access.name("routines")) }) },
+        topBar = { TopAppBar(title = { Text(Access.name("routines")) }, actions = { LocalTasksFilter.current?.invoke() }) },
         floatingActionButton = { if (data?.canEdit == true) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New routine") }, modifier = Modifier.pageFab()) },
     ) { padding ->
         if (data == null) { Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading…") }; return@Scaffold }

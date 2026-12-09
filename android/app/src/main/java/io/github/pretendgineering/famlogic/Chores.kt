@@ -155,7 +155,8 @@ fun ChoreBoardScreen(prefs: Prefs) {
                 title = { Text(Access.name("chores")) },
                 actions = {
                     val mine = data?.stars?.get(me) ?: 0
-                    if (mine > 0 || Access.isChild) Text("★ $mine", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleLarge, color = Color(0xFFE0A82E))
+                    if (mine > 0 || Access.isChild) Text("★ $mine", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleLarge, color = Color(0xFFE0A82E))
+                    LocalTasksFilter.current?.invoke()
                 },
             )
         },

@@ -1672,7 +1672,19 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 .my-filter-row { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; }
 #module-soon .my-filter { margin: 0; }
 .my-filter .toggle:not(:has(.avatar)) { padding: 2px 12px; font-size: .85rem; }
-.tasks-tabs { margin-top: 0 !important; }
+.tasks-head { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.tasks-head .tasks-showing { margin: 0; font-size: 1.2rem; flex: 1; }
+.filter-wrap { position: relative; }
+.filter-btn { display: inline-flex; align-items: center; gap: 6px; }
+.filter-btn .filter-icon svg { width: 18px; height: 18px; display: block; }
+.filter-btn.on { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.filter-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 220px; padding: 6px 0; background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); }
+.filter-group { padding: 8px 16px 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.filter-group:not(:first-child) { border-top: 1px solid var(--line); margin-top: 6px; }
+.filter-item { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; margin: 0; text-align: left; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 9px 16px; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.filter-item:hover, .filter-item:focus-visible { background: var(--accent-soft); color: var(--accent-soft-text); outline: none; }
+.filter-item .check { width: 1em; color: var(--accent); }
 .not-yet .item-check span { opacity: .6; }
 /* Tools and Maintenance (0.91) */
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
@@ -1702,4 +1714,9 @@ li.selected { background: color-mix(in srgb, var(--secondary) 12%, transparent);
 /* With the switch there, the map's own top-right buttons sit below it. */
 body.has-admin-toggle .leaflet-top.leaflet-right { margin-top: 40px; }
 body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px; }
-@media (max-width: 700px) { body.has-admin-toggle .admin-banner { padding: 44px 12px 8px; } }
+/* Phones: the bar of modules runs along the top, so the switch sits just under it (still top right,
+   scrolling with the page) rather than over the bar's last buttons. */
+@media (max-width: 720px) {
+  .admin-toggle { position: absolute; top: 74px; right: 12px; }
+  body.has-admin-toggle .admin-banner { padding: 44px 12px 8px; }
+}

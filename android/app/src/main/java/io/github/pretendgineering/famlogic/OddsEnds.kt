@@ -274,6 +274,7 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
             TopAppBar(
                 title = { Text(Access.name("todos")) },
                 actions = {
+                    LocalTasksFilter.current?.invoke()
                     if (data?.canAdminMode == true) TextButton(onClick = { AdminMode.on = !AdminMode.on; scope.launch { OddsEnds.refresh(prefs) } }) {
                         Text(if (AdminMode.on) "Leave Admin Mode" else "Admin Mode")
                     }

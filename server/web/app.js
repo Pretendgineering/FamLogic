@@ -1151,6 +1151,7 @@ $("#copy-link").addEventListener("click", async () => {
 
 // Simple line icons (inherit the text color).
 const ICONS = {
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   home: '<path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h4.5v-6h4v6h4.5V9.5"/>',
   pin: '<path d="M12 21s-7-6.3-7-11.3a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.7" r="2.6"/>',
   chat: '<path d="M4 5.5h16v10.5H10l-6 4.5z"/>',
@@ -1225,14 +1226,23 @@ async function renderTasks(box, force = false) {
     .filter(([k]) => (k === "mine" ? !!me.member : moduleOn(k)));
   if (!tabs.length) { box.replaceChildren(el("p", { class: "muted" }, "Nothing here for you.")); return; }
   if (!tabs.some(([k]) => k === tasksTab)) setTasksTab(tabs[0][0]);
-  let bar = box.querySelector(":scope > .tasks-tabs"), body = box.querySelector(":scope > .tasks-body");
+  let bar = box.querySelector(":scope > .tasks-head"), body = box.querySelector(":scope > .tasks-body");
   if (!bar || !body) {
-    bar = el("div", { class: "toggles tasks-tabs", role: "tablist", "aria-label": "Tasks" });
+    bar = el("div", { class: "tasks-head" });
     body = el("div", { class: "tasks-body" });
     box.replaceChildren(bar, body);
   }
-  bar.replaceChildren(...tabs.map(([k, t]) => el("button", { type: "button", class: "toggle", role: "tab", "aria-selected": String(k === tasksTab), "aria-pressed": String(k === tasksTab),
-    onclick: () => { if (k !== tasksTab) { setTasksTab(k); renderTasks(box, true); } } }, t)));
+  // One header line, like the other modules: what's showing on the left, and a filter button at the
+  // top right whose menu holds what the two rows of buttons did (which part, and what Mine shows).
+  const names = Object.fromEntries(tabs);
+  const kinds = [["all", "Everything"], ...TASK_PARTS.filter((k) => moduleOn(k)).map((k) => [k, names[k] || k])];
+  const narrowed = tasksTab === "mine" && myTasksFilter !== "all";
+  const groups = [{ title: "Show", items: tabs.map(([k, t]) => [k, t]), on: tasksTab, pick: (k) => { if (k !== tasksTab) { setTasksTab(k); renderTasks(box, true); } } }];
+  if (tasksTab === "mine" && kinds.length > 2) groups.push({ title: "In Mine", items: kinds.map(([k, t]) => [k, k === "all" ? t : t + " only"]), on: myTasksFilter,
+    pick: (k) => { myTasksFilter = k; renderTasks(box, true); } });
+  bar.replaceChildren(
+    el("h2", { class: "tasks-showing" }, names[tasksTab] + (narrowed ? " · " + (names[myTasksFilter] || myTasksFilter) : "")),
+    tabs.length > 1 || groups.length > 1 ? filterMenu(groups, narrowed) : "");
   // A new tab starts from an empty page, so one part never lingers on another's.
   if (body.dataset.module !== tasksTab) {
     body.dataset.module = tasksTab;
@@ -1243,6 +1253,34 @@ async function renderTasks(box, force = false) {
   if (tasksTab === "todos") return renderLists(body, force);
   if (tasksTab === "chores") return renderChoreBoard(body, force);
   if (tasksTab === "routines") return renderRoutines(body, force);
+}
+
+function filterIcon() { const i = el("span", { class: "filter-icon", "aria-hidden": "true" }); i.innerHTML = icon("filter"); return i; }
+
+// A filter button and its menu: groups of choices (one picked in each), shown on demand. Keyboard:
+// Enter or Space opens it, arrows move, Escape closes; each choice says whether it's the one on.
+function filterMenu(groups, active) {
+  const btn = el("button", { type: "button", class: "filter-btn" + (active ? " on" : ""), "aria-haspopup": "menu", "aria-expanded": "false",
+    "aria-label": "Filter" + (active ? " (narrowed)" : "") }, filterIcon(), "Filter");
+  const menu = el("div", { class: "filter-menu", role: "menu", hidden: "" });
+  for (const g of groups) {
+    menu.append(el("div", { class: "filter-group", role: "presentation" }, g.title));
+    for (const [k, t] of g.items) menu.append(el("button", { type: "button", role: "menuitemradio", "aria-checked": String(k === g.on), class: "filter-item",
+      onclick: () => { close(); g.pick(k); } }, el("span", { class: "check", "aria-hidden": "true" }, k === g.on ? "✓" : ""), t));
+  }
+  const items = () => [...menu.querySelectorAll(".filter-item")];
+  const outside = (ev) => { if (!wrap.contains(ev.target)) close(); };
+  function close() { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", outside); }
+  function open() { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", outside); (items().find((b) => b.getAttribute("aria-checked") === "true") || items()[0]).focus(); }
+  btn.addEventListener("click", () => (menu.hidden ? open() : close()));
+  menu.addEventListener("keydown", (ev) => {
+    const list = items(), i = list.indexOf(document.activeElement);
+    if (ev.key === "Escape") { ev.preventDefault(); close(); btn.focus(); }
+    else if (ev.key === "ArrowDown") { ev.preventDefault(); list[(i + 1) % list.length].focus(); }
+    else if (ev.key === "ArrowUp") { ev.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+  });
+  const wrap = el("div", { class: "filter-wrap" }, btn, menu);
+  return wrap;
 }
 
 // Mine: my to-dos (on my own list, or tagged to me), my chores that are due, and the steps of
@@ -1290,9 +1328,6 @@ async function renderMyTasks(box, force = false) {
     }
   }
   rows.sort((a, b) => a.sort.localeCompare(b.sort));
-  const filters = el("div", { class: "toggles my-filter", role: "group", "aria-label": "Show" }, ...[["all", "All"], ["todos", "To-dos"], ["chores", "Chores"], ["routines", "Routines"]]
-    .filter(([k]) => k === "all" || moduleOn(k))
-    .map(([k, t]) => el("button", { type: "button", class: "toggle", "aria-pressed": String(k === myTasksFilter), onclick: () => { myTasksFilter = k; redraw(); } }, t)));
   // New To-Do (on my own list) and New List.
   const text = el("input", { placeholder: "A new to-do for me, e.g. Call the dentist", maxlength: "200", "aria-label": "New to-do" });
   const add = el("form", { class: "row my-add" }, text, el("button", { type: "submit" }, "Add"));
@@ -1309,7 +1344,6 @@ async function renderMyTasks(box, force = false) {
   if (own) add.append(moduleOn("todos") ? newList : null);
   box.replaceChildren(
     own ? add : (moduleOn("todos") ? newList : null),
-    el("div", { class: "my-filter-row" }, el("span", { class: "muted small" }, "Show"), filters),
     rows.length ? el("ul", { class: "list" }, ...rows.map((r) => {
       const box = el("input", { type: "checkbox", class: "tick", "aria-label": "Done: " + r.title });
       box.addEventListener("change", r.tick);
