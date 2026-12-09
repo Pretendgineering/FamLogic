@@ -1011,7 +1011,8 @@ func (s *Server) handleAssistantSay(w http.ResponseWriter, r *http.Request, me *
 	assistantTurns.Lock()
 	journalStart(filepath.Dir(s.assistantPath(me.ID)))
 	reply, err := s.assistantReply(ctx, me, recent, body.Page)
-	undo := s.saveAssistantUndo(me.ID, journalStop())
+	changed, acts := journalStop()
+	undo := s.saveAssistantUndo(me.ID, changed, acts)
 	assistantTurns.Unlock()
 	if err != nil {
 		reply = "I can't reach my brain right now (" + err.Error() + "). Try again in a bit."

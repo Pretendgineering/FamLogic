@@ -97,7 +97,7 @@ func TestStewardUpkeepAndProgress(t *testing.T) {
 	run(mom, "upkeep", `{"op":"edit","thing":"Office laptop","serial":"SN-9"}`)
 	run(mom, "progress", `{"op":"log","tracker":"reading minutes","value":5}`)
 	journalLive(false)
-	old := journalStop()
+	old, _ := journalStop()
 	if len(old) < 2 {
 		t.Fatalf("journalled %d files, want the thing's note and the tracker's", len(old))
 	}

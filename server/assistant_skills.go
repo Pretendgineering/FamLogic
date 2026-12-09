@@ -48,7 +48,7 @@ var assistantSkills = []assistantSkill{
 - Find a chore's id with list_chores before ticking it.`,
 		[]string{"list_chores", "add_chore", "complete_chore", "list_rewards"},
 		[]string{"chore", "upkeep", "dishwasher", "dishes", "bins", "trash", "rubbish", "laundry", "vacuum", "hoover", "sweep", "tidy", "clean", "feed the", "walk the", "star", "reward", "i did", "i've done", "i finished", "done with"}},
-	{"calendar", "Calendar: the family calendar (appointments, activities, anything at a set day or time)",
+	{"calendar", "Calendar: appointments and anything at a set day or time",
 		`- Times are local. Use YYYY-MM-DD for all-day things, YYYY-MM-DDTHH:MM otherwise.
 - "who" says whose calendar it's on, and only they see it: leave it empty for family things (everyone, and the TV). Names are fine.
 - personal: only if the asker says it's just theirs or private.`,
@@ -79,7 +79,7 @@ var assistantSkills = []assistantSkill{
 - Tell them where it was saved. list_lists shows them; list_reminders shows older ones set before reminders moved to To-Do.`,
 		[]string{"list_reminders", "add_reminder"},
 		[]string{"when i get to", "when i get home", "when i arrive", "when i leave", "when we get to", "when she gets", "when he gets", "remind me at", "remind us"}},
-	{"profiles", "Profiles: birthdays, allergies, medicines, sleep, likes, sizes, doctors, emergency contacts",
+	{"profiles", "Profiles: birthdays, allergies, medicines, sizes, doctors, contacts",
 		`- Read a profile before changing it, and keep what's there unless asked to remove it.`,
 		[]string{"list_profiles", "set_profile"},
 		[]string{"allerg", "medicine", "medication", "birthday", "shoe size", "size", "doctor", "emergency contact", "profile", "dossier", "likes", "dislikes"}},
@@ -98,7 +98,7 @@ var assistantSkills = []assistantSkill{
 		`- Find the vehicle with list_vehicles. Units are the family's (miles and gallons, or km and litres).`,
 		[]string{"list_vehicles", "log_fuel", "log_service"},
 		[]string{"filled up", "fill up", "gas", "petrol", "diesel", "fuel", "gallons", "litres", "liters", "oil change", "tyres", "tires", "mileage", "odometer", "car", "truck", "van", "driveway"}},
-	{"tv", "Family display: quiet time on the TV and family displays, and messages shown big on them",
+	{"tv", "TV: quiet time and big messages on the family displays",
 		`- Parents and grandparents only.`,
 		[]string{"tv_quiet", "tv_message"},
 		[]string{"tv", "television", "corkboard", "quiet time", "nap", "display", "on the screen"}},
@@ -106,14 +106,14 @@ var assistantSkills = []assistantSkill{
 		`- Parents only. Read a meeting with list_meetings before changing it, and send it all back.`,
 		[]string{"list_meetings", "create_meeting", "update_meeting", "end_meeting"},
 		[]string{"meeting", "huddle", "agenda", "family meeting"}},
-	{"notes", "The notes vault: anything else (pets, the house, budgets, logs), as Markdown notes",
+	{"notes", "Notes vault: anything else (pets, logs), as Markdown",
 		`- Use the specific skills when one fits. For anything else, read the vault guide (read_vault_guide) first, then list_notes, read_note and write_note, keeping formats exactly.
 - For a small change or a log line use edit_note. To rewrite one, read all of it (every page) and pass its version; keep what you don't mean to change, and never delete what someone else wrote unless asked.
 - Things still coming to FamLogic keep their notes in a folder named after them (Pets/Biscuit.md, Cars/Sienna.md), front matter first; logs are dated lines ("- 2026-11-25: 15 gal, $56.00, 84,210 mi").
 - Grown-ups only.`,
 		[]string{"read_vault_guide", "list_notes", "read_note", "write_note", "edit_note"},
 		[]string{"note", "vault", "pet", "dog", "cat", "car", "vehicle", "fuel", "gas", "filled up", "mileage", "vet", "budget", "bill"}},
-	{"sorting", "Sorting out a ramble: someone lists everything they need to do, and each thing goes where it belongs",
+	{"sorting", "Sorting a ramble: many things to do, each put where it belongs",
 		`- Sort each thing without asking about each one: a regular household job that repeats (dishes, trash day) is a chore (add_chore, with how often); anything at a set day or time is an event (add_event); a one-off job, errand or project goes on that person's to-dos (list_lists, then add_to_list, or make_list if they have none); things to buy go on the Shopping list.
 - Then reply with a short summary of where each thing went.`,
 		[]string{"list_lists", "add_to_list", "make_list", "add_chore", "add_event"},

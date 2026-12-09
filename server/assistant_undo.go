@@ -29,6 +29,7 @@ type fileJournal struct {
 	live bool               // ...and one of its tools is running now
 	skip string             // a folder never journaled (Assistant's own history)
 	old  map[string]*string // path → contents before (nil: the file didn't exist)
+	acts []assistantUndoAct // messages and posts sent (steward_parity.go)
 }
 
 var journal fileJournal
@@ -56,16 +57,16 @@ func journalBefore(path string) {
 
 func journalStart(skip string) {
 	journal.mu.Lock()
-	journal.on, journal.skip, journal.old = true, skip, map[string]*string{}
+	journal.on, journal.skip, journal.old, journal.acts = true, skip, map[string]*string{}, nil
 	journal.mu.Unlock()
 }
 
-func journalStop() map[string]*string {
+func journalStop() (map[string]*string, []assistantUndoAct) {
 	journal.mu.Lock()
 	defer journal.mu.Unlock()
-	out := journal.old
-	journal.on, journal.live, journal.old = false, false, nil
-	return out
+	out, acts := journal.old, journal.acts
+	journal.on, journal.live, journal.old, journal.acts = false, false, nil, nil
+	return out, acts
 }
 
 // journalLive turns listening on while a Assistant tool runs, and off again after.
@@ -94,6 +95,7 @@ func fileHash(path string) string {
 type assistantUndo struct {
 	Time  int64               `json:"time"`
 	Files []assistantUndoFile `json:"files"`
+	Acts  []assistantUndoAct  `json:"acts,omitempty"`
 }
 
 type assistantUndoFile struct {
@@ -112,20 +114,20 @@ func (s *Server) loadAssistantUndo(id string) *assistantUndo {
 		return nil
 	}
 	var u assistantUndo
-	if json.Unmarshal(b, &u) != nil || len(u.Files) == 0 {
+	if json.Unmarshal(b, &u) != nil || len(u.Files)+len(u.Acts) == 0 {
 		return nil
 	}
 	return &u
 }
 
 // saveAssistantUndo keeps what an answer changed (or forgets the last one if it changed nothing).
-func (s *Server) saveAssistantUndo(id string, changed map[string]*string) *assistantUndo {
+func (s *Server) saveAssistantUndo(id string, changed map[string]*string, acts []assistantUndoAct) *assistantUndo {
 	p := s.assistantUndoPath(id)
-	if len(changed) == 0 {
+	if len(changed)+len(acts) == 0 {
 		os.Remove(p)
 		return nil
 	}
-	u := assistantUndo{Time: time.Now().UnixMilli()}
+	u := assistantUndo{Time: time.Now().UnixMilli(), Acts: acts}
 	for path, before := range changed {
 		after := fileHash(path)
 		if before != nil {
@@ -138,7 +140,7 @@ func (s *Server) saveAssistantUndo(id string, changed map[string]*string) *assis
 		}
 		u.Files = append(u.Files, assistantUndoFile{Path: path, Before: before, After: after})
 	}
-	if len(u.Files) == 0 {
+	if len(u.Files)+len(u.Acts) == 0 {
 		os.Remove(p)
 		return nil
 	}
@@ -156,6 +158,9 @@ func changedNames(u *assistantUndo) []string {
 	}
 	out := []string{}
 	seen := map[string]bool{}
+	for _, a := range u.Acts {
+		out = append(out, a.Name)
+	}
 	for _, f := range u.Files {
 		n := strings.TrimSuffix(filepath.Base(f.Path), ".md")
 		if strings.HasSuffix(n, ".ics") || seen[n] {
@@ -201,6 +206,8 @@ func (s *Server) handleAssistantUndo(w http.ResponseWriter, r *http.Request, me 
 			done = append(done, name)
 		}
 	}
+	d, k := s.undoActs(me, u.Acts)
+	done, kept = append(d, done...), append(kept, k...)
 	os.Remove(s.assistantUndoPath(me.ID))
 	text := "Undone."
 	if len(done) > 0 {

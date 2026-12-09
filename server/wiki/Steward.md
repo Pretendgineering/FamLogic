@@ -16,6 +16,15 @@ error if it couldn't save. A reminder for a child, or for everyone, is an admin'
 Admin Mode; another grown-up's own To-Do is theirs. Anyone else sets their own. Steward reads and
 writes notes directly only where the person asking could in the app.
 
+**Chat, bills and the Bulletin Board:** Steward can read and summarise the chats you're in,
+send a message as you, tick a bill paid (or add or change one), and post on the Bulletin Board
+(grown-ups). Before it sends a message or a post it reads it back, with who it's for, and
+sends only when you say yes. Undo deletes the message or takes the post down (a notification
+already shown on someone's phone can't be called back) and puts bills back as they were.
+
+**On a family display:** the TV acts only as itself, so Steward there can do only what that
+display may (Settings → Modules → Family display → What each display may do).
+
 Steward is optional. With it switched off, or not set up, there's no button anywhere.
 
 **Children:** switch **Children too** on in Settings → AI, then each child's own switch (console → Family → open the child): older children start with it on, younger ones off. A child can only do what they could with a tap; when they ask for more ("can I have a friend over?"), Steward sends their parents the request.

@@ -228,6 +228,7 @@ func (s *Server) writeBills(book billBook, lines []string) error {
 	if err := os.MkdirAll(filepath.Dir(book.path), 0o755); err != nil {
 		return err
 	}
+	journalBefore(book.path) // so Steward's last answer can be undone
 	return writeAtomic(book.path, []byte(text+"\n"))
 }
 
