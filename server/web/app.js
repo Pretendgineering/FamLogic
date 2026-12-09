@@ -1817,6 +1817,28 @@ function homePush(list, mover, cols, dirOf) {
   }
   return homeSettle(list, mover);
 }
+// Carrying a tile four ways (Taylor's to try): landing on one tile the same size, wherever it is
+// (above, below, left or right), the two swap places. Landing on a neighbour in the same row,
+// the neighbour gets narrower (down to one column) to make room before anything is pushed to
+// another row. Otherwise nothing changes here and the usual push applies.
+function homeFourWays(list, m, from, cols) {
+  const hit = list.filter((o) => o !== m && homeOverlap(o, m));
+  if (hit.length !== 1) return;
+  const o = hit[0];
+  if (o.w === from.w && o.h === from.h && (o.x !== from.x || o.y !== from.y)) {
+    const back = { ...o, x: from.x, y: from.y };
+    if (!list.some((x) => x !== o && x !== m && homeOverlap(x, back))) { o.x = from.x; o.y = from.y; return; }
+  }
+  if (o.y === m.y && o.h === m.h && m.y === from.y) {
+    const takes = Math.min(m.x + m.w, o.x + o.w) - Math.max(m.x, o.x);
+    const w = o.w - takes;
+    if (takes > 0 && w >= 1) {
+      const x = m.x > o.x ? o.x : m.x + m.w; // it keeps the side it was on
+      const spot = { ...o, x, w };
+      if (x + w <= cols && !list.some((q) => q !== o && q !== m && homeOverlap(q, spot))) Object.assign(o, { x, w });
+    }
+  }
+}
 // Which way a tile is pushed by one landing on it: from the side the mover's middle is on.
 function homeSide(t, m) {
   const dx = (m.x + m.w / 2) - (t.x + t.w / 2), dy = (m.y + m.h / 2) - (t.y + t.h / 2);
@@ -1954,6 +1976,7 @@ function drawHomeGrid(content) {
         const list = base.map((x) => ({ ...x }));
         const m = list.find((x) => x.id === t.id);
         Object.assign(m, spot, { pinned: true });
+        if (mode === "carry") homeFourWays(list, m, self, cols);
         return homePush(list, m, cols, dirOf);
       };
       const show = (list) => {

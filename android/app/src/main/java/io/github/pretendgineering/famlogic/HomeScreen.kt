@@ -707,10 +707,10 @@ object HomeLayout {
 }
 
 /** A tile's place on the grid. */
-private class Placed(val tile: HomeTile, val row: Int, val col: Int, val w: Int, val h: Int)
+internal class Placed(val tile: HomeTile, val row: Int, val col: Int, val w: Int, val h: Int)
 
 /** Lays the tiles out in order, each in the first free spot it fits (so gaps fill up). */
-private fun placeTiles(tiles: List<HomeTile>, cols: Int): List<Placed> {
+internal fun placeTiles(tiles: List<HomeTile>, cols: Int): List<Placed> {
     val taken = mutableListOf<BooleanArray>()
     fun free(r: Int, c: Int) = r >= taken.size || !taken[r][c]
     val out = mutableListOf<Placed>()
@@ -733,6 +733,47 @@ private fun placeTiles(tiles: List<HomeTile>, cols: Int): List<Placed> {
         }
     }
     return out
+}
+
+/**
+ * Carrying [me] to (row, col), four ways (Taylor's to try): over a tile above, below, left or
+ * right that's the same size, the two swap places. Over a neighbour in the same row, that
+ * neighbour gets narrower (down to one column) to make room before anything is pushed to
+ * another row. Null: neither applies, and the tiles flow around it in order as before.
+ */
+internal fun fourWays(current: List<HomeTile>, spots: List<Placed>, me: Placed, row: Int, col: Int, w: Int, cols: Int): List<HomeTile>? {
+    val h = me.h
+    fun overlaps(p: Placed) = p.row < row + h && row < p.row + p.h && p.col < col + w && col < p.col + p.w
+    val ids = current.map { it.id }.toSet()
+    val hit = spots.filter { it.tile.id != me.tile.id && it.tile.id in ids && overlaps(it) }.distinctBy { it.tile.id }
+    if (hit.size != 1) return null
+    val o = hit[0]
+    val iMe = current.indexOfFirst { it.id == me.tile.id }
+    val iO = current.indexOfFirst { it.id == o.tile.id }
+    if (iMe < 0 || iO < 0) return null
+    val list = current.toMutableList()
+    // The same size: swap places (and order, so they stay swapped).
+    if (o.w == me.w && o.h == me.h && (o.row != me.row || o.col != me.col)) {
+        list[iMe] = o.tile.sized(o.w, o.h, me.col)
+        list[iO] = me.tile.sized(me.w, me.h, o.col)
+        return list
+    }
+    // Side by side in one row: the neighbour gets narrower to make room, if it can.
+    if (o.row == me.row && row == me.row && o.h == h) {
+        val takes = (minOf(col + w, o.col + o.w) - maxOf(col, o.col)).coerceAtLeast(0)
+        val newW = o.w - takes
+        if (takes > 0 && newW >= 1) {
+            val oCol = if (col > o.col) o.col else col + w // it keeps the side it was on
+            if (oCol + newW <= cols) {
+                list[iO] = o.tile.sized(newW, o.h, oCol)
+                list[iMe] = me.tile.sized(w, h, col)
+                // In order left to right in the row, so packing keeps them where they were put.
+                if ((col < oCol) != (iMe < iO)) { val x = list[iMe]; list[iMe] = list[iO]; list[iO] = x }
+                return list
+            }
+        }
+    }
+    return null
 }
 
 /** "chat:half" → a tile; without a size, the map, chat and SOS are wide and the rest half. */
@@ -1046,6 +1087,17 @@ private fun TileBoard(
         val row = kotlin.math.round((finger.y - gy - boardAt.y - padPx + scroll.value) / (unitPx + gapPx)).toInt().coerceAtLeast(0)
         if (lastCell == row to col) return
         lastCell = row to col
+        // Four ways (Taylor's to try): over a tile above, below, left or right that's the same
+        // size, the two swap places. Over a neighbour in the same row, that neighbour gives up
+        // the room by getting narrower (down to one column) before anything is pushed to
+        // another row. Otherwise every other tile flows around it in order, as before.
+        spots[id]?.let { me -> fourWays(current, spots.values.toList(), me, row, col, w, cols)?.let { list ->
+            if (list != current) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                editing?.onChange?.invoke(list)
+            }
+            return
+        } }
         val others = current.filter { it.id != id }
         val before = others.count { o -> spots[o.id]?.let { it.row * cols + it.col < row * cols + col } ?: true }
         val list = others.toMutableList().apply { add(before, t.sized(w, t.h(), col)) }
