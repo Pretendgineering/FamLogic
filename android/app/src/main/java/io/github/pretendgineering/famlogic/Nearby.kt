@@ -53,7 +53,10 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onDone: () -> Unit) {
                 found = fresh
                 ticked.addAll(fresh.filter { it.category != "Schools" }.map { it.name })
             }
-            .onFailure { error = it.message ?: "Couldn't look around. Try again in a minute." }
+            .onFailure {
+                error = if (it is java.net.SocketTimeoutException) "The map services are slow right now. Try again in a minute, or add fences on the map."
+                    else it.message ?: "Couldn't look around. Try again in a minute."
+            }
     }
     AlertDialog(
         onDismissRequest = { if (!busy) onDone() },
@@ -62,7 +65,7 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onDone: () -> Unit) {
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
                     error.isNotEmpty() -> Text(error)
-                    found == null -> Text("Looking around…")
+                    found == null -> Text("Looking around… this can take up to half a minute.")
                     found!!.isEmpty() -> Text("Nothing new to suggest within about 3 km.")
                     else -> {
                         Text("Found by asking OpenStreetMap about this area. Tick the ones that matter.", style = MaterialTheme.typography.bodySmall)

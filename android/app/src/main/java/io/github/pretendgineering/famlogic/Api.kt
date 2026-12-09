@@ -785,7 +785,8 @@ class Api(private val baseUrl: String, private val token: String = "") {
 
     /** Named shops, fuel stations and schools near a point (grown-ups only). */
     suspend fun nearbyPlaces(lat: Double, lon: Double): List<NearbyPlace> {
-        val arr = request("GET", "/api/places/nearby?lat=$lat&lon=$lon&r=3000").optJSONArray("places") ?: return emptyList()
+        // The server waits up to 22 s for the map services: wait longer than that here.
+        val arr = request("GET", "/api/places/nearby?lat=$lat&lon=$lon&r=3000", readTimeoutMs = 40_000).optJSONArray("places") ?: return emptyList()
         return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             NearbyPlace(o.optString("name"), o.getDouble("lat"), o.getDouble("lon"), o.optString("kind"), o.optString("category"), o.optInt("metres"))

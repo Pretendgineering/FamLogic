@@ -4,13 +4,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestNearbyPlaces(t *testing.T) {
-	refused := 0
+	var refused atomic.Int32
 	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		refused++
+		refused.Add(1)
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	defer busy.Close()
@@ -47,8 +49,8 @@ func TestNearbyPlaces(t *testing.T) {
 	if st, _ := f.e.status("GET", "/api/places/nearby?lat=999&lon=0", f.mom, nil); st != 400 {
 		t.Fatalf("bad coordinates: %d", st)
 	}
-	if refused != 1 {
-		t.Fatalf("the busy server was asked %d times", refused)
+	if n := refused.Load(); n > 1 { // asked at once with the backup (it may not have been reached yet)
+		t.Fatalf("the busy server was asked %d times", n)
 	}
 	// A server that answers 200 with a web page, or gives up part way, doesn't count: the
 	// backup is asked, and if it's no better the error says so plainly (no coordinates).
@@ -76,5 +78,36 @@ func TestNearbyPlaces(t *testing.T) {
 	st, out = f.e.status("GET", "/api/places/nearby?lat=41&lon=-75", f.mom, nil)
 	if msg, _ := out["error"].(string); st != 502 || !strings.Contains(msg, "429") {
 		t.Fatalf("both busy: %d %v", st, out)
+	}
+}
+
+// The main map server is slow (it would take longer than a phone waits): the backup, asked
+// at the same time, answers at once; and when both are slow, it gives up in time, plainly.
+func TestNearbySlowServer(t *testing.T) {
+	stop := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-stop:
+		case <-r.Context().Done():
+		}
+	}))
+	defer slow.Close()
+	defer close(stop)
+	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"elements":[{"type":"node","lat":40.001,"lon":-75.0,"tags":{"name":"Corner Mart","shop":"convenience"}}]}`))
+	}))
+	defer fast.Close()
+	old, oldBackup, oldWait := overpassURL, overpassBackup, overpassWait
+	defer func() { overpassURL, overpassBackup, overpassWait = old, oldBackup, oldWait }()
+	overpassURL, overpassBackup, overpassWait = slow.URL, fast.URL, 2*time.Second
+	start := time.Now()
+	a, err := overpassAsk("q")
+	if err != nil || len(a.Elements) != 1 || time.Since(start) > time.Second {
+		t.Fatalf("backup: %v %v after %v", a, err, time.Since(start))
+	}
+	overpassBackup = slow.URL
+	start = time.Now()
+	if _, err := overpassAsk("q"); err == nil || !strings.Contains(err.Error(), "slow") || time.Since(start) > 3*time.Second {
+		t.Fatalf("both slow: %v after %v", err, time.Since(start))
 	}
 }
