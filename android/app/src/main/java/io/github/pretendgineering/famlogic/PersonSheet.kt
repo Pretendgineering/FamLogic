@@ -131,7 +131,7 @@ fun PersonSheet(
                             androidx.compose.material3.OutlinedButton(
                                 onClick = { ask(n.kind) },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                            ) { Text(n.emoji, fontSize = if (Access.big) 26.sp else 20.sp) }
+                            ) { Emoji(n.emoji, if (Access.big) 26.sp else 20.sp) }
                         }
                     }
                 }

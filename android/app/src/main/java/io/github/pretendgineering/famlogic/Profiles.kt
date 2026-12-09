@@ -213,7 +213,7 @@ fun ProfilesScreen(prefs: Prefs, onBack: () -> Unit) {
                 ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (p.kind != "person") Text(p.emoji.ifEmpty { if (p.kind == "pet") "🐾" else "📇" }, fontSize = 26.sp, modifier = Modifier.padding(end = 10.dp))
+                            if (p.kind != "person") Emoji(p.emoji.ifEmpty { if (p.kind == "pet") "🐾" else "📇" }, 26.sp, Modifier.padding(end = 10.dp))
                             Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             IconButton(onClick = {
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, profileText(p, d)), "Share ${p.name}'s profile"))

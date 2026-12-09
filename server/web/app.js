@@ -5854,20 +5854,20 @@ $("#restore-file")?.addEventListener("change", async (ev) => {
   } catch (err) { msg.textContent = ""; alert(err.message); }
 });
 
-// The crest's letter, centered by its ink (blackletter capitals sit high and lean,
-// so ordinary text centring leaves them off-center): measured once the font is in,
+// The family chat's letter, in the app's serif, centered by its ink (ordinary text
+// centring leaves capitals sitting high): measured once the font is in,
 // then drawn as SVG text at the measured spot.
 function crestLetter(ch) {
   const span = el("span", {}, ch);
   if (ch === "★" || !document.fonts) return span;
-  document.fonts.load("100px UnifrakturMaguntia").then(() => {
+  document.fonts.load("bold 100px \"Liberation Serif\"").then(() => {
     const c = document.createElement("canvas").getContext("2d");
-    c.font = "100px UnifrakturMaguntia";
+    c.font = "bold 100px \"Liberation Serif\", serif";
     const m = c.measureText(ch);
     const L = m.actualBoundingBoxLeft, R = m.actualBoundingBoxRight, A = m.actualBoundingBoxAscent, D = m.actualBoundingBoxDescent;
     const k = 60 / Math.max(L + R, A + D, 1);
     const x = 50 - k * (R - L) / 2, y = 50 + k * (A - D) / 2;
-    span.outerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="UnifrakturMaguntia" font-size="${(100 * k).toFixed(1)}" fill="currentColor">${ch}</text></svg>`;
+    span.outerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="&quot;Liberation Serif&quot;, serif" font-weight="bold" font-size="${(100 * k).toFixed(1)}" fill="currentColor">${ch}</text></svg>`;
   }).catch(() => {});
   return span;
 }

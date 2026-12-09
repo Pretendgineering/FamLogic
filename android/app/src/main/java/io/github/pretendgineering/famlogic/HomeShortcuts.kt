@@ -82,7 +82,7 @@ fun NudgePopup(prefs: Prefs, members: List<Member>, onDone: () -> Unit) {
                             Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); nudge = n },
                             contentAlignment = Alignment.Center,
-                        ) { Text(n.emoji, fontSize = 28.sp) }
+                        ) { Emoji(n.emoji, 28.sp) }
                     }
                 } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val can = people.filter { chosen in Nudges.available(prefs.role, it.role) }

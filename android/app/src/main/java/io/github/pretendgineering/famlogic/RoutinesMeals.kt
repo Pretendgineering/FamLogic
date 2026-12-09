@@ -250,7 +250,7 @@ private fun RoutineStep(prefs: Prefs, r: Routine, it: ListItem, big: Boolean, na
     ) {
         TickCircle(it.done, if (big) 40.dp else 28.dp)
         // The step's picture, so younger children can follow without reading.
-        if (it.emoji.isNotEmpty()) Text(it.emoji, Modifier.padding(start = 12.dp), fontSize = if (big) 34.sp else 24.sp)
+        if (it.emoji.isNotEmpty()) Emoji(it.emoji, if (big) 34.sp else 24.sp, Modifier.padding(start = 12.dp))
         Column(Modifier.padding(start = 14.dp)) {
             Text(it.text, style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                 textDecoration = if (it.done) TextDecoration.LineThrough else null)

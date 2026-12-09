@@ -1,5 +1,8 @@
 package io.github.pretendgineering.famlogic
 
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -160,6 +163,24 @@ private fun Cell(selected: Boolean, onClick: () -> Unit, content: @Composable ()
     ) { content() }
 }
 
+/**
+ * An emoji with its visible picture centered in its box. Text centers the font's line, and color emoji
+ * sit higher and further left than their letters' line (more so at bigger sizes and text scales),
+ * so this measures the picture itself and centers that, as the map's pins do. Sized in sp, so it
+ * follows the phone's text size; [box] fixes the box (otherwise a little bigger than the emoji).
+ */
+@Composable
+fun Emoji(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, box: androidx.compose.ui.unit.Dp? = null) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val px = with(density) { fontSize.toPx() }
+    val side = box ?: with(density) { (px * 1.2f).toDp() }
+    val paint = remember(px) { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = px } }
+    val bounds = remember(text, px) { android.graphics.Rect().also { paint.getTextBounds(text, 0, text.length, it) } }
+    androidx.compose.foundation.Canvas(modifier.size(side).semantics { contentDescription = text }) {
+        drawContext.canvas.nativeCanvas.drawText(text, size.width / 2 - bounds.exactCenterX(), size.height / 2 - bounds.exactCenterY(), paint)
+    }
+}
+
 /** Someone's circle: their emoji (or initial) on their color. */
 @Composable
 fun Avatar(name: String, emoji: String, color: String, size: Int = 36) {
@@ -167,7 +188,7 @@ fun Avatar(name: String, emoji: String, color: String, size: Int = 36) {
         Modifier.size(size.dp).clip(CircleShape).background(Color(parseColor(color))),
         contentAlignment = Alignment.Center,
     ) {
-        if (emoji.isNotEmpty()) Text(emoji, fontSize = (size * 0.5).sp)
+        if (emoji.isNotEmpty()) Emoji(emoji, (size * 0.5).sp)
         else Text(initialOf(name), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size * 0.42).sp)
     }
 }

@@ -102,6 +102,11 @@ object StewardEye {
     var bubbleSeq by mutableIntStateOf(0)
 
     fun say(text: String?) { bubble = text; bubbleSeq++ }
+
+    /** A little idle act on the TV: a nap while the moon is up (then a startled wake), or a sip from a mug in the morning. */
+    enum class Act { None, Asleep, Startled, Sipping }
+
+    var act by mutableStateOf(Act.None)
 }
 
 /** On the screen's outermost box: lets the eye see every touch, without taking any of them. */
@@ -260,7 +265,10 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, 
     suspend fun soft(block: suspend () -> Unit) {
         try { block() } catch (e: kotlinx.coroutines.CancellationException) { if (!kotlin.coroutines.coroutineContext.isActive) throw e }
     }
-    LaunchedEffect(seq, mood) {
+    val act = StewardEye.act
+    LaunchedEffect(seq, mood, act) {
+        // An idle act steers the eye itself (below); the wandering waits till it's over.
+        if (mood == StewardEye.Mood.Idle && act != StewardEye.Act.None) return@LaunchedEffect
         when (mood) {
             // Listening: looking up at you, wide open.
             StewardEye.Mood.Listening -> gaze.animateTo(Offset(0f, -.35f), spring(dampingRatio = .6f, stiffness = 200f))
@@ -306,11 +314,39 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, 
             StewardEye.Mood.Idle -> { launch { soft { frown.animateTo(0f, tween(300)) } }; soft { lid.animateTo(0f, tween(300)) } }
         }
     }
+    // The idle acts: eyes drooping shut and sinking for a nap, wide open and up on waking with a start,
+    // a contented half-close and a glance down at the mug for a sip.
+    LaunchedEffect(act) {
+        when (act) {
+            StewardEye.Act.Asleep -> {
+                launch { soft { frown.animateTo(0f, tween(600)) } }
+                launch { soft { gaze.animateTo(Offset(0f, .4f), tween(2200)) } }
+                soft { lid.animateTo(.55f, tween(900)) }
+                soft { lid.animateTo(.25f, tween(500)) } // one heavy-lidded try at staying awake
+                soft { lid.animateTo(.86f, tween(2000)) }
+            }
+            StewardEye.Act.Startled -> {
+                lid.snapTo(0f); frown.snapTo(0f)
+                launch { soft { gaze.animateTo(Offset(0f, -.45f), spring(dampingRatio = .35f, stiffness = 900f)) } }
+                delay(450)
+                soft { gaze.animateTo(Offset.Zero, spring(dampingRatio = .7f, stiffness = 120f)) }
+            }
+            StewardEye.Act.Sipping -> {
+                launch { soft { gaze.animateTo(Offset(.45f, .3f), tween(700)) } }
+                delay(1400)
+                soft { lid.animateTo(.4f, tween(500)) } // the sip
+                delay(1300)
+                soft { lid.animateTo(0f, tween(400)) }
+                soft { gaze.animateTo(Offset(-.3f, .1f), tween(900)) } // watching it go behind him
+            }
+            StewardEye.Act.None -> if (mood == StewardEye.Mood.Idle) soft { lid.animateTo(0f, tween(300)) }
+        }
+    }
     // Idle life: a blink every few seconds (sometimes two), and now and then a raised or skeptical brow.
     LaunchedEffect(Unit) {
         while (isActive) {
             delay(2500L + Random.nextLong(4000))
-            if (StewardEye.mood != StewardEye.Mood.Idle) continue
+            if (StewardEye.mood != StewardEye.Mood.Idle || StewardEye.act != StewardEye.Act.None) continue
             if (Random.nextFloat() < .78f) {
                 repeat(if (Random.nextFloat() < .2f) 2 else 1) {
                     soft { lid.animateTo(1f, tween(70)) }

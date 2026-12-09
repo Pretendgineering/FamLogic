@@ -52,7 +52,7 @@ picture icons). Each theme has light and dark versions.
 - **Headings and names:** Liberation Serif (bold for titles, people's names and card titles).
 - **Body, labels, buttons, fields:** the system sans (Roboto on Android, `system-ui` on the web).
 - **SOS:** bold sans everywhere ("Hold for SOS", the SOS screen), never the serif.
-- **The family crest:** UnifrakturMaguntia, the family's initial, centered by its ink (not its
+- **The family chat's picture:** Liberation Serif Bold, the family's initial, centered by its ink (not its
   line box) in a circle ringed in Accent2.
 - **Watch:** Gothic for text, the serif faces bundled with the watchface for the time and date.
 - **Sizes:** page title ≈ 1.85rem / `headlineSmall`; card title 1.1–1.2rem / `titleMedium`;

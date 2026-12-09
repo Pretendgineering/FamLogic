@@ -26,8 +26,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** UnifrakturMaguntia: an ornate blackletter (SIL Open Font License, see assets/licenses). */
-val Fraktur = FontFamily(Font(R.font.unifraktur_maguntia))
 
 private val GOLD = Color(0xFFD4AF37)
 
@@ -42,8 +40,8 @@ fun familyInitial(name: String): Char? {
 }
 
 /**
- * The family chat's picture: the family's initial in an ornate blackletter, like a
- * monogram on a coat of arms, in a gold ring. A star if the family's name has no
+ * The family chat's picture: the family's initial in the app's serif (Liberation Serif Bold,
+ * as in headings), in a gold ring. A star if the family's name has no
  * surname to take it from.
  */
 @Composable
@@ -58,11 +56,10 @@ fun FamilyCrest(size: Int, modifier: Modifier = Modifier, color: String = "") {
         if (initial == null) {
             Icon(Icons.Filled.Star, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size((size / 2).dp))
         } else {
-            // Center the letter by its ink, not its line box: blackletter capitals sit
-            // high and lean, so text centring leaves them visibly off-center.
+            // Center the letter by its ink, not its line box (text centring leaves capitals sitting high).
             val ink = MaterialTheme.colorScheme.onPrimary
             val context = LocalContext.current
-            val face = androidx.compose.runtime.remember { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.unifraktur_maguntia) }
+            val face = androidx.compose.runtime.remember { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.liberation_serif_bold) }
             androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                 val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = face; this.color = ink.toArgb(); textSize = this@Canvas.size.minDimension * .7f

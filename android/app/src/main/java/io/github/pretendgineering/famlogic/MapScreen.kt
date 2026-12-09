@@ -1000,7 +1000,7 @@ private fun MemberRow(m: Member, isMe: Boolean, status: String, onClick: () -> U
             Modifier.size(40.dp).clip(CircleShape).background(Color(parseColor(m.color)).copy(alpha = if (stale) 0.5f else 1f)),
             contentAlignment = Alignment.Center,
         ) {
-            if (m.emoji.isNotEmpty()) Text(m.emoji, fontSize = 20.sp)
+            if (m.emoji.isNotEmpty()) Emoji(m.emoji, 20.sp)
             else Text(initialOf(m.name), color = Color.White, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
