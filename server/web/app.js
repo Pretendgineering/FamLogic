@@ -3435,6 +3435,7 @@ function renderChatList() {
         // A one-to-one chat shows the other person's circle (their picture, if they have one).
         const other = c.kind === "direct" ? personById(c.members.find((id) => id !== (me.member || {}).id)) : null;
         if (other && !c.emoji) return avatarOf(other);
+        if (c.photo && c.kind !== "direct") return el("div", { class: "avatar photo", style: `background-image:url("/api/chat/${encodeURIComponent(c.id)}/photo?v=${encodeURIComponent(c.photo)}")` });
         return el("div", { class: "avatar" + (c.emoji ? " emoji" : "") + (!c.emoji && c.kind === "family" ? " crest" : ""), style: `background:${c.color || (other || {}).color || "var(--accent)"}` },
           c.emoji || (c.kind === "family" ? crestLetter(familyInitial() || "★") : (c.title || "?").trim().charAt(0).toUpperCase()));
       })(),
@@ -3532,6 +3533,25 @@ function renderThread(data) {
   const conv = data.conversation;
   $("#chat-title").textContent = conv.title;
   $("#chat-sub").textContent = conv.kind === "family" ? "Everyone in the family" : conv.kind === "group" ? conv.members.map(nameOf).join(", ") : "";
+  // A photo as the icon (parents for the family chat, anyone in a group), instead of its initial.
+  const mineId = (me.member || {}).id;
+  if ((conv.kind === "family" && (me.member || {}).role === "parent") || (conv.kind === "group" && conv.members.includes(mineId) && data.canPost)) {
+    const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: "" });
+    const path = `/api/chat/${encodeURIComponent(conv.id)}/photo`;
+    file.addEventListener("change", async () => {
+      const f = file.files[0];
+      if (!f) return;
+      try {
+        const res = await fetch(path, { method: "PUT", body: f, credentials: "same-origin" });
+        if (!res.ok) { let msg = res.statusText; try { msg = (await res.json()).error || msg; } catch (_) {} throw new Error(msg); }
+        await redrawChat();
+      } catch (err) { alert(err.message); }
+    });
+    const redrawChat = async () => { await loadChats(); renderChatList(); openChat(conv.id); };
+    const set = el("button", { type: "button", class: "link small", onclick: () => file.click() }, conv.photo ? "Change photo icon" : "Use a photo as the icon");
+    const rm = conv.photo ? el("button", { type: "button", class: "link small", onclick: async () => { try { await api("DELETE", path); await redrawChat(); } catch (err) { alert(err.message); } } }, "Remove photo") : null;
+    $("#chat-sub").append(" · ", set, ...(rm ? [" · ", rm] : []), file);
+  }
   const box = $("#chat-messages");
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const mine = (me.member || {}).id;

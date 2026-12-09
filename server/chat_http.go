@@ -800,3 +800,73 @@ func (t *typingNow) who(conv, except string) []string {
 	}
 	return out
 }
+
+// PUT /api/chat/{id}/photo (the picture as the body, or a multipart "photo"): a photo as the
+// family chat's or a group's icon, in place of its initial or emoji; DELETE takes it off.
+// Who may: as for the icon (parents for the family chat, anyone in a group).
+func (s *Server) handleChatPhoto(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.chatReady(w) {
+		return
+	}
+	conv, people, post, ok := s.loadConv(w, r, me)
+	if !ok {
+		return
+	}
+	switch {
+	case conv.Kind == ConvFamily && me.role() != RoleParent:
+		writeError(w, http.StatusForbidden, "parents choose the family chat's icon")
+		return
+	case conv.Kind == ConvGroup && (!post || !slices.Contains(conv.Members, me.ID)):
+		writeError(w, http.StatusForbidden, "only people in a group can change its icon")
+		return
+	case conv.Kind == ConvDirect:
+		writeError(w, http.StatusBadRequest, "one-to-one chats show the other person's icon")
+		return
+	}
+	name := ""
+	if r.Method != http.MethodDelete {
+		var src io.Reader = r.Body
+		if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
+			r.Body = http.MaxBytesReader(w, r.Body, maxPhotoBytes+(1<<20))
+			f, _, err := r.FormFile("photo")
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "send a picture")
+				return
+			}
+			defer f.Close()
+			src = f
+		}
+		data, err := io.ReadAll(io.LimitReader(src, maxPhotoBytes+1))
+		if err != nil || len(data) > maxPhotoBytes {
+			writeError(w, http.StatusRequestEntityTooLarge, "that photo is too big")
+			return
+		}
+		if name, err = s.chat.SavePhoto(data); err != nil {
+			writeError(w, http.StatusBadRequest, capitalize(err.Error()))
+			return
+		}
+	}
+	if err := s.chat.SetPhoto(conv.ID, name); err != nil {
+		writeError(w, http.StatusInternalServerError, "couldn't save the icon")
+		return
+	}
+	s.writeConv(w, conv.ID, me, people)
+}
+
+// GET /api/chat/{id}/photo: the chat's photo icon, for anyone who can see the chat.
+func (s *Server) handleChatPhotoGet(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.chatReady(w) {
+		return
+	}
+	conv, _, _, ok := s.loadConv(w, r, me)
+	if !ok {
+		return
+	}
+	path, ok := s.chat.PhotoPath(conv.Photo)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	http.ServeFile(w, r, path)
+}

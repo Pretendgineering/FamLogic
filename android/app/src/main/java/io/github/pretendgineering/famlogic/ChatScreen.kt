@@ -71,6 +71,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -442,6 +443,8 @@ private fun ConversationRow(c: ChatConversation, people: List<Member>, me: Strin
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
+            // A photo chosen as the icon (the family chat's, or a group's).
+            c.kind != "direct" && c.photo.isNotEmpty() -> ChatPhotoIcon(c, size)
             // A chosen icon (the family chat's, or a group's).
             // The family chat: its emoji if it has one, else the family's crest (in its color).
             c.kind == "family" && c.emoji.isEmpty() -> FamilyCrest(size, color = c.color)
@@ -670,6 +673,13 @@ private fun ConversationView(
     }
     LaunchedEffect(recording) { while (recording != null) { recordMs = recording?.elapsed ?: 0; delay(200) } }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // A photo as the family chat's or a group's icon.
+    val pickIconPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { api.chatSetPhoto(convId, Faces.prepare(context, uri)); thread = api.chatThread(convId, after = messages.lastOrNull()?.id ?: 0) }
+                .onFailure { error = it.message }
+        }
+    }
     // A new photo: the camera app saves it into our private cache, then it's sent like a picked one.
     var cameraFile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -799,6 +809,15 @@ private fun ConversationView(
                         }
                         if (canIcon) {
                             DropdownMenuItem(text = { Text("Change icon…") }, leadingIcon = { Icon(Icons.Filled.Face, null) }, onClick = { menu = false; iconPicking = true })
+                            DropdownMenuItem(text = { Text(if (conv?.photo.isNullOrEmpty()) "Use a photo as the icon…" else "Change the photo icon…") }, leadingIcon = { Icon(Icons.Filled.Image, null) },
+                                onClick = { menu = false; pickIconPhoto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                            if (!conv?.photo.isNullOrEmpty()) DropdownMenuItem(text = { Text("Remove the photo icon") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = {
+                                menu = false
+                                scope.launch {
+                                    runCatching { api.chatRemovePhoto(convId); thread = api.chatThread(convId, after = messages.lastOrNull()?.id ?: 0) }
+                                        .onFailure { error = it.message }
+                                }
+                            })
                         }
                         if (moderator) {
                             HorizontalDivider()
@@ -1450,3 +1469,24 @@ internal fun PressButton(onClick: () -> Unit, modifier: Modifier = Modifier, siz
         ) { content() }
     }
 }
+
+/** A chat's photo icon, loaded once per version and kept (as people's faces are). */
+@Composable
+fun ChatPhotoIcon(c: ChatConversation, size: Int) {
+    val context = LocalContext.current
+    val key = c.id + ":" + c.photo
+    var pic by remember(key) { mutableStateOf(ChatIcons.cache.get(key)) }
+    LaunchedEffect(key) {
+        if (pic == null) pic = runCatching {
+            val prefs = Prefs(context)
+            val bytes = Api(prefs.serverUrl, prefs.token).bytes("/api/chat/${Uri.encode(c.id)}/photo?v=${Uri.encode(c.photo)}")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }?.asImageBitmap()
+        }.getOrNull()?.also { ChatIcons.cache.put(key, it) }
+    }
+    val p = pic
+    if (p == null) Avatar(c.title, "", c.color.ifEmpty { "#6F5AA8" }, size)
+    else androidx.compose.foundation.Image(p, contentDescription = c.title, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = Modifier.size(size.dp).clip(CircleShape))
+}
+
+object ChatIcons { val cache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(16) }

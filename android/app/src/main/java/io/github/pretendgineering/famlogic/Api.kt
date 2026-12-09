@@ -910,6 +910,13 @@ class Api(private val baseUrl: String, private val token: String = "") {
         request("POST", "/api/chat/${enc(conv)}/update", JSONObject().put("emoji", emoji).put("color", color))
     }
 
+    /** A photo (JPEG) as the family chat's (parents) or a group's icon. */
+    suspend fun chatSetPhoto(conv: String, jpeg: ByteArray) = putBytes("/api/chat/${enc(conv)}/photo", jpeg, "image/jpeg")
+
+    suspend fun chatRemovePhoto(conv: String) {
+        request("DELETE", "/api/chat/${enc(conv)}/photo", body = null)
+    }
+
     suspend fun chatLeave(conv: String, me: String) {
         request("POST", "/api/chat/${enc(conv)}/update", JSONObject().put("remove", org.json.JSONArray(listOf(me))))
     }
@@ -942,6 +949,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
             status = o.optString("status"),
             emoji = o.optString("emoji"),
             color = o.optString("color"),
+            photo = o.optString("photo"),
         )
     }
 
@@ -1137,6 +1145,8 @@ data class ChatConversation(
     /** The family chat's or a group's icon ("" = the default). */
     val emoji: String = "",
     val color: String = "",
+    /** A photo as its icon instead ("" = none). */
+    val photo: String = "",
 )
 
 data class ChatThread(

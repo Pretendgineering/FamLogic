@@ -64,6 +64,8 @@ type Conversation struct {
 	// The chat's icon (family chat and groups): an emoji and a color; "" = the default.
 	Emoji string `json:"emoji,omitempty"`
 	Color string `json:"color,omitempty"`
+	// A photo as the icon instead (a file in the chat's media folder); "" = none.
+	Photo string `json:"photo,omitempty"`
 	// A voice chosen for the whole chat (0.75 to 0.80). Since 0.81 a message is always read in
 	// its sender's own voice, so this is kept as it was saved but no longer sent or used.
 	Voice string `json:"-"`
@@ -141,8 +143,9 @@ INSERT OR IGNORE INTO conversations (id, kind, name, created_at) VALUES ('family
 		db.Close()
 		return nil, err
 	}
-	// Added in 0.20: an icon (emoji and color) for the family chat and groups; 0.75: a voice.
-	for _, col := range []string{"emoji", "color", "voice"} {
+	// Added in 0.20: an icon (emoji and color) for the family chat and groups; 0.75: a voice;
+	// 0.97: a photo as the icon.
+	for _, col := range []string{"emoji", "color", "voice", "photo"} {
 		if _, err := db.Exec(`ALTER TABLE conversations ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
 			return nil, err
@@ -185,8 +188,8 @@ func (c *ChatStore) Backup(path string) error {
 
 func (c *ChatStore) conversation(id string, users []string) (*Conversation, error) {
 	var conv Conversation
-	err := c.db.QueryRow(`SELECT id, kind, name, created_by, created_at, status, emoji, color, voice FROM conversations WHERE id = ?`, id).
-		Scan(&conv.ID, &conv.Kind, &conv.Name, &conv.CreatedBy, &conv.CreatedAt, &conv.Status, &conv.Emoji, &conv.Color, &conv.Voice)
+	err := c.db.QueryRow(`SELECT id, kind, name, created_by, created_at, status, emoji, color, voice, photo FROM conversations WHERE id = ?`, id).
+		Scan(&conv.ID, &conv.Kind, &conv.Name, &conv.CreatedBy, &conv.CreatedAt, &conv.Status, &conv.Emoji, &conv.Color, &conv.Voice, &conv.Photo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -338,6 +341,20 @@ func (c *ChatStore) SetVoice(id, voice string) error {
 }
 
 // SetIcon sets a family or group chat's emoji and color.
+// SetPhoto sets (or, with "", clears) a group's or the family chat's photo icon, and removes
+// the one it replaces.
+func (c *ChatStore) SetPhoto(id, photo string) error {
+	var old string
+	_ = c.db.QueryRow(`SELECT photo FROM conversations WHERE id = ?`, id).Scan(&old)
+	if _, err := c.db.Exec(`UPDATE conversations SET photo = ? WHERE id = ? AND kind != 'direct'`, photo, id); err != nil {
+		return err
+	}
+	if old != "" && old != photo {
+		c.removePhotos([]string{old})
+	}
+	return nil
+}
+
 func (c *ChatStore) SetIcon(id, emoji, color string) error {
 	_, err := c.db.Exec(`UPDATE conversations SET emoji = ?, color = ? WHERE id = ? AND kind != 'direct'`, emoji, color, id)
 	return err
