@@ -142,6 +142,8 @@ type Member struct {
 	WebHome []string `json:"webHome,omitempty"`
 	// Lists this person pinned to the top (their own choice, on every device).
 	PinnedLists []string `json:"pinnedLists,omitempty"`
+	// ListOrder is the order they dragged their list boxes into (their own, on every device).
+	ListOrder []string `json:"listOrder,omitempty"`
 	// Larger buttons and text, and picture icons (nil = the default for their role).
 	Big      *bool `json:"big,omitempty"`
 	Pictures *bool `json:"pictures,omitempty"`

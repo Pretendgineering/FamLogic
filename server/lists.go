@@ -1128,12 +1128,68 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 			out = append(out, eachFor(l, me))
 		}
 	}
-	// Pinned lists first, in their usual order.
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Pinned && !out[j].Pinned })
+	// Pinned lists first; then the order this person dragged their boxes into.
+	var order []string
+	if me != nil {
+		order = s.store.ListOrder(me.ID)
+	}
+	sortLists(out, order)
 	level := s.listsLevel(me)
-	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "level": level, "adminMode": adminMode, "canAdminMode": isFamilyAdmin(me) && hasOwnList(me),
+	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "order": order, "level": level, "adminMode": adminMode, "canAdminMode": isFamilyAdmin(me) && hasOwnList(me),
 		"canEdit": isAdult(me) || levelAtLeast(level, LevelFull), "canAdd": isAdult(me) || levelAtLeast(level, LevelAdd),
 		"canPoints": mayChangePoints(me)})
+}
+
+// sortLists puts pinned lists first, then follows order (a list not in it, such as a new
+// one, comes before those that are, in its usual place).
+func sortLists(out []List, order []string) {
+	at := map[string]int{}
+	for i, id := range order {
+		at[id] = i + 1
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
+		return at[out[i].ID] < at[out[j].ID]
+	})
+}
+
+// PUT /api/me/list-order {order: [list ids]}: the order this person keeps their lists in.
+func (s *Server) handleListOrder(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !s.listsSetup(w, me) {
+		return
+	}
+	var body struct {
+		Order []string `json:"order"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if me == nil || me.Display {
+		writeError(w, http.StatusForbidden, "the order of lists belongs to a person")
+		return
+	}
+	// Keep only lists this person can see, once each: an order never reveals or grants anything.
+	seen := map[string]bool{}
+	for _, l := range s.lists.all(s.store.Members()) {
+		if canSeeList(me, l) {
+			seen[l.ID] = true
+		}
+	}
+	keep := []string{}
+	for _, id := range body.Order {
+		if seen[id] && len(keep) < 500 {
+			keep = append(keep, id)
+			seen[id] = false
+		}
+	}
+	if err := s.store.SetListOrder(me.ID, keep); err != nil {
+		log.Printf("list order: %s: %v", me.ID, err)
+		writeError(w, http.StatusInternalServerError, "couldn't save")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"order": keep})
 }
 
 // PUT /api/lists/{id}/pin {pinned}: pins a list to the top for this person only.

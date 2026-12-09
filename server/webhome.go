@@ -68,6 +68,28 @@ func (s *Store) SetListPinned(memberID, listID string, pinned bool) error {
 	return s.saveLocked()
 }
 
+// SetListOrder saves the order one person keeps their lists in.
+func (s *Store) SetListOrder(memberID string, order []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.d.Members[memberID]
+	if m == nil {
+		return ErrNotFound
+	}
+	m.ListOrder = order
+	return s.saveLocked()
+}
+
+// ListOrder: the order one person keeps their lists in.
+func (s *Store) ListOrder(memberID string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m := s.d.Members[memberID]; m != nil {
+		return append([]string(nil), m.ListOrder...)
+	}
+	return nil
+}
+
 // ListPins: the lists one person pinned ("admin": the main admin).
 func (s *Store) ListPins(memberID string) []string {
 	s.mu.Lock()

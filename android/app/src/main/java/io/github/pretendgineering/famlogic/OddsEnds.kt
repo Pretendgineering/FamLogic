@@ -25,6 +25,15 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -230,6 +239,14 @@ fun condText(it: ListItem): List<String> = if (it.done) emptyList() else listOfN
     it.endsAt.ifEmpty { null }?.takeIf { _ -> it.ended.isEmpty() }?.let { e -> "ends $e" },
     it.endLeave.ifEmpty { null }?.takeIf { _ -> it.ended.isEmpty() }?.let { p -> "ends on leaving $p" },
 )
+/** The order this person keeps their lists in (theirs, on every device; pinned ones stay first). */
+suspend fun Api.setListOrder(ids: List<String>) { call("PUT", "/api/me/list-order", JSONObject().put("order", JSONArray(ids))) }
+/** A list's name, kind and who it's for, after it's made (null: unchanged). Someone's own list only renames. */
+suspend fun Api.editListDetails(id: String, title: String, kind: String?, who: List<String>?): FamilyList =
+    parseList(call("PATCH", "/api/lists/$id", JSONObject().put("title", title).apply {
+        if (kind != null) put("kind", kind)
+        if (who != null) put("who", JSONArray(who))
+    }))
 suspend fun Api.pinList(id: String, pinned: Boolean) { call("POST", "/api/lists/$id/pin", JSONObject().put("pinned", pinned)) }
 suspend fun Api.removeListItem(id: String, item: String): FamilyList = parseList(call("POST", "/api/lists/$id/items/$item/delete"))
 suspend fun Api.clearList(id: String): FamilyList = parseList(call("POST", "/api/lists/$id/clear"))
@@ -254,6 +271,7 @@ object OddsEnds {
 @Composable
 fun ListsScreen(prefs: Prefs, openList: String? = null) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var open by remember { mutableStateOf(openList) }
     var making by remember { mutableStateOf(false) }
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
@@ -291,36 +309,79 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading…") }
             return@Scaffold
         }
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Each list is a box, like a note on a board: its name and first few things, tickable here.
+        // Tap a box to open it full screen; hold it to move it (your own order, on every device).
+        fun move(id: String, to: Int) = scope.launch {
+            val ids = data.lists.map { it.id }.filter { it != id }.toMutableList()
+            ids.add(to.coerceIn(0, ids.size), id)
+            runCatching { Api(prefs.serverUrl, prefs.token).setListOrder(ids) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+            OddsEnds.refresh(prefs)
+        }
+        LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(160.dp), Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
+            verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // (while Admin Mode is on, the banner along the bottom says so, on every screen)
-            if (AdminMode.on && data.canAdminMode) item(key = "admin-mode") {
+            if (AdminMode.on && data.canAdminMode) item(key = "admin-mode", span = StaggeredGridItemSpan.FullLine) {
                 Text("Children's own lists are shown too, with whose each is. Other grown-ups' own lists stay theirs.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (data.lists.isEmpty()) item { Text("No lists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(data.lists, key = { it.id }) { l ->
+            if (data.lists.isEmpty()) item(key = "none", span = StaggeredGridItemSpan.FullLine) { Text("No lists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            itemsIndexed(data.lists, key = { _, it -> it.id }) { at, l ->
                 val left = l.items.count { !it.done }
-                ElevatedCard(onClick = { open = l.id }, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(l.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                            // Each person pins their own lists to the top (not in easy view, which keeps things still).
-                            if (!Access.big && !Access.isDisplay) IconButton(onClick = {
-                                scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).pinList(l.id, !l.pinned) }; OddsEnds.refresh(prefs) }
-                            }) {
-                                Icon(if (l.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPinOutline, contentDescription = if (l.pinned) "Unpin" else "Pin to the top",
-                                    tint = if (l.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f))
+                var boxMenu by remember { mutableStateOf(false) }
+                val whose = if (l.personal || l.access.isNotEmpty()) {
+                    if (l.who.firstOrNull() == prefs.memberId) "your own list" + (if (l.view.size + l.edit.size > 0) " · shared" else "")
+                    else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own list" + when (l.access) {
+                        "view" -> " · shared with you to look at"; "edit" -> " · shared with you to change"; else -> ""
+                    }
+                } else l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
+                val meta = listOfNotNull(if (l.kind == "todos") "To-dos" else "List", whose.ifEmpty { null }, if (left == 0) "all done" else "$left to go").joinToString(" · ")
+                val canMove = !Access.isDisplay && data.lists.size > 1
+                Box {
+                    ElevatedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .combinedClickable(onClickLabel = "Open ${l.title}", onLongClickLabel = if (canMove) "Move" else null,
+                            onLongClick = if (canMove) ({ boxMenu = true }) else null, onClick = { open = l.id })
+                        .semantics {
+                            if (canMove) customActions = listOfNotNull(
+                                if (at > 0) CustomAccessibilityAction("Move earlier") { move(l.id, at - 1); true } else null,
+                                if (at < data.lists.size - 1) CustomAccessibilityAction("Move later") { move(l.id, at + 1); true } else null,
+                            )
+                        }) {
+                        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 12.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text(l.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(top = 6.dp))
+                                // Each person pins their own lists to the top (not in easy view, which keeps things still).
+                                if (!Access.big && !Access.isDisplay) IconButton(onClick = {
+                                    scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).pinList(l.id, !l.pinned) }; OddsEnds.refresh(prefs) }
+                                }) {
+                                    Icon(if (l.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPinOutline, contentDescription = if (l.pinned) "Unpin" else "Pin to the top",
+                                        tint = if (l.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+                                        modifier = Modifier.size(18.dp))
+                                }
                             }
+                            Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 10.dp))
+                            // The first few things still to do, ticked right here (not on a list shared with you to look at).
+                            val todo = l.items.filter { !it.done }
+                            todo.take(5).forEach { it ->
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
+                                    Checkbox(checked = false, enabled = l.access != "view", modifier = Modifier.size(36.dp), onCheckedChange = { _ ->
+                                        scope.launch {
+                                            runCatching { Api(prefs.serverUrl, prefs.token).tickListItem(l.id, it.id, true) }
+                                                .onSuccess { got -> OddsEnds.replace(got) }.onFailure { e -> Toast.makeText(context, e.message, Toast.LENGTH_LONG).show() }
+                                        }
+                                    })
+                                    Text(it.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+                                        color = if (it.notYet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                            if (todo.size > 5) Text("+${todo.size - 5} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                         }
-                        val whose = if (l.personal || l.access.isNotEmpty()) {
-                            if (l.who.firstOrNull() == prefs.memberId) "your own list" + (if (l.view.size + l.edit.size > 0) " · shared" else "")
-                            else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own list" + when (l.access) {
-                                "view" -> " · shared with you to look at"; "edit" -> " · shared with you to change"; else -> ""
-                            }
-                        } else l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
-                        Text(listOfNotNull(if (l.kind == "todos") "To-dos" else "List", whose.ifEmpty { null }, if (left == 0) "all done" else "$left to go").joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        l.items.filter { !it.done }.take(3).forEach { Text("• " + it.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
+                    }
+                    DropdownMenu(expanded = boxMenu, onDismissRequest = { boxMenu = false }) {
+                        if (at > 0) DropdownMenuItem(text = { Text("Move to the start") }, onClick = { boxMenu = false; move(l.id, 0) })
+                        if (at > 0) DropdownMenuItem(text = { Text("Move earlier") }, onClick = { boxMenu = false; move(l.id, at - 1) })
+                        if (at < data.lists.size - 1) DropdownMenuItem(text = { Text("Move later") }, onClick = { boxMenu = false; move(l.id, at + 1) })
+                        if (at < data.lists.size - 1) DropdownMenuItem(text = { Text("Move to the end") }, onClick = { boxMenu = false; move(l.id, data.lists.size - 1) })
                     }
                 }
             }
@@ -344,6 +405,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
     var refEditing by remember { mutableStateOf<ListRef?>(null) }
     var addingRef by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf(false) }
     var settingPoints by remember { mutableStateOf(false) }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val api = { Api(prefs.serverUrl, prefs.token) }
@@ -363,6 +425,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                     if (data.canAdd && !viewOnly) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (data.canEdit) DropdownMenuItem(text = { Text(if (l.personal) "Rename…" else "Name, kind and who it's for…") }, onClick = { menu = false; details = true })
                             if (mine) DropdownMenuItem(text = { Text(if (l.view.size + l.edit.size > 0) "Sharing…" else "Share this list…") }, onClick = { menu = false; sharing = true })
                             DropdownMenuItem(text = { Text("Add a line for reference…") }, onClick = { menu = false; addingRef = true })
                             if (data.canPoints) DropdownMenuItem(text = { Text(if (l.points > 0) "Points for finishing: ${l.points}…" else "Points for finishing…") }, onClick = { menu = false; settingPoints = true })
@@ -527,6 +590,10 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             confirmButton = { TextButton(onClick = { settingPoints = false; act { api().setListPoints(l.id, (n.toIntOrNull() ?: 0).coerceIn(0, 1000)) } }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { settingPoints = false }) { Text("Cancel") } },
         )
+    }
+    if (details) ListDetailsDialog(l, people.filter { it.role != "dependent" && !it.display }, onDismiss = { details = false }) { title, kind, who ->
+        details = false
+        act { api().editListDetails(l.id, title, kind, who) }
     }
     if (sharing) ShareListDialog(l, people.filter { it.id != prefs.memberId && it.role != "dependent" && !it.display }, onDismiss = { sharing = false }) { view, edit ->
         sharing = false
@@ -707,6 +774,38 @@ fun TickCircle(done: Boolean, size: Dp) {
     ) {
         if (done) Icon(Icons.Filled.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(size * 0.65f))
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ListDetailsDialog(l: FamilyList, people: List<Member>, onDismiss: () -> Unit, onSave: (String, String?, List<String>?) -> Unit) {
+    var title by remember { mutableStateOf(l.title) }
+    var kind by remember { mutableStateOf(if (l.kind == "todos") "todos" else "list") }
+    var who by remember { mutableStateOf(l.who.toSet()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (l.personal) "Rename" else "Name, kind and who it's for") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(title, { title = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (l.personal) Text("An own list stays its owner's: only its name changes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = kind == "list", onClick = { kind = "list" }, label = { Text("Shared list") })
+                        FilterChip(selected = kind == "todos", onClick = { kind = "todos" }, label = { Text("To-dos") })
+                    }
+                    PeoplePicker(people, who, { who = it }, label = "For", none = "The whole family")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = title.isNotBlank(), onClick = {
+                if (l.personal) onSave(title.trim(), null, null)
+                else onSave(title.trim(), kind.takeIf { it != l.kind }, who.toList().takeIf { who != l.who.toSet() })
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

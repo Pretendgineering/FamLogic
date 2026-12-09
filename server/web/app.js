@@ -4642,25 +4642,98 @@ async function renderLists(box, force = false) {
     setTimeout(() => text.focus(), 0);
     return el("li", { class: "editing" }, form);
   };
-  const listCard = (l) => {
-    const open = listOpen === l.id || data.lists.length === 1;
+  // Each list is a box (like a note on a board): its name and first few things, tickable in place.
+  // Tapping it opens it full screen with everything; boxes drag (or Alt+arrow) into your own order.
+  const lone = data.lists.length === 1; // a lone list stays open in place
+  const metaText = (l, left) => [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone",
+    left ? left + " to go" : "all done", l.each ? "each does it" : "", l.points ? `⭐ ${l.points} for finishing` : ""].filter(Boolean).join(" · ");
+  const openList = (id) => { listOpen = id; listJustOpened = id; renderLists(box, true); };
+  const closeList = () => { const was = listOpen; listOpen = ""; listItemEditing = ""; renderLists(box, true).then(() => { const b = box.querySelector(`.list-box[data-id="${was}"]`); if (b) b.focus(); }); };
+  // Your own order: the boxes as they are now, with one moved (pinned ones stay first anyway).
+  const moveList = async (id, to) => {
+    const ids = data.lists.map((x) => x.id).filter((x) => x !== id);
+    ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id);
+    try { await api("PUT", "/api/me/list-order", { order: ids }); } catch (err) { alert(err.message); }
+    await renderLists(box, true);
+    const b = box.querySelector(`.list-box[data-id="${id}"]`); if (b) b.focus();
+  };
+  const listBox = (l) => {
     const left = l.items.filter((i) => !i.done).length;
-    // Opening slides the list down; closing slides it up first, then redraws.
-    const toggle = (card) => {
-      if (data.lists.length === 1) return; // a lone list stays open
-      const body = card.querySelector(".list-body");
-      if (open && body && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        card.classList.remove("open"); body.classList.add("closing");
-        setTimeout(() => { listOpen = ""; renderLists(box, true); }, 200);
-        return;
+    const viewOnly = l.access === "view";
+    const todo = l.items.filter((i) => !i.done);
+    const preview = todo.slice(0, 5).map((it) => {
+      const tick = el("input", { type: "checkbox", "aria-label": "Done: " + it.text, ...(viewOnly ? { disabled: "" } : {}) });
+      tick.addEventListener("change", () => act("POST", `/api/lists/${l.id}/items/${it.id}`, { done: tick.checked }));
+      let host = "";
+      try { host = it.url ? new URL(it.url).hostname.replace(/^www\./, "") : ""; } catch (_) {}
+      return el("li", { class: it.notYet ? "not-yet" : "" }, tick, el("span", { class: "box-item-text" }, it.text),
+        it.url && host ? el("a", { class: "item-link", href: it.url, target: "_blank", rel: "noopener noreferrer", title: it.url, "aria-label": "Open the link: " + host }, iconNode("link")) : null);
+    });
+    const more = todo.length > 5 ? el("p", { class: "muted small" }, `+${todo.length - 5} more`) : !todo.length && l.items.length ? el("p", { class: "muted small" }, "All done") : !l.items.length ? el("p", { class: "muted small" }, "Nothing on it yet") : null;
+    const at = data.lists.indexOf(l);
+    const card = el("div", { class: "panel list-box" + (l.pinned ? " pinned" : ""), "data-id": l.id, tabindex: "0", role: "button", draggable: "true",
+      "aria-label": `${l.title}: ${metaText(l, left)}. Opens it. Alt and an arrow key moves it.` },
+      el("div", { class: "list-box-head" }, el("div", { class: "title" }, l.title), pinBtn(l)),
+      el("div", { class: "muted small list-box-meta" }, metaText(l, left)),
+      preview.length ? el("ul", { class: "list-box-items" }, ...preview) : null, more);
+    // Tapping the box (not a tick box, a link or the pin) opens it.
+    card.addEventListener("click", (ev) => { if (!ev.target.closest("input, a, button, label")) openList(l.id); });
+    card.addEventListener("keydown", (ev) => {
+      if (ev.target !== card) return;
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openList(l.id); }
+      else if (ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowUp")) { ev.preventDefault(); if (at > 0) moveList(l.id, at - 1); }
+      else if (ev.altKey && (ev.key === "ArrowRight" || ev.key === "ArrowDown")) { ev.preventDefault(); if (at < data.lists.length - 1) moveList(l.id, at + 1); }
+    });
+    card.addEventListener("dragstart", (ev) => { ev.dataTransfer.setData("text/x-famlogic-list", l.id); ev.dataTransfer.effectAllowed = "move"; card.classList.add("dragging"); });
+    card.addEventListener("dragend", () => card.classList.remove("dragging"));
+    card.addEventListener("dragover", (ev) => { if (ev.dataTransfer.types.includes("text/x-famlogic-list")) { ev.preventDefault(); card.classList.add("drop-here"); } });
+    card.addEventListener("dragleave", () => card.classList.remove("drop-here"));
+    card.addEventListener("drop", (ev) => {
+      const id = ev.dataTransfer.getData("text/x-famlogic-list");
+      card.classList.remove("drop-here");
+      if (!id || id === l.id) return;
+      ev.preventDefault();
+      // Dropped on the right half: after this one; the left half: before it.
+      const r = card.getBoundingClientRect();
+      const after = ev.clientX > r.left + r.width / 2;
+      const others = data.lists.map((x) => x.id).filter((x) => x !== id);
+      moveList(id, others.indexOf(l.id) + (after ? 1 : 0));
+    });
+    return card;
+  };
+  // Its name, kind and who it's for, changed after it's made (someone's own list keeps its owner).
+  const detailsBox = (l) => {
+    const name = el("input", { value: l.title, maxlength: "60", "aria-label": "Name" });
+    const kindSel = el("select", { "aria-label": "Kind", ...(l.personal ? { disabled: "" } : {}) }, el("option", { value: "list" }, "A shared list (things to get or pack)"), el("option", { value: "todos" }, "To-dos (jobs to get done)"));
+    kindSel.value = l.kind === "todos" ? "todos" : "list";
+    const who = l.personal ? null : whoPicker(people.filter((m) => m.access !== "display"), l.who || [], { label: "For", none: "The whole family" });
+    const form = el("form", { class: "list-details" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Name", name), el("label", {}, "Kind", kindSel)), who,
+      l.personal ? el("p", { class: "muted small" }, "An own list stays its owner's: only its name changes.") : null,
+      el("div", { class: "row" }, el("button", { type: "submit", class: "secondary" }, "Save")));
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!name.value.trim()) return;
+      const body = { title: name.value.trim() };
+      if (!l.personal) {
+        if (kindSel.value !== l.kind) body.kind = kindSel.value;
+        const picked = who.chosen(), had = l.who || [];
+        if (picked.length !== had.length || picked.some((id) => !had.includes(id))) body.who = picked;
       }
-      listOpen = open ? "" : l.id; listJustOpened = listOpen; renderLists(box, true);
-    };
-    const head = el("div", { class: "list-head clickable", role: "button", tabindex: "0", "aria-expanded": String(open), onclick: (ev) => toggle(ev.currentTarget.parentElement),
-      onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev.currentTarget.parentElement); } } },
-      el("span", { class: "list-chevron", "aria-hidden": "true" }, iconNode("chevron")),
-      el("div", { class: "title" }, l.title), pinBtn(l), el("span", { class: "muted small" }, [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone", left ? left + " to go" : "all done", l.each ? "each does it" : "", l.points ? `⭐ ${l.points} for finishing` : ""].filter(Boolean).join(" · ")));
-    if (!open) return el("div", { class: "panel list-card" }, head);
+      act("PATCH", `/api/lists/${l.id}`, body);
+    });
+    return el("details", { class: "share-box" }, el("summary", {}, "Name, kind and who it's for"), form);
+  };
+  const listCard = (l) => {
+    const open = listOpen === l.id || lone;
+    if (!open) return listBox(l);
+    const left = l.items.filter((i) => !i.done).length;
+    const at = data.lists.indexOf(l);
+    const head = el("div", { class: "list-head" }, lone ? null : el("button", { type: "button", class: "icon-btn list-back", title: "Back to all lists", "aria-label": "Back to all lists", onclick: closeList }, iconNode("close")),
+      el("h2", { class: "title", id: "list-full-title" }, l.title), pinBtn(l),
+      el("span", { class: "muted small" }, metaText(l, left)),
+      lone ? null : el("span", { class: "list-move" },
+        el("button", { type: "button", class: "link", disabled: at <= 0 ? "" : null, onclick: () => moveList(l.id, at - 1) }, "Move earlier"),
+        el("button", { type: "button", class: "link", disabled: at >= data.lists.length - 1 ? "" : null, onclick: () => moveList(l.id, at + 1) }, "Move later")));
     const viewOnly = l.access === "view"; // shared with me to look at, not to change
     const rows = [...l.items.filter((i) => !i.done), ...l.items.filter((i) => i.done)].map((it) => {
       if (listItemEditing === l.id + ":" + it.id) return itemEditor(l, it);
@@ -4763,12 +4836,20 @@ async function renderLists(box, force = false) {
     const opening = listJustOpened === l.id;
     if (opening) listJustOpened = "";
     const mine = l.personal && (l.who || [])[0] === (me.member || {}).id;
-    return el("div", { class: "panel list-card open" }, head,
+    const card = el("div", { class: "panel list-card open" }, head,
       el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, waitNote, el("ul", { class: "list compact" }, ...rows),
         refRows.length ? el("ul", { class: "list compact ref-lines", "aria-label": "Kept for reference" }, ...refRows) : null,
         viewOnly ? el("p", { class: "muted small" }, "Shared with you to look at. Only its owner changes it.") : add,
         el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
-        eachBox, startBox, endBox, bonus, mine ? shareBox(l) : null)));
+        // The rest (its kind, who, when, sharing) folded away below the list itself.
+        el("details", { class: "list-options" }, el("summary", {}, "More about this list"),
+          data.canEdit && !viewOnly ? detailsBox(l) : null, eachBox, startBox, endBox, bonus, mine ? shareBox(l) : null))));
+    if (lone) return card;
+    // Full screen, over the boxes; Escape or Back returns to them.
+    const full = el("div", { class: "list-full", role: "dialog", "aria-modal": "true", "aria-labelledby": "list-full-title" }, el("div", { class: "list-full-in" }, card));
+    full.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !ev.defaultPrevented && !ev.target.closest(".item-edit")) { ev.preventDefault(); closeList(); } });
+    if (opening) setTimeout(() => { const t = full.querySelector(".list-back"); if (t) t.focus(); }, 0);
+    return full;
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
@@ -4815,9 +4896,9 @@ async function renderLists(box, force = false) {
   };
   const shared = data.lists.filter((l) => l.kind !== "todos"), todos = data.lists.filter((l) => l.kind === "todos");
   const sharedCol = [el("h2", {}, "Shared lists"), el("p", { class: "muted small" }, "Things to get or pack, for anyone to tick off: shopping, a trip, a party."),
-    ...(shared.length ? shared.map(listCard) : [el("p", { class: "muted" }, "No shared lists yet.")])];
+    ...(shared.length ? [el("div", { class: "list-boxes" }, ...shared.map(listCard))] : [el("p", { class: "muted" }, "No shared lists yet.")])];
   const todoCol = [el("h2", {}, "To-dos"), el("p", { class: "muted small" }, "Jobs to get done, each for someone (or everyone), with a day if it matters."),
-    ...(todos.length ? todos.map(listCard) : [el("p", { class: "muted" }, "No to-do lists yet.")])];
+    ...(todos.length ? [el("div", { class: "list-boxes" }, ...todos.map(listCard))] : [el("p", { class: "muted" }, "No to-do lists yet.")])];
   // Admins: Admin Mode, clearly on or off, at the top.
   // (when it's on, the banner across the top says so)
   const modeBar = !data.canAdminMode || adminMode ? null
