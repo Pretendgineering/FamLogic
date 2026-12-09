@@ -67,6 +67,17 @@ function drawAdminMode() {
     sw.hidden = !canAdminMode();
     sw.replaceChildren(" · ", el("button", { type: "button", class: "link", onclick: () => setAdminMode(!adminMode, true) }, adminMode ? "Leave Admin Mode" : "Admin Mode"));
   }
+  // The switch in the top-right corner of every page (admins only).
+  const tog = document.getElementById("admin-toggle");
+  if (tog) {
+    tog.hidden = !canAdminMode();
+    document.body.classList.toggle("has-admin-toggle", !tog.hidden);
+    tog.classList.toggle("on", adminMode);
+    tog.setAttribute("aria-pressed", adminMode ? "true" : "false");
+    tog.title = adminMode ? "Admin Mode is on: tap to turn it off" : "Turn on Admin Mode";
+    tog.replaceChildren(el("span", { class: "dot", "aria-hidden": "true" }), adminMode ? "Admin Mode on" : "Admin Mode");
+    tog.onclick = () => setAdminMode(!adminMode, true);
+  }
   // And in Settings → Look, the same switch.
   const set = document.getElementById("admin-mode-set"), check = document.getElementById("admin-mode-check");
   if (set && check) {
@@ -1306,7 +1317,11 @@ async function renderMyTasks(box, force = false) {
     })) : el("p", { class: "muted" }, "Nothing to do right now."));
 }
 
-function viewFromHash() { return location.hash.replace(/^#\/?/, "").split("/")[0]; }
+// Addresses use the modules' current names; the internal ids (and old bookmarks) stay as they were.
+const ROUTE_NAMES = { thereabouts: "map", ledger: "budget", outings: "health" };
+const ROUTE_IDS = Object.fromEntries(Object.entries(ROUTE_NAMES).map(([id, r]) => [r, id]));
+const routeOf = (id) => ROUTE_NAMES[id] || id;
+function viewFromHash() { const r = location.hash.replace(/^#\/?/, "").split("/")[0]; return ROUTE_IDS[r] || r; }
 
 function showView(name) {
   if (!name) { try { name = localStorage.getItem("view") || ""; } catch (_) {} }
@@ -1322,7 +1337,8 @@ function showView(name) {
   if (!known || ((moduleInfo(name) || name === "thereabouts") && !moduleOn(name))) name = "home";
   view = name;
   try { localStorage.setItem("view", name); } catch (_) {}
-  if (viewFromHash() !== name) history.replaceState(null, "", "#/" + name);
+  const route = routeOf(name);
+  if (location.hash.replace(/^#\/?/, "").split("/")[0] !== route) history.replaceState(null, "", "#/" + route);
   const built = (moduleInfo(name) || {}).available;
   const pageName = name === "chat" && built ? "chat" : ((moduleInfo(name) && name !== "thereabouts") || name === "tools" ? "module" : name);
   document.querySelectorAll("[data-page]").forEach((p) => { p.hidden = p.dataset.page !== pageName; });
@@ -1361,12 +1377,13 @@ function drawNavOrder() {
   const list = $("#nav-order");
   list.replaceChildren(...navOrder().filter((v) => { const m = moduleInfo(v); return !m || m.enabled; }).map((v) => {
     const a = $("#rail").querySelector(`a[data-view="${v}"]`);
-    return el("li", { class: "nav-row", "data-id": v, "data-view": v },
+    const name = a.querySelector("span:last-child").textContent;
+    // Dragged into place; from the keyboard (or a screen reader), Alt+Up and Alt+Down move it.
+    return el("li", { class: "nav-row", "data-id": v, "data-view": v, tabindex: "0", "aria-label": `${name}. Alt+Up or Alt+Down to move it`,
+      onkeydown: (ev) => { if (ev.altKey && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) { ev.preventDefault(); move(v, ev.key === "ArrowUp" ? -1 : 1); } } },
       el("span", { class: "handle", "aria-hidden": "true" }, "☰"),
       el("span", { class: "ri", "data-icon": a.querySelector(".ri").dataset.icon }),
-      el("span", { class: "grow title" }, a.querySelector("span:last-child").textContent),
-      el("button", { type: "button", class: "icon-btn", "aria-label": "Move up", onclick: () => move(v, -1) }, "↑"),
-      el("button", { type: "button", class: "icon-btn", "aria-label": "Move down", onclick: () => move(v, 1) }, "↓"));
+      el("span", { class: "grow title" }, name));
   }));
   list.querySelectorAll("[data-icon]").forEach((x) => { x.innerHTML = icon(x.dataset.icon); });
   // Drag a section and the others slide out of the way; the order saves when you let go.
@@ -1385,6 +1402,7 @@ function drawNavOrder() {
     if (j < 0 || j >= order.length) return;
     order.splice(i, 1); order.splice(j, 0, v);
     saveNavOrder(order);
+    const again = $("#nav-order").querySelector(`[data-id="${v}"]`); if (again) again.focus();
   }
 }
 $("#nav-order-reset").addEventListener("click", () => saveNavOrder(null));
@@ -1456,10 +1474,10 @@ async function renderHome() {
   // Each tile's content, by tile id; the grid puts them in this person's order.
   const out = {};
   if (moduleOn("thereabouts")) {
-    const mapTile = el("div", { class: "dash-panel dash-map" }, homeMapBox, el("a", { class: "dash-map-open", href: "#/thereabouts" }, "Open the map"));
+    const mapTile = el("div", { class: "dash-panel dash-map" }, homeMapBox, el("a", { class: "dash-map-open", href: "#/map" }, "Open the map"));
     out.map = mapTile;
     const sos = people.filter((m) => m.sosSince);
-    out.people = (panel("#/thereabouts", sos.length ? "sos" : "pin", sos.length ? "SOS" : "Locations",
+    out.people = (panel("#/map", sos.length ? "sos" : "pin", sos.length ? "SOS" : "Locations",
       rows(people.map((m) => el("li", {}, avatarOf(m), el("div", { class: "grow" }, el("div", { class: "dash-main" }, m.name), el("div", { class: "dash-sub" }, describe(m))))), "Nobody's sharing yet."),
       sos.length ? "sos" : "dash-people"));
   }
@@ -1471,7 +1489,7 @@ async function renderHome() {
       stars: (e) => (e.level < 0 ? `had ${-e.level} ★ taken back` : e.kind === "changed" ? `got ${e.level} more ★` : `got ${e.level} ★`) + ` for "${e.title}"` + (e.note ? ` (${e.note})` : ""),
       routine_end: (e) => (e.note === "all done" ? `finished "${e.title}"` : `'s "${e.title}" ended (${e.note})` + (e.level ? `, ${e.level} not done` : "")),
       barter: (e) => ({ offered: `offered "${e.title}" to ${e.note} for ${e.level} points`, accepted: `'s trade with ${e.note} is on: "${e.title}"`, done: `paid ${e.note} ${e.level} points for "${e.title}"`, undone: `'s trade with ${e.note} was undone` }[e.kind] || "traded a chore") };
-    out.today = (panel("#/thereabouts", "people", "Today", rows(feed.items.slice(0, 14).map((e) => li(`${e.name} ${(label[e.type] || (() => e.type))(e)}`, time(e.time))), "Nothing yet today.")));
+    out.today = (panel("#/map", "people", "Today", rows(feed.items.slice(0, 14).map((e) => li(`${e.name} ${(label[e.type] || (() => e.type))(e)}`, time(e.time))), "Nothing yet today.")));
   }
   if (events) out.calendar = (panel("#/calendar", "calendar", displayName(moduleInfo("calendar")),
     rows(events.events.slice(0, 8).map((e) => li(e.title, (new Date(e.start) < new Date(midnight.getTime() + 86400000) ? "Today" : new Date(e.start).toLocaleDateString([], { weekday: "short", day: "numeric" })) + " · " + (e.allDay ? "all day" : time(e.start)) + (e.where ? " · " + e.where : ""))), "Nothing in the next week.")));
@@ -1508,7 +1526,7 @@ async function renderHome() {
   // Tools: the ones on, each a link; Meetings and Fuel & Mileage open their own pages.
   const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal" };
   if (toolsOn()) out.tools = panel("#/tools", "grid", "Tools",
-    rows(TOOL_IDS.filter((id) => moduleOn(id)).map((id) => { const r = li(modName(id), TOOL_SUBS[id]); r.classList.add("clickable"); r.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); location.hash = "#/" + id; }); return r; }), "No tools on."));
+    rows(TOOL_IDS.filter((id) => moduleOn(id)).map((id) => { const r = li(modName(id), TOOL_SUBS[id]); r.classList.add("clickable"); r.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); location.hash = "#/" + routeOf(id); }); return r; }), "No tools on."));
   if (moduleOn("meetings")) out.meetings = panel("#/meetings", "people", modName("meetings"), el("p", { class: "muted small" }, "Family meetings: agenda, notes and votes."));
   if (moduleOn("fuel")) out.fuel = panel("#/fuel", "car", modName("fuel"), el("p", { class: "muted small" }, "Fill-ups, mileage and spend."));
   // Tasks, just mine: my open to-dos and my chores due (Tasks opens on Mine).
@@ -1671,12 +1689,13 @@ function glanceTiles(x) {
     ? el("p", { class: "muted small" }, x.weather.error)
     : el("div", { class: "glance-big" }, `${Math.round(x.weather.temp)}${x.weather.unit}`, el("span", { class: "dash-sub" }, ` ${x.weather.text} · ${Math.round(x.weather.high)}° / ${Math.round(x.weather.low)}°` + (x.weather.rain ? ` · rain ${x.weather.rain}%` : ""))));
   if (x.note) {
-    const box = el("div", { class: "dash-panel glance note-tile", title: "Change the note", onclick: async () => {
-      if (homeEditing) return;
+    const canNote = !(me.member && ["child", "dependent"].includes(me.member.role)) && !(me.member && me.member.display);
+    const box = el("div", { class: "dash-panel glance note-tile", title: canNote ? "Change the note" : "", onclick: async () => {
+      if (homeEditing || !canNote) return;
       const text = prompt("The family's sticky note (empty to clear):", x.note.text || "");
       if (text === null) return;
       try { await api("PUT", "/api/fridge", { text }); homeDrawn = ""; renderHome(); } catch (err) { alert(err.message); }
-    } }, head("note", "Sticky note"), el("div", { class: "glance-note" }, x.note.text || "Tap to leave the family a note."),
+    } }, head("note", "Sticky note"), el("div", { class: "glance-note" }, x.note.text || (canNote ? "Tap to leave the family a note." : "No note right now.")),
       x.note.by ? el("div", { class: "dash-sub" }, "— " + x.note.by) : null);
     t.note = box;
   }
@@ -2731,7 +2750,7 @@ function renderDevices() {
 let settingsTab = "look";
 document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.addEventListener("click", () => {
   settingsTab = b.dataset.sub;
-  if (settingsTab === "agents") $("#agents-panel").replaceChildren(); // fresh each time it's opened
+  if (settingsTab === "agents") { $("#agents-panel").replaceChildren(); $("#own-keys").replaceChildren(); } // fresh each time it's opened
   renderSettings();
 }));
 
@@ -2863,8 +2882,13 @@ let modulesDirty = false; // ticked by hand (or by suggestions) and not saved ye
 const chosenModules = (target) => Object.fromEntries([...target.querySelectorAll("input[data-module]")].map((b) => [b.dataset.module, b.checked]));
 
 function renderSettings() {
-  if (!isAdmin() && settingsTab !== "look") settingsTab = "look";
-  if (settingsTab === "look") { drawNavOrder(); drawOwnKeys(); }
+  // Grown-ups who aren't admins have Look, and AI Integration for their own agent (when AI & API access is on).
+  const ownAgent = !!me.member && moduleOn("api");
+  const agentsTab = $("#agents-tab"); if (agentsTab) agentsTab.hidden = !isAdmin() && !ownAgent;
+  if (!isAdmin() && settingsTab !== "look" && !(settingsTab === "agents" && ownAgent)) settingsTab = "look";
+  if (settingsTab === "look") drawNavOrder();
+  // Drawn once per visit, like the rest of the AI page (a refresh would wipe a key being shown).
+  if (settingsTab === "agents" && !$("#own-keys").childElementCount) drawOwnKeys();
   document.querySelectorAll("#settings-tabs [data-sub]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.sub === settingsTab)));
   document.querySelectorAll("[data-sub-panel]").forEach((p) => { p.hidden = p.dataset.subPanel !== settingsTab; });
   // The module list is drawn again only when the modules themselves changed: redrawing it on
@@ -2881,7 +2905,7 @@ function renderSettings() {
     }
   }
   // Drawn once per visit (not by the 10-second refresh, which would wipe a key that's being shown).
-  if (settingsTab === "agents" && !$("#agents-panel").childElementCount) renderKeys();
+  if (settingsTab === "agents" && isAdmin() && !$("#agents-panel").childElementCount) renderKeys();
   if (settingsTab === "server") {
     const facts = [["Family", $("#family-name").textContent], ["Server", $("#server-version").textContent.replace(/^server /, "")],
       ["Modules on", modules.filter((m) => m.enabled && !m.partOf).map((m) => m.name + (m.available ? "" : " (soon)")).join(", ") || "none"],
@@ -4320,7 +4344,8 @@ function testCard(d) {
   return sec;
 }
 
-// Your own AI agent (Settings → Look): a key for an agent that acts as you (Hermes or OpenClaw as
+// Your own AI agent (Settings → AI Integration, the only part of it a grown-up who isn't an admin
+// sees): a key for an agent that acts as you (Hermes or OpenClaw as
 // your personal steward), with your permissions and your own things, nobody else's. Works with
 // Steward off; needs AI & API access on. Grown-ups only (the server says).
 async function drawOwnKeys() {
@@ -4349,8 +4374,8 @@ async function drawOwnKeys() {
   const list = d.keys.map((k) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, k.name, " ", el("code", {}, k.prefix + "…")),
     el("div", { class: "sub" }, [k.scopes.join(", "), k.expires ? (k.expires < Date.now() ? "expired" : `expires ${new Date(k.expires).toLocaleDateString()}`) : "never expires", k.uses ? `used ${k.uses} times` : "not used yet"].join(" · "))),
     el("button", { type: "button", class: "secondary small", onclick: async () => { if (confirm(`Revoke "${k.name}"? It stops working at once.`)) { try { await api("DELETE", `/api/me/keys/${k.id}`); drawOwnKeys(); } catch (err) { alert(err.message); } } } }, "Revoke")));
-  box.replaceChildren(el("h2", {}, "Your own AI agent"),
-    el("p", { class: "muted small" }, "An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own lists and calendar, nobody else's. Give it this address and a key."),
+  box.replaceChildren(el("div", { class: "ai-group-head" }, el("h2", {}, "Your own AI agent"),
+    el("p", { class: "muted small" }, "An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own lists and calendar, nobody else's. Give it this address and a key.")),
     el("div", { class: "copy" }, el("input", { readonly: "", value: d.mcpURL, "aria-label": "MCP address" }), el("button", { type: "button", class: "secondary", onclick: (e) => { navigator.clipboard.writeText(d.mcpURL); e.target.textContent = "Copied"; } }, "Copy")),
     list.length ? el("ul", { class: "list" }, ...list) : null, el("details", {}, el("summary", {}, "Make a key"), form), el("div", { class: "own-key-shown" }));
 }
@@ -5984,10 +6009,18 @@ $("#steward-fab")?.addEventListener("click", async () => {
   Steward.wake();
   $("#steward-title").textContent = displayName(moduleInfo("agents") || { name: "Steward" });
   assistantDraw([]);
-  try { const res = await api("GET", "/api/steward"); assistantDraw(res.messages || [], res); } catch (err) { assistantDraw([{ role: "assistant", text: err.message }]); }
+  try { const res = await api("GET", "/api/steward?client=" + STEWARD_CLIENT); assistantDraw(res.messages || [], res); } catch (err) { assistantDraw([{ role: "assistant", text: err.message }]); }
   $("#steward-text").focus();
 });
-$("#steward-close")?.addEventListener("click", () => { $("#steward-panel").hidden = true; assistantFab(); });
+// Steward's conversation goes on while it's open here (or on another device), and for five minutes
+// after it's closed; then the next one starts fresh. This tab tells the server when it closes it.
+const STEWARD_CLIENT = "web-" + Math.random().toString(36).slice(2, 10);
+function stewardClosed() {
+  try { navigator.sendBeacon ? navigator.sendBeacon("/api/steward/close", new Blob([JSON.stringify({ client: STEWARD_CLIENT })], { type: "application/json" }))
+    : api("POST", "/api/steward/close", { client: STEWARD_CLIENT }).catch(() => {}); } catch (_) {}
+}
+$("#steward-close")?.addEventListener("click", () => { $("#steward-panel").hidden = true; assistantFab(); stewardClosed(); });
+window.addEventListener("pagehide", () => { if ($("#steward-panel") && !$("#steward-panel").hidden) stewardClosed(); });
 $("#steward-clear")?.addEventListener("click", async () => { try { await api("DELETE", "/api/steward"); } catch (_) {} assistantDraw([], { canUndo: false }); });
 // After Assistant changes something, the page shows it at once.
 function assistantAfter() { choreBoardDrawn = listsDrawn = calDrawn = homeDrawn = profilesDrawn = homeDrawnH = ""; renderView(); }
@@ -6722,8 +6755,8 @@ $("#report-btn").addEventListener("click", async () => {
   dlg.append(form); document.body.append(dlg); dlg.showModal(); text.focus();
 });
 
-// Fence reminders live in To-Do now (an item with a fence: on arriving or leaving, each visit
-// until it's ticked). Reminders set the old way still go off; they're listed here until then.
+// Fence reminders are to-dos with a fence. Ones made the older way still go off, and are listed
+// here (only if there are any) so they can be deleted.
 let remindersDrawn = "";
 async function renderFenceReminders() {
   const box = $("#fence-reminders");
@@ -6733,14 +6766,11 @@ async function renderFenceReminders() {
   const sig = JSON.stringify([list, places.map((p) => p.id), lastMembers.map((m) => m.id)]);
   if (sig === remindersDrawn && box.childElementCount) return;
   remindersDrawn = sig;
-  const intro = el("div", { class: "upkeep-add" }, el("h2", {}, "Fence reminders"),
-    el("p", { class: "muted small" }, "Fence reminders are in To-Do now: give an item a fence and choose arriving or leaving. It goes off the moment someone gets there (or goes), on each visit until it's ticked. Put it on someone's own list for them, or on a shared list for everyone."),
-    el("div", { class: "row" }, el("a", { href: "#/todos", class: "button secondary" }, "Open To-Do")));
-  if (!list.length) { box.replaceChildren(intro); return; }
+  if (!list.length) { box.replaceChildren(); return; }
   const rows = list.map((r) => el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, r.text),
     el("div", { class: "sub" }, `${r.name} · ${r.onLeave ? "leaving" : "arriving at"} ${r.place}`)),
     r.canDelete ? el("button", { type: "button", class: "link danger", onclick: async () => { try { await api("POST", `/api/reminders/${r.id}/delete`); remindersDrawn = ""; renderFenceReminders(); } catch (err) { alert(err.message); } } }, "Delete") : null));
-  box.replaceChildren(intro, el("p", { class: "muted small" }, "Set before they moved to To-Do (they still go off):"), el("ul", { class: "list" }, ...rows));
+  box.replaceChildren(el("div", { class: "upkeep-add" }, el("h2", {}, "Fence reminders")), el("ul", { class: "list" }, ...rows));
 }
 
 // Look around home for shops, fuel stations and schools, and make fences from the ones you tick.
@@ -6751,8 +6781,17 @@ $("#look-around-btn").addEventListener("click", async () => {
   const dlg = el("dialog", {}); const body = el("div", {}, el("p", { class: "muted" }, "Looking around…"));
   dlg.append(el("h2", {}, "Near " + (home ? home.name : "here")), body, el("div", { class: "row" }, el("button", { type: "button", class: "link", onclick: () => dlg.close() }, "Close")));
   dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal();
-  let found = [];
-  try { found = (await api("GET", `/api/places/nearby?lat=${c[0]}&lon=${c[1]}&r=3000`)).places || []; } catch (err) { body.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  let found = null;
+  while (found === null) {
+    try { found = (await api("GET", `/api/places/nearby?lat=${c[0]}&lon=${c[1]}&r=3000`)).places || []; }
+    catch (err) {
+      // Public map services are often busy: say so, and offer to try again.
+      const again = await new Promise((done) => body.replaceChildren(el("p", { class: "muted" }, err.message),
+        el("div", { class: "row" }, el("button", { type: "button", onclick: () => done(true) }, "Try again"))));
+      if (!again || !dlg.open) return;
+      body.replaceChildren(el("p", { class: "muted" }, "Looking around…"));
+    }
+  }
   const have = new Set(places.map((p) => p.name.toLowerCase()));
   found = found.filter((p) => !have.has(p.name.toLowerCase()));
   if (!found.length) { body.replaceChildren(el("p", { class: "muted" }, "Nothing new to suggest within about 3 km.")); return; }
@@ -6920,7 +6959,7 @@ async function renderToolsPage() {
     const shape = el("span", { class: "tool-icon" }); shape.innerHTML = icon(icons[m.id] || "spark");
     return el("div", { class: "panel tool-card" + (m.enabled ? "" : " off") }, el("div", { class: "row" }, shape, el("h2", { class: "grow" }, displayName(m)), sw),
       el("p", { class: "muted small" }, m.description),
-      m.enabled ? el("a", { class: "button", href: "#/" + m.id }, "Open") : el("p", { class: "muted small" }, isAdmin() ? "Switched off." : "Switched off. An admin switches it on."));
+      m.enabled ? el("a", { class: "button", href: "#/" + routeOf(m.id) }, "Open") : el("p", { class: "muted small" }, isAdmin() ? "Switched off." : "Switched off. An admin switches it on."));
   });
   box.replaceChildren(el("div", { class: "tool-grid" }, ...cards));
 }

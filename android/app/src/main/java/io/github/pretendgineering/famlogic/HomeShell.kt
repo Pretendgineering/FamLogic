@@ -70,6 +70,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
@@ -85,7 +87,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** The app's sections: the home screen, then each module that's on (and that this person may use). */
-enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals, Budget, Tasks }
+enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals, Budget, Tasks, Maintenance, Tools, Profiles, Meetings }
+
+/**
+ * Sections that are on the bottom bar only when someone puts them there (Settings → Look and
+ * Feel → Bottom Bar), so bars nobody arranged stay as they were.
+ */
+val CHOSEN_ONLY_TABS = setOf(Tab.Maintenance, Tab.Tools, Tab.Profiles, Tab.Meetings)
 
 /**
  * Tasks: To-Do (Lists), Chores and Routines are one section with a tab for each part. The parts
@@ -117,7 +125,7 @@ fun barTabs(features: Set<String>, prefs: Prefs): List<Tab> {
     // Chosen before Tasks: To-Do, Chores or Routines on the bar are Tasks now (in the first one's place).
     val chosen = prefs.navTabs.split(",").mapNotNull { n -> runCatching { Tab.valueOf(n) }.getOrNull() }
         .map { if (it in TASK_TABS) Tab.Tasks else it }.distinct().filter { it in all && it != Tab.Home }
-    return listOf(Tab.Home) + (if (prefs.navTabs.isEmpty()) all.filter { it != Tab.Home } else chosen)
+    return listOf(Tab.Home) + (if (prefs.navTabs.isEmpty()) all.filter { it != Tab.Home && it !in CHOSEN_ONLY_TABS } else chosen)
 }
 
 /** The tabs this person sees, in order. */
@@ -129,6 +137,12 @@ fun visibleTabs(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
     if (Modules.has(features, Modules.CALENDAR) && prefs.access != "dependent" && Access.can("calendar")) add(Tab.Calendar)
     if (Modules.has(features, Modules.MEALS) && prefs.access != "dependent" && Access.can("meals")) add(Tab.Meals)
     if (billsForMe(prefs, features)) add(Tab.Budget) // Bills, with or without a home tile
+    // The rest of the console's modules (each also opens from its home tile).
+    if (Access.isDisplay || prefs.access == "dependent") return@buildList
+    if (Modules.has(features, "maintenance") && Access.can("maintenance")) add(Tab.Maintenance)
+    if (TOOL_IDS.any { Modules.has(features, it) && Access.can(it) }) add(Tab.Tools)
+    if (Modules.has(features, "profiles") && Access.can("profiles")) add(Tab.Profiles)
+    if (Modules.has(features, "meetings") && Access.can("meetings")) add(Tab.Meetings)
 }
 
 @Composable
@@ -449,6 +463,15 @@ private fun AssistantNavBar(
                     }
                 }
             }
+            // A small, still arrow at each end that has more sections past it, so it's plain the bar
+            // scrolls (TalkBack already offers scrolling the row).
+            val more = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f)
+            val startPad = if (reserve && !orbRight) room else 0.dp
+            val endPad = if (reserve && orbRight) room else 0.dp
+            if (scroll.value > 0) Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = more,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = startPad).size(18.dp))
+            if (scroll.value < scroll.maxValue) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = more,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = endPad).size(18.dp))
         }
     }
 }
@@ -498,6 +521,10 @@ private fun tileFor(t: Tab) = when (t) {
     Tab.Meals -> "meals"
     Tab.Budget -> "ledger"
     Tab.Tasks -> when (TasksNav.part) { Tab.Chores -> "chores"; Tab.Routines -> "routines"; else -> "todos" }
+    Tab.Maintenance -> "maintenance"
+    Tab.Tools -> "tools"
+    Tab.Profiles -> "profiles"
+    Tab.Meetings -> "meetings"
 }
 
 fun tabLook(t: Tab): Triple<ImageVector, ImageVector, String> = when (t) {
@@ -511,6 +538,10 @@ fun tabLook(t: Tab): Triple<ImageVector, ImageVector, String> = when (t) {
     Tab.Meals -> Triple(tileIcon("meals"), tileIcon("meals"), Access.name("meals"))
     Tab.Budget -> Triple(tileIcon("ledger"), tileIcon("ledger"), Access.name("ledger"))
     Tab.Tasks -> Triple(tileIcon("todos"), tileIcon("todos"), Access.name("tasks"))
+    Tab.Maintenance -> Triple(tileIcon("maintenance"), tileIcon("maintenance"), Access.name("maintenance"))
+    Tab.Tools -> Triple(tileIcon("tools"), tileIcon("tools"), Access.name("tools"))
+    Tab.Profiles -> Triple(tileIcon("profiles"), tileIcon("profiles"), Access.name("profiles"))
+    Tab.Meetings -> Triple(tileIcon("meetings"), tileIcon("meetings"), Access.name("meetings"))
 }
 
 /** A tab's icon: the usual symbol (filled when selected), or a picture for people who use picture icons. */
@@ -529,6 +560,10 @@ fun TabIcon(t: Tab, on: Boolean, size: androidx.compose.ui.unit.Dp) {
             Tab.Meals -> Pictures.MealBook(s)
             Tab.Budget -> Pictures.Budget(s)
             Tab.Tasks -> Pictures.Todos(s)
+            Tab.Maintenance -> Pictures.Home(s)
+            Tab.Tools -> Pictures.VehicleLog(s)
+            Tab.Profiles -> Pictures.ProfileBook(s)
+            Tab.Meetings -> Pictures.MeetingRoom(s)
         }
         return
     }

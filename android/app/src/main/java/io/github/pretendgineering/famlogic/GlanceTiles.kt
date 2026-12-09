@@ -273,11 +273,13 @@ fun NoteTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
         runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/fridge") }.onSuccess { text = it.optString("text"); by = it.optString("by") }
     }
     LaunchedEffect(Unit) { while (true) { load(); delay(60_000) } }
+    // Only grown-ups change the note (the server says so too); children and the TV read it.
+    val canEdit = !Access.isDisplay && !Access.isChild
     // A sticky note: soft yellow, whatever the theme.
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFFFF1A8)).clickable(enabled = !Access.isDisplay, onClickLabel = "Change the note") { editing = true }.padding(14.dp),
+        Modifier.fillMaxSize().background(Color(0xFFFFF1A8)).clickable(enabled = canEdit, onClickLabel = "Change the note") { editing = true }.padding(14.dp),
     ) {
-        Text(text.ifEmpty { "Tap to leave the family a note." }, Modifier.weight(1f), color = if (text.isEmpty()) Color(0xFF8A7A30) else Color(0xFF3A3210),
+        Text(text.ifEmpty { if (canEdit) "Tap to leave the family a note." else "No note right now." }, Modifier.weight(1f), color = if (text.isEmpty()) Color(0xFF8A7A30) else Color(0xFF3A3210),
             style = if (wide * tall >= 4) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge, overflow = TextOverflow.Ellipsis)
         if (by.isNotEmpty() && (tall >= 2 || wide >= 2)) Text("— $by", color = Color(0xFF6B5E20), style = MaterialTheme.typography.labelMedium)
     }

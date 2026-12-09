@@ -68,6 +68,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -298,8 +301,8 @@ fun HomeScreen(
                 title = { if (editing) Text("Arrange Home") else SecretTitle(familyName.ifEmpty { "FamLogic" }, gate) },
                 actions = {
                     if (editing) {
-                        // Back to the usual home for this person (saved with Done).
-                        TextButton(onClick = { draft = parseTiles(Access.defaultHome()).filter { usable(it.id) } }) { Text("Reset") }
+                        // Done sits where the arrange button was (a quick second tap just saves); starting
+                        // over is in the ⋮ menu, asks first, and is only saved with Done.
                         TextButton(onClick = {
                             val out = draft.orEmpty().filter { it.id != "convo.new" }
                             scope.launch {
@@ -314,6 +317,22 @@ fun HomeScreen(
                                 }
                             }
                         }) { Text("Done") }
+                        var menu by remember { mutableStateOf(false) }
+                        var confirmReset by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                            DropdownMenu(menu, { menu = false }) {
+                                DropdownMenuItem(text = { Text("Start over with the usual tiles…") }, onClick = { menu = false; confirmReset = true })
+                                DropdownMenuItem(text = { Text("Leave without saving") }, onClick = { menu = false; draft = null })
+                            }
+                        }
+                        if (confirmReset) AlertDialog(
+                            onDismissRequest = { confirmReset = false },
+                            title = { Text("Start over?") },
+                            text = { Text("Your tiles go back to the usual ones. Nothing changes until you tap Done, and \"Leave without saving\" keeps your own.") },
+                            confirmButton = { TextButton(onClick = { confirmReset = false; draft = parseTiles(Access.defaultHome()).filter { usable(it.id) } }) { Text("Start over") } },
+                            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+                        )
                     } else {
                         if (!Access.isChild && !Access.isDisplay) {
                             IconButton(onClick = { draft = saved.filter { usable(it.id) } }) { Icon(Icons.Filled.Edit, contentDescription = "Arrange home screen") }
@@ -358,19 +377,27 @@ fun HomeScreen(
                         "homestead" -> HomeCare.open = true
                         "meetings" -> MeetingRoom.open = true
                         "profiles" -> Profiles.open = true
-                        "garage" -> if (Modules.has(features, "garage")) VehicleLog.open = true else Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
-                        "ledger" -> if (billsForMe(prefs, features)) Bills.open = true else Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
+                        "garage" -> if (Modules.has(features, "garage")) VehicleLog.open = true else Toast.makeText(context, "${Access.name(id)} isn't built yet", Toast.LENGTH_SHORT).show()
+                        "ledger" -> if (billsForMe(prefs, features)) Bills.open = true else Toast.makeText(context, "Budget isn't on for you. A parent can switch it on.", Toast.LENGTH_SHORT).show()
                         "nudges" -> shortcut = "nudges"
                         "ride" -> shortcut = "ride"
                         "quickadd" -> shortcut = "quickadd"
                         "quiet" -> shortcut = "quiet"
                         "startroutine" -> shortcut = "startroutine"
-                        "feed" -> onOpen(Tab.Home) // the feed is a swipe right of Home
+                        "feed" -> if (Access.can("feed")) FeedNav.ask++ else onOpen(Tab.Home) // the feed is beside Home: turn to it
+                        "maintenance" -> Maintenance.open = true
+                        "fuel" -> VehicleLog.open = true
+                        "progress" -> Progress.open = true
+                        "tools" -> Tools.open = true
+                        "tasks.mine" -> { TasksNav.part = null; TasksNav.mine = true; onOpen(Tab.Tasks) }
+                        "tasks.todos" -> onOpen(Tab.Lists)
+                        "tasks.chores" -> onOpen(Tab.Chores)
+                        "tasks.routines" -> onOpen(Tab.Routines)
                         // Small glance tiles: a pop-up with what the tile shows when it's big.
                         "today", "whoshome", "countdown", "note" -> shortcut = "pop.$id"
                         "weather" -> shortcut = "weather"
                         "clock" -> {}
-                        in SOON_TILES -> Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show()
+                        in SOON_TILES -> Toast.makeText(context, "${Access.name(id)} isn't built yet", Toast.LENGTH_SHORT).show()
                         else -> if (id.startsWith("convo.")) onOpenChat(id.removePrefix("convo."))
                     }
             }
@@ -429,10 +456,10 @@ fun HomeScreen(
                     }
                     "profiles" -> if (t.h() >= 2 || t.w(cols) >= 3) ProfileBookTile(prefs, h, t.w(cols), t.h(), big) { Profiles.open = true } else SimpleTile(Access.name("profiles"), "Allergies, medicines, contacts", h, big, icon = tileIcon("profiles")) { Profiles.open = true }
                     "garage" -> if (Modules.has(features, "garage")) SimpleTile(Access.name("garage"), "Fill-ups, mileage, services", h, big, icon = tileIcon("garage")) { VehicleLog.open = true }
-                        else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
-                    "ledger" -> if (billsForMe(prefs, features)) SimpleTile(Access.name("ledger"), "Bills (the rest is coming)", h, big, icon = tileIcon("ledger")) { Bills.open = true }
-                        else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
-                    in SOON_TILES -> SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "That one is still being built", Toast.LENGTH_SHORT).show() }
+                        else SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "${Access.name(t.id)} isn't built yet", Toast.LENGTH_SHORT).show() }
+                    "ledger" -> if (billsForMe(prefs, features)) SimpleTile(Access.name("ledger"), "Bills: what's due", h, big, icon = tileIcon("ledger")) { Bills.open = true }
+                        else SimpleTile(Access.name(t.id), "Not on for you", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "Budget isn't on for you. A parent can switch it on.", Toast.LENGTH_SHORT).show() }
+                    in SOON_TILES -> SimpleTile(Access.name(t.id), "Coming soon", h, big, icon = tileIcon(t.id)) { Toast.makeText(context, "${Access.name(t.id)} isn't built yet", Toast.LENGTH_SHORT).show() }
                     "nudges" -> ButtonTile(Access.name("nudges"), h, big, picture = { Pictures.Nudge(it) }, icon = tileIcon("nudges")) { shortcut = "nudges" }
                     "ride" -> ButtonTile(if (Access.pictures) "Pick me up" else Access.name("ride"), h, big, picture = { Pictures.Pickup(it) }, icon = tileIcon("ride")) { shortcut = "ride" }
                     "quickadd" -> ButtonTile(Access.name("quickadd"), h, big, icon = tileIcon("quickadd")) { shortcut = "quickadd" }
@@ -440,7 +467,7 @@ fun HomeScreen(
                     "frame" -> PictureFrameTile(prefs, h)
                     "startroutine" -> ButtonTile(Access.name("startroutine"), h, big, icon = tileIcon("startroutine")) { shortcut = "startroutine" }
                     "today" -> TodayTile(prefs, h, t.w(cols), t.h(), big, onOpen)
-                    "feed" -> FeedTile(prefs, h, t.w(cols), t.h(), big) { onOpen(Tab.Home) }
+                    "feed" -> FeedTile(prefs, h, t.w(cols), t.h(), big) { FeedNav.ask++ }
                     "whoshome" -> WhosHomeTile(members, h, t.w(cols), t.h(), big) { onOpen(Tab.Map) }
                     "countdown" -> CountdownTile(prefs, h, t.w(cols), t.h(), big) { if (t.w(cols) == 1 && t.h() == 1) shortcut = "pop.countdown" else onOpen(Tab.Calendar) }
                     "clock" -> ClockTile(h, t.w(cols), t.h(), big)

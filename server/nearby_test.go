@@ -50,6 +50,27 @@ func TestNearbyPlaces(t *testing.T) {
 	if refused != 1 {
 		t.Fatalf("the busy server was asked %d times", refused)
 	}
+	// A server that answers 200 with a web page, or gives up part way, doesn't count: the
+	// backup is asked, and if it's no better the error says so plainly (no coordinates).
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte("<html><body>Too busy, are you a robot?</body></html>"))
+	}))
+	defer page.Close()
+	gaveUp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"elements":[],"remark":"runtime error: Query timed out in \"query\" at line 1 after 21 seconds."}`))
+	}))
+	defer gaveUp.Close()
+	overpassURL, overpassBackup = page.URL, fake.URL
+	if st, out := f.e.status("GET", "/api/places/nearby?lat=42&lon=-75", f.mom, nil); st != 200 || len(out["places"].([]any)) != 3 {
+		t.Fatalf("page then backup: %d %v", st, out)
+	}
+	overpassURL, overpassBackup = gaveUp.URL, page.URL
+	st, out = f.e.status("GET", "/api/places/nearby?lat=43&lon=-75", f.mom, nil)
+	if msg, _ := out["error"].(string); st != 502 || !strings.Contains(msg, "busy") || strings.Contains(msg, "odd") || strings.Contains(msg, "43") {
+		t.Fatalf("both bad: %d %v", st, out)
+	}
+	overpassURL = busy.URL
 	// Both refuse: the error says what the map service answered.
 	overpassBackup = busy.URL
 	st, out = f.e.status("GET", "/api/places/nearby?lat=41&lon=-75", f.mom, nil)

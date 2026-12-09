@@ -968,7 +968,10 @@ func (s *Server) handleAssistantGet(w http.ResponseWriter, r *http.Request, me *
 		return
 	}
 	undo := s.loadAssistantUndo(me.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"messages": s.assistantHistory(me.ID), "changed": changedNames(undo), "canUndo": undo != nil})
+	// Opening Steward: the conversation goes on if it was closed in the last few minutes, and is
+	// new otherwise (steward_session.go). Only the current conversation is shown.
+	start := s.sessions.opened(me.ID, stewardDevice(r, ""), stewardNow())
+	writeJSON(w, http.StatusOK, map[string]any{"messages": since(s.assistantHistory(me.ID), start), "changed": changedNames(undo), "canUndo": undo != nil})
 }
 
 // POST /api/assistant {text}: say something; the answer comes back with the conversation.
@@ -989,13 +992,14 @@ func (s *Server) handleAssistantSay(w http.ResponseWriter, r *http.Request, me *
 		writeError(w, http.StatusBadRequest, "say something (up to 1000 characters)")
 		return
 	}
-	hist := append(s.assistantHistory(me.ID), AssistantMsg{Role: "user", Text: text, Time: time.Now().UnixMilli()})
+	start := s.sessions.said(me.ID, stewardNow())
+	hist := append(s.assistantHistory(me.ID), AssistantMsg{Role: "user", Text: text, Time: stewardNow().UnixMilli()})
 	// A small model on a small computer can take a while: give it time (and keep the
 	// connection open for it, past the server's usual 30 seconds).
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(6 * time.Minute))
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
-	recent := hist
+	recent := since(hist, start) // only this conversation goes to the model
 	if len(recent) > 16 {
 		recent = recent[len(recent)-16:]
 	}
@@ -1010,15 +1014,16 @@ func (s *Server) handleAssistantSay(w http.ResponseWriter, r *http.Request, me *
 	} else if reply == "" {
 		reply = "Done."
 	}
-	hist = append(hist, AssistantMsg{Role: "assistant", Text: reply, Time: time.Now().UnixMilli()})
+	hist = append(hist, AssistantMsg{Role: "assistant", Text: reply, Time: stewardNow().UnixMilli()})
 	s.saveAssistantHistory(me.ID, hist)
-	writeJSON(w, http.StatusOK, map[string]any{"messages": s.assistantHistory(me.ID), "reply": reply,
+	writeJSON(w, http.StatusOK, map[string]any{"messages": since(s.assistantHistory(me.ID), start), "reply": reply,
 		"changed": changedNames(undo), "canUndo": undo != nil})
 }
 
 // DELETE /api/assistant: start over.
 func (s *Server) handleAssistantClear(w http.ResponseWriter, r *http.Request, me *Member) {
 	s.saveAssistantHistory(me.ID, []AssistantMsg{})
+	s.sessions.restart(me.ID, stewardNow())
 	os.Remove(s.assistantUndoPath(me.ID)) // starting over: the last answer stays as it is
 	w.WriteHeader(http.StatusNoContent)
 }

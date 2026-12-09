@@ -23,21 +23,22 @@
 
   <section id="app" hidden>
    <p class="banner admin-banner" id="admin-banner" role="status" hidden></p>
+   <button type="button" class="admin-toggle" id="admin-toggle" aria-pressed="false" hidden></button>
    <div class="shell">
     <!-- The rail: FamLogic's sections. Modules that are switched off are hidden (Settings → Modules). -->
     <nav class="rail" id="rail" aria-label="Sections">
       <div class="rail-scroll">
       <a class="rail-brand" href="#/home" title="FamLogic"><img src="/icon.svg" alt="FamLogic"></a>
       <a href="#/home" data-view="home"><span class="ri" data-icon="home"></span><span>Home</span></a>
-      <a href="#/thereabouts" data-view="thereabouts" data-module="thereabouts"><span class="ri" data-icon="pin"></span><span>Map</span></a>
+      <a href="#/map" data-view="thereabouts" data-module="thereabouts"><span class="ri" data-icon="pin"></span><span>Map</span></a>
       <a href="#/chat" data-view="chat" data-module="chat"><span class="ri" data-icon="chat"></span><span>Chat</span></a>
       <a href="#/calendar" data-view="calendar" data-module="calendar"><span class="ri" data-icon="calendar"></span><span>Calendar</span></a>
       <a href="#/tasks" data-view="tasks" data-module="tasks"><span class="ri" data-icon="check"></span><span>Tasks</span></a>
       <a href="#/meals" data-view="meals" data-module="meals"><span class="ri" data-icon="meal"></span><span>Meals</span></a>
       <a href="#/display" data-view="display" data-module="display" hidden><span class="ri" data-icon="tv"></span><span>TV</span></a>
-      <a href="#/outings" data-view="outings" data-module="outings" hidden><span class="ri" data-icon="walk"></span><span>Walks</span></a>
+      <a href="#/health" data-view="outings" data-module="outings" hidden><span class="ri" data-icon="walk"></span><span>Walks</span></a>
       <a href="#/garage" data-view="garage" data-module="garage" hidden><span class="ri" data-icon="car"></span><span>Cars</span></a>
-      <a href="#/ledger" data-view="ledger" data-module="ledger" hidden><span class="ri" data-icon="wallet"></span><span>Budget</span></a>
+      <a href="#/budget" data-view="ledger" data-module="ledger" hidden><span class="ri" data-icon="wallet"></span><span>Budget</span></a>
       <a href="#/profiles" data-view="profiles" data-module="profiles" hidden><span class="ri" data-icon="idcard"></span><span>Profiles</span></a>
       <a href="#/meetings" data-view="meetings" data-module="meetings" hidden><span class="ri" data-icon="people"></span><span>Meetings</span></a>
       <a href="#/homestead" data-view="homestead" data-module="homestead" hidden><span class="ri" data-icon="house"></span><span>Home care</span></a>
@@ -128,7 +129,7 @@
         <button role="tab" data-sub="look">Look</button>
         <button role="tab" data-sub="modules" class="admin-only">Modules</button>
         <button role="tab" data-sub="server" class="admin-only">Server and backup</button>
-        <button role="tab" data-sub="agents" class="admin-only">AI Integration</button>
+        <button role="tab" data-sub="agents" id="agents-tab">AI Integration</button>
         <button role="tab" data-sub="reports" class="admin-only">Reports and logs</button>
       </nav>
       <section class="panel wide-panel" data-sub-panel="look" hidden>
@@ -152,7 +153,6 @@
         <p class="muted small">Drag to put the sections in your order. This browser only.</p>
         <ul class="list nav-order" id="nav-order"></ul>
         <button type="button" class="link" id="nav-order-reset">Reset to default order</button>
-        <div id="own-keys"></div>
         </div></div>
       </section>
       <section class="panel wide-panel admin-only" data-sub-panel="modules">
@@ -210,8 +210,9 @@
         <pre class="logs-peek" id="logs-peek"></pre>
         </div></div>
       </section>
-      <section class="panel wide-panel admin-only" data-sub-panel="agents" hidden>
-        <div id="agents-panel"></div>
+      <section class="panel wide-panel" data-sub-panel="agents" hidden>
+        <div id="agents-panel" class="admin-only"></div>
+        <div id="own-keys" class="ai-group own-keys"></div>
       </section>
     </main>
 

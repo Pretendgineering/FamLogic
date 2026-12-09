@@ -209,7 +209,8 @@ func (s *Server) handleAssistantUndo(w http.ResponseWriter, r *http.Request, me 
 	if len(kept) > 0 {
 		text += " Left as they are (changed since): " + strings.Join(kept, ", ") + "."
 	}
-	hist := append(s.assistantHistory(me.ID), AssistantMsg{Role: "assistant", Text: text, Time: time.Now().UnixMilli()})
+	hist := append(s.assistantHistory(me.ID), AssistantMsg{Role: "assistant", Text: text, Time: stewardNow().UnixMilli()})
 	s.saveAssistantHistory(me.ID, hist)
-	writeJSON(w, http.StatusOK, map[string]any{"messages": s.assistantHistory(me.ID), "reply": text, "undone": done, "kept": kept})
+	start := s.sessions.said(me.ID, stewardNow())
+	writeJSON(w, http.StatusOK, map[string]any{"messages": since(s.assistantHistory(me.ID), start), "reply": text, "undone": done, "kept": kept})
 }

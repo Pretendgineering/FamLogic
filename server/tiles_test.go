@@ -46,7 +46,18 @@ func TestWeatherAndFridge(t *testing.T) {
 		t.Fatalf("sent: %s", asked)
 	}
 
-	if st, n := e.status("PUT", "/api/fridge", f.kid, map[string]any{"text": "Back at 6, pizza in the fridge"}); st != 200 || n["by"] != "Kid" {
+	// Children of any age can read the note but not change it; grown-ups can.
+	for _, kid := range []string{f.kid, f.teen} {
+		for _, m := range []string{"PUT", "POST"} {
+			if st, _ := e.status(m, "/api/fridge", kid, map[string]any{"text": "Kid was here"}); st != 403 {
+				t.Fatalf("child %s note: %d", m, st)
+			}
+		}
+		if st, n := e.status("GET", "/api/fridge", kid, nil); st != 200 || n["text"] != "" {
+			t.Fatalf("child read: %d %v", st, n)
+		}
+	}
+	if st, n := e.status("PUT", "/api/fridge", f.dad, map[string]any{"text": "Back at 6, pizza in the fridge"}); st != 200 || n["by"] != "Dad" {
 		t.Fatalf("note: %d %v", st, n)
 	}
 	if _, n := e.status("GET", "/api/fridge", f.dad, nil); n["text"] != "Back at 6, pizza in the fridge" {

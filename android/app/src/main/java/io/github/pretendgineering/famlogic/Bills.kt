@@ -139,7 +139,7 @@ fun BillsScreen(prefs: Prefs, onBack: () -> Unit) {
             TopAppBar(title = { Text(if (Bills.whose == "me") "My bills" else "Bills") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
         },
         floatingActionButton = {
-            if (d != null && d.canWrite) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add a bill") })
+            if (d != null && d.canWrite) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add a bill") }, modifier = Modifier.pageFab())
         },
     ) { pad ->
         if (d == null) {

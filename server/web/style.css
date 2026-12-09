@@ -1494,7 +1494,8 @@ ul.list.cal-agenda > li { border: 0; border-left: 4px solid var(--cal); border-r
 
 /* AI Integration: groups of cards, two across on wide screens. */
 .ai-group { display: flex; flex-direction: column; gap: 10px; }
-.ai-group + .ai-group { margin-top: 18px; }
+/* Each group of AI settings is set apart by a rule, so the page reads as sections, not a wall. */
+.ai-group + .ai-group, #agents-panel:not(:empty) + .own-keys:not(:empty) { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .ai-group-head h2 { margin: 0; font-size: 1.25rem; }
 .ai-group-head p { margin: 2px 0 0; }
 .ai-grid { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
@@ -1689,3 +1690,15 @@ li.selected { background: color-mix(in srgb, var(--secondary) 12%, transparent);
 .meeting-slide-edit .slide-grip { cursor: grab; touch-action: none; background: none; border: 0; box-shadow: none; color: var(--muted); font-size: 1.2rem; line-height: 1; padding: 4px 6px; min-width: 0; user-select: none; }
 .meeting-slide-edit .slide-grip:active { cursor: grabbing; }
 .meeting-slide-edit.dragging { position: relative; z-index: 2; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: .95; }
+
+/* Admin Mode's switch, in the top-right corner of every page (admins only). */
+.admin-toggle { position: fixed; top: 10px; right: 14px; z-index: 1100; /* above the map's controls */ display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border-radius: 999px; border: 1px solid var(--line, #ccc); background: var(--surface); color: var(--text); font-size: .85rem; box-shadow: 0 1px 4px rgba(0,0,0,.12); cursor: pointer; }
+.admin-toggle .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; }
+.admin-toggle.on { background: var(--warn-soft, #fff3cd); color: var(--warn-soft-text, #5c4400); border-color: currentColor; font-weight: 600; }
+.admin-toggle.on .dot { background: currentColor; }
+.admin-toggle:focus-visible { outline: 2px solid var(--accent, #2a6); outline-offset: 2px; }
+/* With the switch there, the map's own top-right buttons sit below it. */
+body.has-admin-toggle .leaflet-top.leaflet-right { margin-top: 40px; }
+body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px; }
+@media (max-width: 700px) { body.has-admin-toggle .admin-banner { padding: 44px 12px 8px; } }

@@ -212,8 +212,8 @@ private fun copy(context: Context, text: String) {
 }
 
 /**
- * Settings > Fences: fence reminders are To-Do items now (an item with a fence, on arriving or
- * leaving). Reminders set the old way still go off; they're listed here, to delete, until then.
+ * Settings > Fences: fence reminders are to-dos with a fence. Ones made the older way still go
+ * off; they're listed here (only when there are any) so they can be deleted.
  */
 @Composable
 internal fun RemindersCard(prefs: Prefs, places: List<Place>) {
@@ -224,10 +224,9 @@ internal fun RemindersCard(prefs: Prefs, places: List<Place>) {
         reminders = runCatching { if (grownUp) Api(prefs.serverUrl, prefs.token).allReminders() else Api(prefs.serverUrl, prefs.token).reminders() }.getOrNull() ?: reminders
     }
     LaunchedEffect(Unit) { load() }
+    if (reminders.isNullOrEmpty()) return
     SettingsCard("Fence reminders") {
-        Hint("Fence reminders are in To-Do now: hold an item and choose \"Remind at\" or \"Remind leaving\" a fence. It goes off the moment you get there (or go), each visit until it's ticked. Put it on someone's own list for them, or on a shared list for everyone.")
         val names = places.associate { it.id to it.name }
-        if (reminders?.isNotEmpty() == true) Text("Set before they moved to To-Do (they still go off):", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         reminders?.forEach { r ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

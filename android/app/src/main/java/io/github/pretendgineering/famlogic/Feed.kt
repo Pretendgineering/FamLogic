@@ -42,6 +42,11 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
+/** The Feed tile's way to open the feed beside Home (each ask turns to it once). */
+object FeedNav {
+    var ask by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
 /**
  * Home, with the family feed to its left: swipe right from Home to get there
  * (like a phone's news feed beside its home screen). Swiping is off while tiles
@@ -55,6 +60,8 @@ fun HomePager(prefs: Prefs, onOpen: (AppEvent) -> Unit = {}, home: @Composable (
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Back from the feed goes to Home.
     androidx.activity.compose.BackHandler(pager.currentPage == 0) { scope.launch { pager.animateScrollToPage(1) } }
+    // The Feed tile asks for the feed: turn to it.
+    androidx.compose.runtime.LaunchedEffect(FeedNav.ask) { if (FeedNav.ask > 0) pager.animateScrollToPage(0) }
     HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !HomeEditor.arranging, beyondViewportPageCount = 0) { page ->
         if (page == 1) home() else FeedScreen(prefs, visible = pager.currentPage == 0, onOpen = onOpen)
     }

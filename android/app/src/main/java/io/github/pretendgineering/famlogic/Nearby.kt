@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +43,8 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onDone: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val ticked = remember { mutableStateListOf<String>() }
-    LaunchedEffect(Unit) {
+    var attempt by remember { mutableIntStateOf(0) } // "Try again" asks once more (public map services are often busy)
+    LaunchedEffect(attempt) {
         if (home == null) return@LaunchedEffect
         runCatching { Api(prefs.serverUrl, prefs.token).nearbyPlaces(home.lat, home.lon) }
             .onSuccess { list ->
@@ -51,7 +53,7 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onDone: () -> Unit) {
                 found = fresh
                 ticked.addAll(fresh.filter { it.category != "Schools" }.map { it.name })
             }
-            .onFailure { error = it.message ?: "Couldn't look around" }
+            .onFailure { error = it.message ?: "Couldn't look around. Try again in a minute." }
     }
     AlertDialog(
         onDismissRequest = { if (!busy) onDone() },
@@ -78,6 +80,7 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onDone: () -> Unit) {
             }
         },
         confirmButton = {
+            if (error.isNotEmpty()) TextButton(onClick = { error = ""; attempt++ }) { Text("Try again") }
             if (found?.isNotEmpty() == true) TextButton(enabled = ticked.isNotEmpty() && !busy, onClick = {
                 busy = true
                 scope.launch {

@@ -215,7 +215,8 @@ func (s *Store) SetFridge(n FridgeNote) error {
 	return s.saveLocked()
 }
 
-// GET /api/fridge: the sticky note. PUT {text}: change it (anyone but a TV; "" clears it).
+// GET /api/fridge: the sticky note. PUT {text}: change it (grown-ups only: not a TV, a child of
+// any age or someone without the app; "" clears it).
 func (s *Server) handleFridge(w http.ResponseWriter, r *http.Request, me *Member) {
 	if r.Method == http.MethodGet {
 		writeJSON(w, http.StatusOK, s.store.Fridge())
@@ -223,6 +224,10 @@ func (s *Server) handleFridge(w http.ResponseWriter, r *http.Request, me *Member
 	}
 	if me.Display || me.role() == RoleDependent {
 		writeError(w, http.StatusForbidden, "the TV can show the note, not change it")
+		return
+	}
+	if me.role() == RoleChild {
+		writeError(w, http.StatusForbidden, "only grown-ups change the sticky note")
 		return
 	}
 	var body struct {

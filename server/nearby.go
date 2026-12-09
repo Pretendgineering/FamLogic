@@ -8,7 +8,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -31,9 +33,27 @@ var overpassBackup = func() string {
 	return "https://overpass.private.coffee/api/interpreter"
 }()
 
+// overpassAnswer is what Overpass sends back: the places, and a remark when it gave up
+// part way (it's busy, or the query ran out of time).
+type overpassAnswer struct {
+	Remark   string `json:"remark"`
+	Elements []struct {
+		Lat    float64 `json:"lat"`
+		Lon    float64 `json:"lon"`
+		Center *struct {
+			Lat float64 `json:"lat"`
+			Lon float64 `json:"lon"`
+		} `json:"center"`
+		Tags map[string]string `json:"tags"`
+	} `json:"elements"`
+}
+
 // overpassAsk sends the query, with a User-Agent that says what's asking (public
-// Overpass servers turn away anonymous clients), to the main server then the backup.
-func overpassAsk(q string) (*http.Response, error) {
+// Overpass servers turn away anonymous clients), to the main server then the backup. A
+// server that refuses, sends something that isn't places (busy public servers often answer
+// 200 with an HTML error or "are you a robot" page) or gives up part way counts as not
+// answering, and the next one is asked.
+func overpassAsk(q string) (*overpassAnswer, error) {
 	var last error
 	for _, u := range []string{overpassURL, overpassBackup} {
 		if u == "" {
@@ -46,14 +66,25 @@ func overpassAsk(q string) (*http.Response, error) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("User-Agent", "FamLogic/"+version+" (self-hosted family app; https://github.com/Pretendgineering/FamLogic)")
 		resp, err := nearbyHTTP.Do(req)
-		if err == nil && resp.StatusCode == http.StatusOK {
-			return resp, nil
+		if err != nil {
+			last = errors.New("the map service didn't answer")
+			continue
 		}
-		if err == nil {
+		if resp.StatusCode != http.StatusOK {
 			last = fmt.Errorf("the map service answered %d (%s)", resp.StatusCode, http.StatusText(resp.StatusCode))
 			resp.Body.Close()
-		} else {
-			last = err
+			continue
+		}
+		var a overpassAnswer
+		err = json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&a)
+		resp.Body.Close()
+		switch {
+		case err != nil:
+			last = errors.New("the map service is busy and sent a page instead of places")
+		case len(a.Elements) == 0 && strings.Contains(a.Remark, "error"):
+			last = errors.New("the map service is busy and gave up")
+		default:
+			return &a, nil
 		}
 	}
 	return nil, last
@@ -115,25 +146,9 @@ func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *
 	}
 	q := fmt.Sprintf(`[out:json][timeout:20];(nwr["shop"~"^(supermarket|convenience|grocery|greengrocer)$"](around:%d,%f,%f);nwr["amenity"="fuel"](around:%d,%f,%f);nwr["amenity"~"^(school|kindergarten)$"](around:%d,%f,%f););out center 120;`,
 		rad, lat, lon, rad, lat, lon, rad, lat, lon)
-	resp, err := overpassAsk(q)
+	data, err := overpassAsk(q)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "couldn't look around: "+err.Error()+". Try again in a minute, or add fences on the map.")
-		return
-	}
-	defer resp.Body.Close()
-	var data struct {
-		Elements []struct {
-			Lat    float64 `json:"lat"`
-			Lon    float64 `json:"lon"`
-			Center *struct {
-				Lat float64 `json:"lat"`
-				Lon float64 `json:"lon"`
-			} `json:"center"`
-			Tags map[string]string `json:"tags"`
-		} `json:"elements"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, resp.Body, 4<<20)).Decode(&data); err != nil {
-		writeError(w, http.StatusBadGateway, "the map service sent something odd")
 		return
 	}
 	out := []NearbyPlace{}

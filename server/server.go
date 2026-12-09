@@ -31,7 +31,8 @@ const (
 
 type Server struct {
 	typing    typingNow
-	bursts    chatBursts // message bursts: alerts held for one summary
+	sessions  stewardSessions // Steward conversations: which messages the model still sees (steward_session.go)
+	bursts    chatBursts      // message bursts: alerts held for one summary
 	lists     *lists
 	cal       *calendar
 	feedCache feedEvents // outside calendars' events, read once per download
@@ -312,6 +313,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/steward", s.choreAuth(s.handleAssistantSay))
 	mux.HandleFunc("DELETE /api/steward", s.choreAuth(s.handleAssistantClear))
 	mux.HandleFunc("POST /api/steward/undo", s.choreAuth(s.handleAssistantUndo))
+	mux.HandleFunc("POST /api/steward/close", s.choreAuth(s.handleAssistantClose))
 	mux.HandleFunc("GET /api/admin/steward", s.admin(s.handleAdminAssistant))
 	mux.HandleFunc("PUT /api/admin/steward", s.admin(s.handleAdminSetAssistant))
 	mux.HandleFunc("GET /api/admin/chatgpt", s.admin(s.handleChatGPTStatus))

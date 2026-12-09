@@ -100,9 +100,9 @@ import java.io.IOException
 
 /** The pages of Settings. */
 private enum class SettingsPage(val title: String, val icon: ImageVector) {
-    Sharing("Location Sharing", Icons.Filled.Share),
-    You("You", Icons.Filled.AccountCircle),
     Look("Look and Feel", Icons.Filled.Edit),
+    You("You", Icons.Filled.AccountCircle),
+    Sharing("Location Sharing", Icons.Filled.Share),
     Alerts("Alerts & Safety", Icons.Filled.Notifications),
     Places("Groups & Fences", Icons.Filled.Place),
     Pebble("Watch & Ring", Icons.Filled.Star),
@@ -209,6 +209,7 @@ fun SettingsScreen(
                     if (!Access.isDisplay && !Access.isChild && features != null) NavBarCard(prefs, features)
                     if (!limited && !Access.isChild) HomeScreenCard(onOpenHomeEditor)
                     VoiceCard(prefs)
+                    HobbitCard(prefs) // Hobbit Door's secret: tucked away at the very bottom
                 }
                 SettingsPage.Alerts -> AlertsPage(prefs, features, shareLowBattery, onShareLowBatteryChange, members.filter { it.id != myId })
                 SettingsPage.Places -> {
@@ -259,6 +260,22 @@ private fun menuSummary(
     }
 }
 
+/** Hobbit Door's secret, only offered while it's the colors, at the bottom of Look and Feel. */
+@Composable
+private fun HobbitCard(prefs: Prefs) {
+    if (ThemeState.palette != Palette.Forest) return
+    SettingsCard("Round Door") {
+        Row(Modifier.fillMaxWidth().clickable { prefs.hobbitMeals = !MealNames.hobbit; MealNames.hobbit = prefs.hobbitMeals }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Hobbit mealtimes", style = MaterialTheme.typography.titleMedium)
+                Hint("Second breakfast, elevenses, afternoon tea and supper, in place of the usual meal names.")
+            }
+            Switch(MealNames.hobbit, { prefs.hobbitMeals = it; MealNames.hobbit = it }, colors = accentSwitch())
+        }
+    }
+}
+
 /** Which speech engine this device uses for talking and reading aloud. */
 @Composable
 private fun VoiceCard(prefs: Prefs) {
@@ -273,11 +290,14 @@ private fun VoiceCard(prefs: Prefs) {
         null -> "nothing (no speech service here, and the server has no voice)"
     }
     SettingsCard("Speech on This Device") {
-        Hint("What turns your talking into words, and reads things aloud, on this device. It doesn't change anyone's voice.")
+        Hint("Where your talking is turned into words, and where things are read aloud, on this device. It doesn't change anyone's voice.")
+        // Each choice falls back to the other when its first choice can't do it (Voice.kt).
         listOf(
-            "auto" to ("Automatic" to if (BuildConfig.FLAVOR == "google") "This phone's speech when it has it (usually quickest); your family's server when it doesn't." else "Your family's server: private, and the same on every device."),
-            "phone" to ("This phone" to "Android's own speech, often Google's, which may send what you say to Google."),
-            "server" to ("Your family's server" to "Nothing you say leaves your family's server."),
+            "auto" to ("Automatic" to (if (BuildConfig.FLAVOR == "google") "Listening: this phone's own speech when it has it (usually quickest), otherwise your family's server. "
+                else "Listening: your family's server, otherwise this phone's own speech. ") +
+                "Reading aloud: your family's server when it has a voice, otherwise this phone."),
+            "phone" to ("This phone first" to "Android's own speech, often Google's, which may send what you say to Google. If this phone can't, your family's server is used."),
+            "server" to ("Family server first" to "Speech runs on your family's server, so what you say stays with your family. If the server can't, this phone's own speech is used."),
         ).forEach { (id, label) ->
             Row(
                 Modifier.fillMaxWidth().selectable(selected = choice == id) {
@@ -1082,17 +1102,6 @@ private fun LookCards(prefs: Prefs) {
                         if (on) Icon(Icons.Filled.Check, contentDescription = "In use", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
-            }
-        }
-        // Hobbit Door's secret, only offered while it's the colors.
-        if (ThemeState.palette == Palette.Forest) {
-            Row(Modifier.fillMaxWidth().clickable { prefs.hobbitMeals = !MealNames.hobbit; MealNames.hobbit = prefs.hobbitMeals }.padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Hobbit mealtimes", style = MaterialTheme.typography.titleMedium)
-                    Hint("Second breakfast, elevenses, afternoon tea and supper, in place of the usual meal names.")
-                }
-                Switch(MealNames.hobbit, { prefs.hobbitMeals = it; MealNames.hobbit = it }, colors = accentSwitch())
             }
         }
         Hint("Only changes this device.")

@@ -106,7 +106,15 @@ private fun parseAssistant(o: JSONObject): AssistantState {
     )
 }
 
-suspend fun Api.assistant(): AssistantState = parseAssistant(call("GET", "/api/steward"))
+/**
+ * Steward's conversation goes on while it's open on any of the person's devices, and for five
+ * minutes after the last one closes it; then the next one starts fresh (the server decides). This
+ * device's name for itself in that, for as long as the app runs.
+ */
+object StewardClient { val id = "app-" + java.util.UUID.randomUUID().toString().take(8) }
+
+suspend fun Api.assistant(): AssistantState = parseAssistant(call("GET", "/api/steward?client=${StewardClient.id}"))
+suspend fun Api.assistantClosed() { call("POST", "/api/steward/close", JSONObject().put("client", StewardClient.id)) }
 // A small model on a small home server can take a few minutes; the server waits up to five.
 suspend fun Api.assistantSay(text: String, page: String = ""): AssistantState = parseAssistant(call("POST", "/api/steward", JSONObject().put("text", text).put("page", page), timeoutMs = 360_000))
 suspend fun Api.assistantUndo(): AssistantState = parseAssistant(call("POST", "/api/steward/undo"))
@@ -153,6 +161,10 @@ fun AssistantChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
     val api = { Api(prefs.serverUrl, prefs.token) }
     LaunchedEffect(Unit) { runCatching { show(api().assistant()) } }
+    // Closing Steward here starts its five minutes (it may still be open on another device).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { api().assistantClosed() } } }
+    }
     LaunchedEffect(msgs.size, thinking) { if (msgs.isNotEmpty()) list.animateScrollToItem(0) }
 
     fun say(text: String, spoken: Boolean) {
@@ -234,9 +246,9 @@ object FabSpot {
 fun Modifier.pageFab(): Modifier {
     val key = androidx.compose.runtime.remember { Any() }
     androidx.compose.runtime.DisposableEffect(key) { onDispose { FabSpot.widths.remove(key) } }
-    // Low on the page, a few pixels off the bottom (the Scaffold's usual 16 dp margin, less 8);
-    // above Steward's circle when that stands at the bottom bar's right end.
-    return this.offset(y = if (FabSpot.orbOnRight) 0.dp else 8.dp).padding(bottom = if (FabSpot.orbOnRight) 72.dp else 0.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
+    // Every page's add button sits in the same place: the Scaffold's usual 16 dp margin, raised 4 dp
+    // (where Bills' button was, nudged up a little), wherever Steward's circle stands.
+    return this.padding(bottom = 4.dp).onGloballyPositioned { FabSpot.widths[key] = it.size.width }
 }
 
 /** On something along the bottom (a message box, a sheet): Assistant's button sits above it. */
