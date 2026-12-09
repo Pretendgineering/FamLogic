@@ -52,7 +52,8 @@ object LauncherDevice {
         val dir = File(context.applicationInfo.dataDir, "shared_prefs")
         dir.listFiles()?.forEach { f ->
             val name = f.name.removeSuffix(".xml")
-            context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+            // Empties the copy Android keeps in memory too (a file written back afterwards is just empty).
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply()
             context.deleteSharedPreferences(name)
         }
         context.cacheDir.deleteRecursively()
