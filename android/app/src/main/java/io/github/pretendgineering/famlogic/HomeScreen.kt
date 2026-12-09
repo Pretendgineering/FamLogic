@@ -137,6 +137,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -291,6 +292,7 @@ fun HomeScreen(
     var pickingChat by remember { mutableStateOf(false) }
     var chatFor by remember { mutableStateOf<String?>(null) } // an existing chat shortcut being changed (null: a new one)
     var configuring by remember { mutableStateOf<String?>(null) } // a routine or countdown tile being set up
+    KeepPutOnGlass() // turning the phone turns what's on Home, not Home itself
     val config = LocalConfiguration.current
     val landscape = config.screenWidthDp > config.screenHeightDp
     val big = Access.big || Access.isDisplay
@@ -309,7 +311,8 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { if (editing) Text("Arrange Home") else SecretTitle(familyName.ifEmpty { "FamLogic" }, gate) },
+                // Turned sideways, the title (a long word on its side) steps aside; the buttons turn upright.
+                title = { if (!Upright.sideways) { if (editing) Text("Arrange Home") else SecretTitle(familyName.ifEmpty { "FamLogic" }, gate) } },
                 actions = {
                     if (editing) {
                         // Done sits where the arrange button was (a quick second tap just saves); starting
@@ -331,7 +334,7 @@ fun HomeScreen(
                         var menu by remember { mutableStateOf(false) }
                         var confirmReset by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", modifier = Modifier.upright(Upright.turn)) }
                             DropdownMenu(menu, { menu = false }) {
                                 DropdownMenuItem(text = { Text("Start over with the usual tiles…") }, onClick = { menu = false; confirmReset = true })
                                 DropdownMenuItem(text = { Text("Leave without saving") }, onClick = { menu = false; draft = null })
@@ -346,10 +349,10 @@ fun HomeScreen(
                         )
                     } else {
                         if (!Access.isChild && !Access.isDisplay) {
-                            IconButton(onClick = { draft = saved.filter { usable(it.id) } }) { Icon(Icons.Filled.Edit, contentDescription = "Arrange home screen") }
+                            IconButton(onClick = { draft = saved.filter { usable(it.id) } }) { Icon(Icons.Filled.Edit, contentDescription = "Arrange home screen", modifier = Modifier.upright(Upright.turn)) }
                         }
                         if (Access.hideSettings) KidColourButton(prefs)
-                        else IconButton(onClick = gate.cog) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+                        else IconButton(onClick = gate.cog) { Icon(Icons.Filled.Settings, contentDescription = "Settings", modifier = Modifier.upright(Upright.turn)) }
                     }
                 },
             )
@@ -419,7 +422,7 @@ fun HomeScreen(
                         }
                     }
             }
-            val tile: @Composable (HomeTile, Dp) -> Unit = { t, h ->
+            val tileFlat: @Composable (HomeTile, Dp) -> Unit = { t, h ->
                 val w = t.w(cols)
                 val hh = t.h()
                 // The same rules for every tile:
@@ -502,6 +505,19 @@ fun HomeScreen(
                         val (date, label) = TileSetup.countdown(t.id) ?: ("" to "")
                         ChosenCountdownTile(date, label, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }
                     }
+                }
+            }
+            // The phone turned: each tile keeps its place, and what's on it is laid out for its
+            // turned shape (a 2 x 1 tile reads as 1 x 2) and turned to read upright.
+            val tile: @Composable (HomeTile, Dp) -> Unit = { t, h ->
+                val turn = Upright.turn
+                if (turn == 0) tileFlat(t, h)
+                else androidx.compose.foundation.layout.BoxWithConstraints(
+                    Modifier.fillMaxWidth().then(if (h == Dp.Unspecified) Modifier.fillMaxHeight() else Modifier.height(h)).clipToBounds(),
+                ) {
+                    val across = maxWidth
+                    val tall = maxHeight
+                    Box(Modifier.size(across, tall).upright(turn)) { tileFlat(t, if (Upright.sideways) across else tall) }
                 }
             }
             // More tiles across, shorter rows: they stay roughly square as they narrow.

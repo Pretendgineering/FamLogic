@@ -25,6 +25,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -64,6 +72,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -310,14 +319,47 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
             return@Scaffold
         }
         // Each list is a box, like a note on a board: its name and first few things, tickable here.
-        // Tap a box to open it full screen; hold it to move it (your own order, on every device).
-        fun move(id: String, to: Int) = scope.launch {
-            val ids = data.lists.map { it.id }.filter { it != id }.toMutableList()
-            ids.add(to.coerceIn(0, ids.size), id)
+        // Tap a box to open it full screen; press and hold it, then drag, to move it (your own
+        // order, kept on every device; pinned lists stay first).
+        val grid = rememberLazyStaggeredGridState()
+        val haptics = LocalHapticFeedback.current
+        // While dragging, the boxes follow this order; it's saved when the box is let go.
+        var order by remember { mutableStateOf(data.lists.map { it.id }) }
+        var dragging by remember { mutableStateOf<String?>(null) }
+        val latest by rememberUpdatedState(data)
+        // A refresh (every 15 s) brings the saved order, but never moves a box out from under a finger.
+        LaunchedEffect(data.lists) { if (dragging == null) order = data.lists.map { it.id } }
+        var dragBy by remember { mutableStateOf(Offset.Zero) }
+        val shown = order.mapNotNull { id -> data.lists.find { it.id == id } } + data.lists.filter { it.id !in order }
+        fun save(ids: List<String>) = scope.launch {
             runCatching { Api(prefs.serverUrl, prefs.token).setListOrder(ids) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
             OddsEnds.refresh(prefs)
         }
-        LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(160.dp), Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
+        fun move(id: String, to: Int) {
+            val ids = shown.map { it.id }.filter { it != id }.toMutableList()
+            ids.add(to.coerceIn(0, ids.size), id)
+            order = ids
+            save(ids)
+        }
+        // The dragged box swaps places with the box under its middle as it goes (pinned and
+        // unpinned lists don't mix: pinned ones always come first).
+        fun dragTo(id: String) {
+            val info = grid.layoutInfo.visibleItemsInfo
+            val me = info.find { it.key == id } ?: return
+            val mid = Offset(me.offset.x + dragBy.x + me.size.width / 2f, me.offset.y + dragBy.y + me.size.height / 2f)
+            val over = info.find { it.key != id && it.key is String && (it.key as String) in order &&
+                mid.x >= it.offset.x && mid.x <= it.offset.x + it.size.width && mid.y >= it.offset.y && mid.y <= it.offset.y + it.size.height } ?: return
+            val pinned = { k: Any -> latest.lists.find { it.id == k }?.pinned == true }
+            if (pinned(over.key) != pinned(id)) return
+            val ids = order.toMutableList()
+            val to = ids.indexOf(over.key as String)
+            ids.remove(id); ids.add(to, id)
+            order = ids
+            // The box now sits where the other one was: keep it under the finger.
+            dragBy += Offset((me.offset.x - over.offset.x).toFloat(), (me.offset.y - over.offset.y).toFloat())
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+        LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(160.dp), Modifier.padding(padding).fillMaxSize(), state = grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
             verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // (while Admin Mode is on, the banner along the bottom says so, on every screen)
             if (AdminMode.on && data.canAdminMode) item(key = "admin-mode", span = StaggeredGridItemSpan.FullLine) {
@@ -325,9 +367,8 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (data.lists.isEmpty()) item(key = "none", span = StaggeredGridItemSpan.FullLine) { Text("No lists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            itemsIndexed(data.lists, key = { _, it -> it.id }) { at, l ->
+            itemsIndexed(shown, key = { _, it -> it.id }) { at, l ->
                 val left = l.items.count { !it.done }
-                var boxMenu by remember { mutableStateOf(false) }
                 val whose = if (l.personal || l.access.isNotEmpty()) {
                     if (l.who.firstOrNull() == prefs.memberId) "your own list" + (if (l.view.size + l.edit.size > 0) " · shared" else "")
                     else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own list" + when (l.access) {
@@ -335,53 +376,56 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
                     }
                 } else l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
                 val meta = listOfNotNull(if (l.kind == "todos") "To-dos" else "List", whose.ifEmpty { null }, if (left == 0) "all done" else "$left to go").joinToString(" · ")
-                val canMove = !Access.isDisplay && data.lists.size > 1
-                Box {
-                    ElevatedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .combinedClickable(onClickLabel = "Open ${l.title}", onLongClickLabel = if (canMove) "Move" else null,
-                            onLongClick = if (canMove) ({ boxMenu = true }) else null, onClick = { open = l.id })
-                        .semantics {
-                            if (canMove) customActions = listOfNotNull(
-                                if (at > 0) CustomAccessibilityAction("Move earlier") { move(l.id, at - 1); true } else null,
-                                if (at < data.lists.size - 1) CustomAccessibilityAction("Move later") { move(l.id, at + 1); true } else null,
-                            )
-                        }) {
-                        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 12.dp)) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text(l.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(top = 6.dp))
-                                // Each person pins their own lists to the top (not in easy view, which keeps things still).
-                                if (!Access.big && !Access.isDisplay) IconButton(onClick = {
-                                    scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).pinList(l.id, !l.pinned) }; OddsEnds.refresh(prefs) }
-                                }) {
-                                    Icon(if (l.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPinOutline, contentDescription = if (l.pinned) "Unpin" else "Pin to the top",
-                                        tint = if (l.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
-                                        modifier = Modifier.size(18.dp))
-                                }
+                val canMove = !Access.isDisplay && shown.size > 1
+                val held = dragging == l.id
+                ElevatedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()
+                    .then(if (canMove) Modifier.pointerInput(l.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragging = l.id; dragBy = Offset.Zero; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                            onDrag = { change, amount -> change.consume(); dragBy += amount; dragTo(l.id) },
+                            onDragEnd = { dragging = null; dragBy = Offset.Zero; if (order != latest.lists.map { it.id }) save(order) },
+                            onDragCancel = { dragging = null; dragBy = Offset.Zero; order = latest.lists.map { it.id } },
+                        )
+                    } else Modifier)
+                    // The held box lifts and follows the finger (the gesture above isn't moved by this).
+                    .then(if (held) Modifier.zIndex(1f).graphicsLayer { translationX = dragBy.x; translationY = dragBy.y; scaleX = 1.04f; scaleY = 1.04f; shadowElevation = 16f } else Modifier.animateItem())
+                    .clip(RoundedCornerShape(20.dp))
+                    // A hold without a drag does nothing (so it never opens the list by surprise).
+                    .combinedClickable(onClickLabel = "Open ${l.title}", onLongClick = if (canMove) ({}) else null, onClick = { open = l.id })
+                    .semantics {
+                        if (canMove) customActions = listOfNotNull(
+                            if (at > 0) CustomAccessibilityAction("Move earlier") { move(l.id, at - 1); true } else null,
+                            if (at < shown.size - 1) CustomAccessibilityAction("Move later") { move(l.id, at + 1); true } else null,
+                        )
+                    }) {
+                    Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 12.dp)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(l.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(top = 6.dp))
+                            // Each person pins their own lists to the top (not in easy view, which keeps things still).
+                            if (!Access.big && !Access.isDisplay) IconButton(onClick = {
+                                scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).pinList(l.id, !l.pinned) }; OddsEnds.refresh(prefs) }
+                            }) {
+                                Icon(if (l.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPinOutline, contentDescription = if (l.pinned) "Unpin" else "Pin to the top",
+                                    tint = if (l.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+                                    modifier = Modifier.size(18.dp))
                             }
-                            Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 10.dp))
-                            // The first few things still to do, ticked right here (not on a list shared with you to look at).
-                            val todo = l.items.filter { !it.done }
-                            todo.take(5).forEach { it ->
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
-                                    Checkbox(checked = false, enabled = l.access != "view", modifier = Modifier.size(36.dp), onCheckedChange = { _ ->
-                                        scope.launch {
-                                            runCatching { Api(prefs.serverUrl, prefs.token).tickListItem(l.id, it.id, true) }
-                                                .onSuccess { got -> OddsEnds.replace(got) }.onFailure { e -> Toast.makeText(context, e.message, Toast.LENGTH_LONG).show() }
-                                        }
-                                    })
-                                    Text(it.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
-                                        color = if (it.notYet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
-                            if (todo.size > 5) Text("+${todo.size - 5} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                         }
-                    }
-                    DropdownMenu(expanded = boxMenu, onDismissRequest = { boxMenu = false }) {
-                        if (at > 0) DropdownMenuItem(text = { Text("Move to the start") }, onClick = { boxMenu = false; move(l.id, 0) })
-                        if (at > 0) DropdownMenuItem(text = { Text("Move earlier") }, onClick = { boxMenu = false; move(l.id, at - 1) })
-                        if (at < data.lists.size - 1) DropdownMenuItem(text = { Text("Move later") }, onClick = { boxMenu = false; move(l.id, at + 1) })
-                        if (at < data.lists.size - 1) DropdownMenuItem(text = { Text("Move to the end") }, onClick = { boxMenu = false; move(l.id, data.lists.size - 1) })
+                        Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 10.dp))
+                        // The first few things still to do, ticked right here (not on a list shared with you to look at).
+                        val todo = l.items.filter { !it.done }
+                        todo.take(5).forEach { it ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
+                                Checkbox(checked = false, enabled = l.access != "view", modifier = Modifier.size(36.dp), onCheckedChange = { _ ->
+                                    scope.launch {
+                                        runCatching { Api(prefs.serverUrl, prefs.token).tickListItem(l.id, it.id, true) }
+                                            .onSuccess { got -> OddsEnds.replace(got) }.onFailure { e -> Toast.makeText(context, e.message, Toast.LENGTH_LONG).show() }
+                                    }
+                                })
+                                Text(it.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+                                    color = if (it.notYet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        if (todo.size > 5) Text("+${todo.size - 5} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
             }

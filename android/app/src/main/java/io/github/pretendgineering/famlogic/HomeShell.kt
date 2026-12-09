@@ -438,7 +438,8 @@ private fun AssistantNavBar(
                 shown.forEach { t ->
                     val on = current == t
                     Column(
-                        Modifier.width(itemW).fillMaxHeight().clickable(onClickLabel = tabLook(t).third) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(t) },
+                        // On Home with the phone turned, each button stays put and its icon and name turn upright.
+                        Modifier.width(itemW).fillMaxHeight().upright(Upright.turn).clickable(onClickLabel = tabLook(t).third) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(t) },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f)) {

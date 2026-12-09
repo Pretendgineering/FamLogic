@@ -4582,6 +4582,7 @@ let listJustOpened = ""; // the list just opened, which slides open once
 let listItemEditing = ""; // "<list>:<item>" being changed in place
 async function renderLists(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
+  if (box.querySelector(".list-box.dragging")) return; // never redraw a box out from under a finger
   let data;
   try { data = await api("GET", "/api/lists"); } catch (err) {
     if (adminMode && /Admin Mode/.test(err.message)) { setAdminMode(false); me.admin = false; drawAdminMode(); return renderLists(box, true); } // no longer an admin
@@ -4657,6 +4658,70 @@ async function renderLists(box, force = false) {
     await renderLists(box, true);
     const b = box.querySelector(`.list-box[data-id="${id}"]`); if (b) b.focus();
   };
+  // Grab and drag a box: press and hold (touch) or press and move (mouse), and it lifts and
+  // follows; the others make way as it passes over them; let go and the order is saved.
+  // Pinned and unpinned boxes don't mix (pinned ones always come first).
+  const boxDrag = (card, l) => {
+    let start = null, timer = 0, held = false, moved = false, grid = null;
+    const lift = () => { held = true; card.classList.add("dragging"); if (navigator.vibrate) navigator.vibrate(15); };
+    const end = (save) => {
+      clearTimeout(timer);
+      if (held) {
+        card.classList.remove("dragging"); card.style.transform = "";
+        if (save) {
+          const ids = [...box.querySelectorAll(".list-box")].map((b) => b.dataset.id);
+          const was = data.lists.map((x) => x.id);
+          if (ids.join() !== was.join()) api("PUT", "/api/me/list-order", { order: ids }).then(() => renderLists(box, true), (err) => { alert(err.message); renderLists(box, true); });
+        } else renderLists(box, true);
+        // The click that ends a drag doesn't open the list.
+        card.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+      }
+      start = null; held = false; moved = false;
+    };
+    card.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || ev.target.closest("input, a, button, label")) return;
+      start = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, touch: ev.pointerType !== "mouse" };
+      grid = card.parentElement;
+      if (start.touch) timer = setTimeout(lift, 350); // a hold, so a swipe still scrolls the page
+    });
+    card.addEventListener("pointermove", (ev) => {
+      if (!start || ev.pointerId !== start.id) return;
+      const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+      if (!held) {
+        if (Math.hypot(dx, dy) < 6) return;
+        if (start.touch) { end(false); return; } // moved before the hold: it's a scroll
+        lift();
+      }
+      moved = true;
+      if (!card.hasPointerCapture(ev.pointerId)) card.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+      // Follow the finger from where the box sits now in the grid.
+      card.style.transform = "";
+      const r0 = card.getBoundingClientRect();
+      const ox = ev.clientX - start.x, oy = ev.clientY - start.y;
+      card.style.transform = `translate(${ox}px, ${oy}px) scale(1.04)`;
+      const cx = r0.left + r0.width / 2 + ox, cy = r0.top + r0.height / 2 + oy;
+      const over = [...grid.querySelectorAll(".list-box")].find((b) => {
+        if (b === card || b.dataset.pinned !== card.dataset.pinned) return false;
+        const r = b.getBoundingClientRect();
+        return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+      });
+      if (over) {
+        const before = [...grid.children].indexOf(over) < [...grid.children].indexOf(card);
+        over.insertAdjacentElement(before ? "beforebegin" : "afterend", card);
+        // It moved in the grid: shift where the drag is measured from, so it stays under the finger.
+        card.style.transform = "";
+        const r1 = card.getBoundingClientRect();
+        start.x += r1.left - r0.left; start.y += r1.top - r0.top;
+        card.style.transform = `translate(${ev.clientX - start.x}px, ${ev.clientY - start.y}px) scale(1.04)`;
+      }
+    });
+    card.addEventListener("pointerup", () => end(moved));
+    card.addEventListener("pointercancel", () => end(false));
+    // Once held, the page doesn't scroll under the finger.
+    card.addEventListener("touchmove", (ev) => { if (held) ev.preventDefault(); }, { passive: false });
+    card.addEventListener("contextmenu", (ev) => { if (start && start.touch) ev.preventDefault(); });
+  };
   const listBox = (l) => {
     const left = l.items.filter((i) => !i.done).length;
     const viewOnly = l.access === "view";
@@ -4671,7 +4736,7 @@ async function renderLists(box, force = false) {
     });
     const more = todo.length > 5 ? el("p", { class: "muted small" }, `+${todo.length - 5} more`) : !todo.length && l.items.length ? el("p", { class: "muted small" }, "All done") : !l.items.length ? el("p", { class: "muted small" }, "Nothing on it yet") : null;
     const at = data.lists.indexOf(l);
-    const card = el("div", { class: "panel list-box" + (l.pinned ? " pinned" : ""), "data-id": l.id, tabindex: "0", role: "button", draggable: "true",
+    const card = el("div", { class: "panel list-box" + (l.pinned ? " pinned" : ""), "data-id": l.id, "data-pinned": l.pinned ? "1" : "", tabindex: "0", role: "button",
       "aria-label": `${l.title}: ${metaText(l, left)}. Opens it. Alt and an arrow key moves it.` },
       el("div", { class: "list-box-head" }, el("div", { class: "title" }, l.title), pinBtn(l)),
       el("div", { class: "muted small list-box-meta" }, metaText(l, left)),
@@ -4684,21 +4749,7 @@ async function renderLists(box, force = false) {
       else if (ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowUp")) { ev.preventDefault(); if (at > 0) moveList(l.id, at - 1); }
       else if (ev.altKey && (ev.key === "ArrowRight" || ev.key === "ArrowDown")) { ev.preventDefault(); if (at < data.lists.length - 1) moveList(l.id, at + 1); }
     });
-    card.addEventListener("dragstart", (ev) => { ev.dataTransfer.setData("text/x-famlogic-list", l.id); ev.dataTransfer.effectAllowed = "move"; card.classList.add("dragging"); });
-    card.addEventListener("dragend", () => card.classList.remove("dragging"));
-    card.addEventListener("dragover", (ev) => { if (ev.dataTransfer.types.includes("text/x-famlogic-list")) { ev.preventDefault(); card.classList.add("drop-here"); } });
-    card.addEventListener("dragleave", () => card.classList.remove("drop-here"));
-    card.addEventListener("drop", (ev) => {
-      const id = ev.dataTransfer.getData("text/x-famlogic-list");
-      card.classList.remove("drop-here");
-      if (!id || id === l.id) return;
-      ev.preventDefault();
-      // Dropped on the right half: after this one; the left half: before it.
-      const r = card.getBoundingClientRect();
-      const after = ev.clientX > r.left + r.width / 2;
-      const others = data.lists.map((x) => x.id).filter((x) => x !== id);
-      moveList(id, others.indexOf(l.id) + (after ? 1 : 0));
-    });
+    if (data.lists.length > 1) boxDrag(card, l);
     return card;
   };
   // Its name, kind and who it's for, changed after it's made (someone's own list keeps its owner).
