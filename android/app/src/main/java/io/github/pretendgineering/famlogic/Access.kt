@@ -89,7 +89,8 @@ object Access {
     fun defaultHome(): List<String> = when {
         isDisplay -> listOf("map:3x2", "routines:2x2", "meals:1x2", "calendar:2x2", "chores:1x2", "todos:3x1")
         younger -> listOf("map:3x2", "routines:3x2", "chat:2x1", "sos:1x1", "chores:3x1")
-        else -> listOf("map:3x2", "chat:2x2", "sos:1x1", "checkin:1x1", "calendar:2x2", "routines:1x2", "chores:3x1", "todos:3x1", "meals:3x1")
+        // Four across, each tile at its starting size (TILE_START_SIZE).
+        else -> listOf("map:2x2", "chat:2x2", "sos:2x1", "checkin:2x1", "calendar:2x2", "tasks.mine:2x2", "chores:2x2", "todos:2x2", "meals:2x2")
     }
 
     /** A module's name: plain and clear (Map, Chat, Calendar...). */
@@ -108,7 +109,7 @@ object Access {
         "maintenance" to "Maintenance", "fuel" to "Fuel & Mileage", "progress" to "Progress", "tools" to "Tools", "tasks.mine" to "My tasks",
         "tasks.todos" to "To-Do", "tasks.chores" to "Chores", "tasks.routines" to "Routines",
         "today" to "Today", "feed" to "Feed", "whoshome" to "Who's home", "countdown" to "Countdown",
-        "clock" to "Clock", "note" to "Sticky note", "quickadd" to "Quick add", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",
+        "clock" to "Clock", "note" to "Sticky note", "quickadd" to "Add to a list", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",
         "weather" to "Weather",
         "contacts" to "Contacts",
     )

@@ -1567,8 +1567,8 @@ async function renderHome() {
 // columns) start from that layout and keep their own once arranged ("4/id:...").
 const homeMapBox = el("div", { id: "home-map" });
 const HOME_TILES = {
-  map: { name: () => "Map", size: "4x3", icon: "pin", ok: () => moduleOn("thereabouts") },
-  people: { name: () => "Locations", size: "2x3", icon: "people", ok: () => moduleOn("thereabouts") },
+  map: { name: () => "Map", size: "2x2", icon: "pin", ok: () => moduleOn("thereabouts") },
+  people: { name: () => "Locations", size: "2x2", icon: "people", ok: () => moduleOn("thereabouts") },
   today: { name: () => "Today", size: "2x2", icon: "spark", ok: () => true },
   calendar: { name: () => modName("calendar"), size: "2x2", icon: "calendar", ok: () => moduleOn("calendar") },
   chores: { name: () => modName("chores"), size: "2x2", icon: "chores", ok: () => moduleOn("chores") },
@@ -1579,16 +1579,18 @@ const HOME_TILES = {
   homestead: { name: () => modName("homestead"), size: "2x2", icon: "house", ok: () => moduleOn("homestead") },
   maintenance: { name: () => modName("maintenance"), size: "2x2", icon: "wrench", ok: () => moduleOn("maintenance") },
   progress: { name: () => modName("progress"), size: "2x2", icon: "star", ok: () => moduleOn("progress") },
-  tools: { name: () => "Tools", size: "2x2", icon: "grid", ok: () => toolsOn() },
-  meetings: { name: () => modName("meetings"), size: "2x1", icon: "people", ok: () => moduleOn("meetings") },
-  fuel: { name: () => modName("fuel"), size: "2x1", icon: "car", ok: () => moduleOn("fuel") },
+  tools: { name: () => "Tools", size: "2x1", icon: "grid", ok: () => toolsOn() },
+  meetings: { name: () => modName("meetings"), size: "2x2", icon: "people", ok: () => moduleOn("meetings") },
+  fuel: { name: () => modName("fuel"), size: "2x2", icon: "car", ok: () => moduleOn("fuel") },
   mine: { name: () => "My tasks", size: "2x2", icon: "check", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
-  weather: { name: () => "Weather", size: "2x1", icon: "sun", ok: () => !!me.member },
-  note: { name: () => "Sticky note", size: "2x1", icon: "note", ok: () => !!me.member },
-  clock: { name: () => "Clock", size: "1x1", icon: "home", ok: () => true },
+  weather: { name: () => "Weather", size: "2x2", icon: "sun", ok: () => !!me.member },
+  note: { name: () => "Sticky note", size: "2x2", icon: "note", ok: () => !!me.member },
+  clock: { name: () => "Clock", size: "2x1", icon: "home", ok: () => true },
 };
+// Each tile starts at Taylor's size (never more than two columns wide; 2 x 1 for buttons and
+// shortcuts, 2 x 2 for modules and glances, as in the app); it can be resized after.
 // The usual home, in order of importance: laid out fresh for whatever this person
 // can see (so a child, a parent and the admin each get a tidy one with no holes).
 const HOME_DEFAULT = ["map", "people", "today", "calendar", "chores", "todos", "chat", "meals", "routines", "homestead", "profiles", "devices", "weather", "note", "clock"];
@@ -2240,7 +2242,7 @@ const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
   routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Steward", display: "Family display", meetings: "Meetings",
   outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home care", contacts: "Contacts",
   today: "Today", feed: "Feed", whoshome: "Who's home", countdown: "Countdown", clock: "Clock", note: "Sticky note",
-  quickadd: "Quick add", quiet: "Quiet time", weather: "Weather", startroutine: "Start a routine", frame: "Picture frame" };
+  quickadd: "Add to a list", quiet: "Quiet time", weather: "Weather", startroutine: "Start a routine", frame: "Picture frame" };
 const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "check", chores: "chores", meals: "meal",
   routines: "cycle", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
   pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
@@ -4739,11 +4741,10 @@ async function calRoutines(day) {
 }
 
 async function calendarViews(box, rerender) {
-  const modes = el("div", { class: "cal-modes" }, ...CAL_MODES.map(([m, t]) => {
-    const b = el("button", { type: "button", class: m === calMode ? "toggle on" : "toggle", "aria-pressed": String(m === calMode) }, t);
-    b.addEventListener("click", () => { calMode = m; try { localStorage.setItem("calMode", m); } catch (_) {} rerender(); });
-    return b;
-  }));
+  // The view: one compact menu (it was a row of buttons that scrolled on narrow screens).
+  const pick = el("select", { "aria-label": "Calendar view" }, ...CAL_MODES.map(([m, t]) => el("option", { value: m, ...(m === calMode ? { selected: "" } : {}) }, t)));
+  pick.addEventListener("change", () => { calMode = pick.value; try { localStorage.setItem("calMode", calMode); } catch (_) {} rerender(); });
+  const modes = el("label", { class: "cal-modes cal-view-pick" }, el("span", { class: "muted small" }, "View"), pick);
   if (calMode === "list") return [modes];
   const days = calDaysFor(calMode, calAnchor);
   let events = [];

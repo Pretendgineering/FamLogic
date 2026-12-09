@@ -236,7 +236,8 @@ fun StewardOrb(prefs: Prefs, page: String, size: Dp, peeking: Boolean = false, o
             // On a TV the remote does the asking (the orb is just his face).
             .then(if (interactive) Modifier.stewardPress(prefs, page) else Modifier),
     ) {
-        if (peeking) StewardFace(Modifier.fillMaxSize(), Offset(if (onRight) -30f else 30f, -16f), 14.dp, ink, inward = if (onRight) -1f else 1f)
+        // The peeking eye is about the size it is on the desktop and TV (a fifth of what shows), not a speck.
+        if (peeking) StewardFace(Modifier.fillMaxSize(), Offset(if (onRight) -30f else 30f, -18f), 20.dp, ink, inward = if (onRight) -1f else 1f)
         else StewardFace(Modifier.fillMaxSize(), Offset.Zero, size * .22f, ink, inward = -1f)
     }
 }

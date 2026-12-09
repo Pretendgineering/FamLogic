@@ -290,6 +290,8 @@ fun HomeScreen(
 
     val gate = rememberSettingsGate(prefs, onOpenSettings)
     // Read straight away (not after the first frame), so Home doesn't start at 3 across and glide.
+    // A home arranged while three across was the default keeps three (four is for new layouts).
+    if (prefs.homeColumns == 0 && (prefs.homeTiles.isNotEmpty() || Access.home.isNotEmpty())) prefs.homeColumns = 3
     if (HomeLayout.columns == 0 && prefs.homeColumns != 0) HomeLayout.columns = prefs.homeColumns
     LaunchedEffect(Unit) { Widgets.refresh(context) } // home-screen widgets catch up when the app opens
     // Tiles across: the person's choice (Look and Feel), or 2 on phones and 3 on tablets.
@@ -475,7 +477,7 @@ fun HomeScreen(
                     "weather" -> WeatherTile(prefs, h, t.w(cols), t.h(), big) { shortcut = "weather" }
                     "convo.new" -> SimpleTile(Access.name(t.id), "Choosing a chat…", h, big, icon = tileIcon(t.id)) {}
                     else -> if (t.id.startsWith("convo.")) {
-                        ConvoTile(chats.find { it.id == t.id.removePrefix("convo.") }, members, prefs.memberId, big, h, onOpenChat, label = t.w(cols) > 1)
+                        ConvoTile(chats.find { it.id == t.id.removePrefix("convo.") }, members, prefs.memberId, big, h, onOpenChat, label = t.w(cols) > 1, row = t.h() == 1 && t.w(cols) >= 2)
                     }
                 }
             }
@@ -651,10 +653,13 @@ data class HomeTile(val id: String, val size: String) {
 
 /** How many tiles fit across the home screen (Look and Feel), shared so a change shows at once. */
 object HomeLayout {
-    var columns by mutableStateOf(0) // 0 = not chosen: 3
+    var columns by mutableStateOf(0) // 0 = not chosen: 4
+
+    /** Tiles across when nobody chose: four (since 0.96; it was three, and layouts from then keep three). */
+    const val DEFAULT = 4
 
     @Suppress("UNUSED_PARAMETER")
-    fun columns(screenWidthDp: Int) = if (columns == 0) 3 else columns.coerceIn(2, 5)
+    fun columns(screenWidthDp: Int) = if (columns == 0) DEFAULT else columns.coerceIn(2, 5)
 }
 
 /** A tile's place on the grid. */
@@ -694,12 +699,19 @@ fun parseTiles(list: List<String>): List<HomeTile> = list.map {
 }
 
 /**
- * A tile fresh from the drawer: two columns wide and one row tall, so it shows its picture
- * and its name side by side (a 1×1 square cuts the name). The map, chat and SOS keep their
- * full width, and a chat shortcut its usual size.
+ * The size a tile starts at when it's added (Taylor's list; never more than two columns wide, so
+ * it fits beside another on a four-across home). Buttons and shortcuts are 2 x 1, showing their
+ * picture and name side by side; modules and glances are 2 x 2, their mini view. Each can be
+ * resized afterwards. Anything not listed starts at 2 x 1.
  */
-fun drawerTile(id: String): HomeTile =
-    if (id in setOf("map", "chat", "sos") || id.startsWith("convo.")) parseTiles(listOf(id)).first() else HomeTile(id, "2x1")
+val TILE_START_SIZE: Map<String, String> =
+    listOf("checkin", "sos", "nudges", "ride", "startroutine", "quickadd", "countdown", "tools", "clock", "quiet").associateWith { "2x1" } +
+        listOf("map", "whoshome", "chat", "tasks.mine", "todos", "tasks.todos", "chores", "tasks.chores", "routines", "tasks.routines",
+            "calendar", "today", "meals", "maintenance", "homestead", "garage", "fuel", "meetings", "progress", "display", "profiles",
+            "pets", "contacts", "ledger", "outings", "weather", "note", "feed", "frame").associateWith { "2x2" }
+
+/** A tile fresh from the drawer, at its starting size (a chat shortcut is 2 x 1). */
+fun drawerTile(id: String): HomeTile = HomeTile(id, TILE_START_SIZE[id] ?: "2x1")
 
 /** How the tiles are being arranged (null when they aren't). [onPickChat] asks which chat a new chat shortcut opens. */
 class TileEdit(val onChange: (List<HomeTile>) -> Unit, val hidden: List<String>, val onPickChat: () -> Unit = {})
@@ -1541,7 +1553,26 @@ private fun ConvoFace(c: ChatConversation, members: List<Member>, me: String, si
  * to find, and its name. A tap opens that chat.
  */
 @Composable
-private fun ConvoTile(c: ChatConversation?, members: List<Member>, me: String, big: Boolean, height: Dp, onOpenChat: (String) -> Unit, label: Boolean = true) {
+private fun ConvoTile(c: ChatConversation?, members: List<Member>, me: String, big: Boolean, height: Dp, onOpenChat: (String) -> Unit, label: Boolean = true, row: Boolean = false) {
+    // Wide and one row (2 x 1): the chat's face, then its name beside it, like every other tile that size.
+    if (row && c != null) {
+        Row(
+            Modifier.fillMaxWidth().height(height).clickable(onClickLabel = "Open ${c.title}") { onOpenChat(c.id) }.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val s = (height * .42f).coerceAtMost(if (big) 52.dp else 44.dp)
+            Box {
+                ConvoFace(c, members, me, (s + 10.dp).value.toInt())
+                if (c.unread > 0) androidx.compose.material3.Badge(Modifier.align(Alignment.TopEnd), containerColor = MaterialTheme.colorScheme.primary) { Text("${c.unread}") }
+            }
+            val style = (if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(color = MaterialTheme.colorScheme.onSurface)
+            androidx.compose.foundation.text.BasicText(
+                c.title, Modifier.weight(1f).padding(start = 12.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
+            )
+        }
+        return
+    }
     Column(
         Modifier.fillMaxWidth().height(height).then(if (c != null) Modifier.clickable(onClickLabel = "Open ${c.title}") { onOpenChat(c.id) } else Modifier).padding(10.dp),
         verticalArrangement = Arrangement.Center,

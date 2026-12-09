@@ -263,7 +263,7 @@ class Prefs(context: Context) {
     /** Plain names (Map, Chat…) instead of the modules' own (Map, Chat…). This device only. */
 
     /** Voice engine: "auto", "phone" (Android's own speech) or "server" (the family's server). */
-    /** Tiles across the home screen: 2 or 3 (0, not chosen, means 3). */
+    /** Tiles across the home screen: 2 to 5 (0, not chosen, means 4; layouts from when 3 was the default keep 3). */
     var homeColumns: Int
         get() = sp.getInt("home_columns", 0)
         set(v) = sp.edit { putInt("home_columns", v) }

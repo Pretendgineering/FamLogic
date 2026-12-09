@@ -1,5 +1,9 @@
 package io.github.pretendgineering.famlogic
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ArrowDropDown
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.widget.Toast
@@ -198,12 +202,26 @@ fun CalendarScreen(prefs: Prefs) {
     }
     Scaffold(
         topBar = {
-            Column {
-                TopAppBar(title = { Text(Access.name("calendar")) })
-                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(modes) { m -> FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label) }) }
+            // The view is one compact menu in the bar (it was a row of chips that scrolled sideways).
+            var viewMenu by remember { mutableStateOf(false) }
+            TopAppBar(title = { Text(Access.name("calendar")) }, actions = {
+                if (modes.size > 1) androidx.compose.foundation.layout.Box {
+                    androidx.compose.material3.OutlinedButton(onClick = { viewMenu = true }, modifier = Modifier.padding(end = 8.dp)
+                        .semantics { contentDescription = "View: ${mode.label}. Change the view" }) {
+                        Text(mode.label)
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                    }
+                    androidx.compose.material3.DropdownMenu(viewMenu, { viewMenu = false }) {
+                        modes.forEach { m ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(m.label, fontWeight = if (m == mode) androidx.compose.ui.text.font.FontWeight.Bold else null) },
+                                leadingIcon = { if (m == mode) Icon(Icons.Filled.Check, contentDescription = "Showing") },
+                                onClick = { mode = m; viewMenu = false },
+                            )
+                        }
+                    }
                 }
-            }
+            })
         },
         floatingActionButton = {
             if (data?.canEdit == true) ExtendedFloatingActionButton(onClick = {

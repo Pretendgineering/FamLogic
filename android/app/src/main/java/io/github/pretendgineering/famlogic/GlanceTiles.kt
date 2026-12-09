@@ -436,13 +436,16 @@ fun QuickAddPopup(prefs: Prefs, onDone: () -> Unit) {
     var lists by remember { mutableStateOf<List<FamilyList>>(emptyList()) }
     LaunchedEffect(Unit) { lists = runCatching { Api(prefs.serverUrl, prefs.token).lists().lists }.getOrDefault(emptyList()) }
     val me = prefs.memberId
-    // Shopping first, then this person's to-dos, then the rest.
-    val targets = lists.sortedBy { l -> when { l.title.equals("Shopping", true) -> 0; l.kind == "todos" && me in l.who -> 1; else -> 2 } }.take(4)
+    // Quick add puts one item on a list: Shopping first, then this person's to-dos, then the rest
+    // (lists they may only look at are left out).
+    val targets = lists.filter { it.access != "view" }
+        .sortedBy { l -> when { l.title.equals("Shopping", true) -> 0; l.kind == "todos" && me in l.who -> 1; else -> 2 } }.take(4)
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Quick add") },
+        title = { Text("Add to a list") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Type or say one thing, then tap the list it goes on.", color = muted, style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(text, { text = it.take(200) }, placeholder = { Text("Milk, call the dentist…") }, singleLine = true,
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp))
@@ -457,7 +460,7 @@ fun QuickAddPopup(prefs: Prefs, onDone: () -> Unit) {
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 onDone()
                             }
-                        }, shape = RoundedCornerShape(16.dp)) { Text(l.title) }
+                        }, shape = RoundedCornerShape(16.dp)) { Text("+ " + l.title) }
                     }
                 }
             }
