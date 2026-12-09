@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.pretendgineering.famlogic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 133
-        versionName = "0.98.1"
+        versionCode = 134
+        versionName = "0.99.0"
     }
 
     // Release signing comes from environment variables so no secrets live in the repo
@@ -49,12 +49,13 @@ android {
             dimension = "build"
             versionNameSuffix = "-google"
         }
-        // The TV app (Family display): the family's TV home screen. Its own app id, so it
-        // installs beside the phone app; shares the FOSS build's code.
+        // FamLogic Launcher (was FamLogic TV): a device's home screen, as a TV, a shared display
+        // and more. Its own app id (still ".tv", so TVs update in place), so it installs beside
+        // the phone app; shares the FOSS build's code.
         create("tv") {
             dimension = "build"
             applicationIdSuffix = ".tv"
-            versionNameSuffix = "-tv"
+            versionNameSuffix = "-launcher"
         }
     }
     sourceSets {

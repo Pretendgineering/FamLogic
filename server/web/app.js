@@ -7037,7 +7037,7 @@ function displayShade() {
   }
   if (b.canControl) parts.push(...screensaverPanel(redraw, b));
   if (b.canControl) parts.push(displayAccessPanel());
-  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install famlogic-tv.apk on the TV (with Obtainium or a file manager). On the Devices page, choose Pair a family display, then type the server address and the code on the TV. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
+  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install FamLogic Launcher (famlogic-launcher.apk) on the TV or display (with Obtainium or a file manager), and choose TV or Display when it asks. On the Devices page, choose Pair a family display, then type the server address and the code on the device. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
     target.replaceChildren(...parts.filter(Boolean));
   };
   draw();

@@ -4,7 +4,7 @@ How families get the FamLogic apps, now and later. Signing and the release build
 
 ## Where things stand
 
-- Every version bump on `main` publishes a GitHub release with `famlogic.apk`, `famlogic-google.apk` and `famlogic-tv.apk`, all signed with the one release key.
+- Every version bump on `main` publishes a GitHub release with `famlogic.apk`, `famlogic-google.apk` and `famlogic-launcher.apk` (also published as `famlogic-tv.apk`, its old name), all signed with the one release key.
 - People install by hand from the release page, and stay updated with Obtainium.
 - No app store lists FamLogic yet.
 
@@ -62,7 +62,7 @@ Option A is less to run and is the one to build first; B can reuse its page and 
 2. When Android asks, allow your browser to install apps.
 3. Open the downloaded file and tap **Install**.
 4. For updates without thinking about it: install Obtainium, tap **Add app**, and paste this page's address.
-5. On a TV: install **Downloader** from the TV's store, enter this page's address, and pick **FamLogic TV**.
+5. On a TV: install **Downloader** from the TV's store, enter this page's address, and pick **FamLogic Launcher**.
 
 ## Open questions
 

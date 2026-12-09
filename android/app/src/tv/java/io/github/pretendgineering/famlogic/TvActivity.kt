@@ -248,9 +248,46 @@ private fun TvApp() {
     val prefs = remember { Prefs(context) }
     val config = remember { TvConfig(context) }
     var joined by remember { mutableStateOf(prefs.joined) }
+    // FamLogic Launcher: first it asks what this device is for (suggesting from the device), then joins the family.
+    var mode by remember { mutableStateOf(LauncherDevice.mode(context)) }
     CompositionLocalProvider(LocalTvEdges provides config.edges) {
-        TvScale(config.edges) { if (!joined) TvSetup(prefs) { joined = true } else TvBoard(prefs, config) }
+        TvScale(config.edges) {
+            val m = mode
+            when {
+                m == null -> ModePicker { LauncherDevice.setMode(context, it); mode = it }
+                !joined -> TvSetup(prefs, m, onChangeMode = { mode = null; context.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().apply() }) { joined = true }
+                else -> TvBoard(prefs, config)
+            }
+        }
     }
+}
+
+// ---- first start: what is this device for?
+
+@Composable
+private fun ModePicker(onPick: (LauncherMode) -> Unit) {
+    val context = LocalContext.current
+    val suggested = remember { LauncherDevice.suggest(context) }
+    val tablet = remember { LauncherDevice.isTablet(context) }
+    val first = remember { FocusRequester() }
+    val look = QUIET_LOOK
+    Box(Modifier.fillMaxSize().background(Color(0xFF1E1B2C)), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("FamLogic Launcher", color = Color(0xFFCFC8E6), fontSize = 18.sp)
+            Text(if (tablet) "Whose tablet is this?" else "What is this device for?", color = Color.White, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 36.sp)
+            Text("You can change this later in Settings. Changing it starts setup again.", color = Color(0xFFCFC8E6), fontSize = 16.sp)
+            Spacer(Modifier.height(4.dp))
+            LauncherMode.offered(suggested).forEachIndexed { i, m ->
+                val sub = when {
+                    !m.ready -> m.blurb + " Still being built."
+                    m == suggested -> "Suggested for this device. " + m.blurb
+                    else -> m.blurb
+                }
+                OpenRow(m.title, sub, look, enabled = m.ready, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { onPick(m) }
+            }
+        }
+    }
+    FocusWhenReady(first, "modes")
 }
 
 // ---- fitting the TV: everything is drawn on a 1024 × 576 board, stretched to fill the screen
@@ -277,7 +314,7 @@ private fun TvScale(edges: Int, content: @Composable () -> Unit) {
 // ---- setup: the server's address and a display code (made in the web console: Devices → Pair a family display)
 
 @Composable
-private fun TvSetup(prefs: Prefs, onDone: () -> Unit) {
+private fun TvSetup(prefs: Prefs, mode: LauncherMode, onChangeMode: () -> Unit, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var server by remember { mutableStateOf(prefs.serverUrl) }
     var code by remember { mutableStateOf("") }
@@ -285,7 +322,7 @@ private fun TvSetup(prefs: Prefs, onDone: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color(0xFF1E1B2C)), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("FamLogic on the TV", color = Color.White, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 40.sp)
+            Text(if (mode == LauncherMode.Tv) "FamLogic on the TV" else "FamLogic on this display", color = Color.White, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 40.sp)
             Text("In the FamLogic web console, open Devices → Pair a family display, then type the server's address and the code it shows.", color = Color(0xFFCFC8E6), fontSize = 20.sp)
             OutlinedTextField(server, { server = it.trim() }, label = { Text("Server address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(code, { code = it.trim().uppercase() }, label = { Text("Display code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -310,6 +347,7 @@ private fun TvSetup(prefs: Prefs, onDone: () -> Unit) {
                     busy = false
                 }
             })
+            TvButton("Choose a different mode (${mode.title})", QUIET_LOOK, onClick = onChangeMode)
         }
     }
 }
@@ -1683,6 +1721,11 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
     ViewFrame("Settings", look, onBack, bleed = true) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
         LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxHeight(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 64.dp)) {
+            item { Heading("This device", look) }
+            item {
+                val m = LauncherDevice.mode(context) ?: LauncherMode.Tv
+                OpenRow("Mode: ${m.title}", m.blurb + " Changing it forgets everything on this device and starts setup again.", look) { sheet = "mode" }
+            }
             item { Heading("The launcher", look) }
             item {
                 SettingRow("Tiles on the launcher", "Up to ${config.slots} along the bottom.", look) {
@@ -1703,7 +1746,7 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
             }
             item { Heading("Home and remote", look) }
             item {
-                SettingRow("Remote helper", if (helperOn) "On." else "Off. In the TV's Accessibility settings, switch on FamLogic TV remote.", look, Icons.Filled.Accessibility) {
+                SettingRow("Remote helper", if (helperOn) "On." else "Off. In the TV's Accessibility settings, switch on FamLogic Launcher remote.", look, Icons.Filled.Accessibility) {
                     TvButton("Accessibility settings", look) { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "This TV has no Accessibility settings") }
                 }
             }
@@ -1737,7 +1780,20 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
         }
         }
     }
+    val scope = rememberCoroutineScope()
+    var forgetting by remember { mutableStateOf(false) }
+    var pin by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
     when (sheet) {
+        "mode" -> TvSheet("Mode", look, { sheet = null }) { first ->
+            val now = LauncherDevice.mode(context) ?: LauncherMode.Tv
+            LauncherMode.offered(now).forEachIndexed { i, m ->
+                item(key = m.id) {
+                    val sub = when { m == now -> "This device now. " + m.blurb; !m.ready -> m.blurb + " Still being built."; else -> m.blurb }
+                    OpenRow(m.title, sub, look, enabled = m.ready && m != now, modifier = if (i == 1) Modifier.focusRequester(first) else Modifier) { sheet = "mode:" + m.id }
+                }
+            }
+        }
         "modules" -> TvSheet("Quick Access Modules", look, { sheet = null }) { first ->
             SIDE_BUTTONS.filter { (id) -> available(id, modules, board) }.forEachIndexed { i, (id, label) ->
                 item(key = id) { SwitchRow(label, SIDE_BLURBS[id].orEmpty(), id in config.side, true, look, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { config.toggleSide(id) } }
@@ -1748,6 +1804,40 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
             if (hidden.isEmpty()) item { Text("No hidden apps.", color = look.soft, fontSize = 16.sp) }
             hidden.forEachIndexed { i, app ->
                 item(key = app.pkg) { AppRow(app, look, if (i == 0) Modifier.focusRequester(first) else Modifier) { hiddenMenu = app.pkg } }
+            }
+        }
+        in LauncherMode.entries.map { "mode:" + it.id } -> {
+            val to = LauncherMode.of(sheet!!.removePrefix("mode:"))!!
+            TvSheet("Change to ${to.title}?", look, { if (!forgetting) sheet = null }) { first ->
+                item {
+                    Text("This device forgets everything: it leaves the family, its settings and launcher tiles are cleared, and setup starts again as ${to.title}. A parent will need to pair it again.", color = look.ink, fontSize = 18.sp)
+                }
+                item {
+                    OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8); pinError = "" }, label = { Text("Parent PIN") }, singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                        modifier = Modifier.padding(top = 8.dp).widthIn(max = 320.dp))
+                    if (pinError.isNotEmpty()) Text(pinError, color = Color(0xFFFF8A8A), fontSize = 16.sp)
+                }
+                item {
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TvButton("Cancel", look, Modifier.focusRequester(first), enabled = !forgetting) { sheet = null }
+                        TvButton(if (forgetting) "Forgetting…" else "Forget everything and start over", look, enabled = !forgetting) {
+                            forgetting = true
+                            scope.launch {
+                                // The parent PIN, checked by the server (if the family has one set).
+                                val p = Prefs(context)
+                                val ok = try { Api(p.serverUrl, p.token).checkPin(pin); true } catch (e: ApiException) {
+                                    if (e.status == 404) true else { pinError = e.message ?: "That's not the parent PIN"; false }
+                                } catch (e: Exception) { pinError = "Couldn't reach the family server to check the PIN"; false }
+                                if (!ok) { forgetting = false; return@launch }
+                                LauncherDevice.forgetEverything(context)
+                                LauncherDevice.setMode(context, to)
+                                (context as? android.app.Activity)?.recreate()
+                            }
+                        }
+                    }
+                }
             }
         }
         "saver" -> SaverSheet(config, board, look, onTry = { sheet = null; onBack(); TvSaver.on = true }) { sheet = null }

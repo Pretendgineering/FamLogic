@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FamLogic Launcher: the FamLogic house (see main/res/drawable/ic_launcher_foreground.xml),
+     a little smaller and higher, standing over a row of three app tiles, so it is told apart
+     from the FamLogic app on the same device. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="32" android:pivotY="31" android:scaleX="1.0" android:scaleY="1.0"
+        android:translateX="22" android:translateY="15">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M11,34 L27,20 L43,34 M15,31 L15,50 L39,50 L39,31" />
+        <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.7" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M21,26 L37,12 L53,26 M25,23 L25,42 L49,42 L49,23" />
+        <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.4" android:strokeLineCap="round"
+            android:pathData="M27,20 L37,12 M15,50 L25,42 M39,50 L49,42 M43,34 L53,26 M11,34 L21,26" />
+    </group>
+    <!-- The row of app tiles. -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M39.5,70 h7 a1.5,1.5 0 0 1 1.5,1.5 v7 a1.5,1.5 0 0 1 -1.5,1.5 h-7 a1.5,1.5 0 0 1 -1.5,-1.5 v-7 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.8"
+        android:pathData="M50.5,70 h7 a1.5,1.5 0 0 1 1.5,1.5 v7 a1.5,1.5 0 0 1 -1.5,1.5 h-7 a1.5,1.5 0 0 1 -1.5,-1.5 v-7 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.6"
+        android:pathData="M61.5,70 h7 a1.5,1.5 0 0 1 1.5,1.5 v7 a1.5,1.5 0 0 1 -1.5,1.5 h-7 a1.5,1.5 0 0 1 -1.5,-1.5 v-7 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+</vector>
