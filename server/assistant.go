@@ -461,7 +461,7 @@ var assistantTools = []assistantTool{
 					all := s.lists.all(members)
 					pid := personalOf(all, owner.ID)
 					i := slices.IndexFunc(all, func(l List) bool { return l.ID == pid })
-					if (i < 0 && !(actingAdmin(me) && adminReaches(me, owner))) || (i >= 0 && s.othersOwnList(me, all[i], all)) {
+					if (i < 0 && !(actingAdmin(me) && adminReachesPrivate(me, owner))) || (i >= 0 && s.othersOwnList(me, all[i], all)) {
 						return map[string]any{"error": owner.Name + "'s own To-Do list is private to them: put it on a shared list (list_lists), or ask them to add it"}
 					}
 				}

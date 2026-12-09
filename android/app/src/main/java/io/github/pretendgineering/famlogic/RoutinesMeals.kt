@@ -213,16 +213,9 @@ fun StartRoutineDialog(prefs: Prefs, routines: List<Routine>, people: List<Membe
                 if (routines.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     routines.forEach { r -> FilterChip(selected = pick == r, onClick = { pick = r }, label = { Text(r.list.title) }) }
                 }
-                Text("For", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    people.filter { it.role != "dependent" }.forEach { p ->
-                        FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id },
-                            label = { Text(if (p.display) "${p.name} (TV)" else p.name) })
-                    }
-                    FamilyDisplay.displays.forEach { (id, n) ->
-                        FilterChip(selected = id in who, onClick = { who = if (id in who) who - id else who + id }, label = { Text("$n (TV)") })
-                    }
-                }
+                val shownIds = people.map { it.id }.toSet()
+                PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "For", none = "Nobody yet",
+                    extras = FamilyDisplay.displays.filter { (id, _) -> id !in shownIds }.map { (id, n) -> PickExtra(id, "$n (TV)") })
             }
         },
         confirmButton = {
@@ -279,7 +272,7 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, placeNames: Lis
     var allDay by remember { mutableStateOf(false) }
     // Every day off to begin with: switch on the days it comes round.
     var days by remember { mutableStateOf(emptySet<String>()) }
-    var who by remember { mutableStateOf(emptySet<String>()) }
+    var who by remember { mutableStateOf(setOfNotNull(prefs.memberId.ifBlank { null })) }
     val steps = remember { androidx.compose.runtime.mutableStateListOf("", "", "") }
     var startArrive by remember { mutableStateOf(emptySet<String>()) }
     var endLeave by remember { mutableStateOf(emptySet<String>()) }
@@ -313,10 +306,7 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, placeNames: Lis
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     DAY_KEYS.forEach { d -> FilterChip(selected = d in days, onClick = { days = if (d in days) days - d else days + d }, label = { Text(d.replaceFirstChar { it.uppercase() }) }) }
                 }
-                Text("For (none: everyone)", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    people.filter { it.role != "dependent" }.forEach { p -> FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) }) }
-                }
+                PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "For", none = "Everyone")
                 // Other starts and ends, tucked away until asked for.
                 TextButton(onClick = { more = !more }) { Text(if (more) "Starts and ends early ▴" else "Starts and ends early (optional) ▾") }
                 if (more) RoutineConditions(placeNames, startArrive, { startArrive = it }, endLeave, { endLeave = it }, endDone, { endDone = it })

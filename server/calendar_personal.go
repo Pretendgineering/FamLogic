@@ -64,7 +64,7 @@ func (s *Server) eventSees(me *Member, people map[string]*Member, by string, who
 	if actingAdmin(me) {
 		// Admin Mode reaches children's events.
 		for _, id := range append([]string{by}, who...) {
-			if m := people[id]; m != nil && adminReaches(me, m) && m.ID != me.ID {
+			if m := people[id]; m != nil && adminReachesPrivate(me, m) && m.ID != me.ID {
 				return true
 			}
 		}

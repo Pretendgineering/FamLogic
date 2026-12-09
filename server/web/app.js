@@ -59,7 +59,7 @@ function drawAdminMode() {
   const bar = document.getElementById("admin-banner");
   if (bar) {
     bar.hidden = !adminMode;
-    bar.replaceChildren(el("strong", {}, "Admin Mode is on. "), "You can see and manage children's own lists, and delete what others added to the family's and children's things. Other grown-ups' own things stay theirs. ",
+    bar.replaceChildren(el("strong", {}, "Admin Mode is on. "), "You can see and manage children's own lists (not teens'), and delete what others added to the family's and children's things. Other grown-ups' own things stay theirs. ",
       el("button", { type: "button", class: "link", onclick: () => setAdminMode(false, true) }, "Turn it off"));
   }
   const sw = document.getElementById("admin-switch");
@@ -3760,7 +3760,7 @@ async function renderChoreBoard(box, force = false) {
   const ed = choreBoardEdit;
   const title = el("input", { placeholder: "e.g. Unload the dishwasher", maxlength: "80", value: ed ? ed.title : "" });
   // Who it's for: a toggle button per person (lit when chosen), like the app.
-  const who = whoPicker(people.filter((m) => m.access !== "display"), ed ? ed.who : []);
+  const who = whoPicker(people.filter((m) => m.access !== "display"), ed ? ed.who : (me.member && me.member.access !== "display" ? [me.member.id] : []), { label: "For", none: "Anyone" });
   const every = el("select", {}, ...REPEATS.map(([k, v]) => el("option", { value: k }, v)));
   const when = el("select", {}, ...WHENS.map(([k, v]) => el("option", { value: k }, v)));
   if (ed) { every.value = ed.every || ""; when.value = WHENS.some(([k]) => k === ed.when) ? ed.when : ""; }
@@ -3791,7 +3791,7 @@ async function renderChoreBoard(box, force = false) {
   cancel.addEventListener("click", () => { choreBoardEdit = null; renderChoreBoard(box, true); });
   const add = el("form", { class: "upkeep-add" },
     el("label", {}, "Chore ", title), fromHome ? el("div", { class: "muted small" }, "From Home care: change its name or how often it repeats there.") : null,
-    el("div", { class: "muted small" }, "For"), who,
+    who,
     el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when), el("label", {}, "Remind at ", fence)), startsRow, endsRow, starPicker,
     notes, el("div", { class: "row" }, el("button", { type: "submit" }, ed ? "Save changes" : "Add chore"), ed ? cancel : null));
   add.addEventListener("submit", (ev) => {
@@ -3902,9 +3902,9 @@ async function renderChoreBoard(box, force = false) {
   if (rewards.canEdit) {
     const rt = el("input", { placeholder: "e.g. 30 minutes of screen time", maxlength: "60" });
     const rc = el("input", { type: "number", min: "1", max: "1000", value: "10", style: "width:5em" });
-    const rwho = whoPicker(kids);
+    const rwho = whoPicker(kids, [], { label: "For", none: "Every child" });
     const rf = el("form", { class: "upkeep-add upkeep-reward" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Reward ", rt), el("label", {}, "Points ", rc)),
-      el("div", { class: "muted small" }, "For (nobody picked: every child)"), rwho, el("div", { class: "row" }, el("button", { type: "submit" }, "Add reward")));
+      rwho, el("div", { class: "row" }, el("button", { type: "submit" }, "Add reward")));
     rf.addEventListener("submit", (ev) => { ev.preventDefault(); if (rt.value.trim()) act("POST", "/api/rewards", { title: rt.value.trim(), cost: Number(rc.value) || 1, who: rwho.chosen() }); });
     rewardBox.push(rf);
   }
@@ -3920,9 +3920,9 @@ async function renderChoreBoard(box, force = false) {
   if (rewards.canDeduct) {
     const ht = el("input", { placeholder: "e.g. Left toys out", maxlength: "60" });
     const hc = el("input", { type: "number", min: "1", max: "1000", value: "5", style: "width:5em" });
-    const hwho = whoPicker(kids);
+    const hwho = whoPicker(kids, [], { label: "For", none: "Every child" });
     const hf = el("form", { class: "upkeep-add upkeep-reward" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Habit ", ht), el("label", {}, "Points ", hc)),
-      el("div", { class: "muted small" }, "For (nobody picked: every child)"), hwho, el("div", { class: "row" }, el("button", { type: "submit" }, "Add deduction")));
+      hwho, el("div", { class: "row" }, el("button", { type: "submit" }, "Add deduction")));
     hf.addEventListener("submit", (ev) => { ev.preventDefault(); if (ht.value.trim()) act("POST", "/api/habits", { title: ht.value.trim(), points: Number(hc.value) || 1, who: hwho.chosen() }); });
     habitBox.push(hf);
   }
@@ -4687,9 +4687,11 @@ async function renderLists(box, force = false) {
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
   const kind = el("select", {}, el("option", { value: "list" }, "A shared list (things to get or pack)"), el("option", { value: "todos" }, "To-dos (jobs to get done)"));
-  const tags = whoPicker(people.filter((m) => m.access !== "display"));
+  const tags = whoPicker(people.filter((m) => m.access !== "display"), [], { label: "For", none: "The whole family" });
+  // A shared list starts out the family's; to-dos start out yours (pick others to add them).
+  kind.addEventListener("change", () => { if (kind.value === "todos" && !tags.chosen().length) tags.set((me.member && me.member.access !== "display" ? [me.member.id] : [])); });
   const make = el("form", { class: "upkeep-add" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Name", title), el("label", {}, "Kind", kind)),
-    el("div", { class: "muted small" }, "For (nobody picked: the whole family)"), tags, el("div", { class: "row" }, el("button", { type: "submit" }, "New list")));
+    tags, el("div", { class: "row" }, el("button", { type: "submit" }, "New list")));
   make.addEventListener("submit", (ev) => { ev.preventDefault(); if (title.value.trim()) act("POST", "/api/lists", { title: title.value.trim(), kind: kind.value, who: tags.chosen() }); });
   // Whose own list: "own list" for yours; the person's name for someone else's (a child's in
   // Admin Mode, or one shared with you), and how it was shared.
@@ -4734,7 +4736,7 @@ async function renderLists(box, force = false) {
   // (when it's on, the banner across the top says so)
   const modeBar = !data.canAdminMode || adminMode ? null
     : el("p", { class: "muted small" }, "Your own lists and the shared ones. ",
-      el("button", { type: "button", class: "link", onclick: () => setAdminMode(true, true) }, "Admin Mode"), ": also see and manage children's own lists.");
+      el("button", { type: "button", class: "link", onclick: () => setAdminMode(true, true) }, "Admin Mode"), ": also see and manage children's own lists (not teens').");
   // The list builder on the left, the lists themselves (each kind) on the right.
   box.replaceChildren(...(modeBar ? [modeBar] : []), data.canEdit
     ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a list"), make), el("div", {}, ...sharedCol, ...todoCol))
@@ -4966,15 +4968,15 @@ async function renderCalendar(box, force = false) {
   const allDay = el("input", { type: "checkbox", class: "switch", role: "switch" });
   const where = el("input", { placeholder: "Where (optional)", maxlength: "100" });
   const every = el("select", {}, ...[["", "Once"], ["day", "Every day"], ["weekdays", "Weekdays"], ["week", "Every week"], ["2 weeks", "Every 2 weeks"], ["month", "Every month"], ["year", "Every year"]].map(([v, t]) => el("option", { value: v }, t)));
-  const who = whoPicker(people);
+  const who = whoPicker(people, [], { none: "The whole family (and the TV)" });
   // Personal: on my own calendar, seen by me and whoever I tag (and admins, unless I'm a standard account).
   const mine = el("input", { type: "checkbox", class: "switch", role: "switch" });
   const canPersonal = me.member && me.member.access !== "display";
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "What", title),
     el("div", { class: "row" }, el("label", {}, "Day", day), el("label", {}, "From", t1), el("label", {}, "To", t2), el("label", { class: "switch-label" }, allDay, "All day")),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", every)),
-    el("div", { class: "muted small" }, "Who: nobody or everyone is the whole family (and the TV); only some people keeps it to them"), who,
-    canPersonal ? el("label", { class: "switch-label", title: "Only you and the people you tag see it" }, mine, "Just mine (personal)") : null,
+    who, el("div", { class: "muted small" }, "Tag some people to keep it to them."),
+    canPersonal ? el("label", { class: "switch-label", title: "Only you and the people you tag see it" }, mine, "Just me (my own calendar)") : null,
     el("div", { class: "row" }, el("button", { type: "submit" }, "Add event")));
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -5090,7 +5092,7 @@ async function openEventDialog(occ, onChanged) {
     const rep = el("select", {}, ...Object.entries(CAL_EVERY_TEXT).map(([v, t]) => el("option", { value: v }, t)), every === "custom" ? el("option", { value: "custom" }, "As it is now") : null);
     rep.value = every;
     const notes = el("textarea", { rows: "3", maxlength: "2000", placeholder: "Notes (optional)" }, full.notes || "");
-    const who = whoPicker(people, full.who || []);
+    const who = whoPicker(people, full.who || [], { none: "The whole family (and the TV)" });
     // Only its maker moves an event between their own calendar and the family's.
     const mine = me.member && full.by === me.member.id && me.member.access !== "display"
       ? el("input", { type: "checkbox", class: "switch", role: "switch", ...(full.personal ? { checked: "" } : {}) }) : null;
@@ -5102,8 +5104,8 @@ async function openEventDialog(occ, onChanged) {
       el("label", {}, "What", title),
       el("div", { class: "row" }, el("label", {}, "Day", day), el("label", { class: "switch-label" }, allDay, "All day")), times,
       el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", rep)),
-      el("div", { class: "muted small" }, "Who: nobody or everyone is the whole family (and the TV); only some people keeps it to them"), who, el("label", {}, "Notes", notes),
-      mine ? el("label", { class: "switch-label" }, mine, "Just mine (personal)") : null,
+      who, el("div", { class: "muted small" }, "Tag some people to keep it to them."), el("label", {}, "Notes", notes),
+      mine ? el("label", { class: "switch-label" }, mine, "Just me (my own calendar)") : null,
       full.rrule ? el("p", { class: "muted small" }, "Changes apply every time it repeats.") : null,
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: view }, "Cancel")));
     form.addEventListener("submit", async (ev) => {
@@ -5124,18 +5126,41 @@ async function openEventDialog(occ, onChanged) {
   document.body.append(dlg); dlg.showModal();
 }
 
-// Tagging people: a face each, and Everyone (the whole family, family displays too),
-// which grays the rest out. chosen() is the ids picked.
-function whoPicker(people, picked = []) {
+// Tagging people: a closed bar saying who's picked; open it for a list of the family, one person
+// a row, tapped to pick or unpick (lit when picked). Everyone at the top picks them all (and the
+// family displays too); unpicking anyone then leaves just the rest. chosen() is the ids picked.
+// opts.none: what nobody picked means here ("The whole family"); opts.label: the bar's name.
+let whoPickerN = 0;
+function whoPicker(people, picked = [], opts = {}) {
   const everyoneIds = lastMembers.filter((m) => m.role !== "dependent").map((m) => m.id);
-  const all = el("button", { type: "button", class: "toggle everyone", "aria-pressed": "false" }, el("span", { class: "avatar" }, "★"), el("span", {}, "Everyone"));
-  const faces = people.map((m) => el("button", { type: "button", class: "toggle", "data-id": m.id, "aria-pressed": String(picked.includes(m.id)) }, avatarOf(m), el("span", {}, m.name)));
-  const box = el("div", { class: "toggles" }, all, ...faces);
-  const sync = () => { const on = all.getAttribute("aria-pressed") === "true"; faces.forEach((b) => { b.disabled = on; b.classList.toggle("greyed", on); }); };
-  all.addEventListener("click", () => { all.setAttribute("aria-pressed", all.getAttribute("aria-pressed") === "true" ? "false" : "true"); sync(); });
-  faces.forEach((b) => b.addEventListener("click", () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true")));
-  if (picked.length && everyoneIds.every((id) => picked.includes(id))) { all.setAttribute("aria-pressed", "true"); sync(); }
-  box.chosen = () => all.getAttribute("aria-pressed") === "true" ? everyoneIds : faces.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.id);
+  const listId = "who-list-" + (++whoPickerN);
+  const all = el("button", { type: "button", class: "who-row everyone", "aria-pressed": "false" }, el("span", { class: "avatar" }, "★"), el("span", { class: "grow" }, "Everyone"));
+  const rows = people.map((m) => el("button", { type: "button", class: "who-row", "data-id": m.id, "aria-pressed": String(picked.includes(m.id)) }, avatarOf(m), el("span", { class: "grow" }, m.name)));
+  const chosenText = el("span", { class: "who-chosen" });
+  const bar = el("button", { type: "button", class: "who-bar", "aria-expanded": "false", "aria-controls": listId },
+    el("span", { class: "who-label" }, opts.label || "Who"), chosenText, el("span", { class: "who-chev", "aria-hidden": "true" }, "▾"));
+  const list = el("div", { class: "who-list", id: listId, role: "group", "aria-label": opts.label || "Who", hidden: "" }, all, ...rows);
+  const box = el("div", { class: "who-pick" }, bar, list);
+  const on = (b) => b.getAttribute("aria-pressed") === "true";
+  const summary = () => {
+    const ids = rows.filter(on).map((b) => b.dataset.id);
+    if (on(all)) return "Everyone";
+    if (!ids.length) return opts.none || "Nobody yet";
+    const names = ids.map((id) => (people.find((m) => m.id === id) || {}).name).filter(Boolean);
+    return names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
+  };
+  // Everyone is lit exactly when every row is.
+  const sync = () => { all.setAttribute("aria-pressed", String(rows.length > 0 && rows.every(on))); chosenText.textContent = summary(); };
+  bar.addEventListener("click", () => { const open = list.hidden; list.hidden = !open; bar.setAttribute("aria-expanded", String(open)); });
+  all.addEventListener("click", () => { const to = !on(all); rows.forEach((b) => b.setAttribute("aria-pressed", String(to))); sync(); });
+  rows.forEach((b) => b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(!on(b))); sync(); }));
+  box.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !list.hidden) { ev.stopPropagation(); list.hidden = true; bar.setAttribute("aria-expanded", "false"); bar.focus(); } });
+  sync();
+  box.set = (ids) => { rows.forEach((b) => b.setAttribute("aria-pressed", String(ids.includes(b.dataset.id)))); sync(); };
+  // Everyone over the whole family also takes in the family displays (so the TV shows it); over
+  // a narrower list (only the children, say) it's just that list.
+  const whole = lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display").every((m) => people.some((p) => p.id === m.id));
+  box.chosen = () => on(all) && whole ? everyoneIds : rows.filter(on).map((b) => b.dataset.id);
   return box;
 }
 
@@ -5512,7 +5537,7 @@ async function renderRoutines(box, force = false) {
   const timeBox = el("div", {}, times, el("div", { class: "muted small" }, "Repeat weekly on"), days);
   const syncTimed = () => { timeBox.hidden = !repeats(); times.hidden = mode.value !== "timed"; };
   mode.addEventListener("change", syncTimed); syncTimed();
-  const who = whoPicker(people, ed ? ed.who : []);
+  const who = whoPicker(people, ed ? ed.who : (me.member && me.member.access !== "display" ? [me.member.id] : []), { label: "For", none: "Everyone" });
   // Other starts and ends, tucked away: on only once someone's at a place; ending early when they
   // leave one, or once they've done every step. Whichever end comes first wins.
   const placeNames = [...new Set(places.map((p) => p.name))].sort((a, b) => a.localeCompare(b));
@@ -5556,7 +5581,7 @@ async function renderRoutines(box, force = false) {
   const save = el("button", { type: "submit" }, ed ? "Save changes" : "Save to the bank");
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "Name", title),
     el("label", {}, "When it's on", mode), timeBox,
-    el("div", { class: "muted small" }, "For"), who, conds,
+    who, conds,
     el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture). A list to go by: steps can be ticked off, and the ticks clear each time it comes round."), stepsList,
     el("button", { type: "button", class: "link", onclick: () => addStep().focus() }, "+ Add a step"),
     el("div", { class: "row" }, save, ed ? el("button", { type: "button", class: "link", onclick: () => { routineEdit = null; redraw(); } }, "Cancel") : null));

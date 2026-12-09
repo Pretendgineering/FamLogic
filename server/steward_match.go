@@ -315,7 +315,7 @@ func (s *Server) stewardRemind(me *Member, a map[string]any) any {
 		if !ok {
 			continue
 		}
-		if m.ID != me.ID && !adminReaches(me, m) { // another grown-up's own list is theirs, even to an admin
+		if m.ID != me.ID && !adminReachesPrivate(me, m) { // another grown-up's own list is theirs, even to an admin
 			errs = append(errs, m.Name+"'s To-Do is their own; ask them, or set it for yourself or for everyone")
 			continue
 		}

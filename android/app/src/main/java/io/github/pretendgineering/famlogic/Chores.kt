@@ -506,7 +506,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
     val scope = rememberCoroutineScope()
     val ownOnly = data?.canEdit != true
     var title by remember { mutableStateOf(existing?.title ?: "") }
-    var who by remember { mutableStateOf(existing?.who?.toSet() ?: if (ownOnly) setOf(prefs.memberId) else emptySet()) }
+    var who by remember { mutableStateOf(existing?.who?.toSet() ?: setOfNotNull(prefs.memberId.ifBlank { null })) }
     var every by remember { mutableStateOf(existing?.every ?: "") }
     var due by remember { mutableStateOf(existing?.due?.ifEmpty { null } ?: data?.today ?: "") }
     var stars by remember { mutableIntStateOf(existing?.stars ?: 0) }
@@ -527,13 +527,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                 if (fromHome) Text("From Home care: change its name or how often it repeats there.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(title, { title = it.take(80) }, enabled = !fromHome, label = { Text("What needs doing") }, placeholder = { Text("e.g. Unload the dishwasher") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (!ownOnly) {
-                    Text("For", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        people.filter { it.role != "dependent" }.forEach { p ->
-                            FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id },
-                                label = { Text(p.name) }, leadingIcon = { Avatar(p, 20) })
-                        }
-                    }
+                    PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "For", none = "Anyone")
                 }
                 Text("Repeats", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

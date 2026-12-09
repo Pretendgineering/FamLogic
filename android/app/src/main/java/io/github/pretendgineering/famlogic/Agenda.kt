@@ -416,15 +416,12 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                     REPEAT_CHOICES.forEach { (id, label) -> FilterChip(selected = every == id, onClick = { every = id }, label = { Text(label) }) }
                     if (every == "keep") FilterChip(selected = true, onClick = {}, label = { Text("As set elsewhere") })
                 }
-                Text("Who", style = MaterialTheme.typography.labelLarge)
-                Text("Nobody or everyone: the whole family (and the TV). Only some people: just theirs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    people.forEach { p -> FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) }) }
-                }
+                PeoplePicker(people, who, { who = it }, none = "The whole family (and the TV)")
+                Text("Tag some people to keep it to them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                 if (canPersonal) Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Just mine (personal)")
+                        Text("Just me (my own calendar)")
                         Text("Only you and the people you tag see it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(personal, { personal = it }, colors = accentSwitch())

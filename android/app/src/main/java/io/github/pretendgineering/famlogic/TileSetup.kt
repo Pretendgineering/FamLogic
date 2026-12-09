@@ -133,12 +133,7 @@ fun RoutineTileSetup(prefs: Prefs, people: List<Member>, current: String?, onSav
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         routines.forEach { r -> FilterChip(selected = pick?.list?.id == r.list.id, onClick = { pick = r }, label = { Text(r.list.title) }) }
                     }
-                    Text("Starts it for", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        people.filter { it.role != "dependent" && !it.display }.forEach { p ->
-                            FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) })
-                        }
-                    }
+                    PeoplePicker(people.filter { it.role != "dependent" && !it.display }, who, { who = it }, label = "Starts it for", none = "Pick someone")
                     Text("Tapping the button then starts it straight away.", style = MaterialTheme.typography.bodySmall)
                 }
             }

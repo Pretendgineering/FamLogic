@@ -63,6 +63,13 @@ func adminReaches(me, owner *Member) bool {
 	return owner.ID == me.ID || (owner.role() == RoleChild && !owner.Display)
 }
 
+// adminReachesPrivate is adminReaches for someone's private things (their own lists, calendar,
+// trackers and reminders): a younger or older child's, but not a teen's, whose own things stay
+// theirs like a grown-up's (Taylor's rule). Never another grown-up's.
+func adminReachesPrivate(me, owner *Member) bool {
+	return adminReaches(me, owner) && (owner.ID == me.ID || owner.Kid == nil || owner.Kid.Preset != "teen")
+}
+
 // mayDelete says whether me may delete something shared or the family's, added by `by`
 // ("" = nobody knows who).
 func mayDelete(me *Member, by string) bool { return mayDeleteOwn(me, by, nil) }
@@ -73,7 +80,7 @@ func mayDeleteOwn(me *Member, by string, whose *Member) bool {
 	if me != nil && by != "" && by == me.ID {
 		return true
 	}
-	return actingAdmin(me) && (whose == nil || adminReaches(me, whose))
+	return actingAdmin(me) && (whose == nil || adminReachesPrivate(me, whose))
 }
 
 // cantDeleteWhy is the error to show, naming who added it when that's known.

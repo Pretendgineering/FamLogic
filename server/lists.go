@@ -1049,7 +1049,7 @@ func (s *Server) othersOwnListUnshared(me *Member, l List, all []List) bool {
 	}
 	if actingAdmin(me) || strings.HasPrefix(me.ID, "agent:") {
 		owner, ok := s.store.MemberByID(l.Who[0])
-		return !ok || !adminReaches(me, owner)
+		return !ok || !adminReachesPrivate(me, owner)
 	}
 	return true
 }

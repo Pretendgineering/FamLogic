@@ -87,3 +87,62 @@ func TestAdminModeLists(t *testing.T) {
 		t.Fatalf("console owner: teen's %v, Mom's %v", has(own, teenList), has(own, momList))
 	}
 }
+
+// Taylor's rule: Admin Mode reaches a younger or older child's own things, but a teen's own
+// lists, calendar and trackers stay theirs, like a grown-up's. Switching the preset back
+// opens them to Admin Mode again; nothing is lost either way.
+func TestAdminModeStopsAtTeens(t *testing.T) {
+	f := newDeleteFamily(t) // Gran is an admin; "teen" starts out an older child
+	e := f.e
+	e.cookie = nil
+	e.status("GET", "/api/lists", f.teen, nil) // the child's own list comes into being
+	ownList := func(tok string) string {
+		_, all := e.status("GET", "/api/lists?adminMode=1", tok, nil)
+		for _, l := range all["lists"].([]any) {
+			m := l.(map[string]any)
+			if who, _ := m["who"].([]any); m["personal"] == true && len(who) == 1 && who[0] == f.teenID {
+				return m["id"].(string)
+			}
+		}
+		return ""
+	}
+	id := ownList(f.gran)
+	if id == "" {
+		t.Fatal("Admin Mode should reach an older child's own list")
+	}
+	seesEvent := func() bool {
+		_, got := e.status("GET", "/api/events?adminMode=1&from=2026-12-01&to=2027-01-01", f.gran, nil)
+		for _, x := range got["events"].([]any) {
+			if x.(map[string]any)["title"] == "Sleepover" {
+				return true
+			}
+		}
+		return false
+	}
+	// A parent makes them a teen: their own list is now theirs alone, and so is a personal
+	// event they add (teens can add to the calendar).
+	if st, _ := e.status("PUT", "/api/members/"+f.teenID+"/kid", f.mom, map[string]any{"preset": "teen"}); st != 200 {
+		t.Fatalf("teen preset: %d", st)
+	}
+	if st, ev := e.status("POST", "/api/events", f.teen, map[string]any{"title": "Sleepover", "start": "2026-12-20", "personal": true}); st != 200 && st != 201 {
+		t.Fatalf("teen's personal event: %d %v", st, ev)
+	}
+	if ownList(f.gran) != "" {
+		t.Fatal("Admin Mode still lists a teen's own list")
+	}
+	if st, _ := e.status("POST", "/api/lists/"+id+"/items?adminMode=1", f.gran, map[string]any{"text": "Snoop"}); st != http.StatusNotFound {
+		t.Fatalf("admin adding to a teen's own list: %d", st)
+	}
+	if seesEvent() {
+		t.Fatal("Admin Mode still sees a teen's personal event")
+	}
+	// The teen keeps everything.
+	if st, _ := e.status("POST", "/api/lists/"+id+"/items", f.teen, map[string]any{"text": "Homework"}); st != http.StatusCreated && st != http.StatusOK {
+		t.Fatalf("teen adding to their own list: %d", st)
+	}
+	// Back to an older child: Admin Mode reaches them again.
+	e.status("PUT", "/api/members/"+f.teenID+"/kid", f.mom, map[string]any{"preset": "older"})
+	if ownList(f.gran) != id || !seesEvent() {
+		t.Fatal("older child again: Admin Mode should reach their own list and event")
+	}
+}

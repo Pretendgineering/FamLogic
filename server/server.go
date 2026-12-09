@@ -1241,7 +1241,7 @@ func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me 
 				if _, ok := places[rem.PlaceID]; !ok {
 					continue
 				}
-				if m.ID != me.ID && rem.setBy() != me.ID && !(actingAdmin(me) && adminReaches(me, &m)) {
+				if m.ID != me.ID && rem.setBy() != me.ID && !(actingAdmin(me) && adminReachesPrivate(me, &m)) {
 					continue
 				}
 				out = append(out, map[string]any{"id": rem.ID, "memberId": m.ID, "name": m.Name, "placeId": rem.PlaceID, "place": places[rem.PlaceID],

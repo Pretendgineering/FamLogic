@@ -1744,3 +1744,19 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
   .admin-toggle { position: absolute; top: 74px; right: 12px; }
   body.has-admin-toggle .admin-banner { padding: 44px 12px 8px; }
 }
+
+/* Tagging people: a bar saying who's picked, opening onto a list, one person a row. */
+.who-pick { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.who-bar { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; cursor: pointer; }
+.who-bar:focus-visible { outline: 2px solid var(--secondary); outline-offset: -2px; }
+.who-label { font-weight: 600; }
+.who-chosen { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.who-chev { transition: transform .15s; }
+.who-bar[aria-expanded="true"] .who-chev { transform: rotate(180deg); }
+.who-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); max-height: 320px; overflow-y: auto; }
+.who-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; border-left: 4px solid transparent; }
+.who-row .avatar { width: 30px; height: 30px; font-size: .85rem; }
+.who-row:hover { background: color-mix(in srgb, var(--secondary) 8%, transparent); }
+.who-row:focus-visible { outline: 2px solid var(--secondary); outline-offset: -2px; }
+.who-row[aria-pressed="true"] { background: color-mix(in srgb, var(--secondary) 22%, transparent); border-left-color: var(--secondary); font-weight: 600; }
+.who-row.everyone .avatar { background: var(--secondary); color: var(--surface); }

@@ -112,7 +112,7 @@ func (s *Server) trackerSees(me *Member, t Tracker) bool {
 		return true
 	}
 	o, ok := s.store.MemberByID(t.Who)
-	return ok && actingAdmin(me) && adminReaches(me, o)
+	return ok && actingAdmin(me) && adminReachesPrivate(me, o)
 }
 
 // trackerEdits: whether me may add to and change it: a grown-up (or a child allowed to add
@@ -278,7 +278,7 @@ func (s *Server) handleAddTracker(w http.ResponseWriter, r *http.Request, me *Me
 		t.Who = me.ID
 	} else if body.For != nil && *body.For != "" && *body.For != me.ID {
 		o, ok := s.store.MemberByID(*body.For)
-		if !ok || !actingAdmin(me) || !adminReaches(me, o) || o.role() != RoleChild {
+		if !ok || !actingAdmin(me) || !adminReachesPrivate(me, o) || o.role() != RoleChild {
 			writeError(w, http.StatusForbidden, "only an admin in Admin Mode starts one for a child")
 			return
 		}

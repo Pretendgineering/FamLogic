@@ -716,7 +716,7 @@ private fun NewListDialog(prefs: Prefs, people: List<Member>, canEdit: Boolean, 
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf(if (canEdit) "list" else "todos") }
-    var who by remember { mutableStateOf(emptySet<String>()) }
+    var who by remember { mutableStateOf(setOfNotNull(prefs.memberId.ifBlank { null })) }
     AlertDialog(
         onDismissRequest = { onDone(null) },
         title = { Text("New list") },
@@ -729,12 +729,7 @@ private fun NewListDialog(prefs: Prefs, people: List<Member>, canEdit: Boolean, 
                         FilterChip(selected = kind == "todos", onClick = { kind = "todos" }, label = { Text("To-dos") })
                     }
                     if (kind == "todos") {
-                        Text("Whose (none: the family's)", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            people.filter { it.role != "dependent" }.forEach { p ->
-                                FilterChip(selected = p.id in who, onClick = { who = if (p.id in who) who - p.id else who + p.id }, label = { Text(p.name) })
-                            }
-                        }
+                        PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "Whose", none = "The family's")
                     }
                 }
             }
@@ -742,7 +737,7 @@ private fun NewListDialog(prefs: Prefs, people: List<Member>, canEdit: Boolean, 
         confirmButton = {
             TextButton(enabled = title.isNotBlank(), onClick = {
                 scope.launch {
-                    runCatching { Api(prefs.serverUrl, prefs.token).createList(title.trim(), kind, who.toList()) }
+                    runCatching { Api(prefs.serverUrl, prefs.token).createList(title.trim(), kind, if (kind == "todos") who.toList() else emptyList()) }
                         .onSuccess { onDone(it) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                 }
             }) { Text("Make it") }

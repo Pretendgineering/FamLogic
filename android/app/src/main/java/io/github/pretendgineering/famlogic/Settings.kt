@@ -1632,7 +1632,7 @@ private fun AdminModeCard() {
                 Text("Admin Mode", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Off, you're like any grown-up: your own lists and the shared ones, and you delete only what you added. " +
-                        "On, you can also see and manage children's own lists, and delete what others added to the family's and children's things. " +
+                        "On, you can also see and manage children's own lists (not teens'), and delete what others added to the family's and children's things. " +
                         "Other grown-ups' own things stay theirs either way. It turns off when the app closes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
