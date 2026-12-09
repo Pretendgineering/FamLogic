@@ -415,7 +415,7 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 		}
 	}
 	if person != "" {
-		got, err = s.routines.setDoneByPerson(l.ID, r.PathValue("item"), person, body.Done, l.Who, members)
+		got, _, err = s.routines.setDoneByPerson(l.ID, r.PathValue("item"), person, body.Done, l.Who, members)
 	} else {
 		got, err = s.routines.setDone(l.ID, r.PathValue("item"), body.Done, members)
 	}

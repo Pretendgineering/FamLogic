@@ -1436,8 +1436,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			writeError(w, http.StatusForbidden, msg)
 			return
 		} else if each {
-			got, err = s.lists.setDoneByPerson(l.ID, r.PathValue("item"), person, body.Done, eachPeople(l), members)
-			pc = eachPoints(it, person, body.Done)
+			got, pc, err = s.lists.setDoneByPerson(l.ID, r.PathValue("item"), person, body.Done, eachPeople(l), members)
 		} else {
 			got, pc, err = s.lists.setDoneFor(l.ID, r.PathValue("item"), body.Done, earner, members)
 		}
@@ -1623,8 +1622,12 @@ func (s *Server) handleListPoints(w http.ResponseWriter, r *http.Request, me *Me
 
 // setDoneByPerson ticks a step of a routine shared by several people (forWho) for one of them, or
 // takes their tick back. The step itself is ticked once all of them have done it.
-func (l *lists) setDoneByPerson(id, item, person string, done bool, forWho []string, members []Member) (List, error) {
-	return l.edit(id, members, func(lines []string) ([]string, error) {
+// setDoneByPerson ticks an item for one person on a list each person does, and says what
+// points that earns or takes back, decided from the item as it is under the list's lock (so a
+// tick sent twice at once, as a phone reconnecting can, pays only once).
+func (l *lists) setDoneByPerson(id, item, person string, done bool, forWho []string, members []Member) (List, pointsChange, error) {
+	var pc pointsChange
+	got, err := l.edit(id, members, func(lines []string) ([]string, error) {
 		i := lineOf(lines, item)
 		if i < 0 {
 			return nil, errNoItem
@@ -1635,6 +1638,7 @@ func (l *lists) setDoneByPerson(id, item, person string, done bool, forWho []str
 		if m[2] != " " && len(had) == 0 {
 			had = forWho // ticked for everyone at once
 		}
+		pc = eachPoints(ListItem{Points: cur.Points, DoneBy: cur.DoneBy, Done: m[2] != " " && len(cur.DoneBy) == 0}, person, done)
 		by := slices.DeleteFunc(slices.Clone(had), func(x string) bool { return x == person || !slices.Contains(forWho, x) })
 		if done {
 			by = append(by, person)
@@ -1654,6 +1658,10 @@ func (l *lists) setDoneByPerson(id, item, person string, done bool, forWho []str
 		lines[i] = withBy(ln, cur.By)
 		return lines, nil
 	})
+	if err != nil {
+		pc = pointsChange{}
+	}
+	return got, pc, err
 }
 
 // POST /api/lists/{id}/items/{item}/list: "make it a list". A to-do that turned out to be several
