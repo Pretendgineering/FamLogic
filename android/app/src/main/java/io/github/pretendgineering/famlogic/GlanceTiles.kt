@@ -415,16 +415,16 @@ fun QuickAddPopup(prefs: Prefs, onDone: () -> Unit) {
         .sortedBy { l -> when { l.title.equals("Shopping", true) -> 0; l.kind == "todos" && me in l.who -> 1; else -> 2 } }.take(4)
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Add to a list") },
+        title = { Text("Add to a checklist") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Type or say one thing, then tap the list it goes on.", color = muted, style = MaterialTheme.typography.bodySmall)
+                Text("Type or say one thing, then tap the checklist it goes on.", color = muted, style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(text, { text = it.take(200) }, placeholder = { Text("Milk, call the dentist…") }, singleLine = true,
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp))
                     if (Access.can("voice")) TalkButton(prefs, 44.dp, onText = { if (it.isNotBlank()) text = it.trim() })
                 }
-                if (targets.isEmpty()) Text("No lists yet: make one in ${Access.name("todos")}.", color = muted, style = MaterialTheme.typography.bodySmall)
+                if (targets.isEmpty()) Text("No checklists yet: make one in ${Access.name("todos")}.", color = muted, style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     targets.forEach { l ->
                         OutlinedButton(enabled = text.isNotBlank(), onClick = {

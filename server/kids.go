@@ -60,7 +60,7 @@ var kidModules = []kidModule{
 	{"thereabouts", "Map", LevelFull, LevelFull, LevelFull},
 	{"chat", "Chat", LevelFull, LevelFull, LevelFull},
 	{"calendar", "Calendar", LevelView, LevelView, LevelFull},
-	{"todos", "Tasks: to-dos and lists", LevelView, LevelFull, LevelFull},
+	{"todos", "Tasks: to-dos and checklists", LevelView, LevelFull, LevelFull},
 	{"chores", "Tasks: chores", LevelView, LevelFull, LevelFull},     // younger children see and tick off their own chores
 	{"routines", "Tasks: routines", LevelView, LevelView, LevelView}, // children see the routines they are tagged for; parents make them
 	{"meals", "Meals", LevelView, LevelFull, LevelFull},
@@ -142,10 +142,10 @@ var gridSize = regexp.MustCompile(`^[1-5]x[1-5](@[0-4])?$`) // up to 5 across an
 var convoTile = regexp.MustCompile(`^convo\.[A-Za-z0-9_-]{1,64}$`)
 
 // configuredTile: a tile set up when it was placed, so several can sit side by side: a "Start a
-// routine" button for one routine ("startroutine.<routine id>") or a countdown to the person's own
+// routine" button for one routine ("startroutine.<routine id>"), one checklist ("checklist.<list id>") or a countdown to the person's own
 // date and label ("countdown.<base64url of 2027-01-31|Label>"). What they point at is checked when
 // they're used (a routine the person can no longer start just says so), not here.
-var configuredTile = regexp.MustCompile(`^(startroutine\.[A-Za-z0-9_-]{1,240}|countdown\.[A-Za-z0-9_-]{1,240})$`)
+var configuredTile = regexp.MustCompile(`^(startroutine\.[A-Za-z0-9_-]{1,240}|checklist\.[A-Za-z0-9_-]{1,240}|countdown\.[A-Za-z0-9_-]{1,240})$`)
 
 // Tile sizes: "WxH" (1-3 columns wide, 1-2 rows tall), and the older half/wide/big.
 var tileSizes = []string{"1x1", "2x1", "3x1", "1x2", "2x2", "3x2", "half", "wide", "big"}

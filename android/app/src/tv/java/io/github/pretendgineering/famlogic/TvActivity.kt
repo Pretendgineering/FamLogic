@@ -702,7 +702,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                         val lists = b.optJSONObject("lists")
                         if (routines != null) Panel("Routines", look, 1.35f, onOpen = { nav.view = "routines" }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
                         if (chores != null) Panel("Chores", look, onOpen = { nav.view = "chores" }) { ChoreLines(chores, names, look) }
-                        if (lists != null) Panel("To-Do", look, onOpen = { nav.view = "lists" }) { TodosLines(lists, names, look) }
+                        if (lists != null) Panel(Access.name("todos"), look, onOpen = { nav.view = "lists" }) { TodosLines(lists, names, look) }
                         if (routines == null && chores == null && lists == null) Panel("Today", look, onOpen = { nav.view = "feed" }) { FeedLines(b.optJSONObject("feed"), look) }
                         val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
                         if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
@@ -2691,7 +2691,7 @@ private fun ListsTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit
     val viewOnly = rememberViewOnly(board, "todos")
     val first = remember { FocusRequester() }
     ViewFrame(Access.name("todos"), look, onBack, start = if (lists.isNotEmpty()) first else null, bleed = true) {
-        if (lists.isEmpty()) { Empty("Nothing on the lists.", look); return@ViewFrame }
+        if (lists.isEmpty()) { Empty("Nothing on the checklists.", look); return@ViewFrame }
         CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
             LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 28.dp)) {
                 lists.forEachIndexed { i, l ->

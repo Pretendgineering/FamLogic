@@ -31,7 +31,7 @@ var allModules = []ModuleInfo{
 	{"thereabouts", "Map", "Family map, SOS, check-ins, fences and trips.", true, true, "", ""},
 	{"chat", "Chat", "Family, group and one-to-one chat.", true, true, "", ""},
 	{"calendar", "Calendar", "The family's shared calendar, with outside calendars too.", true, true, "", ""},
-	{"tasks", "Tasks", "Everything to do in one place: to-dos and lists, chores with points, and routines that come round at their times.", true, true, "", ""},
+	{"tasks", "Tasks", "Everything to do in one place: to-dos and checklists, chores with points, and routines that come round at their times.", true, true, "", ""},
 	{"todos", "Checklists", "One-off jobs, errands and projects, and shared lists.", true, true, "tasks", ""},
 	{"chores", "Chores", "Chores, with optional stars.", true, true, "tasks", ""},
 	{"routines", "Routines", "Checklists that change with the day.", true, true, "tasks", ""},

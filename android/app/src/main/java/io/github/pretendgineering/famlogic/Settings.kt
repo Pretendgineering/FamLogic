@@ -1243,7 +1243,7 @@ private fun OwnAgentCard(prefs: Prefs) {
     val d = data ?: return
     val keys = d.optJSONArray("keys") ?: org.json.JSONArray()
     SettingsCard("Your Own AI Agent") {
-        Hint("An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own lists and calendar, nobody else's. Give it this address and a key.")
+        Hint("An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own checklists and calendar, nobody else's. Give it this address and a key.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(d.optString("mcpURL"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(d.optString("mcpURL"))) }) { Text("Copy") }
@@ -1631,8 +1631,8 @@ private fun AdminModeCard() {
             Column(Modifier.weight(1f)) {
                 Text("Admin Mode", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Off, you're like any grown-up: your own lists and the shared ones, and you delete only what you added. " +
-                        "On, you can also see and manage children's own lists (not teens'), and delete what others added to the family's and children's things. " +
+                    "Off, you're like any grown-up: your own checklists and the shared ones, and you delete only what you added. " +
+                        "On, you can also see and manage children's own checklists (not teens'), and delete what others added to the family's and children's things. " +
                         "Other grown-ups' own things stay theirs either way. It turns off when the app closes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -41,7 +41,7 @@ object Pictures {
     @Composable
     fun HereIAm(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { wavingHand() }
 
-    /** Chores: a cream to-do scroll with a green tick, rolled at both ends. */
+    /** Chores: a broom. */
     @Composable
     fun ChoreBoard(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { broom() }
 
@@ -182,42 +182,6 @@ private fun DrawScope.tinyMap() {
 }
 
 /** A round yellow face with an open mouth and sound lines: talking. */
-/** A bright paper airplane flying up and to the right, with a dotted trail behind it. */
-private fun DrawScope.paperPlane() {
-    val s = size.minDimension
-    fun p(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * s, y * s)
-    fun tri(a: androidx.compose.ui.geometry.Offset, b: androidx.compose.ui.geometry.Offset, c: androidx.compose.ui.geometry.Offset, color: Color) =
-        drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close() }, color)
-    // The dotted trail, curving in from the bottom left.
-    listOf(.06f to .9f, .13f to .84f, .2f to .77f, .27f to .71f).forEachIndexed { i, (x, y) ->
-        drawCircle(Color(0xFF90A4AE).copy(alpha = .5f + i * .12f), s * (.028f + i * .004f), p(x, y))
-    }
-    tri(p(.18f, .5f), p(.92f, .14f), p(.46f, .62f), Color(0xFF4FC3F7)) // top wing
-    tri(p(.46f, .62f), p(.92f, .14f), p(.58f, .86f), Color(0xFF0288D1)) // lower wing
-    tri(p(.46f, .62f), p(.58f, .86f), p(.47f, .78f), Color(0xFF01579B)) // the fold underneath
-    // A crisp edge between the wings.
-    drawLine(Color.White.copy(alpha = .85f), p(.46f, .62f), p(.92f, .14f), s * .025f)
-}
-
-private fun DrawScope.talkingFace() {
-    val s = size.minDimension
-    val c = Offset(s * .42f, s * .52f)
-    val rad = s * .38f
-    drawCircle(Color(0xFFFFCC3D), rad, c)
-    drawCircle(INK.copy(alpha = .3f), rad, c, style = Stroke(s * .035f))
-    drawCircle(INK, s * .045f, Offset(c.x - rad * .38f, c.y - rad * .25f))
-    drawCircle(INK, s * .045f, Offset(c.x + rad * .3f, c.y - rad * .25f))
-    drawOval(Color(0xFFB3263A), Offset(c.x - rad * .28f, c.y + rad * .12f), Size(rad * .56f, rad * .5f))
-    for (i in 0..2) {
-        drawArc(
-            Color(0xFF6F5AA8), -35f, 70f, false,
-            topLeft = Offset(c.x + rad * .55f + i * s * .09f - s * .14f, c.y - s * .14f - i * s * .06f),
-            size = Size(s * .28f + i * s * .12f, s * .28f + i * s * .12f),
-            style = Stroke(s * .05f, cap = StrokeCap.Round),
-        )
-    }
-}
-
 /** A red alarm light with rays: "help!". */
 private fun DrawScope.alarm() {
     val s = size.minDimension
@@ -267,23 +231,6 @@ private fun DrawScope.camera() {
     drawCircle(INK, s * .12f, Offset(s * .5f, s * .58f))
     drawCircle(Color(0xFFFFCC3D), s * .05f, Offset(s * .78f, s * .4f))
 }
-
-/** A cream scroll, tan rolls at the top left and bottom right, a green tick and a line to go. */
-private fun DrawScope.scroll() {
-    val k = size.minDimension / 24f
-    fun o(x: Float, y: Float) = Offset(x * k, y * k)
-    val roll = Color(0xFFC98A4F)
-    drawRect(Color(0xFFFFF1CF), o(8f, 4.5f), Size(8.5f * k, 15f * k))
-    val line = Stroke(2f * k, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-    drawPath(Path().apply {
-        moveTo(17.5f * k, 4.5f * k); lineTo(7f * k, 4.5f * k); arcTo(androidx.compose.ui.geometry.Rect(5f * k, 4.5f * k, 9f * k, 8.5f * k), 270f, -180f, false); lineTo(8f * k, 8.5f * k)
-        moveTo(8f * k, 6.5f * k); lineTo(8f * k, 19.5f * k); lineTo(18.5f * k, 19.5f * k)
-        moveTo(16.5f * k, 4.5f * k); lineTo(16.5f * k, 17.5f * k); arcTo(androidx.compose.ui.geometry.Rect(16.5f * k, 15.5f * k, 20.5f * k, 19.5f * k), 180f, -180f, false); lineTo(20.5f * k, 16.5f * k); lineTo(18.5f * k, 16.5f * k)
-    }, roll, style = line)
-    drawPath(Path().apply { moveTo(10.2f * k, 10.4f * k); lineTo(11.4f * k, 11.6f * k); lineTo(13.8f * k, 9f * k) }, Color(0xFF3FA568), style = line)
-    drawLine(Color(0xFF2B2440).copy(alpha = .55f), o(10.4f, 14.5f), o(14f, 14.5f), 1.6f * k, StrokeCap.Round)
-}
-
 
 /** A calendar page: white with a red top, two rings, a grid of days and one circled. */
 private fun DrawScope.calendarPage() {

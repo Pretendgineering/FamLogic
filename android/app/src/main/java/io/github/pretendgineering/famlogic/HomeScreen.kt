@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Refresh
@@ -113,7 +112,6 @@ import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material3.AlertDialog
@@ -255,6 +253,7 @@ fun HomeScreen(
         "routines" -> Modules.has(features, Modules.ROUTINES) && Access.can("routines") && prefs.access != "dependent"
         else -> when {
             t.startsWith("startroutine.") -> usable("startroutine")
+            t.startsWith("checklist.") -> usable("todos")
             t.startsWith("countdown.") -> true
             else -> t.startsWith("convo.") && chatOn && Access.can("chat")
         }
@@ -440,6 +439,7 @@ fun HomeScreen(
             // What tapping a tile in its small forms does (its icon, or its icon and name).
             val startRoutine = rememberRoutineStarter(prefs)
             LaunchedEffect(tiles.any { it.id.startsWith("startroutine.") }) { if (tiles.any { it.id.startsWith("startroutine.") }) RoutinePlans.refresh(prefs) }
+            val openChecklist: (String) -> Unit = { id -> TileSetup.checklist(id)?.let { OddsEnds.openList = it }; onOpen(Tab.Lists) }
             val openTile: (String) -> Unit = { id ->
                     when (id) {
                         "chat" -> onOpen(Tab.Chat)
@@ -480,6 +480,7 @@ fun HomeScreen(
                             id.startsWith("convo.") -> onOpenChat(id.removePrefix("convo."))
                             id.startsWith("startroutine.") -> startRoutine(id)
                             id.startsWith("countdown.") -> onOpen(Tab.Calendar)
+                            id.startsWith("checklist.") -> openChecklist(id)
                         }
                     }
             }
@@ -562,6 +563,8 @@ fun HomeScreen(
                         // One routine's own button: "Start Bedtime", started straight away when tapped.
                         val title = TileSetup.routine(t.id)?.first?.let { rid -> RoutinePlans.data?.routines?.find { it.list.id == rid }?.list?.title }
                         ButtonTile(title?.let { "Start $it" } ?: Access.name("startroutine"), h, big, icon = tileIcon("startroutine")) { startRoutine(t.id) }
+                    } else if (t.id.startsWith("checklist.")) {
+                        ListsTile(prefs, h, t.w(cols), t.h(), big, listId = TileSetup.checklist(t.id) ?: "") { openChecklist(t.id) }
                     } else if (t.id.startsWith("countdown.")) {
                         val (date, label) = TileSetup.countdown(t.id) ?: ("" to "")
                         ChosenCountdownTile(date, label, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }
@@ -614,6 +617,8 @@ fun HomeScreen(
                     tile = tile,
                     // Holding a tile starts arranging (grown-ups and older children; a parent arranges a younger child's).
                     onStartEdit = if (draft == null && !Access.younger && !Access.isDisplay) ({ draft = saved.filter { usable(it.id) } }) else null,
+                    // Holding a Start-a-routine button picks a different routine to start, this once.
+                    onHold = { id -> if (id.startsWith("startroutine.")) { shortcut = "startroutine"; true } else false },
                 )
             }
             }
@@ -665,6 +670,7 @@ fun HomeScreen(
         when (TileSetup.kind(id)) {
             "startroutine" -> RoutineTileSetup(prefs, members, current, ::save) { configuring = null }
             "countdown" -> CountdownTileSetup(current, ::save) { configuring = null }
+            "todos" -> ChecklistTileSetup(prefs, current, ::save) { configuring = null }
             else -> configuring = null
         }
     }
@@ -879,7 +885,7 @@ fun drawerTile(id: String): HomeTile = HomeTile(id, TILE_START_SIZE[id] ?: "2x1"
 class TileEdit(val onChange: (List<HomeTile>) -> Unit, val hidden: List<String>, val onPickChat: () -> Unit = {}, val onConfigure: (String) -> Unit = {})
 
 /** Tiles that ask what they're for as they're placed (a routine to start, a date to count down to). */
-fun needsSetup(id: String) = id == "startroutine" || id == "countdown"
+fun needsSetup(id: String) = id == "startroutine" || id == "countdown" || id == "todos"
 
 /** Tiles for modules still being built: they show "coming soon" so a layout can be planned. */
 /**
@@ -937,10 +943,10 @@ fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
     "sos" -> FamIcons.Sos
     "checkin" -> Icons.Filled.CheckCircle
     "calendar" -> Icons.Filled.DateRange
-    "todos" -> Icons.Filled.CheckBox
-    "chores" -> FamIcons.ChoreBoard
+    "todos" -> FamIcons.Checklist
+    "chores" -> FamIcons.Chore
     "meals" -> Icons.Filled.ShoppingCart
-    "routines" -> Icons.Filled.Refresh
+    "routines" -> FamIcons.Routine
     "nudges" -> Icons.Filled.Favorite
     "ride" -> Icons.Filled.Place
     "steward" -> FamIcons.Spark
@@ -952,9 +958,9 @@ fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
     "countdown" -> Icons.Filled.HourglassBottom
     "note" -> Icons.Filled.StickyNote2
     "feed" -> Icons.Filled.DynamicFeed
-    "quickadd" -> Icons.Filled.AddTask
+    "quickadd" -> FamIcons.Checklist
     "quiet" -> Icons.Filled.Bedtime
-    "startroutine" -> Icons.Filled.PlaylistPlay
+    "startroutine" -> FamIcons.Routine
     "frame" -> Icons.Filled.PhotoLibrary
     "outings" -> Icons.AutoMirrored.Filled.DirectionsWalk
     "garage" -> Icons.Filled.DirectionsCar
@@ -967,10 +973,10 @@ fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
     "fuel" -> Icons.Filled.LocalGasStation
     "progress" -> Icons.AutoMirrored.Filled.TrendingUp
     "tools" -> Icons.Filled.Apps
-    "tasks.mine" -> Icons.Filled.TaskAlt
-    "tasks.todos" -> Icons.Filled.CheckBox
-    "tasks.chores" -> FamIcons.ChoreBoard
-    "tasks.routines" -> Icons.Filled.Refresh
+    "tasks.mine" -> FamIcons.ToDo
+    "tasks.todos" -> FamIcons.Checklist
+    "tasks.chores" -> FamIcons.Chore
+    "tasks.routines" -> FamIcons.Routine
     "contacts" -> Icons.Filled.Contacts
     else -> Icons.Filled.Build
 }
@@ -1079,6 +1085,8 @@ private fun TileBoard(
     tiles: List<HomeTile>, unit: Dp, cols: Int, edit: TileEdit?, modifier: Modifier, tile: @Composable (HomeTile, Dp) -> Unit,
     /** Holding a tile outside arranging: starts arranging, with that tile picked up. */
     onStartEdit: (() -> Unit)? = null,
+    /** Holding a tile outside arranging, before it starts arranging: true when the tile handled it. */
+    onHold: (String) -> Boolean = { false },
 ) {
     // Arranging: tiles become separate squares with gaps. Otherwise they sit edge to
     // edge, divided by hairlines, so the home screen reads as one surface.
@@ -1271,6 +1279,7 @@ private fun TileBoard(
     }
 
     val startEdit by rememberUpdatedState(onStartEdit)
+    val hold by rememberUpdatedState(onHold)
     val gestures = if (edit == null && onStartEdit == null) Modifier else Modifier.pointerInput(Unit) {
         val slop = viewConfiguration.touchSlop
         val hold = viewConfiguration.longPressTimeoutMillis
@@ -1290,6 +1299,16 @@ private fun TileBoard(
                     }
                 }
                 if (waited != null || !still) return@awaitEachGesture
+                if (hold(id)) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    // The tile's own tap mustn't fire as the finger comes up.
+                    while (true) {
+                        val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        c.consume()
+                        if (!c.pressed) break
+                    }
+                    return@awaitEachGesture
+                }
                 HomeEditor.arranging = true // no swipes to the feed or other sections from here on
                 begin()
                 selected = id

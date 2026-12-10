@@ -53,7 +53,7 @@ import kotlinx.coroutines.delay
 
 /** Tasks' part names, as the family calls them. */
 fun taskPartName(t: Tab): String = when (t) {
-    Tab.Lists -> "To-dos & lists"
+    Tab.Lists -> "Checklists"
     Tab.Chores -> Access.name("chores")
     Tab.Routines -> Access.name("routines")
     else -> ""
@@ -114,7 +114,7 @@ val LocalTasksFilter = staticCompositionLocalOf<(@Composable () -> Unit)?> { nul
 private fun TasksFilterButton(parts: List<Tab>, hasMine: Boolean, mine: Boolean, part: Tab) {
     var open by remember { mutableStateOf(false) }
     val narrowed = mine && TasksNav.mineShows != null
-    val showing = if (mine) "Mine" + (TasksNav.mineShows?.let { ", ${taskPartName(it)} only" } ?: "") else taskPartName(part)
+    val showing = if (mine) "To-dos" + (TasksNav.mineShows?.let { ", ${taskPartName(it)} only" } ?: "") else taskPartName(part)
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Filter: showing $showing" }) {
             BadgedBox(badge = { if (narrowed) Badge() }) {
@@ -129,11 +129,11 @@ private fun TasksFilterButton(parts: List<Tab>, hasMine: Boolean, mine: Boolean,
                 modifier = Modifier.semantics { selected = on },
             )
             Text("Show", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (hasMine) Choice("Mine", mine) { TasksNav.mine = true }
+            if (hasMine) Choice("To-dos", mine) { TasksNav.mine = true }
             parts.forEach { t -> Choice(taskPartName(t), !mine && t == part, { TabIcon(t, false, 18.dp) }) { TasksNav.part = t; TasksNav.mine = false } }
             if (mine && parts.size > 1) {
                 HorizontalDivider()
-                Text("In Mine", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("In To-dos", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Choice("Everything", TasksNav.mineShows == null) { TasksNav.mineShows = null }
                 parts.forEach { t -> Choice("${taskPartName(t)} only", TasksNav.mineShows == t) { TasksNav.mineShows = t } }
             }
@@ -199,7 +199,7 @@ private fun MyTasks(prefs: Prefs, parts: List<Tab>) {
         if (Tab.Routines in parts) RoutinePlans.refresh(prefs)
     }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("My tasks") }, actions = { LocalTasksFilter.current?.invoke() })
+        TopAppBar(title = { Text("To-dos") }, actions = { LocalTasksFilter.current?.invoke() })
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // A to-do of my own, straight onto my own list.
             if (own != null && (lists.canAdd || lists.canEdit)) item(key = "add") {

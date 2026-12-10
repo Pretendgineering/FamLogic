@@ -311,7 +311,7 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, placeNames: Lis
                 TextButton(onClick = { more = !more }) { Text(if (more) "Starts and ends early ▴" else "Starts and ends early (optional) ▾") }
                 if (more) RoutineConditions(placeNames, startArrive, { startArrive = it }, endLeave, { endLeave = it }, endDone, { endDone = it })
                 ItemsEditor("Steps (start one with an emoji for its picture)", steps, "Add a step")
-                Text("A list to go by: steps can be ticked off, and the ticks clear each time it comes round.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("A checklist to go by: steps can be ticked off, and the ticks clear each time it comes round.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {

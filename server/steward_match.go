@@ -284,7 +284,7 @@ func (s *Server) stewardRemind(me *Member, a map[string]any) any {
 	}
 	if len(who) == 0 && !everyone {
 		if !hasOwnList(me) {
-			return map[string]any{"error": "ask who the reminder is for (this console isn't a person with a To-Do list)"}
+			return map[string]any{"error": "ask who the reminder is for (this console isn't a person with their own to-dos)"}
 		}
 		who = []string{me.ID}
 	}
@@ -321,7 +321,7 @@ func (s *Server) stewardRemind(me *Member, a map[string]any) any {
 		}
 		l, err := s.personalList(m)
 		if err != nil {
-			errs = append(errs, m.Name+" doesn't use the app, so has no To-Do list")
+			errs = append(errs, m.Name+" doesn't use the app, so has no to-dos of their own")
 			continue
 		}
 		targets = append(targets, target{l, m.Name})

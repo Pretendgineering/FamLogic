@@ -41,7 +41,7 @@ const circleName = (id) => (circles.find((c) => c.id === id) || {}).name || "?";
 const markers = new Map(); // member id -> { marker, circle }
 
 // Admin Mode (an admin who is also a family member): their admin authority, used only when they
-// turn it on. With it on, To-Do shows children's own lists too (labelled by whose), and they can
+// turn it on. With it on, To-Do shows children's own checklists too (labelled by whose), and they can
 // delete what others added to the family's and children's things; another grown-up's own things
 // stay theirs. With it off they're like any grown-up. Off unless turned on, for this tab only;
 // sent with every request, and the server checks it every time.
@@ -59,7 +59,7 @@ function drawAdminMode() {
   const bar = document.getElementById("admin-banner");
   if (bar) {
     bar.hidden = !adminMode;
-    bar.replaceChildren(el("strong", {}, "Admin Mode is on. "), "You can see and manage children's own lists (not teens'), and delete what others added to the family's and children's things. Other grown-ups' own things stay theirs. ",
+    bar.replaceChildren(el("strong", {}, "Admin Mode is on. "), "You can see and manage children's own checklists (not teens'), and delete what others added to the family's and children's things. Other grown-ups' own things stay theirs. ",
       el("button", { type: "button", class: "link", onclick: () => setAdminMode(false, true) }, "Turn it off"));
   }
   const sw = document.getElementById("admin-switch");
@@ -1158,6 +1158,10 @@ const ICONS = {
   calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/>',
   check: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8 12.3 2.8 2.8L16.2 9"/>',
   chores: '<path d="M18.5 3.5 13.2 11"/><path d="M10.2 11.4l5.2 3.4c-1.4 2.6-4.6 5.4-10.9 5.7.6-5.1 3.3-7.9 5.7-9.1z"/><path d="M8.6 15.2c0 1.6-.5 2.8-1.5 4M11.4 15.6c-.3 1.5-.9 2.6-1.9 3.6"/>',
+  todo: '<path d="M5 12.5l4.5 4.5L19.5 7"/>',
+  checklist: '<rect x="3.5" y="3.5" width="5" height="4" rx="1"/><path d="M4.7 5.6l1 1 1.6-2"/><rect x="3.5" y="10" width="5" height="4" rx="1"/><rect x="3.5" y="16.5" width="5" height="4" rx="1"/><path d="M11.5 5.5h9M11.5 12h9M11.5 18.5h9"/>',
+  chore: '<path d="M15.5 5.94A7 7 0 1 1 5.94 8.5"/><path d="M5.94 11.7V8.5l-2.77 1.6"/>',
+  routine: '<path d="M5.42 9.61A7 7 0 0 1 18.58 9.61"/><path d="M16.13 7.55l2.45 2.06.55-3.16"/><path d="M18.58 14.39A7 7 0 0 1 5.42 14.39"/><path d="M7.87 16.45l-2.45-2.06-.55 3.16"/>',
   cycle: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   tv: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7M12 17v3.5"/>',
   walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9.5 21 2.5-6.5 2.5 2.5V21M8 11l3-3.5h3l2.5 3.5 2.5 1M11 7.5 9.5 13l-2 2"/>',
@@ -1196,7 +1200,7 @@ document.querySelectorAll("[data-icon]").forEach((s) => { s.innerHTML = icon(s.d
 
 let modules = [];      // from /api/admin/modules: id, name, description, available, enabled
 let modulesLoaded = false;
-const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", todos: "check", chores: "chores", meals: "meal", display: "tv", agents: "spark", routines: "cycle", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book", maintenance: "wrench", fuel: "car", progress: "star" };
+const MODULE_ICONS = { thereabouts: "pin", chat: "chat", calendar: "calendar", tasks: "todo", todos: "checklist", chores: "chore", meals: "meal", display: "tv", agents: "spark", routines: "routine", outings: "walk", garage: "car", ledger: "wallet", pets: "paw", profiles: "idcard", homestead: "house", meetings: "people", contacts: "book", maintenance: "wrench", fuel: "car", progress: "star" };
 const moduleInfo = (id) => modules.find((m) => m.id === id);
 const moduleOn = (id) => !modulesLoaded || !!(moduleInfo(id) || {}).enabled;
 
@@ -1222,7 +1226,7 @@ let myTasksDrawn = "";
 let myTasksFilter = "all";
 
 async function renderTasks(box, force = false) {
-  const tabs = [["mine", "Mine"], ["todos", "To-dos & lists"], ["chores", "Chores"], ["routines", "Routines"]]
+  const tabs = [["mine", "To-dos"], ["todos", "Checklists"], ["chores", "Chores"], ["routines", "Routines"]]
     .filter(([k]) => (k === "mine" ? !!me.member : moduleOn(k)));
   if (!tabs.length) { box.replaceChildren(el("p", { class: "muted" }, "Nothing here for you.")); return; }
   if (!tabs.some(([k]) => k === tasksTab)) setTasksTab(tabs[0][0]);
@@ -1337,10 +1341,10 @@ async function renderMyTasks(box, force = false) {
     try { await api("POST", `/api/lists/${own.id}/items`, { text: text.value.trim() }); text.value = ""; redraw(); } catch (err) { alert(err.message); }
   });
   const newList = el("button", { type: "button", class: "link", onclick: async () => {
-    const title = (prompt("What's the new list called? (e.g. Packing, Hardware store)") || "").trim();
+    const title = (prompt("What's the new checklist called? (e.g. Packing, Hardware store)") || "").trim();
     if (!title) return;
     try { await api("POST", "/api/lists", { title, kind: "list" }); setTasksTab("todos"); renderTasks(box.parentElement, true); } catch (err) { alert(err.message); }
-  } }, "+ New list");
+  } }, "+ New checklist");
   if (own) if (moduleOn("todos")) add.append(newList);
   box.replaceChildren(
     own ? add : (moduleOn("todos") ? newList : null),
@@ -1536,7 +1540,7 @@ async function renderHome() {
         Object.keys(chores.stars || {}).length ? el("p", { class: "dash-sub" }, "Points: " + Object.entries(chores.stars).map(([id, n]) => `${name(id)} ${n}`).join(" · ")) : null)));
   }
   if (lists) out.todos = (panel("#/todos", "check", displayName(moduleInfo("todos")),
-    rows(lists.lists.slice(0, 6).map((l) => { const open = l.items.filter((i) => !i.done); return li(l.title, open.length ? open.slice(0, 4).map((i) => i.text).join(", ") + (open.length > 4 ? ` +${open.length - 4}` : "") : "all done", el("span", { class: "badge" }, String(open.length))); }), "No lists yet.")));
+    rows(lists.lists.slice(0, 6).map((l) => { const open = l.items.filter((i) => !i.done); return li(l.title, open.length ? open.slice(0, 4).map((i) => i.text).join(", ") + (open.length > 4 ? ` +${open.length - 4}` : "") : "all done", el("span", { class: "badge" }, String(open.length))); }), "No checklists yet.")));
   if (routines) {
     const nowRows = Object.entries(routines.now || {}).map(([who, id]) => { const r = routines.routines.find((x) => x.id === id); return r ? li(`${name(who)}: ${r.title}`, `${r.items.filter((i) => i.done).length} of ${r.items.length} done`) : null; }).filter(Boolean);
     out.routines = (panel("#/routines", "cycle", displayName(moduleInfo("routines")), rows(nowRows, "No routine on right now.")));
@@ -1607,18 +1611,18 @@ const HOME_TILES = {
   people: { name: () => "Locations", size: "2x2", icon: "people", ok: () => moduleOn("thereabouts") },
   today: { name: () => "Today", size: "2x2", icon: "spark", ok: () => true },
   calendar: { name: () => modName("calendar"), size: "2x2", icon: "calendar", ok: () => moduleOn("calendar") },
-  chores: { name: () => modName("chores"), size: "2x2", icon: "chores", ok: () => moduleOn("chores") },
-  todos: { name: () => modName("todos"), size: "2x2", icon: "check", ok: () => moduleOn("todos") },
+  chores: { name: () => modName("chores"), size: "2x2", icon: "chore", ok: () => moduleOn("chores") },
+  todos: { name: () => modName("todos"), size: "2x2", icon: "checklist", ok: () => moduleOn("todos") },
   chat: { name: () => modName("chat"), size: "2x2", icon: "chat", ok: () => moduleOn("chat") },
   meals: { name: () => modName("meals"), size: "2x2", icon: "meal", ok: () => moduleOn("meals") },
-  routines: { name: () => modName("routines"), size: "2x2", icon: "cycle", ok: () => moduleOn("routines") },
+  routines: { name: () => modName("routines"), size: "2x2", icon: "routine", ok: () => moduleOn("routines") },
   homestead: { name: () => modName("homestead"), size: "2x2", icon: "house", ok: () => moduleOn("homestead") },
   maintenance: { name: () => modName("maintenance"), size: "2x2", icon: "wrench", ok: () => moduleOn("maintenance") },
   progress: { name: () => modName("progress"), size: "2x2", icon: "star", ok: () => moduleOn("progress") },
   tools: { name: () => "Tools", size: "2x1", icon: "grid", ok: () => toolsOn() },
   meetings: { name: () => modName("meetings"), size: "2x2", icon: "people", ok: () => moduleOn("meetings") },
   fuel: { name: () => modName("fuel"), size: "2x2", icon: "car", ok: () => moduleOn("fuel") },
-  mine: { name: () => "Tasks", size: "2x2", icon: "check", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
+  mine: { name: () => "Tasks", size: "2x2", icon: "todo", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
   weather: { name: () => "Weather", size: "2x2", icon: "sun", ok: () => !!me.member },
@@ -2367,13 +2371,16 @@ const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check In",
   quickadd: "Add to a Checklist", quiet: "Quiet Time", weather: "Weather", startroutine: "Start a Routine", frame: "Picture Frame",
   maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools",
   "tasks.mine": "Tasks", "tasks.todos": "Checklists", "tasks.chores": "Chores", "tasks.routines": "Routines" };
-const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "check", chores: "chores", meals: "meal",
-  routines: "cycle", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
+const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "checklist", chores: "chore", meals: "meal",
+  routines: "routine", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
   pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
-  clock: "sun", note: "note", quickadd: "check", quiet: "tv", weather: "sun", startroutine: "cycle", frame: "camera",
+  clock: "sun", note: "note", quickadd: "checklist", quiet: "tv", weather: "sun", startroutine: "routine", frame: "camera",
   maintenance: "house", fuel: "car", progress: "star", tools: "spark",
-  "tasks.mine": "check", "tasks.todos": "check", "tasks.chores": "chores", "tasks.routines": "cycle" };
-const tileName = (t) => t.startsWith("convo.") ? "Chat shortcut" : (TILE_NAMES[t] || t);
+  "tasks.mine": "todo", "tasks.todos": "checklist", "tasks.chores": "chore", "tasks.routines": "routine" };
+// Tiles set up on the phone for one thing each ("startroutine.<code>", "checklist.<code>", "countdown.<code>").
+const SET_UP_TILE = /^(startroutine|checklist|countdown)\./;
+const tileKind = (t) => t.startsWith("checklist.") ? "todos" : (SET_UP_TILE.test(t) ? t.split(".")[0] : t);
+const tileName = (t) => t.startsWith("convo.") ? "Chat Shortcut" : (TILE_NAMES[tileKind(t)] || t);
 const LEVEL_NAMES = { off: "Off", view: "View only", add: "Can add", full: "Full" };
 // Older sizes, shown as their new names.
 const OLD_SIZES = { half: "1x1", wide: "3x1", big: "3x2" };
@@ -2566,7 +2573,7 @@ function drawAccess(m, body) {
 // The same rules as the app: tiles go in order, each in the first free spot it fits; a
 // tile dragged to a column stays in it. Tiles here are stand-ins (an icon and a name).
 const BUTTON_TILE_IDS = new Set(["sos", "checkin", "ride", "nudges", "steward", "quickadd", "quiet", "startroutine"]);
-const isButtonTile = (id) => BUTTON_TILE_IDS.has(id) || id.startsWith("convo.");
+const isButtonTile = (id) => BUTTON_TILE_IDS.has(tileKind(id)) || id.startsWith("convo.");
 const tileMaxW = (id, cols) => isButtonTile(id) ? Math.min(2, cols) : cols;
 const tileMaxH = (id) => isButtonTile(id) ? 1 : 5;
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -2611,7 +2618,7 @@ function defaultKidHome(d) {
 
 function layoutBuilder(m, d, save) {
   const allowed = d.tiles.filter((id) => !id.startsWith("convo."));
-  let tiles = (d.home.length || d.homeSet ? d.home : defaultKidHome(d)).map(parseHomeTile).filter((t) => allowed.includes(t.id) || t.id.startsWith("convo."));
+  let tiles = (d.home.length || d.homeSet ? d.home : defaultKidHome(d)).map(parseHomeTile).filter((t) => allowed.includes(tileKind(t.id)) || t.id.startsWith("convo."));
   let cols = 3, selected = null, drag = null;
   const ROW = 64, GAP = 8;
   const dlg = el("dialog", { class: "layout-dialog" });
@@ -2635,7 +2642,7 @@ function layoutBuilder(m, d, save) {
   const grid = el("div", { class: "lb-grid" });
   const ghost = el("div", { class: "lb-ghost" });
   const phone = el("div", { class: "lb-phone lb-" + device }, el("div", { class: "lb-bar" }, m.name), grid);
-  const tileFace = (id) => { const ic = el("span", { class: "lb-icon" }); ic.innerHTML = icon(TILE_ICONS[id] || "home"); return [el("span", { class: "lb-face" }, ic, el("span", { class: "lb-name" }, tileName(id)))]; };
+  const tileFace = (id) => { const ic = el("span", { class: "lb-icon" }); ic.innerHTML = icon(TILE_ICONS[tileKind(id)] || "home"); return [el("span", { class: "lb-face" }, ic, el("span", { class: "lb-name" }, tileName(id)))]; };
 
   // Where the pointer is on the grid, in cells (the tile's top-left, given where it was grabbed).
   const cellAt = (x, y, grab, w, h) => {
@@ -3146,7 +3153,7 @@ async function renderVault() {
   if (v.error) facts.push(["Problem", v.error]);
   $("#vault-facts").replaceChildren(...facts.flatMap(([k, val]) => [el("dt", {}, k), el("dd", {}, val)]));
   $("#vault-help").replaceChildren(
-    "Lists, chores, meals and people as Markdown files, for Obsidian, Syncthing and AI agents. To keep them on the host, mount a folder into the container (and set ",
+    "Checklists, chores, meals and people as Markdown files, for Obsidian, Syncthing and AI agents. To keep them on the host, mount a folder into the container (and set ",
     el("code", {}, "PUID"), "/", el("code", {}, "PGID"), " to your user), then choose where it is here. How the notes are written: ",
     el("a", { href: "/api/v1/vault/guide", target: "_blank" }, "the formatting guide"), ".");
   // Choose another folder inside the container. Nothing is deleted: an existing vault there is used as it is
@@ -4524,7 +4531,7 @@ async function drawOwnKeys() {
     el("div", { class: "sub" }, [k.scopes.join(", "), k.expires ? (k.expires < Date.now() ? "expired" : `expires ${new Date(k.expires).toLocaleDateString()}`) : "never expires", k.uses ? `used ${k.uses} times` : "not used yet"].join(" · "))),
     el("button", { type: "button", class: "secondary small", onclick: async () => { if (confirm(`Revoke "${k.name}"? It stops working at once.`)) { try { await api("DELETE", `/api/me/keys/${k.id}`); drawOwnKeys(); } catch (err) { alert(err.message); } } } }, "Revoke")));
   box.replaceChildren(el("div", { class: "ai-group-head" }, el("h2", {}, "Your own AI agent"),
-    el("p", { class: "muted small" }, "An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own lists and calendar, nobody else's. Give it this address and a key.")),
+    el("p", { class: "muted small" }, "An agent of yours (Hermes, OpenClaw, Claude Desktop, any MCP client) can look after your things as you: what you can see and change, your own checklists and calendar, nobody else's. Give it this address and a key.")),
     el("div", { class: "copy" }, el("input", { readonly: "", value: d.mcpURL, "aria-label": "MCP address" }), el("button", { type: "button", class: "secondary", onclick: (e) => { navigator.clipboard.writeText(d.mcpURL); e.target.textContent = "Copied"; } }, "Copy")),
     list.length ? el("ul", { class: "list" }, ...list) : null, el("details", {}, el("summary", {}, "Make a key"), form), el("div", { class: "own-key-shown" }));
 }
@@ -4762,11 +4769,11 @@ async function renderLists(box, force = false) {
   // Its name, kind and who it's for, changed after it's made (someone's own list keeps its owner).
   const detailsBox = (l) => {
     const name = el("input", { value: l.title, maxlength: "60", "aria-label": "Name" });
-    const kindSel = el("select", { "aria-label": "Kind", ...(l.personal ? { disabled: "" } : {}) }, el("option", { value: "list" }, "A shared list (things to get or pack)"), el("option", { value: "todos" }, "To-dos (jobs to get done)"));
+    const kindSel = el("select", { "aria-label": "Kind", ...(l.personal ? { disabled: "" } : {}) }, el("option", { value: "list" }, "A shared checklist (things to get or pack)"), el("option", { value: "todos" }, "To-dos (jobs to get done)"));
     kindSel.value = l.kind === "todos" ? "todos" : "list";
     const who = l.personal ? null : whoPicker(people.filter((m) => m.access !== "display"), l.who || [], { label: "For", none: "The whole family" });
     const form = el("form", { class: "list-details" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Name", name), el("label", {}, "Kind", kindSel)), who,
-      l.personal ? el("p", { class: "muted small" }, "An own list stays its owner's: only its name changes.") : null,
+      l.personal ? el("p", { class: "muted small" }, "An own checklist stays its owner's: only its name changes.") : null,
       el("div", { class: "row" }, el("button", { type: "submit", class: "secondary" }, "Save")));
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
@@ -4786,7 +4793,7 @@ async function renderLists(box, force = false) {
     if (!open) return listBox(l);
     const left = l.items.filter((i) => !i.done).length;
     const at = data.lists.indexOf(l);
-    const head = el("div", { class: "list-head" }, lone ? null : el("button", { type: "button", class: "icon-btn list-back", title: "Back to all lists", "aria-label": "Back to all lists", onclick: closeList }, iconNode("close")),
+    const head = el("div", { class: "list-head" }, lone ? null : el("button", { type: "button", class: "icon-btn list-back", title: "Back to all checklists", "aria-label": "Back to all checklists", onclick: closeList }, iconNode("close")),
       el("h2", { class: "title", id: "list-full-title" }, l.title), pinBtn(l),
       el("span", { class: "muted small" }, metaText(l, left)),
       lone ? null : el("span", { class: "list-move" },
@@ -4817,8 +4824,8 @@ async function renderLists(box, force = false) {
           it.due ? "due " + it.due : "", doneBy].filter(Boolean).join(" · ")), fenceTag,
         data.canAdd && !viewOnly ? el("button", { type: "button", class: "link", onclick: () => { listItemEditing = l.id + ":" + it.id; renderLists(box, true); } }, "Edit") : null,
         // A to-do that turned out to be several things: a list of its own, named after it.
-        data.canAdd && !viewOnly && it.canDelete && !it.done ? el("button", { type: "button", class: "link", title: "Make this item a list of its own, named after it",
-          onclick: async () => { try { const r = await api("POST", `/api/lists/${l.id}/items/${it.id}/list`); listOpen = r.list.id; listJustOpened = r.list.id; renderLists(box, true); } catch (err) { alert(err.message); } } }, "Make it a list") : null,
+        data.canAdd && !viewOnly && it.canDelete && !it.done ? el("button", { type: "button", class: "link", title: "Make this item a checklist of its own, named after it",
+          onclick: async () => { try { const r = await api("POST", `/api/lists/${l.id}/items/${it.id}/list`); listOpen = r.list.id; listJustOpened = r.list.id; renderLists(box, true); } catch (err) { alert(err.message); } } }, "Make it a checklist") : null,
         it.canDelete ? rm : null);
     });
     // Plain lines kept for reference (a gate code, a link): no box to tick, not counted.
@@ -4847,12 +4854,12 @@ async function renderLists(box, force = false) {
     });
     const clear = el("button", { type: "button", class: "secondary" }, "Clear ticked");
     clear.addEventListener("click", () => act("POST", `/api/lists/${l.id}/clear`));
-    const retire = el("button", { type: "button", class: "link" }, "Retire list");
+    const retire = el("button", { type: "button", class: "link" }, "Retire checklist");
     retire.addEventListener("click", () => { if (confirm(`Retire "${l.title}"? Its note stays in the vault.`)) act("DELETE", `/api/lists/${l.id}`); });
     // A bonus for finishing the whole list (a parent sets it): paid once, to whoever it's for.
     let bonus = null;
     if (data.canPoints && !viewOnly) {
-      const n = el("input", { type: "number", min: "0", max: "1000", value: l.points || "", placeholder: "0", class: "points-in", "aria-label": "Points for finishing the list" });
+      const n = el("input", { type: "number", min: "0", max: "1000", value: l.points || "", placeholder: "0", class: "points-in", "aria-label": "Points for finishing the checklist" });
       bonus = el("form", { class: "row list-points" }, el("label", { class: "stacked-label" }, "Points for finishing it all", n), el("button", { type: "submit", class: "secondary" }, "Set"));
       bonus.addEventListener("submit", (ev) => { ev.preventDefault(); act("PUT", `/api/lists/${l.id}/points`, { points: Math.max(0, Math.min(1000, Number(n.value) || 0)) }); });
     }
@@ -4911,19 +4918,19 @@ async function renderLists(box, force = false) {
   };
   // A new list.
   const title = el("input", { placeholder: "e.g. Shopping, Beach trip", maxlength: "60" });
-  const kind = el("select", {}, el("option", { value: "list" }, "A shared list (things to get or pack)"), el("option", { value: "todos" }, "To-dos (jobs to get done)"));
+  const kind = el("select", {}, el("option", { value: "list" }, "A shared checklist (things to get or pack)"), el("option", { value: "todos" }, "To-dos (jobs to get done)"));
   const tags = whoPicker(people.filter((m) => m.access !== "display"), [], { label: "For", none: "The whole family" });
   // A shared list starts out the family's; to-dos start out yours (pick others to add them).
   kind.addEventListener("change", () => { if (kind.value === "todos" && !tags.chosen().length) tags.set((me.member && me.member.access !== "display" ? [me.member.id] : [])); });
   const make = el("form", { class: "upkeep-add" }, el("div", { class: "row" }, el("label", { class: "grow" }, "Name", title), el("label", {}, "Kind", kind)),
-    tags, el("div", { class: "row" }, el("button", { type: "submit" }, "New list")));
+    tags, el("div", { class: "row" }, el("button", { type: "submit" }, "New checklist")));
   make.addEventListener("submit", (ev) => { ev.preventDefault(); if (title.value.trim()) act("POST", "/api/lists", { title: title.value.trim(), kind: kind.value, who: tags.chosen() }); });
-  // Whose own list: "own list" for yours; the person's name for someone else's (a child's in
+  // Whose own list: "own checklist" for yours; the person's name for someone else's (a child's in
   // Admin Mode, or one shared with you), and how it was shared.
   const ownListLabel = (l) => {
     const owner = (l.who || [])[0];
-    if (!owner || owner === (me.member || {}).id) return "own list" + ((l.view || []).length + (l.edit || []).length ? " · shared" : "");
-    const name = ((lastMembers.find((m) => m.id === owner) || {}).name || "Someone") + "'s own list";
+    if (!owner || owner === (me.member || {}).id) return "own checklist" + ((l.view || []).length + (l.edit || []).length ? " · shared" : "");
+    const name = ((lastMembers.find((m) => m.id === owner) || {}).name || "Someone") + "'s own checklist";
     return l.access ? name + (l.access === "view" ? " · shared with you to look at" : " · shared with you to change") : name;
   };
   // Sharing your own list: each person can look at it, or also change it. Admins get only what
@@ -4943,28 +4950,28 @@ async function renderLists(box, force = false) {
       const pick = (v) => sels.map((r) => r.querySelector("select")).filter((x) => x.value === v).map((x) => x.dataset.id);
       try {
         const out = await api("PUT", `/api/lists/${l.id}/sharing`, { view: pick("view"), edit: pick("edit") });
-        if ((out.viewOnly || []).length) alert(`${out.viewOnly.join(", ")} can only look: their access doesn't allow changing lists.`);
+        if ((out.viewOnly || []).length) alert(`${out.viewOnly.join(", ")} can only look: their access doesn't allow changing checklists.`);
         renderLists(box, true);
       } catch (err) { alert(err.message); }
     });
     const shared = (l.view || []).length + (l.edit || []).length;
-    return el("details", { class: "share-box" }, el("summary", {}, shared ? `Shared with ${shared}` : "Share this list"),
-      el("p", { class: "muted small" }, "Only the people you choose see your own list. \"Can look and change\" lets them tick, add and change things, not delete yours or share it on."),
+    return el("details", { class: "share-box" }, el("summary", {}, shared ? `Shared with ${shared}` : "Share this checklist"),
+      el("p", { class: "muted small" }, "Only the people you choose see your own checklist. \"Can look and change\" lets them tick, add and change things, not delete yours or share it on."),
       ...sels, el("div", { class: "row" }, save));
   };
   const shared = data.lists.filter((l) => l.kind !== "todos"), todos = data.lists.filter((l) => l.kind === "todos");
-  const sharedCol = [el("h2", {}, "Shared lists"), el("p", { class: "muted small" }, "Things to get or pack, for anyone to tick off: shopping, a trip, a party."),
+  const sharedCol = [el("h2", {}, "Shared checklists"), el("p", { class: "muted small" }, "Things to get or pack, for anyone to tick off: shopping, a trip, a party."),
     ...(shared.length ? [el("div", { class: "list-boxes" }, ...shared.map(listCard))] : [el("p", { class: "muted" }, "No shared lists yet.")])];
   const todoCol = [el("h2", {}, "To-dos"), el("p", { class: "muted small" }, "Jobs to get done, each for someone (or everyone), with a day if it matters."),
     ...(todos.length ? [el("div", { class: "list-boxes" }, ...todos.map(listCard))] : [el("p", { class: "muted" }, "No to-do lists yet.")])];
   // Admins: Admin Mode, clearly on or off, at the top.
   // (when it's on, the banner across the top says so)
   const modeBar = !data.canAdminMode || adminMode ? null
-    : el("p", { class: "muted small" }, "Your own lists and the shared ones. ",
-      el("button", { type: "button", class: "link", onclick: () => setAdminMode(true, true) }, "Admin Mode"), ": also see and manage children's own lists (not teens').");
+    : el("p", { class: "muted small" }, "Your own checklists and the shared ones. ",
+      el("button", { type: "button", class: "link", onclick: () => setAdminMode(true, true) }, "Admin Mode"), ": also see and manage children's own checklists (not teens').");
   // The list builder on the left, the lists themselves (each kind) on the right.
   box.replaceChildren(...(modeBar ? [modeBar] : []), data.canEdit
-    ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a list"), make), el("div", {}, ...sharedCol, ...todoCol))
+    ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a checklist"), make), el("div", {}, ...sharedCol, ...todoCol))
     : el("div", { class: "two-pane" }, el("div", {}, ...sharedCol), el("div", {}, ...todoCol)));
 }
 
@@ -5473,7 +5480,7 @@ const MEETING_SECTIONS = [
   ["custom", "Custom", "A heading and some text, nothing else."],
   ["wins", "Wins and thank-yous", "Go round the family: something good from the week, or a thank-you."],
   ["coming", "Coming up", "The next two weeks' events from the calendar, to talk through."],
-  ["jobs", "Jobs to hand out", "Give each job to someone, or ask for a volunteer. They go to Lists at the end."],
+  ["jobs", "Jobs to hand out", "Give each job to someone, or ask for a volunteer. They go to Checklists at the end."],
   ["vote", "A vote", "A question with choices; everyone taps their pick."],
   ["", "A topic", "Something to talk about, with jobs if any come up."],
 ];
@@ -5845,7 +5852,7 @@ async function renderRoutines(box, force = false) {
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "Name", title),
     el("label", {}, "When it's on", mode), timeBox,
     who, conds,
-    el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture). A list to go by: steps can be ticked off, and the ticks clear each time it comes round."), stepsList,
+    el("div", { class: "muted small" }, "Steps (drag ☰ to reorder; start a step with an emoji for its picture). A checklist to go by: steps can be ticked off, and the ticks clear each time it comes round."), stepsList,
     el("button", { type: "button", class: "link", onclick: () => addStep().focus() }, "+ Add a step"),
     el("div", { class: "row" }, save, ed ? el("button", { type: "button", class: "link", onclick: () => { routineEdit = null; redraw(); } }, "Cancel") : null));
   form.addEventListener("submit", async (ev) => {
@@ -6343,7 +6350,7 @@ function assistantDraw(msgs, undo) {
     });
     list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + assistantUndo.changed.join(", ")), btn));
   }
-  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell Steward what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and Lists."));
+  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell Steward what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and Checklists."));
   list.scrollTop = list.scrollHeight;
 }
 $("#steward-fab")?.addEventListener("click", async () => {

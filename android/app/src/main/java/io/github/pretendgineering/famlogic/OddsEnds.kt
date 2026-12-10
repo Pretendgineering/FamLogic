@@ -150,7 +150,7 @@ data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canA
 /**
  * Admin Mode: an admin's admin authority, used only when they turn it on. Off, they're like any
  * grown-up: To-Do shows their own lists and the shared ones, and they delete only what they added.
- * On, To-Do also shows children's own lists (with whose each is), and they can delete what others
+ * On, To-Do also shows children's own checklists (with whose each is), and they can delete what others
  * added to the family's and children's things, everywhere (Steward too). Another grown-up's own
  * things stay theirs, Admin Mode or not. It lasts until turned off or the app is closed; a banner
  * shows while it's on, and the server checks it on every request.
@@ -221,7 +221,7 @@ suspend fun Api.editListItem(id: String, item: String, text: String, who: String
         if (url != null) put("url", url)
         if (points != null) put("points", points)
     }))
-/** "Make it a list": the item becomes a list of its own (returned), named after it, and comes off this one. */
+/** "Make it a checklist": the item becomes a list of its own (returned), named after it, and comes off this one. */
 suspend fun Api.itemToList(id: String, item: String): FamilyList =
     parseList(call("POST", "/api/lists/$id/items/$item/list").getJSONObject("list"))
 /** A bonus for finishing the whole list (0: none); a parent sets it. */
@@ -263,6 +263,8 @@ suspend fun Api.archiveList(id: String) { call("POST", "/api/lists/$id/delete") 
 
 object OddsEnds {
     var data by mutableStateOf<ListsData?>(null)
+    /** A checklist to open when Checklists next shows (from its own Home tile). */
+    var openList by mutableStateOf<String?>(null)
     suspend fun refresh(prefs: Prefs) {
         val got = runCatching { Api(prefs.serverUrl, prefs.token).lists() }
         // No longer an admin: Admin Mode goes off, and the usual view comes back.
@@ -282,6 +284,7 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var open by remember { mutableStateOf(openList) }
+    LaunchedEffect(OddsEnds.openList) { OddsEnds.openList?.let { open = it; OddsEnds.openList = null } }
     var making by remember { mutableStateOf(false) }
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
     LaunchedEffect(Unit) { runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members } }
@@ -310,7 +313,7 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
         },
         floatingActionButton = {
             if (data?.canEdit == true || data?.canAdd == true) {
-                ExtendedFloatingActionButton(onClick = { making = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New list") }, modifier = Modifier.pageFab())
+                ExtendedFloatingActionButton(onClick = { making = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New checklist") }, modifier = Modifier.pageFab())
             }
         },
     ) { padding ->
@@ -363,15 +366,15 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
             verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // (while Admin Mode is on, the banner along the bottom says so, on every screen)
             if (AdminMode.on && data.canAdminMode) item(key = "admin-mode", span = StaggeredGridItemSpan.FullLine) {
-                Text("Children's own lists are shown too, with whose each is. Other grown-ups' own lists stay theirs.", style = MaterialTheme.typography.bodyMedium,
+                Text("Children's own checklists are shown too, with whose each is. Other grown-ups' own checklists stay theirs.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (data.lists.isEmpty()) item(key = "none", span = StaggeredGridItemSpan.FullLine) { Text("No lists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (data.lists.isEmpty()) item(key = "none", span = StaggeredGridItemSpan.FullLine) { Text("No checklists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             itemsIndexed(shown, key = { _, it -> it.id }) { at, l ->
                 val left = l.items.count { !it.done }
                 val whose = if (l.personal || l.access.isNotEmpty()) {
-                    if (l.who.firstOrNull() == prefs.memberId) "your own list" + (if (l.view.size + l.edit.size > 0) " · shared" else "")
-                    else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own list" + when (l.access) {
+                    if (l.who.firstOrNull() == prefs.memberId) "your own checklist" + (if (l.view.size + l.edit.size > 0) " · shared" else "")
+                    else (people.find { it.id == l.who.firstOrNull() }?.name ?: "Someone") + "'s own checklist" + when (l.access) {
                         "view" -> " · shared with you to look at"; "edit" -> " · shared with you to change"; else -> ""
                     }
                 } else l.who.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
@@ -470,7 +473,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (data.canEdit) DropdownMenuItem(text = { Text(if (l.personal) "Rename…" else "Name, kind and who it's for…") }, onClick = { menu = false; details = true })
-                            if (mine) DropdownMenuItem(text = { Text(if (l.view.size + l.edit.size > 0) "Sharing…" else "Share this list…") }, onClick = { menu = false; sharing = true })
+                            if (mine) DropdownMenuItem(text = { Text(if (l.view.size + l.edit.size > 0) "Sharing…" else "Share this checklist…") }, onClick = { menu = false; sharing = true })
                             DropdownMenuItem(text = { Text("Add a line for reference…") }, onClick = { menu = false; addingRef = true })
                             if (data.canPoints) DropdownMenuItem(text = { Text(if (l.points > 0) "Points for finishing: ${l.points}…" else "Points for finishing…") }, onClick = { menu = false; settingPoints = true })
                             // A list for several people: done once by any of them, or by each of them.
@@ -496,7 +499,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                             }
                             // Clearing takes away the ticked items this person may delete; others' stay.
                             if (l.items.any { it.done && it.canDelete }) DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
-                            if (l.canDelete) DropdownMenuItem(text = { Text("Retire this list") }, onClick = {
+                            if (l.canDelete) DropdownMenuItem(text = { Text("Retire this checklist") }, onClick = {
                                 menu = false
                                 scope.launch { runCatching { api().archiveList(l.id) }; OddsEnds.refresh(prefs); onBack() }
                             })
@@ -542,11 +545,11 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                 }
                                 if (it.fence.isNotEmpty()) DropdownMenuItem(text = { Text("No fence reminder") }, onClick = { itemMenu = false; act { api().setItemFence(l.id, it.id, "") } })
                                 DropdownMenuItem(text = { Text("Change…") }, onClick = { itemMenu = false; editing = it })
-                                if (it.canDelete && !it.done) DropdownMenuItem(text = { Text("Make it a list") }, onClick = {
+                                if (it.canDelete && !it.done) DropdownMenuItem(text = { Text("Make it a checklist") }, onClick = {
                                     itemMenu = false
                                     scope.launch {
                                         runCatching { api().itemToList(l.id, it.id) }
-                                            .onSuccess { made -> OddsEnds.refresh(prefs); Toast.makeText(context, "\"${made.title}\" is a list now", Toast.LENGTH_SHORT).show() }
+                                            .onSuccess { made -> OddsEnds.refresh(prefs); Toast.makeText(context, "\"${made.title}\" is a checklist now", Toast.LENGTH_SHORT).show() }
                                             .onFailure { e -> Toast.makeText(context, e.message, Toast.LENGTH_LONG).show() }
                                     }
                                 })
@@ -580,7 +583,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         }
                     }
                 }
-                if (l.items.isEmpty()) item { Text("Nothing on this list yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
+                if (l.items.isEmpty()) item { Text("Nothing on this checklist yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
                 if (viewOnly) item(key = "view-only") {
                     Text("Shared with you to look at. Only its owner changes it.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
@@ -610,7 +613,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             title = { Text(if (was == null) "A line for reference" else "Change the line") },
             text = {
                 OutlinedTextField(t, { t = it.take(200) }, label = { Text("Words") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Kept with the list to look at, like a code or where something is. Nothing to tick.") })
+                    supportingText = { Text("Kept with the checklist to look at, like a code or where something is. Nothing to tick.") })
             },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
@@ -629,7 +632,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             text = {
                 OutlinedTextField(n, { n = it.filter(Char::isDigit).take(4) }, label = { Text("Points (0 for none)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text("Paid once when every item is done, to whoever the list is for (or whoever finishes it).") })
+                    supportingText = { Text("Paid once when every item is done, to whoever the checklist is for (or whoever finishes it).") })
             },
             confirmButton = { TextButton(onClick = { settingPoints = false; act { api().setListPoints(l.id, (n.toIntOrNull() ?: 0).coerceIn(0, 1000)) } }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { settingPoints = false }) { Text("Cancel") } },
@@ -645,7 +648,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             runCatching { api().shareList(l.id, view, edit) }
                 .onSuccess { (got, limited) ->
                     OddsEnds.replace(got)
-                    if (limited.isNotEmpty()) Toast.makeText(context, limited.joinToString(", ") + " can only look: their access doesn't allow changing lists", Toast.LENGTH_LONG).show()
+                    if (limited.isNotEmpty()) Toast.makeText(context, limited.joinToString(", ") + " can only look: their access doesn't allow changing checklists", Toast.LENGTH_LONG).show()
                 }
                 .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
         }
@@ -662,7 +665,7 @@ private fun ShareListDialog(l: FamilyList, people: List<Member>, onDismiss: () -
         title = { Text("Share ${l.title}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Only the people you choose see your own list. \"Look and change\" lets them tick, add and change things, not delete yours or share it on.",
+                Text("Only the people you choose see your own checklist. \"Look and change\" lets them tick, add and change things, not delete yours or share it on.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (people.isEmpty()) Text("There's nobody else in the family to share with yet.")
                 people.forEach { p ->
@@ -832,7 +835,7 @@ private fun ListDetailsDialog(l: FamilyList, people: List<Member>, onDismiss: ()
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(title, { title = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (l.personal) Text("An own list stays its owner's: only its name changes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (l.personal) Text("An own checklist stays its owner's: only its name changes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = kind == "list", onClick = { kind = "list" }, label = { Text("Shared list") })
@@ -862,7 +865,7 @@ private fun NewListDialog(prefs: Prefs, people: List<Member>, canEdit: Boolean, 
     var who by remember { mutableStateOf(setOfNotNull(prefs.memberId.ifBlank { null })) }
     AlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { Text("New list") },
+        title = { Text("New checklist") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it.take(60) }, label = { Text("Name") }, placeholder = { Text("e.g. Shopping, Beach trip") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -891,7 +894,7 @@ private fun NewListDialog(prefs: Prefs, people: List<Member>, canEdit: Boolean, 
 
 /** The home tile: the first list's open items (a mini checklist when big enough). */
 @Composable
-fun ListsTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+fun ListsTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, listId: String? = null, onOpen: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         while (true) {
@@ -899,12 +902,13 @@ fun ListsTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOp
             delay(60_000)
         }
     }
-    val l = OddsEnds.data?.lists?.firstOrNull()
+    // One chosen checklist (gone or no longer yours: says so), or else your first one.
+    val l = if (listId == null) OddsEnds.data?.lists?.firstOrNull() else OddsEnds.data?.lists?.find { it.id == listId }
     val open = l?.items?.filter { !it.done }.orEmpty()
     Column(Modifier.fillMaxWidth().height(height).clickable(onClickLabel = "Open ${Access.name("todos")}", onClick = onOpen).padding(14.dp)) {
         TileHead(wide, big, l?.title ?: Access.name("todos"), icon = { ModuleIcon("todos", if (big) 32.dp else 26.dp) })
         if (l == null) {
-            Spacer(Modifier.weight(1f)); Text("No lists yet", color = MaterialTheme.colorScheme.onSurfaceVariant); return@Column
+            Spacer(Modifier.weight(1f)); Text(if (listId != null && OddsEnds.data != null) "This checklist is gone or isn't shared with you" else "No checklists yet", color = MaterialTheme.colorScheme.onSurfaceVariant); return@Column
         }
         if (tall >= 2 || wide >= 2) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {

@@ -66,16 +66,45 @@ object FamIcons {
         }.build()
     }
 
-    /** Chores: a little scroll, rolled at the top left and bottom right, with two lines on it. */
-    val ChoreBoard: ImageVector by lazy {
-        ImageVector.Builder("Chores", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(17.5f, 4.5f); lineTo(7f, 4.5f); arcTo(2f, 2f, 0f, false, false, 7f, 8.5f); lineTo(8f, 8.5f)
-                moveTo(8f, 6.5f); lineTo(8f, 19.5f); lineTo(18.5f, 19.5f)
-                moveTo(16.5f, 4.5f); lineTo(16.5f, 17.5f); arcTo(2f, 2f, 0f, false, false, 20.5f, 17.5f); lineTo(20.5f, 16.5f); lineTo(18.5f, 16.5f)
-                moveTo(11f, 10f); lineTo(14f, 10f)
-                moveTo(11f, 13.5f); lineTo(14f, 13.5f)
-            }
+
+    private fun line(block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit, name: String) =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
         }.build()
+
+    /** To-dos: one tick. */
+    val ToDo: ImageVector by lazy { line({ moveTo(5f, 12.5f); lineTo(9.5f, 17f); lineTo(19.5f, 7f) }, "To-dos") }
+
+    /** Checklists: a short list of tick boxes, the first one ticked. */
+    val Checklist: ImageVector by lazy {
+        line({
+            for (y in listOf(3.5f, 10f, 16.5f)) {
+                moveTo(4.5f, y); lineTo(7.5f, y); arcTo(1f, 1f, 0f, false, true, 8.5f, y + 1f); lineTo(8.5f, y + 3f)
+                arcTo(1f, 1f, 0f, false, true, 7.5f, y + 4f); lineTo(4.5f, y + 4f); arcTo(1f, 1f, 0f, false, true, 3.5f, y + 3f)
+                lineTo(3.5f, y + 1f); arcTo(1f, 1f, 0f, false, true, 4.5f, y); close()
+            }
+            moveTo(4.7f, 5.6f); lineTo(5.7f, 6.6f); lineTo(7.3f, 4.6f)
+            moveTo(11.5f, 5.5f); lineTo(20.5f, 5.5f)
+            moveTo(11.5f, 12f); lineTo(20.5f, 12f)
+            moveTo(11.5f, 18.5f); lineTo(20.5f, 18.5f)
+        }, "Checklists")
+    }
+
+    /** Chores: one arrow chasing its own tail (it comes round again). */
+    val Chore: ImageVector by lazy {
+        line({
+            moveTo(15.5f, 5.94f); arcTo(7f, 7f, 0f, true, true, 5.94f, 8.5f)
+            moveTo(5.94f, 11.7f); lineTo(5.94f, 8.5f); lineTo(3.17f, 10.1f)
+        }, "Chores")
+    }
+
+    /** Routines: two arrows chasing each other (one step, then the next, every time). */
+    val Routine: ImageVector by lazy {
+        line({
+            moveTo(5.42f, 9.61f); arcTo(7f, 7f, 0f, false, true, 18.58f, 9.61f)
+            moveTo(16.13f, 7.55f); lineTo(18.58f, 9.61f); lineTo(19.13f, 6.45f)
+            moveTo(18.58f, 14.39f); arcTo(7f, 7f, 0f, false, true, 5.42f, 14.39f)
+            moveTo(7.87f, 16.45f); lineTo(5.42f, 14.39f); lineTo(4.87f, 17.55f)
+        }, "Routines")
     }
 }

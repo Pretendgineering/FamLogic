@@ -5,7 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material3.AlertDialog
@@ -53,11 +63,12 @@ object TileSetup {
     fun kind(id: String) = when {
         id.startsWith("startroutine.") -> "startroutine"
         id.startsWith("countdown.") -> "countdown"
+        id.startsWith("checklist.") -> "todos"
         else -> id
     }
 
     /** Tiles with settings to change (an Edit button while arranging). */
-    fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown"
+    fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown" || id.startsWith("checklist.")
 
     fun routineId(routine: String, who: List<String>): String {
         var people = who
@@ -75,6 +86,10 @@ object TileSetup {
         val r = s.substringBefore('|').takeIf { it.isNotEmpty() } ?: return null
         return r to s.substringAfter('|', "").split(',').filter { it.isNotEmpty() }
     }
+
+    /** One checklist's own tile: "checklist.<list id>" (null when [id] isn't one). */
+    fun checklistId(list: String) = "checklist." + code(list)
+    fun checklist(id: String): String? = if (id.startsWith("checklist.")) uncode(id.removePrefix("checklist."))?.takeIf { it.isNotEmpty() } else null
 
     fun countdownId(date: String, label: String): String {
         var l = label.trim().take(40)
@@ -130,9 +145,7 @@ fun RoutineTileSetup(prefs: Prefs, people: List<Member>, current: String?, onSav
                 if (RoutinePlans.data == null) Text("Loading routines…")
                 else if (routines.isEmpty()) Text("There are no routines you can start yet. Make one in Tasks → Routines.")
                 else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        routines.forEach { r -> FilterChip(selected = pick?.list?.id == r.list.id, onClick = { pick = r }, label = { Text(r.list.title) }) }
-                    }
+                    PickList(routines.map { it.list.id to it.list.title }, pick?.list?.id) { id -> pick = routines.find { it.list.id == id } }
                     PeoplePicker(people.filter { it.role != "dependent" && !it.display }, who, { who = it }, label = "Starts it for", none = "Pick someone")
                     Text("Tapping the button then starts it straight away.", style = MaterialTheme.typography.bodySmall)
                 }
@@ -143,6 +156,47 @@ fun RoutineTileSetup(prefs: Prefs, people: List<Member>, current: String?, onSav
         },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
+}
+
+/** Which checklist a Checklists tile shows. Cancel keeps it showing your first checklist. */
+@Composable
+fun ChecklistTileSetup(prefs: Prefs, current: String?, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    LaunchedEffect(Unit) { OddsEnds.refresh(prefs) }
+    val lists = OddsEnds.data?.lists.orEmpty()
+    val was = current?.let { TileSetup.checklist(it) }
+    var pick by remember(lists) { mutableStateOf(lists.find { it.id == was } ?: lists.singleOrNull()) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Which checklist?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (OddsEnds.data == null) Text("Loading checklists…")
+                else if (lists.isEmpty()) Text("No checklists yet. Make one in Tasks → Checklists.")
+                else PickList(lists.map { it.id to it.title }, pick?.id) { id -> pick = lists.find { it.id == id } }
+            }
+        },
+        confirmButton = { TextButton(enabled = pick != null, onClick = { pick?.let { onSave(TileSetup.checklistId(it.id)) } }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** A short vertical list to choose one from: tap a row to pick it (the picked row is highlighted). */
+@Composable
+fun PickList(items: List<Pair<String, String>>, picked: String?, onPick: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+        items.forEach { (id, title) ->
+            val on = id == picked
+            Text(
+                title,
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .selectable(selected = on, role = Role.RadioButton) { onPick(id) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 /** A countdown's own date and name. Shown as it's placed, and from its Edit button. */
