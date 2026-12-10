@@ -180,7 +180,7 @@ fun FeedTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, onOpe
 fun WhosHomeTile(members: List<Member>, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
     val people = members.filter { it.role != "dependent" }
     val home = people.filter { !it.paused && it.place.equals("Home", ignoreCase = true) }
-    GlanceFrame("Who's home", Icons.Filled.WbCloudy, height, wide, big, onOpen, tall = tall) {
+    GlanceFrame(Access.name("whoshome"), Icons.Filled.WbCloudy, height, wide, big, onOpen, tall = tall) {
         if (wide == 1 && tall == 1) {
             Column { BigFact("${home.size}/${people.size}"); Text("at home", color = muted, style = MaterialTheme.typography.bodySmall) }
             return@GlanceFrame

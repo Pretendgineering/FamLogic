@@ -135,11 +135,11 @@ type Member struct {
 	CalHidden []string `json:"calHidden,omitempty"`
 
 	// A child's switches, set by parents (see kids.go), and the tiles on this
-	// person's home screen (nil = the app's default).
+	// person's home screen (nil = the app's default; empty = an emptied home, kept empty).
 	Kid  *KidSettings `json:"kid,omitempty"`
-	Home []string     `json:"home,omitempty"`
-	// WebHome is their web console home: tiles as "id:WxH", in order (empty: the default).
-	WebHome []string `json:"webHome,omitempty"`
+	Home []string     `json:"home"`
+	// WebHome is their web console home: tiles as "id:WxH", in order (nil: the default).
+	WebHome []string `json:"webHome"`
 	// Lists this person pinned to the top (their own choice, on every device).
 	PinnedLists []string `json:"pinnedLists,omitempty"`
 	// ListOrder is the order they dragged their list boxes into (their own, on every device).
@@ -213,7 +213,7 @@ type data struct {
 	// sign in with their own account; the admin password stays for recovery.
 	OwnerMember string `json:"ownerMember,omitempty"`
 	// OwnerWebHome is the web home of whoever logs in with the admin password.
-	OwnerWebHome     []string           `json:"ownerWebHome,omitempty"`
+	OwnerWebHome     []string           `json:"ownerWebHome"`
 	OwnerPinnedLists []string           `json:"ownerPinnedLists,omitempty"` // the main admin's pinned lists, when not a family member
 	KeyLog           []KeyUse           `json:"keyLog,omitempty"`
 	Members          map[string]*Member `json:"members"`

@@ -217,7 +217,8 @@ data class MembersResponse(
     /** For a child: the sections and features a parent switched on (null for adults). */
     val kidAllowed: Set<String>? = null,
     val kidPreset: String = "",
-    val home: List<String> = emptyList(),
+    /** Their Home tiles; null if they've never arranged it (an empty list is an empty Home). */
+    val home: List<String>? = null,
     val pinSet: Boolean = false,
     /** Bigger buttons and text, and picture icons (on by default for younger children). */
     val big: Boolean = false,
@@ -355,7 +356,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
                 on
             },
             kidPreset = settings?.optJSONObject("kid")?.optString("preset").orEmpty(),
-            home = settings?.optJSONArray("home")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            home = settings?.optJSONArray("home")?.let { a -> (0 until a.length()).map { a.getString(it) } },
             pinSet = settings?.optBoolean("pinSet", false) ?: false,
             big = settings?.optBoolean("big", false) ?: false,
             pictures = settings?.optBoolean("pictures", false) ?: false,

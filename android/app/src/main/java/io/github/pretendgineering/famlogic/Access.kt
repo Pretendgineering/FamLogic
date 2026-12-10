@@ -17,13 +17,15 @@ object Access {
     var preset by mutableStateOf("")
     /** Home screen tiles, in order; empty = the default for this person. */
     var home by mutableStateOf<List<String>>(emptyList())
+    /** False until this person has a Home of their own; then even an empty one is kept. */
+    var homeSet by mutableStateOf(false)
     var pinSet by mutableStateOf(false)
     var isChild by mutableStateOf(false)
     /** "phone", "interactive" (a tablet people use) or "display" (a family dashboard on the wall). */
     var deviceMode by mutableStateOf("phone")
     /** parent, child, grandparent or dependent. */
     var role by mutableStateOf("parent")
-    /** Bigger buttons and text; picture icons (a tiny map, a talking face). */
+    /** Bigger buttons and text; picture icons (a tiny map, an envelope with a pencil). */
     var big by mutableStateOf(false)
     var pictures by mutableStateOf(false)
     /** A parent opened settings on this device from afar, until then (ms). */
@@ -60,6 +62,7 @@ object Access {
         allowed = if (isChild) p.kidAllowed else null
         preset = p.kidPreset
         home = p.homeTiles
+        homeSet = p.homeSet || home.isNotEmpty()
         pinSet = p.pinSet
         deviceMode = p.deviceMode
     }
@@ -69,7 +72,8 @@ object Access {
         val p = Prefs(context)
         p.kidAllowed = res.kidAllowed
         p.kidPreset = res.kidPreset
-        p.homeTiles = res.home
+        p.homeTiles = res.home.orEmpty()
+        p.homeSet = res.home != null
         p.pinSet = res.pinSet
         p.bigUi = res.big
         p.pictureIcons = res.pictures
@@ -99,17 +103,17 @@ object Access {
     private val NAMES = mapOf(
         "map" to "Map", "thereabouts" to "Map",
         "chat" to "Chat", "calendar" to "Calendar",
-        "todos" to "To-Do", "chores" to "Chores", "tasks" to "Tasks",
-        "meals" to "Meals", "display" to "Family display",
-        "agents" to "Steward", "sos" to "SOS", "checkin" to "Check in",
+        "todos" to "Checklists", "chores" to "Chores", "tasks" to "Tasks",
+        "meals" to "Meals", "display" to "Family Display",
+        "agents" to "Steward", "sos" to "SOS", "checkin" to "Check In",
         "steward" to "Steward", "routines" to "Routines", "nudges" to "Nudges",
-        "ride" to "Pickup", "convo.new" to "Chat shortcut",
+        "ride" to "Pickup", "convo.new" to "Chat Shortcut",
         "outings" to "Health", "garage" to "Vehicles", "ledger" to "Budget",
-        "pets" to "Pets", "profiles" to "Profiles", "homestead" to "Home care", "meetings" to "Meetings",
-        "maintenance" to "Maintenance", "fuel" to "Fuel & Mileage", "progress" to "Progress", "tools" to "Tools", "tasks.mine" to "My tasks",
-        "tasks.todos" to "To-Do", "tasks.chores" to "Chores", "tasks.routines" to "Routines",
-        "today" to "Today", "feed" to "Feed", "whoshome" to "Who's home", "countdown" to "Countdown",
-        "clock" to "Clock", "note" to "Bulletin Board", "quickadd" to "Add to a list", "quiet" to "Quiet time", "startroutine" to "Start a routine", "frame" to "Picture frame",
+        "pets" to "Pets", "profiles" to "Profiles", "homestead" to "Home Care", "meetings" to "Meetings",
+        "maintenance" to "Maintenance", "fuel" to "Fuel & Mileage", "progress" to "Progress Tracker", "tools" to "Tools", "tasks.mine" to "Tasks",
+        "tasks.todos" to "Checklists", "tasks.chores" to "Chores", "tasks.routines" to "Routines",
+        "today" to "Today", "feed" to "Feed", "whoshome" to "Who's Home", "countdown" to "Countdown",
+        "clock" to "Clock", "note" to "Bulletin Board", "quickadd" to "Add to a Checklist", "quiet" to "Quiet Time", "startroutine" to "Start a Routine", "frame" to "Picture Frame",
         "weather" to "Weather",
         "contacts" to "Contacts",
     )

@@ -1573,7 +1573,7 @@ private fun MapView(prefs: Prefs, api: Api, look: Look, focusOn: String? = null,
     var chosen by remember { mutableStateOf(focusOn.orEmpty()) }
     var seq by remember { mutableIntStateOf(1) }
     val first = remember { FocusRequester() }
-    ViewFrame("Where everyone is", look, onBack, start = first) {
+    ViewFrame("Map", look, onBack, start = first) {
         val r = res
         if (r == null) { Empty("Loading…", look); return@ViewFrame }
         val people = r.members.filter { it.access != "display" && it.role != "dependent" }

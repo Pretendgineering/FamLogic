@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Picture icons: literal, colorful drawings for people who can't read yet (or
- * prefer pictures): a tiny map instead of a pin, a paper airplane instead of an
- * envelope, a red alarm for SOS. On by default for younger children, an option for
+ * prefer pictures): a tiny map instead of a pin, an envelope with a pencil for
+ * chat, a red alarm for SOS. On by default for younger children, an option for
  * grandparents (Customize → Easier to Use, or Access & Control in the console).
  */
 object Pictures {
@@ -29,7 +29,7 @@ object Pictures {
     fun Map(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { tinyMap() }
 
     @Composable
-    /** Chat: a paper airplane carrying a message (not a face, so it can't be mixed up with the talk button). */
+    /** Chat: an envelope with a pencil (not a face, so it can't be mixed up with the talk button). */
     fun Talk(size: Dp = 40.dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { envelopeAndPencil() }
 
     @Composable
@@ -132,12 +132,12 @@ object Pictures {
 @Composable
 fun PictureGallery() {
     val all = listOf(
-        "map" to "Map", "chat" to "Chat", "sos" to "SOS", "checkin" to "Check in", "ride" to "Pickup",
-        "nudges" to "Nudges", "chores" to "Chores", "calendar" to "Calendar", "todos" to "To-Do", "routines" to "Schedules",
-        "meals" to "Meals", "homestead" to "Home care", "profiles" to "Profiles", "pets" to "Pets", "contacts" to "Contacts",
-        "garage" to "Vehicles", "outings" to "Health", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family display",
-        "steward" to "Steward", "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
-        "countdown" to "Countdown", "note" to "Bulletin Board", "quickadd" to "Quick add", "quiet" to "Quiet time", "whoshome" to "Who's home",
+        "map" to "Map", "chat" to "Chat", "sos" to "SOS", "checkin" to "Check In", "ride" to "Pickup",
+        "nudges" to "Nudges", "chores" to "Chores", "calendar" to "Calendar", "todos" to "Checklists", "routines" to "Routines",
+        "meals" to "Meals", "homestead" to "Home Care", "profiles" to "Profiles", "pets" to "Pets", "contacts" to "Contacts",
+        "garage" to "Vehicles", "outings" to "Health", "ledger" to "Budget", "meetings" to "Meetings", "display" to "Family Display",
+        "feed" to "Feed", "today" to "Today", "weather" to "Weather", "clock" to "Clock",
+        "countdown" to "Countdown", "note" to "Bulletin Board", "quickadd" to "Add to a Checklist", "quiet" to "Quiet Time", "whoshome" to "Who's Home",
     )
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
         all.chunked(4).forEach { row ->

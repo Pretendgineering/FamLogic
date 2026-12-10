@@ -250,6 +250,10 @@ class Prefs(context: Context) {
     var homeTiles: List<String>
         get() = (sp.getString("home_tiles", "") ?: "").split(',').filter { it.isNotBlank() }
         set(v) = sp.edit { putString("home_tiles", v.joinToString(",")) }
+    /** Whether this person has arranged Home at all: an arranged Home with no tiles stays empty. */
+    var homeSet: Boolean
+        get() = sp.getBoolean("home_set", false)
+        set(v) = sp.edit { putBoolean("home_set", v) }
     /** Whether the family has a parent PIN (it unlocks settings on kids' devices and displays). */
     var pinSet: Boolean
         get() = sp.getBoolean("pin_set", false)

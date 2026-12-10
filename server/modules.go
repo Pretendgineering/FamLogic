@@ -32,11 +32,11 @@ var allModules = []ModuleInfo{
 	{"chat", "Chat", "Family, group and one-to-one chat.", true, true, "", ""},
 	{"calendar", "Calendar", "The family's shared calendar, with outside calendars too.", true, true, "", ""},
 	{"tasks", "Tasks", "Everything to do in one place: to-dos and lists, chores with points, and routines that come round at their times.", true, true, "", ""},
-	{"todos", "To-Do", "One-off jobs, errands and projects, and shared lists.", true, true, "tasks", ""},
+	{"todos", "Checklists", "One-off jobs, errands and projects, and shared lists.", true, true, "tasks", ""},
 	{"chores", "Chores", "Chores, with optional stars.", true, true, "tasks", ""},
 	{"routines", "Routines", "Checklists that change with the day.", true, true, "tasks", ""},
 	{"meals", "Meals", "Meal plans and recipes.", true, false, "", ""},
-	{"display", "Family display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false, "", ""},
+	{"display", "Family Display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false, "", ""},
 	{"agents", "Steward", "Your family's built-in AI helper: tell it what to add, change or remove.", true, false, "", ""},
 	// 0.93: keys for an agent of your own (Hermes, OpenClaw, Claude Desktop…) over MCP and the
 	// HTTP API, on their own switch, so they work with Steward off.
@@ -48,7 +48,7 @@ var allModules = []ModuleInfo{
 	{"ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false, "", ""},
 	{"profiles", "Profiles", "Everyone's allergies, medicines, sleep, likes and emergency contacts, the pets, and the family's address book; a page for sitters.", true, false, "", ""},
 	{"meetings", "Family Meetings", "Family meetings: a short agenda to click through together on the TV, handing out jobs (or asking for volunteers) and keeping notes.", true, false, "", "tools"},
-	{"homestead", "Home care", "What your home has, and the upkeep it needs: trash day, filters, alarms, gutters, as chores and on the calendar.", true, false, "", "maintenance"},
+	{"homestead", "Home Care", "What your home has, and the upkeep it needs: trash day, filters, alarms, gutters, as chores and on the calendar.", true, false, "", "maintenance"},
 	// 0.91: Maintenance gathers Home care, Vehicles and everything else the family looks after
 	// (appliances, computers, servers, their own kinds). It's on whenever either of those is.
 	{"maintenance", "Maintenance", "Everything the family looks after in one place: homes, vehicles, appliances, computers and more, with what's coming up, costs and history.", true, false, "", ""},

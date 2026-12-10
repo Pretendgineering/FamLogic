@@ -259,7 +259,8 @@ fun HomeScreen(
             else -> t.startsWith("convo.") && chatOn && Access.can("chat")
         }
     }
-    val saved = parseTiles(Access.home.ifEmpty { Access.defaultHome() })
+    // The usual tiles only for someone who has never arranged Home: an emptied Home stays empty.
+    val saved = parseTiles(if (Access.homeSet) Access.home else Access.home.ifEmpty { Access.defaultHome() })
     // A module switched on (or newly built) gets its tile on Home once, so new things
     // aren't hidden in the drawer. One the person removes stays removed. Children's and
     // displays' homes are set by a parent, so they're left alone.
@@ -273,7 +274,9 @@ fun HomeScreen(
         val list = (saved + parseTiles(fresh.map { "$it:half" })).map { it.encode() }
         runCatching { Api(prefs.serverUrl, prefs.token).setHome(list) }.onSuccess {
             prefs.homeTiles = list
+            prefs.homeSet = true
             Access.home = list
+            Access.homeSet = true
             prefs.seenTiles = seen + fresh
         }
     }
@@ -324,7 +327,9 @@ fun HomeScreen(
                                     val list = out.map { it.encode() }
                                     Api(prefs.serverUrl, prefs.token).setHome(list)
                                     prefs.homeTiles = list
+                                    prefs.homeSet = true
                                     Access.home = list
+                                    Access.homeSet = true
                                     draft = null
                                 } catch (e: Exception) {
                                     Toast.makeText(context, "Couldn't save: ${e.message}", Toast.LENGTH_LONG).show()
@@ -370,11 +375,15 @@ fun HomeScreen(
                 }
             }
             if (tiles.isEmpty() && !editing) {
-                Text(
-                    "Nothing to show here yet. A parent chooses what's on this screen in the web console.",
+                if (Access.isChild || Access.isDisplay) Text(
+                    "Nothing here yet. A parent chooses what's on this screen in the web console.",
                     Modifier.padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                ) else Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Home is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.Button(onClick = { HomeEditor.requested = true }) { Text("Add tiles") }
+                }
             }
             // What tapping a tile in its small forms does (its icon, or its icon and name).
             val startRoutine = rememberRoutineStarter(prefs)
@@ -849,7 +858,7 @@ val ALL_TILES = listOf("map", "chat", "convo.new", "sos", "checkin", "tasks.mine
 /** The drawer goes module by module (as on the web): each module's tiles together, under its name. */
 object TileGroups {
     val GROUPS = listOf(
-        "Where everyone is" to listOf("map", "whoshome", "checkin", "sos"),
+        "Map" to listOf("map", "whoshome", "checkin", "sos"),
         "Chat" to listOf("chat", "convo.new"),
         "Tasks" to listOf("tasks.mine", "todos", "chores", "routines", "startroutine", "quickadd"),
         "Calendar" to listOf("calendar", "today", "countdown"),

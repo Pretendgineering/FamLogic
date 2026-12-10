@@ -65,7 +65,7 @@ var kidModules = []kidModule{
 	{"routines", "Tasks: routines", LevelView, LevelView, LevelView}, // children see the routines they are tagged for; parents make them
 	{"meals", "Meals", LevelView, LevelFull, LevelFull},
 	{"profiles", "Profiles", LevelView, LevelFull, LevelFull},   // children edit only their own (older ones)
-	{"homestead", "Home care", LevelView, LevelView, LevelView}, // parents set up the home
+	{"homestead", "Home Care", LevelView, LevelView, LevelView}, // parents set up the home
 	{"meetings", "Meetings", LevelView, LevelView, LevelView},   // parents write the meetings
 	{"maintenance", "Maintenance: other things the family looks after", LevelView, LevelView, LevelView},
 	{"progress", "Progress Tracker", LevelView, LevelFull, LevelFull}, // their own trackers, and adding to the family's
@@ -126,6 +126,15 @@ var homeTiles = []string{"map", "chat", "sos", "checkin", "calendar", "todos", "
 	"frame",
 	// 0.91: Maintenance, the tools, and Tasks opened on one filter
 	"maintenance", "fuel", "progress", "tools", "tasks.mine", "tasks.todos", "tasks.chores", "tasks.routines"}
+
+// retiredTiles are still accepted in saved layouts (so nothing else is lost) but no longer
+// offered: Steward is in the corner of every screen now.
+var retiredTiles = []string{"steward"}
+
+// offeredTiles: the tiles that can be added.
+func offeredTiles() []string {
+	return slices.DeleteFunc(slices.Clone(homeTiles), func(id string) bool { return slices.Contains(retiredTiles, id) })
+}
 
 // "2x1@0": 2 columns, 1 row, in the first column.
 var gridSize = regexp.MustCompile(`^[1-5]x[1-5](@[0-4])?$`) // up to 5 across and 5 tall (one-button tiles: the app keeps them to 2 x 1)
@@ -429,6 +438,7 @@ type kidResponse struct {
 	Access   string      `json:"access"`
 	Settings *kidView    `json:"settings,omitempty"` // children only
 	Home     []string    `json:"home"`
+	HomeSet  bool        `json:"homeSet"`  // arranged (an empty home stays empty)
 	Big      bool        `json:"big"`      // larger buttons and text
 	Pictures bool        `json:"pictures"` // picture icons instead of the usual ones
 	Modules  []kidModule `json:"modules"`  // the catalog, with each preset's defaults
@@ -444,8 +454,8 @@ func kidResponseFor(m *Member) kidResponse {
 	if home == nil {
 		home = []string{}
 	}
-	out := kidResponse{ID: m.ID, Name: m.Name, Access: m.access(), Home: home, Big: m.big(), Pictures: m.pictures(),
-		Modules: kidModules, Features: kidFeatures, Levels: levels, Tiles: homeTiles, Sizes: tileSizes}
+	out := kidResponse{ID: m.ID, Name: m.Name, Access: m.access(), Home: home, HomeSet: m.Home != nil, Big: m.big(), Pictures: m.pictures(),
+		Modules: kidModules, Features: kidFeatures, Levels: levels, Tiles: offeredTiles(), Sizes: tileSizes}
 	if m.role() == RoleChild {
 		v := m.kidSettings()
 		out.Settings = &v
@@ -510,6 +520,7 @@ func (s *Server) kidSettingsHTTP(w http.ResponseWriter, r *http.Request) {
 		Sections map[string]bool   `json:"sections"` // before 0.20
 		Features map[string]bool   `json:"features"`
 		Home     []string          `json:"home"`
+		Usual    bool              `json:"usualHome"` // back to the app's usual home for their role
 		Big      *bool             `json:"big"`
 		Pictures *bool             `json:"pictures"`
 	}
@@ -561,7 +572,9 @@ func (s *Server) kidSettingsHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if home != nil {
+	if body.Usual {
+		s.store.SetHome(m.ID, nil)
+	} else if home != nil {
 		s.store.SetHome(m.ID, home)
 	}
 	if body.Big != nil || body.Pictures != nil {

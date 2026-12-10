@@ -1341,7 +1341,7 @@ async function renderMyTasks(box, force = false) {
     if (!title) return;
     try { await api("POST", "/api/lists", { title, kind: "list" }); setTasksTab("todos"); renderTasks(box.parentElement, true); } catch (err) { alert(err.message); }
   } }, "+ New list");
-  if (own) add.append(moduleOn("todos") ? newList : null);
+  if (own) if (moduleOn("todos")) add.append(newList);
   box.replaceChildren(
     own ? add : (moduleOn("todos") ? newList : null),
     rows.length ? el("ul", { class: "list" }, ...rows.map((r) => {
@@ -1618,7 +1618,7 @@ const HOME_TILES = {
   tools: { name: () => "Tools", size: "2x1", icon: "grid", ok: () => toolsOn() },
   meetings: { name: () => modName("meetings"), size: "2x2", icon: "people", ok: () => moduleOn("meetings") },
   fuel: { name: () => modName("fuel"), size: "2x2", icon: "car", ok: () => moduleOn("fuel") },
-  mine: { name: () => "My tasks", size: "2x2", icon: "check", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
+  mine: { name: () => "Tasks", size: "2x2", icon: "check", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
   weather: { name: () => "Weather", size: "2x2", icon: "sun", ok: () => !!me.member },
@@ -1676,7 +1676,7 @@ function homeTilesFor(cols) {
 async function loadHomeLayout() {
   homeLayout = null;
   try {
-    const { tiles } = await api("GET", "/api/console/home");
+    const { tiles, set } = await api("GET", "/api/console/home");
     const by = { 6: [], 4: [], 2: [] }, loose = { 6: [], 4: [], 2: [] };
     for (const s of tiles) {
       const m = /^(?:([24])\/)?([a-z][a-z0-9_.-]*):(\d)x(\d)(?:@(\d),(\d+))?$/.exec(s);
@@ -1689,7 +1689,7 @@ async function loadHomeLayout() {
     if (by[6].length || loose[6].length) {
       homeLayout = {};
       for (const c of [6, 4, 2]) if (by[c].length || loose[c].length) homeLayout[c] = homeSettle(homePack(loose[c], c, by[c]));
-    }
+    } else if (set && !tiles.length) homeLayout = { 6: [] }; // emptied on purpose: stays empty
   } catch (_) { /* the usual home */ }
   if (!homeLayout) homeLayout = { 6: homeDefault(6) };
 }
@@ -1705,7 +1705,7 @@ async function saveHomeLayout(reset = false) {
     return;
   }
   const enc = (c, t) => `${c === 6 ? "" : c + "/"}${t.id}:${t.w}x${t.h}@${t.x},${t.y}`;
-  const tiles = reset ? [] : [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => enc(c, t)));
+  const tiles = reset ? null : [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => enc(c, t)));
   try { await api("PUT", "/api/console/home", { tiles }); }
   catch (err) { toast(err.message); }
   if (reset) homeLayout = { 6: homeDefault(6) };
@@ -2178,7 +2178,7 @@ function homeDrawer(content, cols) {
 let homeDrawerGroup = null; // the module open in the drawer (null: the list of modules)
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && homeDrawerGroup && homeEditing) { homeDrawerGroup = null; homeDrawn = ""; renderHome(); } });
 // The drawer's groups, by module ("Glance" last: the rest).
-const TILE_GROUPS = [["Where everyone is", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
+const TILE_GROUPS = [["Map", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
   ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
@@ -2359,16 +2359,20 @@ $("#pin-clear").addEventListener("click", async () => {
 });
 
 // ---- Access & Control: what each person can use (parents and admins)
-const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check in",
-  calendar: "Calendar", todos: "To-Do", chores: "Chores", meals: "Meals",
-  routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Steward", display: "Family display", meetings: "Meetings",
-  outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home care", contacts: "Contacts",
-  today: "Today", feed: "Feed", whoshome: "Who's home", countdown: "Countdown", clock: "Clock", note: "Bulletin Board",
-  quickadd: "Add to a list", quiet: "Quiet time", weather: "Weather", startroutine: "Start a routine", frame: "Picture frame" };
+const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check In",
+  calendar: "Calendar", todos: "Checklists", chores: "Chores", meals: "Meals",
+  routines: "Routines", nudges: "Nudges", ride: "Pickup", steward: "Steward", display: "Family Display", meetings: "Meetings",
+  outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home Care", contacts: "Contacts",
+  today: "Today", feed: "Feed", whoshome: "Who's Home", countdown: "Countdown", clock: "Clock", note: "Bulletin Board",
+  quickadd: "Add to a Checklist", quiet: "Quiet Time", weather: "Weather", startroutine: "Start a Routine", frame: "Picture Frame",
+  maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools",
+  "tasks.mine": "Tasks", "tasks.todos": "Checklists", "tasks.chores": "Chores", "tasks.routines": "Routines" };
 const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "check", chores: "chores", meals: "meal",
   routines: "cycle", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
   pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
-  clock: "sun", note: "note", quickadd: "check", quiet: "tv", weather: "sun", startroutine: "cycle", frame: "camera" };
+  clock: "sun", note: "note", quickadd: "check", quiet: "tv", weather: "sun", startroutine: "cycle", frame: "camera",
+  maintenance: "house", fuel: "car", progress: "star", tools: "spark",
+  "tasks.mine": "check", "tasks.todos": "check", "tasks.chores": "chores", "tasks.routines": "cycle" };
 const tileName = (t) => t.startsWith("convo.") ? "Chat shortcut" : (TILE_NAMES[t] || t);
 const LEVEL_NAMES = { off: "Off", view: "View only", add: "Can add", full: "Full" };
 // Older sizes, shown as their new names.
@@ -2492,7 +2496,7 @@ function drawAccess(m, body) {
   };
   parts.push(el("h3", {}, "Easier to use"), el("div", { class: "acc-opts" },
     opt("big", "Bigger buttons and text"),
-    opt("pictures", "Picture icons (a tiny map, a paper airplane) instead of the usual symbols")));
+    opt("pictures", "Picture icons (a tiny map, an envelope with a pencil) instead of the usual symbols")));
   // The voice their messages are read aloud in: an admin's choice (everyone hears it).
   const voice = voicePicker(`${m.name}'s reading voice`, m.voice || "", "No preference", async (v) => {
     await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { voice: v }); m.voice = v;
@@ -2518,7 +2522,7 @@ function drawAccess(m, body) {
       m.photo ? el("button", { type: "button", class: "secondary small", onclick: async () => {
         try { await api("DELETE", `/api/admin/members/${encodeURIComponent(m.id)}/photo`); m.photo = ""; drawFace(); }
         catch (err) { alert(err.message); }
-      } }, "Remove") : null);
+      } }, "Remove") : "");
   };
   drawFace();
   parts.push(el("h3", {}, "Picture"),
@@ -2534,8 +2538,8 @@ function drawAccess(m, body) {
   // Home screen: drag to order, tick to show, choose a size
   const homeCount = d.home.length;
   parts.push(el("h3", {}, "Home screen"),
-    el("p", { class: "acc-note" }, homeCount ? `${homeCount} ${homeCount === 1 ? "tile" : "tiles"}, laid out by you.` : "The app's usual layout for their role."),
-    el("button", { type: "button", class: "tonal", onclick: () => layoutBuilder(m, d, (home) => saveAccess(m, body, { home }, "Home screen saved")) }, "Home screen layout"));
+    el("p", { class: "acc-note" }, homeCount ? `${homeCount} ${homeCount === 1 ? "tile" : "tiles"}, laid out by you.` : d.homeSet ? "Empty (laid out by you)." : "The app's usual layout for their role."),
+    el("button", { type: "button", class: "tonal", onclick: () => layoutBuilder(m, d, (home) => saveAccess(m, body, home ? { home } : { usualHome: true }, "Home screen saved")) }, "Home screen layout"));
   // Their device
   parts.push(el("h3", {}, "Their device"), el("div", { class: "row" },
     el("button", { type: "button", class: "secondary", onclick: async () => {
@@ -2607,26 +2611,20 @@ function defaultKidHome(d) {
 
 function layoutBuilder(m, d, save) {
   const allowed = d.tiles.filter((id) => !id.startsWith("convo."));
-  let tiles = (d.home.length ? d.home : defaultKidHome(d)).map(parseHomeTile).filter((t) => allowed.includes(t.id) || t.id.startsWith("convo."));
+  let tiles = (d.home.length || d.homeSet ? d.home : defaultKidHome(d)).map(parseHomeTile).filter((t) => allowed.includes(t.id) || t.id.startsWith("convo."));
   let cols = 3, selected = null, drag = null;
   const ROW = 64, GAP = 8;
   const dlg = el("dialog", { class: "layout-dialog" });
   const colsSel = el("select", { "aria-label": "Columns on their phone" }, ...[2, 3, 4, 5].map((n) => el("option", { value: String(n) }, `${n} across`)));
   colsSel.value = "3";
-  // The device to preview: phones usually upright, tablets either way. Turned sideways, the app
-  // shows two across when Map is on Home (the map beside the rest), so the preview does too.
-  const DEVICES = { "phone": "Phone, upright", "phone-wide": "Phone, sideways", "tablet": "Tablet, upright", "tablet-wide": "Tablet, sideways" };
+  // The device to preview. In landscape the app keeps every tile where it is on the glass and
+  // turns what's on it to read sideways, so the grid here stays the same and the faces turn.
+  const DEVICES = { "phone": "Phone, portrait", "phone-wide": "Phone, landscape", "tablet": "Tablet, portrait", "tablet-wide": "Tablet, landscape" };
   let device = "phone";
   try { device = DEVICES[localStorage.getItem("lbDevice")] ? localStorage.getItem("lbDevice") : "phone"; } catch (_) {}
   const deviceSel = el("select", { "aria-label": "Preview on" }, ...Object.entries(DEVICES).map(([v, t]) => el("option", { value: v }, t)));
   deviceSel.value = device;
-  const sideways = () => device.endsWith("-wide");
-  const fit = () => {
-    cols = sideways() && tiles.some((t) => t.id === "map") ? 2 : +colsSel.value;
-    colsSel.disabled = cols !== +colsSel.value;
-    colsNote.hidden = !colsSel.disabled;
-  };
-  const colsNote = el("span", { class: "muted small", hidden: "" }, "Sideways with Map: two across.");
+  const fit = () => { cols = +colsSel.value; };
   colsSel.addEventListener("change", () => { fit(); draw(); });
   deviceSel.addEventListener("change", () => {
     device = deviceSel.value;
@@ -2637,7 +2635,7 @@ function layoutBuilder(m, d, save) {
   const grid = el("div", { class: "lb-grid" });
   const ghost = el("div", { class: "lb-ghost" });
   const phone = el("div", { class: "lb-phone lb-" + device }, el("div", { class: "lb-bar" }, m.name), grid);
-  const tileFace = (id) => { const ic = el("span", { class: "lb-icon" }); ic.innerHTML = icon(TILE_ICONS[id] || "home"); return [ic, el("span", { class: "lb-name" }, tileName(id))]; };
+  const tileFace = (id) => { const ic = el("span", { class: "lb-icon" }); ic.innerHTML = icon(TILE_ICONS[id] || "home"); return [el("span", { class: "lb-face" }, ic, el("span", { class: "lb-name" }, tileName(id)))]; };
 
   // Where the pointer is on the grid, in cells (the tile's top-left, given where it was grabbed).
   const cellAt = (x, y, grab, w, h) => {
@@ -2781,9 +2779,9 @@ function layoutBuilder(m, d, save) {
     el("div", { class: "lb-body" },
       el("div", { class: "lb-side" }, el("h3", {}, "Tiles"), drawer),
       el("div", { class: "lb-main" }, phone, el("div", { class: "lb-opts" }, el("label", { class: "lb-cols" }, "Preview on ", deviceSel),
-        el("label", { class: "lb-cols" }, "Tiles across ", colsSel), colsNote))),
+        el("label", { class: "lb-cols" }, "Tiles across ", colsSel)))),
     el("div", { class: "lb-foot" },
-      el("button", { type: "button", class: "link", onclick: () => { if (confirm(`Go back to the app's usual layout for ${m.name}?`)) { save([]); dlg.close(); } } }, "Use the usual layout"),
+      el("button", { type: "button", class: "link", onclick: () => { if (confirm(`Go back to the app's usual layout for ${m.name}?`)) { save(null); dlg.close(); } } }, "Use the usual layout"),
       el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"), done));
   dlg.addEventListener("close", () => dlg.remove());
   dlg.addEventListener("click", (e) => { if (!e.target.closest(".lb-tile, .lb-drawer li") && grid.contains(e.target) && selected) { selected = null; draw(); } });
@@ -6905,7 +6903,7 @@ async function renderHomeCare(box, force = false) {
     });
     right.push(el("h2", {}, p.id === "home" ? "Your home" : p.name), form);
   }
-  box.replaceChildren(props, el("div", { class: "two-pane" }, el("div", { class: "panel" }, ...left), right.length ? el("div", { class: "panel" }, ...right) : null));
+  box.replaceChildren(props, el("div", { class: "two-pane" }, el("div", { class: "panel" }, ...left), right.length ? el("div", { class: "panel" }, ...right) : ""));
 }
 
 // Family display: the TV app and family displays. Parents start quiet time and send

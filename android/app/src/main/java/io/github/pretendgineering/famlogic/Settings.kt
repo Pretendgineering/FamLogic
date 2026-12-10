@@ -1049,7 +1049,7 @@ private fun LookCards(prefs: Prefs) {
             )
             SwitchRow(
                 title = "Picture icons",
-                detail = "A tiny map, a talking face and other pictures instead of the usual symbols.",
+                detail = "Pictures instead of the usual symbols: a tiny map, an envelope with a pencil, and more.",
                 checked = Access.pictures,
                 onChange = { on -> Access.pictures = on; scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).setAssist(pictures = on) } } },
             )

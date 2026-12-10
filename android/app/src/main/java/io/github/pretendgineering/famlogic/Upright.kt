@@ -38,12 +38,16 @@ object Upright {
     val sideways: Boolean get() = turn == 90 || turn == 270
 
     /** Snaps a sensor reading to a quarter turn, keeping the current one in the gaps between (no flicker at 45°). */
+    /** How far from a quarter turn still counts as turned to it. */
+    const val TURN_TOLERANCE = 20
+
     fun snap(degrees: Int, current: Int): Int {
         if (degrees == OrientationEventListener.ORIENTATION_UNKNOWN) return current
         val nearest = ((degrees + 45) / 90 % 4) * 90
         val off = minOf(Math.floorMod(degrees - nearest, 360), Math.floorMod(nearest - degrees, 360))
         return when {
-            off > 30 -> current // between two: stay
+            // Only a deliberate turn counts: within 20° of sideways (or of upright, coming back).
+            off > TURN_TOLERANCE -> current // between two: stay
             nearest == 180 -> current // upside down: the phone's own setting doesn't turn for it either
             else -> nearest
         }

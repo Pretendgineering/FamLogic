@@ -10,22 +10,24 @@ package main
 import (
 	"net/http"
 	"regexp"
+	"slices"
 )
 
 var webTile = regexp.MustCompile(`^((?:[24]/)?[a-z][a-z0-9_.-]{0,40}):[1-6]x[1-5](?:@[0-5],[0-9]{1,3})?$`)
 
 const maxWebTiles = 500
 
+// WebHome is someone's web home: nil if they've never arranged it (an empty one stays empty).
 func (s *Store) WebHome(sess Session) []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if sess.Member != nil {
 		if m := s.d.Members[sess.Member.ID]; m != nil {
-			return append([]string(nil), m.WebHome...)
+			return slices.Clone(m.WebHome)
 		}
 		return nil
 	}
-	return append([]string(nil), s.d.OwnerWebHome...)
+	return slices.Clone(s.d.OwnerWebHome)
 }
 
 func (s *Store) SetWebHome(sess Session, tiles []string) error {
@@ -103,7 +105,8 @@ func (s *Store) ListPins(memberID string) []string {
 	return nil
 }
 
-// GET /api/console/home: this person's tiles ([] = the default). PUT {tiles}: save them.
+// GET /api/console/home: this person's tiles, and whether they've arranged them ("set": false
+// means the usual home). PUT {tiles}: save them ([] is an empty home; null goes back to the usual).
 func (s *Server) handleWebHome(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(r)
 	if !sess.Valid() {
@@ -112,10 +115,11 @@ func (s *Server) handleWebHome(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet {
 		t := s.store.WebHome(sess)
+		set := t != nil
 		if t == nil {
 			t = []string{}
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"tiles": t})
+		writeJSON(w, http.StatusOK, map[string]any{"tiles": t, "set": set})
 		return
 	}
 	var body struct {

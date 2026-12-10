@@ -14,6 +14,10 @@ class UprightTest {
 
     @Test fun staysPutBetweenTurns() {
         assertEquals(0, Upright.snap(45, 0)) // halfway: keep what it was
+        assertEquals(0, Upright.snap(65, 0)) // a tilt, not a turn
+        assertEquals(90, Upright.snap(70, 0)) // turned most of the way: sideways
+        assertEquals(90, Upright.snap(25, 90)) // on its way back, not there yet
+        assertEquals(0, Upright.snap(20, 90))
         assertEquals(90, Upright.snap(45, 90))
         assertEquals(90, Upright.snap(-1, 90)) // flat on a table: unknown
     }

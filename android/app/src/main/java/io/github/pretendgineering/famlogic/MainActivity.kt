@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private var features by mutableStateOf<Set<String>>(emptySet()) // what the server does, and which modules are on
     private var tab by mutableStateOf(Tab.Home)
     private var settingsRequest by mutableStateOf<String?>(null) // the home screen asked for settings: "full" or "limited"
+    private var settingsFrom by mutableStateOf<Tab?>(null) // where Settings was opened from, to go back to
     private var openChat by mutableStateOf<String?>(null) // from tapping a chat notification
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +89,7 @@ class MainActivity : ComponentActivity() {
                                 prefs = prefs,
                                 features = features,
                                 onOpen = { tab = toTasks(it) },
-                                onOpenSettings = { full -> settingsRequest = if (full) "full" else "limited"; tab = Tab.Map },
+                                onOpenSettings = { full -> settingsRequest = if (full) "full" else "limited"; settingsFrom = Tab.Home; tab = Tab.Map },
                                 onOpenChat = { id -> openChat = id; tab = Tab.Chat },
                             )
                             }
@@ -114,8 +115,11 @@ class MainActivity : ComponentActivity() {
                                 onFeatures = { features = it },
                                 openSettings = settingsRequest,
                                 onSettingsHandled = { settingsRequest = null },
-                                // Someone without the map came here only for settings: back home after.
-                                onSettingsClosed = { if (Tab.Map !in visibleTabs(features, prefs)) tab = Tab.Home },
+                                // Settings opened from Home goes back there (and anyone without the map, too).
+                                onSettingsClosed = {
+                                    if (settingsFrom != null || Tab.Map !in visibleTabs(features, prefs)) tab = settingsFrom ?: Tab.Home
+                                    settingsFrom = null
+                                },
                                 onOpenChat = { id -> openChat = id; tab = Tab.Chat },
                             )
                         }
