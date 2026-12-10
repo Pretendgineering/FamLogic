@@ -796,14 +796,20 @@ class Api(private val baseUrl: String, private val token: String = "") {
         }
     }
 
-    /** Named shops, fuel stations and schools near a point (grown-ups only). */
-    suspend fun nearbyPlaces(lat: Double, lon: Double): List<NearbyPlace> {
+    /** Named places of one kind (PlaceKind.id) within [radius] metres of a point (grown-ups only). */
+    suspend fun nearbyPlaces(lat: Double, lon: Double, radius: Int, kind: String): List<NearbyPlace> {
         // The server waits up to 22 s for the map services: wait longer than that here.
-        val arr = request("GET", "/api/places/nearby?lat=$lat&lon=$lon&r=3000", readTimeoutMs = 40_000).optJSONArray("places") ?: return emptyList()
+        val arr = request("GET", "/api/places/nearby?lat=$lat&lon=$lon&r=$radius&kind=${java.net.URLEncoder.encode(kind, "UTF-8")}", readTimeoutMs = 40_000).optJSONArray("places") ?: return emptyList()
         return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             NearbyPlace(o.optString("name"), o.getDouble("lat"), o.getDouble("lon"), o.optString("kind"), o.optString("category"), o.optInt("metres"))
         }
+    }
+
+    /** The kinds of place Suggest Fences can look for. */
+    suspend fun placeKinds(): List<PlaceKind> {
+        val arr = request("GET", "/api/places/kinds").optJSONArray("kinds") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it).let { o -> PlaceKind(o.getString("id"), o.getString("name"), o.optString("group")) } }
     }
 
     suspend fun addReminder(placeId: String, text: String, onLeave: Boolean, repeat: Boolean = false, who: List<String> = emptyList()) {

@@ -240,6 +240,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/pantry/{id}", s.choreAuth(s.handleMealBookItem))
 	mux.HandleFunc("GET /api/wrapup", s.choreAuth(s.handleWrapUp))
 	mux.HandleFunc("GET /api/places/nearby", s.choreAuth(s.handleNearbyPlaces))
+	mux.HandleFunc("GET /api/places/kinds", s.choreAuth(s.handlePlaceKinds))
 	mux.HandleFunc("POST /api/report", s.choreAuth(s.handleReport))
 	mux.HandleFunc("GET /api/report", s.choreAuth(s.handleReportInfo))
 	mux.HandleFunc("GET /api/admin/reports", s.admin(s.handleReports))

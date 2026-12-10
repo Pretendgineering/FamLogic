@@ -420,9 +420,25 @@ function ensureMap(server) {
     return b;
   } });
   new Everyone().addTo(map);
+  // Once someone pans or zooms the map themselves, it isn't refitted for them again.
+  map.on("dragstart", () => { mapMovedByHand = true; });
+  const c = map.getContainer();
+  for (const ev of ["wheel", "dblclick"]) c.addEventListener(ev, () => { mapMovedByHand = true; }, { passive: true });
+  map.zoomControl.getContainer().addEventListener("click", () => { mapMovedByHand = true; });
   applyTiles();
 }
-let everyoneBounds = [];
+let everyoneBounds = [], mapMovedByHand = false;
+// The first view of the map, as "Show everyone" would show it: everyone sharing, with room
+// around them. Only once the map is on screen at its real size (it's made while hidden when
+// the console opens on another page), and never over the person's own panning and zooming.
+function fitEveryone() {
+  if (!map || mapMovedByHand || !everyoneBounds.length) return;
+  const c = map.getContainer();
+  if (!c.offsetParent || c.clientWidth < 50 || c.clientHeight < 50) return;
+  map.invalidateSize();
+  map.fitBounds(everyoneBounds, { padding: [50, 50], maxZoom: 15 });
+  fittedOnce = true;
+}
 
 function renderMembers(members) {
   const list = $("#members");
@@ -508,10 +524,7 @@ function renderMembers(members) {
   }
 
   everyoneBounds = bounds;
-  if (!fittedOnce && bounds.length) {
-    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
-    fittedOnce = true;
-  }
+  if (!fittedOnce) fitEveryone();
 }
 
 // Following one person: the map keeps them in the middle as they move, until the map is dragged
@@ -653,7 +666,7 @@ function setFilter(id) {
   circleFilter = id;
   $("#circle-filter").value = id;
   try { localStorage.setItem("circleFilter", circleFilter); } catch (_) {}
-  fittedOnce = false; // zoom to the people in this circle
+  fittedOnce = false; mapMovedByHand = false; // zoom to the people in this circle
   renderMembers(visibleMembers());
   renderPlaces();
 }
@@ -1387,7 +1400,7 @@ function showView(name) {
     else a.removeAttribute("aria-current");
   });
   closeMenu();
-  if (name === "thereabouts" && map) setTimeout(() => map.invalidateSize(), 0);
+  if (name === "thereabouts" && map) setTimeout(() => { map.invalidateSize(); if (!fittedOnce) fitEveryone(); }, 0);
   renderView();
   assistantFab();
 }
@@ -7150,43 +7163,134 @@ async function renderFenceReminders() {
   box.replaceChildren(el("div", { class: "upkeep-add" }, el("h2", {}, "Fence reminders")), el("ul", { class: "list" }, ...rows));
 }
 
-// Look around home for shops, fuel stations and schools, and make fences from the ones you tick.
-$("#look-around-btn").addEventListener("click", async () => {
-  const home = places.find((p) => /^home$/i.test(p.name)) || places[0];
-  const c = home ? [home.lat, home.lon] : (map ? [map.getCenter().lat, map.getCenter().lng] : null);
-  if (!c) { alert("Add a fence for Home first, or move the map to your area."); return; }
-  const dlg = el("dialog", {}); const body = el("div", {}, el("p", { class: "muted" }, "Looking around…"));
-  dlg.append(el("h2", {}, "Near " + (home ? home.name : "here")), body, el("div", { class: "row" }, el("button", { type: "button", class: "link", onclick: () => dlg.close() }, "Close")));
-  dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal();
-  let found = null;
-  while (found === null) {
-    try { found = (await api("GET", `/api/places/nearby?lat=${c[0]}&lon=${c[1]}&r=3000`)).places || []; }
-    catch (err) {
-      // Public map services are often busy: say so, and offer to try again.
-      const again = await new Promise((done) => body.replaceChildren(el("p", { class: "muted" }, err.message),
-        el("div", { class: "row" }, el("button", { type: "button", onclick: () => done(true) }, "Try again"))));
-      if (!again || !dlg.open) return;
-      body.replaceChildren(el("p", { class: "muted" }, "Looking around…"));
-    }
+// Suggest Fences: Home and Work are added by hand (their address searched or their spot picked,
+// never guessed). Other fences are suggested: one kind of place at a time (pharmacies, parks…),
+// within a chosen distance of Home. The suggestions sit in the side panel, beside the map, each
+// with its name and size to change and its own Add; picking one flies the map to show it and
+// Home together. Nothing is made until Add is pressed.
+let placeKinds = null, suggestState = null;
+const SUGGEST_RADII = [500, 1000, 2000, 3000, 5000, 10000, 20000];
+function closeSuggest() {
+  if (!suggestState) return;
+  suggestState.layer?.remove();
+  suggestState = null;
+  $("#suggest-panel").hidden = true;
+  document.querySelector('[data-panel="fences"]').hidden = tab !== "fences";
+}
+async function openSuggest() {
+  closeSuggest();
+  const panel = $("#suggest-panel");
+  document.querySelector('[data-panel="fences"]').hidden = true;
+  panel.hidden = false;
+  suggestState = { kind: "", radius: 3000, results: null, error: "", busy: false, picked: -1, layer: L.layerGroup().addTo(map), home: "" };
+  drawSuggest();
+  if (!placeKinds) {
+    try { placeKinds = (await api("GET", "/api/places/kinds")).kinds; } catch (err) { placeKinds = []; suggestState && (suggestState.error = err.message); }
+    drawSuggest();
   }
-  const have = new Set(places.map((p) => p.name.toLowerCase()));
-  found = found.filter((p) => !have.has(p.name.toLowerCase()));
-  if (!found.length) { body.replaceChildren(el("p", { class: "muted" }, "Nothing new to suggest within about 3 km.")); return; }
-  const checks = found.map((p) => { const b = el("input", { type: "checkbox", class: "switch", role: "switch" }); b.checked = p.category !== "Schools" ? true : false; return [p, b]; });
-  const list = el("ul", { class: "nearby-list" }, ...checks.map(([p, b]) => el("li", {}, el("label", {}, b, el("span", { class: "grow" }, `${p.name} `, el("small", { class: "muted" }, `${p.category} · ${p.meters < 1000 ? p.meters + " m" : (p.meters / 1000).toFixed(1) + " km"}`))))));
-  const add = el("button", { type: "button" }, "Add the ticked ones as fences");
-  add.addEventListener("click", async () => {
+}
+function suggestHome() {
+  const homes = places.filter((p) => /^home$/i.test(p.name.trim()));
+  return { homes, home: homes.find((h) => h.id === suggestState.home) || (homes.length === 1 ? homes[0] : null) };
+}
+function drawSuggest() {
+  const st = suggestState;
+  if (!st) return;
+  const panel = $("#suggest-panel");
+  const close = el("button", { type: "button", class: "icon-btn", title: "Close", "aria-label": "Close Suggest Fences", onclick: closeSuggest }, iconNode("close"));
+  const named = (n) => places.some((p) => p.name.trim().toLowerCase() === n);
+  const own = ["Home", "Work"].filter((n) => !named(n.toLowerCase())).map((n) =>
+    el("button", { type: "button", class: "tonal", onclick: () => openPlaceDialog({ name: n }) }, "+ " + n));
+  const parts = [el("div", { class: "suggest-head" }, el("h2", {}, "Suggest Fences"), close)];
+  if (own.length) parts.push(el("div", { class: "row suggest-own" }, ...own), el("p", { class: "muted small" }, "Search the address or pick the spot on the map."));
+  const { homes, home } = suggestHome();
+  if (!homes.length) {
+    parts.push(el("p", { class: "muted" }, "Add your Home fence first: suggestions are looked for around it."));
+    panel.replaceChildren(...parts);
+    return;
+  }
+  const field = [];
+  if (homes.length > 1) {
+    const which = el("select", { "aria-label": "Around which Home" }, el("option", { value: "" }, "Choose which Home"), ...homes.map((h) => el("option", { value: h.id }, `${h.name} (${circleName(h.circleId) || "fence"})`)));
+    which.value = st.home;
+    which.addEventListener("change", () => { st.home = which.value; st.results = null; drawSuggest(); });
+    field.push(el("label", {}, "Around", which));
+  }
+  const kind = el("select", { "aria-label": "Kind of place" }, el("option", { value: "" }, placeKinds ? "Choose a kind of place" : "Loading…"));
+  const groups = {};
+  (placeKinds || []).forEach((k) => (groups[k.group] = groups[k.group] || []).push(k));
+  for (const [g, ks] of Object.entries(groups)) kind.append(el("optgroup", { label: g }, ...ks.map((k) => el("option", { value: k.id }, k.name))));
+  kind.value = st.kind;
+  const radius = el("select", { "aria-label": "How far from Home" }, ...SUGGEST_RADII.map((m) => el("option", { value: String(m) }, "Within " + fmtDistance(m))));
+  radius.value = String(st.radius);
+  const go = el("button", { type: "submit", disabled: !home || !kind.value || st.busy ? "" : null }, st.busy ? "Looking…" : "Search");
+  kind.addEventListener("change", () => { st.kind = kind.value; go.disabled = !home || !kind.value; });
+  radius.addEventListener("change", () => { st.radius = +radius.value; });
+  const form = el("form", { class: "suggest-form" }, ...field, el("label", {}, "Look for", kind), el("label", {}, "How far", radius), go);
+  form.addEventListener("submit", (e) => { e.preventDefault(); searchSuggest(); });
+  parts.push(form);
+  if (st.error) parts.push(el("div", { class: "suggest-error", role: "alert" }, el("p", {}, st.error), el("button", { type: "button", class: "secondary", onclick: searchSuggest }, "Try again")));
+  if (st.results) {
+    if (!st.results.length) parts.push(el("p", { class: "muted" }, `None found within ${fmtDistance(st.radius)} of ${home ? home.name : "Home"}. Try further, or another kind.`));
+    else parts.push(el("ul", { class: "list suggest-results", "aria-label": "Suggestions" }, ...st.results.map((r, i) => suggestRow(r, i, home))));
+    parts.push(el("p", { class: "muted small" }, "From OpenStreetMap. Only Home's spot is sent to look."));
+  }
+  panel.replaceChildren(...parts);
+}
+async function searchSuggest() {
+  const st = suggestState;
+  const { home } = suggestHome();
+  if (!st || !home || !st.kind) return;
+  st.busy = true; st.error = ""; st.results = null; st.picked = -1; st.layer.clearLayers();
+  drawSuggest();
+  try {
+    const found = (await api("GET", `/api/places/nearby?lat=${home.lat}&lon=${home.lon}&r=${st.radius}&kind=${encodeURIComponent(st.kind)}`)).places || [];
+    if (suggestState !== st) return;
+    const have = new Set(places.map((p) => p.name.trim().toLowerCase()));
+    st.results = found.filter((p) => !have.has(p.name.trim().toLowerCase())).map((p) => ({ ...p, size: 60, added: false }));
+  } catch (err) {
+    if (suggestState !== st) return;
+    st.error = err.message;
+  }
+  st.busy = false;
+  drawSuggest();
+}
+function pickSuggestion(i, home) {
+  const st = suggestState, r = st.results[i];
+  st.picked = i;
+  st.layer.clearLayers();
+  L.circle([r.lat, r.lon], { radius: r.size, color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#6750a4", weight: 2, fillOpacity: 0.15 }).addTo(st.layer);
+  L.circleMarker([r.lat, r.lon], { radius: 6, weight: 2, fillOpacity: 1 }).bindTooltip(r.name).addTo(st.layer);
+  // The suggestion and Home together, so how far it is reads at a glance.
+  map.flyToBounds(L.latLngBounds([[r.lat, r.lon], [home.lat, home.lon]]).pad(0.15), { padding: [40, 40], maxZoom: 17, duration: 0.8 });
+  document.querySelectorAll(".suggest-results > li").forEach((li, k) => li.classList.toggle("picked", k === i));
+}
+function suggestRow(r, i, home) {
+  const name = el("input", { value: r.name, maxlength: "60", "aria-label": "Fence name" });
+  const size = el("input", { type: "number", min: "30", max: "5000", step: "10", value: String(r.size), "aria-label": "Fence size, radius in meters", class: "suggest-size" });
+  name.addEventListener("input", () => { r.name = name.value; });
+  size.addEventListener("input", () => { r.size = Math.max(30, Math.min(5000, +size.value || 60)); if (suggestState.picked === i) pickSuggestion(i, home); });
+  const add = el("button", { type: "button", class: r.added ? "secondary" : "", disabled: r.added ? "" : null }, r.added ? "Added" : "Add");
+  add.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (!r.name.trim()) { name.focus(); return; }
     add.disabled = true;
-    const circle = (home && home.circleId) || (circles[0] && circles[0].id);
-    let n = 0;
-    for (const [p, b] of checks) {
-      if (!b.checked) continue;
-      try { await api("POST", isAdmin() ? "/api/admin/places" : "/api/places", { circleId: circle, name: p.name, lat: p.lat, lon: p.lon, radius: Number(/^(US|GB|LR|MM)$/.test((navigator.language || "").split("-")[1] || "") ? 46 : 50) + 10, kind: p.kind, category: p.category }); n++; } catch (_) {}
-    }
-    dlg.close(); toast(`Added ${n} ${n === 1 ? "fence" : "fences"}`); refresh();
+    try {
+      await api("POST", "/api/admin/places", { circleId: home.circleId || (circles[0] && circles[0].id), name: r.name.trim(), lat: r.lat, lon: r.lon, radius: r.size, kind: r.kind, category: r.category });
+      r.added = true; add.textContent = "Added"; add.className = "secondary";
+      toast(`Added the fence ${r.name.trim()}`);
+      refresh();
+    } catch (err) { add.disabled = false; alert(err.message); }
   });
-  body.replaceChildren(el("p", { class: "muted small" }, "Found by asking OpenStreetMap about this area (only the spot's coordinates are sent). Tick the ones that matter."), list, add);
-});
+  const li = el("li", { class: "suggest-row" + (suggestState.picked === i ? " picked" : ""), tabindex: "0" },
+    el("div", { class: "grow" }, name, el("div", { class: "row suggest-meta" }, el("span", { class: "muted small" }, `${fmtDistance(r.metres)} away · ${r.category}`), el("label", { class: "small" }, "Size (m)", size))), add);
+  li.addEventListener("click", (e) => { if (!e.target.closest("input, button")) pickSuggestion(i, home); });
+  li.addEventListener("focusin", (e) => { if (e.target === li) pickSuggestion(i, home); });
+  li.addEventListener("keydown", (e) => { if (e.target === li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickSuggestion(i, home); } });
+  return li;
+}
+$("#look-around-btn").addEventListener("click", () => openSuggest());
+document.querySelectorAll(".tabs [data-tab]").forEach((b) => b.addEventListener("click", closeSuggest));
 
 // ---- Maintenance: everything the family looks after. Homes (Home care), vehicles (Vehicles)
 // and everything else (appliances, computers, servers, their own kinds) each keep their own

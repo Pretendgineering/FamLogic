@@ -1,10 +1,9 @@
 package main
 
-// "Find shops, fuel stations and schools near home": the first time a family sets up
-// a Home fence, FamLogic can offer fences for the places around it. It asks
-// OpenStreetMap's Overpass service (OVERPASS_URL, or "off") for named shops, fuel
-// stations and schools within a few kilometres; only the coordinates of the search
-// center are sent. The family ticks the ones they want and each becomes a fence.
+// Suggest Fences: around a family's Home fence, FamLogic can suggest fences for one kind of
+// place at a time (pharmacies, parks, gas stations…) within a chosen distance. It asks
+// OpenStreetMap's Overpass service (OVERPASS_URL, or "off"); only the coordinates of the
+// search center are sent. Nothing becomes a fence until someone adds it.
 
 import (
 	"context"
@@ -16,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,20 +76,21 @@ func overpassAsk(q string) (*overpassAnswer, error) {
 			out <- got{a, err}
 		}(u)
 	}
-	var last error
+	reasons := []string{}
 	for range urls {
 		g := <-out
 		if g.err == nil {
 			return g.a, nil
 		}
-		if last == nil || ctx.Err() == nil {
-			last = g.err
+		if ctx.Err() == nil && !slices.Contains(reasons, g.err.Error()) {
+			reasons = append(reasons, g.err.Error())
 		}
 	}
 	if ctx.Err() != nil {
 		return nil, errors.New("the map services are slow right now")
 	}
-	return nil, last
+	// Each server's own reason (they often differ: one busy, the other turning apps away).
+	return nil, errors.New(strings.Join(reasons, "; "))
 }
 
 // overpassWait is how long looking around may take in all (a phone waits a little longer).
@@ -110,14 +111,37 @@ func overpassOne(ctx context.Context, u, q string) (*overpassAnswer, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("the map service answered %d (%s)", resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, errors.New("the map service stopped part way")
+	}
 	var a overpassAnswer
-	switch err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&a); {
+	switch err := json.Unmarshal(body, &a); {
 	case err != nil:
-		return nil, errors.New("the map service is busy and sent a page instead of places")
+		return nil, errors.New(pageReason(string(body)))
 	case len(a.Elements) == 0 && strings.Contains(a.Remark, "error"):
+		if strings.Contains(a.Remark, "timed out") || strings.Contains(a.Remark, "timeout") {
+			return nil, errors.New("the map service is busy and ran out of time")
+		}
 		return nil, errors.New("the map service is busy and gave up")
 	}
 	return &a, nil
+}
+
+// pageReason says what a web page sent in place of places means. Busy public Overpass
+// servers answer 200 with an HTML page: a rate limit, a timeout, or a check for robots
+// (which an app can't pass, so that server isn't usable from here).
+func pageReason(page string) string {
+	p := strings.ToLower(page)
+	switch {
+	case strings.Contains(p, "rate_limited") || strings.Contains(p, "too many requests"):
+		return "the map service is busy: too many requests from this server just now"
+	case strings.Contains(p, "timeout") || strings.Contains(p, "timed out"):
+		return "the map service is busy and ran out of time"
+	case strings.Contains(p, "robot") || strings.Contains(p, "captcha") || strings.Contains(p, "anubis") || strings.Contains(p, "challenge"):
+		return "the map service is busy and asked whether we're a robot, which an app can't answer"
+	}
+	return "the map service is busy and sent a web page instead of places"
 }
 
 type NearbyPlace struct {
@@ -125,8 +149,106 @@ type NearbyPlace struct {
 	Lat      float64 `json:"lat"`
 	Lon      float64 `json:"lon"`
 	Kind     string  `json:"kind"`     // grocery, fuel or ""
-	Category string  `json:"category"` // Shops, Fuel, Schools
+	Category string  `json:"category"` // the fence group it would go in: Shops, Fuel, Schools…
 	Metres   int     `json:"metres"`
+}
+
+// placeKind is one kind of place to suggest fences for: what to ask OpenStreetMap for
+// (Overpass tag filters, each "[key=value]" or "[key~regex]"), the group its fences go in,
+// and the fence kind the app knows ("grocery" for the shopping list, "fuel" for fill-ups).
+type placeKind struct {
+	ID, Name, Group, Category, Kind string
+	Filters                         []string
+}
+
+// PlaceKinds are the kinds of place Suggest Fences looks for, one at a time.
+var PlaceKinds = []placeKind{
+	{"grocery", "Groceries and supermarkets", "Shopping", "Shops", "grocery", []string{`["shop"~"^(supermarket|grocery|greengrocer)$"]`}},
+	{"pharmacy", "Pharmacies", "Shopping", "Health", "", []string{`["amenity"="pharmacy"]`, `["shop"="chemist"]`}},
+	{"convenience", "Convenience stores", "Shopping", "Shops", "grocery", []string{`["shop"="convenience"]`}},
+	{"mall", "Shopping centres", "Shopping", "Shops", "", []string{`["shop"~"^(mall|department_store)$"]`}},
+	{"fuel", "Gas stations", "Getting around", "Fuel", "fuel", []string{`["amenity"="fuel"]`}},
+	{"charging", "EV chargers", "Getting around", "Fuel", "", []string{`["amenity"="charging_station"]`}},
+	{"transit", "Transit stations", "Getting around", "Transit", "", []string{`["railway"="station"]`, `["amenity"="bus_station"]`, `["public_transport"="station"]`}},
+	{"parking", "Parking", "Getting around", "Parking", "", []string{`["amenity"="parking"]`}},
+	{"airport", "Airports", "Getting around", "Travel", "", []string{`["aeroway"="aerodrome"]["iata"]`}},
+	{"school", "Schools", "Learning", "Schools", "", []string{`["amenity"="school"]`}},
+	{"daycare", "Daycares and nurseries", "Learning", "Schools", "", []string{`["amenity"~"^(kindergarten|childcare)$"]`}},
+	{"college", "Colleges and universities", "Learning", "Schools", "", []string{`["amenity"~"^(college|university)$"]`}},
+	{"library", "Libraries", "Learning", "Libraries", "", []string{`["amenity"="library"]`}},
+	{"playground", "Playgrounds", "Learning", "Parks", "", []string{`["leisure"="playground"]`}},
+	{"park", "Parks", "Outdoors and sport", "Parks", "", []string{`["leisure"="park"]`}},
+	{"trail", "Trails", "Outdoors and sport", "Parks", "", []string{`["route"="hiking"]`, `["leisure"="nature_reserve"]`}},
+	{"sports", "Sports fields", "Outdoors and sport", "Sport", "", []string{`["leisure"~"^(pitch|sports_centre|stadium)$"]`}},
+	{"gym", "Gyms", "Outdoors and sport", "Sport", "", []string{`["leisure"="fitness_centre"]`}},
+	{"community", "Community centres", "Outdoors and sport", "Community", "", []string{`["amenity"="community_centre"]`}},
+	{"hospital", "Hospitals", "Health", "Health", "", []string{`["amenity"="hospital"]`}},
+	{"clinic", "Clinics and doctors", "Health", "Health", "", []string{`["amenity"~"^(clinic|doctors)$"]`}},
+	{"dentist", "Dentists", "Health", "Health", "", []string{`["amenity"="dentist"]`}},
+	{"urgent", "Urgent care", "Health", "Health", "", []string{`["healthcare"="urgent_care"]`, `["urgent_care"="yes"]`}},
+	{"restaurant", "Restaurants", "Food and fun", "Food", "", []string{`["amenity"~"^(restaurant|fast_food)$"]`}},
+	{"cafe", "Cafés", "Food and fun", "Food", "", []string{`["amenity"="cafe"]`}},
+	{"cinema", "Cinemas", "Food and fun", "Fun", "", []string{`["amenity"="cinema"]`}},
+	{"fun", "Entertainment", "Food and fun", "Fun", "", []string{`["amenity"~"^(theatre|arts_centre)$"]`, `["leisure"~"^(bowling_alley|amusement_arcade|water_park|miniature_golf|trampoline_park)$"]`, `["tourism"~"^(zoo|aquarium|theme_park|museum)$"]`}},
+	{"worship", "Places of worship", "Community", "Community", "", []string{`["amenity"="place_of_worship"]`}},
+	{"post", "Post offices", "Community", "Community", "", []string{`["amenity"="post_office"]`}},
+	{"government", "Government offices", "Community", "Community", "", []string{`["amenity"~"^(townhall|courthouse)$"]`, `["office"="government"]`}},
+}
+
+// commonKinds are what an older app's "look around" asks for: shops, fuel and schools.
+var commonKinds = []string{"grocery", "convenience", "fuel", "school", "daycare"}
+
+func placeKindByID(id string) *placeKind {
+	for i := range PlaceKinds {
+		if PlaceKinds[i].ID == id {
+			return &PlaceKinds[i]
+		}
+	}
+	return nil
+}
+
+// kindOf says which of the asked-for kinds a place OpenStreetMap sent back is.
+func kindOf(tags map[string]string, asked []*placeKind) *placeKind {
+	for _, k := range asked {
+		for _, f := range k.Filters {
+			if tagsMatch(tags, f) {
+				return k
+			}
+		}
+	}
+	return asked[0]
+}
+
+// tagsMatch checks a place's tags against one filter like ["amenity"="fuel"] or
+// ["shop"~"^(a|b)$"] or ["aeroway"="aerodrome"]["iata"].
+func tagsMatch(tags map[string]string, filter string) bool {
+	for _, part := range strings.Split(strings.Trim(filter, "[]"), "][") {
+		key, val, eq := strings.Cut(part, "=")
+		re := false
+		if !eq {
+			key, val, re = strings.Cut(part, "~")
+			if !re {
+				if _, ok := tags[strings.Trim(part, `"`)]; !ok {
+					return false
+				}
+				continue
+			}
+		}
+		got, ok := tags[strings.Trim(key, `"`)]
+		if !ok {
+			return false
+		}
+		val = strings.Trim(val, `"`)
+		if re {
+			opts := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSuffix(strings.TrimPrefix(val, "^("), ")$"), "^"), "$")
+			if !slices.Contains(strings.Split(opts, "|"), got) {
+				return false
+			}
+		} else if got != val {
+			return false
+		}
+	}
+	return true
 }
 
 var (
@@ -146,7 +268,9 @@ func distanceM(aLat, aLon, bLat, bLon float64) float64 {
 	return math.Hypot(dLat, dLon)
 }
 
-// GET /api/places/nearby?lat=&lon=&r=3000 (grown-ups): named shops, fuel stations and schools near a point.
+// GET /api/places/nearby?lat=&lon=&r=3000&kind=pharmacy (grown-ups): named places of one kind
+// (PlaceKinds) within r metres of a point, nearest first. With no kind: shops, fuel and schools,
+// as older apps ask. GET /api/places/kinds lists the kinds.
 func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !isAdult(me) {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
@@ -163,10 +287,23 @@ func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *
 		writeError(w, http.StatusBadRequest, "where? (lat and lon)")
 		return
 	}
-	if rad < 500 || rad > 8000 {
+	if rad < 200 || rad > 25000 {
 		rad = 3000
 	}
-	key := fmt.Sprintf("%.3f,%.3f,%d", lat, lon, rad)
+	asked := []*placeKind{}
+	if id := r.URL.Query().Get("kind"); id != "" {
+		k := placeKindByID(id)
+		if k == nil {
+			writeError(w, http.StatusBadRequest, "no such kind of place")
+			return
+		}
+		asked = append(asked, k)
+	} else {
+		for _, id := range commonKinds {
+			asked = append(asked, placeKindByID(id))
+		}
+	}
+	key := fmt.Sprintf("%.3f,%.3f,%d,%s", lat, lon, rad, r.URL.Query().Get("kind"))
 	nearbyMu.Lock()
 	c, ok := nearbyCache[key]
 	nearbyMu.Unlock()
@@ -174,8 +311,15 @@ func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *
 		writeJSON(w, http.StatusOK, map[string]any{"places": c.list})
 		return
 	}
-	q := fmt.Sprintf(`[out:json][timeout:18];(nwr["shop"~"^(supermarket|convenience|grocery|greengrocer)$"](around:%d,%f,%f);nwr["amenity"="fuel"](around:%d,%f,%f);nwr["amenity"~"^(school|kindergarten)$"](around:%d,%f,%f););out center 120;`,
-		rad, lat, lon, rad, lat, lon, rad, lat, lon)
+	// Only named places of the kinds asked for, so the query stays small (busy public servers
+	// give up on big ones).
+	parts := ""
+	for _, k := range asked {
+		for _, f := range k.Filters {
+			parts += fmt.Sprintf(`nwr%s["name"](around:%d,%f,%f);`, f, rad, lat, lon)
+		}
+	}
+	q := fmt.Sprintf(`[out:json][timeout:18];(%s);out center 80;`, parts)
 	data, err := overpassAsk(q)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "couldn't look around: "+err.Error()+". Try again in a minute, or add fences on the map.")
@@ -196,14 +340,11 @@ func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *
 			continue
 		}
 		p := NearbyPlace{Name: name, Lat: la, Lon: lo, Metres: int(distanceM(lat, lon, la, lo))}
-		switch {
-		case el.Tags["amenity"] == "fuel":
-			p.Kind, p.Category = "fuel", "Fuel"
-		case el.Tags["amenity"] == "school" || el.Tags["amenity"] == "kindergarten":
-			p.Category = "Schools"
-		default:
-			p.Kind, p.Category = "grocery", "Shops"
+		if p.Metres > rad+200 { // a big park or campus whose middle is further away
+			continue
 		}
+		k := kindOf(el.Tags, asked)
+		p.Kind, p.Category = k.Kind, k.Category
 		if k := p.Category + "|" + strings.ToLower(name) + fmt.Sprintf("|%d", p.Metres/150); seen[k] {
 			continue
 		} else {
@@ -212,11 +353,15 @@ func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *
 		out = append(out, p)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Metres < out[j].Metres })
-	// Twelve of each at most, the nearest first.
+	// The nearest: twelve of each group when looking around generally, thirty of one kind.
+	most := 12
+	if len(asked) == 1 {
+		most = 30
+	}
 	per := map[string]int{}
 	list := []NearbyPlace{}
 	for _, p := range out {
-		if per[p.Category] < 12 {
+		if per[p.Category] < most {
 			per[p.Category]++
 			list = append(list, p)
 		}
@@ -225,4 +370,13 @@ func (s *Server) handleNearbyPlaces(w http.ResponseWriter, r *http.Request, me *
 	nearbyCache[key] = nearbyEntry{at: time.Now(), list: list}
 	nearbyMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"places": list})
+}
+
+// GET /api/places/kinds: the kinds of place Suggest Fences can look for, in their groups.
+func (s *Server) handlePlaceKinds(w http.ResponseWriter, r *http.Request, me *Member) {
+	out := []map[string]string{}
+	for _, k := range PlaceKinds {
+		out = append(out, map[string]string{"id": k.ID, "name": k.Name, "group": k.Group})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"kinds": out})
 }

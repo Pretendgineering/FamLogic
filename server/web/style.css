@@ -1830,3 +1830,22 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .list-details { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .list-box { transition: none; } }
 .list-boxes > .list-box { margin: 0; }
+
+/* Suggest Fences: beside the map, never over it. */
+.suggest-panel { display: flex; flex-direction: column; gap: 10px; }
+.suggest-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.suggest-head h2 { margin: 0; }
+.suggest-own { gap: 8px; flex-wrap: wrap; }
+.suggest-form { display: flex; flex-direction: column; gap: 8px; }
+.suggest-form label { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.suggest-error { border-left: 3px solid var(--danger, #b3261e); padding: 4px 10px; }
+.suggest-error p { margin: 0 0 6px; }
+.suggest-results { max-height: 52vh; overflow: auto; }
+.suggest-results > li { align-items: flex-start; gap: 8px; cursor: pointer; border-radius: 12px; }
+.suggest-results > li.picked { background: var(--accent-soft, rgba(103, 80, 164, .12)); }
+.suggest-results input:not(.suggest-size) { width: 100%; }
+.suggest-meta { gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.suggest-meta label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.suggest-size { width: 5.5em; }
+.suggest-head .icon-btn { background: transparent; border: 0; box-shadow: none; padding: 0; width: 40px; height: 40px; display: grid; place-items: center; color: var(--text); }
+.suggest-head .icon-btn svg { width: 20px; height: 20px; }

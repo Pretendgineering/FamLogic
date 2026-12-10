@@ -64,18 +64,18 @@ func TestNearbyPlaces(t *testing.T) {
 	}))
 	defer gaveUp.Close()
 	overpassURL, overpassBackup = page.URL, fake.URL
-	if st, out := f.e.status("GET", "/api/places/nearby?lat=42&lon=-75", f.mom, nil); st != 200 || len(out["places"].([]any)) != 3 {
+	if st, out := f.e.status("GET", "/api/places/nearby?lat=40.01&lon=-75", f.mom, nil); st != 200 || len(out["places"].([]any)) != 3 {
 		t.Fatalf("page then backup: %d %v", st, out)
 	}
 	overpassURL, overpassBackup = gaveUp.URL, page.URL
-	st, out = f.e.status("GET", "/api/places/nearby?lat=43&lon=-75", f.mom, nil)
-	if msg, _ := out["error"].(string); st != 502 || !strings.Contains(msg, "busy") || strings.Contains(msg, "odd") || strings.Contains(msg, "43") {
+	st, out = f.e.status("GET", "/api/places/nearby?lat=40.03&lon=-75", f.mom, nil)
+	if msg, _ := out["error"].(string); st != 502 || !strings.Contains(msg, "busy") || strings.Contains(msg, "odd") || strings.Contains(msg, "40.03") {
 		t.Fatalf("both bad: %d %v", st, out)
 	}
 	overpassURL = busy.URL
 	// Both refuse: the error says what the map service answered.
 	overpassBackup = busy.URL
-	st, out = f.e.status("GET", "/api/places/nearby?lat=41&lon=-75", f.mom, nil)
+	st, out = f.e.status("GET", "/api/places/nearby?lat=40.02&lon=-75", f.mom, nil)
 	if msg, _ := out["error"].(string); st != 502 || !strings.Contains(msg, "429") {
 		t.Fatalf("both busy: %d %v", st, out)
 	}
@@ -109,5 +109,66 @@ func TestNearbySlowServer(t *testing.T) {
 	start = time.Now()
 	if _, err := overpassAsk("q"); err == nil || !strings.Contains(err.Error(), "slow") || time.Since(start) > 3*time.Second {
 		t.Fatalf("both slow: %v after %v", err, time.Since(start))
+	}
+}
+
+// Suggest Fences looks for one kind of place at a time, within the radius asked for: the query
+// names only that kind, places further than the radius are left out, and each comes back in
+// its fence group. A web page from a server that checks for robots says so.
+func TestNearbyOneKind(t *testing.T) {
+	var asked atomic.Value
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		asked.Store(r.Form.Get("data"))
+		w.Write([]byte(`{"elements":[
+		 {"type":"node","lat":51.501,"lon":-0.1,"tags":{"name":"Elm Pharmacy","amenity":"pharmacy"}},
+		 {"type":"node","lat":51.502,"lon":-0.1,"tags":{"name":"High St Chemist","shop":"chemist"}},
+		 {"type":"node","lat":51.6,"lon":-0.1,"tags":{"name":"Far Pharmacy","amenity":"pharmacy"}}]}`))
+	}))
+	defer fake.Close()
+	robots := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("<html><title>Making sure you're not a bot!</title> Anubis challenge</html>"))
+	}))
+	defer robots.Close()
+	old, oldBackup := overpassURL, overpassBackup
+	defer func() { overpassURL, overpassBackup = old, oldBackup }()
+	overpassURL, overpassBackup = fake.URL, ""
+	f := newChatFamily(t)
+	st, out := f.e.status("GET", "/api/places/nearby?lat=51.5&lon=-0.1&r=1000&kind=pharmacy", f.mom, nil)
+	if st != 200 {
+		t.Fatalf("pharmacies: %d %v", st, out)
+	}
+	q, _ := asked.Load().(string)
+	if !strings.Contains(q, `"amenity"="pharmacy"`) || !strings.Contains(q, "around:1000,") || strings.Contains(q, "fuel") || !strings.Contains(q, `["name"]`) {
+		t.Fatalf("query: %s", q)
+	}
+	list := out["places"].([]any)
+	if len(list) != 2 || list[0].(map[string]any)["category"] != "Health" || list[1].(map[string]any)["name"] != "High St Chemist" {
+		t.Fatalf("places: %v", list)
+	}
+	if st, _ := f.e.status("GET", "/api/places/nearby?lat=51.5&lon=-0.1&kind=volcanoes", f.mom, nil); st != 400 {
+		t.Fatalf("unknown kind: %d", st)
+	}
+	if st, out := f.e.status("GET", "/api/places/kinds", f.mom, nil); st != 200 || len(out["kinds"].([]any)) != len(PlaceKinds) {
+		t.Fatalf("kinds: %d %v", st, out)
+	}
+	overpassURL = robots.URL
+	st, out = f.e.status("GET", "/api/places/nearby?lat=51.51&lon=-0.1&kind=cafe", f.mom, nil)
+	if msg, _ := out["error"].(string); st != 502 || !strings.Contains(msg, "robot") {
+		t.Fatalf("robot check: %d %v", st, out)
+	}
+	for _, c := range []struct {
+		tags   map[string]string
+		filter string
+		want   bool
+	}{
+		{map[string]string{"shop": "greengrocer"}, `["shop"~"^(supermarket|grocery|greengrocer)$"]`, true},
+		{map[string]string{"shop": "bakery"}, `["shop"~"^(supermarket|grocery|greengrocer)$"]`, false},
+		{map[string]string{"aeroway": "aerodrome", "iata": "LHR"}, `["aeroway"="aerodrome"]["iata"]`, true},
+		{map[string]string{"aeroway": "aerodrome"}, `["aeroway"="aerodrome"]["iata"]`, false},
+	} {
+		if tagsMatch(c.tags, c.filter) != c.want {
+			t.Errorf("tagsMatch(%v, %s) != %v", c.tags, c.filter, c.want)
+		}
 	}
 }
