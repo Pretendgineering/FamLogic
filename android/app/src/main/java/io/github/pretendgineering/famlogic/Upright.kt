@@ -4,7 +4,15 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.OrientationEventListener
+import android.view.Surface
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -46,19 +54,65 @@ object Upright {
 @Composable
 fun KeepPutOnGlass() {
     val context = LocalContext.current
-    DisposableEffect(Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(context, lifecycle) {
         val activity = context.findActivity()
         val before = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        // Surface rotation and OrientationEventListener angles run in opposite directions.
+        @Suppress("DEPRECATION")
+        val rotation = activity?.windowManager?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+        val initial = when (rotation) {
+            Surface.ROTATION_90 -> 270
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 90
+            else -> 0
+        }
+        val handler = Handler(Looper.getMainLooper())
+        fun autoRotate() = Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+        val controller = RotationController(initial, autoRotate())
+        Upright.turn = initial
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
+        val settle = Runnable {
+            if (!autoRotate()) controller.setEnabled(false)
+            Upright.turn = controller.settle()
+        }
         val listener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
-                val next = Upright.snap(orientation, Upright.turn)
-                if (next != Upright.turn) Upright.turn = next
+                if (controller.observe(orientation)) {
+                    handler.removeCallbacks(settle)
+                    handler.postDelayed(settle, 350L)
+                }
             }
         }
-        if (listener.canDetectOrientation()) listener.enable()
+        val observer = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                handler.removeCallbacks(settle)
+                val candidate = controller.setEnabled(autoRotate())
+                if (candidate && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) handler.postDelayed(settle, 350L)
+            }
+        }
+        context.contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, observer)
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (controller.setEnabled(autoRotate())) handler.postDelayed(settle, 350L)
+                    if (listener.canDetectOrientation()) listener.enable()
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    listener.disable()
+                    handler.removeCallbacks(settle)
+                    controller.cancel()
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(lifecycleObserver)
         onDispose {
+            lifecycle.removeObserver(lifecycleObserver)
+            context.contentResolver.unregisterContentObserver(observer)
             listener.disable()
+            handler.removeCallbacks(settle)
+            controller.cancel()
             Upright.turn = 0
             activity?.requestedOrientation = before
         }
