@@ -77,12 +77,17 @@ object Assistant {
     /** Bumped when the server's features change (Assistant switched on or off in the console). */
     var featuresSeen by androidx.compose.runtime.mutableIntStateOf(0)
 
+    /** The server's features and which modules are on, as last heard: the whole app redraws from these. */
+    var liveFeatures by androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
+
     /** Keeps the server's features up to date, from any screen that hears them. */
     fun noteFeatures(prefs: Prefs, features: Set<String>) {
         if (features.isNotEmpty() && features != prefs.serverFeatures) {
             prefs.serverFeatures = features
             featuresSeen++
         }
+        // A module switched on or off shows straight away, on every screen (not after a restart).
+        if (features.isNotEmpty() && features != liveFeatures) liveFeatures = features
     }
 
     fun available(prefs: Prefs): Boolean {

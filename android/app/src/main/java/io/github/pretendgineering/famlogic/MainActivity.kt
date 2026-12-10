@@ -1,5 +1,10 @@
 package io.github.pretendgineering.famlogic
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import android.net.Uri
@@ -31,7 +36,10 @@ class MainActivity : ComponentActivity() {
     private var invite by mutableStateOf<Pair<String, String>?>(null) // server, code from an invite link
     private var focusMember by mutableStateOf<String?>(null) // from tapping an alert about someone
     private var joinCircleCode by mutableStateOf<String?>(null) // an invite link opened while signed in
-    private var features by mutableStateOf<Set<String>>(emptySet()) // what the server does, and which modules are on
+    // What the server does, and which modules are on: shared with every screen that hears from the server.
+    private var features: Set<String>
+        get() = Assistant.liveFeatures
+        set(v) { Assistant.liveFeatures = v }
     private var tab by mutableStateOf(Tab.Home)
     private var settingsRequest by mutableStateOf<String?>(null) // the home screen asked for settings: "full" or "limited"
     private var settingsFrom by mutableStateOf<Tab?>(null) // where Settings was opened from, to go back to
@@ -47,6 +55,20 @@ class MainActivity : ComponentActivity() {
         joined = prefs.joined
         features = prefs.serverFeatures
         handleIntent(intent)
+        // Whatever screen is open, the app keeps up with the family's switches and this person's
+        // account (modules on or off, their own app choices), so nothing waits for a restart.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    if (prefs.joined) runCatching { Api(prefs.serverUrl, prefs.token).members(since = Long.MAX_VALUE / 2) }.getOrNull()?.let { res ->
+                        res.members.find { it.id == prefs.memberId }?.let { prefs.role = it.role; prefs.access = it.access }
+                        Access.update(this@MainActivity, res)
+                        Assistant.noteFeatures(prefs, res.features)
+                    }
+                    delay(30_000)
+                }
+            }
+        }
 
         setContent {
             FamLogicTheme {

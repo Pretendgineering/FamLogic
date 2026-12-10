@@ -19,6 +19,8 @@ object Access {
     var home by mutableStateOf<List<String>>(emptyList())
     /** False until this person has a Home of their own; then even an empty one is kept. */
     var homeSet by mutableStateOf(false)
+    /** Home layouts saved by name, from the account. */
+    var homePresets by mutableStateOf<List<HomePreset>>(emptyList())
     var pinSet by mutableStateOf(false)
     var isChild by mutableStateOf(false)
     /** "phone", "interactive" (a tablet people use) or "display" (a family dashboard on the wall). */
@@ -74,10 +76,12 @@ object Access {
         p.kidPreset = res.kidPreset
         p.homeTiles = res.home.orEmpty()
         p.homeSet = res.home != null
+        homePresets = res.homePresets
         p.pinSet = res.pinSet
         p.bigUi = res.big
         p.pictureIcons = res.pictures
         load(context)
+        AccountPrefs.apply(context, res.appPrefs)
     }
 
     fun setDeviceMode(context: Context, mode: String) {

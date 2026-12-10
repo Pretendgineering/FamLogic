@@ -6,8 +6,17 @@ import androidx.core.content.edit
 
 /** Everything the app remembers, in plain SharedPreferences. */
 class Prefs(context: Context) {
+    private val app: Context = context.applicationContext
     private val sp: SharedPreferences =
-        context.applicationContext.getSharedPreferences("famlogic", Context.MODE_PRIVATE)
+        app.getSharedPreferences("famlogic", Context.MODE_PRIVATE)
+
+    /** Whether this phone has its own value for a setting (not just the default). */
+    fun has(key: String) = sp.contains(key)
+
+    /** Account-kept choices (see [AccountPrefs]) made here and not yet on the server. */
+    var accountPrefsPending: Set<String>
+        get() = sp.getStringSet("account_prefs_pending", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit { putStringSet("account_prefs_pending", v) }
 
     /** The picture frame tile's photos on this device: "photos:uri|uri…", "immich:<shared link>" or "family". */
     var frameSource: String
@@ -200,17 +209,17 @@ class Prefs(context: Context) {
     /** This device's color palette (see Theme.kt): dracula, purple, paper, forest, ocean or contrast. */
     var appTheme: String
         get() = sp.getString("app_theme", "dracula") ?: "dracula"
-        set(v) = sp.edit { putString("app_theme", v) }
+        set(v) { sp.edit { putString("app_theme", v) }; AccountPrefs.changed(app, "app_theme") }
 
     /** Hobbit Door's secret: the hobbits' seven meals in place of the usual meal names. */
     var hobbitMeals: Boolean
         get() = sp.getBoolean("hobbit_meals", false)
-        set(v) = sp.edit { putBoolean("hobbit_meals", v) }
+        set(v) { sp.edit { putBoolean("hobbit_meals", v) }; AccountPrefs.changed(app, "hobbit_meals") }
 
     /** "system", "light" or "dark". */
     var darkMode: String
         get() = sp.getString("dark_mode", "system") ?: "system"
-        set(v) = sp.edit { putString("dark_mode", v) }
+        set(v) { sp.edit { putString("dark_mode", v) }; AccountPrefs.changed(app, "dark_mode") }
 
     /** Whether the family has the Map (location) module on; from the server. */
     var locationModule: Boolean
@@ -270,19 +279,19 @@ class Prefs(context: Context) {
     /** Tiles across the home screen: 2 to 5 (0, not chosen, means 4; layouts from when 3 was the default keep 3). */
     var homeColumns: Int
         get() = sp.getInt("home_columns", 0)
-        set(v) = sp.edit { putInt("home_columns", v) }
+        set(v) { sp.edit { putInt("home_columns", v) }; AccountPrefs.changed(app, "home_columns") }
     /** The sections on the bottom bar, in order (names of [Tab]); empty means the usual ones. Home is always first. */
     var navTabs: String
         get() = liveNavTabs.value ?: (sp.getString("nav_tabs", "") ?: "")
-        set(v) { sp.edit { putString("nav_tabs", v) }; liveNavTabs.value = v }
+        set(v) { sp.edit { putString("nav_tabs", v) }; liveNavTabs.value = v; AccountPrefs.changed(app, "nav_tabs") }
     /** Which side the assistant's button sits on, in the bottom bar and when it floats: "right" (usual) or "left". */
     var assistantSide: String
         get() = liveSide.value ?: (sp.getString("steward_side", "right") ?: "right")
-        set(v) { sp.edit { putString("steward_side", v) }; liveSide.value = v }
+        set(v) { sp.edit { putString("steward_side", v) }; liveSide.value = v; AccountPrefs.changed(app, "steward_side") }
     /** Whether the bottom bar stays on the home screen too (it does, unless switched off). */
     var navOnHome: Boolean
         get() = liveNavOnHome.value ?: sp.getBoolean("nav_on_home", true)
-        set(v) { sp.edit { putBoolean("nav_on_home", v) }; liveNavOnHome.value = v }
+        set(v) { sp.edit { putBoolean("nav_on_home", v) }; liveNavOnHome.value = v; AccountPrefs.changed(app, "nav_on_home") }
     /** The chat last opened on this phone (the chat tile's quick button). */
     var lastChat: String
         get() = sp.getString("last_chat", "") ?: ""

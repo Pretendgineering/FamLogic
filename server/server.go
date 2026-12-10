@@ -936,6 +936,8 @@ func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request, me *Membe
 			"access":          me.access(),
 			"kid":             me.kidSettings(), // what this person may use (all on for adults)
 			"home":            me.Home,
+			"appPrefs":        me.AppPrefs,
+			"homePresets":     me.HomePresets,
 			"pinSet":          s.store.ParentPINHash() != "",
 			"big":             me.big(),
 			"pictures":        me.pictures(),
@@ -1090,20 +1092,22 @@ func (s *Server) handleLocation(w http.ResponseWriter, r *http.Request, me *Memb
 
 func (s *Server) handlePatchMe(w http.ResponseWriter, r *http.Request, me *Member) {
 	var req struct {
-		Name            *string  `json:"name"`
-		Paused          *bool    `json:"paused"`
-		Color           *string  `json:"color"`
-		Emoji           *string  `json:"emoji"`
-		Voice           *string  `json:"voice"`
-		StewardVoice    *string  `json:"stewardVoice"`
-		Phone           *string  `json:"phone"`
-		ShareLowBattery *bool    `json:"shareLowBattery"`
-		ShareArrivals   *bool    `json:"shareArrivals"`
-		TrailHours      *int     `json:"trailHours"`
-		TripDays        *int     `json:"tripDays"`
-		Home            []string `json:"home"`
-		Big             *bool    `json:"big"`
-		Pictures        *bool    `json:"pictures"`
+		Name            *string           `json:"name"`
+		Paused          *bool             `json:"paused"`
+		Color           *string           `json:"color"`
+		Emoji           *string           `json:"emoji"`
+		Voice           *string           `json:"voice"`
+		StewardVoice    *string           `json:"stewardVoice"`
+		Phone           *string           `json:"phone"`
+		ShareLowBattery *bool             `json:"shareLowBattery"`
+		ShareArrivals   *bool             `json:"shareArrivals"`
+		TrailHours      *int              `json:"trailHours"`
+		TripDays        *int              `json:"tripDays"`
+		Home            []string          `json:"home"`
+		AppPrefs        map[string]string `json:"appPrefs"`
+		HomePresets     []HomePreset      `json:"homePresets"`
+		Big             *bool             `json:"big"`
+		Pictures        *bool             `json:"pictures"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -1133,6 +1137,32 @@ func (s *Server) handlePatchMe(w http.ResponseWriter, r *http.Request, me *Membe
 			return
 		}
 		if err := s.store.SetHome(me.ID, home); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not save")
+			return
+		}
+	}
+	if req.AppPrefs != nil {
+		p, ok := cleanAppPrefs(req.AppPrefs)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "an app setting is too long")
+			return
+		}
+		if err := s.store.SetAppPrefs(me.ID, p); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not save")
+			return
+		}
+	}
+	if req.HomePresets != nil {
+		if me.role() == RoleChild {
+			writeError(w, http.StatusForbidden, "a parent arranges your home screen")
+			return
+		}
+		p, ok := cleanHomePresets(req.HomePresets)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "up to 20 layouts, each with a name of up to 40 characters")
+			return
+		}
+		if err := s.store.SetHomePresets(me.ID, p); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not save")
 			return
 		}

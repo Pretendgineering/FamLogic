@@ -196,6 +196,9 @@ data class AppEvent(
  */
 data class EventBatch(val events: List<AppEvent>, val cursor: Long, val sentSince: Long)
 
+/** A Home layout someone saved by name (an empty one is allowed). */
+data class HomePreset(val name: String, val tiles: List<String>)
+
 data class MembersResponse(
     val me: String,
     val members: List<Member>,
@@ -219,6 +222,10 @@ data class MembersResponse(
     val kidPreset: String = "",
     /** Their Home tiles; null if they've never arranged it (an empty list is an empty Home). */
     val home: List<String>? = null,
+    /** App choices kept with the account (see AccountPrefs); null from a server that doesn't keep them. */
+    val appPrefs: Map<String, String>? = null,
+    /** Home layouts this person saved, to switch between. */
+    val homePresets: List<HomePreset> = emptyList(),
     val pinSet: Boolean = false,
     /** Bigger buttons and text, and picture icons (on by default for younger children). */
     val big: Boolean = false,
@@ -357,6 +364,11 @@ class Api(private val baseUrl: String, private val token: String = "") {
             },
             kidPreset = settings?.optJSONObject("kid")?.optString("preset").orEmpty(),
             home = settings?.optJSONArray("home")?.let { a -> (0 until a.length()).map { a.getString(it) } },
+            appPrefs = settings?.optJSONObject("appPrefs")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } }
+                ?: if (settings?.has("appPrefs") == true) emptyMap() else null,
+            homePresets = settings?.optJSONArray("homePresets")?.let { a ->
+                (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> HomePreset(o.optString("name"), o.optJSONArray("tiles")?.let { t -> (0 until t.length()).map { t.getString(it) } }.orEmpty()) } }
+            }.orEmpty(),
             pinSet = settings?.optBoolean("pinSet", false) ?: false,
             big = settings?.optBoolean("big", false) ?: false,
             pictures = settings?.optBoolean("pictures", false) ?: false,

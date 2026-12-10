@@ -338,13 +338,65 @@ fun HomeScreen(
                         }) { Text("Done") }
                         var menu by remember { mutableStateOf(false) }
                         var confirmReset by remember { mutableStateOf(false) }
+                        var presetName by remember { mutableStateOf<String?>(null) } // saving the layout under a name
+                        var presetsOpen by remember { mutableStateOf(false) }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", modifier = Modifier.upright(Upright.turn)) }
                             DropdownMenu(menu, { menu = false }) {
+                                DropdownMenuItem(text = { Text("Save as a layout…") }, onClick = { menu = false; presetName = "" })
+                                if (Access.homePresets.isNotEmpty()) DropdownMenuItem(text = { Text("Saved layouts…") }, onClick = { menu = false; presetsOpen = true })
                                 DropdownMenuItem(text = { Text("Start over with the usual tiles…") }, onClick = { menu = false; confirmReset = true })
                                 DropdownMenuItem(text = { Text("Leave without saving") }, onClick = { menu = false; draft = null })
                             }
                         }
+                        // Saved layouts: kept with the account, so they're on every phone this person uses.
+                        fun savePresets(list: List<HomePreset>, done: String) {
+                            scope.launch {
+                                val body = org.json.JSONArray(list.map { org.json.JSONObject().put("name", it.name).put("tiles", org.json.JSONArray(it.tiles)) })
+                                runCatching { Api(prefs.serverUrl, prefs.token).call("PATCH", "/api/me", org.json.JSONObject().put("homePresets", body)) }
+                                    .onSuccess { Access.homePresets = list; Toast.makeText(context, done, Toast.LENGTH_SHORT).show() }
+                                    .onFailure { Toast.makeText(context, "Couldn't save: ${it.message}", Toast.LENGTH_LONG).show() }
+                            }
+                        }
+                        presetName?.let { name ->
+                            AlertDialog(
+                                onDismissRequest = { presetName = null },
+                                title = { Text("Save as a layout") },
+                                text = {
+                                    Column {
+                                        Text("Saves the tiles as they are now, to switch back to any time.")
+                                        Spacer(Modifier.height(8.dp))
+                                        androidx.compose.material3.OutlinedTextField(name, { presetName = it.take(40) }, label = { Text("Name") }, singleLine = true)
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(enabled = name.isNotBlank(), onClick = {
+                                        val tiles = draft.orEmpty().filter { it.id != "convo.new" }.map { it.encode() }
+                                        val n = name.trim()
+                                        savePresets(Access.homePresets.filter { it.name != n } + HomePreset(n, tiles), "Saved \"$n\"")
+                                        presetName = null
+                                    }) { Text("Save") }
+                                },
+                                dismissButton = { TextButton(onClick = { presetName = null }) { Text("Cancel") } },
+                            )
+                        }
+                        if (presetsOpen) AlertDialog(
+                            onDismissRequest = { presetsOpen = false },
+                            title = { Text("Saved layouts") },
+                            text = {
+                                Column {
+                                    Text("Choosing one puts its tiles here; tap Done to keep them.")
+                                    Access.homePresets.forEach { pr ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${pr.name} (${if (pr.tiles.isEmpty()) "empty" else "${pr.tiles.size} tiles"})", Modifier.weight(1f))
+                                            TextButton(onClick = { draft = parseTiles(pr.tiles).filter { usable(it.id) }; presetsOpen = false }) { Text("Use") }
+                                            TextButton(onClick = { savePresets(Access.homePresets - pr, "Deleted \"${pr.name}\"") }) { Text("Delete") }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = { TextButton(onClick = { presetsOpen = false }) { Text("Close") } },
+                        )
                         if (confirmReset) AlertDialog(
                             onDismissRequest = { confirmReset = false },
                             title = { Text("Start over?") },

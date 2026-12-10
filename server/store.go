@@ -138,6 +138,9 @@ type Member struct {
 	// person's home screen (nil = the app's default; empty = an emptied home, kept empty).
 	Kid  *KidSettings `json:"kid,omitempty"`
 	Home []string     `json:"home"`
+	// Their app choices, kept with the account (app_prefs.go), and saved Home layouts.
+	AppPrefs    map[string]string `json:"appPrefs,omitempty"`
+	HomePresets []HomePreset      `json:"homePresets,omitempty"`
 	// WebHome is their web console home: tiles as "id:WxH", in order (nil: the default).
 	WebHome []string `json:"webHome"`
 	// Lists this person pinned to the top (their own choice, on every device).

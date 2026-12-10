@@ -3781,6 +3781,15 @@ async function start() {
   }, 2000);
 }
 
+// Modules switched on or off elsewhere (another admin, the app) show here without a reload.
+setInterval(async () => {
+  if (document.hidden || !modulesLoaded || $("#app").hidden) return;
+  try {
+    const res = await api("GET", "/api/admin/modules");
+    if (JSON.stringify(res.modules || []) !== JSON.stringify(modules)) { setModules(res); if (view === "home") { homeDrawn = ""; renderHome(); } }
+  } catch (_) { /* offline: next time */ }
+}, 30000);
+
 api("GET", "/api/admin/session").then(start).catch(() => {});
 
 // Live Tasks: the server answers /api/tasks/changes as soon as a to-do, list, chore or routine
