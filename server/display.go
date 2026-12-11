@@ -162,6 +162,7 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 	board := map[string]any{
 		"family": s.familyName(), "now": now.UnixMilli(), "sun": sun, "quiet": quiet, "messages": msgs,
 		"canControl": mayControlDisplays(me),
+		"canManage":  mayManageLaunchers(me),
 		"steward":    s.mayTalkToAssistant(me) && me.screenLevel("agents") != ScreenOff,
 		"access":     me.displayAccess(),
 		"modules":    enabledIDs(on),

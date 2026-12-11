@@ -7545,6 +7545,15 @@ function launcherAppsPanel() {
       } else {
         parts.push(el("p", { class: "muted small" }, "Its apps appear here once it runs FamLogic Launcher."));
       }
+      const reset = el("button", { type: "button", class: "secondary" }, "Reset this display");
+      reset.addEventListener("click", async () => {
+        if (!confirm(`Reset ${disp.name}? It's signed out straight away and wipes itself when it next connects. Pair it again with the code shown next, and it comes back as ${disp.name}, with these settings.`)) return;
+        try {
+          const inv = await api("POST", `/api/launcher/${encodeURIComponent(disp.id)}/reset`);
+          reset.replaceWith(el("p", { class: "small" }, `Pair ${disp.name} again with the code `, el("strong", {}, inv.code), "."));
+        } catch (err) { alert(err.message); }
+      });
+      parts.push(el("div", { class: "screen-access-row" }, reset));
       return el("fieldset", { class: "screen-access" }, ...parts);
     });
     box.replaceChildren(el("h2", {}, title), ...cards);
@@ -7615,7 +7624,8 @@ function displayShade() {
     })));
   }
   if (b.canControl) parts.push(...screensaverPanel(redraw, b));
-  if (b.canControl) parts.push(displayAccessPanel(), launcherAppsPanel());
+  if (b.canControl) parts.push(displayAccessPanel());
+  if (b.canManage) parts.push(launcherAppsPanel());
   parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install FamLogic Launcher (famlogic-launcher.apk) on the TV or display (with Obtainium or a file manager), and choose TV or Display when it asks. On the Devices page, choose Pair a family display, then type the server address and the code on the device. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
     target.replaceChildren(...parts.filter(Boolean));
   };

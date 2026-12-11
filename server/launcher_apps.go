@@ -63,7 +63,7 @@ func launcherView(m *Member) map[string]any {
 		kids = []string{}
 	}
 	return map[string]any{"id": m.ID, "name": m.Name, "installed": installed, "places": places, "newApps": newApps,
-		"mode": mode, "forChildren": kids}
+		"mode": mode, "modeSet": la.Mode != "", "forChildren": kids}
 }
 
 func (s *Store) updateLauncher(id string, f func(la *LauncherApps)) (*Member, bool) {
@@ -88,6 +88,9 @@ type launcherBody struct {
 	Seed      map[string]string `json:"seed"` // the display's own places from before: only for apps with none
 	NewApps   string            `json:"newApps"`
 	PIN       string            `json:"pin"`
+	// What the display says it was set up as, kept only if nobody has set it yet (never kids:
+	// a kids' tablet needs a parent to say whose it is).
+	ModeSeed string `json:"modeSeed"`
 }
 
 func checkPlaces(places map[string]string) bool {
@@ -126,6 +129,9 @@ func applyLauncher(la *LauncherApps, b launcherBody, mayChange bool) {
 			la.Places[pkg] = p
 		}
 	}
+	if la.Mode == "" && (b.ModeSeed == ModeTV || b.ModeSeed == ModeDisplay) {
+		la.Mode = b.ModeSeed
+	}
 	if !mayChange {
 		return
 	}
@@ -146,13 +152,13 @@ func applyLauncher(la *LauncherApps, b launcherBody, mayChange bool) {
 // PUT the same: {installed?, places?, seed?, newApps?, pin?}.
 func (s *Server) handleLauncherApps(w http.ResponseWriter, r *http.Request, me *Member) {
 	id := r.PathValue("id")
-	grownUp := !me.Display && mayControlDisplays(me)
+	grownUp := mayManageLaunchers(me)
 	switch {
 	case id == "" && !me.Display:
 		writeError(w, http.StatusForbidden, "only a display has launcher apps")
 		return
 	case id != "" && !grownUp:
-		writeError(w, http.StatusForbidden, "only grown-ups set a display's apps")
+		writeError(w, http.StatusForbidden, "only parents set a display's apps")
 		return
 	case id == "":
 		id = me.ID
@@ -197,8 +203,8 @@ func (s *Server) handleLauncherApps(w http.ResponseWriter, r *http.Request, me *
 
 // GET /api/launcher: every display's apps, for the console (grown-ups).
 func (s *Server) handleLauncherList(w http.ResponseWriter, r *http.Request, me *Member) {
-	if me.Display || !mayControlDisplays(me) {
-		writeError(w, http.StatusForbidden, "only grown-ups set a display's apps")
+	if !mayManageLaunchers(me) {
+		writeError(w, http.StatusForbidden, "only parents set a display's apps")
 		return
 	}
 	out := []map[string]any{}

@@ -96,6 +96,26 @@ func TestLauncherKidsTablet(t *testing.T) {
 	if got := seen(); strings.Contains(got, "Feed the fish") {
 		t.Fatalf("grown-up still on a kids' tablet: %s", got)
 	}
+	// Reset from afar: only parents; the tablet is signed out at once and pairs again as the
+	// same display, keeping what it was.
+	if st, _ := e.status("POST", "/api/launcher/"+tabID+"/reset", f.teen, nil); st != 403 {
+		t.Fatalf("child resetting: %d", st)
+	}
+	st, inv2 := e.status("POST", "/api/launcher/"+tabID+"/reset", f.dad, nil)
+	if st != 200 || inv2["code"] == nil {
+		t.Fatalf("reset: %d %v", st, inv2)
+	}
+	if st, _ := e.status("GET", "/api/launcher/apps", tab, nil); st != 401 {
+		t.Fatalf("old sign-in after reset: %d", st)
+	}
+	_, again := e.status("POST", "/api/join", "", map[string]any{"code": inv2["code"]})
+	tab = again["token"].(string)
+	if again["member"].(map[string]any)["id"] != tabID {
+		t.Fatalf("paired as a new display: %v", again["member"])
+	}
+	if _, v := e.status("GET", "/api/launcher/apps", tab, nil); v["mode"] != "kids" {
+		t.Fatalf("mode lost on reset: %v", v)
+	}
 	// Back to a display: children forgotten.
 	if st, v := e.status("PUT", "/api/launcher/"+tabID+"/mode", f.dad, map[string]any{"mode": "display", "forChildren": []string{f.teenID}}); st != 200 || len(v["forChildren"].([]any)) != 0 || v["newApps"] != "drawer" {
 		t.Fatalf("back to a display: %d %v", st, v)

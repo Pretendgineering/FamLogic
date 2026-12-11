@@ -640,7 +640,17 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
     suspend fun load() {
         runCatching { api.call("GET", "/api/display/board") }
             .onSuccess { board = it; problem = ""; Clock.style = it.optString("clock") }
-            .onFailure { problem = "Can't reach FamLogic right now" }
+            .onFailure { e ->
+                problem = "Can't reach FamLogic right now"
+                // Signed out by a parent (reset from afar, or removed): wipe this device and start
+                // setup again in the same mode, so it can be paired again.
+                if (e is UnauthorizedException) {
+                    val mode = LauncherDevice.mode(context)
+                    LauncherDevice.forgetEverything(context)
+                    if (mode != null) LauncherDevice.setMode(context, mode)
+                    (context as? android.app.Activity)?.recreate()
+                }
+            }
     }
     LaunchedEffect(Unit) {
         // What the server can do (its voices, for Assistant's answers).
@@ -689,6 +699,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
         var body: JSONObject? = JSONObject()
             .put("installed", JSONArray(installed.map { JSONObject().put("pkg", it.pkg).put("label", it.label) }))
             .put("seed", seed)
+            .put("modeSeed", LauncherDevice.mode(context)?.id.orEmpty())
         while (true) {
             runCatching {
                 val v = if (body != null) api.call("PUT", "/api/launcher/apps", body) else api.call("GET", "/api/launcher/apps")
@@ -697,6 +708,9 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 val placeOf = { pkg: String -> places.optString(pkg).ifEmpty { v.optString("newApps", "drawer") } }
                 val kids = v.optJSONArray("forChildren")
                 config.applyMode(v.optString("mode"), (0 until (kids?.length() ?: 0)).map { kids!!.optString(it) })
+                // A parent set what this display is (TV, shared display or kids' tablet): follow it.
+                val set = LauncherMode.of(v.optString("mode"))
+                if (v.optBoolean("modeSet") && set != null && set.display && LauncherDevice.mode(context)?.display == true) LauncherDevice.setMode(context, set)
                 config.applyServer(installed.map { it.pkg }.filter { placeOf(it) == "hidden" }.toSet(),
                     installed.map { it.pkg }.filter { placeOf(it) == "home" }.toSet())
             }

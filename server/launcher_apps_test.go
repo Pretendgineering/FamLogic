@@ -16,10 +16,17 @@ func TestLauncherApps(t *testing.T) {
 	tvID := joined["member"].(map[string]any)["id"].(string)
 
 	apps := []map[string]string{{"pkg": "com.example.films", "label": "Films"}, {"pkg": "com.example.games", "label": "Games"}, {"pkg": "bad pkg!", "label": "X"}}
-	st, v := e.status("PUT", "/api/launcher/apps", tv, map[string]any{"installed": apps,
+	st, v := e.status("PUT", "/api/launcher/apps", tv, map[string]any{"installed": apps, "modeSeed": "tv",
 		"seed": map[string]string{"com.example.films": "home", "com.example.games": "hidden"}})
 	if st != 200 || len(v["installed"].([]any)) != 2 || v["places"].(map[string]any)["com.example.films"] != "home" {
 		t.Fatalf("display reporting its apps: %d %v", st, v)
+	}
+	if v["mode"] != "tv" || v["modeSet"] != true {
+		t.Fatalf("mode seed: %v", v)
+	}
+	// A seed never changes a mode that's set, and can't make it a kids' tablet.
+	if _, v := e.status("PUT", "/api/launcher/apps", tv, map[string]any{"modeSeed": "display"}); v["mode"] != "tv" {
+		t.Fatalf("seed changed the mode: %v", v)
 	}
 	// Seeding never overrides a place that's set.
 	_, v = e.status("PUT", "/api/launcher/apps", tv, map[string]any{"seed": map[string]string{"com.example.films": "hidden"}})

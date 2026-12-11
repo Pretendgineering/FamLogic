@@ -1,13 +1,14 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 )
 
 // What a display is (FamLogic Launcher, phase 3): a TV, a shared display (a kitchen or hallway
 // screen) or a kids' tablet. A kids' tablet is for one child (Single child) or several (Shared
-// tablet). Only grown-ups who may control displays set this, from the web or their phone.
+// tablet). Only parents (and the console's admin) set this, from the web or their phone.
 //
 // A kids' tablet sees what any display sees (the family's shared things) and also its
 // children's own chores, routines, lists and events: never a grown-up's, never another
@@ -18,6 +19,12 @@ const (
 	ModeDisplay = "display"
 	ModeKids    = "kids"
 )
+
+// mayManageLaunchers: who sets what a display is, its apps, and resets it: parents and the
+// console's admin. Not grandparents, children or the display itself.
+func mayManageLaunchers(me *Member) bool {
+	return me != nil && !me.Display && (me.ID == "admin" || me.role() == RoleParent)
+}
 
 func validLauncherMode(m string) bool { return m == ModeTV || m == ModeDisplay || m == ModeKids }
 
@@ -63,8 +70,8 @@ type launcherModeBody struct {
 
 // PUT /api/launcher/{id}/mode {mode, forChildren}: what a display is, and whose (grown-ups).
 func (s *Server) handleLauncherMode(w http.ResponseWriter, r *http.Request, me *Member) {
-	if me.Display || !mayControlDisplays(me) {
-		writeError(w, http.StatusForbidden, "only grown-ups set what a display is")
+	if !mayManageLaunchers(me) {
+		writeError(w, http.StatusForbidden, "only parents set what a display is")
 		return
 	}
 	var b launcherModeBody
@@ -105,4 +112,41 @@ func (s *Server) handleLauncherMode(w http.ResponseWriter, r *http.Request, me *
 		return
 	}
 	writeJSON(w, http.StatusOK, launcherView(m))
+}
+
+// POST /api/launcher/{id}/reset (parents): sign the display out at once (it finds out on its
+// next request and wipes itself) and give a code to pair it again as the same display, so its
+// mode, children, apps and settings come back.
+func (s *Server) handleLauncherReset(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !mayManageLaunchers(me) {
+		writeError(w, http.StatusForbidden, "only parents reset a display")
+		return
+	}
+	id := r.PathValue("id")
+	if err := s.store.signOutDisplay(id); err != nil {
+		writeError(w, http.StatusNotFound, "no such display")
+		return
+	}
+	inv, err := s.store.CreateResetInvite(id, s.cfg.InviteTTL)
+	if errors.Is(err, ErrNotFound) {
+		writeError(w, http.StatusNotFound, "no such display")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save")
+		return
+	}
+	writeJSON(w, http.StatusOK, inviteResponse{*inv, s.inviteLink(r, inv.Code)})
+}
+
+// signOutDisplay: every device of a display signed out, the display itself kept.
+func (s *Store) signOutDisplay(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.d.Members[id]
+	if !ok || !m.Display {
+		return ErrNotFound
+	}
+	m.signOutAllLocked()
+	return s.saveLocked()
 }
