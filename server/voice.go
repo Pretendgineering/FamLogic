@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -199,40 +200,95 @@ func (v *Voice) Transcribe(ctx context.Context, wav []byte) (string, error) {
 var errBadAudio = errors.New("send 16 kHz mono 16-bit WAV audio")
 
 // The voices people can choose (Settings → You, or a parent for a child; a chat; and
-// Steward's own voice): Kokoro v1.0 speakers. "female" and "male" ("Heart" and
-// "Michael") are the warm ones everyone had first; the rest are for Steward and chats.
+// Steward's own voice): Kokoro v1.0 speakers, by accent, gender and tone. An id is
+// "<accent>-<f|m>-<tone>": "us" (American) or "gb" (British), and calm, young, mature or
+// warm. Kokoro has four British voices of each gender, so every combination is there,
+// but these were picked from the speakers' published descriptions and grades, not by
+// listening: Kokoro can't make a voice deeper or younger, only slower or faster.
 var voiceSpeakers = map[string]int{
-	"":              3,
-	"female":        3,  // af_heart: warm
-	"male":          16, // am_michael: warm
-	"bright-female": 2,  // af_bella: bright and happy
-	"bright-male":   18, // am_puck: bright and happy
-	"mature-female": 9,  // af_sarah: mature, even
-	"mature-male":   17, // am_onyx: mature, even
-	"butler":        26, // bm_george: a British butler
+	"":            3,
+	"us-f-calm":   6,  // af_nicole: soft and composed
+	"us-f-young":  7,  // af_nova: light (the old "Bright, female", af_bella, sounded too serious)
+	"us-f-mature": 9,  // af_sarah: even, grown-up
+	"us-f-warm":   3,  // af_heart: warm and friendly (the first "female")
+	"us-m-calm":   12, // am_echo: gentle
+	"us-m-young":  18, // am_puck: bright (the old "Bright, male", kept as it was liked)
+	"us-m-mature": 14, // am_fenrir: deeper and steady
+	"us-m-warm":   16, // am_michael: friendly (the first "male")
+	"gb-f-calm":   22, // bf_isabella
+	"gb-f-young":  23, // bf_lily
+	"gb-f-mature": 20, // bf_alice
+	"gb-f-warm":   21, // bf_emma
+	"gb-m-calm":   24, // bm_daniel
+	"gb-m-young":  27, // bm_lewis
+	"gb-m-mature": 26, // bm_george: the British butler, read a little slower to sound deeper
+	"gb-m-warm":   25, // bm_fable
 }
 
+// Earlier voice ids, still saved on people and chats: each reads as its new name.
+var voiceAliases = map[string]string{
+	"female": "us-f-warm", "male": "us-m-warm",
+	"bright-female": "us-f-young", "bright-male": "us-m-young",
+	"mature-female": "us-f-mature", "mature-male": "us-m-mature",
+	"butler": "gb-m-mature",
+}
+
+// voicePace: voices that sound better a touch slower (the butler: deeper and more measured).
+var voicePace = map[string]float64{"gb-m-mature": 0.92, "us-m-mature": 0.95}
+
+var (
+	voiceAccents = [][2]string{{"us", "American"}, {"gb", "British"}}
+	voiceGenders = [][2]string{{"f", "Female"}, {"m", "Male"}}
+	voiceTones   = [][2]string{{"calm", "Calm"}, {"young", "Young"}, {"mature", "Mature"}, {"warm", "Warm"}}
+)
+
 // voiceChoices are the voices in the order the apps list them, with their names.
-var voiceChoices = [][2]string{
-	{"female", "Warm, female"}, {"male", "Warm, male"},
-	{"bright-female", "Bright, female"}, {"bright-male", "Bright, male"},
-	{"mature-female", "Mature, female"}, {"mature-male", "Mature, male"},
-	{"butler", "British butler"},
+var voiceChoices = func() [][2]string {
+	out := [][2]string{}
+	for _, a := range voiceAccents {
+		for _, g := range voiceGenders {
+			for _, t := range voiceTones {
+				out = append(out, [2]string{a[0] + "-" + g[0] + "-" + t[0], t[1] + ", " + strings.ToLower(g[1]) + ", " + a[1]})
+			}
+		}
+	}
+	return out
+}()
+
+// canonVoice: the current id for a voice (an old one's new name; "" stays "").
+func canonVoice(v string) string {
+	if n, ok := voiceAliases[v]; ok {
+		return n
+	}
+	return v
 }
 
 const voiceSampleText = "Hello! This is how I sound. Just ask whenever you need a hand."
 
-// Reading speeds: everyone hears a calm pace; young children a little slower still
-// (unhurried, not sleepy).
+// Reading speeds: everyone hears a calm pace unless they choose another (0.6 to 1.4 of
+// it); young children a little slower still (unhurried, not sleepy).
 const (
 	normalSpeed = 0.9
 	slowSpeed   = 0.8
 )
 
-func validVoice(v string) bool { _, ok := voiceSpeakers[v]; return ok }
+// readingSpeed: the pace for a chosen speed (0: the usual), slower for young children.
+func readingSpeed(chosen float64, slow bool) float64 {
+	sp := normalSpeed
+	if chosen > 0 {
+		sp = normalSpeed * min(1.4, max(0.6, chosen))
+	}
+	if slow {
+		sp *= slowSpeed / normalSpeed
+	}
+	return sp
+}
 
-// Speak reads text aloud in a voice ("female", "male" or "" for the default): WAV audio.
-func (v *Voice) Speak(ctx context.Context, text, voice string, slow bool) ([]byte, error) {
+func validVoice(v string) bool { _, ok := voiceSpeakers[canonVoice(v)]; return ok }
+
+// Speak reads text aloud in a voice (an id from voiceSpeakers, an old one, or "" for the
+// default) at a speed (normalSpeed is the usual): WAV audio.
+func (v *Voice) Speak(ctx context.Context, text, voice string, speed float64) ([]byte, error) {
 	release, err := v.take(ctx)
 	if err != nil {
 		return nil, err
@@ -246,9 +302,9 @@ func (v *Voice) Speak(ctx context.Context, text, voice string, slow bool) ([]byt
 	defer os.Remove(f.Name())
 	ctx, cancel := context.WithTimeout(ctx, voiceTimeout)
 	defer cancel()
-	speed := normalSpeed
-	if slow {
-		speed = slowSpeed
+	voice = canonVoice(voice)
+	if p, ok := voicePace[voice]; ok {
+		speed *= p
 	}
 	if err := v.tts.say(ctx, voiceSpeakers[voice], speed, text, f.Name()); err != nil {
 		log.Printf("voice: reading aloud: %v", err)
@@ -479,6 +535,8 @@ func (s *Server) handleSpeak(w http.ResponseWriter, r *http.Request, me *Member)
 		Text  string `json:"text"`
 		Voice string `json:"voice"` // "female", "male" or "" (the default)
 		Slow  bool   `json:"slow"`  // a little slower, for young children
+		// How fast, 0.6 to 1.4 of the usual (0: the listener's own choice, Settings → You).
+		Speed float64 `json:"speed"`
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -501,7 +559,10 @@ func (s *Server) handleSpeak(w http.ResponseWriter, r *http.Request, me *Member)
 		body.Voice = me.StewardVoice
 	}
 	// Younger children always hear it a little slower.
-	wav, err := s.voice.speakWithShushes(r.Context(), text, body.Voice, body.Slow || me.access() == AccessYoungerChild)
+	if body.Speed <= 0 {
+		body.Speed, _ = strconv.ParseFloat(me.AppPrefs["voiceSpeed"], 64)
+	}
+	wav, err := s.voice.speakWithShushes(r.Context(), text, body.Voice, readingSpeed(body.Speed, body.Slow || me.access() == AccessYoungerChild))
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "couldn't read that aloud right now")
 		return
@@ -514,20 +575,27 @@ func (s *Server) handleSpeak(w http.ResponseWriter, r *http.Request, me *Member)
 // GET /api/voice/sample?voice=butler: a short recording of a voice, so people can hear
 // it before they choose. Each is made once and kept in the data folder after that.
 func (s *Server) handleVoiceSample(w http.ResponseWriter, r *http.Request, me *Member) {
-	voice := r.URL.Query().Get("voice")
+	voice := canonVoice(r.URL.Query().Get("voice"))
 	if voice == "" || !validVoice(voice) {
 		writeError(w, http.StatusBadRequest, "pick one of the voices")
 		return
 	}
+	// ?speed= (0.6 to 1.4) hears a chosen pace; samples are kept per voice and pace, in
+	// steps of 0.05 so a slider doesn't fill the folder.
+	chosen, _ := strconv.ParseFloat(r.URL.Query().Get("speed"), 64)
+	if chosen > 0 {
+		chosen = math.Round(min(1.4, max(0.6, chosen))*20) / 20
+	}
+	speed := readingSpeed(chosen, false)
 	dir := filepath.Join(filepath.Dir(s.store.path), "voice-samples")
-	path := filepath.Join(dir, voice+".wav")
+	path := filepath.Join(dir, fmt.Sprintf("%s-%d.wav", voice, int(math.Round(speed*1000))))
 	wav, err := os.ReadFile(path)
 	if err != nil {
 		if !s.voice.canSpeak() {
 			writeError(w, http.StatusServiceUnavailable, "reading aloud isn't available on this server")
 			return
 		}
-		wav, err = s.voice.Speak(r.Context(), voiceSampleText, voice, false)
+		wav, err = s.voice.Speak(r.Context(), voiceSampleText, voice, speed)
 		if err != nil {
 			writeError(w, http.StatusServiceUnavailable, "couldn't make that sample right now")
 			return

@@ -603,6 +603,7 @@ async function refresh(periodic = false) {
     $("#family-name").textContent = data.server.name;
     $("#server-version").textContent = `server ${data.server.version}`;
     serverFeatures = data.server.features || [];
+    if (!periodic && !readingAloudDrawn) { readingAloudDrawn = true; drawReadingAloud(); }
     const sos = data.members.filter((m) => m.sosSince);
     document.title = (sos.length ? "SOS · " : "") + `${data.server.name} · FamLogic`;
     renderSOS(sos);
@@ -1740,7 +1741,8 @@ async function homeGlance() {
   const want = (id) => homeLayout && homeTilesFor(homeCols()).some((t) => t.id === id) && HOME_TILES[id].ok();
   const [weather, note] = await Promise.all([
     want("weather") ? api("GET", "/api/weather?unit=" + (navigator.language === "en-US" ? "f" : "c")).catch((e) => ({ error: e.message })) : null,
-    want("note") ? api("GET", "/api/board").catch(() => null) : null,
+    want("note") ? api("GET", "/api/board?board=" + encodeURIComponent(localStorage.getItem("famlogic.board") || "family"))
+      .catch(() => api("GET", "/api/board?board=family").catch(() => null)) : null,
   ]);
   return { weather, note, minute: Math.floor(Date.now() / 60000) };
 }
@@ -1755,48 +1757,53 @@ function glanceTiles(x) {
     const posts = (x.note.posts || []).slice(0, 3);
     t.note = el("div", { class: "dash-panel glance note-tile", role: "button", tabindex: "0", "aria-label": "Open Bulletin Board",
       onclick: () => { if (!homeEditing) boardDialog(); }, onkeydown: (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !homeEditing) { ev.preventDefault(); boardDialog(); } } },
-      head("note", "Bulletin Board"),
+      head("note", x.note.board && x.note.board.id !== "family" ? "Bulletin Board · " + x.note.board.name : "Bulletin Board"),
       posts.length ? el("div", { class: "board-glance" }, ...posts.map((p) => el("div", { class: "board-glance-post" },
-        el("div", { class: "glance-note" }, p.text), el("div", { class: "dash-sub" }, "— " + [p.byName, boardGroupName(p.circle, x.note.groupNames)].filter(Boolean).join(" · ")))))
-        : el("div", { class: "glance-note" }, x.note.canPost ? "Nothing posted. Tap to post for the family." : "Nothing posted right now."));
+        el("div", { class: "glance-note" }, p.text), el("div", { class: "dash-sub" }, "— " + p.byName))))
+        : el("div", { class: "glance-note" }, x.note.canPost ? "Nothing posted. Tap to post." : "Nothing posted right now."));
   }
   const now = new Date();
   t.clock = el("div", { class: "dash-panel glance clock-tile" }, el("div", { class: "glance-big" }, now.toLocaleTimeString([], clockOpts())),
     el("div", { class: "dash-sub" }, now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })));
   return t;
 }
-// A post's group by name ("" for the whole family).
-function boardGroupName(id, groups) {
-  if (!id) return "";
-  return (groups || {})[id] || "a group";
-}
 // Bulletin Board: the family's announcements. Grown-ups post (to the family or a group, with a
 // notification unless they say not to); everyone reads; posts come down and can go back up.
+// Each group has its own board (a group may be another family, friends or work): the switch
+// at the top picks one, and a post goes to the board you're looking at. Kept for next time.
 async function boardDialog() {
   const dlg = el("dialog", { class: "board-dialog", "aria-label": "Bulletin Board" });
   const close = () => dlg.close();
+  let board = localStorage.getItem("famlogic.board") || "family";
   const draw = async () => {
     let d;
-    try { d = await api("GET", "/api/board"); } catch (err) { dlg.replaceChildren(el("p", {}, err.message), el("button", { type: "button", onclick: close }, "Close")); return; }
+    try { d = await api("GET", "/api/board?board=" + encodeURIComponent(board)); }
+    catch (err) {
+      if (board !== "family") { board = "family"; localStorage.removeItem("famlogic.board"); return draw(); } // a group they've left
+      dlg.replaceChildren(el("p", {}, err.message), el("button", { type: "button", onclick: close }, "Close")); return;
+    }
+    const which = el("select", { "aria-label": "Which board" }, el("option", { value: "family" }, "Everyone"),
+      ...(d.boards || []).map((g) => el("option", { value: g.id }, g.name)));
+    which.value = board;
+    which.addEventListener("change", () => { board = which.value; localStorage.setItem("famlogic.board", board); draw(); });
     const act = async (method, path) => { try { await api(method, path); homeDrawn = ""; draw(); } catch (err) { alert(err.message); } };
     const mine = (p) => me.member && p.by === me.member.id;
     const when = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit", day: "numeric", month: "short" });
-    const parts = [el("div", { class: "board-top" }, el("h2", {}, "Bulletin Board"), el("button", { type: "button", class: "secondary", onclick: close }, "Close"))];
+    const parts = [el("div", { class: "board-top" }, el("h2", {}, "Bulletin Board"), (d.boards || []).length ? which : null, el("button", { type: "button", class: "secondary", onclick: close }, "Close"))];
     if (d.canPost) {
       const text = el("textarea", { rows: "3", maxlength: "500", placeholder: "e.g. Dentist moved to Friday at 4", "aria-label": "Announcement" });
-      const to = el("select", { "aria-label": "Who it's for" }, el("option", { value: "" }, "The whole family"), ...(d.groups || []).map((g) => el("option", { value: g.id }, g.name)));
       const notify = el("input", { type: "checkbox", class: "switch", role: "switch", checked: "" });
-      const f = el("form", { class: "board-new" }, text, el("div", { class: "row" }, el("label", {}, "For ", to), el("label", { class: "switch-label" }, notify, "Send a notification"), el("span", { class: "grow" }), el("button", { type: "submit" }, "Post")));
+      const f = el("form", { class: "board-new" }, text, el("div", { class: "row" }, el("label", { class: "switch-label" }, notify, "Send a notification"), el("span", { class: "grow" }), el("button", { type: "submit" }, "Post")));
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         if (!text.value.trim()) return;
-        try { await api("POST", "/api/board", { text: text.value.trim(), circle: to.value, notify: notify.checked }); toast("Posted"); homeDrawn = ""; draw(); } catch (err) { alert(err.message); }
+        try { await api("POST", "/api/board", { text: text.value.trim(), circle: board === "family" ? "" : board, notify: notify.checked }); toast("Posted"); homeDrawn = ""; draw(); } catch (err) { alert(err.message); }
       });
       parts.push(f);
     }
     parts.push(d.posts.length ? el("ul", { class: "list board-posts" }, ...d.posts.map((p) => el("li", {},
       el("div", { class: "grow" }, el("div", { class: "board-text" }, p.text),
-        el("div", { class: "sub" }, [p.byName, when(p.time), p.circle ? "for " + boardGroupName(p.circle, d.groupNames) : "for the family", p.notify ? "" : "no notification"].filter(Boolean).join(" · "))),
+        el("div", { class: "sub" }, [p.byName, when(p.time), p.notify ? "" : "no notification"].filter(Boolean).join(" · "))),
       (mine(p) || adminMode) ? el("button", { type: "button", class: "secondary", onclick: () => act("DELETE", "/api/board/" + encodeURIComponent(p.id)) }, "Take down") : null)))
       : el("p", { class: "muted" }, "Nothing on the board right now."));
     if ((d.taken || []).length) parts.push(el("details", { class: "board-taken" }, el("summary", {}, `Taken down in the last 30 days (${d.taken.length})`),
@@ -3655,33 +3662,84 @@ function dayLabel(ms) {
 }
 
 // The voices to read aloud in (the server's voiceChoices, in the same order).
-const VOICES = [["female", "Warm, female"], ["male", "Warm, male"], ["bright-female", "Bright, female"], ["bright-male", "Bright, male"],
-  ["mature-female", "Mature, female"], ["mature-male", "Mature, male"], ["butler", "British butler"]];
+// Voices: a tone, a gender and an accent ("us-f-warm"). Older saved ids read as their new names.
+const VOICE_TONES = [["calm", "Calm"], ["young", "Young"], ["mature", "Mature"], ["warm", "Warm"]];
+const VOICE_GENDERS = [["f", "Female"], ["m", "Male"]];
+const VOICE_ACCENTS = [["us", "American"], ["gb", "British"]];
+const VOICE_ALIASES = { female: "us-f-warm", male: "us-m-warm", "bright-female": "us-f-young", "bright-male": "us-m-young",
+  "mature-female": "us-f-mature", "mature-male": "us-m-mature", butler: "gb-m-mature" };
+const canonVoice = (v) => VOICE_ALIASES[v] || v || "";
+function voiceName(v) {
+  const [a, g, t] = canonVoice(v).split("-");
+  const n = (list, k) => (list.find(([x]) => x === k) || [, ""])[1];
+  return v ? `${n(VOICE_TONES, t)}, ${n(VOICE_GENDERS, g).toLowerCase()}, ${n(VOICE_ACCENTS, a)}` : "";
+}
+// How fast things are read aloud for you (0.6 to 1.4 of the usual), kept with your account.
+let voiceSpeed = 0, readingAloudDrawn = false;
 
-// A voice menu with a Hear it button. save(v) stores the choice (and throws to undo it).
+// A voice chooser: tone, gender and accent menus, with a Hear it button. The tone menu's first
+// choice is `none` (no voice of their own). save(v) stores the choice (and throws to undo it).
 function voicePicker(label, current, none, save) {
-  const pick = el("select", { "aria-label": label },
-    el("option", { value: "" }, none), ...VOICES.map(([v, t]) => el("option", { value: v }, t)));
-  pick.value = current;
-  let saved = current;
-  pick.addEventListener("change", async () => {
-    try { await save(pick.value); saved = pick.value; } catch (err) { alert(err.message); pick.value = saved; }
+  const [a0, g0, t0] = (canonVoice(current) || "us-f-").split("-");
+  const sel = (aria, opts, value) => { const s = el("select", { "aria-label": `${label}: ${aria}` }, ...opts.map(([v, t]) => el("option", { value: v }, t))); s.value = value; return s; };
+  const tone = sel("tone", [["", none], ...VOICE_TONES], current ? t0 : "");
+  const gender = sel("gender", VOICE_GENDERS, g0 || "f");
+  const accent = sel("accent", VOICE_ACCENTS, a0 || "us");
+  const value = () => tone.value ? `${accent.value}-${gender.value}-${tone.value}` : "";
+  const sync = () => { gender.disabled = accent.disabled = !tone.value; };
+  sync();
+  let saved = canonVoice(current);
+  const changed = async () => {
+    sync();
+    try { await save(value()); saved = value(); }
+    catch (err) {
+      alert(err.message);
+      const [a, g, t] = (saved || "us-f-").split("-"); tone.value = saved ? t : ""; gender.value = g; accent.value = a; sync();
+    }
+  };
+  for (const s of [tone, gender, accent]) s.addEventListener("change", changed);
+  const hear = el("button", { type: "button", class: "secondary small" }, iconNode("volume"), "Hear it");
+  hear.hidden = !serverFeatures.includes("voice-tts");
+  hear.addEventListener("click", () => playVoiceSample(value() || "us-f-warm", voiceSpeed, hear));
+  return el("div", { class: "voice-pick" }, tone, gender, accent, hear);
+}
+async function playVoiceSample(v, speed, btn) {
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/voice/sample?voice=${encodeURIComponent(v)}` + (speed ? `&speed=${speed}` : ""), { credentials: "same-origin" });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    const url = URL.createObjectURL(await res.blob());
+    const a = new Audio(url);
+    a.addEventListener("ended", () => URL.revokeObjectURL(url));
+    await a.play();
+  } catch (err) { alert(err.message); } finally { btn.disabled = false; }
+}
+
+// Settings → Look: your own Steward voice and reading speed (signed-in family members).
+async function drawReadingAloud() {
+  const box = $("#reading-aloud-set");
+  if (!box) return;
+  if (!me.member) { box.hidden = true; return; }
+  let mine;
+  try { mine = (await api("GET", "/api/members")).settings || {}; } catch (_) { box.hidden = true; return; }
+  voiceSpeed = parseFloat((mine.appPrefs || {}).voiceSpeed) || 0;
+  const sv = voicePicker("Steward's voice", mine.stewardVoice || "", "Usual", async (v) => { await api("PATCH", "/api/me", { stewardVoice: v }); });
+  const shown = () => `${Math.round((voiceSpeed || 1) * 100)}%`;
+  const slider = el("input", { type: "range", min: "0.6", max: "1.4", step: "0.05", value: String(voiceSpeed || 1), "aria-label": "Reading speed" });
+  const label = el("output", { class: "speed-val" }, shown());
+  let timer;
+  slider.addEventListener("input", () => {
+    voiceSpeed = +slider.value; label.textContent = shown();
+    clearTimeout(timer);
+    timer = setTimeout(() => api("PATCH", "/api/me", { appPrefs: { voiceSpeed: voiceSpeed === 1 ? "" : String(voiceSpeed) } }).catch((err) => alert(err.message)), 500);
   });
   const hear = el("button", { type: "button", class: "secondary small" }, iconNode("volume"), "Hear it");
   hear.hidden = !serverFeatures.includes("voice-tts");
-  hear.addEventListener("click", async () => {
-    const v = pick.value || "female";
-    hear.disabled = true;
-    try {
-      const res = await fetch(`/api/voice/sample?voice=${encodeURIComponent(v)}`, { credentials: "same-origin" });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
-      const url = URL.createObjectURL(await res.blob());
-      const a = new Audio(url);
-      a.addEventListener("ended", () => URL.revokeObjectURL(url));
-      await a.play();
-    } catch (err) { alert(err.message); } finally { hear.disabled = false; }
-  });
-  return el("div", { class: "voice-pick" }, pick, hear);
+  hear.addEventListener("click", () => playVoiceSample(canonVoice(mine.stewardVoice) || "us-f-warm", voiceSpeed, hear));
+  box.replaceChildren(el("h2", {}, "Reading aloud"),
+    el("h3", {}, "Steward's voice"), sv,
+    el("h3", {}, "Speed"), el("div", { class: "speed-row" }, el("span", { class: "muted small" }, "Slower"), slider, el("span", { class: "muted small" }, "Faster"), label, hear));
+  box.hidden = false;
 }
 
 function renderThread(data) {

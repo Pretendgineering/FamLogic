@@ -160,22 +160,58 @@ func (s *Store) boardPost(id string) (BoardPost, bool) {
 	return BoardPost{}, false
 }
 
-// boardGroups: the groups a grown-up can post to (all of the family's; posting to a group you're
-// not in is fine for a parent: "Kids' group: practice is cancelled").
-func (s *Server) boardGroups() []map[string]string {
+// boardGroups: the groups someone may read and post to: the ones they're in. A group can be
+// another family, friends or work, so being a grown-up here gives no way into one you're not
+// in, and nor does Admin Mode; only the console's main admin login sees them all.
+func (s *Server) boardGroups(me *Member) []map[string]string {
 	out := []map[string]string{}
 	for _, c := range s.store.Circles() {
-		out = append(out, map[string]string{"id": c.ID, "name": c.Name})
+		if inBoardGroup(me, c.ID) {
+			out = append(out, map[string]string{"id": c.ID, "name": c.Name})
+		}
 	}
 	return out
 }
 
+func inBoardGroup(me *Member, circle string) bool {
+	if me == nil {
+		return false
+	}
+	if circle == "" {
+		return true
+	}
+	return me.ID == "admin" || (!me.Display && slices.Contains(me.Circles, circle))
+}
+
 // GET /api/board: the posts for me (up, newest first), the ones taken down in the last 30 days
 // that I may put back, whether I can post, and the groups to post to.
+//
+// ?board=<group id> (or "family", the whole family's) keeps to one board, for a tile set to that
+// group; it's 404 for a group you're not in, so a tile can't be pointed at someone else's.
 func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request, me *Member) {
+	board, one := r.URL.Query().Get("board"), r.URL.Query().Has("board")
+	if board == "family" {
+		board = ""
+	}
+	var boardInfo map[string]string
+	if one {
+		if board == "" {
+			boardInfo = map[string]string{"id": "family", "name": "Everyone"}
+		} else {
+			for _, c := range s.store.Circles() {
+				if c.ID == board && inBoardGroup(me, c.ID) {
+					boardInfo = map[string]string{"id": c.ID, "name": c.Name}
+				}
+			}
+			if boardInfo == nil {
+				writeError(w, http.StatusNotFound, "that group isn't one of yours")
+				return
+			}
+		}
+	}
 	posts, taken := []BoardPost{}, []BoardPost{}
 	for _, p := range s.store.Board() {
-		if !boardForLocked(p, me) {
+		if !boardForLocked(p, me) || (one && p.Circle != board) {
 			continue
 		}
 		if p.Taken == 0 {
@@ -195,7 +231,13 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request, me *Member)
 	}
 	out := map[string]any{"posts": posts, "taken": taken, "canPost": mayPostBoard(me), "groupNames": names}
 	if mayPostBoard(me) {
-		out["groups"] = s.boardGroups()
+		out["groups"] = s.boardGroups(me)
+	}
+	if boardInfo != nil {
+		out["board"] = boardInfo
+	}
+	if !me.Display {
+		out["boards"] = s.boardGroups(me) // the group boards they can read (a tile can be set to one)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -242,6 +284,9 @@ func (s *Server) newBoardPost(me *Member, text, circle string, notify bool) (Boa
 		}
 		if !found {
 			return BoardPost{}, "that group isn't there any more"
+		}
+		if !inBoardGroup(me, circle) {
+			return BoardPost{}, "you can post only to groups you're in"
 		}
 	}
 	return BoardPost{ID: "b" + randomString(6), Text: text, By: me.ID, ByName: me.Name, Time: time.Now().UnixMilli(), Circle: circle, Notify: notify}, ""

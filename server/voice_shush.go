@@ -29,23 +29,23 @@ func markShushes(text string) string {
 }
 
 // speakWithShushes reads text with its shush markers as hissing.
-func (v *Voice) speakWithShushes(ctx context.Context, text, voice string, slow bool) ([]byte, error) {
+func (v *Voice) speakWithShushes(ctx context.Context, text, voice string, speed float64) ([]byte, error) {
 	if !shushMarkRe.MatchString(text) {
-		return v.Speak(ctx, text, voice, slow)
+		return v.Speak(ctx, text, voice, speed)
 	}
 	var parts [][]byte // WAVs, in order
 	rate := 24000
 	at := 0
 	for _, m := range shushMarkRe.FindAllStringSubmatchIndex(text, -1) {
 		if said := strings.TrimSpace(text[at:m[0]]); hasWords(said) {
-			wav, err := v.Speak(ctx, said, voice, slow)
+			wav, err := v.Speak(ctx, said, voice, speed)
 			if err != nil {
 				return nil, err
 			}
 			if r, ok := wavRate16Mono(wav); ok {
 				rate = r
 			} else {
-				return v.Speak(ctx, shushMarkRe.ReplaceAllString(text, "shush"), voice, slow) // an odd format: just say it
+				return v.Speak(ctx, shushMarkRe.ReplaceAllString(text, "shush"), voice, speed) // an odd format: just say it
 			}
 			parts = append(parts, wav)
 		}
@@ -54,12 +54,12 @@ func (v *Voice) speakWithShushes(ctx context.Context, text, voice string, slow b
 		at = m[1]
 	}
 	if said := strings.TrimSpace(text[at:]); hasWords(said) {
-		wav, err := v.Speak(ctx, said, voice, slow)
+		wav, err := v.Speak(ctx, said, voice, speed)
 		if err != nil {
 			return nil, err
 		}
 		if _, ok := wavRate16Mono(wav); !ok {
-			return v.Speak(ctx, shushMarkRe.ReplaceAllString(text, "shush"), voice, slow)
+			return v.Speak(ctx, shushMarkRe.ReplaceAllString(text, "shush"), voice, speed)
 		}
 		parts = append(parts, wav)
 	}

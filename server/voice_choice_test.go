@@ -15,8 +15,31 @@ func TestVoiceChoices(t *testing.T) {
 		t.Fatalf("unknown voice: %d", st)
 	}
 	_, list := e.status("GET", "/api/voice/voices", "", nil)
-	if v, _ := list["voices"].([]any); len(v) != 7 {
+	// Two accents × two genders × four tones, every one there.
+	if v, _ := list["voices"].([]any); len(v) != 16 {
 		t.Fatalf("voices: %v", list)
+	}
+	if st, out := e.status("PATCH", "/api/me", f.mom, map[string]any{"stewardVoice": "gb-f-calm"}); st != 200 || out["stewardVoice"] != "gb-f-calm" {
+		t.Fatalf("a new voice id: %d %v", st, out)
+	}
+	// Every old id still reads (as its new name), so saved choices keep working.
+	for old, now := range voiceAliases {
+		if !validVoice(old) || canonVoice(old) != now || voiceSpeakers[now] == 0 && now != "" {
+			t.Fatalf("old voice %q → %q", old, canonVoice(old))
+		}
+	}
+	if voiceSpeakers[canonVoice("bright-male")] != 18 || voiceSpeakers[canonVoice("butler")] != 26 {
+		t.Fatal("the liked voices changed speaker")
+	}
+	// Speeds: the usual, a chosen one (kept in range), slower for young children.
+	for _, c := range []struct {
+		chosen, want float64
+		slow         bool
+	}{{0, normalSpeed, false}, {1, normalSpeed, false}, {1.2, normalSpeed * 1.2, false},
+		{5, normalSpeed * 1.4, false}, {0.1, normalSpeed * 0.6, false}, {0, slowSpeed, true}} {
+		if got := readingSpeed(c.chosen, c.slow); got < c.want-1e-9 || got > c.want+1e-9 {
+			t.Fatalf("readingSpeed(%v, %v) = %v, want %v", c.chosen, c.slow, got, c.want)
+		}
 	}
 
 	// A chat has no voice of its own any more: messages are read in each sender's voice. A voice

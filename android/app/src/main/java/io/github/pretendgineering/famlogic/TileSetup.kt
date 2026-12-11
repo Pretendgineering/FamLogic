@@ -69,11 +69,13 @@ object TileSetup {
         id.startsWith("countdown.") -> "countdown"
         id.startsWith("checklist.") -> "todos"
         id.startsWith("progress.") -> "progress"
+        id.startsWith("board.") -> "note"
         else -> id
     }
 
     /** Tiles with settings to change (an Edit button while arranging). */
-    fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown" || id.startsWith("checklist.") || id.startsWith("progress.")
+    fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown" || id.startsWith("checklist.") || id.startsWith("progress.") ||
+        id == "note" || id.startsWith("board.")
 
     fun routineId(routine: String, who: List<String>): String {
         var people = who
@@ -95,6 +97,10 @@ object TileSetup {
     /** One checklist's own tile: "checklist.<list id>" (null when [id] isn't one). */
     fun checklistId(list: String) = "checklist." + code(list)
     fun checklist(id: String): String? = if (id.startsWith("checklist.")) uncode(id.removePrefix("checklist."))?.takeIf { it.isNotEmpty() } else null
+
+    /** One group's Bulletin Board: "board.<group id>"; the plain "note" tile is the Everyone board. */
+    fun boardId(group: String) = if (group.isEmpty() || group == "family") "note" else "board." + code(group)
+    fun board(id: String): String = if (id.startsWith("board.")) uncode(id.removePrefix("board."))?.takeIf { it.isNotEmpty() } ?: "family" else "family"
 
     /** One Progress Tracker's own tile: "progress.<tracker id>". */
     fun trackerId(tracker: String) = "progress." + code(tracker)
@@ -198,6 +204,28 @@ object Trackers {
             list = (0 until arr.length()).map { arr.getJSONObject(it) }
         }
     }
+}
+
+/** Which group's board a Bulletin Board tile shows (and posts to). Cancel keeps it as it was. */
+@Composable
+fun BoardTileSetup(prefs: Prefs, current: String?, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    var groups by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    LaunchedEffect(Unit) { groups = runCatching { loadBoard(prefs, "family").boards }.getOrDefault(emptyList()) }
+    var pick by remember { mutableStateOf<String?>(TileSetup.board(current ?: "note")) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Which board?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Each group has its own board. This tile shows that group's posts, and posts from it go there.", style = MaterialTheme.typography.bodySmall)
+                val g = groups
+                if (g == null) Text("Loading groups…")
+                else PickList(listOf("family" to "Everyone") + g, pick) { pick = it }
+            }
+        },
+        confirmButton = { TextButton(enabled = pick != null, onClick = { pick?.let { onSave(TileSetup.boardId(it)) } }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
 }
 
 /** Which tracker a Progress tile shows. Cancel keeps it as the plain Progress Tracker button. */

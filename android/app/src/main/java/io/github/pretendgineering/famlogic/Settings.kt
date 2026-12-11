@@ -92,6 +92,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -445,83 +447,84 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
 }
 
 /**
- * You → Reading Voice: the voice your messages are read aloud in, for everyone. Admins choose it
- * (in the console's Family page for anyone, or here for themselves); others just see it.
+ * A voice as three menus: tone (first choice [none], no voice of its own), gender and accent.
+ * [pick] saves the new voice and returns false if it couldn't, which puts the menus back.
+ */
+@Composable
+private fun VoiceMenus(label: String, current: String, none: String, pick: suspend (String) -> Boolean) {
+    val scope = rememberCoroutineScope()
+    var voice by remember(current) { mutableStateOf(Voice.canon(current)) }
+    val (a, g, t) = (voice.ifEmpty { "us-f-" }).split("-")
+    fun choose(next: String) {
+        if (next == voice) return
+        val before = voice
+        voice = next
+        scope.launch { if (!pick(next)) voice = before }
+    }
+    OptionPicker("$label: tone", listOf("") + Voice.tones.map { it.first }, t, { choose(if (it.isEmpty()) "" else "$a-$g-$it") }) { id -> Voice.tones.firstOrNull { it.first == id }?.second ?: none }
+    if (voice.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        OptionPicker("$label: gender", Voice.genders.map { it.first }, g, { choose("$a-$it-$t") }) { id -> Voice.genders.first { it.first == id }.second }
+        Spacer(Modifier.height(6.dp))
+        OptionPicker("$label: accent", Voice.accents.map { it.first }, a, { choose("$it-$g-$t") }) { id -> Voice.accents.first { it.first == id }.second }
+    }
+}
+
+/**
+ * You → Your Messages' Voice: the voice your messages are read aloud in, for everyone. Admins
+ * choose it (in the console's Family page for anyone, or here for themselves); others just see it.
  */
 @Composable
 private fun ReadingVoiceCard(prefs: Prefs, current: String, canChoose: Boolean, onChanged: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
-    var choice by remember(current) { mutableStateOf(current) }
     SettingsCard("Your Messages' Voice") {
         if (!canChoose) {
-            val name = Voice.choices.firstOrNull { it.first == current }?.second ?: "no particular voice (each device's usual)"
-            Hint("When your messages are read aloud to anyone, they're read in: $name. An admin chooses this.")
-        } else {
-            Hint("The voice everyone hears when your messages are read aloud. As an admin you choose this for everyone (in the console: Family, then the person).")
+            Hint("Your messages are read aloud in: ${Voice.name(current) ?: "each device's usual voice"}. An admin chooses this.")
+            return@SettingsCard
         }
-        if (canChoose) (Voice.choices + ("" to "No preference")).forEach { (id, label) ->
-            Row(
-                Modifier.fillMaxWidth().selectable(selected = choice == id) {
-                    if (choice == id) return@selectable
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    val before = choice
-                    choice = id
-                    scope.launch {
-                        runCatching { Api(prefs.serverUrl, prefs.token).setVoice(id) }
-                            .onSuccess {
-                                onChanged()
-                                // A sample, in the new voice.
-                                Voice.speak(context, prefs, "Hi! This is how your messages will sound.", id)
-                            }
-                            .onFailure { choice = before; android.widget.Toast.makeText(context, "Couldn't save: ${it.message}", android.widget.Toast.LENGTH_SHORT).show() }
-                    }
-                }.padding(vertical = squeezed(6.dp)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = choice == id, onClick = null)
-                Text(label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
-            }
+        Hint("How your messages sound to everyone when they're read aloud.")
+        VoiceMenus("Your messages' voice", current, "No preference") { id ->
+            runCatching { Api(prefs.serverUrl, prefs.token).setVoice(id) }
+                .onSuccess { onChanged(); if (id.isNotEmpty()) Voice.speak(context, prefs, "Hi! This is how your messages will sound.", id) }
+                .onFailure { android.widget.Toast.makeText(context, "Couldn't save: ${it.message}", android.widget.Toast.LENGTH_SHORT).show() }
+                .isSuccess
         }
     }
 }
 
 /**
- * Steward's voice: how Steward sounds to you, and anything else read aloud to you that has no voice of its own.
- * Each has a play button with a short recording, so you can hear them before choosing.
+ * Steward's voice and reading speed: how Steward, and anything read aloud to you without a voice
+ * of its own, sounds to you. Hear it plays a short recording at the chosen speed.
  */
 @Composable
 private fun StewardVoiceCard(prefs: Prefs, current: String, onChanged: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
-    var choice by remember(current) { mutableStateOf(current) }
+    var chosen by remember(current) { mutableStateOf(current) }
+    var speed by remember { mutableStateOf(prefs.voiceSpeed.takeIf { it > 0f } ?: 1f) }
     SettingsCard("Steward's Voice") {
-        Hint("How ${Access.name("steward")} sounds to you. Only you hear this; it doesn't change how your messages sound to others. Tap the speaker to hear one.")
-        (listOf("" to "Usual") + Voice.choices).forEach { (id, label) ->
-            Row(
-                Modifier.fillMaxWidth().selectable(selected = choice == id) {
-                    if (choice == id) return@selectable
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    val before = choice
-                    choice = id
-                    scope.launch {
-                        runCatching { Api(prefs.serverUrl, prefs.token).setStewardVoice(id) }
-                            .onSuccess { onChanged() }
-                            .onFailure { choice = before; android.widget.Toast.makeText(context, "Couldn't save: ${it.message}", android.widget.Toast.LENGTH_SHORT).show() }
-                    }
-                }.padding(vertical = squeezed(2.dp)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = choice == id, onClick = null)
-                Text(label, Modifier.padding(start = 12.dp).weight(1f), style = MaterialTheme.typography.titleMedium)
-                androidx.compose.material3.IconButton(onClick = {
-                    scope.launch { if (!Voice.sample(context, prefs, id)) Voice.oops(context) }
-                }) {
-                    androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Hear $label")
-                }
-            }
+        Hint("How ${Access.name("steward")} sounds to you. Only you hear this.")
+        VoiceMenus("${Access.name("steward")}'s voice", current, "Usual") { id ->
+            runCatching { Api(prefs.serverUrl, prefs.token).setStewardVoice(id) }
+                .onSuccess { chosen = id; onChanged() }
+                .onFailure { android.widget.Toast.makeText(context, "Couldn't save: ${it.message}", android.widget.Toast.LENGTH_SHORT).show() }
+                .isSuccess
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Speed: ${(speed * 100).roundToInt()}%", style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Slower", style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.Slider(
+                value = speed, onValueChange = { speed = (it * 20).roundToInt() / 20f },
+                onValueChangeFinished = { prefs.voiceSpeed = if (speed == 1f) 0f else speed },
+                valueRange = 0.6f..1.4f, steps = 15,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = "Reading speed" },
+            )
+            Text("Faster", style = MaterialTheme.typography.bodySmall)
+        }
+        TextButton(onClick = { scope.launch { if (!Voice.sample(context, prefs, Voice.canon(chosen), speed)) Voice.oops(context) } }) {
+            androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+            Text("Hear it", Modifier.padding(start = 6.dp))
         }
     }
 }

@@ -696,7 +696,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
 
     suspend fun deleteCheckPlan(id: String) { request("POST", "/api/checkplans/" + enc(id) + "/delete") }
 
-    /** Steward's voice for you (see [Voice.choices]; "" = the usual). */
+    /** Steward's voice for you (see [Voice.canon]; "" = the usual). */
     suspend fun setStewardVoice(voice: String) {
         request("POST", "/api/me", JSONObject().put("stewardVoice", voice))
     }
@@ -711,13 +711,13 @@ class Api(private val baseUrl: String, private val token: String = "") {
     suspend fun removePhoto() { request("POST", "/api/me/photo/delete") }
 
     /** A short recording of a voice, to hear before choosing it. */
-    suspend fun voiceSample(voice: String): ByteArray {
-        val (code, b) = raw("GET", "/api/voice/sample?voice=" + enc(voice), null, null)
+    suspend fun voiceSample(voice: String, speed: Float = 0f): ByteArray {
+        val (code, b) = raw("GET", "/api/voice/sample?voice=" + enc(voice) + (if (speed > 0f) "&speed=$speed" else ""), null, null)
         if (code >= 400) throw ApiException(code, "Couldn't play that voice ($code)")
         return b
     }
 
-    /** The voice your messages are read aloud in: "female", "male" or "". */
+    /** The voice your messages are read aloud in (see [Voice.canon]; "" = none of its own). */
     suspend fun setVoice(voice: String) {
         request("POST", "/api/me", JSONObject().put("voice", voice))
     }

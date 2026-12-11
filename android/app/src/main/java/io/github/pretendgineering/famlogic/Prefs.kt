@@ -286,6 +286,10 @@ class Prefs(context: Context) {
         set(v) { sp.edit { putString("nav_tabs", v) }; liveNavTabs.value = v; AccountPrefs.changed(app, "nav_tabs") }
     /** Which side the assistant's button sits on, in the bottom bar and when it floats: "right" (usual) or "left". */
     /** Whether Steward's chat sits at the top of Chat (on unless switched off; kept with the account). */
+    /** How fast things are read aloud to you: 0.6 to 1.4 times the usual; 0 = the usual. Kept with the account. */
+    var voiceSpeed: Float
+        get() = sp.getFloat("voice_speed", 0f)
+        set(v) { sp.edit { putFloat("voice_speed", v) }; AccountPrefs.changed(app, "voice_speed") }
     var stewardInChat: Boolean
         get() = liveStewardInChat.value ?: sp.getBoolean("steward_in_chat", true)
         set(v) { sp.edit { putBoolean("steward_in_chat", v) }; liveStewardInChat.value = v; AccountPrefs.changed(app, "steward_in_chat") }

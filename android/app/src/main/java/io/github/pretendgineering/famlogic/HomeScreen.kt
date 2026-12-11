@@ -258,6 +258,7 @@ fun HomeScreen(
             t.startsWith("startroutine.") -> usable("startroutine")
             t.startsWith("checklist.") -> usable("todos")
             t.startsWith("progress.") -> usable("progress")
+            t.startsWith("board.") -> usable("note")
             t.startsWith("countdown.") -> true
             else -> t.startsWith("convo.") && chatOn && Access.can("chat")
         }
@@ -477,7 +478,7 @@ fun HomeScreen(
                         "tasks.routines" -> onOpen(Tab.Routines)
                         // Small glance tiles: a pop-up with what the tile shows when it's big.
                         "today", "whoshome", "countdown" -> shortcut = "pop.$id"
-                        "note" -> Board.open = true
+                        "note" -> { Board.board = "family"; Board.open = true }
                         "weather" -> shortcut = "weather"
                         "clock" -> {}
                         in SOON_TILES -> Toast.makeText(context, "${Access.name(id)} isn't built yet", Toast.LENGTH_SHORT).show()
@@ -487,6 +488,7 @@ fun HomeScreen(
                             id.startsWith("countdown.") -> onOpen(Tab.Calendar)
                             id.startsWith("checklist.") -> openChecklist(id)
                             id.startsWith("progress.") -> Progress.open = true
+                            id.startsWith("board.") -> { Board.board = TileSetup.board(id); Board.open = true }
                         }
                     }
             }
@@ -502,10 +504,11 @@ fun HomeScreen(
                 val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.") || t.id.startsWith("startroutine.") || t.id.startsWith("countdown.") || t.id.startsWith("progress.")
                 val glance1 = t.id in setOf("clock", "weather", "countdown") // a time, a temperature, a count: their 1 x 1 is a fact
                 val columnViews = setOf("chores", "todos", "calendar", "routines", "meals", "today", "feed", "whoshome", "countdown", "clock", "weather", "note")
+                val boardTall = t.id.startsWith("board.") && w == 1 && hh >= 2 // a group board's column view is the board itself
                 if (!own && w == 1 && hh == 1 && !glance1) IconTile(t.id, h) { openTile(t.id) }
                 else if (!own && hh == 1 && w >= 2 && t.id !in setOf("clock", "weather")) LabelTile(t.id, h, big) { openTile(t.id) }
                 else if (!own && w == 1 && hh >= 2 && t.id == "chat") ChatColumnTile(chats, members, prefs.memberId, h, onOpen = { onOpen(Tab.Chat) }, onOpenChat = onOpenChat)
-                else if (!own && w == 1 && hh >= 2 && t.id !in columnViews) TallLabelTile(t.id, h, big) { openTile(t.id) }
+                else if (!own && w == 1 && hh >= 2 && t.id !in columnViews && !boardTall) TallLabelTile(t.id, h, big) { openTile(t.id) }
                 else when (t.id) {
                     "map" -> MapTile(prefs, members, tileUrl, tileUrlDark, attribution, cameraSeq, big, h, onClick = { onOpen(Tab.Map) }, compact = t.w(cols) == 1 || t.h() == 1)
                     "chat" -> ChatTile(chats, members, prefs.memberId, big, h, t.w(cols), t.h(), prefs.lastChat, onOpen = { onOpen(Tab.Chat) }, onOpenChat = onOpenChat)
@@ -561,7 +564,7 @@ fun HomeScreen(
                     "whoshome" -> WhosHomeTile(members, h, t.w(cols), t.h(), big) { onOpen(Tab.Map) }
                     "countdown" -> CountdownTile(prefs, h, t.w(cols), t.h(), big) { if (t.w(cols) == 1 && t.h() == 1) shortcut = "pop.countdown" else onOpen(Tab.Calendar) }
                     "clock" -> ClockTile(h, t.w(cols), t.h(), big)
-                    "note" -> BoardTile(prefs, h, t.w(cols), t.h(), big)
+                    "note" -> BoardTile(prefs, h, t.w(cols), t.h(), big, "family")
                     "weather" -> WeatherTile(prefs, h, t.w(cols), t.h(), big) { shortcut = "weather" }
                     "convo.new" -> SimpleTile(Access.name(t.id), "Choosing a chat…", h, big, icon = tileIcon(t.id)) {}
                     else -> if (t.id.startsWith("convo.")) {
@@ -570,6 +573,8 @@ fun HomeScreen(
                         // One routine's own button: "Start Bedtime", started straight away when tapped.
                         val title = TileSetup.routine(t.id)?.first?.let { rid -> RoutinePlans.data?.routines?.find { it.list.id == rid }?.list?.title }
                         ButtonTile(title?.let { "Start $it" } ?: Access.name("startroutine"), h, big, icon = tileIcon("startroutine")) { startRoutine(t.id) }
+                    } else if (t.id.startsWith("board.")) {
+                        BoardTile(prefs, h, t.w(cols), t.h(), big, TileSetup.board(t.id))
                     } else if (t.id.startsWith("progress.")) {
                         TrackerTile(prefs, TileSetup.tracker(t.id) ?: "", h, t.w(cols), t.h(), big) { Progress.open = true }
                     } else if (t.id.startsWith("checklist.")) {
@@ -681,6 +686,7 @@ fun HomeScreen(
             "countdown" -> CountdownTileSetup(current, ::save) { configuring = null }
             "todos" -> ChecklistTileSetup(prefs, current, ::save) { configuring = null }
             "progress" -> TrackerTileSetup(prefs, current, ::save) { configuring = null }
+            "note" -> BoardTileSetup(prefs, current ?: "note", ::save) { configuring = null }
             else -> configuring = null
         }
     }
@@ -895,7 +901,7 @@ fun drawerTile(id: String): HomeTile = HomeTile(id, TILE_START_SIZE[id] ?: "2x1"
 class TileEdit(val onChange: (List<HomeTile>) -> Unit, val hidden: List<String>, val onPickChat: () -> Unit = {}, val onConfigure: (String) -> Unit = {})
 
 /** Tiles that ask what they're for as they're placed (a routine to start, a date to count down to). */
-fun needsSetup(id: String) = id == "startroutine" || id == "countdown" || id == "todos" || id == "progress"
+fun needsSetup(id: String) = id == "startroutine" || id == "countdown" || id == "todos" || id == "progress" || id == "note"
 
 /** Tiles for modules still being built: they show "coming soon" so a layout can be planned. */
 /**

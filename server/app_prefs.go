@@ -21,6 +21,7 @@ var appPrefKeys = map[string]int{
 	"darkMode":      6,    // "system", "light" or "dark"
 	"hobbitMeals":   5,    // Hobbit Door's secret: "true" or "false"
 	"stewardInChat": 5,    // "false": no Steward chat at the top of Chat (Steward is still in the corner)
+	"voiceSpeed":    4,    // how fast things are read aloud: "0.6" to "1.4" of the usual (empty: the usual)
 }
 
 // HomePreset is a saved Home layout a person can switch to (an empty one is allowed).

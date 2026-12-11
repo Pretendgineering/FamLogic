@@ -940,6 +940,7 @@ func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request, me *Membe
 			"kid":             me.kidSettings(), // what this person may use (all on for adults)
 			"home":            me.Home,
 			"appPrefs":        me.AppPrefs,
+			"stewardVoice":    me.StewardVoice,
 			"homePresets":     me.HomePresets,
 			"pinSet":          s.store.ParentPINHash() != "",
 			"big":             me.big(),

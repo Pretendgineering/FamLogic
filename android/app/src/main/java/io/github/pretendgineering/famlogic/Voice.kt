@@ -125,17 +125,34 @@ object Voice {
         }
     }
 
-    /** The server's voices, in the order the apps list them (the server's voiceChoices). */
-    val choices = listOf(
-        "female" to "Warm, female", "male" to "Warm, male",
-        "bright-female" to "Bright, female", "bright-male" to "Bright, male",
-        "mature-female" to "Mature, female", "mature-male" to "Mature, male",
-        "butler" to "British butler",
+    /** The server's voices: a tone, a gender and an accent, as "<accent>-<gender>-<tone>" (e.g. "gb-m-mature"). */
+    val tones = listOf("calm" to "Calm", "young" to "Young", "mature" to "Mature", "warm" to "Warm")
+    val genders = listOf("f" to "Female", "m" to "Male")
+    val accents = listOf("us" to "American", "gb" to "British")
+
+    /** Voices saved before the tone, gender and accent menus, as the server reads them. */
+    private val aliases = mapOf(
+        "female" to "us-f-warm", "male" to "us-m-warm",
+        "bright-female" to "us-f-young", "bright-male" to "us-m-young",
+        "mature-female" to "us-f-mature", "mature-male" to "us-m-mature",
+        "butler" to "gb-m-mature",
     )
 
+    /** A saved voice as "<accent>-<gender>-<tone>", or "" if it isn't one. */
+    fun canon(id: String): String {
+        val v = aliases[id] ?: id
+        val parts = v.split("-")
+        return if (parts.size == 3 && accents.any { it.first == parts[0] } && genders.any { it.first == parts[1] } && tones.any { it.first == parts[2] }) v else ""
+    }
+
+    /** "Calm, female, British"; null for no voice of its own. */
+    fun name(id: String): String? = canon(id).takeIf { it.isNotEmpty() }?.split("-")?.let { (a, g, t) ->
+        "${tones.first { it.first == t }.second}, ${genders.first { it.first == g }.second.lowercase()}, ${accents.first { it.first == a }.second}"
+    }
+
     /** Plays the server's short recording of a voice. False if it couldn't. */
-    suspend fun sample(context: Context, prefs: Prefs, voice: String): Boolean = try {
-        val wav = Api(prefs.serverUrl, prefs.token).voiceSample(voice.ifEmpty { "female" })
+    suspend fun sample(context: Context, prefs: Prefs, voice: String, speed: Float = 0f): Boolean = try {
+        val wav = Api(prefs.serverUrl, prefs.token).voiceSample(voice.ifEmpty { "us-f-warm" }, speed)
         val f = File(context.cacheDir, "sample.wav").apply { writeBytes(wav) }
         withContext(Dispatchers.Main) { play { MediaPlayer().apply { setDataSource(f.path); prepare() } } }
         true

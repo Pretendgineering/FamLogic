@@ -80,11 +80,36 @@ func TestBulletinBoard(t *testing.T) {
 		t.Fatal("the TV should show a family post")
 	}
 
-	// Dad posts to the swim group (he's not in it): Mom and the Kid see it and are told; the
-	// Teen, the TV and Gran's usual view don't.
+	// Dad isn't in the swim group, so he can't post to it (a group can be another family or
+	// friends: being a grown-up here is no way in), nor read its board on its own.
+	if st, _ := e.status("POST", "/api/board", f.dad, map[string]any{"text": "Not mine to say", "circle": swim}); st != http.StatusBadRequest {
+		t.Fatalf("posting to a group you're not in: %d", st)
+	}
+	if st, _ := e.status("GET", "/api/board?board="+swim, f.dad, nil); st != http.StatusNotFound {
+		t.Fatalf("a group board you're not in: %d", st)
+	}
+	_, dadBoard := e.status("GET", "/api/board", f.dad, nil)
+	for _, g := range dadBoard["groups"].([]any) {
+		if g.(map[string]any)["id"] == swim {
+			t.Fatal("a group you're not in offered to post to")
+		}
+	}
+	// Mom posts to the swim group (she's in it): the Kid sees it and is told; the Teen, the TV
+	// and Gran's usual view don't.
 	kc, tc := cursor(f.kid), cursor(f.teen)
-	if st, _ := e.status("POST", "/api/board", f.dad, map[string]any{"text": "No practice tonight", "circle": swim}); st != http.StatusCreated {
+	if st, _ := e.status("POST", "/api/board", f.mom, map[string]any{"text": "No practice tonight", "circle": swim}); st != http.StatusCreated {
 		t.Fatalf("group post: %d", st)
+	}
+	// The swim group's own board (a tile set to it) has just that post; the family's has the dentist.
+	_, swimBoard := e.status("GET", "/api/board?board="+swim, f.kid, nil)
+	if ps := swimBoard["posts"].([]any); len(ps) != 1 || ps[0].(map[string]any)["text"] != "No practice tonight" || swimBoard["board"].(map[string]any)["id"] != swim {
+		t.Fatalf("the swim board: %v", swimBoard)
+	}
+	_, famBoard := e.status("GET", "/api/board?board=family", f.kid, nil)
+	for _, p := range famBoard["posts"].([]any) {
+		if p.(map[string]any)["text"] == "No practice tonight" {
+			t.Fatal("a group post on the family's board")
+		}
 	}
 	if !seen(f.kid, "No practice tonight") || !seen(f.mom, "No practice tonight") || !told(f.kid, kc, "No practice tonight") {
 		t.Fatal("the group should see and be told")
@@ -103,8 +128,8 @@ func TestBulletinBoard(t *testing.T) {
 	if onTV != "Dentist moved to Friday|Pizza in the fridge|" {
 		t.Fatalf("the TV's board shows: %q", onTV)
 	}
-	if !seen(f.dad, "No practice tonight") {
-		t.Fatal("the poster sees their own group post")
+	if seen(f.dad, "No practice tonight") {
+		t.Fatal("someone outside the group sees its post")
 	}
 	// A quiet post: nobody's told.
 	kc = cursor(f.kid)
@@ -148,9 +173,9 @@ func TestBulletinBoard(t *testing.T) {
 		t.Fatalf("restore: %d", st)
 	}
 	// A group post is "not found" to someone outside the group, even by id.
-	_, dv := e.status("GET", "/api/board", f.dad, nil)
+	_, mv := e.status("GET", "/api/board", f.mom, nil)
 	groupID := ""
-	for _, p := range dv["posts"].([]any) {
+	for _, p := range mv["posts"].([]any) {
 		if m := p.(map[string]any); m["text"] == "No practice tonight" {
 			groupID = m["id"].(string)
 		}

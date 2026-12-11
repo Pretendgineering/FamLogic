@@ -8,6 +8,19 @@ import org.junit.Test
 import java.util.Calendar
 
 class TileSetupTest {
+    @Test fun boardTileKeepsItsGroup() {
+        val id = TileSetup.boardId("PYWr-Axf_")
+        assertTrue(id.startsWith("board."))
+        assertEquals("PYWr-Axf_", TileSetup.board(id))
+        assertEquals("note", TileSetup.kind(id))
+        assertTrue(TileSetup.configurable(id))
+        // Everyone's board is the plain tile, and the plain tile is Everyone's.
+        assertEquals("note", TileSetup.boardId("family"))
+        assertEquals("note", TileSetup.boardId(""))
+        assertEquals("family", TileSetup.board("note"))
+        assertTrue(TileSetup.boardId("a") != TileSetup.boardId("b"))
+    }
+
     @Test fun routineTileKeepsItsRoutineAndPeople() {
         val id = TileSetup.routineId("r-bed", listOf("kid1", "kid2"))
         assertTrue(Regex("^startroutine\\.[A-Za-z0-9_-]{1,240}$").matches(id)) // what the server keeps
