@@ -3,6 +3,7 @@ package io.github.pretendgineering.famlogic
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawWithContent
@@ -340,6 +341,11 @@ fun HomeScreen(
                                 }
                             }
                         }) { Text("Done") }
+                        // Compact packs the tiles together; Undo (shown until anything else changes) puts them back.
+                        var beforeCompact by remember { mutableStateOf<Pair<List<HomeTile>, List<HomeTile>>?>(null) }
+                        beforeCompact?.let { (before, after) ->
+                            if (draft == after) TextButton(onClick = { draft = before; beforeCompact = null }) { Text("Undo") }
+                        }
                         var menu by remember { mutableStateOf(false) }
                         var confirmReset by remember { mutableStateOf(false) }
                         var presetName by remember { mutableStateOf<String?>(null) } // saving the layout under a name
@@ -347,6 +353,11 @@ fun HomeScreen(
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", modifier = Modifier.upright(Upright.turn)) }
                             DropdownMenu(menu, { menu = false }) {
+                                val packable = draft?.let { HomeGrid.hasGaps(it, cols) } == true
+                                DropdownMenuItem(text = { Text("Compact") }, enabled = packable, onClick = {
+                                    menu = false
+                                    draft?.let { d -> val packed = HomeGrid.compact(d, cols); beforeCompact = d to packed; draft = packed }
+                                })
                                 DropdownMenuItem(text = { Text("Save as a layout…") }, onClick = { menu = false; presetName = "" })
                                 if (Access.homePresets.isNotEmpty()) DropdownMenuItem(text = { Text("Saved layouts…") }, onClick = { menu = false; presetsOpen = true })
                                 DropdownMenuItem(text = { Text("Start over with the usual tiles…") }, onClick = { menu = false; confirmReset = true })
@@ -787,11 +798,17 @@ data class HomeTile(val id: String, val size: String) {
     fun h(): Int = rawH()
 
     /** The column it's been put in, if any. */
-    fun col(): Int? = size.substringAfter('@', "").toIntOrNull()
+    fun col(): Int? = size.substringAfter('@', "").substringBefore(',').toIntOrNull()
+
+    /** The row it's been put in (free placement), if any. */
+    fun row(): Int? = size.substringAfter('@', "").substringAfter(',', "").toIntOrNull()
 
     fun sized(w: Int, h: Int, col: Int? = col()): HomeTile {
-        return copy(size = "${w}x$h" + (col?.let { "@$it" } ?: ""))
+        return copy(size = "${w}x$h" + (col?.let { c -> "@$c" + (row()?.let { ",$it" } ?: "") } ?: ""))
     }
+
+    /** At this size and place: "2x2@1,3". */
+    fun placed(w: Int, h: Int, col: Int, row: Int) = copy(size = "${w}x$h@$col,$row")
 }
 
 /** How many tiles fit across the home screen (Look and Feel), shared so a change shows at once. */
@@ -808,71 +825,59 @@ object HomeLayout {
 /** A tile's place on the grid. */
 internal class Placed(val tile: HomeTile, val row: Int, val col: Int, val w: Int, val h: Int)
 
-/** Lays the tiles out in order, each in the first free spot it fits (so gaps fill up). */
+/**
+ * Lays the tiles out. A tile with its own place (free placement) goes there; the rest go in
+ * order, each in the first free spot it fits (a tile put in a column stays in it). A place that's
+ * taken, or off the grid after the columns changed, is treated as no place.
+ */
 internal fun placeTiles(tiles: List<HomeTile>, cols: Int): List<Placed> {
     val taken = mutableListOf<BooleanArray>()
     fun free(r: Int, c: Int) = r >= taken.size || !taken[r][c]
-    val out = mutableListOf<Placed>()
-    for (t in tiles) {
+    fun fits(r: Int, c: Int, w: Int, h: Int) = (r until r + h).all { rr -> (c until c + w).all { cc -> free(rr, cc) } }
+    fun take(r: Int, c: Int, w: Int, h: Int) {
+        while (taken.size < r + h) taken += BooleanArray(cols)
+        for (rr in r until r + h) for (cc in c until c + w) taken[rr][cc] = true
+    }
+    val out = arrayOfNulls<Placed>(tiles.size)
+    tiles.forEachIndexed { i, t ->
+        val row = t.row() ?: return@forEachIndexed
         val w = t.w(cols)
         val h = t.h()
-        // A tile put in a column stays in it (in the first row where it fits there).
-        val only = t.col()?.coerceIn(0, cols - w)
+        val c = (t.col() ?: 0).coerceIn(0, cols - w)
+        if (fits(row, c, w, h)) { take(row, c, w, h); out[i] = Placed(t, row, c, w, h) }
+    }
+    tiles.forEachIndexed { i, t ->
+        if (out[i] != null) return@forEachIndexed
+        val w = t.w(cols)
+        val h = t.h()
+        val only = t.col()?.coerceIn(0, cols - w)?.takeIf { t.row() == null }
         var r = 0
         search@ while (true) {
             for (c in (if (only != null) only..only else 0..cols - w)) {
-                if ((r until r + h).all { rr -> (c until c + w).all { cc -> free(rr, cc) } }) {
-                    while (taken.size < r + h) taken += BooleanArray(cols)
-                    for (rr in r until r + h) for (cc in c until c + w) taken[rr][cc] = true
-                    out += Placed(t, r, c, w, h)
-                    break@search
-                }
+                if (fits(r, c, w, h)) { take(r, c, w, h); out[i] = Placed(t, r, c, w, h); break@search }
             }
             r++
         }
     }
-    return out
+    return out.filterNotNull()
 }
 
-/**
- * Carrying [me] to (row, col), four ways (Taylor's to try): over a tile above, below, left or
- * right that's the same size, the two swap places. Over a neighbour in the same row, that
- * neighbour gets narrower (down to one column) to make room before anything is pushed to
- * another row. Null: neither applies, and the tiles flow around it in order as before.
- */
-internal fun fourWays(current: List<HomeTile>, spots: List<Placed>, me: Placed, row: Int, col: Int, w: Int, cols: Int): List<HomeTile>? {
-    val h = me.h
-    fun overlaps(p: Placed) = p.row < row + h && row < p.row + p.h && p.col < col + w && col < p.col + p.w
-    val ids = current.map { it.id }.toSet()
-    val hit = spots.filter { it.tile.id != me.tile.id && it.tile.id in ids && overlaps(it) }.distinctBy { it.tile.id }
-    if (hit.size != 1) return null
-    val o = hit[0]
-    val iMe = current.indexOfFirst { it.id == me.tile.id }
-    val iO = current.indexOfFirst { it.id == o.tile.id }
-    if (iMe < 0 || iO < 0) return null
-    val list = current.toMutableList()
-    // The same size: swap places (and order, so they stay swapped).
-    if (o.w == me.w && o.h == me.h && (o.row != me.row || o.col != me.col)) {
-        list[iMe] = o.tile.sized(o.w, o.h, me.col)
-        list[iO] = me.tile.sized(me.w, me.h, o.col)
-        return list
-    }
-    // Side by side in one row: the neighbour gets narrower to make room, if it can.
-    if (o.row == me.row && row == me.row && o.h == h) {
-        val takes = (minOf(col + w, o.col + o.w) - maxOf(col, o.col)).coerceAtLeast(0)
-        val newW = o.w - takes
-        if (takes > 0 && newW >= 1) {
-            val oCol = if (col > o.col) o.col else col + w // it keeps the side it was on
-            if (oCol + newW <= cols) {
-                list[iO] = o.tile.sized(newW, o.h, oCol)
-                list[iMe] = me.tile.sized(w, h, col)
-                // In order left to right in the row, so packing keeps them where they were put.
-                if ((col < oCol) != (iMe < iO)) { val x = list[iMe]; list[iMe] = list[iO]; list[iO] = x }
-                return list
-            }
-        }
-    }
-    return null
+/** Move and resize, as screen-reader actions on a tile while arranging (the same rules as dragging). */
+internal fun tileActions(tiles: List<HomeTile>, cols: Int, p: Placed, change: (List<HomeTile>) -> Unit): List<androidx.compose.ui.semantics.CustomAccessibilityAction> {
+    val id = p.tile.id
+    fun act(label: String, ok: Boolean, next: () -> List<HomeTile>) =
+        if (!ok) null else androidx.compose.ui.semantics.CustomAccessibilityAction(label) { change(next()); true }
+    return listOfNotNull(
+        act("Move up", p.row > 0) { HomeGrid.moveTo(tiles, cols, id, p.row - 1, p.col) },
+        act("Move down", true) { HomeGrid.moveTo(tiles, cols, id, p.row + 1, p.col) },
+        act("Move left", p.col > 0) { HomeGrid.moveTo(tiles, cols, id, p.row, p.col - 1) },
+        act("Move right", p.col + p.w < cols) { HomeGrid.moveTo(tiles, cols, id, p.row, p.col + 1) },
+        act("Wider", p.w < maxW(id, cols)) { HomeGrid.resizeTo(tiles, cols, id, p.w + 1, p.h, minOf(p.col, cols - p.w - 1)) },
+        act("Narrower", p.w > 1) { HomeGrid.resizeTo(tiles, cols, id, p.w - 1, p.h, p.col) },
+        act("Taller", p.h < maxH(id)) { HomeGrid.resizeTo(tiles, cols, id, p.w, p.h + 1, p.col) },
+        act("Shorter", p.h > 1) { HomeGrid.resizeTo(tiles, cols, id, p.w, p.h - 1, p.col) },
+        act("Remove", true) { tiles.filter { it.id != id } },
+    )
 }
 
 /** "chat:half" → a tile; without a size, the map, chat and SOS are wide and the rest half. */
@@ -1137,6 +1142,7 @@ private fun TileBoard(
     var pickedByHold by remember { mutableStateOf<String?>(null) }
     var fresh by remember { mutableStateOf<String?>(null) } // just brought out of the drawer (asks what it's for when let go)
     var lastCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var dragBase by remember { mutableStateOf<List<HomeTile>?>(null) } // the layout when the tile was picked up
     val drawerItems = remember { mutableStateMapOf<String, Rect>() }
     var drawerRect by remember { mutableStateOf(Rect.Zero) }
     val drawer: (Rect) -> Unit = { drawerRect = it }
@@ -1189,20 +1195,11 @@ private fun TileBoard(
         val row = kotlin.math.round((finger.y - gy - boardAt.y - padPx + scroll.value) / (unitPx + gapPx)).toInt().coerceAtLeast(0)
         if (lastCell == row to col) return
         lastCell = row to col
-        // Four ways (Taylor's to try): over a tile above, below, left or right that's the same
-        // size, the two swap places. Over a neighbour in the same row, that neighbour gives up
-        // the room by getting narrower (down to one column) before anything is pushed to
-        // another row. Otherwise every other tile flows around it in order, as before.
-        spots[id]?.let { me -> fourWays(current, spots.values.toList(), me, row, col, w, cols)?.let { list ->
-            if (list != current) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                editing?.onChange?.invoke(list)
-            }
-            return
-        } }
-        val others = current.filter { it.id != id }
-        val before = others.count { o -> spots[o.id]?.let { it.row * cols + it.col < row * cols + col } ?: true }
-        val list = others.toMutableList().apply { add(before, t.sized(w, t.h(), col)) }
+        // Free placement: the tile goes exactly there; only tiles it would cover move, each to the
+        // nearest free spot (a same-size one swaps; a neighbour on the same row line narrows first).
+        // Worked out from the layout as it was when the tile was picked up, so tiles passed over on
+        // the way aren't left pushed about.
+        val list = HomeGrid.moveTo(dragBase ?: current, cols, id, row, col)
         if (list != current) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             editing?.onChange?.invoke(list)
@@ -1245,28 +1242,12 @@ private fun TileBoard(
         }
     }
     var ghostSeen by remember { mutableStateOf("") }
-    // The tiles in reading order (top to bottom, left to right) as they were when the
-    // stretch began, with the stretched tile first in its row: placed in this order,
-    // a bigger tile pushes the tiles beside and below it along instead of jumping
-    // past them. The same for every kind of tile, SOS included.
-    var stretchOrder by remember { mutableStateOf<List<HomeTile>>(emptyList()) }
-    var stretchRow by remember { mutableStateOf(0) }
-    fun beginStretch(id: String) {
-        stretchRow = spots[id]?.row ?: 0
-        stretchOrder = current.sortedWith(compareBy<HomeTile>({ spots[it.id]?.row ?: Int.MAX_VALUE }, { if (it.id == id) -1 else spots[it.id]?.col ?: 0 }))
-        // A tile in a row above that hangs down into this one stays ahead of it.
-    }
-    fun stretched(id: String, t: HomeTile): List<HomeTile> {
-        val base = stretchOrder.ifEmpty { current }
-        // Tiles from later rows that the old layout had pinned to a column flow freely, so they can move aside.
-        return base.map { o ->
-            when {
-                o.id == id -> t
-                (spots[o.id]?.row ?: 0) >= stretchRow && o.col() != null -> o.copy(size = o.size.substringBefore('@'))
-                else -> o
-            }
-        }
-    }
+    // The layout as it was when the stretch began: each size is worked out from that, so the tiles
+    // around move only as far as this size needs and come back if it shrinks again.
+    var stretchBase by remember { mutableStateOf<List<HomeTile>>(emptyList()) }
+    fun beginStretch(@Suppress("UNUSED_PARAMETER") id: String) { stretchBase = current }
+    fun stretched(id: String, t: HomeTile): List<HomeTile> =
+        HomeGrid.resizeTo(stretchBase.ifEmpty { current }, cols, id, t.w(cols), t.h(), t.col() ?: 0)
     fun stretch() {
         val id = resizing ?: return
         // Each time the outline passes a whole size: a tick, and the tiles around make room.
@@ -1283,7 +1264,7 @@ private fun TileBoard(
         ghostSize(id)?.let { t -> val list = stretched(id, t); if (list != current) editing?.onChange?.invoke(list) }
         resizing = null
         ghostSeen = ""
-        stretchOrder = emptyList()
+        stretchBase = emptyList()
     }
 
     // Near the top or bottom while dragging, the board scrolls by itself.
@@ -1344,10 +1325,7 @@ private fun TileBoard(
                 dragging = id
                 skip = null
                 lastCell = null
-                // While one tile is carried, the others aren't held to their columns: they flow.
-                if (current.any { it.id != id && it.col() != null }) {
-                    editing?.onChange?.invoke(current.map { if (it.id != id && it.col() != null) it.copy(size = it.size.substringBefore('@')) else it })
-                }
+                dragBase = current
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 // A tile held near the bottom has the drawer slide up under the finger: letting go without
                 // having moved isn't "put it away". Only a real drag down into the drawer takes it off.
@@ -1368,6 +1346,7 @@ private fun TileBoard(
                 }
                 edge = 0f
                 dragging = null
+                dragBase = null
                 if (drawerRect.contains(finger) && travelled > 48.dp.toPx()) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     editing?.onChange?.invoke(current.filter { it.id != id })
@@ -1524,7 +1503,11 @@ private fun TileBoard(
                                     .graphicsLayer { alpha = if (isDragged) 0f else 1f }
                                     .shadow(if (isDragged) 0.dp else 3.dp, RoundedCornerShape(22.dp))
                                     .clip(RoundedCornerShape(22.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    // While arranging, a screen reader (or switch access) moves and resizes tiles here, no dragging needed.
+                                    .then(if (edit == null) Modifier else Modifier.semantics {
+                                        customActions = tileActions(tiles, cols, p) { edit.onChange(it) }
+                                    }),
                             ) {
                                 androidx.compose.runtime.CompositionLocalProvider(LocalTileWidth provides w) { tile(t, h) }
                                 if (edit != null) Box(Modifier.matchParentSize().graphicsLayer { alpha = arranging }) {
@@ -1537,8 +1520,8 @@ private fun TileBoard(
             }
             if (edit != null) {
                 Text(
-                    "Drag a tile up from the drawer below to add it. Tap a tile to select it, then drag the bars on its edges to resize it (1 to $cols columns wide, 1 or 2 rows tall). " +
-                        "Press and hold a tile to move it, or drag it back down to the drawer to take it off.",
+                    "Drag a tile up from the drawer below to add it. Tap a tile to select it, then drag the bars on its edges to resize it. " +
+                        "Press and hold a tile to move it: it stays where you put it, and only tiles in its way move. Drag it back down to the drawer to take it off. Compact (in ⋮) packs them together.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),

@@ -1830,26 +1830,36 @@ function homeGeom(cols) {
     cell: (left, top, w) => ({ x: Math.max(0, Math.min(cols - w, Math.round(left / (colW + HOME_GAP)))), y: Math.max(0, Math.round(top / (HOME_UNIT + HOME_GAP))) }),
   };
 }
-// Pushes every tile the mover sits on out of its way: away from the side it came in
-// from (`dir` r, l, u or d), and those tiles push the ones they land on the same way.
-// Where there's no room that way (the grid's edge), down instead.
-function homePush(list, mover, cols, dirOf) {
-  const queue = [[mover, null]];
-  for (let guard = 0; queue.length && guard < 400; guard++) {
-    const [m, inherited] = queue.shift();
-    for (const t of list) {
-      if (t === m || t.pinned || !homeOverlap(m, t)) continue;
-      const d = inherited || dirOf(t, m);
-      const room = (d) => d === "r" ? (m.x + m.w + t.w <= cols ? { x: m.x + m.w } : null)
-        : d === "l" ? (m.x - t.w >= 0 ? { x: m.x - t.w } : null)
-        : d === "u" ? (m.y - t.h >= 0 ? { y: m.y - t.h } : null)
-        : { y: m.y + m.h };
-      const to = room(d) || room("d");
-      Object.assign(t, to);
-      queue.push([t, room(d) ? d : "d"]);
+// Free placement (the same rules as the app's HomeGrid): every tile the mover now covers moves to
+// the nearest spot that's free, smallest first; nothing else moves, so nothing cascades. Nearest
+// means the same row first, then the same column, then below rather than above.
+function gridNearest(t, taken, cols) {
+  const maxRow = Math.max(0, ...taken.map((o) => o.y + o.h)) + t.h;
+  for (let d = 0; d <= maxRow + cols + 1; d++) {
+    const tries = [];
+    for (let dr = -d; dr <= d; dr++) {
+      const dc = d - Math.abs(dr);
+      for (const c of dc === 0 ? [t.x] : [t.x - dc, t.x + dc]) tries.push([t.y + dr, c]);
+    }
+    tries.sort((a, b) => ((a[0] !== t.y) - (b[0] !== t.y)) || ((a[1] !== t.x) - (b[1] !== t.x)) || ((a[0] < t.y) - (b[0] < t.y)));
+    for (const [r, c] of tries) {
+      if (r < 0 || c < 0 || c + t.w > cols) continue;
+      const spot = { x: c, y: r, w: t.w, h: t.h };
+      if (!taken.some((o) => homeOverlap(o, spot))) return { x: c, y: r };
     }
   }
-  return homeSettle(list, mover);
+  return { x: 0, y: maxRow };
+}
+function homeMakeRoom(list, mover, cols) {
+  const hit = list.filter((t) => t !== mover && homeOverlap(mover, t))
+    .sort((a, b) => a.w * a.h - b.w * b.h || (Math.abs(a.y - mover.y) + Math.abs(a.x - mover.x)) - (Math.abs(b.y - mover.y) + Math.abs(b.x - mover.x)));
+  const taken = list.filter((t) => !hit.includes(t));
+  for (const t of hit) { Object.assign(t, gridNearest(t, taken, cols)); taken.push(t); }
+  return list;
+}
+// Compact: everything packed up together, in reading order.
+function homeCompact(list, cols) {
+  return homePack(list.slice().sort((a, b) => a.y - b.y || a.x - b.x).map((t) => ({ ...t, x: undefined, y: undefined })), cols);
 }
 // Carrying a tile four ways (Taylor's to try): landing on one tile the same size, wherever it is
 // (above, below, left or right), the two swap places. Landing on a neighbour in the same row,
@@ -1863,15 +1873,21 @@ function homeFourWays(list, m, from, cols) {
     const back = { ...o, x: from.x, y: from.y };
     if (!list.some((x) => x !== o && x !== m && homeOverlap(x, back))) { o.x = from.x; o.y = from.y; return; }
   }
-  if (o.y === m.y && o.h === m.h && m.y === from.y) {
-    const takes = Math.min(m.x + m.w, o.x + o.w) - Math.max(m.x, o.x);
-    const w = o.w - takes;
-    if (takes > 0 && w >= 1) {
-      const x = m.x > o.x ? o.x : m.x + m.w; // it keeps the side it was on
-      const spot = { ...o, x, w };
-      if (x + w <= cols && !list.some((q) => q !== o && q !== m && homeOverlap(q, spot))) Object.assign(o, { x, w });
-    }
-  }
+  if (m.y === from.y) homeShrinkAside(list, m, o, cols);
+}
+// A neighbour on the same row line, as tall as the mover, gets narrower on its own side if that
+// leaves room (Taylor's to try; HOME_TRY_SHRINK off makes it push-only).
+const HOME_TRY_SHRINK = true;
+function homeShrinkAside(list, m, o, cols) {
+  if (!HOME_TRY_SHRINK || o.y !== m.y || o.h !== m.h) return false;
+  const takes = Math.min(m.x + m.w, o.x + o.w) - Math.max(m.x, o.x);
+  const w = o.w - takes;
+  if (takes <= 0 || w < 1) return false;
+  const x = m.x > o.x ? o.x : m.x + m.w; // it keeps the side it was on
+  const spot = { ...o, x, w };
+  if (x < 0 || x + w > cols || list.some((q) => q !== o && q !== m && homeOverlap(q, spot))) return false;
+  Object.assign(o, { x, w });
+  return true;
 }
 // Which way a tile is pushed by one landing on it: from the side the mover's middle is on.
 function homeSide(t, m) {
@@ -1987,7 +2003,7 @@ function drawHomeGrid(content) {
       if (e.shiftKey) { me2.w = Math.max(1, Math.min(cols, me2.w + mv[0])); me2.h = Math.max(1, Math.min(HOME_MAX_H, me2.h + mv[1])); }
       else { me2.x = Math.max(0, Math.min(cols - me2.w, me2.x + mv[0])); me2.y = Math.max(0, me2.y + mv[1]); }
       me2.pinned = true;
-      homePush(list, me2, cols, () => mv[2]);
+      homeMakeRoom(list, me2, cols);
       homeSelected = t.id;
       commit(list);
       setTimeout(() => { const b = $(`#home-grid [data-tile="${t.id}"]`); if (b) b.focus(); }, 0);
@@ -2010,8 +2026,8 @@ function drawHomeGrid(content) {
         const list = base.map((x) => ({ ...x }));
         const m = list.find((x) => x.id === t.id);
         Object.assign(m, spot, { pinned: true });
-        if (mode === "carry") homeFourWays(list, m, self, cols);
-        return homePush(list, m, cols, dirOf);
+        homeFourWays(list, m, self, cols);
+        return homeMakeRoom(list, m, cols);
       };
       const show = (list) => {
         current = list;
@@ -2144,7 +2160,7 @@ function homeDrawer(content, cols) {
     let list;
     if (spot) {
       const t = { id, w: Math.min(+w, cols), h: +h, x: Math.min(spot.x, cols - Math.min(+w, cols)), y: spot.y, pinned: true };
-      list = homePush(shownNow.map((x) => ({ ...x })).concat(t), t, cols, homeSide);
+      list = homeMakeRoom(shownNow.map((x) => ({ ...x })).concat(t), t, cols);
     } else list = homePack([{ id, w: +w, h: +h }], cols, shownNow);
     homeLayout[cols] = list.map(({ id, w, h, x, y }) => ({ id, w, h, x, y })).concat(on.filter((t) => !shownNow.includes(t)));
     homeSelected = id;
@@ -2218,10 +2234,33 @@ $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
   homeDrawerGroup = null;
+  homeBeforeCompact = null; $("#home-uncompact").hidden = true;
   $("#home-arrange").textContent = homeEditing ? "Done" : "Arrange";
   homeDrawn = ""; renderHome();
 });
 $("#home-done").addEventListener("click", () => $("#home-arrange").click());
+// Compact packs this screen's tiles together; Undo (until anything else changes) puts them back.
+let homeBeforeCompact = null;
+$("#home-compact").addEventListener("click", () => {
+  const cols = homeCols();
+  const now = homeTilesFor(cols);
+  const shown = now.filter((t) => homeShown(t));
+  const packed = homeCompact(shown.map((t) => ({ ...t })), cols).map(({ id, w, h, x, y }) => ({ id, w, h, x, y }));
+  if (JSON.stringify(packed) === JSON.stringify(shown.map(({ id, w, h, x, y }) => ({ id, w, h, x, y })))) { toast("No gaps to close"); return; }
+  homeBeforeCompact = { cols, list: now.map((t) => ({ ...t })) };
+  homeLayout[cols] = packed.concat(now.filter((t) => !homeShown(t)));
+  homeBeforeCompact.after = JSON.stringify(homeLayout[cols]);
+  $("#home-uncompact").hidden = false;
+  saveHomeLayout();
+});
+$("#home-uncompact").addEventListener("click", () => {
+  const b = homeBeforeCompact;
+  $("#home-uncompact").hidden = true;
+  homeBeforeCompact = null;
+  if (!b || JSON.stringify(homeLayout[b.cols]) !== b.after) return;
+  homeLayout[b.cols] = b.list;
+  saveHomeLayout();
+});
 $("#home-reset").addEventListener("click", () => { if (confirm("Put your home back to the usual tiles?")) saveHomeLayout(true); });
 // A wider or narrower window: the tiles take their places for it at once.
 new ResizeObserver(() => { const g = $("#home-grid"); if (!g._cols || g._cols !== homeCols()) { g._cols = homeCols(); if (view === "home") { homeDrawn = ""; renderHome(); } } else if (!homeDrag && g._place) g._place(); }).observe($("#home-grid"));
@@ -2717,10 +2756,11 @@ const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function parseHomeTile(str) {
   const [id, size0] = str.split(":");
   const size = OLD_SIZES[size0] ? size0 : (size0 || (["map", "chat", "sos"].includes(id) ? "wide" : "half"));
-  const [dims, col] = size.split("@");
-  return { id, dims, col: col === undefined || col === "" ? null : +col };
+  const [dims, at] = size.split("@");
+  const [col, row] = (at || "").split(",");
+  return { id, dims, col: col === undefined || col === "" ? null : +col, row: row === undefined || row === "" ? null : +row };
 }
-const encodeHomeTile = (t) => `${t.id}:${t.dims}${t.col !== null ? "@" + t.col : ""}`;
+const encodeHomeTile = (t) => `${t.id}:${t.dims}${t.col !== null ? "@" + t.col + (t.row != null ? "," + t.row : "") : ""}`;
 function homeTileW(t, cols) {
   const w = t.dims === "half" ? 1 : (t.dims === "wide" || t.dims === "big") ? cols : (+t.dims.split("x")[0] || 1);
   return clampN(w, 1, tileMaxW(t.id, cols));
@@ -2729,24 +2769,69 @@ function homeTileH(t) {
   const h = t.dims === "big" ? 2 : (t.dims === "half" || t.dims === "wide") ? 1 : (+t.dims.split("x")[1] || 1);
   return clampN(h, 1, tileMaxH(t.id));
 }
+// A tile with its own place (free placement) goes there; the rest go in order, each in the
+// first free spot it fits (a tile put in a column stays in it). The same as the app's placeTiles.
 function packHomeTiles(tiles, cols) {
   const taken = [];
   const free = (r, c) => r >= taken.length || !taken[r][c];
-  return tiles.map((t) => {
+  const fits = (r, c, w, h) => { for (let rr = r; rr < r + h; rr++) for (let cc = c; cc < c + w; cc++) if (!free(rr, cc)) return false; return true; };
+  const take = (r, c, w, h) => { while (taken.length < r + h) taken.push(new Array(cols).fill(false)); for (let rr = r; rr < r + h; rr++) for (let cc = c; cc < c + w; cc++) taken[rr][cc] = true; };
+  const out = new Array(tiles.length).fill(null);
+  tiles.forEach((t, i) => {
+    if (t.row == null) return;
+    const w = homeTileW(t, cols), h = homeTileH(t), c = clampN(t.col ?? 0, 0, cols - w);
+    if (fits(t.row, c, w, h)) { take(t.row, c, w, h); out[i] = { t, row: t.row, col: c, w, h }; }
+  });
+  tiles.forEach((t, i) => {
+    if (out[i]) return;
     const w = homeTileW(t, cols), h = homeTileH(t);
-    const only = t.col === null ? null : clampN(t.col, 0, cols - w);
-    for (let r = 0; ; r++) {
+    const only = t.col === null || t.row != null ? null : clampN(t.col, 0, cols - w);
+    for (let r = 0; !out[i]; r++) {
       for (let c = only ?? 0; c <= (only ?? cols - w); c++) {
-        let fits = true;
-        for (let rr = r; rr < r + h && fits; rr++) for (let cc = c; cc < c + w; cc++) if (!free(rr, cc)) { fits = false; break; }
-        if (!fits) continue;
-        while (taken.length < r + h) taken.push(new Array(cols).fill(false));
-        for (let rr = r; rr < r + h; rr++) for (let cc = c; cc < c + w; cc++) taken[rr][cc] = true;
-        return { t, row: r, col: c, w, h };
+        if (!fits(r, c, w, h)) continue;
+        take(r, c, w, h); out[i] = { t, row: r, col: c, w, h }; break;
       }
     }
   });
+  return out;
 }
+// Free placement on a pretend phone: the same rules as the app's HomeGrid. `change` gets the tile's
+// box ({x, y, w, h}) and every other box; the boxes are then written back into the tiles.
+function homeGridEdit(tiles, cols, t, change) {
+  const boxes = packHomeTiles(tiles, cols).map((p) => ({ t: p.t, x: p.col, y: p.row, w: p.w, h: p.h }));
+  const me = boxes.find((b) => b.t === t);
+  if (!me) return tiles;
+  change(me, boxes);
+  for (const b of boxes) { b.t.col = b.x; b.t.row = b.y; b.t.dims = `${b.w}x${b.h}`; }
+  return boxes.sort((a, b) => a.y - b.y || a.x - b.x).map((b) => b.t);
+}
+function homeGridMove(tiles, cols, t, row, col) {
+  return homeGridEdit(tiles, cols, t, (me, boxes) => {
+    const from = { ...me };
+    me.y = Math.max(0, row); me.x = clampN(col, 0, cols - me.w);
+    if (me.x === from.x && me.y === from.y) return;
+    homeFourWays(boxes, me, from, cols);
+    homeMakeRoom(boxes, me, cols);
+  });
+}
+function homeGridResize(tiles, cols, t, w, h, col) {
+  return homeGridEdit(tiles, cols, t, (me, boxes) => {
+    me.w = clampN(w, 1, tileMaxW(t.id, cols)); me.h = clampN(h, 1, tileMaxH(t.id)); me.x = clampN(col, 0, cols - me.w);
+    const hit = boxes.filter((o) => o !== me && homeOverlap(o, me));
+    if (!(hit.length === 1 && homeShrinkAside(boxes, me, hit[0], cols))) homeMakeRoom(boxes, me, cols);
+  });
+}
+function homeHasGaps(tiles, cols) {
+  const enc = (list) => packHomeTiles(list, cols).sort((a, b) => a.row - b.row || a.col - b.col).map((p) => `${p.t.id}@${p.col},${p.row}`).join();
+  return enc(tiles) !== enc(homeGridCompact(tiles.map((x) => ({ ...x })), cols));
+}
+function homeGridCompact(tiles, cols) {
+  if (!tiles.length) return tiles;
+  const order = packHomeTiles(tiles, cols).sort((a, b) => a.row - b.row || a.col - b.col).map((p) => p.t);
+  for (const t of order) { t.col = null; t.row = null; }
+  return homeGridEdit(order, cols, order[0], () => {});
+}
+
 // What a child's home shows when nobody has laid it out (as the app does).
 function defaultKidHome(d) {
   if (d.settings && d.settings.preset === "younger") return ["map:wide", "chat:wide", "sos:wide"];
@@ -2777,6 +2862,16 @@ function layoutBuilder(m, d, save) {
   });
   const drawer = el("ul", { class: "lb-drawer" });
   const grid = el("div", { class: "lb-grid" });
+  // Compact packs the tiles together; Undo (until anything else changes) puts them back.
+  const compactBtn = el("button", { type: "button", class: "secondary small", title: "Pack the tiles together, closing the gaps" }, "Compact");
+  const undoBtn = el("button", { type: "button", class: "link small", hidden: "" }, "Undo");
+  compactBtn.addEventListener("click", () => {
+    const before = tiles.map(encodeHomeTile);
+    tiles = homeGridCompact(cloneTiles(tiles), cols);
+    beforeCompact = { before, after: JSON.stringify(tiles.map(encodeHomeTile)) };
+    draw();
+  });
+  undoBtn.addEventListener("click", () => { if (beforeCompact) tiles = beforeCompact.before.map(parseHomeTile); beforeCompact = null; selected = null; draw(); });
   const ghost = el("div", { class: "lb-ghost" });
   const phone = el("div", { class: "lb-phone lb-" + device }, el("div", { class: "lb-bar" }, m.name), grid);
   const tileFace = (id) => { const ic = el("span", { class: "lb-icon" }); ic.innerHTML = icon(TILE_ICONS[tileKind(id)] || "home"); return [el("span", { class: "lb-face" }, ic, el("span", { class: "lb-name" }, tileName(id)))]; };
@@ -2789,26 +2884,30 @@ function layoutBuilder(m, d, save) {
     const row = Math.max(0, Math.round((y - r.top - grab.y) / (ROW + GAP)));
     return { row, col, inside: x >= r.left - 40 && x <= r.right + 40 && y >= r.top - 40 && y <= r.bottom + 120 };
   };
-  // Put t at (row, col): it keeps that column, and goes in the order where that spot falls.
-  const placeAt = (t, row, col) => {
-    const others = tiles.filter((x) => x !== t);
-    const spots = packHomeTiles(others, cols);
-    const before = spots.filter((p) => p.row * cols + p.col < row * cols + col).length;
-    t.col = col;
-    others.splice(before, 0, t);
-    tiles = others;
+  // Free placement, as on the phone: the tile goes exactly there and only tiles in its way move.
+  const cloneTiles = (list) => list.map((x) => ({ ...x }));
+  const placeAt = (t, row, col) => { tiles = homeGridMove(tiles, cols, t, row, col); };
+  // While dragging: where everything would go, worked out from the tiles as they are (a copy).
+  const preview = () => {
+    if (!drag || !drag.moved || !drag.target) return tiles;
+    const copy = cloneTiles(tiles);
+    let t = copy.find((x) => x.id === drag.t.id);
+    if (!t) { t = { ...drag.t }; copy.push(t); }
+    return homeGridMove(copy, cols, t, drag.target.row, drag.target.col);
   };
-
+  let beforeCompact = null;
   function draw() {
     fit(); // Map on or off Home changes how many fit across sideways
-    const placed = packHomeTiles(tiles, cols);
+    const placed = packHomeTiles(preview(), cols);
+    compactBtn.disabled = !homeHasGaps(tiles, cols);
+    undoBtn.hidden = !(beforeCompact && beforeCompact.after === JSON.stringify(tiles.map(encodeHomeTile)));
     const rows = Math.max(4, ...placed.map((p) => p.row + p.h)) + 1;
     grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
     grid.style.gridTemplateRows = `repeat(${rows}, ${ROW}px)`;
     const cells = [];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push(el("div", { class: "lb-cell", style: `grid-row:${r + 1};grid-column:${c + 1}` }));
     const boxes = placed.map((p) => {
-      const box = el("div", { class: "lb-tile" + (p.t === selected ? " sel" : "") + (drag && drag.t === p.t && drag.moved ? " lifting" : "") + (p.w === 1 ? " narrow" : ""),
+      const box = el("div", { class: "lb-tile" + (p.t === selected ? " sel" : "") + (drag && drag.t.id === p.t.id && drag.moved ? " lifting" : "") + (p.w === 1 ? " narrow" : ""),
         style: `grid-row:${p.row + 1} / span ${p.h};grid-column:${p.col + 1} / span ${p.w}`, tabindex: "0", "aria-label": `${tileName(p.t.id)}, ${p.w} by ${p.h}` }, ...tileFace(p.t.id));
       box.addEventListener("pointerdown", (e) => startDrag(e, p.t, box));
       box.addEventListener("keydown", (e) => keyMove(e, p.t));
@@ -2879,19 +2978,26 @@ function layoutBuilder(m, d, save) {
     window.addEventListener("pointerup", up);
   }
 
-  // Drag an edge or the corner of the selected tile: the outline follows, a cell at a time.
+  // Drag an edge or the corner of the selected tile: a cell at a time, the tiles in its way move
+  // (worked out from where they were when the stretch began, so shrinking again brings them back).
   function startResize(e, p, edge) {
     e.preventDefault(); e.stopPropagation();
     const g = grid.getBoundingClientRect();
     const cw = (g.width - GAP * (cols - 1)) / cols;
     const left = g.left + p.col * (cw + GAP), top = g.top + p.row * (ROW + GAP);
-    const t = p.t;
+    const base = cloneTiles(tiles);
+    const id = p.t.id;
+    let seen = `${p.w}x${p.h}`;
     const move = (ev) => {
-      let w = homeTileW(t, cols), h = homeTileH(t);
-      if (edge !== "b") w = clampN(Math.round((ev.clientX - left + GAP) / (cw + GAP)), 1, Math.min(tileMaxW(t.id, cols), cols - p.col));
-      if (edge !== "r") h = clampN(Math.round((ev.clientY - top + GAP) / (ROW + GAP)), 1, tileMaxH(t.id));
-      const dims = `${w}x${h}`;
-      if (dims !== t.dims) { t.dims = dims; if (t.col === null) t.col = p.col; draw(); }
+      let w = p.w, h = p.h;
+      if (edge !== "b") w = clampN(Math.round((ev.clientX - left + GAP) / (cw + GAP)), 1, Math.min(tileMaxW(id, cols), cols - p.col));
+      if (edge !== "r") h = clampN(Math.round((ev.clientY - top + GAP) / (ROW + GAP)), 1, tileMaxH(id));
+      if (`${w}x${h}` === seen) return;
+      seen = `${w}x${h}`;
+      const copy = cloneTiles(base);
+      tiles = homeGridResize(copy, cols, copy.find((x) => x.id === id), w, h, p.col);
+      selected = tiles.find((x) => x.id === id);
+      draw();
     };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
     window.addEventListener("pointermove", move);
@@ -2908,7 +3014,7 @@ function layoutBuilder(m, d, save) {
     const dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, dy = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0;
     if (!dx && !dy) return;
     e.preventDefault();
-    if (e.shiftKey) t.dims = `${clampN(p.w + dx, 1, tileMaxW(t.id, cols))}x${clampN(p.h + dy, 1, tileMaxH(t.id))}`;
+    if (e.shiftKey) tiles = homeGridResize(tiles, cols, t, p.w + dx, p.h + dy, Math.min(p.col, cols - clampN(p.w + dx, 1, cols)));
     else placeAt(t, Math.max(0, p.row + dy), clampN(p.col + dx, 0, cols - p.w));
     selected = t;
     draw();
@@ -2919,11 +3025,11 @@ function layoutBuilder(m, d, save) {
   done.addEventListener("click", () => { save(tiles.map(encodeHomeTile)); dlg.close(); });
   dlg.append(
     el("div", { class: "lb-head" }, el("h2", {}, `${m.name}'s home screen`),
-      el("p", { class: "muted small" }, "Drag tiles from the list onto the phone. Click a tile to choose it, then drag its edges to resize it or ✕ to take it off. Arrow keys move it; Shift and the arrows resize it.")),
+      el("p", { class: "muted small" }, "Drag tiles from the list onto the phone: each stays where you put it, and only tiles in its way move. Click a tile to choose it, then drag its edges to resize it or ✕ to take it off. Arrow keys move it; Shift and the arrows resize it. Compact closes the gaps.")),
     el("div", { class: "lb-body" },
       el("div", { class: "lb-side" }, el("h3", {}, "Tiles"), drawer),
       el("div", { class: "lb-main" }, phone, el("div", { class: "lb-opts" }, el("label", { class: "lb-cols" }, "Preview on ", deviceSel),
-        el("label", { class: "lb-cols" }, "Tiles across ", colsSel)))),
+        el("label", { class: "lb-cols" }, "Tiles across ", colsSel), compactBtn, undoBtn))),
     el("div", { class: "lb-foot" },
       el("button", { type: "button", class: "link", onclick: () => { if (confirm(`Go back to the app's usual layout for ${m.name}?`)) { save(null); dlg.close(); } } }, "Use the usual layout"),
       el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"), done));

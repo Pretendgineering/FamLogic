@@ -140,7 +140,7 @@ func offeredTiles() []string {
 }
 
 // "2x1@0": 2 columns, 1 row, in the first column.
-var gridSize = regexp.MustCompile(`^[1-5]x[1-5](@[0-4])?$`) // up to 5 across and 5 tall (one-button tiles: the app keeps them to 2 x 1)
+var gridSize = regexp.MustCompile(`^[1-5]x[1-5](@[0-4](,[0-9]{1,2})?)?$`) // up to 5 across and 5 tall (one-button tiles: the app keeps them to 2 x 1)
 
 var convoTile = regexp.MustCompile(`^convo\.[A-Za-z0-9_-]{1,64}$`)
 
