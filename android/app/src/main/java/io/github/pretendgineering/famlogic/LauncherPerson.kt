@@ -96,7 +96,7 @@ object LauncherPerson {
     const val APP_PACKAGE = "io.github.pretendgineering.famlogic"
     const val ACTION_CHANGED = "io.github.pretendgineering.famlogic.LAUNCHER_CHANGED"
     private const val PERMISSION = "io.github.pretendgineering.famlogic.permission.LAUNCHER_STATE"
-    private val STATE = Uri.parse("content://$LAUNCHER_PACKAGE.state/person")
+    private val STATE by lazy { Uri.parse("content://$LAUNCHER_PACKAGE.state/person") }
 
     @Volatile private var takeoverAt = 0L
     @Volatile private var takeover = false
