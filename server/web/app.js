@@ -1701,23 +1701,33 @@ function homeTilesFor(cols) {
   if (cols >= 6) return homeLayout[6];
   return homePack(wide.map((t) => ({ ...t, w: Math.min(t.w, cols) })), cols);
 }
+// Saved tiles ("id:WxH@X,Y", "4/…" and "2/…" for narrower screens) as a layout by columns;
+// null for the usual home, { 6: [] } for one emptied on purpose.
+function homeDecode(tiles, set = true) {
+  const by = { 6: [], 4: [], 2: [] }, loose = { 6: [], 4: [], 2: [] };
+  for (const s of tiles) {
+    const m = /^(?:([24])\/)?([a-z][a-z0-9_.-]*):(\d)x(\d)(?:@(\d),(\d+))?$/.exec(s);
+    if (!m || !HOME_TILES[m[2]]) continue;
+    const cols = +(m[1] || 6);
+    const t = { id: m[2], w: Math.min(+m[3], cols), h: Math.min(+m[4], HOME_MAX_H) };
+    if (m[5] !== undefined) by[cols].push({ ...t, x: Math.min(+m[5], cols - t.w), y: +m[6] });
+    else loose[cols].push(t); // saved before tiles had places: laid out in order
+  }
+  if (by[6].length || loose[6].length) {
+    const out = {};
+    for (const c of [6, 4, 2]) if (by[c].length || loose[c].length) out[c] = homeSettle(homePack(loose[c], c, by[c]));
+    return out;
+  }
+  return set && !tiles.length ? { 6: [] } : null; // emptied on purpose: stays empty
+}
+const homeEncode = () => [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => `${c === 6 ? "" : c + "/"}${t.id}:${t.w}x${t.h}@${t.x},${t.y}`));
+let homePresets = []; // this person's saved web home layouts: [{ name, tiles }]
 async function loadHomeLayout() {
   homeLayout = null;
   try {
-    const { tiles, set } = await api("GET", "/api/console/home");
-    const by = { 6: [], 4: [], 2: [] }, loose = { 6: [], 4: [], 2: [] };
-    for (const s of tiles) {
-      const m = /^(?:([24])\/)?([a-z][a-z0-9_.-]*):(\d)x(\d)(?:@(\d),(\d+))?$/.exec(s);
-      if (!m || !HOME_TILES[m[2]]) continue;
-      const cols = +(m[1] || 6);
-      const t = { id: m[2], w: Math.min(+m[3], cols), h: Math.min(+m[4], HOME_MAX_H) };
-      if (m[5] !== undefined) by[cols].push({ ...t, x: Math.min(+m[5], cols - t.w), y: +m[6] });
-      else loose[cols].push(t); // saved before tiles had places: laid out in order
-    }
-    if (by[6].length || loose[6].length) {
-      homeLayout = {};
-      for (const c of [6, 4, 2]) if (by[c].length || loose[c].length) homeLayout[c] = homeSettle(homePack(loose[c], c, by[c]));
-    } else if (set && !tiles.length) homeLayout = { 6: [] }; // emptied on purpose: stays empty
+    const { tiles, set, presets } = await api("GET", "/api/console/home");
+    homePresets = presets || [];
+    homeLayout = homeDecode(tiles, set);
   } catch (_) { /* the usual home */ }
   if (!homeLayout) homeLayout = { 6: homeDefault(6) };
 }
@@ -1728,12 +1738,10 @@ async function saveHomeLayout(reset = false) {
   if (!reset && drawable && view === "home") {
     drawHomeGrid(homeContent);
     homeDrawn = homeSigData + JSON.stringify([homeExtra, homeLayout, homeEditing]);
-    const enc = (c, t) => `${c === 6 ? "" : c + "/"}${t.id}:${t.w}x${t.h}@${t.x},${t.y}`;
-    api("PUT", "/api/console/home", { tiles: [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => enc(c, t))) }).catch((err) => toast(err.message));
+    api("PUT", "/api/console/home", { tiles: homeEncode() }).catch((err) => toast(err.message));
     return;
   }
-  const enc = (c, t) => `${c === 6 ? "" : c + "/"}${t.id}:${t.w}x${t.h}@${t.x},${t.y}`;
-  const tiles = reset ? null : [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) => enc(c, t)));
+  const tiles = reset ? null : homeEncode();
   try { await api("PUT", "/api/console/home", { tiles }); }
   catch (err) { toast(err.message); }
   if (reset) homeLayout = { 6: homeDefault(6) };
@@ -2206,34 +2214,73 @@ function homeDrawer(content, cols) {
   const groups = [];
   missing.forEach((id, i) => { const g = groupOf(id)[0]; let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(cards[i]); });
   groups.sort((a, b) => TILE_GROUPS.findIndex(([g]) => g === a[0]) - TILE_GROUPS.findIndex(([g]) => g === b[0]));
-  // Two steps: the modules as buttons, then one module's tiles in their place (with a way back), so
-  // only one module's tiles are open at a time. A module whose tiles are all on the home closes.
   const list = $("#home-drawer-list");
-  if (homeDrawerGroup && !groups.some(([g]) => g === homeDrawerGroup)) homeDrawerGroup = null;
-  list.classList.toggle("modules", !homeDrawerGroup);
-  if (!cards.length) list.replaceChildren(el("p", { class: "muted small" }, "Every tile is on your home."));
-  else if (!homeDrawerGroup) list.replaceChildren(el("p", { class: "muted small drawer-step" }, "Choose what the tile is for:"), ...groups.map(([g, cs]) => {
-    const b = el("button", { type: "button", class: "drawer-module", "aria-label": `${g}: ${cs.length} tile${cs.length === 1 ? "" : "s"}`,
-      onclick: () => { homeDrawerGroup = g; homeDrawer(content, cols); list.querySelector(".drawer-back")?.focus(); } });
-    const i = el("span", { class: "drawer-module-icon", "aria-hidden": "true" }); i.innerHTML = cs[0].querySelector(".drawer-shape").innerHTML;
-    b.append(i, el("span", {}, g), el("span", { class: "dash-sub" }, String(cs.length)));
-    return b;
-  }));
-  else {
-    const back = el("button", { type: "button", class: "drawer-back", "aria-label": "Back to all modules",
-      onclick: () => { const was = homeDrawerGroup; homeDrawerGroup = null; homeDrawer(content, cols); [...list.querySelectorAll(".drawer-module")].find((b) => b.textContent.startsWith(was))?.focus(); } }, "‹ ", homeDrawerGroup);
-    list.replaceChildren(back, ...groups.find(([g]) => g === homeDrawerGroup)[1]);
-  }
+  list.classList.remove("modules");
+  if (!cards.length) { homeDrawerState.open = null; list.replaceChildren(el("p", { class: "muted small" }, "Every tile is on your home.")); return; }
+  list.replaceChildren(drawerLayers(groups.map(([g, cs]) => {
+    const rep = (TILE_GROUPS.find(([x]) => x === g) || [, []])[1][0];
+    return { name: g, items: cs, icon: rep && HOME_TILES[rep] ? icon(HOME_TILES[rep].icon) : cs[0].querySelector(".drawer-shape").innerHTML };
+  }), homeDrawerState, () => homeDrawer(content, cols), "drag one up, or click it"));
 }
-let homeDrawerGroup = null; // the module open in the drawer (null: the list of modules)
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && homeDrawerGroup && homeEditing) { homeDrawerGroup = null; homeDrawn = ""; renderHome(); } });
+
+// The add-a-tile drawer's two layers, shared by the console's Home and the layout simulator.
+// On top, the modules as cards; choosing one parts that layer like two doors sliding apart,
+// showing that module's tiles underneath on a deeper shade. Choosing it again (Back, or
+// Escape) closes the doors. A module whose tiles are all placed closes by itself.
+// groups: [{ name, items: [elements], icon: svg html }]; state: { open, animate }.
+function drawerLayers(groups, state, redraw, hint) {
+  if (state.open && !groups.some((g) => g.name === state.open)) state.open = null;
+  const open = state.open, animate = state.animate; state.animate = false;
+  const layers = el("div", { class: "drawer-layers" + (open && !animate ? " open" : "") });
+  const closeDoors = () => {
+    const was = state.open;
+    layers.classList.remove("open");
+    setTimeout(() => {
+      if (state.open !== was) return;
+      state.open = null; redraw();
+      document.querySelector(`.drawer-door.left .drawer-module[data-g="${CSS.escape(was)}"]`)?.focus();
+    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300);
+  };
+  // Underneath: the chosen module's tiles.
+  const under = el("div", { class: "drawer-under", inert: open ? null : "" });
+  if (open) {
+    const back = el("button", { type: "button", class: "drawer-back", "aria-label": `Close ${open}, back to all modules`, onclick: closeDoors }, "‹ ", open);
+    under.append(el("div", { class: "drawer-under-head" }, back, el("span", { class: "muted small" }, hint)),
+      el("div", { class: "drawer-under-tiles" }, ...groups.find((g) => g.name === open).items));
+  }
+  // On top: the modules. Each door holds the whole layer and shows its half; only the left
+  // copy is in the tab order and read aloud, the right one is there to be seen and clicked.
+  const door = (side) => {
+    const grid = el("div", { class: "drawer-modules" }, el("p", { class: "muted small drawer-step" }, "Add a tile: choose what it's for"), ...groups.map(({ name, items, icon: svg }) => {
+      const n = items.length;
+      const b = el("button", { type: "button", class: "drawer-module", "data-g": name, "aria-label": `${name}: ${n} tile${n === 1 ? "" : "s"}`,
+        onclick: () => { if (state.open) return; state.open = name; state.animate = true; redraw(); } });
+      if (side === "right") b.tabIndex = -1;
+      const i = el("span", { class: "drawer-module-icon", "aria-hidden": "true" }); i.innerHTML = svg;
+      b.append(i, el("span", { class: "drawer-module-name" }, name), el("span", { class: "dash-sub" }, `${n} tile${n === 1 ? "" : "s"}`));
+      return b;
+    }));
+    const d = el("div", { class: "drawer-door " + side }, grid);
+    if (side === "right") d.setAttribute("aria-hidden", "true");
+    if (open) d.setAttribute("inert", "");
+    return d;
+  };
+  const left = door("left"), right = door("right");
+  // The two halves scroll together.
+  [left, right].forEach((d, i) => d.addEventListener("scroll", () => { const o = i ? left : right; if (o.scrollTop !== d.scrollTop) o.scrollTop = d.scrollTop; }));
+  layers.append(under, left, right);
+  if (open && animate) requestAnimationFrame(() => requestAnimationFrame(() => { layers.classList.add("open"); under.querySelector(".drawer-back")?.focus(); }));
+  return layers;
+}
+const homeDrawerState = { open: null, animate: false }; // the module open in the drawer (null: the modules)
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && homeDrawerState.open && homeEditing) $("#home-drawer-list .drawer-back")?.click(); });
 // The drawer's groups, by module ("Glance" last: the rest).
 const TILE_GROUPS = [["Map", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
   ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel", "weatheralerts"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
-  homeDrawerGroup = null;
+  homeDrawerState.open = null;
   homeBeforeCompact = null; $("#home-uncompact").hidden = true;
   $("#home-arrange").textContent = homeEditing ? "Done" : "Arrange";
   homeDrawn = ""; renderHome();
@@ -2241,25 +2288,63 @@ $("#home-arrange").addEventListener("click", () => {
 $("#home-done").addEventListener("click", () => $("#home-arrange").click());
 // Compact packs this screen's tiles together; Undo (until anything else changes) puts them back.
 let homeBeforeCompact = null;
+// Undo puts back the whole home as it was before Compact or switching to a saved layout.
+function homeKeepForUndo() {
+  homeBeforeCompact = { layout: JSON.parse(JSON.stringify(homeLayout)) };
+  $("#home-uncompact").hidden = false;
+}
 $("#home-compact").addEventListener("click", () => {
   const cols = homeCols();
   const now = homeTilesFor(cols);
   const shown = now.filter((t) => homeShown(t));
   const packed = homeCompact(shown.map((t) => ({ ...t })), cols).map(({ id, w, h, x, y }) => ({ id, w, h, x, y }));
   if (JSON.stringify(packed) === JSON.stringify(shown.map(({ id, w, h, x, y }) => ({ id, w, h, x, y })))) { toast("No gaps to close"); return; }
-  homeBeforeCompact = { cols, list: now.map((t) => ({ ...t })) };
+  homeKeepForUndo();
   homeLayout[cols] = packed.concat(now.filter((t) => !homeShown(t)));
-  homeBeforeCompact.after = JSON.stringify(homeLayout[cols]);
-  $("#home-uncompact").hidden = false;
+  homeBeforeCompact.after = JSON.stringify(homeLayout);
   saveHomeLayout();
 });
 $("#home-uncompact").addEventListener("click", () => {
   const b = homeBeforeCompact;
   $("#home-uncompact").hidden = true;
   homeBeforeCompact = null;
-  if (!b || JSON.stringify(homeLayout[b.cols]) !== b.after) return;
-  homeLayout[b.cols] = b.list;
+  if (!b || JSON.stringify(homeLayout) !== b.after) return;
+  homeLayout = b.layout;
   saveHomeLayout();
+});
+// Saved layouts: keep this arrangement under a name, switch to one, or remove one.
+$("#home-presets").addEventListener("click", () => {
+  const dlg = el("dialog", { class: "presets-dialog", "aria-labelledby": "presets-title" });
+  const put = async (list, done) => {
+    try { homePresets = (await api("PUT", "/api/console/home/presets", { presets: list })).presets; toast(done); draw(); }
+    catch (err) { toast(err.message); }
+  };
+  const name = el("input", { type: "text", maxlength: "40", placeholder: "Name, e.g. Weekdays", "aria-label": "Name for this layout" });
+  const draw = () => dlg.replaceChildren(
+    el("h2", { id: "presets-title" }, "Saved layouts"),
+    homePresets.length ? el("ul", { class: "list presets-list" }, ...homePresets.map((p) => el("li", {},
+      el("span", { class: "grow" }, p.name, el("span", { class: "muted small" }, ` · ${p.tiles.filter((t) => !/^[24]\//.test(t)).length} tiles`)),
+      el("button", { type: "button", class: "secondary small", onclick: () => {
+        const next = homeDecode(p.tiles) || { 6: [] };
+        homeKeepForUndo();
+        homeLayout = next;
+        homeBeforeCompact.after = JSON.stringify(homeLayout);
+        dlg.close(); saveHomeLayout(); toast(`Using "${p.name}"`);
+      } }, "Use"),
+      el("button", { type: "button", class: "link small", "aria-label": `Remove ${p.name}`, onclick: () => put(homePresets.filter((x) => x !== p), `Removed "${p.name}"`) }, "Remove"),
+    ))) : el("p", { class: "muted" }, "None yet. Save this layout to switch back to it later."),
+    el("form", { class: "row presets-save", onsubmit: (e) => {
+      e.preventDefault();
+      const n = name.value.trim(); if (!n) { name.focus(); return; }
+      const same = homePresets.find((x) => x.name.toLowerCase() === n.toLowerCase());
+      if (same && !confirm(`Replace "${same.name}" with this layout?`)) return;
+      name.value = "";
+      put(homePresets.filter((x) => x !== same).concat({ name: n, tiles: homeEncode() }), `Saved "${n}"`);
+    } }, name, el("button", { type: "submit" }, "Save this layout")),
+    el("div", { class: "row end" }, el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Close")));
+  draw();
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg); dlg.showModal(); name.focus();
 });
 $("#home-reset").addEventListener("click", () => { if (confirm("Put your home back to the usual tiles?")) saveHomeLayout(true); });
 // A wider or narrower window: the tiles take their places for it at once.
@@ -2832,6 +2917,13 @@ function homeGridCompact(tiles, cols) {
   return homeGridEdit(order, cols, order[0], () => {});
 }
 
+// The app's drawer modules (as HomeScreen.kt's TileGroups has them), for the simulator.
+const APP_TILE_GROUPS = [["Map", ["map", "whoshome", "checkin", "sos"]], ["Chat", ["chat", "convo.new"]],
+  ["Tasks", ["tasks.mine", "todos", "chores", "routines", "startroutine", "quickadd"]], ["Calendar", ["calendar", "today", "countdown"]],
+  ["Meals", ["meals"]], ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "meetings", "fuel", "progress", "weatheralerts"]], ["Profiles", ["profiles"]]];
+const appTileGroup = (kind) => (APP_TILE_GROUPS.find(([, ids]) => ids.includes(kind)) || ["Glance"])[0];
+const appTileGroupRank = (g) => { const i = APP_TILE_GROUPS.findIndex(([x]) => x === g); return i < 0 ? APP_TILE_GROUPS.length : i; };
+
 // What a child's home shows when nobody has laid it out (as the app does).
 function defaultKidHome(d) {
   if (d.settings && d.settings.preset === "younger") return ["map:wide", "chat:wide", "sos:wide"];
@@ -2860,7 +2952,8 @@ function layoutBuilder(m, d, save) {
     try { localStorage.setItem("lbDevice", device); } catch (_) {}
     phone.className = "lb-phone lb-" + device; fit(); draw();
   });
-  const drawer = el("ul", { class: "lb-drawer" });
+  const drawer = el("div", { class: "lb-drawer" });
+  const drawerState = { open: null, animate: false };
   const grid = el("div", { class: "lb-grid" });
   // Compact packs the tiles together; Undo (until anything else changes) puts them back.
   const compactBtn = el("button", { type: "button", class: "secondary small", title: "Pack the tiles together, closing the gaps" }, "Compact");
@@ -2926,13 +3019,18 @@ function layoutBuilder(m, d, save) {
     if (!ghost.hidden) ghost.style.cssText = `grid-row:${drag.target.row + 1} / span ${drag.h};grid-column:${drag.target.col + 1} / span ${drag.w}`;
     // The drawer: what's not on their home yet.
     const missing = allowed.filter((id) => !tiles.some((t) => t.id === id));
-    drawer.replaceChildren(...missing.map((id) => {
-      const li = el("li", { tabindex: "0", title: "Drag onto the phone, or click to add it at the end" }, ...tileFace(id));
+    // By module, in the same two layers as the phone's drawer.
+    const items = missing.map((id) => {
+      const li = el("div", { class: "lb-item", role: "button", tabindex: "0", title: "Drag onto the phone, or click to add it at the end" }, ...tileFace(id));
       li.addEventListener("pointerdown", (e) => startDrag(e, { id, dims: isButtonTile(id) ? "1x1" : (["map", "chat"].includes(id) ? "wide" : "1x1"), col: null }, li, true));
       li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tiles.push({ id, dims: "1x1", col: null }); draw(); } });
       return li;
-    }));
-    if (!missing.length) drawer.append(el("li", { class: "muted lb-empty" }, "Everything is on their home."));
+    });
+    const groups = [];
+    missing.forEach((id, i) => { const g = appTileGroup(tileKind(id)); let e = groups.find((x) => x.name === g); if (!e) groups.push(e = { name: g, items: [], icon: icon(TILE_ICONS[APP_TILE_GROUPS.find(([x]) => x === g)?.[1][0] || tileKind(id)] || "home") }); e.items.push(items[i]); });
+    groups.sort((a, b) => appTileGroupRank(a.name) - appTileGroupRank(b.name));
+    if (!missing.length) { drawerState.open = null; drawer.replaceChildren(el("p", { class: "muted lb-empty" }, "Everything is on their home.")); }
+    else drawer.replaceChildren(drawerLayers(groups, drawerState, draw, "drag one onto the phone, or click it"));
   }
 
   // Drag a tile (or a new one from the drawer) to a spot. A press without a drag selects it.

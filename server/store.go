@@ -145,6 +145,8 @@ type Member struct {
 	HomePresets []HomePreset      `json:"homePresets,omitempty"`
 	// WebHome is their web console home: tiles as "id:WxH", in order (nil: the default).
 	WebHome []string `json:"webHome"`
+	// WebHomePresets are web home layouts they saved to switch between (tiles as WebHome has them).
+	WebHomePresets []HomePreset `json:"webHomePresets,omitempty"`
 	// Lists this person pinned to the top (their own choice, on every device).
 	PinnedLists []string `json:"pinnedLists,omitempty"`
 	// ListOrder is the order they dragged their list boxes into (their own, on every device).
@@ -219,6 +221,7 @@ type data struct {
 	OwnerMember string `json:"ownerMember,omitempty"`
 	// OwnerWebHome is the web home of whoever logs in with the admin password.
 	OwnerWebHome     []string           `json:"ownerWebHome"`
+	OwnerWebPresets  []HomePreset       `json:"ownerWebPresets,omitempty"`
 	OwnerPinnedLists []string           `json:"ownerPinnedLists,omitempty"` // the main admin's pinned lists, when not a family member
 	KeyLog           []KeyUse           `json:"keyLog,omitempty"`
 	Members          map[string]*Member `json:"members"`

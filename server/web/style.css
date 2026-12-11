@@ -1181,11 +1181,26 @@ button.small { padding: .35rem .8rem; font-size: .85rem; border-radius: 999px; }
 .drawer-shape { display: grid; place-items: center; width: calc(var(--w) * 16px); height: calc(var(--h) * 16px); border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
 .drawer-shape svg { width: 18px; height: 18px; }
 .drawer-name { font-weight: 600; font-size: .9rem; text-align: center; }
-.drawer-list.modules { flex-wrap: wrap; overflow-x: visible; align-items: center; }
-.drawer-step { flex-basis: 100%; margin: 0; }
-.drawer-module { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface-2); color: var(--text); border: 0; box-shadow: none; font-weight: 600; }
-.drawer-module .dash-sub { font-weight: 400; }
-.drawer-module-icon svg { width: 18px; height: 18px; display: block; color: var(--accent); }
+.drawer-step { grid-column: 1 / -1; margin: 0; }
+/* Two layers: the modules on top, in two doors that slide apart to show one module's tiles underneath. */
+.drawer-layers { position: relative; flex: 1 0 100%; width: 100%; height: 196px; margin-top: 8px; border-radius: 16px; overflow: hidden; }
+.drawer-under { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: color-mix(in srgb, var(--text) 9%, var(--surface)); box-shadow: inset 0 2px 8px rgba(0,0,0,.18); opacity: 0; transition: opacity .3s; }
+.drawer-layers.open .drawer-under { opacity: 1; }
+.drawer-under-head { display: flex; align-items: center; gap: 12px; }
+.drawer-under-tiles { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 4px; }
+.drawer-door { position: absolute; top: 0; bottom: 0; width: 50%; overflow-y: auto; overflow-x: hidden; background: var(--surface); transition: transform .3s cubic-bezier(.2,.8,.3,1); scrollbar-width: none; }
+.drawer-door::-webkit-scrollbar { display: none; }
+.drawer-door.left { left: 0; }
+.drawer-door.right { right: 0; }
+.drawer-door .drawer-modules { width: 200%; }
+.drawer-door.right .drawer-modules { margin-left: -100%; }
+.drawer-layers.open .drawer-door.left { transform: translateX(-100%); box-shadow: 3px 0 8px rgba(0,0,0,.2); }
+.drawer-layers.open .drawer-door.right { transform: translateX(100%); box-shadow: -3px 0 8px rgba(0,0,0,.2); }
+.drawer-modules { box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding: 2px 2px 6px; }
+.drawer-module { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 72px; padding: 8px 6px; border-radius: 14px; background: var(--surface-2); color: var(--text); border: 0; box-shadow: none; font-weight: 600; cursor: pointer; }
+.drawer-module .dash-sub { font-weight: 400; font-size: .75rem; }
+.drawer-module-icon svg { width: 22px; height: 22px; display: block; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .drawer-door, .drawer-under { transition: none; } }
 .drawer-back { flex: none; align-self: stretch; padding: 8px 14px; border-radius: 16px; background: none; color: var(--accent); border: 1px solid var(--line); box-shadow: none; font-weight: 600; }
 body.home-arranging main[data-page="home"] { padding-bottom: 200px; }
 .glance-big { font-family: var(--serif); font-size: 2rem; font-weight: 700; line-height: 1.1; }
@@ -1338,10 +1353,13 @@ input.tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .layout-dialog .lb-head h2 { margin: 0 0 4px; }
 .lb-body { display: grid; grid-template-columns: 240px 1fr; gap: 20px; margin-top: 12px; min-height: 0; }
 .lb-side h3 { margin: 0 0 8px; font-size: .95rem; }
-.lb-drawer { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; }
-.lb-drawer li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); cursor: grab; user-select: none; touch-action: none; }
-.lb-drawer li:hover, .lb-drawer li:focus-visible { background: var(--accent-soft); color: var(--accent-soft-text); outline: none; }
-.lb-drawer li.lb-empty { background: none; cursor: default; }
+.lb-drawer { margin: 0; padding: 0; }
+.lb-drawer .drawer-layers { height: min(56vh, 440px); margin-top: 0; }
+.lb-drawer .drawer-under-tiles { flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+.lb-drawer .drawer-modules { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.lb-drawer .lb-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); cursor: grab; user-select: none; touch-action: none; }
+.lb-drawer .lb-item:hover, .lb-drawer .lb-item:focus-visible { background: var(--accent-soft); color: var(--accent-soft-text); outline: none; }
+.lb-drawer .lb-empty { margin: 0; }
 .lb-main { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
 .lb-phone { width: min(380px, 100%); border: 3px solid var(--line); border-radius: 34px; padding: 14px 12px 22px; background: var(--bg); max-height: 64vh; overflow-y: auto; }
 .lb-bar { text-align: center; font-family: var(--serif, serif); font-weight: 700; margin: 2px 0 10px; color: var(--muted); }
@@ -1379,7 +1397,9 @@ input.tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .lb-drawer:focus, .lb-drawer:focus-visible { outline: none; }
 @media (max-width: 720px) {
   .lb-body { grid-template-columns: 1fr; }
-  .lb-drawer { flex-direction: row; flex-wrap: wrap; max-height: 30vh; }
+  .lb-drawer .drawer-layers { height: 220px; }
+  .lb-drawer .drawer-under-tiles { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .lb-drawer .lb-item { flex: none; }
 }
 
 /* Wide screens: use the room. Family and Devices put the main list on the left
@@ -1914,3 +1934,10 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .callbar #steward-callstate { flex: 1; font-weight: 600; color: var(--accent-soft-text); }
 .callbar button { display: inline-flex; align-items: center; gap: 4px; }
 .callbar button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+/* Home: saved layouts. */
+.presets-dialog { width: min(440px, 92vw); }
+.presets-list li { display: flex; align-items: center; gap: 10px; }
+.presets-list .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.presets-save input { flex: 1; min-width: 140px; }
+.presets-dialog .row.end { justify-content: flex-end; }

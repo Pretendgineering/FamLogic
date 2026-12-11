@@ -357,6 +357,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/owner", s.handleOwner)
 	mux.HandleFunc("GET /api/console/home", s.handleWebHome)
 	mux.HandleFunc("PUT /api/console/home", s.handleWebHome)
+	mux.HandleFunc("PUT /api/console/home/presets", s.handleWebHomePresets)
 	mux.HandleFunc("GET /api/fridge", s.device(s.handleFridge))
 	mux.HandleFunc("PUT /api/fridge", s.device(s.handleFridge))
 	mux.HandleFunc("POST /api/fridge", s.device(s.handleFridge)) // for clients that can't send PUT

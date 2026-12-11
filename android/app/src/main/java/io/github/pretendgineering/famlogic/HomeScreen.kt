@@ -1,5 +1,9 @@
 package io.github.pretendgineering.famlogic
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.semantics
@@ -954,7 +958,7 @@ object TileGroups {
     private fun base(id: String) = if (id.startsWith("convo:")) "convo.new" else id
 }
 
-private val DRAWER_HEIGHT = 148.dp
+private val DRAWER_HEIGHT = 196.dp
 
 /** A tile's name in the drawer, and its symbol. */
 fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
@@ -1004,9 +1008,10 @@ fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
 }
 
 /**
- * The drawer of tiles under the board while arranging, in two steps: the modules as buttons
- * (Tasks, Calendar, …), and once one is chosen, its tiles in their place (with a back arrow to the
- * modules): drag one up, or tap it, to add it. Only one module's tiles are ever open at once.
+ * The drawer of tiles under the board while arranging. On top lie the modules (Tasks, Calendar, …)
+ * as a layer of cards; choosing one parts that layer like two doors sliding apart, showing that
+ * module's tiles underneath on a deeper shade: drag one up, or tap it, to add it. Choosing the
+ * same module again (or Back) closes the doors, so only one module's tiles are ever open.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1014,49 +1019,40 @@ private fun TileDrawer(ids: List<String>, modifier: Modifier, onBounds: (Rect) -
     fun groupOf(id: String) = TileGroups.groupOf(if (id.startsWith("convo:")) "convo.new" else id)
     val groups = TileGroups.order(ids).map { groupOf(it) }.distinct()
     var open by remember { mutableStateOf<String?>(null) }
+    // The module last opened, kept while the doors close so its tiles don't vanish mid-slide.
+    var shown by remember { mutableStateOf<String?>(null) }
+    if (open != null) shown = open
     // A module whose tiles are all on the board closes by itself.
     LaunchedEffect(groups) { if (open != null && open !in groups) open = null }
     androidx.activity.compose.BackHandler(enabled = open != null) { open = null }
+    val apart by androidx.compose.animation.core.animateFloatAsState(
+        if (open != null) 1f else 0f, androidx.compose.animation.core.tween(300), label = "doors",
+    )
+    val doorScroll = rememberScrollState()
     androidx.compose.material3.Surface(
         modifier.fillMaxWidth().height(DRAWER_HEIGHT).onGloballyPositioned { onBounds(it.boundsInRoot()) },
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 10.dp,
     ) {
-        androidx.compose.animation.AnimatedContent(open, label = "drawer", transitionSpec = {
-            val forward = targetState != null
-            (androidx.compose.animation.slideInHorizontally { w -> if (forward) w / 3 else -w / 3 } + androidx.compose.animation.fadeIn()) togetherWith
-                (androidx.compose.animation.slideOutHorizontally { w -> if (forward) -w / 3 else w / 3 } + androidx.compose.animation.fadeOut())
-        }) { g ->
-            if (g == null) Column {
-                Text(
-                    if (ids.isEmpty()) "Every tile is on your home screen" else "Add a tile: choose what it's for",
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp),
-                )
-                FlowRow(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    groups.forEach { name ->
-                        val first = TileGroups.order(ids).first { groupOf(it) == name }
-                        val n = ids.count { groupOf(it) == name }
-                        androidx.compose.material3.FilledTonalButton(
-                            onClick = { open = name },
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            modifier = Modifier.semantics { contentDescription = "$name: $n tile${if (n == 1) "" else "s"}" },
-                        ) {
-                            Icon(tileIcon(first), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(name, Modifier.padding(start = 6.dp))
-                        }
-                    }
-                }
-            } else Column {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val full = maxWidth
+            val half = full / 2
+            // Underneath: the chosen module's tiles, on a deeper shade.
+            val g = shown
+            if (g != null && apart > 0f) Column(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .graphicsLayer { alpha = apart },
+            ) {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.IconButton(onClick = { open = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to all modules")
+                    // The module's own name: tapping it again closes it.
+                    androidx.compose.material3.TextButton(
+                        onClick = { open = null },
+                        modifier = Modifier.semantics { contentDescription = "Close $g, back to all modules" },
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(g, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleSmall)
                     }
-                    Text(g, style = MaterialTheme.typography.titleSmall)
-                    Text("  ·  drag one up, or tap it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("drag one up, or tap it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 // This module's tiles; they slide aside to make room for one being dragged back down into its place.
                 val mine = ids.filter { groupOf(it) == g }
@@ -1064,18 +1060,18 @@ private fun TileDrawer(ids: List<String>, modifier: Modifier, onBounds: (Rect) -
                     .map { if (it == incoming && it !in ids) "gap:$it" else it }
                 androidx.compose.foundation.lazy.LazyRow(
                     Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(tiles.size, key = { tiles[it] }) { i ->
                         val id = tiles[i]
                         if (id.startsWith("gap:")) {
-                            Box(Modifier.animateItem().size(width = 92.dp, height = 80.dp).border(1.5.dp, Accent2.copy(alpha = .6f), RoundedCornerShape(12.dp)))
+                            Box(Modifier.animateItem().size(width = 96.dp, height = 96.dp).border(1.5.dp, Accent2.copy(alpha = .6f), RoundedCornerShape(12.dp)))
                             return@items
                         }
                         DisposableEffect(id) { onDispose { items.remove(id) } }
                         Column(
-                            Modifier.animateItem().size(width = 92.dp, height = 80.dp).clip(RoundedCornerShape(12.dp))
+                            Modifier.animateItem().size(width = 96.dp, height = 96.dp).clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .5f))
                                 .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = .6f), RoundedCornerShape(12.dp))
                                 .onGloballyPositioned { items[id] = it.boundsInRoot() }
@@ -1084,11 +1080,59 @@ private fun TileDrawer(ids: List<String>, modifier: Modifier, onBounds: (Rect) -
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Icon(tileIcon(id), contentDescription = null, tint = Accent2, modifier = Modifier.size(28.dp))
+                            Icon(tileIcon(id), contentDescription = null, tint = Accent2, modifier = Modifier.size(30.dp))
                             Text(Access.name(id), style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
+            }
+            // On top: the modules, in two halves that part to show the tiles underneath.
+            if (apart < 1f) {
+                val cards: @Composable () -> Unit = {
+                    Column(Modifier.requiredWidth(full).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                        Text(
+                            if (ids.isEmpty()) "Every tile is on your home screen" else "Add a tile: choose what it's for",
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 10.dp),
+                        )
+                        val across = if (full < 360.dp) 3 else if (full < 600.dp) 4 else 6
+                        val cardW = (full - 24.dp - 8.dp * (across - 1)) / across
+                        FlowRow(
+                            Modifier.fillMaxWidth().verticalScroll(doorScroll, enabled = open == null).padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            groups.forEach { name ->
+                                // The module's own symbol (its main tile's), else its first tile's.
+                                val first = TileGroups.GROUPS.firstOrNull { it.first == name }?.second?.first() ?: TileGroups.order(ids).first { groupOf(it) == name }
+                                val n = ids.count { groupOf(it) == name }
+                                Column(
+                                    Modifier.width(cardW).height(64.dp).clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                                        .clickable(enabled = open == null, onClickLabel = "Show its tiles") { open = name }
+                                        .semantics(mergeDescendants = true) { contentDescription = "$name: $n tile${if (n == 1) "" else "s"}" }
+                                        .padding(4.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Icon(tileIcon(first), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                                    Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+                // Each door holds the full layer but shows only its half, and slides out its own side.
+                val shade = MaterialTheme.colorScheme.scrim.copy(alpha = .18f * apart)
+                Box(
+                    Modifier.width(half).fillMaxHeight().graphicsLayer { translationX = -apart * half.toPx() }
+                        .clipToBounds().drawWithContent { drawContent(); drawRect(shade, Offset(size.width - 3.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) },
+                    contentAlignment = Alignment.TopStart,
+                ) { Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) { cards() } }
+                Box(
+                    Modifier.offset(x = half).width(full - half).fillMaxHeight().graphicsLayer { translationX = apart * (full - half).toPx() }
+                        .clipToBounds().drawWithContent { drawContent(); drawRect(shade, Offset.Zero, androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) },
+                    contentAlignment = Alignment.TopEnd,
+                ) { Box(Modifier.wrapContentWidth(Alignment.End, unbounded = true)) { cards() } }
             }
         }
     }
