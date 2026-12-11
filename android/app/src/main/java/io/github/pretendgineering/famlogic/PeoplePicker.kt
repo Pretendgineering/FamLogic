@@ -61,6 +61,7 @@ fun PeoplePicker(
     none: String = "Nobody yet",
     extras: List<PickExtra> = emptyList(),
     startOpen: Boolean = false,
+    extraEmoji: String = "📺",
 ) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
     val ids = people.map { it.id } + extras.map { it.id }
@@ -102,7 +103,7 @@ fun PeoplePicker(
                     }
                     extras.forEach { x ->
                         PickRow(x.id in chosen, x.name, { onChange(if (x.id in chosen) chosen - x.id else chosen + x.id) }) {
-                            Avatar(x.name, "📺", "#7d7a90", 28)
+                            Avatar(x.name, extraEmoji, "#7d7a90", 28)
                         }
                     }
                 }

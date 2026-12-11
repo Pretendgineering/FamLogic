@@ -55,6 +55,8 @@ var allModules = []ModuleInfo{
 	// Tools: small things opened on their own.
 	{"fuel", "Fuel & Mileage", "Log fill-ups and see mileage, economy and fuel spending for each vehicle.", true, false, "", "tools"},
 	{"progress", "Progress Tracker", "Track numbers over time toward a goal: savings, reading minutes, weight, practice.", true, false, "", "tools"},
+	// 0.99.7: alerts from the US National Weather Service for places each person chooses.
+	{"weatheralerts", "Weather Alerts", "Official weather warnings for where you are, your places and family who share their location with you (United States).", true, false, "", "tools"},
 }
 
 func moduleCatalogByID(id string) (ModuleInfo, bool) {

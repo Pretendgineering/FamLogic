@@ -110,6 +110,7 @@ import androidx.compose.material.icons.filled.HomeRepairService
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Contacts
@@ -172,6 +173,7 @@ fun HomeScreen(
     if (Maintenance.open) MaintenanceDialog(prefs)
     if (Tools.open) ToolsDialog(prefs, features)
     if (Progress.open) ProgressDialog(prefs)
+    if (WeatherAlerts.open) WeatherAlertsDialog(prefs)
     if (Board.open) BoardDialog(prefs)
     if (FamilyDisplay.open) FamilyDisplayDialog(prefs)
     val context = LocalContext.current
@@ -231,6 +233,7 @@ fun HomeScreen(
         "maintenance" -> Modules.has(features, "maintenance") && Access.can("maintenance") && prefs.access != "dependent" && !Access.isDisplay
         "fuel" -> (Modules.has(features, "fuel") && Access.can("fuel") || Modules.has(features, "garage") && Access.can("garage")) && prefs.access != "dependent" && !Access.isDisplay
         "progress" -> Modules.has(features, "progress") && Access.can("progress") && prefs.access != "dependent" && !Access.isDisplay
+        "weatheralerts" -> Modules.has(features, "weatheralerts") && Access.can("weatheralerts") && prefs.access != "dependent" && !Access.isDisplay
         "tools" -> TOOL_IDS.any { Modules.has(features, it) && Access.can(it) } && prefs.access != "dependent" && !Access.isDisplay
         "tasks.mine" -> taskParts(features, prefs).isNotEmpty() && !Access.isDisplay
         "tasks.todos" -> usable("todos")
@@ -466,6 +469,7 @@ fun HomeScreen(
                         "maintenance" -> Maintenance.open = true
                         "fuel" -> VehicleLog.open = true
                         "progress" -> Progress.open = true
+                        "weatheralerts" -> WeatherAlerts.open = true
                         "tools" -> Tools.open = true
                         "tasks.mine" -> { TasksNav.part = null; TasksNav.mine = true; onOpen(Tab.Tasks) }
                         "tasks.todos" -> onOpen(Tab.Lists)
@@ -525,6 +529,7 @@ fun HomeScreen(
                     "maintenance" -> SimpleTile(Access.name("maintenance"), "Homes, vehicles and things: what's coming up", h, big, icon = tileIcon("maintenance")) { Maintenance.open = true }
                     "fuel" -> SimpleTile(Access.name("fuel"), "Fill-ups and mileage", h, big, icon = tileIcon("fuel")) { VehicleLog.open = true }
                     "progress" -> SimpleTile(Access.name("progress"), "Numbers toward a goal", h, big, icon = tileIcon("progress")) { Progress.open = true }
+                    "weatheralerts" -> SimpleTile(Access.name("weatheralerts"), "Official weather warnings", h, big, icon = tileIcon("weatheralerts")) { WeatherAlerts.open = true }
                     "tools" -> SimpleTile(Access.name("tools"), "Meetings, fuel, progress", h, big, icon = tileIcon("tools")) { Tools.open = true }
                     "steward" -> SimpleTile(Access.name("steward"), "Ask, add or change anything", h, big, icon = FamIcons.Spark) { Assistant.sheetOpen = true }
                     "display" -> if (t.h() >= 2 || t.w(cols) >= 3) FamilyDisplayTile(prefs, h, t.w(cols), t.h(), big) { FamilyDisplay.open = true } else SimpleTile(Access.name("display"), if (FamilyDisplay.quietOn) "Quiet time is on" else "Quiet time, messages", h, big, icon = tileIcon("display")) { FamilyDisplay.open = true }
@@ -880,7 +885,7 @@ fun parseTiles(list: List<String>): List<HomeTile> = list.map {
 val TILE_START_SIZE: Map<String, String> =
     listOf("checkin", "sos", "nudges", "ride", "startroutine", "quickadd", "countdown", "tools", "clock", "quiet").associateWith { "2x1" } +
         listOf("map", "whoshome", "chat", "tasks.mine", "todos", "tasks.todos", "chores", "tasks.chores", "routines", "tasks.routines",
-            "calendar", "today", "meals", "maintenance", "homestead", "garage", "fuel", "meetings", "progress", "display", "profiles",
+            "calendar", "today", "meals", "maintenance", "homestead", "garage", "fuel", "meetings", "progress", "weatheralerts", "display", "profiles",
             "pets", "contacts", "ledger", "outings", "weather", "note", "feed", "frame").associateWith { "2x2" }
 
 /** A tile fresh from the drawer, at its starting size (a chat shortcut is 2 x 1). */
@@ -907,7 +912,7 @@ fun fitUnit(height: Dp, base: Dp, gap: Dp = 12.dp, pad: Dp = 12.dp): Dp {
 val PLACEHOLDER_TILES = listOf("nudges", "ride")
 
 /** Tools: opened on their own (and from the Tools tile). */
-val TOOL_IDS = listOf("meetings", "fuel", "progress")
+val TOOL_IDS = listOf("meetings", "fuel", "progress", "weatheralerts")
 
 /** Modules switched on but still being built: a tile that says so (and opens Assistant, which can keep their notes already). */
 val SOON_TILES = listOf("outings", "garage", "ledger", "pets", "contacts")
@@ -916,7 +921,7 @@ val SOON_TILES = listOf("outings", "garage", "ledger", "pets", "contacts")
 val GLANCE_TILES = listOf("today", "whoshome", "weather", "clock", "countdown", "note", "feed", "quickadd", "quiet", "startroutine", "frame")
 
 /** Every kind of tile, in the order the drawer shows them. "convo.new" becomes a shortcut to one chat. */
-val ALL_TILES = listOf("map", "chat", "convo.new", "sos", "checkin", "tasks.mine", "chores", "todos", "calendar", "routines", "meals", "profiles", "maintenance", "homestead", "tools", "meetings", "fuel", "progress", "display") + GLANCE_TILES + SOON_TILES + PLACEHOLDER_TILES
+val ALL_TILES = listOf("map", "chat", "convo.new", "sos", "checkin", "tasks.mine", "chores", "todos", "calendar", "routines", "meals", "profiles", "maintenance", "homestead", "tools", "meetings", "fuel", "progress", "weatheralerts", "display") + GLANCE_TILES + SOON_TILES + PLACEHOLDER_TILES
 
 /** The drawer goes module by module (as on the web): each module's tiles together, under its name. */
 object TileGroups {
@@ -927,7 +932,7 @@ object TileGroups {
         "Calendar" to listOf("calendar", "today", "countdown"),
         "Meals" to listOf("meals"),
         "Maintenance" to listOf("maintenance", "homestead"),
-        "Tools" to listOf("tools", "meetings", "fuel", "progress"),
+        "Tools" to listOf("tools", "meetings", "fuel", "progress", "weatheralerts"),
         "Profiles" to listOf("profiles"),
     )
     fun groupOf(id: String): String = GROUPS.firstOrNull { id in it.second }?.first
@@ -977,6 +982,7 @@ fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
     "maintenance" -> Icons.Filled.Handyman
     "fuel" -> Icons.Filled.LocalGasStation
     "progress" -> Icons.AutoMirrored.Filled.TrendingUp
+    "weatheralerts" -> Icons.Filled.Thunderstorm
     "tools" -> Icons.Filled.Apps
     "tasks.mine" -> FamIcons.ToDo
     "tasks.todos" -> FamIcons.Checklist

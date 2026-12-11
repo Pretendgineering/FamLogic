@@ -1193,6 +1193,7 @@ const ICONS = {
   people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c0-3.6 2.7-6.2 6-6.2s6 2.6 6 6.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M15.8 14.3c2.9.1 5.2 2.3 5.2 5.7"/>',
   device: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   camera: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/>',
+  storm: '<path d="M7 16.5H6a4 4 0 1 1 .7-7.9A5.5 5.5 0 0 1 17.4 8 4 4 0 0 1 18 16h-1"/><path d="m12.5 12-2.5 4.5h3.5L11 21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
@@ -1498,15 +1499,16 @@ async function renderHome() {
   const on = (id) => moduleOn(id) && (moduleInfo(id) || {}).available !== false;
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const get = (cond, path) => cond ? api("GET", path).catch(() => null) : Promise.resolve(null);
-  const [feed, events, chores, lists, meals, routines, profiles, home, maint, progress] = await Promise.all([
+  const [feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx] = await Promise.all([
     get(true, `/api/feed?from=${midnight.getTime()}&to=${Date.now() + 60000}`),
     get(on("calendar"), `/api/events?from=${midnight.getTime()}&to=${midnight.getTime() + 8 * 86400000}`),
     get(on("chores"), "/api/chores"), get(on("todos"), "/api/lists"), get(on("meals"), "/api/meals"), get(on("routines"), "/api/routines"),
     get(on("profiles"), "/api/profiles"), get(on("homestead"), "/api/home"),
     get(on("maintenance"), "/api/maintenance"), get(on("progress"), "/api/progress"),
+    get(on("weatheralerts") && !!me.member, "/api/weather/alerts"),
   ]);
   if (view !== "home") return;
-  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, maint, progress, chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
+  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx && [wx.watch.on, wx.alerts], chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
   const extra = await homeGlance();
   if (view !== "home") return;
   homeSigData = sig; homeExtra = extra;
@@ -1576,8 +1578,12 @@ async function renderHome() {
   // Progress: each tracker toward its goal.
   if (progress) out.progress = (panel("#/progress", "star", displayName(moduleInfo("progress")),
     rows(progress.trackers.slice(0, 5).map((t) => li(t.title, `${Math.round(t.current * 100) / 100}${t.unit ? " " + t.unit : ""}` + (t.goal ? ` of ${t.goal} (${t.percent}%)` : ""))), "Nothing tracked yet.")));
+  // Weather Alerts: the alerts now for what I watch.
+  if (wx) out.weatheralerts = panel("#/" + routeOf("weatheralerts"), "storm", modName("weatheralerts"),
+    !wx.watch.on ? el("p", { class: "muted small" }, "Off for you. Open to turn on.")
+      : rows((wx.alerts || []).slice(0, 4).map((a) => li(a.event, (a.for || []).join(", "))), "No alerts for the places you watch."));
   // Tools: the ones on, each a link; Meetings and Fuel & Mileage open their own pages.
-  const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal" };
+  const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal", weatheralerts: "Official weather warnings" };
   if (toolsOn()) out.tools = panel("#/tools", "grid", "Tools",
     rows(TOOL_IDS.filter((id) => moduleOn(id)).map((id) => { const r = li(modName(id), TOOL_SUBS[id]); r.classList.add("clickable"); r.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); location.hash = "#/" + routeOf(id); }); return r; }), "No tools on."));
   if (moduleOn("meetings")) out.meetings = panel("#/meetings", "people", modName("meetings"), el("p", { class: "muted small" }, "Family meetings: agenda, notes and votes."));
@@ -1635,6 +1641,7 @@ const HOME_TILES = {
   tools: { name: () => "Tools", size: "2x1", icon: "grid", ok: () => toolsOn() },
   meetings: { name: () => modName("meetings"), size: "2x2", icon: "people", ok: () => moduleOn("meetings") },
   fuel: { name: () => modName("fuel"), size: "2x2", icon: "car", ok: () => moduleOn("fuel") },
+  weatheralerts: { name: () => modName("weatheralerts"), size: "2x2", icon: "storm", ok: () => moduleOn("weatheralerts") && !!me.member },
   mine: { name: () => "Tasks", size: "2x2", icon: "todo", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
@@ -2196,7 +2203,7 @@ let homeDrawerGroup = null; // the module open in the drawer (null: the list of 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && homeDrawerGroup && homeEditing) { homeDrawerGroup = null; homeDrawn = ""; renderHome(); } });
 // The drawer's groups, by module ("Glance" last: the rest).
 const TILE_GROUPS = [["Map", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
-  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
+  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel", "weatheralerts"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
@@ -2382,13 +2389,13 @@ const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check In",
   outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home Care", contacts: "Contacts",
   today: "Today", feed: "Feed", whoshome: "Who's Home", countdown: "Countdown", clock: "Clock", note: "Bulletin Board",
   quickadd: "Add to a Checklist", quiet: "Quiet Time", weather: "Weather", startroutine: "Start a Routine", frame: "Picture Frame",
-  maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools",
+  maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools", weatheralerts: "Weather Alerts",
   "tasks.mine": "Tasks", "tasks.todos": "Checklists", "tasks.chores": "Chores", "tasks.routines": "Routines" };
 const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "checklist", chores: "chore", meals: "meal",
   routines: "routine", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
   pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
   clock: "sun", note: "note", quickadd: "checklist", quiet: "tv", weather: "sun", startroutine: "routine", frame: "camera",
-  maintenance: "house", fuel: "car", progress: "star", tools: "spark",
+  maintenance: "house", fuel: "car", progress: "star", tools: "spark", weatheralerts: "storm",
   "tasks.mine": "todo", "tasks.todos": "checklist", "tasks.chores": "chore", "tasks.routines": "routine" };
 // Tiles set up on the phone for one thing each ("startroutine.<code>", "checklist.<code>", "countdown.<code>").
 const SET_UP_TILE = /^(startroutine|checklist|countdown|progress)\./;
@@ -2414,9 +2421,9 @@ function familyInitial() {
   return ch ? ch.toUpperCase() : null;
 }
 
-// What someone can see and do, in plain words (from the server, which decides it).
+// What someone can see and do (from the server, which decides it).
 let accessSummaries = {};
-const summaryBox = (lines) => (lines && lines.length) ? el("div", { class: "acc-summary" }, el("h3", {}, "In plain words"),
+const summaryBox = (lines) => (lines && lines.length) ? el("div", { class: "acc-summary" }, el("h3", {}, "Access"),
   el("ul", {}, ...lines.map((l) => el("li", {}, l)))) : null;
 
 async function fillAccess(m, body) {
@@ -5251,15 +5258,13 @@ async function renderCalendar(box, force = false) {
   const allDay = el("input", { type: "checkbox", class: "switch", role: "switch" });
   const where = el("input", { placeholder: "Where (optional)", maxlength: "100" });
   const every = el("select", {}, ...[["", "Once"], ["day", "Every day"], ["weekdays", "Weekdays"], ["week", "Every week"], ["2 weeks", "Every 2 weeks"], ["month", "Every month"], ["year", "Every year"]].map(([v, t]) => el("option", { value: v }, t)));
-  const who = whoPicker(people, [], { none: "The whole family (and the TV)" });
-  // Personal: on my own calendar, seen by me and whoever I tag (and admins, unless I'm a standard account).
-  const mine = el("input", { type: "checkbox", class: "switch", role: "switch" });
+  // Personal (Just me, in Who): on my own calendar, seen by me and whoever I tag (and admins, unless I'm a standard account).
   const canPersonal = me.member && me.member.access !== "display";
+  const who = whoPicker(people, [], { none: "The whole family (and the TV)", ...(canPersonal ? { justMe: false } : {}) });
   const form = el("form", { class: "upkeep-add" }, el("label", {}, "What", title),
     el("div", { class: "row" }, el("label", {}, "Day", day), el("label", {}, "From", t1), el("label", {}, "To", t2), el("label", { class: "switch-label" }, allDay, "All day")),
     el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", every)),
     who, el("div", { class: "muted small" }, "Tag some people to keep it to them."),
-    canPersonal ? el("label", { class: "switch-label", title: "Only you and the people you tag see it" }, mine, "Just me (my own calendar)") : null,
     el("div", { class: "row" }, el("button", { type: "submit" }, "Add event")));
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -5267,7 +5272,7 @@ async function renderCalendar(box, force = false) {
     (async () => {
       try {
         const made = await api("POST", "/api/events", { title: title.value.trim(), start: allDay.checked ? day.value : `${day.value}T${t1.value}`, end: allDay.checked ? "" : `${day.value}T${t2.value}`,
-          where: where.value.trim(), every: every.value, who: who.chosen(), ...(mine.checked ? { personal: true } : {}) });
+          where: where.value.trim(), every: every.value, who: who.chosen(), ...(who.justMe() ? { personal: true } : {}) });
         renderCalendar(box, true);
         // A kind of place the family has no fence for (a dentist, the vet): offer one.
         if (made.suggestFence && confirm(`Make a fence for the ${made.suggestFence.toLowerCase()}? Then FamLogic knows when someone gets there.`)) openPlaceDialog({ name: made.suggestFence });
@@ -5375,10 +5380,9 @@ async function openEventDialog(occ, onChanged) {
     const rep = el("select", {}, ...Object.entries(CAL_EVERY_TEXT).map(([v, t]) => el("option", { value: v }, t)), every === "custom" ? el("option", { value: "custom" }, "As it is now") : null);
     rep.value = every;
     const notes = el("textarea", { rows: "3", maxlength: "2000", placeholder: "Notes (optional)" }, full.notes || "");
-    const who = whoPicker(people, full.who || [], { none: "The whole family (and the TV)" });
-    // Only its maker moves an event between their own calendar and the family's.
-    const mine = me.member && full.by === me.member.id && me.member.access !== "display"
-      ? el("input", { type: "checkbox", class: "switch", role: "switch", ...(full.personal ? { checked: "" } : {}) }) : null;
+    // Only its maker moves an event between their own calendar and the family's (Just me, in Who).
+    const mine = !!(me.member && full.by === me.member.id && me.member.access !== "display");
+    const who = whoPicker(people, full.who || [], { none: "The whole family (and the TV)", ...(mine ? { justMe: !!full.personal } : {}) });
     const times = el("div", { class: "row" }, el("label", {}, "From", t1), el("label", {}, "To", t2));
     const sync = () => { times.hidden = allDay.checked; };
     allDay.addEventListener("change", sync); sync();
@@ -5388,7 +5392,6 @@ async function openEventDialog(occ, onChanged) {
       el("div", { class: "row" }, el("label", {}, "Day", day), el("label", { class: "switch-label" }, allDay, "All day")), times,
       el("div", { class: "row" }, el("label", { class: "grow" }, "Where", where), el("label", {}, "Repeats", rep)),
       who, el("div", { class: "muted small" }, "Tag some people to keep it to them."), el("label", {}, "Notes", notes),
-      mine ? el("label", { class: "switch-label" }, mine, "Just me (my own calendar)") : null,
       full.rrule ? el("p", { class: "muted small" }, "Changes apply every time it repeats.") : null,
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: view }, "Cancel")));
     form.addEventListener("submit", async (ev) => {
@@ -5396,7 +5399,7 @@ async function openEventDialog(occ, onChanged) {
       if (!title.value.trim() || !day.value) return;
       const body = { title: title.value.trim(), start: allDay.checked ? day.value : `${day.value}T${t1.value}`, end: allDay.checked ? "" : (t2.value ? `${day.value}T${t2.value}` : ""),
         where: where.value.trim(), notes: notes.value.trim(), who: who.chosen() };
-      if (mine) body.personal = mine.checked;
+      if (mine) body.personal = who.justMe();
       if (rep.value !== "custom") body.every = rep.value;
       try { await api("POST", `/api/events/${encodeURIComponent(occ.id)}`, body); close(); toast("Saved"); onChanged(); } catch (err) { alert(err.message); }
     });
@@ -5417,25 +5420,30 @@ let whoPickerN = 0;
 function whoPicker(people, picked = [], opts = {}) {
   const everyoneIds = lastMembers.filter((m) => m.role !== "dependent").map((m) => m.id);
   const listId = "who-list-" + (++whoPickerN);
+  // opts.justMe (the calendar): a "Just me" row, for my own calendar. Others can still be tagged
+  // with it (they see it too); Everyone and Just me turn each other off.
+  const mine = opts.justMe !== undefined ? el("button", { type: "button", class: "who-row just-me", "aria-pressed": String(!!opts.justMe) }, avatarOf(me.member || {}), el("span", { class: "grow" }, "Just me (my own calendar)")) : null;
   const all = el("button", { type: "button", class: "who-row everyone", "aria-pressed": "false" }, el("span", { class: "avatar" }, "★"), el("span", { class: "grow" }, "Everyone"));
   const rows = people.map((m) => el("button", { type: "button", class: "who-row", "data-id": m.id, "aria-pressed": String(picked.includes(m.id)) }, avatarOf(m), el("span", { class: "grow" }, m.name)));
   const chosenText = el("span", { class: "who-chosen" });
   const bar = el("button", { type: "button", class: "who-bar", "aria-expanded": "false", "aria-controls": listId },
     el("span", { class: "who-label" }, opts.label || "Who"), chosenText, el("span", { class: "who-chev", "aria-hidden": "true" }, "▾"));
-  const list = el("div", { class: "who-list", id: listId, role: "group", "aria-label": opts.label || "Who", hidden: "" }, all, ...rows);
+  const list = el("div", { class: "who-list", id: listId, role: "group", "aria-label": opts.label || "Who", hidden: "" }, all, ...(mine ? [mine] : []), ...rows);
   const box = el("div", { class: "who-pick" }, bar, list);
   const on = (b) => b.getAttribute("aria-pressed") === "true";
   const summary = () => {
     const ids = rows.filter(on).map((b) => b.dataset.id);
     if (on(all)) return "Everyone";
-    if (!ids.length) return opts.none || "Nobody yet";
     const names = ids.map((id) => (people.find((m) => m.id === id) || {}).name).filter(Boolean);
+    if (mine && on(mine)) return names.length ? "Me, " + names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "") : "Just me";
+    if (!ids.length) return opts.none || "Nobody yet";
     return names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
   };
   // Everyone is lit exactly when every row is.
   const sync = () => { all.setAttribute("aria-pressed", String(rows.length > 0 && rows.every(on))); chosenText.textContent = summary(); };
   bar.addEventListener("click", () => { const open = list.hidden; list.hidden = !open; bar.setAttribute("aria-expanded", String(open)); });
-  all.addEventListener("click", () => { const to = !on(all); rows.forEach((b) => b.setAttribute("aria-pressed", String(to))); sync(); });
+  all.addEventListener("click", () => { const to = !on(all); rows.forEach((b) => b.setAttribute("aria-pressed", String(to))); if (to && mine) mine.setAttribute("aria-pressed", "false"); sync(); });
+  if (mine) mine.addEventListener("click", () => { const to = !on(mine); mine.setAttribute("aria-pressed", String(to)); if (to && on(all)) rows.forEach((b) => b.setAttribute("aria-pressed", "false")); sync(); });
   rows.forEach((b) => b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(!on(b))); sync(); }));
   box.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !list.hidden) { ev.stopPropagation(); list.hidden = true; bar.setAttribute("aria-expanded", "false"); bar.focus(); } });
   sync();
@@ -5444,6 +5452,7 @@ function whoPicker(people, picked = [], opts = {}) {
   // a narrower list (only the children, say) it's just that list.
   const whole = lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display").every((m) => people.some((p) => p.id === m.id));
   box.chosen = () => on(all) && whole ? everyoneIds : rows.filter(on).map((b) => b.dataset.id);
+  box.justMe = () => !!mine && on(mine);
   return box;
 }
 
@@ -7421,7 +7430,7 @@ async function renderAssets(box, force) {
 
 // ---- Tools: small things, each opened on its own. Switched on and off here (by an admin) or in
 // Settings → Modules, like any module.
-const TOOL_IDS = ["meetings", "fuel", "progress"];
+const TOOL_IDS = ["meetings", "fuel", "progress", "weatheralerts"];
 const toolsOn = () => TOOL_IDS.some((id) => moduleOn(id));
 // The Tools workspace: the tools switched on down the left, and the one chosen beside them (on a
 // phone, the list across the top). #/tools opens the last one used (or the first); an admin's
@@ -7432,7 +7441,7 @@ let toolsManaging = false;
 // chosen one beside them. Phones: each tool a box on the page that opens right there (tap it
 // again, or its name, to close it). An admin turns a tool off from its ⋯ (for the whole family)
 // and on again under More tools.
-const TOOL_ICONS = { meetings: "people", fuel: "car", progress: "star" };
+const TOOL_ICONS = { meetings: "people", fuel: "car", progress: "star", weatheralerts: "storm" };
 const toolsNarrow = () => matchMedia("(max-width: 720px)").matches;
 async function setToolOn(id, on) {
   const enabled = Object.fromEntries(modules.map((x) => [x.id, !!x.enabled]));
@@ -7497,11 +7506,12 @@ function renderToolsPage(chosen) {
   const mod = id === "fuel" ? "garage" : id;
   if (pane.dataset.module !== mod || pane.dataset.tool !== id) {
     pane.dataset.module = mod; pane.dataset.tool = id; pane.replaceChildren();
-    vehicleLogDrawn = progressDrawn = meetingsDrawn = "";
+    vehicleLogDrawn = progressDrawn = meetingsDrawn = weatherDrawn = "";
   }
   if (id === "fuel") renderVehicleLog(pane);
   else if (id === "progress") renderProgress(pane);
   else if (id === "meetings") renderMeetings(pane);
+  else if (id === "weatheralerts") renderWeatherAlerts(pane);
 }
 // Switching between a phone's width and a wide one redraws Tools in the other layout.
 matchMedia("(max-width: 720px)").addEventListener("change", () => { if (location.hash.startsWith("#/tools") || TOOL_IDS.some((t) => location.hash === "#/" + routeOf(t))) renderView(); });
@@ -7520,6 +7530,67 @@ function renderToolCards(box, off) {
   box.replaceChildren(el("h2", { class: "tools-more-title" }, "More tools"), el("div", { class: "tool-grid" }, ...cards));
 }
 
+
+// Weather Alerts: official warnings (US National Weather Service) for where you are, your places,
+// and family who share their location with you. Your own choice to switch on; nobody else sees it.
+let weatherDrawn = "";
+const WEATHER_LEVELS = [["warnings", "Warnings only"], ["watches", "Warnings and watches"], ["advisories", "Warnings, watches and advisories"], ["all", "Everything, statements too"]];
+const WEATHER_SPOT = { ok: "", stale: "Last location is old", unknown: "No location yet", outside: "Not covered (US only)", unavailable: "Not available now" };
+async function renderWeatherAlerts(box, force = false) {
+  if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+  let d;
+  try { d = await api("GET", "/api/weather/alerts"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  if (box.dataset.tool !== "weatheralerts") return;
+  const sig = JSON.stringify(d);
+  if (!force && sig === weatherDrawn && box.childElementCount) return;
+  weatherDrawn = sig;
+  const w = d.watch;
+  const save = async (patch) => {
+    try { await api("PUT", "/api/weather/alerts", { ...w, ...patch }); renderWeatherAlerts(box, true); } catch (err) { alert(err.message); }
+  };
+  const note = el("p", { class: "muted small" }, `From the ${d.provider}, for places in the ${d.coverage}. A help alongside your phone's own emergency alerts, not instead of them.`);
+  if (!w.on) {
+    box.replaceChildren(el("div", { class: "panel weather-alerts" }, el("h2", {}, "Weather Alerts"), note,
+      el("p", {}, "Watch where you are, your places, and family who share their location with you."),
+      el("button", { type: "button", onclick: () => save({ on: true, here: true, notify: true, level: w.level || "warnings" }) }, "Turn on for me")));
+    return;
+  }
+  // The alerts now.
+  const when = (s) => s ? new Date(s).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  const alerts = (d.alerts || []).map((a) => el("details", { class: "panel weather-alert sev-" + String(a.severity || "").toLowerCase() },
+    el("summary", {}, el("strong", {}, a.event), el("span", { class: "muted small" }, " · " + (a.for || []).join(", "))),
+    a.headline ? el("p", {}, a.headline) : null,
+    el("p", { class: "muted small" }, [a.area, a.sender, a.sent && "Issued " + when(a.sent), a.expires && "Until " + when(a.expires)].filter(Boolean).join(" · ")),
+    a.instruction ? el("div", {}, el("h3", {}, "What to do"), el("p", { class: "pre" }, a.instruction)) : null,
+    a.description ? el("p", { class: "pre small" }, a.description) : null));
+  const spots = (d.spots || []).map((s) => el("li", {}, s.label, WEATHER_SPOT[s.status] ? el("span", { class: "muted small" }, " · " + WEATHER_SPOT[s.status]) : null));
+  const updated = d.updated ? "Checked " + new Date(d.updated).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Not checked yet";
+  const status = el("p", { class: "muted small" }, d.error ? `${updated}. Couldn't check just now: ${d.error}.` : updated + ".");
+  // What you watch.
+  const here = el("input", { type: "checkbox", id: "wa-here", ...(w.here ? { checked: "" } : {}) });
+  const placeRows = d.places.map((p) => el("button", { type: "button", class: "who-row", "data-id": p.id, "aria-pressed": String((w.places || []).includes(p.id)), onclick: (ev) => { const b = ev.currentTarget; b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); } }, el("span", { class: "grow" }, p.name)));
+  const people = lastMembers.filter((m) => d.people.some((p) => p.id === m.id));
+  const who = people.length ? whoPicker(people, w.people || [], { label: "People", none: "Nobody" }) : el("p", { class: "muted small" }, "Nobody shares their location with you yet.");
+  const level = el("select", { id: "wa-level" }, ...WEATHER_LEVELS.map(([v, t]) => el("option", { value: v, ...(v === (w.level || "warnings") ? { selected: "" } : {}) }, t)));
+  const notify = el("input", { type: "checkbox", id: "wa-notify", ...(w.notify ? { checked: "" } : {}) });
+  const qf = el("input", { type: "time", value: w.quietFrom || "", "aria-label": "Quiet from" });
+  const qt = el("input", { type: "time", value: w.quietTo || "", "aria-label": "Quiet until" });
+  const settings = el("details", { class: "panel weather-settings" }, el("summary", {}, "What I watch"),
+    el("label", { class: "row" }, here, " Where I am"),
+    d.places.length ? el("div", {}, el("h3", {}, "Places"), el("div", { class: "who-list", role: "group", "aria-label": "Places" }, ...placeRows)) : null,
+    el("h3", {}, "People"), who,
+    el("label", { class: "stack" }, "Which alerts", level),
+    el("label", { class: "row" }, notify, " Notify me"),
+    el("div", { class: "row" }, el("span", {}, "Quiet hours"), qf, el("span", {}, "to"), qt),
+    el("p", { class: "muted small" }, "In quiet hours only extreme alerts notify; they're all still listed here. Your phone's own settings still apply."),
+    el("div", { class: "row" },
+      el("button", { type: "button", onclick: () => save({ here: here.checked, places: placeRows.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.id),
+        people: who.chosen ? who.chosen().filter((id) => d.people.some((p) => p.id === id)) : [], level: level.value, notify: notify.checked, quietFrom: qf.value, quietTo: qt.value }) }, "Save"),
+      el("button", { type: "button", class: "text", onclick: () => save({ on: false }) }, "Turn off for me")));
+  box.replaceChildren(el("div", { class: "weather-alerts" },
+    alerts.length ? el("div", {}, ...alerts) : el("p", { class: "panel" }, d.error && !d.updated ? "Couldn't check yet." : "No alerts for the places you watch."),
+    status, el("ul", { class: "weather-spots muted small" }, ...spots), settings, note));
+}
 
 // Progress Tracker: numbers toward a goal, the family's and each person's own.
 let progressDrawn = "", progressOpen = "";

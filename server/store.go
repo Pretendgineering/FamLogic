@@ -129,6 +129,8 @@ type Member struct {
 	PasswordAllowed bool   `json:"passwordAllowed,omitempty"`
 	// A family display (Family display): a wall tablet or TV signed in as itself.
 	Display bool `json:"display,omitempty"`
+	// Weather Alerts: what this person watches (weather_alerts.go).
+	WeatherAlerts *WeatherWatch `json:"weatherAlerts,omitempty"`
 	// What this display may do with each part (see display_access.go); missing = Edit.
 	ScreenLevels map[string]string `json:"screenLevels,omitempty"`
 	// The calendars this person has unticked in Calendar (calendar_layers.go), on every device.

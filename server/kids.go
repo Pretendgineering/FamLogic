@@ -70,6 +70,7 @@ var kidModules = []kidModule{
 	{"maintenance", "Maintenance: other things the family looks after", LevelView, LevelView, LevelView},
 	{"progress", "Progress Tracker", LevelView, LevelFull, LevelFull}, // their own trackers, and adding to the family's
 	{"ledger", "Budget (their own)", LevelOff, LevelView, LevelFull},
+	{"weatheralerts", "Weather Alerts", LevelOff, LevelFull, LevelFull}, // only for themselves and people sharing their location with them
 }
 
 // levelFor: a module's default level in a preset.
@@ -125,7 +126,9 @@ var homeTiles = []string{"map", "chat", "sos", "checkin", "calendar", "todos", "
 	// a slideshow of photos chosen on each device
 	"frame",
 	// 0.91: Maintenance, the tools, and Tasks opened on one filter
-	"maintenance", "fuel", "progress", "tools", "tasks.mine", "tasks.todos", "tasks.chores", "tasks.routines"}
+	"maintenance", "fuel", "progress", "tools", "tasks.mine", "tasks.todos", "tasks.chores", "tasks.routines",
+	// 0.99.7: Weather Alerts
+	"weatheralerts"}
 
 // retiredTiles are still accepted in saved layouts (so nothing else is lost) but no longer
 // offered: Steward is in the corner of every screen now.

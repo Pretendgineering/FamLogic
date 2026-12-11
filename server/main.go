@@ -159,6 +159,7 @@ func main() {
 	go app.KeepChoreReminders(bg)
 	go app.KeepRoutineEnds(bg)
 	go app.KeepChoreEnds(bg)
+	go app.KeepWeather(bg)
 	go app.KeepWrapUp(bg)
 	go app.KeepCheckPlans(bg)
 	go app.KeepChatSummaries(bg)

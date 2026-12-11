@@ -360,6 +360,7 @@ fun ToolsScreen(prefs: Prefs, features: Set<String>, onBack: () -> Unit) {
         "meetings" -> MeetingRoomScreen(prefs, back)
         "fuel" -> VehicleLogScreen(prefs, back)
         "progress" -> ProgressScreen(prefs, back)
+        "weatheralerts" -> WeatherAlertsScreen(prefs, back)
         else -> {}
     }
     // Switching a tool on or off is for the whole family (an admin's); a tool's own ⋮ turns it off.

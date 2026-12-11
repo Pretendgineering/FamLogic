@@ -212,6 +212,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/assets/{id}/service", s.choreAuth(s.handleAssetService))
 	mux.HandleFunc("POST /api/assets/{id}/restore", s.choreAuth(s.handleRestoreAsset))
 	mux.HandleFunc("DELETE /api/assets/{id}/service/{i}", s.choreAuth(s.handleDeleteAssetService))
+	mux.HandleFunc("GET /api/weather/alerts", s.choreAuth(s.handleWeatherAlerts))
+	mux.HandleFunc("PUT /api/weather/alerts", s.choreAuth(s.handleWeatherAlerts))
 	mux.HandleFunc("GET /api/progress", s.choreAuth(s.handleTrackers))
 	mux.HandleFunc("POST /api/progress", s.choreAuth(s.handleAddTracker))
 	mux.HandleFunc("PUT /api/progress/{id}", s.choreAuth(s.handleTracker))

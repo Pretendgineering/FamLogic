@@ -151,7 +151,7 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onAddOwn: (String) -> Unit, 
 
 /** A labelled choice that opens a short menu (grouped under headings when [groups] says so). */
 @Composable
-private fun Choice(label: String, current: String, options: List<Pair<String, String>>, groups: Map<String, String> = emptyMap(), onPick: (String) -> Unit) {
+internal fun Choice(label: String, current: String, options: List<Pair<String, String>>, groups: Map<String, String> = emptyMap(), onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Column {
         Text(label, style = MaterialTheme.typography.labelLarge)
