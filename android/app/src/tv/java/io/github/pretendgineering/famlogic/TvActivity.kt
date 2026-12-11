@@ -408,6 +408,16 @@ private class TvConfig(context: Context) {
      * an app newly put on the home row is added to the launcher (once: taking it off here sticks
      * until a grown-up sets it again).
      */
+    /** What the server says this display is (tv, display or kids) and, for a kids' tablet, whose. */
+    var serverMode by mutableStateOf(sp.getString("serverMode", "").orEmpty())
+        private set
+    var serverKids by mutableStateOf(sp.getString("serverKids", "").orEmpty().split(",").filter { it.isNotBlank() })
+        private set
+    fun applyMode(mode: String, kids: List<String>) {
+        serverMode = mode
+        serverKids = kids
+        sp.edit().putString("serverMode", mode).putString("serverKids", kids.joinToString(",")).apply()
+    }
     fun applyServer(hiddenNow: Set<String>, homeNow: Set<String>) {
         serverHidden = hiddenNow
         val before = sp.getString("serverHome", null)?.split(",")?.filter { it.isNotBlank() }?.toSet()
@@ -685,6 +695,8 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 body = null
                 val places = v.optJSONObject("places") ?: JSONObject()
                 val placeOf = { pkg: String -> places.optString(pkg).ifEmpty { v.optString("newApps", "drawer") } }
+                val kids = v.optJSONArray("forChildren")
+                config.applyMode(v.optString("mode"), (0 until (kids?.length() ?: 0)).map { kids!!.optString(it) })
                 config.applyServer(installed.map { it.pkg }.filter { placeOf(it) == "hidden" }.toSet(),
                     installed.map { it.pkg }.filter { placeOf(it) == "home" }.toSet())
             }
@@ -1764,6 +1776,13 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
             item {
                 val m = LauncherDevice.mode(context) ?: LauncherMode.Tv
                 OpenRow("Mode: ${m.title}", m.blurb + " Changing it forgets everything on this device and starts setup again.", look) { sheet = "mode" }
+            }
+            if (LauncherDevice.mode(context) == LauncherMode.Kids) item {
+                val names = config.serverKids.mapNotNull { id -> objs(board?.optJSONObject("members")?.optJSONArray("members")).find { it.optString("id") == id }?.optString("name") }
+                SettingRow(if (config.serverMode == "kids" && names.isNotEmpty()) "For ${names.joinToString(" and ")}"
+                    else "Who it's for: not chosen yet",
+                    if (config.serverMode == "kids" && names.isNotEmpty()) "Their own chores, routines and events show here, with the family's. A parent changes who in Settings → Modules → Family display on the web."
+                    else "A parent chooses which child (or children) in Settings → Modules → Family display on the web. Until then it shows the family's things only.", look) {}
             }
             item { Heading("The launcher", look) }
             item {
