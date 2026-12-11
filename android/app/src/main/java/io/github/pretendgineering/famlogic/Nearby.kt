@@ -3,6 +3,10 @@ package io.github.pretendgineering.famlogic
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,6 +74,9 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onAddOwn: (String) -> Unit, 
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var changed by remember { mutableStateOf(false) }
+    // The suggestion being looked at, shown on the little map with Home.
+    var picked by remember { mutableStateOf(-1) }
+    var cameraSeq by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         runCatching { Api(prefs.serverUrl, prefs.token).placeKinds() }.onSuccess { kinds = it }.onFailure { kinds = emptyList(); error = it.message ?: "Couldn't load the kinds of place." }
     }
@@ -82,6 +89,8 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onAddOwn: (String) -> Unit, 
                 .onSuccess { list ->
                     val have = places.map { it.name.trim().lowercase() }.toSet()
                     val fresh = list.filter { it.name.trim().lowercase() !in have }
+                    picked = if (fresh.isEmpty()) -1 else 0
+                    cameraSeq++
                     names.clear(); names.addAll(fresh.map { it.name })
                     sizes.clear(); sizes.addAll(fresh.map { "60" })
                     added.clear()
@@ -122,12 +131,32 @@ fun NearbyDialog(prefs: Prefs, places: List<Place>, onAddOwn: (String) -> Unit, 
                     OutlinedButton(onClick = ::search, enabled = !busy) { Text("Try again") }
                 }
                 found?.let { list ->
+                    val h = home
+                    if (h != null && list.isNotEmpty()) {
+                        // Home and the chosen suggestion, fitted together; picking another moves the map to it.
+                        val p = list.getOrNull(picked)
+                        val dark = LocalDarkTheme.current
+                        val tiles = MapStyles.resolve(prefs.mapStyle, dark, prefs.tileUrl, prefs.tileUrlDark, prefs.tileAttribution, prefs.dimMap)
+                        val shown = listOfNotNull(h, p?.let { sp -> Place("suggest", h.circleId, names.getOrElse(picked) { sp.name }, sp.lat, sp.lon, (sizes.getOrNull(picked)?.toIntOrNull() ?: 60).toDouble()) })
+                        Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp))) {
+                            OsmMap(
+                                members = emptyList(), tiles = tiles, statusOf = { "" },
+                                camera = if (p != null) CameraCommand.FitPoints(listOf(TrailPoint(h.lat, h.lon, 0), TrailPoint(p.lat, p.lon, 0)), cameraSeq)
+                                    else CameraCommand.Center(h.lat, h.lon, cameraSeq),
+                                places = shown, corner = 12.dp,
+                            )
+                        }
+                        Text(if (p == null) h.name else "Showing ${names.getOrElse(picked) { p.name }} with ${h.name}. Tap another's distance to show it.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (list.isEmpty()) Text("None found within ${Units.distance(radius.toDouble())} of ${home?.name ?: "Home"}. Try further, or another kind.")
                     list.forEachIndexed { i, p ->
                         HorizontalDivider()
                         OutlinedTextField(names[i], { names[i] = it.take(60) }, label = { Text("Fence name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = i !in added)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${Units.distance(p.metres.toDouble())} away · ${p.category}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${Units.distance(p.metres.toDouble())} away · ${p.category}",
+                                Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Show it on the map") { picked = i; cameraSeq++ }.padding(vertical = 6.dp),
+                                style = MaterialTheme.typography.bodySmall, color = if (i == picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedTextField(sizes[i], { sizes[i] = it.filter(Char::isDigit).take(4) }, label = { Text("Size (m)") }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(96.dp), enabled = i !in added)
                             Button(enabled = i !in added && names[i].isNotBlank(), onClick = {
