@@ -702,6 +702,7 @@ func (c *ChatStore) SavePhoto(data []byte) (string, error) {
 		draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
 		img = dst
 	}
+	img = upright(img, jpegOrientation(data)) // phone photos sent from a browser keep their way up
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 82}); err != nil {
 		return "", err

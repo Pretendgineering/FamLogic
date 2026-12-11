@@ -54,8 +54,10 @@ func avatarJPEG(data []byte) ([]byte, error) {
 	out := min(side, avatarSide)
 	dst := image.NewRGBA(image.Rect(0, 0, out, out))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), img, crop, draw.Src, nil)
+	// The middle square turns with the picture, so it's turned upright once small.
+	pic := upright(dst, jpegOrientation(data))
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: 85}); err != nil {
+	if err := jpeg.Encode(&buf, pic, &jpeg.Options{Quality: 85}); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

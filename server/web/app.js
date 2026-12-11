@@ -59,7 +59,7 @@ function drawAdminMode() {
   const bar = document.getElementById("admin-banner");
   if (bar) {
     bar.hidden = !adminMode;
-    bar.replaceChildren(el("strong", {}, "Admin Mode is on. "), "You can see and manage children's own checklists (not teens'), and delete what others added to the family's and children's things. Other grown-ups' own things stay theirs. ",
+    bar.replaceChildren(el("strong", {}, "Admin Mode is on. "), "You manage children's things (not teens' own checklists) and can remove what others added. Other grown-ups' own things stay private. ",
       el("button", { type: "button", class: "link", onclick: () => setAdminMode(false, true) }, "Turn it off"));
   }
   const sw = document.getElementById("admin-switch");
@@ -452,7 +452,7 @@ function renderMembers(members) {
 
   for (const m of members) {
     const stale = !m.loc || Date.now() - m.loc.time > STALE_MS;
-    const avatar = el("div", { class: "avatar" + (stale ? " stale" : "") + (m.sosSince ? " sos" : "") + (m.emoji ? " emoji" : "") + (m.photo ? " photo" : "") + (isDriving(m) ? " driving" : ""), style: faceStyle(m) }, m.photo ? "" : m.emoji || initial(m.name));
+    const avatar = el("div", { class: "avatar" + (stale ? " stale" : "") + (m.sosSince ? " sos" : "") + (m.emoji ? " emoji" : "") + (m.photo ? " has-photo" : "") + (isDriving(m) ? " driving" : ""), style: faceStyle(m) }, m.photo ? "" : m.emoji || initial(m.name));
     const li = el("li", { class: m.loc ? "clickable" : "" },
       avatar,
       el("div", { class: "grow" },
@@ -2252,10 +2252,80 @@ function homeMapDraw() {
 
 // A person's circle: their picture, or their emoji (or initial) on their color.
 function faceStyle(m) {
-  return `background:${m.color}` + (m.photo ? `;background-image:url("/api/avatars/${encodeURIComponent(m.id)}?v=${encodeURIComponent(m.photo)}")` : "");
+  return `background-color:${m.color}` + (m.photo ? `;background-image:url("/api/avatars/${encodeURIComponent(m.id)}?v=${encodeURIComponent(m.photo)}")` : "");
 }
 function avatarOf(m) {
-  return el("div", { class: "avatar" + (m.emoji ? " emoji" : "") + (m.photo ? " photo" : ""), style: faceStyle(m) }, m.photo ? "" : m.emoji || initial(m.name));
+  return el("div", { class: "avatar" + (m.emoji ? " emoji" : "") + (m.photo ? " has-photo" : ""), style: faceStyle(m) }, m.photo ? "" : m.emoji || initial(m.name));
+}
+
+// Crop a picked picture for a round icon: drag to move it, zoom, turn it a quarter at a time,
+// previewed in the same circle the icon uses. Resolves to a square JPEG, or null on Cancel
+// (nothing is saved and the old picture stays).
+function cropPhoto(file) {
+  return new Promise((resolve) => {
+    // Decoded straight from the file (the page's security rules don't allow blob: pictures);
+    // the browser turns camera photos upright as it decodes.
+    createImageBitmap(file).catch(() => null).then((img) => {
+      if (!img) { alert("That picture can't be opened."); resolve(null); return; }
+      const S = 280; // preview size in CSS pixels
+      const canvas = el("canvas", { class: "crop-canvas", width: String(S * 2), height: String(S * 2), tabindex: "0", role: "img",
+        "aria-label": "Picture preview. Drag, or use the arrow keys, to move it; plus and minus zoom." });
+      let turn = 0, zoom = 1, dx = 0, dy = 0; // dx, dy: offset of the picture's centre, in preview pixels
+      const iw = () => (turn % 2 ? img.height : img.width), ih = () => (turn % 2 ? img.width : img.height);
+      const base = () => S / Math.min(iw(), ih()); // scale at which the short side fills the circle
+      const clamp = () => {
+        const sc = base() * zoom, mx = Math.max(0, (iw() * sc - S) / 2), my = Math.max(0, (ih() * sc - S) / 2);
+        dx = Math.min(mx, Math.max(-mx, dx)); dy = Math.min(my, Math.max(-my, dy));
+      };
+      const paint = (ctx, size, round) => {
+        const k = size / S, sc = base() * zoom * k;
+        ctx.clearRect(0, 0, size, size);
+        ctx.save();
+        if (round) { ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); ctx.clip(); }
+        ctx.translate(size / 2 + dx * k, size / 2 + dy * k);
+        ctx.rotate(turn * Math.PI / 2);
+        ctx.drawImage(img, -img.width * sc / 2, -img.height * sc / 2, img.width * sc, img.height * sc);
+        ctx.restore();
+      };
+      const draw = () => { clamp(); paint(canvas.getContext("2d"), S * 2, true); };
+      // Drag with a finger or the mouse (pointer events, so phones work too).
+      let from = null;
+      canvas.addEventListener("pointerdown", (e) => { from = { x: e.clientX, y: e.clientY, dx, dy }; canvas.setPointerCapture(e.pointerId); });
+      canvas.addEventListener("pointermove", (e) => { if (!from) return; dx = from.dx + e.clientX - from.x; dy = from.dy + e.clientY - from.y; draw(); });
+      const stop = () => { from = null; };
+      canvas.addEventListener("pointerup", stop); canvas.addEventListener("pointercancel", stop);
+      const slider = el("input", { type: "range", min: "1", max: "4", step: "0.01", value: "1", "aria-label": "Zoom" });
+      slider.addEventListener("input", () => { zoom = +slider.value; draw(); });
+      canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom = Math.min(4, Math.max(1, zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); slider.value = String(zoom); draw(); }, { passive: false });
+      canvas.addEventListener("keydown", (e) => {
+        const step = 10, keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+        if (keys[e.key]) { dx += keys[e.key][0]; dy += keys[e.key][1]; }
+        else if (e.key === "+" || e.key === "=") zoom = Math.min(4, zoom * 1.1);
+        else if (e.key === "-") zoom = Math.max(1, zoom / 1.1);
+        else return;
+        e.preventDefault(); slider.value = String(zoom); draw();
+      });
+      const rotate = (by) => { turn = (turn + by + 4) % 4; [dx, dy] = by > 0 ? [-dy, dx] : [dy, -dx]; draw(); };
+      const dlg = el("dialog", { class: "crop-dialog", "aria-label": "Crop the picture" });
+      const done = (blob) => { dlg.close(); img.close(); resolve(blob); };
+      dlg.append(el("h2", {}, "Crop the picture"),
+        el("div", { class: "crop-frame" }, canvas),
+        el("div", { class: "row crop-tools" },
+          el("button", { type: "button", class: "secondary", "aria-label": "Turn left", onclick: () => rotate(-1) }, "⟲"),
+          el("label", { class: "grow crop-zoom" }, "Zoom ", slider),
+          el("button", { type: "button", class: "secondary", "aria-label": "Turn right", onclick: () => rotate(1) }, "⟳")),
+        el("div", { class: "row crop-actions" },
+          el("button", { type: "button", class: "secondary", onclick: () => done(null) }, "Cancel"),
+          el("button", { type: "button", onclick: () => {
+            const out = el("canvas", { width: "640", height: "640" });
+            paint(out.getContext("2d"), 640, false);
+            out.toBlob((b) => done(b), "image/jpeg", 0.9);
+          } }, "Use this")));
+      dlg.addEventListener("cancel", (e) => { e.preventDefault(); done(null); });
+      dlg.addEventListener("close", () => dlg.remove());
+      document.body.append(dlg); dlg.showModal(); draw(); canvas.focus();
+    });
+  });
 }
 
 // The Family list's groups: a name and one line each.
@@ -2446,8 +2516,10 @@ function familyInitial() {
 
 // What someone can see and do (from the server, which decides it).
 let accessSummaries = {};
-const summaryBox = (lines) => (lines && lines.length) ? el("div", { class: "acc-summary" }, el("h3", {}, "Access"),
-  el("ul", {}, ...lines.map((l) => el("li", {}, l)))) : null;
+// Folded (closed until opened) under someone's switches; open on its own for grown-ups.
+const summaryBox = (lines, foldKey) => (lines && lines.length) ? (foldKey
+  ? accFold(foldKey, `Access summary (${lines.length})`, false, "acc-summary acc-summary-fold", el("ul", {}, ...lines.map((l) => el("li", {}, l))))
+  : el("div", { class: "acc-summary" }, el("h3", {}, "Access"), el("ul", {}, ...lines.map((l) => el("li", {}, l))))) : null;
 
 async function fillAccess(m, body) {
   const access = m.access || "parent";
@@ -2470,6 +2542,15 @@ async function saveAccess(m, body, change, label = "Saved") {
   } catch (err) { alert(err.message); drawAccess(m, body); }
 }
 
+// Which folds of someone's settings are open, kept across the redraw after each change.
+const accOpen = new Map();
+function accFold(key, summary, defOpen, cls, ...kids) {
+  const d = el("details", { class: cls }, el("summary", {}, ...[].concat(summary)), ...kids.filter(Boolean));
+  d.open = accOpen.has(key) ? accOpen.get(key) : defOpen;
+  d.addEventListener("toggle", () => accOpen.set(key, d.open));
+  return d;
+}
+
 function drawAccess(m, body) {
   const d = accessData.get(m.id);
   const child = !!d.settings;
@@ -2483,8 +2564,7 @@ function drawAccess(m, body) {
     restart.addEventListener("click", () => {
       if (confirm(`Put ${m.name}'s switches back to the ${roleName} defaults?`)) saveAccess(m, body, { preset: s.preset }, "Back to the defaults");
     });
-    parts.push(el("h3", {}, "What they can use", el("span", { class: "acc-saved" })),
-      el("p", { class: "acc-note" }, `Starts from the ${roleName} defaults; change the role above to switch. `, restart));
+    const use = [el("p", { class: "acc-note" }, `From the ${roleName} defaults. `, restart)];
     // An older child: the older-child defaults (they read the calendar and their own budget) or the
     // teen ones (they add to and change the calendar and keep a budget of their own).
     if (s.preset !== "younger") {
@@ -2497,7 +2577,7 @@ function drawAccess(m, body) {
         });
         return el("label", {}, r, t);
       }));
-      parts.push(el("div", { class: "acc-mod" }, el("div", { class: "name" }, "Defaults", el("small", {}, "teens add to the calendar and keep a budget of their own")), seg));
+      use.push(el("div", { class: "acc-mod" }, el("div", { class: "name" }, "Defaults", el("small", {}, "teens add to the calendar and keep a budget")), seg));
     }
     // Modules, each with its level and its own features underneath
     for (const mod of d.modules) {
@@ -2511,19 +2591,21 @@ function drawAccess(m, body) {
       }));
       const note = info && !info.enabled ? "off for the whole family" : info && !info.available ? "coming soon" : "";
       const feats = d.features.filter((f) => f.module === mod.id);
-      parts.push(el("div", { class: "acc-mod" },
+      const on = feats.filter((f) => s.features[f.id]).length;
+      use.push(el("div", { class: "acc-mod" },
         el("div", { class: "name" }, mod.name, note ? el("small", {}, note) : null),
         seg,
-        feats.length && lvl !== "off" ? el("div", { class: "acc-feats" }, ...feats.map((f) => {
-          const box = el("input", { type: "checkbox", class: "tick" });
-          box.checked = !!s.features[f.id];
-          box.addEventListener("change", () => saveAccess(m, body, { features: { [f.id]: box.checked } }));
-          return el("label", {}, box, f.name);
-        })) : null));
+        feats.length && lvl !== "off" ? accFold(`${m.id}:feat:${mod.id}`, `${on} of ${feats.length} ${feats.length === 1 ? "extra" : "extras"} on`, false, "acc-more",
+          el("div", { class: "acc-feats" }, ...feats.map((f) => {
+            const box = el("input", { type: "checkbox", class: "tick" });
+            box.checked = !!s.features[f.id];
+            box.addEventListener("change", () => saveAccess(m, body, { features: { [f.id]: box.checked } }));
+            return el("label", {}, box, f.name);
+          }))) : null));
     }
     // Switches that belong to no one module (the feed beside Home).
     const general = d.features.filter((f) => !f.module);
-    if (general.length) parts.push(el("div", { class: "acc-mod" },
+    if (general.length) use.push(el("div", { class: "acc-mod" },
       el("div", { class: "name" }, "Home"),
       el("div", { class: "acc-feats" }, ...general.map((f) => {
         const box = el("input", { type: "checkbox", class: "tick" });
@@ -2531,10 +2613,11 @@ function drawAccess(m, body) {
         box.addEventListener("change", () => saveAccess(m, body, { features: { [f.id]: box.checked } }));
         return el("label", {}, box, f.name);
       }))));
-    parts.push(el("p", { class: "acc-note" }, "View only: they can look but not change anything (say, recipes they're learning). Can add: they add their own things but can't change or delete other people's."));
+    use.push(el("p", { class: "acc-note" }, "View only: look, not change. Can add: add their own, not change other people's."));
+    parts.push(accFold(`${m.id}:use`, [el("span", {}, "What they can use"), el("span", { class: "acc-saved" })], true, "acc-sec", ...use));
   } else {
-    parts.push(el("h3", {}, "What they can use", el("span", { class: "acc-saved" })),
-      el("p", { class: "acc-note" }, "Grandparents use the whole app for themselves, without parents' controls or the children's chats."));
+    parts.push(accFold(`${m.id}:use`, [el("span", {}, "What they can use"), el("span", { class: "acc-saved" })], true, "acc-sec",
+      el("p", { class: "acc-note" }, "The whole app for themselves, without parents' controls or the children's chats.")));
   }
   // Look
   const opt = (key, text) => {
@@ -2543,22 +2626,23 @@ function drawAccess(m, body) {
     box.addEventListener("change", () => saveAccess(m, body, { [key]: box.checked }));
     return el("label", {}, box, text);
   };
-  parts.push(el("h3", {}, "Easier to use"), el("div", { class: "acc-opts" },
+  const look = [el("div", { class: "acc-opts" },
     opt("big", "Bigger buttons and text"),
-    opt("pictures", "Picture icons (a tiny map, an envelope with a pencil) instead of the usual symbols")));
+    opt("pictures", "Picture icons (a tiny map, an envelope with a pencil) instead of the usual symbols"))];
   // The voice their messages are read aloud in: an admin's choice (everyone hears it).
   const voice = voicePicker(`${m.name}'s reading voice`, m.voice || "", "No preference", async (v) => {
     await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { voice: v }); m.voice = v;
   });
-  parts.push(el("h3", {}, "Reading voice"),
-    el("p", { class: "acc-note" }, `When someone has ${m.name}'s messages read aloud, they hear this voice. Only admins choose it.`), voice);
+  const voices = [el("h4", {}, "Their messages, read aloud"), voice];
   // Their picture, in place of their emoji or initial.
   const face = el("div", { class: "face-pick" });
   const drawFace = () => {
     const file = el("input", { type: "file", accept: "image/*", hidden: "" });
     file.addEventListener("change", async () => {
       if (!file.files[0]) return;
-      const form = new FormData(); form.append("photo", file.files[0]);
+      const cropped = await cropPhoto(file.files[0]); file.value = "";
+      if (!cropped) return;
+      const form = new FormData(); form.append("photo", cropped, "photo.jpg");
       try {
         const res = await fetch(`/api/admin/members/${encodeURIComponent(m.id)}/photo`, { method: "POST", body: form, credentials: "same-origin" });
         const out = await res.json().catch(() => ({}));
@@ -2574,34 +2658,35 @@ function drawAccess(m, body) {
       } }, "Remove") : "");
   };
   drawFace();
-  parts.push(el("h3", {}, "Picture"),
-    el("p", { class: "acc-note" }, "Shown instead of their emoji or initial, everywhere their circle appears."), face);
+  look.push(el("h4", {}, "Picture"), face);
+  parts.push(accFold(`${m.id}:look`, "Look", false, "acc-sec", ...look));
   // Steward's voice for them: also anything else read aloud to them that has no voice of its own.
   if (m.role !== "dependent") {
     const sv = voicePicker(`Steward's voice for ${m.name}`, m.stewardVoice || "", "Usual", async (v) => {
       await api("PATCH", `/api/admin/members/${encodeURIComponent(m.id)}`, { stewardVoice: v }); m.stewardVoice = v;
     });
-    parts.push(el("h3", {}, "Steward's voice"),
-      el("p", { class: "acc-note" }, `How Steward sounds to ${m.name}, and anything else read aloud to them. It's theirs to choose (in the app: Settings → You); set it here to help.`), sv);
+    voices.push(el("h4", {}, "Steward's voice for them"), el("p", { class: "acc-note" }, "Theirs to choose in the app (Settings → You); set it here to help."), sv);
   }
+  parts.push(accFold(`${m.id}:voices`, "Voices", false, "acc-sec", ...voices));
   // Home screen: drag to order, tick to show, choose a size
   const homeCount = d.home.length;
-  parts.push(el("h3", {}, "Home screen"),
+  const dev = [el("h4", {}, "Home screen"),
     el("p", { class: "acc-note" }, homeCount ? `${homeCount} ${homeCount === 1 ? "tile" : "tiles"}, laid out by you.` : d.homeSet ? "Empty (laid out by you)." : "The app's usual layout for their role."),
-    el("button", { type: "button", class: "tonal", onclick: () => layoutBuilder(m, d, (home) => saveAccess(m, body, home ? { home } : { usualHome: true }, "Home screen saved")) }, "Home screen layout"));
+    el("button", { type: "button", class: "tonal", onclick: () => layoutBuilder(m, d, (home) => saveAccess(m, body, home ? { home } : { usualHome: true }, "Home screen saved")) }, "Home screen layout")];
   // Their device
-  parts.push(el("h3", {}, "Their device"), el("div", { class: "row" },
+  dev.push(el("h4", {}, "Their device"), el("div", { class: "row" },
     el("button", { type: "button", class: "secondary", onclick: async () => {
       try { await api("POST", `${memberBase()}/${m.id}/unlock`, { minutes: 10 }); alert(`Settings on ${m.name}'s device are open for the next 10 minutes.`); }
       catch (err) { alert(err.message); }
     } }, "Open their settings for 10 minutes")),
-    el("p", { class: "acc-note" }, "For when you're helping on their device. On the device itself: hold the family name at the top for 5 seconds, then type the parent PIN."));
+    el("p", { class: "acc-note" }, "On the device itself: hold the family name at the top for 5 seconds, then type the parent PIN."));
+  parts.push(accFold(`${m.id}:device`, "Home screen and device", false, "acc-sec", ...dev));
   // Redrawn after every change: keep the page where it was, and the focus on the same control.
   const scroller = document.scrollingElement, y = scroller.scrollTop, main = $("main"), my = main ? main.scrollTop : 0;
   const focusName = document.activeElement && body.contains(document.activeElement) ? (document.activeElement.name || document.activeElement.getAttribute("aria-label")) : null;
   const focusVal = document.activeElement && document.activeElement.value;
   body.style.minHeight = body.offsetHeight + "px";
-  body.replaceChildren(...parts, ...[summaryBox(d.summary || accessSummaries[m.id])].filter(Boolean));
+  body.replaceChildren(...parts, ...[summaryBox(d.summary || accessSummaries[m.id], `${m.id}:summary`)].filter(Boolean));
   body.style.minHeight = "";
   scroller.scrollTop = y;
   if (main) main.scrollTop = my;
@@ -3505,7 +3590,7 @@ function renderChatList() {
         // A one-to-one chat shows the other person's circle (their picture, if they have one).
         const other = c.kind === "direct" ? personById(c.members.find((id) => id !== (me.member || {}).id)) : null;
         if (other && !c.emoji) return avatarOf(other);
-        if (c.photo && c.kind !== "direct") return el("div", { class: "avatar photo", style: `background-image:url("/api/chat/${encodeURIComponent(c.id)}/photo?v=${encodeURIComponent(c.photo)}")` });
+        if (c.photo && c.kind !== "direct") return el("div", { class: "avatar has-photo", style: `background-image:url("/api/chat/${encodeURIComponent(c.id)}/photo?v=${encodeURIComponent(c.photo)}")` });
         return el("div", { class: "avatar" + (c.emoji ? " emoji" : "") + (!c.emoji && c.kind === "family" ? " crest" : ""), style: `background:${c.color || (other || {}).color || "var(--accent)"}` },
           c.emoji || (c.kind === "family" ? crestLetter(familyInitial() || "★") : (c.title || "?").trim().charAt(0).toUpperCase()));
       })(),
@@ -3609,10 +3694,12 @@ function renderThread(data) {
     const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: "" });
     const path = `/api/chat/${encodeURIComponent(conv.id)}/photo`;
     file.addEventListener("change", async () => {
-      const f = file.files[0];
+      const picked = file.files[0];
+      if (!picked) return;
+      const f = await cropPhoto(picked); file.value = "";
       if (!f) return;
       try {
-        const res = await fetch(path, { method: "PUT", body: f, credentials: "same-origin" });
+        const res = await fetch(path, { method: "PUT", body: f, credentials: "same-origin", headers: { "Content-Type": "image/jpeg" } });
         if (!res.ok) { let msg = res.statusText; try { msg = (await res.json()).error || msg; } catch (_) {} throw new Error(msg); }
         await redrawChat();
       } catch (err) { alert(err.message); }

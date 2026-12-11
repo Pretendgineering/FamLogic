@@ -1311,18 +1311,24 @@ private fun IconCard(prefs: Prefs, me: Member?, canEmoji: Boolean, onProfileChan
             // A picture instead of the emoji or initial (a parent sets one for younger children).
             if (!Access.younger) {
                 val context = androidx.compose.ui.platform.LocalContext.current
+                var cropping by remember { mutableStateOf<android.net.Uri?>(null) }
                 val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-                    if (uri == null) return@rememberLauncherForActivityResult
-                    scope.launch {
+                    if (uri != null) cropping = uri
+                }
+                cropping?.let { uri ->
+                    PhotoCropDialog(uri, onCancel = { cropping = null }, onDone = { jpeg ->
+                        cropping = null
+                        scope.launch {
                         emojiMsg = try {
-                            Api(prefs.serverUrl, prefs.token).setPhoto(Faces.prepare(context, uri))
+                            Api(prefs.serverUrl, prefs.token).setPhoto(jpeg)
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                             onProfileChanged()
                             "Saved"
                         } catch (e: Exception) {
                             e.message ?: "Couldn't save"
                         }
-                    }
+                        }
+                    })
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.OutlinedButton(onClick = {
@@ -1617,9 +1623,8 @@ private fun AdminModeCard() {
             Column(Modifier.weight(1f)) {
                 Text("Admin Mode", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Off, you're like any grown-up: your own checklists and the shared ones, and you delete only what you added. " +
-                        "On, you can also see and manage children's own checklists (not teens'), and delete what others added to the family's and children's things. " +
-                        "Other grown-ups' own things stay theirs either way. It turns off when the app closes.",
+                    "On: you manage children's things (not teens' own checklists) and can remove what others added. " +
+                        "Other grown-ups' own things stay private. Turns off when the app closes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

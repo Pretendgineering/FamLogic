@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.LruCache
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -22,7 +23,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 /**
  * People's pictures: loaded from the family's server once per version and kept in memory, so a
@@ -45,14 +45,14 @@ object Faces {
         }
     }
 
-    /** A picture the person picked, turned upright and made small enough to send: JPEG bytes. */
-    suspend fun prepare(context: Context, uri: Uri): ByteArray = withContext(Dispatchers.IO) {
-        val bitmap: Bitmap = if (Build.VERSION.SDK_INT >= 28) {
+    /** A picked picture, turned the way the camera said is up, its short side at most [maxSide]. */
+    suspend fun decodeUpright(context: Context, uri: Uri, maxSide: Int): Bitmap = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT >= 28) {
             val src = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
             android.graphics.ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
                 val side = minOf(info.size.width, info.size.height)
-                if (side > 1024) {
-                    val scale = 1024f / side
+                if (side > maxSide) {
+                    val scale = maxSide.toFloat() / side
                     decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
                 }
                 decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
@@ -61,11 +61,20 @@ object Faces {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             var sample = 1
-            while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1024) sample *= 2
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+            while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+            val raw = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
                 ?: throw java.io.IOException("Couldn't open that picture")
+            // Older Android doesn't turn camera photos upright as it decodes: read the EXIF tag.
+            val degrees = runCatching {
+                context.contentResolver.openInputStream(uri)?.use {
+                    when (androidx.exifinterface.media.ExifInterface(it).getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                        6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f
+                    }
+                } ?: 0f
+            }.getOrDefault(0f)
+            if (degrees == 0f) raw
+            else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(degrees) }, true)
         }
-        ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
     }
 }
 
@@ -80,7 +89,12 @@ fun Avatar(m: Member, size: Int = 36) {
     LaunchedEffect(m.id, m.photo) { if (pic.value == null) pic.value = Faces.load(context, m) }
     val p = pic.value
     if (p == null) Avatar(m.name, m.emoji, m.color, size)
-    else Image(p, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp).clip(CircleShape))
+    // A ring in their color frames the photo, as the colored circle frames an emoji.
+    else Image(
+        p, contentDescription = null, contentScale = ContentScale.Crop,
+        modifier = Modifier.size(size.dp).clip(CircleShape)
+            .border((size / 18f).coerceIn(1.5f, 3f).dp, androidx.compose.ui.graphics.Color(parseColor(m.color)), CircleShape),
+    )
 }
 
 /** The same, for someone who may not be known (a sender who has left, say). */

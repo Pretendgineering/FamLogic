@@ -674,11 +674,18 @@ private fun ConversationView(
     LaunchedEffect(recording) { while (recording != null) { recordMs = recording?.elapsed ?: 0; delay(200) } }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     // A photo as the family chat's or a group's icon.
+    var croppingIcon by remember { mutableStateOf<Uri?>(null) }
     val pickIconPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            runCatching { api.chatSetPhoto(convId, Faces.prepare(context, uri)); thread = api.chatThread(convId, after = messages.lastOrNull()?.id ?: 0) }
-                .onFailure { error = it.message }
-        }
+        if (uri != null) croppingIcon = uri
+    }
+    croppingIcon?.let { uri ->
+        PhotoCropDialog(uri, onCancel = { croppingIcon = null }, onDone = { jpeg ->
+            croppingIcon = null
+            scope.launch {
+                runCatching { api.chatSetPhoto(convId, jpeg); thread = api.chatThread(convId, after = messages.lastOrNull()?.id ?: 0) }
+                    .onFailure { error = it.message }
+            }
+        })
     }
     // A new photo: the camera app saves it into our private cache, then it's sent like a picked one.
     var cameraFile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
