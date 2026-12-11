@@ -30,6 +30,7 @@ object AccountPrefs {
         Key("voiceSpeed", "voice_speed", { if (it.voiceSpeed == 0f) "" else it.voiceSpeed.toString() }) { p, v ->
             p.voiceSpeed = v.toFloatOrNull()?.takeIf { it in 0.6f..1.4f } ?: 0f
         },
+        Key("homeMode", "home_mode", { it.homeMode }) { p, v -> if (v == "pages" || v == "scroll" || v == "") { p.homeMode = v; HomeLayout.pages = v != "scroll" } },
         Key("homeColumns", "home_columns", { if (it.homeColumns == 0) "" else it.homeColumns.toString() }) { p, v ->
             v.toIntOrNull()?.takeIf { it in 2..5 }?.let { p.homeColumns = it; HomeLayout.columns = it }
         },

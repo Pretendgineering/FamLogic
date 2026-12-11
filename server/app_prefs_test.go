@@ -46,3 +46,19 @@ func TestAppPrefsFollowTheAccount(t *testing.T) {
 		t.Fatalf("unnamed layout: %d", st)
 	}
 }
+
+// A parent arranging a child's Home in the console sees the child's own column count and page
+// choice (for the preview), and nothing else of their app choices.
+func TestChildHomeLayoutPrefsForThePreview(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	e.status("PATCH", "/api/me", f.teen, map[string]any{"appPrefs": map[string]string{"homeColumns": "3", "homeMode": "scroll", "theme": "hobbit"}})
+	st, got := e.status("GET", "/api/members/"+f.teenID+"/kid", f.mom, nil)
+	if st != 200 || got["homeColumns"] != "3" || got["homeMode"] != "scroll" || got["theme"] != nil || got["appPrefs"] != nil {
+		t.Fatalf("child's layout prefs: %d %v %v", st, got["homeColumns"], got["homeMode"])
+	}
+	// A child can't read their brother's or sister's.
+	if st, _ := e.status("GET", "/api/members/"+f.teenID+"/kid", f.kid, nil); st == 200 {
+		t.Fatalf("a child read another child's settings")
+	}
+}

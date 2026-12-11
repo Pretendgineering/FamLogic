@@ -1733,6 +1733,7 @@ const homeEncode = () => [6, 4, 2].flatMap((c) => (homeLayout[c] || []).map((t) 
 let homePresets = []; // this person's saved web home layouts: [{ name, tiles }]
 async function loadHomeLayout() {
   homeLayout = null;
+  await loadHomeMode();
   try {
     const { tiles, set, presets } = await api("GET", "/api/console/home");
     homePresets = presets || [];
@@ -1838,14 +1839,122 @@ async function boardDialog() {
 }
 // Where each tile sits on screen, in pixels, for a grid this wide.
 const HOME_UNIT = 120, HOME_GAP = 14;
+// Home in pages (the usual), scrolled a screen at a time, or one long board ("scroll"). Kept with
+// the person's account, as in the app (the console's own login keeps it in this browser).
+let homePages = true;
+async function loadHomeMode() {
+  let mode = localStorage.getItem("homeMode") || "";
+  if (me.member) { try { mode = (((await api("GET", "/api/members")).settings || {}).appPrefs || {}).homeMode || ""; } catch (_) { /* keep this browser's */ } }
+  homePages = mode !== "scroll";
+}
+function setHomeMode(pages) {
+  homePages = pages;
+  localStorage.setItem("homeMode", pages ? "pages" : "scroll");
+  if (me.member) api("PATCH", "/api/me", { appPrefs: { homeMode: pages ? "pages" : "scroll" } }).catch((err) => toast(err.message));
+  homeDrawn = "";
+  renderHome();
+}
+// The pages: the first holds the rows that fit under the heading, each later one a screenful.
+// Row r sits at top(r); no tile crosses from one page to the next (homeFitPages).
+// On wide screens the Home page scrolls itself; on narrow ones the whole document does.
+function homeScroller(page) {
+  return /auto|scroll/.test(getComputedStyle(page).overflowY) ? page : document.scrollingElement;
+}
+function homePageInfo() {
+  if (!homePages) return null;
+  const page = document.querySelector('.page[data-page="home"]'), grid = $("#home-grid");
+  if (!page || !grid || page.hidden || !page.clientHeight) return null;
+  const cs = getComputedStyle(page);
+  const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+  const sc = homeScroller(page), doc = sc === document.scrollingElement;
+  // On narrow screens the module bar sticks to the top, so a page starts below it.
+  const inset = doc ? Math.max(0, $(".rail")?.getBoundingClientRect().bottom || 0) : 0;
+  const avail = (doc ? window.innerHeight : sc.clientHeight) - inset - padT - padB;
+  const gridTop = grid.getBoundingClientRect().top - (doc ? 0 : sc.getBoundingClientRect().top) + sc.scrollTop;
+  const step = HOME_UNIT + HOME_GAP;
+  const first = Math.max(step, avail - (gridTop - padT));
+  const rows1 = Math.max(1, Math.floor((first + HOME_GAP) / step));
+  const rpp = Math.max(1, Math.floor((avail + HOME_GAP) / step));
+  const pageOf = (r) => r < rows1 ? 0 : 1 + Math.floor((r - rows1) / rpp);
+  const start = (p) => p === 0 ? 0 : rows1 + (p - 1) * rpp;
+  const pageTop = (p) => p === 0 ? 0 : first + (p - 1) * avail;
+  const top = (r) => { const p = pageOf(r); return pageTop(p) + (r - start(p)) * step; };
+  const rowAt = (px) => {
+    let p = 0;
+    while (p < 200 && pageTop(p + 1) <= px + step / 2) p++;
+    return start(p) + Math.max(0, Math.min((p === 0 ? rows1 : rpp) - 1, Math.round((px - pageTop(p)) / step)));
+  };
+  const crosses = (y, h) => h <= rpp && pageOf(y) !== pageOf(y + h - 1);
+  return { rows1, rpp, pageOf, start, pageTop, top, rowAt, crosses, gridTop, padT, inset };
+}
+// Keeps tiles off page edges: those that fit stay; one that would cross moves to the nearest
+// free spot that doesn't (usually the top of the next page). Changes the tiles it's given.
+function homeFitPages(list, cols) {
+  const pi = homePageInfo();
+  if (!pi || !list.some((t) => pi.crosses(t.y, t.h))) return list;
+  const sorted = list.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+  const placed = sorted.filter((t) => !pi.crosses(t.y, t.h)).reduce((acc, t) => (acc.some((o) => homeOverlap(o, t)) ? acc : acc.concat(t)), []);
+  for (const t of sorted) {
+    if (placed.includes(t)) continue;
+    const xs = [...Array(Math.max(1, cols - t.w + 1)).keys()].sort((a, b) => Math.abs(a - t.x) - Math.abs(b - t.x));
+    for (let r = t.y; r < t.y + 500; r++) {
+      if (pi.crosses(r, t.h)) continue;
+      const x = xs.find((x) => !placed.some((o) => homeOverlap(o, { ...t, x, y: r })));
+      if (x !== undefined) { t.x = x; t.y = r; break; }
+    }
+    placed.push(t);
+  }
+  return list;
+}
 function homeGeom(cols) {
   const width = $("#home-grid").clientWidth;
   const colW = (width - HOME_GAP * (cols - 1)) / cols;
+  const pi = homePageInfo();
+  const top = (r) => pi ? pi.top(r) : r * (HOME_UNIT + HOME_GAP);
   return {
-    colW,
-    rect: (t) => ({ left: t.x * (colW + HOME_GAP), top: t.y * (HOME_UNIT + HOME_GAP), width: t.w * colW + (t.w - 1) * HOME_GAP, height: t.h * HOME_UNIT + (t.h - 1) * HOME_GAP }),
-    cell: (left, top, w) => ({ x: Math.max(0, Math.min(cols - w, Math.round(left / (colW + HOME_GAP)))), y: Math.max(0, Math.round(top / (HOME_UNIT + HOME_GAP))) }),
+    colW, pages: pi,
+    rect: (t) => ({ left: t.x * (colW + HOME_GAP), top: top(t.y), width: t.w * colW + (t.w - 1) * HOME_GAP, height: t.h * HOME_UNIT + (t.h - 1) * HOME_GAP }),
+    cell: (left, top, w) => ({ x: Math.max(0, Math.min(cols - w, Math.round(left / (colW + HOME_GAP)))), y: pi ? pi.rowAt(top) : Math.max(0, Math.round(top / (HOME_UNIT + HOME_GAP))) }),
+    // How tall the grid is for rows (in pages: whole pages, and one more while arranging).
+    height: (rows, arranging) => {
+      if (!pi) return rows ? rows * (HOME_UNIT + HOME_GAP) - HOME_GAP : 0;
+      const n = Math.max(1, rows ? pi.pageOf(rows - 1) + 1 : 1) + (arranging ? 1 : 0);
+      return pi.pageTop(n) - HOME_GAP;
+    },
   };
+}
+// In pages: a still mark where each page starts (a line and its number while arranging), the
+// points the scroll settles on, and dots at the side saying which page is showing.
+function homePageMarks(grid, g, rows) {
+  grid.querySelectorAll(":scope > .home-page-mark").forEach((n) => n.remove());
+  const page = document.querySelector('.page[data-page="home"]');
+  const snap = !!g.pages && !homeEditing;
+  page.classList.toggle("home-paged", snap);
+  document.documentElement.classList.toggle("home-paged-doc", snap && homeScroller(page) !== page);
+  document.documentElement.style.scrollPaddingTop = g.pages?.inset ? `${g.pages.inset}px` : "";
+  $("#home-dots")?.remove();
+  if (!g.pages) return;
+  const pi = g.pages;
+  const n = Math.max(1, rows ? pi.pageOf(rows - 1) + 1 : 1) + (homeEditing ? 1 : 0);
+  for (let p = 1; p < n; p++) {
+    grid.append(el("div", { class: "home-page-mark", style: `top:${pi.pageTop(p) - HOME_GAP / 2}px; scroll-margin-top:${pi.padT}px`, "aria-hidden": "true" },
+      homeEditing ? el("span", {}, `Page ${p + 1}`) : ""));
+  }
+  if (homeEditing || n < 2) return;
+  const sc = homeScroller(page);
+  const dots = el("div", { id: "home-dots", class: "home-dots", role: "img" });
+  const mark = () => {
+    const at = sc.scrollTop + pi.inset - pi.gridTop + pi.padT;
+    let here = 0;
+    for (let p = 1; p < n; p++) if (at >= pi.pageTop(p) - (HOME_UNIT + HOME_GAP) / 2) here = p;
+    dots.replaceChildren(...[...Array(n).keys()].map((p) => el("span", { class: p === here ? "on" : "" })));
+    dots.setAttribute("aria-label", `Page ${here + 1} of ${n}`);
+  };
+  mark();
+  page.append(dots);
+  page._dots?.abort();
+  page._dots = new AbortController();
+  (sc === document.scrollingElement ? window : sc).addEventListener("scroll", mark, { signal: page._dots.signal, passive: true });
 }
 // Free placement (the same rules as the app's HomeGrid): every tile the mover now covers moves to
 // the nearest spot that's free, smallest first; nothing else moves, so nothing cascades. Nearest
@@ -1948,7 +2057,7 @@ function drawHomeGrid(content) {
   grid.classList.toggle("editing", homeEditing);
   const cols = homeCols();
   const all = homeTilesFor(cols);
-  const shown = homeSettle(all.filter((t) => homeShown(t) && content[t.id]).map((t) => ({ ...t, w: Math.min(t.w, cols) })));
+  const shown = homeFitPages(homeSettle(all.filter((t) => homeShown(t) && content[t.id]).map((t) => ({ ...t, w: Math.min(t.w, cols) }))), cols);
   const boxes = {};
   for (const t of shown) {
     const box = content[t.id];
@@ -1966,7 +2075,10 @@ function drawHomeGrid(content) {
       const r = g.rect(t);
       Object.assign(b.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
     }
-    const rows = Math.max(0, ...list.map((t) => t.y + t.h)) + extraRows;
+    const used = Math.max(0, ...list.map((t) => t.y + t.h));
+    if (g.pages) { grid.style.height = g.height(used, homeEditing) + "px"; homePageMarks(grid, g, used); return; }
+    homePageMarks(grid, g, used);
+    const rows = used + extraRows;
     grid.style.height = rows ? rows * (HOME_UNIT + HOME_GAP) - HOME_GAP + "px" : "";
   };
   place(shown, homeEditing ? 2 : 0);
@@ -2044,7 +2156,7 @@ function drawHomeGrid(content) {
         const m = list.find((x) => x.id === t.id);
         Object.assign(m, spot, { pinned: true });
         homeFourWays(list, m, self, cols);
-        return homeMakeRoom(list, m, cols);
+        return homeFitPages(homeMakeRoom(list, m, cols), cols);
       };
       const show = (list) => {
         current = list;
@@ -2056,8 +2168,8 @@ function drawHomeGrid(content) {
         }
         const r = g.rect(list.find((x) => x.id === t.id));
         Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-        const rows = Math.max(0, ...list.map((x) => x.y + x.h)) + 2;
-        grid.style.height = rows * (HOME_UNIT + HOME_GAP) - HOME_GAP + "px";
+        const used = Math.max(0, ...list.map((x) => x.y + x.h));
+        grid.style.height = (g.pages ? g.height(used, true) : (used + 2) * (HOME_UNIT + HOME_GAP) - HOME_GAP) + "px";
       };
       const begin = (m) => {
         mode = m;
@@ -2169,6 +2281,7 @@ function homeDrawer(content, cols) {
   drawer.style.left = rr && rr.width < 200 && rr.height > innerHeight / 2 ? rr.right + "px" : "0px";
   document.body.classList.toggle("home-arranging", homeEditing);
   if (!homeEditing) return;
+  $("#home-mode").value = homePages ? "pages" : "scroll";
   const on = homeTilesFor(cols);
   const missing = Object.keys(HOME_TILES).filter((id) => HOME_TILES[id].ok() && !on.some((t) => t.id === id));
   const add = (id, spot) => {
@@ -2177,7 +2290,7 @@ function homeDrawer(content, cols) {
     let list;
     if (spot) {
       const t = { id, w: Math.min(+w, cols), h: +h, x: Math.min(spot.x, cols - Math.min(+w, cols)), y: spot.y, pinned: true };
-      list = homeMakeRoom(shownNow.map((x) => ({ ...x })).concat(t), t, cols);
+      list = homeFitPages(homeMakeRoom(shownNow.map((x) => ({ ...x })).concat(t), t, cols), cols);
     } else list = homePack([{ id, w: +w, h: +h }], cols, shownNow);
     homeLayout[cols] = list.map(({ id, w, h, x, y }) => ({ id, w, h, x, y })).concat(on.filter((t) => !shownNow.includes(t)));
     homeSelected = id;
@@ -2302,6 +2415,7 @@ function homeKeepForUndo() {
   homeBeforeCompact = { layout: JSON.parse(JSON.stringify(homeLayout)) };
   $("#home-uncompact").hidden = false;
 }
+$("#home-mode").addEventListener("change", (e) => setHomeMode(e.target.value !== "scroll"));
 $("#home-compact").addEventListener("click", () => {
   const cols = homeCols();
   const now = homeTilesFor(cols);
@@ -2933,10 +3047,49 @@ const APP_TILE_GROUPS = [["Map", ["map", "whoshome", "checkin", "sos"]], ["Chat"
 const appTileGroup = (kind) => (APP_TILE_GROUPS.find(([, ids]) => ids.includes(kind)) || ["Glance"])[0];
 const appTileGroupRank = (g) => { const i = APP_TILE_GROUPS.findIndex(([x]) => x === g); return i < 0 ? APP_TILE_GROUPS.length : i; };
 
+// The size a tile starts at on the phone (HomeScreen.kt's TILE_START_SIZE): modules and glances
+// 2 x 2, buttons and shortcuts 2 x 1. Never wider than the grid.
+const APP_TILE_2X2 = ["map", "whoshome", "chat", "tasks.mine", "todos", "tasks.todos", "chores", "tasks.chores", "routines", "tasks.routines",
+  "calendar", "today", "meals", "maintenance", "homestead", "garage", "fuel", "meetings", "progress", "weatheralerts", "screentime", "display", "profiles",
+  "pets", "contacts", "ledger", "outings", "weather", "note", "feed", "frame"];
+const appStartDims = (id, cols) => `${Math.min(2, cols)}x${!id.startsWith("convo.") && APP_TILE_2X2.includes(tileKind(id)) && !isButtonTile(id) ? 2 : 1}`;
+
 // What a child's home shows when nobody has laid it out (as the app does).
 function defaultKidHome(d) {
   if (d.settings && d.settings.preset === "younger") return ["map:wide", "chat:wide", "sos:wide"];
   return ["map:wide", "chat:wide", "checkin:2x1", "sos:2x1", "calendar:half", "todos:half", "chores:half", "meals:half"];
+}
+
+// Rows in one page of Home on the app, as it works them out (fitUnit) for a typical screen:
+// a phone has about 580dp for tiles, a tablet about 980dp; larger buttons make bigger rows.
+// Turning the device keeps the tiles where they are on the glass, so landscape has the same pages.
+function simPageRows(device, cols, big) {
+  const h = device.startsWith("tablet") ? 980 : 580;
+  const base = (big ? 176 : 148) * ({ 2: 1, 3: .88, 4: .72 }[cols] || .6);
+  return Math.max(1, Math.round((h - 24 + 12) / (base + 12)));
+}
+// The app's HomeGrid.fitPages for the simulator's tiles: tiles that fit stay; one that would
+// cross into the next page moves to the nearest free spot that doesn't, at its row or below.
+function simFitPages(tiles, cols, rows) {
+  if (rows < 1) return tiles;
+  const crosses = (r, h) => h <= rows && Math.floor(r / rows) !== Math.floor((r + h - 1) / rows);
+  const boxes = packHomeTiles(tiles, cols).map((p) => ({ t: p.t, x: p.col, y: p.row, w: p.w, h: p.h }));
+  if (!boxes.some((b) => crosses(b.y, b.h))) return tiles;
+  boxes.sort((a, b) => a.y - b.y || a.x - b.x);
+  const placed = [];
+  for (const b of boxes) if (!crosses(b.y, b.h) && !placed.some((o) => homeOverlap(o, b))) placed.push(b);
+  for (const b of boxes) {
+    if (placed.includes(b)) continue;
+    const xs = [...Array(Math.max(1, cols - b.w + 1)).keys()].sort((a, c) => Math.abs(a - b.x) - Math.abs(c - b.x));
+    for (let r = b.y; r < b.y + 500; r++) {
+      if (crosses(r, b.h)) continue;
+      const x = xs.find((x) => !placed.some((o) => homeOverlap(o, { ...b, x, y: r })));
+      if (x !== undefined) { b.x = x; b.y = r; break; }
+    }
+    placed.push(b);
+  }
+  for (const b of boxes) { b.t.col = b.x; b.t.row = b.y; b.t.dims = `${b.w}x${b.h}`; }
+  return boxes.sort((a, b) => a.y - b.y || a.x - b.x).map((b) => b.t);
 }
 
 function layoutBuilder(m, d, save) {
@@ -2946,7 +3099,9 @@ function layoutBuilder(m, d, save) {
   const ROW = 64, GAP = 8;
   const dlg = el("dialog", { class: "layout-dialog" });
   const colsSel = el("select", { "aria-label": "Columns on their phone" }, ...[2, 3, 4, 5].map((n) => el("option", { value: String(n) }, `${n} across`)));
-  colsSel.value = "3";
+  // As the app: their chosen number, else 3 for a home laid out before 4 became the default, else 4.
+  const savedCols = +(d.homeColumns || 0);
+  colsSel.value = String(savedCols >= 2 && savedCols <= 5 ? savedCols : (d.home.length || d.homeSet ? 3 : 4));
   // The device to preview. In landscape the app keeps every tile where it is on the glass and
   // turns what's on it to read sideways, so the grid here stays the same and the faces turn.
   const DEVICES = { "phone": "Phone, portrait", "phone-wide": "Phone, landscape", "tablet": "Tablet, portrait", "tablet-wide": "Tablet, landscape" };
@@ -2954,6 +3109,14 @@ function layoutBuilder(m, d, save) {
   try { device = DEVICES[localStorage.getItem("lbDevice")] ? localStorage.getItem("lbDevice") : "phone"; } catch (_) {}
   const deviceSel = el("select", { "aria-label": "Preview on" }, ...Object.entries(DEVICES).map(([v, t]) => el("option", { value: v }, t)));
   deviceSel.value = device;
+  // Pages (the app's usual) or one long board, as this person has Home set.
+  const modeSel = el("select", { "aria-label": "Home layout" }, el("option", { value: "pages" }, "Pages"), el("option", { value: "scroll" }, "Free scrolling"));
+  modeSel.value = d.homeMode === "scroll" ? "scroll" : "pages";
+  modeSel.addEventListener("change", () => { extraPages = 0; draw(); });
+  let extraPages = 0, shownPage = 0;
+  const pageRows = () => modeSel.value === "pages" ? simPageRows(device, cols, !!d.big) : 0;
+  const paged = (list) => { const pr = pageRows(); return pr ? simFitPages(list, cols, pr) : list; };
+  const pageBar = el("div", { class: "lb-pages", role: "group", "aria-label": "Pages" });
   const fit = () => { cols = +colsSel.value; };
   colsSel.addEventListener("change", () => { fit(); draw(); });
   deviceSel.addEventListener("change", () => {
@@ -2969,7 +3132,7 @@ function layoutBuilder(m, d, save) {
   const undoBtn = el("button", { type: "button", class: "link small", hidden: "" }, "Undo");
   compactBtn.addEventListener("click", () => {
     const before = tiles.map(encodeHomeTile);
-    tiles = homeGridCompact(cloneTiles(tiles), cols);
+    tiles = paged(homeGridCompact(cloneTiles(tiles), cols));
     beforeCompact = { before, after: JSON.stringify(tiles.map(encodeHomeTile)) };
     draw();
   });
@@ -2988,22 +3151,28 @@ function layoutBuilder(m, d, save) {
   };
   // Free placement, as on the phone: the tile goes exactly there and only tiles in its way move.
   const cloneTiles = (list) => list.map((x) => ({ ...x }));
-  const placeAt = (t, row, col) => { tiles = homeGridMove(tiles, cols, t, row, col); };
+  const placeAt = (t, row, col) => { tiles = paged(homeGridMove(paged(tiles), cols, t, row, col)); };
   // While dragging: where everything would go, worked out from the tiles as they are (a copy).
   const preview = () => {
     if (!drag || !drag.moved || !drag.target) return tiles;
-    const copy = cloneTiles(tiles);
+    const copy = paged(cloneTiles(tiles));
     let t = copy.find((x) => x.id === drag.t.id);
     if (!t) { t = { ...drag.t }; copy.push(t); }
-    return homeGridMove(copy, cols, t, drag.target.row, drag.target.col);
+    return paged(homeGridMove(copy, cols, t, drag.target.row, drag.target.col));
   };
   let beforeCompact = null;
   function draw() {
     fit(); // Map on or off Home changes how many fit across sideways
-    const placed = packHomeTiles(preview(), cols);
+    const pr = pageRows();
+    // As on the phone, pages only change where tiles show; a move, resize or Compact keeps it.
+    const src = preview(), orig = new Map(), copies = src.map((t) => { const c = { ...t }; orig.set(c, t); return c; });
+    const placed = packHomeTiles(paged(copies), cols).map((p) => ({ ...p, t: orig.get(p.t) }));
     compactBtn.disabled = !homeHasGaps(tiles, cols);
     undoBtn.hidden = !(beforeCompact && beforeCompact.after === JSON.stringify(tiles.map(encodeHomeTile)));
-    const rows = Math.max(4, ...placed.map((p) => p.row + p.h)) + 1;
+    const used = Math.max(0, ...placed.map((p) => p.row + p.h));
+    // In pages: whole pages, plus an empty one to build out (and any made with New page).
+    const pagesN = pr ? Math.max(1, Math.ceil(used / pr)) + 1 + extraPages : 0;
+    const rows = pr ? pagesN * pr : Math.max(4, used) + 1;
     grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
     grid.style.gridTemplateRows = `repeat(${rows}, ${ROW}px)`;
     const cells = [];
@@ -3023,7 +3192,11 @@ function layoutBuilder(m, d, save) {
       }
       return box;
     });
-    grid.replaceChildren(...cells, ...boxes, ghost);
+    const lines = [];
+    for (let k = 0; k < pagesN; k++) lines.push(el("div", { class: "lb-page-line" + (k ? "" : " first"), "data-page": String(k), style: `grid-row:${k * pr + 1};grid-column:1 / -1` },
+      el("span", {}, `Page ${k + 1}`)));
+    grid.replaceChildren(...cells, ...lines, ...boxes, ghost);
+    drawPageBar(pagesN, used, pr);
     ghost.hidden = !(drag && drag.moved && drag.target);
     if (!ghost.hidden) ghost.style.cssText = `grid-row:${drag.target.row + 1} / span ${drag.h};grid-column:${drag.target.col + 1} / span ${drag.w}`;
     // The drawer: what's not on their home yet.
@@ -3031,8 +3204,8 @@ function layoutBuilder(m, d, save) {
     // By module, in the same two layers as the phone's drawer.
     const items = missing.map((id) => {
       const li = el("div", { class: "lb-item", role: "button", tabindex: "0", title: "Drag onto the phone, or click to add it at the end" }, ...tileFace(id));
-      li.addEventListener("pointerdown", (e) => startDrag(e, { id, dims: isButtonTile(id) ? "1x1" : (["map", "chat"].includes(id) ? "wide" : "1x1"), col: null }, li, true));
-      li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tiles.push({ id, dims: "1x1", col: null }); draw(); } });
+      li.addEventListener("pointerdown", (e) => startDrag(e, { id, dims: appStartDims(id, cols), col: null }, li, true));
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tiles = paged(tiles.concat({ id, dims: appStartDims(id, cols), col: null })); draw(); } });
       return li;
     });
     const groups = [];
@@ -3041,6 +3214,31 @@ function layoutBuilder(m, d, save) {
     if (!missing.length) { drawerState.open = null; drawer.replaceChildren(el("p", { class: "muted lb-empty" }, "Everything is on their home.")); }
     else drawer.replaceChildren(drawerLayers(groups, drawerState, draw, "drag one onto the phone, or click it"));
   }
+
+  // Pages: one button each (it shows that page), and New page for an empty one to build out.
+  function drawPageBar(n, used, pr) {
+    pageBar.hidden = !pr;
+    if (!pr) return;
+    shownPage = Math.min(shownPage, n - 1);
+    const go = (k) => {
+      shownPage = k;
+      const line = grid.querySelector(`.lb-page-line[data-page="${k}"]`);
+      if (line) phone.scrollTo({ top: line.offsetTop - grid.offsetTop + (k ? 0 : 0), behavior: "auto" });
+      pageBar.querySelectorAll("button[data-page]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.page === k)));
+    };
+    const filled = Math.max(1, Math.ceil(used / pr));
+    pageBar.replaceChildren(el("span", { class: "small muted" }, "Page"),
+      ...[...Array(n).keys()].map((k) => el("button", { type: "button", class: "secondary small", "data-page": String(k), "aria-pressed": String(k === shownPage),
+        title: k < filled ? `Show page ${k + 1}` : `Page ${k + 1} is empty: drag tiles onto it`, onclick: () => go(k) }, String(k + 1))),
+      el("button", { type: "button", class: "link small", onclick: () => { extraPages++; draw(); go(n); } }, "New page"));
+  }
+  phone.addEventListener("scroll", () => {
+    const lines = [...grid.querySelectorAll(".lb-page-line")];
+    const at = phone.scrollTop + 40;
+    let k = 0;
+    lines.forEach((l, i) => { if (l.offsetTop - grid.offsetTop <= at) k = i; });
+    if (k !== shownPage) { shownPage = k; pageBar.querySelectorAll("button[data-page]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.page === k))); }
+  }, { passive: true });
 
   // Drag a tile (or a new one from the drawer) to a spot. A press without a drag selects it.
   function startDrag(e, t, from, isNew = false) {
@@ -3092,7 +3290,7 @@ function layoutBuilder(m, d, save) {
     const g = grid.getBoundingClientRect();
     const cw = (g.width - GAP * (cols - 1)) / cols;
     const left = g.left + p.col * (cw + GAP), top = g.top + p.row * (ROW + GAP);
-    const base = cloneTiles(tiles);
+    const base = paged(cloneTiles(tiles));
     const id = p.t.id;
     let seen = `${p.w}x${p.h}`;
     const move = (ev) => {
@@ -3102,7 +3300,7 @@ function layoutBuilder(m, d, save) {
       if (`${w}x${h}` === seen) return;
       seen = `${w}x${h}`;
       const copy = cloneTiles(base);
-      tiles = homeGridResize(copy, cols, copy.find((x) => x.id === id), w, h, p.col);
+      tiles = paged(homeGridResize(copy, cols, copy.find((x) => x.id === id), w, h, p.col));
       selected = tiles.find((x) => x.id === id);
       draw();
     };
@@ -3113,6 +3311,7 @@ function layoutBuilder(m, d, save) {
 
   // Keys, for the selected tile: arrows move it, shift + arrows resize, Delete takes it off.
   function keyMove(e, t) {
+    tiles = paged(tiles); // edits start from where the tiles show
     const p = packHomeTiles(tiles, cols).find((x) => x.t === t);
     if (!p) return;
     const k = e.key;
@@ -3121,7 +3320,7 @@ function layoutBuilder(m, d, save) {
     const dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, dy = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0;
     if (!dx && !dy) return;
     e.preventDefault();
-    if (e.shiftKey) tiles = homeGridResize(tiles, cols, t, p.w + dx, p.h + dy, Math.min(p.col, cols - clampN(p.w + dx, 1, cols)));
+    if (e.shiftKey) tiles = paged(homeGridResize(tiles, cols, t, p.w + dx, p.h + dy, Math.min(p.col, cols - clampN(p.w + dx, 1, cols))));
     else placeAt(t, Math.max(0, p.row + dy), clampN(p.col + dx, 0, cols - p.w));
     selected = t;
     draw();
@@ -3132,11 +3331,11 @@ function layoutBuilder(m, d, save) {
   done.addEventListener("click", () => { save(tiles.map(encodeHomeTile)); dlg.close(); });
   dlg.append(
     el("div", { class: "lb-head" }, el("h2", {}, `${m.name}'s home screen`),
-      el("p", { class: "muted small" }, "Drag tiles from the list onto the phone: each stays where you put it, and only tiles in its way move. Click a tile to choose it, then drag its edges to resize it or ✕ to take it off. Arrow keys move it; Shift and the arrows resize it. Compact closes the gaps.")),
+      el("p", { class: "muted small" }, "Drag tiles from the list onto the phone: each stays where you put it, and only tiles in its way move. Click a tile to choose it, then drag its edges to resize it or ✕ to take it off. Arrow keys move it; Shift and the arrows resize it. Compact closes the gaps. In Pages, no tile crosses from one page to the next; the dashed lines show where each page starts.")),
     el("div", { class: "lb-body" },
       el("div", { class: "lb-side" }, el("h3", {}, "Tiles"), drawer),
       el("div", { class: "lb-main" }, phone, el("div", { class: "lb-opts" }, el("label", { class: "lb-cols" }, "Preview on ", deviceSel),
-        el("label", { class: "lb-cols" }, "Tiles across ", colsSel), compactBtn, undoBtn))),
+        el("label", { class: "lb-cols" }, "Tiles across ", colsSel), el("label", { class: "lb-cols" }, "Layout ", modeSel), compactBtn, undoBtn), pageBar)),
     el("div", { class: "lb-foot" },
       el("button", { type: "button", class: "link", onclick: () => { if (confirm(`Go back to the app's usual layout for ${m.name}?`)) { save(null); dlg.close(); } } }, "Use the usual layout"),
       el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"), done));

@@ -280,6 +280,10 @@ class Prefs(context: Context) {
     var homeColumns: Int
         get() = sp.getInt("home_columns", 0)
         set(v) { sp.edit { putInt("home_columns", v) }; AccountPrefs.changed(app, "home_columns") }
+    /** Home in pages ("pages", the usual: one screen at a time, scrolled up and down) or "scroll" (one long board). Kept with the account. */
+    var homeMode: String
+        get() = sp.getString("home_mode", "") ?: ""
+        set(v) { sp.edit { putString("home_mode", v) }; AccountPrefs.changed(app, "home_mode") }
     /** The sections on the bottom bar, in order (names of [Tab]); empty means the usual ones. Home is always first. */
     var navTabs: String
         get() = liveNavTabs.value ?: (sp.getString("nav_tabs", "") ?: "")

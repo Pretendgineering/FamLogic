@@ -319,6 +319,7 @@ fun HomeScreen(
     // A home arranged while three across was the default keeps three (four is for new layouts).
     if (prefs.homeColumns == 0 && (prefs.homeTiles.isNotEmpty() || Access.home.isNotEmpty())) prefs.homeColumns = 3
     if (HomeLayout.columns == 0 && prefs.homeColumns != 0) HomeLayout.columns = prefs.homeColumns
+    HomeLayout.pages = prefs.homeMode != "scroll"
     LaunchedEffect(Unit) { Widgets.refresh(context) } // home-screen widgets catch up when the app opens
     // Tiles across: the person's choice (Look and Feel), or 2 on phones and 3 on tablets.
     val cols = if (landscape && tiles.any { it.id == "map" } && !editing) 2 else HomeLayout.columns(config.screenWidthDp)
@@ -823,6 +824,8 @@ data class HomeTile(val id: String, val size: String) {
 /** How many tiles fit across the home screen (Look and Feel), shared so a change shows at once. */
 object HomeLayout {
     var columns by mutableStateOf(0) // 0 = not chosen: 4
+    /** Home in pages, a screen at a time (the usual), or one long scrolling board. */
+    var pages by mutableStateOf(true)
 
     /** Tiles across when nobody chose: four (since 0.96; it was three, and layouts from then keep three). */
     const val DEFAULT = 4
@@ -1186,8 +1189,36 @@ private fun TileBoard(
     val scroll = rememberScrollState()
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val current by rememberUpdatedState(tiles)
+    // Home in pages: as many rows as fill the screen make a page (rows are sized to fill it
+    // exactly), and no tile crosses from one page to the next.
+    val pageRows = if (HomeLayout.pages && boardSize.height > 0)
+        kotlin.math.round((boardSize.height - with(density) { (pad * 2).toPx() } + with(density) { gap.toPx() }) / with(density) { (unit + gap).toPx() }).toInt().coerceAtLeast(1)
+        else 0
+    val laid = if (pageRows > 0) HomeGrid.fitPages(tiles, cols, pageRows) else tiles
+    val pageRowsNow by rememberUpdatedState(pageRows)
+    fun paged(list: List<HomeTile>) = if (pageRowsNow > 0) HomeGrid.fitPages(list, cols, pageRowsNow) else list
+    val current by rememberUpdatedState(laid)
+    // In pages, a flick moves one page up or down, and a slow drag settles on the nearest page.
+    val pageStride = if (pageRows > 0) with(density) { ((unit + gap) * pageRows).toPx() } else 0f
+    val snap = remember(pageStride) {
+        object : androidx.compose.foundation.gestures.FlingBehavior {
+            override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float {
+                val now = scroll.value.toFloat()
+                val page = now / pageStride
+                val target = when {
+                    initialVelocity > 400f -> kotlin.math.floor(page) + 1
+                    initialVelocity < -400f -> kotlin.math.ceil(page) - 1
+                    else -> kotlin.math.round(page)
+                } * pageStride
+                var last = now
+                androidx.compose.animation.core.animate(now, target.coerceIn(0f, scroll.maxValue.toFloat()), initialVelocity) { v, _ -> scrollBy(v - last); last = v }
+                return 0f
+            }
+        }
+    }
     val editing by rememberUpdatedState(edit)
+    // Every change while arranging goes through here (kept to pages when Home is in pages).
+    fun commit(list: List<HomeTile>) { editing?.onChange?.invoke(paged(list)) }
     var skip by remember { mutableStateOf<String?>(null) }
     var pickedByHold by remember { mutableStateOf<String?>(null) }
     var fresh by remember { mutableStateOf<String?>(null) } // just brought out of the drawer (asks what it's for when let go)
@@ -1198,7 +1229,7 @@ private fun TileBoard(
     val drawer: (Rect) -> Unit = { drawerRect = it }
     // Adds a tile from the drawer at the end; a chat shortcut then asks which chat.
     fun add(id: String) {
-        editing?.onChange?.invoke(current + drawerTile(id))
+        commit(current + drawerTile(id))
         if (id == "convo.new") editing?.onPickChat?.invoke()
         if (needsSetup(id)) editing?.onConfigure?.invoke(id)
     }
@@ -1208,12 +1239,12 @@ private fun TileBoard(
         val target = list.indexOfFirst { it.id == to }
         if (from < 0 || target < 0 || from == target) return
         list.add(target, list.removeAt(from))
-        editing?.onChange?.invoke(list)
+        commit(list)
     }
     fun resize(id: String, size: String) {
         if (current.firstOrNull { it.id == id }?.size == size) return
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        editing?.onChange?.invoke(current.map { if (it.id == id) it.copy(size = size) else it })
+        commit(current.map { if (it.id == id) it.copy(size = size) else it })
     }
     // Dragging: whichever tile is under the finger trades places with the one being moved.
     fun columnPx(): Pair<Float, Float> {
@@ -1252,7 +1283,7 @@ private fun TileBoard(
         val list = HomeGrid.moveTo(dragBase ?: current, cols, id, row, col)
         if (list != current) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            editing?.onChange?.invoke(list)
+            commit(list)
         }
     }
     // Resizing by an edge: an outline follows the finger exactly, and each time it passes
@@ -1306,12 +1337,12 @@ private fun TileBoard(
             if (ghostSeen.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             ghostSeen = t.size
             val list = stretched(id, t)
-            if (list != current) editing?.onChange?.invoke(list)
+            if (list != current) commit(list)
         }
     }
     fun finishStretch() {
         val id = resizing ?: return
-        ghostSize(id)?.let { t -> val list = stretched(id, t); if (list != current) editing?.onChange?.invoke(list) }
+        ghostSize(id)?.let { t -> val list = stretched(id, t); if (list != current) commit(list) }
         resizing = null
         ghostSeen = ""
         stretchBase = emptyList()
@@ -1399,7 +1430,7 @@ private fun TileBoard(
                 dragBase = null
                 if (drawerRect.contains(finger) && travelled > 48.dp.toPx()) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    editing?.onChange?.invoke(current.filter { it.id != id })
+                    commit(current.filter { it.id != id })
                 } else if (id == "convo.new") {
                     editing?.onPickChat?.invoke()
                 } else if (id == fresh && needsSetup(id)) {
@@ -1430,7 +1461,7 @@ private fun TileBoard(
                         c.consume()
                         finger = boardAt + c.position
                         grab = Offset(-1f, -1f) // held by its middle
-                        editing?.onChange?.invoke(current + drawerTile(fromDrawer))
+                        commit(current + drawerTile(fromDrawer))
                         fresh = fromDrawer
                         carry(fromDrawer)
                         return@awaitEachGesture
@@ -1523,15 +1554,23 @@ private fun TileBoard(
     ) {
         val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f)
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(pad).padding(bottom = DRAWER_HEIGHT * arranging),
+            Modifier.fillMaxSize().verticalScroll(scroll, flingBehavior = if (pageRows > 0 && edit == null) snap else null).padding(pad).padding(bottom = DRAWER_HEIGHT * arranging),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             // The grid: columns of equal width, rows of [unit] height; each tile spans its size.
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val colW = (maxWidth - gap * (cols - 1)) / cols
-                val placed = placeTiles(tiles, cols)
-                val rowsN = placed.maxOfOrNull { it.row + it.h } ?: 0
+                val placed = placeTiles(laid, cols)
+                val used = placed.maxOfOrNull { it.row + it.h } ?: 0
+                // In pages: whole pages, and one more to fill while arranging.
+                val rowsN = if (pageRows > 0) (maxOf(1, (used + pageRows - 1) / pageRows) + (if (edit != null) 1 else 0)) * pageRows else used
                 Box(Modifier.fillMaxWidth().height(if (rowsN == 0) 0.dp else unit * rowsN + gap * (rowsN - 1))) {
+                    // While arranging in pages: where each page starts, so it's clear what's on which.
+                    if (edit != null && pageRows > 0) for (k in 1 until rowsN / pageRows) {
+                        Box(Modifier.offset(y = (unit + gap) * (k * pageRows) - gap / 2).fillMaxWidth().height(1.dp).background(line))
+                        Text("Page ${k + 1}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.offset(y = (unit + gap) * (k * pageRows) - gap / 2 - 16.dp).graphicsLayer { alpha = arranging })
+                    }
                     placed.forEach { p ->
                         val t = p.tile
                         spots[t.id] = p
@@ -1556,7 +1595,7 @@ private fun TileBoard(
                                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                                     // While arranging, a screen reader (or switch access) moves and resizes tiles here, no dragging needed.
                                     .then(if (edit == null) Modifier else Modifier.semantics {
-                                        customActions = tileActions(tiles, cols, p) { edit.onChange(it) }
+                                        customActions = tileActions(laid, cols, p) { edit.onChange(paged(it)) }
                                     }),
                             ) {
                                 androidx.compose.runtime.CompositionLocalProvider(LocalTileWidth provides w) { tile(t, h) }
@@ -1576,6 +1615,24 @@ private fun TileBoard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+            }
+        }
+        // In pages: a still column of dots at the right edge, the current page filled in.
+        if (edit == null && pageRows > 0) {
+            val used = placeTiles(laid, cols).maxOfOrNull { it.row + it.h } ?: 0
+            val pagesN = maxOf(1, (used + pageRows - 1) / pageRows)
+            if (pagesN > 1) {
+                val here = kotlin.math.round(scroll.value / pageStride).toInt().coerceIn(0, pagesN - 1)
+                Column(
+                    Modifier.align(Alignment.CenterEnd).padding(end = 3.dp)
+                        .semantics { contentDescription = "Page ${here + 1} of $pagesN" },
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    repeat(pagesN) { k ->
+                        Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (k == here) .8f else .25f)))
+                    }
+                }
             }
         }
         // The drawer: every tile that isn't on the home screen yet; it slides up into view.

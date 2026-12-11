@@ -348,6 +348,18 @@ private fun HomeScreenCard(onOpenHomeEditor: () -> Unit) {
                 )
             }
         }
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Layout", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            listOf(true to "Pages", false to "Free scrolling").forEach { (pages, label) ->
+                FilterChip(
+                    selected = HomeLayout.pages == pages,
+                    onClick = { Prefs(context).homeMode = if (pages) "pages" else "scroll"; HomeLayout.pages = pages },
+                    label = { Text(label) },
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
+        Hint("Pages: Home moves a screen at a time as you scroll up or down. Free scrolling: one long board.")
         Hint("With 4 or 5 across, narrow tiles show just their icon, as shortcuts. Don't need something? Put its tile back in the drawer while arranging.")
     }
 }

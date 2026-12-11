@@ -111,4 +111,26 @@ class HomeGridTest {
         val a = p[0]; val b = p[1]
         assertFalse(a.row < b.row + b.h && b.row < a.row + a.h && a.col < b.col + b.w && b.col < a.col + a.w)
     }
+
+    // Pages of 3 rows each: a 2-tall tile at row 2 would cross into page 2.
+    @Test fun aTileCrossingIntoTheNextPageMovesToItsTop() {
+        val tiles = listOf(t("chat", "2x2@0,0"), t("map", "2x2@2,2"), t("sos", "2x1@0,2"))
+        val now = at(HomeGrid.fitPages(tiles, cols, 3))
+        assertEquals(0 to 0, now["chat"])
+        assertEquals(2 to 0, now["sos"])
+        assertEquals(3 to 2, now["map"])
+    }
+
+    @Test fun pagesLeaveTilesThatFitWhereTheyAre() {
+        val tiles = listOf(t("chat", "2x2@0,0"), t("sos", "2x1@2,2"), t("map", "4x2@0,3"))
+        assertEquals(tiles, HomeGrid.fitPages(tiles, cols, 3))
+    }
+
+    @Test fun aMovedTileDoesNotLandOnOneAlreadyOnTheNextPage() {
+        val tiles = listOf(t("map", "2x2@0,2"), t("clock", "2x1@2,3"), t("sos", "2x1@0,4"))
+        val now = at(HomeGrid.fitPages(tiles, cols, 3))
+        assertEquals(3 to 2, now["clock"])
+        assertEquals(4 to 0, now["sos"])
+        assertEquals(4 to 2, now["map"])
+    }
 }

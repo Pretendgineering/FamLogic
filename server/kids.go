@@ -459,6 +459,9 @@ type kidResponse struct {
 	Tiles    []string    `json:"tiles"`
 	Sizes    []string    `json:"sizes"`
 	Summary  []string    `json:"summary,omitempty"` // what they can see and do, in plain words
+	// How a child's app lays out Home (for the console's preview): tiles across, and pages or one long board.
+	HomeColumns string `json:"homeColumns,omitempty"`
+	HomeMode    string `json:"homeMode,omitempty"`
 }
 
 func kidResponseFor(m *Member) kidResponse {
@@ -471,6 +474,7 @@ func kidResponseFor(m *Member) kidResponse {
 	if m.role() == RoleChild {
 		v := m.kidSettings()
 		out.Settings = &v
+		out.HomeColumns, out.HomeMode = m.AppPrefs["homeColumns"], m.AppPrefs["homeMode"]
 	}
 	return out
 }

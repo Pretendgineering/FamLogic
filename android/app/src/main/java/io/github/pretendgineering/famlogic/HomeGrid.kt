@@ -113,6 +113,36 @@ object HomeGrid {
         return false
     }
 
+    /**
+     * Home in pages: no tile crosses from one page ([rows] rows each) to the next. Tiles that fit
+     * stay put; one that would cross goes to the nearest free spot that doesn't, below it if need be
+     * (usually the top of the next page). A tile taller than a page is left as it is.
+     */
+    fun fitPages(tiles: List<HomeTile>, cols: Int, rows: Int): List<HomeTile> {
+        if (rows < 1) return tiles
+        val all = boxes(tiles, cols).sortedWith(compareBy({ it.row }, { it.col }))
+        fun crosses(r: Int, h: Int) = h <= rows && r / rows != (r + h - 1) / rows
+        if (all.none { crosses(it.row, it.h) }) return tiles
+        // Everything that fits stays put; then each that crosses finds a spot.
+        val placed = mutableListOf<Box>()
+        for (b in all) if (!crosses(b.row, b.h) && placed.none { it.hits(b) }) placed += b
+        for (b in all) {
+            if (b in placed) continue
+            var spot: Pair<Int, Int>? = null
+            var r = b.row
+            while (spot == null) {
+                if (!crosses(r, b.h)) {
+                    val tries = (0 until cols - b.w + 1).sortedBy { abs(it - b.col) }
+                    tries.firstOrNull { c -> placed.none { it.hits(r, c, b.w, b.h) } }?.let { spot = r to it }
+                }
+                r++
+            }
+            b.row = spot!!.first; b.col = spot!!.second
+            placed += b
+        }
+        return write(tiles, placed)
+    }
+
     /** Compact: everything packed up together, in reading order. */
     fun compact(tiles: List<HomeTile>, cols: Int): List<HomeTile> {
         val order = boxes(tiles, cols).sortedWith(compareBy({ it.row }, { it.col })).map { it.id }
