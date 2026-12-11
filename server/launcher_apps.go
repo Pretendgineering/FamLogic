@@ -30,7 +30,11 @@ type LauncherApps struct {
 	ForChildren []string `json:"forChildren,omitempty"`
 	// Screen time and bedtime (screen_time.go).
 	Screen *ScreenTime `json:"screen,omitempty"`
+	// The home row's order, as a grown-up arranged it on the web (up to maxHomeRow apps).
+	Home []string `json:"home,omitempty"`
 }
+
+const maxHomeRow = 6
 
 const maxLauncherApps = 300
 
@@ -66,7 +70,26 @@ func launcherView(m *Member) map[string]any {
 		kids = []string{}
 	}
 	return map[string]any{"id": m.ID, "name": m.Name, "installed": installed, "places": places, "newApps": newApps,
-		"mode": mode, "modeSet": la.Mode != "", "forChildren": kids, "screen": screenView(la, time.Now())}
+		"mode": mode, "modeSet": la.Mode != "", "forChildren": kids, "screen": screenView(la, time.Now()),
+		"home": homeRow(la, places), "homeSet": len(la.Home) > 0}
+}
+
+// homeRow: the home row's apps in order: as arranged, then any other app placed on it.
+func homeRow(la *LauncherApps, places map[string]string) []string {
+	out := []string{}
+	for _, pkg := range la.Home {
+		if places[pkg] == PlaceHome && !slices.Contains(out, pkg) {
+			out = append(out, pkg)
+		}
+	}
+	rest := []string{}
+	for pkg, p := range places {
+		if p == PlaceHome && !slices.Contains(out, pkg) {
+			rest = append(rest, pkg)
+		}
+	}
+	slices.Sort(rest)
+	return append(out, rest...)
 }
 
 func (s *Store) updateLauncher(id string, f func(la *LauncherApps)) (*Member, bool) {
@@ -91,6 +114,8 @@ type launcherBody struct {
 	Seed      map[string]string `json:"seed"` // the display's own places from before: only for apps with none
 	NewApps   string            `json:"newApps"`
 	PIN       string            `json:"pin"`
+	// The home row in order (a grown-up): these apps go on it, in this order; others on it move to the drawer.
+	Home *[]string `json:"home"`
 	// What the display says it was set up as, kept only if nobody has set it yet (never kids:
 	// a kids' tablet needs a parent to say whose it is).
 	ModeSeed string `json:"modeSeed"`
@@ -149,6 +174,47 @@ func applyLauncher(la *LauncherApps, b launcherBody, mayChange bool) {
 	if b.NewApps == PlaceDrawer || b.NewApps == PlaceHidden {
 		la.NewApps = b.NewApps
 	}
+	if b.Home != nil {
+		for pkg, p := range la.Places {
+			if p == PlaceHome && !slices.Contains(*b.Home, pkg) {
+				if hiddenFirst {
+					la.Places[pkg] = PlaceDrawer
+				} else {
+					delete(la.Places, pkg)
+				}
+			}
+		}
+		for _, pkg := range *b.Home {
+			la.Places[pkg] = PlaceHome
+		}
+		la.Home = slices.Clone(*b.Home)
+	} else {
+		// An app put somewhere else leaves the row; one put on it joins the end.
+		la.Home = slices.DeleteFunc(la.Home, func(pkg string) bool { return la.Places[pkg] != PlaceHome })
+		for pkg, p := range b.Places {
+			if p == PlaceHome && !slices.Contains(la.Home, pkg) && len(la.Home) > 0 {
+				la.Home = append(la.Home, pkg)
+			}
+		}
+	}
+}
+
+// checkHomeRow: package names, no repeats, at most maxHomeRow.
+func checkHomeRow(home *[]string) bool {
+	if home == nil {
+		return true
+	}
+	if len(*home) > maxHomeRow {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, pkg := range *home {
+		if !pkgRe.MatchString(pkg) || seen[pkg] {
+			return false
+		}
+		seen[pkg] = true
+	}
+	return true
 }
 
 // GET /api/launcher/apps (the display), or /api/launcher/{id}/apps (a grown-up).
@@ -181,6 +247,14 @@ func (s *Server) handleLauncherApps(w http.ResponseWriter, r *http.Request, me *
 	}
 	if !checkPlaces(b.Places) || !checkPlaces(b.Seed) || (b.NewApps != "" && b.NewApps != PlaceDrawer && b.NewApps != PlaceHidden) {
 		writeError(w, http.StatusBadRequest, "each app is home, drawer or hidden")
+		return
+	}
+	if !checkHomeRow(b.Home) {
+		writeError(w, http.StatusBadRequest, "the home row holds up to 6 different apps")
+		return
+	}
+	if b.Home != nil && !grownUp {
+		writeError(w, http.StatusForbidden, "only parents arrange a display's home row")
 		return
 	}
 	if b.Installed != nil && me.ID != id {

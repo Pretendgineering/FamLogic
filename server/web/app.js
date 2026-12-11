@@ -7541,6 +7541,74 @@ function screenSettings(disp, save) {
     perApp);
 }
 
+// The home row of a TV or kids' tablet, as it looks on the screen: hold and drag a tile to move it
+// (Alt + arrow keys too). Saves the new order straight away.
+function homeRowEditor(disp, save) {
+  const label = (pkg) => (disp.installed.find((a) => a.pkg === pkg) || {}).label || pkg;
+  let order = [...(disp.home || [])];
+  const row = el("div", { class: "home-row-preview", role: "list", "aria-label": `${disp.name}'s home row` });
+  const draw = () => {
+    row.replaceChildren(...order.map((pkg, i) => {
+      const tile = el("div", { class: "home-row-tile", role: "listitem", tabindex: "0", "data-pkg": pkg,
+        "aria-label": `${label(pkg)}, ${i + 1} of ${order.length}. Alt and arrow keys move it.` }, label(pkg));
+      tile.addEventListener("keydown", (e) => {
+        if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+        e.preventDefault();
+        const j = i + (e.key === "ArrowLeft" ? -1 : 1);
+        if (j < 0 || j >= order.length) return;
+        [order[i], order[j]] = [order[j], order[i]];
+        draw();
+        row.children[j].focus();
+        save(order);
+      });
+      tile.addEventListener("pointerdown", (e) => startMove(e, tile, i));
+      return tile;
+    }));
+    if (!order.length) row.append(el("p", { class: "muted small" }, "Nothing on the home row. Put apps on it below."));
+  };
+  // Pointer drag: a short hold on touch (so a swipe still scrolls), straight away with a mouse.
+  const startMove = (e, tile, from) => {
+    if (e.button > 0) return;
+    const touch = e.pointerType === "touch";
+    let started = false, timer = null, at = from;
+    const x0 = e.clientX, y0 = e.clientY;
+    const begin = () => { started = true; tile.classList.add("dragging"); tile.setPointerCapture?.(e.pointerId); };
+    if (touch) timer = setTimeout(begin, 300);
+    const move = (ev) => {
+      if (!started) {
+        if (touch) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) end(); return; }
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+        begin();
+      }
+      ev.preventDefault();
+      // Where it goes: before the first other tile whose middle is right of the pointer.
+      const others = [...row.querySelectorAll(".home-row-tile")].filter((t) => t !== tile);
+      let j = others.findIndex((t) => { const r = t.getBoundingClientRect(); return ev.clientX < r.left + r.width / 2; });
+      if (j < 0) j = others.length;
+      if (j !== at) {
+        const [pkg] = order.splice(at, 1);
+        order.splice(j, 0, pkg);
+        at = j;
+        row.insertBefore(tile, others[j] || null);
+      }
+    };
+    const end = () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      tile.classList.remove("dragging");
+      if (started && at !== from) { draw(); save(order); }
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+  draw();
+  return el("div", { class: "home-row-edit" }, el("span", {}, "Home row"), row,
+    el("p", { class: "muted small" }, "Hold and drag to change the order. It shows like this on the screen within 5 minutes."));
+}
+
 function launcherAppsPanel() {
   const title = "Each display";
   const box = el("div", {}, el("h2", {}, title), el("p", { class: "muted small" }, "Loading…"));
@@ -7578,6 +7646,7 @@ function launcherAppsPanel() {
         const later = el("select", { "aria-label": `Apps installed later on ${disp.name}` },
           ...[["drawer", "App drawer"], ["hidden", "Hidden"]].map(([v, t]) => el("option", { value: v, selected: disp.newApps === v ? "" : null }, t)));
         later.addEventListener("change", () => put(disp, "apps", { newApps: later.value }));
+        if (disp.mode === "tv" || disp.mode === "kids") parts.push(homeRowEditor(disp, (home) => put(disp, "apps", { home })));
         parts.push(el("label", { class: "screen-access-row" }, el("span", {}, "Apps installed later"), later),
           ...[...disp.installed].sort((a, b) => a.label.localeCompare(b.label)).map((a) => {
             const sel = el("select", { "aria-label": `${a.label} on ${disp.name}` },

@@ -425,6 +425,15 @@ private class TvConfig(context: Context) {
         if (before != null) (homeNow - before).filter { it !in hiddenNow && it !in (apps ?: emptyList()) }.forEach { addApp(it) }
         sp.edit().putString("serverHidden", hiddenNow.joinToString(",")).putString("serverHome", homeNow.joinToString(",")).apply()
     }
+    /** The home row's order as a parent arranged it on the web: applied once each time it changes. */
+    fun applyOrder(order: List<String>) {
+        val key = order.joinToString(",")
+        if (sp.getString("serverOrder", null) == key) return
+        sp.edit().putString("serverOrder", key).apply()
+        if (order.isEmpty()) return
+        if (slots < order.size) changeSlots(order.size)
+        save(order.take(6))
+    }
     fun changeEdges(n: Int) { edges = n.coerceIn(0, 10); sp.edit().putInt("edges", edges).apply() }
     private fun save(list: List<String>) { apps = list; sp.edit().putString("apps", list.joinToString(",")).apply() }
     private fun shown() = (apps ?: emptyList()).take(slots).toMutableList().also { while (it.size < slots) it += "" }
@@ -715,6 +724,10 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 if (v.optBoolean("modeSet") && set != null && set.display && LauncherDevice.mode(context)?.display == true) LauncherDevice.setMode(context, set)
                 config.applyServer(installed.map { it.pkg }.filter { placeOf(it) == "hidden" }.toSet(),
                     installed.map { it.pkg }.filter { placeOf(it) == "home" }.toSet())
+                // A parent arranged the home row on the web: follow it (until it changes again).
+                if (v.optBoolean("homeSet")) v.optJSONArray("home")?.let { a ->
+                    config.applyOrder((0 until a.length()).map { a.optString(it) }.filter { p -> installed.any { it.pkg == p } && placeOf(p) == "home" })
+                }
             }
             delay(if (ScreenGuard.active) 60_000L else 5 * 60_000L) // a kids' tablet hears about more time sooner
         }
@@ -775,7 +788,9 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 // A greeting for the time of day, the family and the date, and the time.
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
-                        Text(greeting(now), color = ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 30.sp)
+                        // A kids' tablet greets its child (or children) by name.
+                        val kidNames = if (config.serverMode == "kids") config.serverKids.mapNotNull { names[it] } else emptyList()
+                        Text(greeting(now) + (if (kidNames.isNotEmpty()) ", " + kidNames.joinToString(" and ") else ""), color = ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 30.sp)
                         val family = b?.optString("family").orEmpty().ifEmpty { prefs.familyName }
                         Text(listOf(family, SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(now))).filter { it.isNotEmpty() }.joinToString(" · "),
                             color = look.soft, fontSize = 16.sp)
@@ -799,9 +814,23 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                     TvButton("OK", look) { ScreenGuard.stopped = "" }
                 }
                 Spacer(Modifier.height(12.dp))
-                // Routines, Chores and the Lists: the family's day at a glance.
+                // Routines, Chores and the Lists: the family's day at a glance. A kids' tablet shows
+                // its child's day in larger type, with what's coming up in place of the lists.
+                val kidsHome = config.serverMode == "kids"
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides if (kidsHome) Density(density.density, density.fontScale * 1.2f) else density) {
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (b != null) {
+                    if (b != null && kidsHome) {
+                        val routines = b.optJSONObject("routines")
+                        val chores = b.optJSONObject("chores")
+                        val events = b.optJSONObject("events")
+                        if (routines != null) Panel("Routines", look, 1.2f, onOpen = { nav.view = "routines" }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
+                        if (chores != null) Panel("Chores", look, onOpen = { nav.view = "chores" }) { ChoreLines(chores, names, look) }
+                        if (events != null) Panel("Coming up", look, onOpen = { nav.view = "calendar" }) { EventLines(events, look) }
+                        val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
+                        if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
+                        if (routines == null && chores == null && events == null && posts.isEmpty()) Panel("Today", look, onOpen = { nav.view = "feed" }) { FeedLines(b.optJSONObject("feed"), look) }
+                    } else if (b != null) {
                         val routines = b.optJSONObject("routines")
                         val chores = b.optJSONObject("chores")
                         val lists = b.optJSONObject("lists")
@@ -812,6 +841,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                         val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
                         if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
                     }
+                }
                 }
                 Spacer(Modifier.height(14.dp))
                 Launcher(api, config, installed, b?.optJSONArray("apps"), look, onMenu = { nav.menuFor = it })
@@ -928,7 +958,7 @@ private fun BoardViews(nav: BoardNav, prefs: Prefs, api: Api, config: TvConfig, 
                 else -> if (e.optString("memberId").isNotEmpty() && "thereabouts" in modules) { nav.person = e.optString("memberId"); nav.view = "map" }
             }
         }) { nav.view = null }
-        "chores" -> ChoresTv(api, board, look, reload) { nav.view = null }
+        "chores" -> ChoresTv(api, board, look, if (config.serverMode == "kids") config.serverKids else emptyList(), reload) { nav.view = null }
         "routines" -> RoutinesTv(api, board, look, reload) { nav.view = null }
         "lists" -> ListsTv(api, board, look, reload) { nav.view = null }
         "calendar" -> CalendarView(api, look, boardNames(board)) { nav.view = null }
@@ -937,13 +967,60 @@ private fun BoardViews(nav: BoardNav, prefs: Prefs, api: Api, config: TvConfig, 
         "meetings" -> MeetingsView(api, look, objs(board?.optJSONObject("members")?.optJSONArray("members"))
             .filter { it.optString("access") != "display" && it.optString("role") != "dependent" }) { nav.view = null }
         "apps" -> AppDrawer(installed.filter { it.pkg !in config.hidden && it !in launcherApps(config, installed) }, look, nav.pickFor, onPick = { pkg -> nav.pickFor?.let { config.setApp(it, pkg) }; nav.pickFor = null; nav.view = null }, onMenu = { nav.menuFor = it }) { nav.pickFor = null; nav.view = null }
-        "settings" -> SettingsView(config, installed, modules, board, look) { nav.view = null }
+        "settings" -> if (KidsLock.locked(context)) ParentPinGate(look, "Settings") { ok -> if (ok) KidsLock.open = true else nav.view = null }
+            else SettingsView(config, installed, modules, board, look) { KidsLock.open = false; nav.view = null }
     }
-    nav.menuFor?.let { pkg ->
+    if (nav.menuFor != null && KidsLock.locked(context)) ParentPinGate(look, "This app's menu") { ok -> if (ok) KidsLock.open = true else nav.menuFor = null }
+    else nav.menuFor?.let { pkg ->
         installed.find { it.pkg == pkg }?.let { app ->
             AppMenu(app, config, look, hasPicture = (pictures[pkg] ?: 0L) > 0L, onPicture = { choosePicture(pkg) },
                 onOwnPicture = { scope.launch { runCatching { api.call("DELETE", "/api/display/apps/$pkg/image") }; reload() } }) { nav.menuFor = null }
         } ?: run { nav.menuFor = null }
+    }
+    LaunchedEffect(nav.view, nav.menuFor) { if (nav.view != "settings" && nav.menuFor == null) KidsLock.open = false }
+}
+
+/** On a kids' tablet or a shared display, Settings and each app's menu need the family's parent PIN; it lasts until they're closed. */
+object KidsLock {
+    var open by mutableStateOf(false)
+    fun locked(context: Context) = !open && LauncherDevice.mode(context).let { it == LauncherMode.Kids || it == LauncherMode.Display }
+}
+
+/** Asks for the parent PIN (checked by the server). With no PIN set for the family, it says so and lets a grown-up through. */
+@Composable
+private fun ParentPinGate(look: Look, what: String, onDone: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    TvSheet("Parent PIN", look, { onDone(false) }) { first ->
+        item { Text("$what is for parents. Enter the family's parent PIN.", color = look.ink, fontSize = 18.sp) }
+        item {
+            OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8); error = "" }, label = { Text("Parent PIN") }, singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                modifier = Modifier.padding(top = 8.dp).widthIn(max = 320.dp).focusRequester(first))
+            if (error.isNotEmpty()) Text(error, color = Color(0xFFFF8A8A), fontSize = 16.sp)
+        }
+        item {
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvButton("Cancel", look, enabled = !checking) { onDone(false) }
+                TvButton(if (checking) "Checking…" else "Unlock", look, enabled = !checking && pin.length >= 4) {
+                    checking = true
+                    scope.launch {
+                        val p = Prefs(context)
+                        val ok = try { Api(p.serverUrl, p.token).checkPin(pin); true } catch (e: ApiException) {
+                            if (e.status == 404) {
+                                Toast.makeText(context, "The family has no parent PIN yet. An admin sets one in Settings on their phone.", Toast.LENGTH_LONG).show(); true
+                            } else { error = e.message ?: "That's not the parent PIN"; false }
+                        } catch (e: Exception) { error = "Couldn't reach the family server to check the PIN"; false }
+                        checking = false
+                        if (ok) onDone(true)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1856,6 +1933,11 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
                     }
                 }
             }
+            item {
+                SettingRow("Android settings", if (KidsLock.open) "Wi-Fi, sound, accounts and the rest. Behind the parent PIN, like this page." else "Wi-Fi, sound, accounts and the rest.", look) {
+                    TvButton("Open", look) { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                }
+            }
             item { Heading("The launcher", look) }
             item {
                 SettingRow("Tiles on the launcher", "Up to ${config.slots} along the bottom.", look) {
@@ -2705,7 +2787,8 @@ private fun rememberViewOnly(board: JSONObject?, part: String): () -> Boolean {
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ChoresTv(api: Api, board: JSONObject?, look: Look, reload: () -> Unit, onBack: () -> Unit) {
+/** [kids]: a kids' tablet's children (empty elsewhere); "who did it?" offers only them. */
+private fun ChoresTv(api: Api, board: JSONObject?, look: Look, kids: List<String>, reload: () -> Unit, onBack: () -> Unit) {
     val names = boardNames(board)
     val c = board?.optJSONObject("chores")
     val today = c?.optString("today").orEmpty().ifEmpty { todayIso() }
@@ -2739,7 +2822,8 @@ private fun ChoresTv(api: Api, board: JSONObject?, look: Look, reload: () -> Uni
                     TickRow(ch.optString("title"), sub, id in ticked, look, if (i == 0) Modifier.focusRequester(first) else Modifier) {
                         if (id in ticked) return@TickRow
                         // One person's chore is theirs; a shared one (or anyone's) asks who did it.
-                        if (who.size == 1) tick(ch, who[0]) else askWho = ch
+                        val can = if (kids.isEmpty()) who else who.filter { it in kids }.ifEmpty { kids }
+                        if (can.size == 1) tick(ch, can[0]) else askWho = ch
                     }
                 }
                 if (done.isNotEmpty()) item { Heading("Done today", look) }
@@ -2757,7 +2841,8 @@ private fun ChoresTv(api: Api, board: JSONObject?, look: Look, reload: () -> Uni
         }
     }
     askWho?.let { ch ->
-        val who = strs(ch.optJSONArray("who")).filter { it in names }.ifEmpty { names.keys.toList() }
+        val tagged = strs(ch.optJSONArray("who")).filter { it in names }
+        val who = if (kids.isEmpty()) tagged.ifEmpty { names.keys.toList() } else tagged.filter { it in kids }.ifEmpty { kids.filter { it in names } }
         TvMenu("Who did ${ch.optString("title")}?", who.map { id -> (names[id] ?: id) to { tick(ch, id) } }, look) { askWho = null }
     }
 }

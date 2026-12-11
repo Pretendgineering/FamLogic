@@ -1947,3 +1947,9 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .presets-list .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .presets-save input { flex: 1; min-width: 140px; }
 .presets-dialog .row.end { justify-content: flex-end; }
+/* A TV's or kids' tablet's home row, arranged from the web. */
+.home-row-edit { display: grid; gap: 6px; padding: 8px 0; }
+.home-row-preview { display: flex; gap: 8px; padding: 10px; border-radius: 14px; background: var(--surface-2, rgba(127,127,127,.12)); min-height: 64px; align-items: stretch; overflow-x: auto; }
+.home-row-tile { flex: 0 0 110px; display: grid; place-items: center; text-align: center; padding: 10px 6px; border-radius: 10px; background: var(--surface, #fff); border: 1px solid var(--line, rgba(127,127,127,.3)); cursor: grab; user-select: none; touch-action: pan-x; font-size: .9rem; }
+.home-row-tile:focus-visible { outline: 2px solid var(--accent, #5b4596); outline-offset: 2px; }
+.home-row-tile.dragging { cursor: grabbing; opacity: .85; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
