@@ -395,10 +395,15 @@
   <script src="/vendor/qrcode/qrcode.js"></script>
   <button type="button" id="steward-fab" class="steward-fab" hidden aria-label="Ask Steward" title="Ask Steward"></button>
   <section id="steward-panel" class="steward-panel" hidden aria-label="Steward">
-    <header><span class="ri" id="steward-icon"></span><strong id="steward-title">Assistant</strong><span class="muted small" id="steward-where"></span>
+    <header><strong id="steward-title">Assistant</strong><span class="muted small" id="steward-where"></span>
       <button type="button" class="link" id="steward-clear" title="Start over">Start over</button>
+      <button type="button" class="icon-btn" id="steward-call" aria-pressed="false" title="Call Steward" aria-label="Call Steward" hidden></button>
+      <span class="ri" id="steward-icon"></span>
       <button type="button" class="link" id="steward-close" aria-label="Close">✕</button></header>
     <ol id="steward-msgs"></ol>
+    <div id="steward-callbar" class="callbar" hidden><span id="steward-callstate" role="status" aria-live="polite"></span>
+      <button type="button" class="secondary small" id="steward-mute" aria-pressed="false"></button>
+      <button type="button" class="danger small" id="steward-hangup">Hang up</button></div>
     <form id="steward-form"><textarea id="steward-text" rows="2" maxlength="1000" placeholder="Ask, add, change or remove anything…"></textarea><button type="button" id="steward-talk" class="talk" title="Hold to talk" aria-label="Hold to talk" hidden></button><button type="submit">Send</button></form>
   </section>
   <script src="/chatsync.js"></script>

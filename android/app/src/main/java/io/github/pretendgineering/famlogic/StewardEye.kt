@@ -89,7 +89,7 @@ import kotlin.random.Random
  * and the answer comes up in a small speech bubble. A tap still opens the full chat.
  */
 object StewardEye {
-    enum class Mood { Idle, Listening, Thinking }
+    enum class Mood { Idle, Listening, Thinking, Speaking }
 
     var mood by mutableStateOf(Mood.Idle)
 
@@ -261,6 +261,9 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, 
     val frown = remember { Animatable(0f) } // the brow's slant: 1 dips on the inward side, -1 the other way
     val mood = StewardEye.mood
     val seq = StewardEye.touchSeq
+    // Animations turned off (Settings → Accessibility): the eye takes each pose without moving on its own.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val still = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     // An animation another one takes over from ends quietly; the loop goes on.
     suspend fun soft(block: suspend () -> Unit) {
         try { block() } catch (e: kotlinx.coroutines.CancellationException) { if (!kotlin.coroutines.coroutineContext.isActive) throw e }
@@ -273,8 +276,17 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, 
             // Listening: looking up at you, wide open.
             StewardEye.Mood.Listening -> gaze.animateTo(Offset(0f, -.35f), spring(dampingRatio = .6f, stiffness = 200f))
             // Thinking: the dot circles slowly, like it's working something out.
+            // Speaking: looking at you, with a small nod now and then.
+            StewardEye.Mood.Speaking -> {
+                gaze.animateTo(Offset(0f, .08f), spring(dampingRatio = .7f, stiffness = 180f))
+                while (isActive && !still) {
+                    delay(1100L + Random.nextLong(900))
+                    gaze.animateTo(Offset(0f, .22f), tween(160)); gaze.animateTo(Offset(0f, .05f), tween(260))
+                }
+            }
             StewardEye.Mood.Thinking -> {
                 var a = kotlin.math.atan2(gaze.value.y, gaze.value.x)
+                if (still) { gaze.animateTo(Offset(0f, -.4f), tween(250)); return@LaunchedEffect }
                 gaze.animateTo(Offset(cos(a) * .55f, sin(a) * .55f), tween(250))
                 while (isActive) {
                     androidx.compose.runtime.withFrameNanos { }
@@ -294,7 +306,7 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, 
                     }
                 }
                 // Then idly looking around: small drifts, now and then back to the middle.
-                while (isActive) {
+                while (isActive && !still) {
                     val target = if (Random.nextFloat() < .3f) Offset.Zero else {
                         val a = Random.nextFloat() * 6.283f
                         val r = .25f + Random.nextFloat() * .6f
@@ -311,7 +323,7 @@ private fun StewardFace(modifier: Modifier, at: Offset, radius: Dp, ink: Color, 
         when (mood) {
             StewardEye.Mood.Listening -> { launch { soft { frown.animateTo(0f, tween(150)) } }; soft { lid.animateTo(0f, spring(dampingRatio = .5f, stiffness = 500f)) } }
             StewardEye.Mood.Thinking -> { launch { soft { frown.animateTo(.9f, spring(dampingRatio = .6f, stiffness = 220f)) } }; soft { lid.animateTo(.34f, spring(dampingRatio = .6f, stiffness = 220f)) } }
-            StewardEye.Mood.Idle -> { launch { soft { frown.animateTo(0f, tween(300)) } }; soft { lid.animateTo(0f, tween(300)) } }
+            StewardEye.Mood.Idle, StewardEye.Mood.Speaking -> { launch { soft { frown.animateTo(0f, tween(300)) } }; soft { lid.animateTo(0f, tween(300)) } }
         }
     }
     // The idle acts: eyes drooping shut and sinking for a nap, wide open and up on waking with a start,

@@ -1904,3 +1904,13 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .speed-row input[type=range] { flex: 1 1 140px; }
 .speed-val { min-width: 3.2em; font-variant-numeric: tabular-nums; }
 #reading-aloud-set h3 { font-size: .95rem; margin: .7rem 0 .3rem; }
+
+/* Steward's call: the bell in the chat header, and the bar while a call is on. */
+#steward-call { background: none; border: 0; box-shadow: none; padding: 4px; color: var(--muted); display: inline-grid; place-items: center; border-radius: 50%; cursor: pointer; }
+#steward-call svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+#steward-call:hover { color: var(--text); }
+#steward-call[aria-pressed="true"] { color: #fff; background: var(--accent); }
+.callbar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--accent-soft); }
+.callbar #steward-callstate { flex: 1; font-weight: 600; color: var(--accent-soft-text); }
+.callbar button { display: inline-flex; align-items: center; gap: 4px; }
+.callbar button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }

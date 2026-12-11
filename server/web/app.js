@@ -1187,6 +1187,9 @@ const ICONS = {
   book: '<path d="M6.5 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-11a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16c.7-1.7 2-2.5 3.5-2.5s2.8.8 3.5 2.5M4.5 7.5h-1M4.5 12h-1M4.5 16.5h-1"/>',
   volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
+  "mic-off": '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M4 4l16 16"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  hangup: '<path d="M3.5 14.5c4.8-4.4 12.2-4.4 17 0l-2 2.5-3.2-1.3v-2.4a10 10 0 0 0-6.6 0v2.4L5.5 17z"/>',
   spark: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5.3" r="2.9"/><path d="M12 10 9 8.5v3zM12 10l3-1.5v3z"/><path d="M7.2 12.7Q12 11.5 16.8 12.7L17.6 21.5h-4.4L12 16.2l-1.2 5.3H6.4z"/></g>',
   sos: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 6.2a5.8 5.8 0 1 1 0 11.6a5.8 5.8 0 1 1 0-11.6ZM11.05 9.1a.95 .95 0 0 1 1.9 0L12.75 12.6a.75 .75 0 0 1-1.5 0ZM12 13.9a1.05 1.05 0 1 1 0 2.1a1.05 1.05 0 1 1 0-2.1Z"/><path d="M18.9 8.2A8 8 0 0 1 18.9 15.8M5.1 15.8A8 8 0 0 1 5.1 8.2M21.4 6.4A11 11 0 0 1 21.4 17.6M2.6 17.6A11 11 0 0 1 2.6 6.4"/>',
   star: '<path d="m12 3.5 2.6 5.6 6 .6-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.4 9.7l6-.6z"/>',
@@ -6440,7 +6443,15 @@ const Steward = {
     if (!this.faces.length || document.hidden || !this.faces.some((f) => f.root.getClientRects().length)) return;
     const m = this.mood;
     if (m === "listening") { this.aim = { x: 0, y: -0.35 }; this.lidAim = 0; this.frownAim = 0; }
-    else if (m === "thinking") { this.spin += 0.05; this.aim = { x: Math.cos(this.spin) * 0.55, y: Math.sin(this.spin) * 0.55 }; this.lidAim = 0.34; this.frownAim = 0.9; }
+    else if (m === "thinking") {
+      if (!this.still) this.spin += 0.05;
+      this.aim = this.still ? { x: 0, y: -0.4 } : { x: Math.cos(this.spin) * 0.55, y: Math.sin(this.spin) * 0.55 }; this.lidAim = 0.34; this.frownAim = 0.9;
+    } else if (m === "speaking") {
+      // Looking at you while he talks, with a small nod now and then.
+      this.lidAim = 0; this.frownAim = 0;
+      if (!this.still && t > this.nextLook) { this.aim = { x: 0, y: 0.22 }; this.nextLook = t + 1100 + Math.random() * 900; setTimeout(() => { if (this.mood === "speaking") this.aim = { x: 0, y: 0.05 }; }, 180); }
+      else if (this.still) this.aim = { x: 0, y: 0.05 };
+    }
     else {
       this.lidAim = 0; if (this.frownAim > 0.85) this.frownAim = 0;
       if (t > this.glanceUntil && t > this.nextLook && !this.still) {
@@ -6455,14 +6466,14 @@ const Steward = {
         this.nextBlink = t + 2500 + Math.random() * 4000;
       }
     }
-    const k = m === "thinking" ? 0.5 : t < this.glanceUntil ? 0.16 : 0.05;
+    const k = m === "thinking" ? 0.5 : m === "speaking" ? 0.14 : t < this.glanceUntil ? 0.16 : 0.05;
     this.gaze.x += (this.aim.x - this.gaze.x) * k; this.gaze.y += (this.aim.y - this.gaze.y) * k;
     const since = t - this.blinkAt;
     const blink = since < 70 ? since / 70 : since < 200 ? 1 - (since - 70) / 130 : 0;
     this.lid += (Math.max(this.lidAim, blink) - this.lid) * (blink ? 0.9 : 0.15);
     this.frown += (this.frownAim - this.frown) * 0.12;
     this.bump += (1 - this.bump) * 0.12;
-    const breath = m === "thinking" ? 1 + 0.045 * (0.5 + 0.5 * Math.sin(t / 220)) : 1;
+    const breath = m === "thinking" && !this.still ? 1 + 0.045 * (0.5 + 0.5 * Math.sin(t / 220)) : 1;
     for (const f of this.faces) f.draw(this, breath * (m === "listening" ? Math.max(this.bump, 1.08) : this.bump), t);
     this.frame = requestAnimationFrame((t2) => this.tick(t2));
   },
@@ -6493,7 +6504,7 @@ function stewardFace(size) {
       dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("r", r);
       glow.setAttribute("cx", cx); glow.setAttribute("cy", cy);
       ring.setAttribute("cx", cx); ring.setAttribute("cy", cy);
-      ring.setAttribute("transform", `rotate(${(t / 3.6) % 360} ${cx} ${cy})`);
+      ring.setAttribute("transform", `rotate(${S.still ? 0 : (t / 3.6) % 360} ${cx} ${cy})`);
       // The brow: a straight line cutting the dot's top, lowered to blink, slanted to frown.
       const y = cy - r + Math.min(1, Math.max(0, S.lid)) * 2 * r, dy = -S.frown * r * 0.55;
       brow.setAttribute("d", `M${cx - 14} ${y - dy} L${cx + 14} ${y + dy} L${cx + 14} ${cy + 14} L${cx - 14} ${cy + 14}Z`);
@@ -6519,6 +6530,8 @@ function assistantFab() {
   if (!fab) return;
   if (!fab.childElementCount) { fab.append(stewardFace(64)); $("#steward-icon").append(stewardFace(30)); $("#steward-talk").innerHTML = icon("mic"); }
   $("#steward-talk").hidden = !serverFeatures.includes("voice-stt");
+  $("#steward-call").hidden = !serverFeatures.includes("voice-stt") || !navigator.mediaDevices;
+  if (!$("#steward-call").childElementCount) $("#steward-call").append(iconNode("bell"));
   const page = STEWARD_PAGES.includes(view) || (moduleInfo(view) && view !== "chat" && view !== "agents");
   fab.hidden = !(assistantAllowed() && page) || !$("#steward-panel").hidden;
   Steward.wake();
@@ -6558,7 +6571,10 @@ function stewardClosed() {
   try { navigator.sendBeacon ? navigator.sendBeacon("/api/steward/close", new Blob([JSON.stringify({ client: STEWARD_CLIENT })], { type: "application/json" }))
     : api("POST", "/api/steward/close", { client: STEWARD_CLIENT }).catch(() => {}); } catch (_) {}
 }
-$("#steward-close")?.addEventListener("click", () => { $("#steward-panel").hidden = true; assistantFab(); stewardClosed(); });
+$("#steward-close")?.addEventListener("click", () => { callEnd(); $("#steward-panel").hidden = true; assistantFab(); stewardClosed(); });
+$("#steward-call")?.addEventListener("click", () => stewardCall ? callEnd() : callStart());
+$("#steward-hangup")?.addEventListener("click", callEnd);
+$("#steward-mute")?.addEventListener("click", () => { const c = stewardCall; if (!c) return; c.muted = !c.muted; c.chunks = []; c.talking = false; drawCall(); });
 window.addEventListener("pagehide", () => { if ($("#steward-panel") && !$("#steward-panel").hidden) stewardClosed(); });
 $("#steward-clear")?.addEventListener("click", async () => { try { await api("DELETE", "/api/steward"); } catch (_) {} assistantDraw([], { canUndo: false }); });
 // After Assistant changes something, the page shows it at once.
@@ -6581,7 +6597,7 @@ async function assistantSay(text) {
     assistantDraw(res.messages || [], res);
     assistantAfter();
   } catch (err) { assistantDraw([...shown, { role: "user", text }, { role: "assistant", text: err.message }]); }
-  finally { Steward.setMood("idle"); }
+  finally { if (stewardCall) drawCall(); else Steward.setMood("idle"); }
 }
 
 // Talk to Assistant from the console: hold the microphone button, let go to send. The
@@ -6609,20 +6625,120 @@ async function talkStop() {
   Steward.setMood("idle");
   r.node.disconnect(); r.stream.getTracks().forEach((t) => t.stop()); await r.ctx.close();
   if (Date.now() - r.started < 400) return; // a tap, not a hold
-  const n = r.chunks.reduce((a, c) => a + c.length, 0);
+  try {
+    const text = await transcribe(r.chunks);
+    if (text) await assistantSay(text);
+  } catch (err) { alert(err.message); }
+}
+// 16 kHz mono samples as a WAV file.
+function wavOf(chunks) {
+  const n = chunks.reduce((a, c) => a + c.length, 0);
   const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
   const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
   str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
   v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true);
   v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
   let o = 44;
-  for (const c of r.chunks) for (const x of c) { v.setInt16(o, Math.max(-1, Math.min(1, x)) * 0x7fff, true); o += 2; }
+  for (const c of chunks) for (const x of c) { v.setInt16(o, Math.max(-1, Math.min(1, x)) * 0x7fff, true); o += 2; }
+  return buf;
+}
+async function transcribe(chunks) {
+  const res = await fetch("/api/voice/transcribe", { method: "POST", body: wavOf(chunks), credentials: "same-origin", headers: { "Content-Type": "audio/wav" } });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || "Couldn't hear that");
+  return (out.text || "").trim();
+}
+
+// A call with Steward (the bell): it listens by itself, without holding a button, and reads
+// its answers aloud. While it thinks or talks it doesn't listen, so it never hears itself.
+// Mute stops listening; Hang up ends the call. The conversation stays in the panel as text.
+let stewardCall = null;
+const CALL_RATE = 16000, CALL_LOUD = 0.02, CALL_PAUSE = 0.9, CALL_LONGEST = 30;
+async function callStart() {
+  if (stewardCall) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (_) { callStatus("The browser couldn't use a microphone here (it needs https, and permission)."); return; }
+  const ctx = new AudioContext({ sampleRate: CALL_RATE });
+  const src = ctx.createMediaStreamSource(stream);
+  const node = ctx.createScriptProcessor(4096, 1, 1);
+  const c = stewardCall = { stream, ctx, node, chunks: [], pre: null, talking: false, quiet: 0, heard: 0, muted: false, busy: false, audio: null };
+  node.onaudioprocess = (e) => {
+    if (stewardCall !== c || c.muted || c.busy) return;
+    const x = e.inputBuffer.getChannelData(0);
+    let sum = 0;
+    for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+    const loud = Math.sqrt(sum / x.length) > CALL_LOUD;
+    if (loud && !c.talking) { c.talking = true; c.chunks = c.pre ? [c.pre] : []; }
+    if (!c.talking) { c.pre = new Float32Array(x); return; }
+    c.chunks.push(new Float32Array(x));
+    if (loud) { c.quiet = 0; c.heard += x.length; } else c.quiet += x.length;
+    if (c.quiet > CALL_RATE * CALL_PAUSE || c.chunks.length * 4096 > CALL_RATE * CALL_LONGEST) {
+      const chunks = c.chunks, heard = c.heard;
+      c.chunks = []; c.talking = false; c.quiet = 0; c.heard = 0; c.pre = null;
+      if (heard > CALL_RATE * 0.25) callTurn(c, chunks);
+    }
+  };
+  src.connect(node); node.connect(ctx.destination);
+  drawCall();
+}
+async function callTurn(c, chunks) {
+  c.busy = true; drawCall();
   try {
-    const res = await fetch("/api/voice/transcribe", { method: "POST", body: buf, credentials: "same-origin", headers: { "Content-Type": "audio/wav" } });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(out.error || "Couldn't hear that");
-    if (out.text && out.text.trim()) await assistantSay(out.text.trim());
-  } catch (err) { alert(err.message); }
+    const text = await transcribe(chunks);
+    if (!text || stewardCall !== c) return;
+    await assistantSay(text);
+    const answers = [...$("#steward-msgs").querySelectorAll("li:not(.hint):not(.mine)")];
+    const last = answers.length ? answers[answers.length - 1].textContent : "";
+    if (last && stewardCall === c) await callSpeak(c, last);
+  } catch (err) { if (stewardCall === c) callStatus(err.message); }
+  finally {
+    // A moment's pause after it stops talking, so the end of its own voice isn't heard.
+    if (stewardCall === c) setTimeout(() => { if (stewardCall === c) { c.busy = false; c.chunks = []; drawCall(); } }, 300);
+  }
+}
+async function callSpeak(c, text) {
+  c.speaking = true; drawCall();
+  try {
+    if (serverFeatures.includes("voice-tts")) {
+      const res = await fetch("/api/voice/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't read the answer aloud");
+      const url = URL.createObjectURL(await res.blob());
+      const a = c.audio = new Audio(url);
+      await new Promise((done) => { a.onended = a.onerror = a.onpause = done; a.play().catch(done); });
+      URL.revokeObjectURL(url);
+    } else if (window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = voiceSpeed || 1;
+      await new Promise((done) => { u.onend = u.onerror = done; speechSynthesis.speak(u); });
+    }
+  } finally { c.speaking = false; c.audio = null; }
+}
+function callEnd() {
+  const c = stewardCall;
+  if (!c) return;
+  stewardCall = null;
+  try { c.node.disconnect(); } catch (_) {}
+  c.stream.getTracks().forEach((t) => t.stop());
+  c.ctx.close().catch(() => {});
+  if (c.audio) c.audio.pause();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  drawCall();
+}
+function callStatus(text) { const s = $("#steward-callstate"); if (s) { s.textContent = text; $("#steward-callbar").hidden = false; } }
+function drawCall() {
+  const c = stewardCall, bar = $("#steward-callbar"), bell = $("#steward-call");
+  if (!bar) return;
+  bell.setAttribute("aria-pressed", String(!!c));
+  bell.title = c ? "Hang up" : "Call Steward";
+  bar.hidden = !c;
+  if (!c) { Steward.setMood("idle"); return; }
+  const state = c.muted ? "Muted" : c.speaking ? "Talking" : c.busy ? "Thinking…" : "Listening";
+  $("#steward-callstate").textContent = state;
+  const mute = $("#steward-mute");
+  mute.setAttribute("aria-pressed", String(c.muted));
+  mute.replaceChildren(iconNode(c.muted ? "mic-off" : "mic"), c.muted ? "Unmute" : "Mute");
+  Steward.setMood(c.speaking ? "speaking" : c.busy ? "thinking" : c.muted ? "idle" : "listening");
 }
 {
   const talk = $("#steward-talk");

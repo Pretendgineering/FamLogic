@@ -25,6 +25,20 @@ already shown on someone's phone can't be called back) and puts bills back as th
 **On a family display:** the TV acts only as itself, so Steward there can do only what that
 display may (Settings → Modules → Family display → What each display may do).
 
+**Talking to Steward:** hold the microphone to say one thing. Or tap the **bell** in the top
+corner of Steward's chat to call it: it listens by itself (no holding), answers aloud, and listens
+again, while the conversation stays on screen as text. **Mute** stops it listening; **Hang up**
+ends the call, as does closing the chat. It doesn't listen while it's thinking or talking, so it
+never hears itself. A call needs the microphone (the app asks first) and speech on the family's
+server or on the phone; where neither is available, there's no bell.
+
+**Its voice:** Settings → Steward's Voice in the app, or Settings → Look → Reading aloud in the
+console. Choose a tone (Calm, Young, Mature or Warm), female or male, and an American or British
+accent; **Usual** leaves it to each device. The speed slider (60% to 140%) is kept with your
+account and applies to everything read aloud to you; **Hear it** plays a sample. Voices chosen
+before these menus carry over (the British butler is Mature, male, British). How your own messages
+sound to others is a separate choice, made by an admin.
+
 Steward is optional. With it switched off, or not set up, there's no button anywhere.
 
 **Children:** switch **Children too** on in Settings → AI, then each child's own switch (console → Family → open the child): older children start with it on, younger ones off. A child can only do what they could with a tap; when they ask for more ("can I have a friend over?"), Steward sends their parents the request.

@@ -27,6 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.ui.semantics.liveRegion
+import kotlinx.coroutines.isActive
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -140,6 +147,8 @@ fun AssistantScreen(prefs: Prefs, onBack: () -> Unit) {
                     IconButton(onClick = { scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).assistantClear() }; clear++ } }) {
                         Icon(Icons.Filled.Delete, contentDescription = "Start over")
                     }
+                    CallBell(prefs)
+                    ChatOrb(prefs, "", Modifier.padding(end = 12.dp))
                 },
             )
         },
@@ -172,24 +181,70 @@ fun AssistantChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
     }
     LaunchedEffect(msgs.size, thinking) { if (msgs.isNotEmpty()) list.animateScrollToItem(0) }
 
-    fun say(text: String, spoken: Boolean) {
-        val t = text.trim()
-        if (t.isEmpty() || thinking) return
+    /** Sends what was said or typed and waits for the answer (and, if [spoken], for it to be read aloud). */
+    suspend fun ask(t: String, spoken: Boolean) {
         draft = ""
         msgs = msgs + AssistantMsg("user", t, System.currentTimeMillis())
         canUndo = false
         thinking = true
-        scope.launch {
-            try {
-                show(api().assistantSay(t, page))
-                if (spoken || Access.younger) msgs.lastOrNull()?.takeIf { it.role == "assistant" }?.let { Voice.speak(context, prefs, it.text) }
-                Assistant.refreshAll(prefs)
-            } catch (e: Exception) {
-                Toast.makeText(context, "Couldn't reach ${Access.name("assistant")}: ${e.message}", Toast.LENGTH_LONG).show()
-            }
+        StewardEye.mood = StewardEye.Mood.Thinking
+        var spokeIt = false
+        try {
+            show(api().assistantSay(t, page))
+            if (spoken || Access.younger) msgs.lastOrNull()?.takeIf { it.role == "assistant" }?.let { spokeIt = Voice.speak(context, prefs, it.text) }
+            Assistant.refreshAll(prefs)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Toast.makeText(context, "Couldn't reach ${Access.name("assistant")}: ${e.message}", Toast.LENGTH_LONG).show()
+        } finally {
             thinking = false
         }
+        // He looks at you while he reads his answer out, then goes back to looking around.
+        if (spokeIt) {
+            StewardEye.mood = StewardEye.Mood.Speaking
+            try {
+                kotlinx.coroutines.delay(400)
+                while (Voice.busy()) kotlinx.coroutines.delay(200)
+            } catch (e: kotlinx.coroutines.CancellationException) { Voice.stop(); throw e }
+        }
+        if (StewardEye.mood != StewardEye.Mood.Listening) StewardEye.mood = StewardEye.Mood.Idle
     }
+
+    fun say(text: String, spoken: Boolean) {
+        val t = text.trim()
+        if (t.isEmpty() || thinking) return
+        scope.launch { ask(t, spoken) }
+    }
+
+    // A call (the bell): listen, answer aloud, listen again, until Hang up. Muted, it doesn't
+    // listen; while it thinks or talks it doesn't either, so it never hears itself.
+    var heardNothing by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(StewardCall.on) {
+        if (!StewardCall.on) return@LaunchedEffect
+        try {
+            while (isActive && StewardCall.on) {
+                if (StewardCall.muted || thinking) { StewardCall.state = if (StewardCall.muted) "Muted" else "Thinking…"; kotlinx.coroutines.delay(200); continue }
+                StewardCall.state = "Listening"
+                StewardEye.mood = StewardEye.Mood.Listening
+                val heard = try { Voice.hear(context, prefs) { StewardCall.muted || !StewardCall.on } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                    heardNothing = e.message; StewardCall.on = false; break
+                }
+                if (heard.isBlank() || StewardCall.muted) continue
+                StewardCall.state = "Thinking…"
+                StewardEye.mood = StewardEye.Mood.Thinking
+                ask(heard.trim(), spoken = true)
+                kotlinx.coroutines.delay(300) // the end of his own voice isn't heard
+            }
+        } finally {
+            StewardEye.mood = StewardEye.Mood.Idle
+        }
+    }
+    heardNothing?.let { msg ->
+        LaunchedEffect(msg) { Toast.makeText(context, "The call ended: $msg", Toast.LENGTH_LONG).show(); heardNothing = null }
+    }
+    // Leaving the chat ends a call.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StewardCall.on = false; StewardCall.muted = false } }
 
     Column(modifier) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,6 +280,26 @@ fun AssistantChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
                 )
             }
+        }
+        if (StewardCall.on) Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val state = when {
+                StewardCall.muted -> "Muted"
+                StewardEye.mood == StewardEye.Mood.Speaking -> "Talking"
+                thinking -> "Thinking…"
+                else -> StewardCall.state
+            }
+            Text(state, Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            androidx.compose.material3.OutlinedButton(onClick = { StewardCall.muted = !StewardCall.muted; if (StewardCall.muted) Voice.stop() }) {
+                Icon(if (StewardCall.muted) Icons.Filled.MicOff else Icons.Filled.Mic, contentDescription = null, Modifier.size(18.dp))
+                Text(if (StewardCall.muted) " Unmute" else " Mute")
+            }
+            androidx.compose.material3.Button(
+                onClick = { StewardCall.on = false; Voice.stop() },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            ) { Text("Hang up") }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(draft, { draft = it.take(1000) }, Modifier.weight(1f), placeholder = { Text("Say or type…") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
@@ -311,13 +386,51 @@ private fun orbSize() = when {
     else -> 56.dp
 }
 
+/** A call with Steward, started with the bell in his chat's header. */
+object StewardCall {
+    var on by androidx.compose.runtime.mutableStateOf(false)
+    var muted by androidx.compose.runtime.mutableStateOf(false)
+    var state by androidx.compose.runtime.mutableStateOf("Listening")
+}
+
+/** The bell: starts a call (asking for the microphone first), or hangs up. Hidden where nothing can listen. */
+@Composable
+private fun CallBell(prefs: Prefs) {
+    val context = LocalContext.current
+    if (Voice.listener(context, prefs.serverFeatures) == null) return
+    val start = { StewardCall.muted = false; StewardCall.on = true }
+    val askMic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) start() else Toast.makeText(context, "A call needs the microphone. You can still type.", Toast.LENGTH_LONG).show()
+    }
+    IconButton(onClick = {
+        when {
+            StewardCall.on -> { StewardCall.on = false; Voice.stop() }
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED -> start()
+            else -> askMic.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+    }) {
+        Icon(if (StewardCall.on) Icons.Filled.CallEnd else Icons.Filled.NotificationsActive, contentDescription = if (StewardCall.on) "Hang up" else "Call ${Access.name("steward")}",
+            tint = if (StewardCall.on) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Steward's small face in the corner of his chat: it thinks, listens and looks at you as he answers. Decoration only. */
+@Composable
+private fun ChatOrb(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
+    Box(modifier.clearAndSetSemantics { }) { StewardOrb(prefs, page, 36.dp, ring = false, interactive = false) }
+}
+
 /** The bottom sheet Assistant's chat opens in. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssistantSheet(prefs: Prefs, page: String) {
     if (Assistant.sheetOpen) {
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { Assistant.sheetOpen = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Text(Access.name("steward"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(Access.name("steward"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                CallBell(prefs)
+                ChatOrb(prefs, page)
+            }
             AssistantChat(prefs, page, Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * .7f).imePadding())
         }
     }

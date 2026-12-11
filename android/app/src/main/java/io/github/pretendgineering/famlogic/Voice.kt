@@ -14,6 +14,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -109,7 +110,7 @@ object Voice {
         val slow = Access.younger
         return when (speaker(context, prefs.serverFeatures)) {
             Engine.Phone -> {
-                tts?.engine?.setSpeechRate(if (slow) 0.8f else 0.9f)
+                tts?.engine?.setSpeechRate((if (slow) 0.8f else 0.9f) * (prefs.voiceSpeed.takeIf { it > 0f } ?: 1f))
                 tts?.engine?.speak(say, TextToSpeech.QUEUE_FLUSH, null, "famlogic-${say.hashCode()}")
                 true
             }
@@ -205,6 +206,9 @@ object Voice {
             start()
         }
     }
+
+    /** True while something is being read aloud on this device. */
+    fun busy(): Boolean = runCatching { player?.isPlaying == true }.getOrDefault(false) || tts?.engine?.isSpeaking == true
 
     fun stop() {
         tts?.engine?.stop()
@@ -326,6 +330,104 @@ object Voice {
         companion object {
             const val MAX_BYTES = 16_000 * 2 * 55 // 55 seconds
         }
+    }
+
+    /**
+     * One turn of a call with Steward: listens until someone speaks and then pauses, and
+     * returns what they said ("" for nothing, or when [stop] turns true). Nothing to hold.
+     */
+    suspend fun hear(context: Context, prefs: Prefs, stop: () -> Boolean): String = when (listener(context, prefs.serverFeatures)) {
+        Engine.Phone -> phoneHear(context, stop)
+        Engine.Server -> serverHear(prefs, stop)
+        null -> throw IllegalStateException("Speech isn't available on this device")
+    }
+
+    /** Android's recognizer ends by itself when the speaker pauses. */
+    private suspend fun phoneHear(context: Context, stop: () -> Boolean): String = withContext(Dispatchers.Main) {
+        val result = CompletableDeferred<String>()
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+        try {
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onResults(results: Bundle) { result.complete(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()) }
+                override fun onError(error: Int) { result.complete("") }
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            })
+            while (!result.isCompleted) {
+                if (stop()) { recognizer.cancel(); return@withContext "" }
+                kotlinx.coroutines.delay(100)
+            }
+            result.await()
+        } finally {
+            recognizer.destroy()
+        }
+    }
+
+    /** Records until a pause after speech (by loudness), then the family's server turns it into text. */
+    @SuppressLint("MissingPermission") // the call asks for the microphone first
+    private suspend fun serverHear(prefs: Prefs, stop: () -> Boolean): String {
+        val rate = 16_000
+        val audio = withContext(Dispatchers.IO) {
+            val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            if (min <= 0) throw IllegalStateException("Couldn't use the microphone")
+            val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min * 4)
+            if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); throw IllegalStateException("Couldn't use the microphone") }
+            try {
+                r.startRecording()
+                val pause = Pause(rate)
+                val buf = ShortArray(rate / 10)
+                while (kotlin.coroutines.coroutineContext.isActive && !stop()) {
+                    val n = r.read(buf, 0, buf.size)
+                    if (n > 0 && pause.add(buf, n)) break
+                }
+                if (stop()) null else pause.speech()
+            } finally {
+                runCatching { r.stop() }
+                r.release()
+            }
+        } ?: return ""
+        return Api(prefs.serverUrl, prefs.token).transcribe(wav(audio, rate))
+    }
+
+    /**
+     * Finds one thing said in 16 kHz audio: it starts at the first loud moment (with a tenth of a
+     * second from before it) and ends at the first [quietSecs] pause after it, or after [longestSecs].
+     */
+    class Pause(private val rate: Int, private val loud: Double = 0.02, private val quietSecs: Double = 0.9, private val longestSecs: Int = 30) {
+        private val pcm = ByteArrayOutputStream()
+        private var pre: ByteArray? = null
+        private var talking = false
+        private var quiet = 0
+        private var heard = 0
+
+        /** Adds [n] samples; true once what was said has ended. */
+        fun add(samples: ShortArray, n: Int): Boolean {
+            var sum = 0.0
+            val bytes = ByteBuffer.allocate(n * 2).order(ByteOrder.LITTLE_ENDIAN)
+            for (i in 0 until n) { val x = samples[i]; sum += x.toDouble() * x; bytes.putShort(x) }
+            val isLoud = kotlin.math.sqrt(sum / n) / 32768.0 > loud
+            if (!talking) {
+                if (!isLoud) { pre = bytes.array(); return false }
+                talking = true
+                pre?.let { pcm.write(it) }
+            }
+            pcm.write(bytes.array())
+            if (isLoud) { quiet = 0; heard += n } else quiet += n
+            return quiet > rate * quietSecs || pcm.size() > rate * 2 * longestSecs
+        }
+
+        /** What was said, or null for nothing (under a quarter of a second of speech). */
+        fun speech(): ByteArray? = if (heard < rate / 4) null else pcm.toByteArray()
     }
 
     /** 16-bit mono PCM → a WAV file. */
