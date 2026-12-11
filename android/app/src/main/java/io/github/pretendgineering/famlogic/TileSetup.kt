@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -64,11 +68,12 @@ object TileSetup {
         id.startsWith("startroutine.") -> "startroutine"
         id.startsWith("countdown.") -> "countdown"
         id.startsWith("checklist.") -> "todos"
+        id.startsWith("progress.") -> "progress"
         else -> id
     }
 
     /** Tiles with settings to change (an Edit button while arranging). */
-    fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown" || id.startsWith("checklist.")
+    fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown" || id.startsWith("checklist.") || id.startsWith("progress.")
 
     fun routineId(routine: String, who: List<String>): String {
         var people = who
@@ -90,6 +95,10 @@ object TileSetup {
     /** One checklist's own tile: "checklist.<list id>" (null when [id] isn't one). */
     fun checklistId(list: String) = "checklist." + code(list)
     fun checklist(id: String): String? = if (id.startsWith("checklist.")) uncode(id.removePrefix("checklist."))?.takeIf { it.isNotEmpty() } else null
+
+    /** One Progress Tracker's own tile: "progress.<tracker id>". */
+    fun trackerId(tracker: String) = "progress." + code(tracker)
+    fun tracker(id: String): String? = if (id.startsWith("progress.")) uncode(id.removePrefix("progress."))?.takeIf { it.isNotEmpty() } else null
 
     fun countdownId(date: String, label: String): String {
         var l = label.trim().take(40)
@@ -178,6 +187,71 @@ fun ChecklistTileSetup(prefs: Prefs, current: String?, onSave: (String) -> Unit,
         confirmButton = { TextButton(enabled = pick != null, onClick = { pick?.let { onSave(TileSetup.checklistId(it.id)) } }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
+}
+
+/** The trackers a Progress tile can show (the ones this person can see), loaded when one is on Home. */
+object Trackers {
+    var list by mutableStateOf<List<org.json.JSONObject>?>(null)
+    suspend fun refresh(prefs: Prefs) {
+        runCatching { Api(prefs.serverUrl, prefs.token).call("GET", "/api/progress") }.onSuccess { o ->
+            val arr = o.optJSONArray("trackers") ?: org.json.JSONArray()
+            list = (0 until arr.length()).map { arr.getJSONObject(it) }
+        }
+    }
+}
+
+/** Which tracker a Progress tile shows. Cancel keeps it as the plain Progress Tracker button. */
+@Composable
+fun TrackerTileSetup(prefs: Prefs, current: String?, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    LaunchedEffect(Unit) { Trackers.refresh(prefs) }
+    val list = Trackers.list.orEmpty()
+    val was = current?.let { TileSetup.tracker(it) }
+    var pick by remember(list) { mutableStateOf(list.find { it.optString("id") == was }?.optString("id") ?: list.singleOrNull()?.optString("id")) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Which tracker?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (Trackers.list == null) Text("Loading trackers…")
+                else if (list.isEmpty()) Text("No trackers yet. Make one in Tools → Progress Tracker.")
+                else PickList(list.map { it.optString("id") to it.optString("title") }, pick) { pick = it }
+            }
+        },
+        confirmButton = { TextButton(enabled = pick != null, onClick = { pick?.let { onSave(TileSetup.trackerId(it)) } }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** One tracker on Home: its name, where it's at (of its goal) and a bar when it has a goal. */
+@Composable
+fun TrackerTile(prefs: Prefs, trackerId: String, height: Dp, wide: Int, tall: Int, big: Boolean, onOpen: () -> Unit) {
+    LaunchedEffect(trackerId) {
+        while (true) { Trackers.refresh(prefs); kotlinx.coroutines.delay(120_000) }
+    }
+    val t = Trackers.list?.find { it.optString("id") == trackerId }
+    val unit = t?.optString("unit").orEmpty()
+    fun num(v: Double) = if (v == Math.floor(v) && kotlin.math.abs(v) < 1e12) "%,d".format(v.toLong()) else "%,.1f".format(v)
+    fun withUnit(v: Double) = if (unit == "$") "$" + num(v) else (num(v) + if (unit.isNotEmpty()) " $unit" else "")
+    Column(
+        Modifier.fillMaxWidth().height(height).clickable(onClickLabel = "Open Progress Tracker", onClick = onOpen).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(tileIcon("progress"), contentDescription = null, modifier = Modifier.size(if (big) 28.dp else 22.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(t?.optString("title") ?: "Progress Tracker", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (t == null) {
+            Text(if (Trackers.list == null) "Loading…" else "This tracker is gone or isn't shared with you", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
+        }
+        val goal = t.optDouble("goal", 0.0)
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        Text(withUnit(t.optDouble("current", 0.0)), style = if (big || tall >= 2) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge, maxLines = 1)
+        if (goal > 0) {
+            if (wide >= 2 || tall >= 2) Text("of " + withUnit(goal), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            androidx.compose.material3.LinearProgressIndicator(progress = { (t.optDouble("percent", 0.0) / 100).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
 }
 
 /** A short vertical list to choose one from: tap a row to pick it (the picked row is highlighted). */

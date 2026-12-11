@@ -2391,7 +2391,7 @@ const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", cal
   maintenance: "house", fuel: "car", progress: "star", tools: "spark",
   "tasks.mine": "todo", "tasks.todos": "checklist", "tasks.chores": "chore", "tasks.routines": "routine" };
 // Tiles set up on the phone for one thing each ("startroutine.<code>", "checklist.<code>", "countdown.<code>").
-const SET_UP_TILE = /^(startroutine|checklist|countdown)\./;
+const SET_UP_TILE = /^(startroutine|checklist|countdown|progress)\./;
 const tileKind = (t) => t.startsWith("checklist.") ? "todos" : (SET_UP_TILE.test(t) ? t.split(".")[0] : t);
 const tileName = (t) => t.startsWith("convo.") ? "Chat Shortcut" : (TILE_NAMES[tileKind(t)] || t);
 const LEVEL_NAMES = { off: "Off", view: "View only", add: "Can add", full: "Full" };
@@ -7428,32 +7428,71 @@ const toolsOn = () => TOOL_IDS.some((id) => moduleOn(id));
 // "Switch tools on or off" shows the cards with their switches.
 let toolLast = (() => { try { return localStorage.getItem("toolLast") || ""; } catch (_) { return ""; } })();
 let toolsManaging = false;
+// Tools: a place to use the tools that are on. Wide screens: the tools down the left and the
+// chosen one beside them. Phones: each tool a box on the page that opens right there (tap it
+// again, or its name, to close it). An admin turns a tool off from its ⋯ (for the whole family)
+// and on again under More tools.
+const TOOL_ICONS = { meetings: "people", fuel: "car", progress: "star" };
+const toolsNarrow = () => matchMedia("(max-width: 720px)").matches;
+async function setToolOn(id, on) {
+  const enabled = Object.fromEntries(modules.map((x) => [x.id, !!x.enabled]));
+  enabled[id] = on;
+  try {
+    setModules(await api("PUT", "/api/admin/modules", { enabled, setupDone: true }));
+    toast(`${displayName(moduleInfo(id))} is ${on ? "on" : "off for the family"}`);
+    if (!on && location.hash === "#/" + routeOf(id)) location.hash = "#/tools"; else renderView();
+  } catch (err) { alert(err.message); }
+}
 function renderToolsPage(chosen) {
   $("#module-title").textContent = "Tools";
   $("#module-desc").textContent = "Small things for the family, side by side.";
   const box = $("#module-soon");
   box.classList.remove("soon");
+  const narrow = toolsNarrow();
   const on = TOOL_IDS.map((id) => moduleInfo(id)).filter((m) => m && m.enabled && m.available !== false);
+  const off = TOOL_IDS.map((id) => moduleInfo(id)).filter((m) => m && !m.enabled && m.available !== false);
   if (chosen) toolsManaging = false;
-  const id = toolsManaging ? "" : (chosen || (on.some((m) => m.id === toolLast) ? toolLast : (on[0] || {}).id || ""));
+  // On a phone nothing opens until it's tapped; on a wide screen the last one used (or the first).
+  const id = toolsManaging ? "" : (chosen || (narrow ? "" : (on.some((m) => m.id === toolLast) ? toolLast : (on[0] || {}).id || "")));
   if (id && !on.some((m) => m.id === id)) toolsManaging = !!isAdmin();
   if (id) { toolLast = id; try { localStorage.setItem("toolLast", id); } catch (_) {} }
   let work = box.querySelector(":scope > .tools-work");
-  if (!work || box.dataset.module !== "tools") {
+  if (!work || box.dataset.module !== "tools" || work.dataset.narrow !== String(narrow)) {
     box.dataset.module = "tools"; box.dataset.tool = "";
-    work = el("div", { class: "tools-work" }, el("nav", { class: "tools-nav", "aria-label": "Tools" }), el("div", { class: "tools-pane" }));
+    work = el("div", { class: "tools-work" + (narrow ? " boxes" : ""), "data-narrow": String(narrow) }, el("nav", { class: "tools-nav", "aria-label": "Tools" }), el("div", { class: "tools-pane" }));
     box.replaceChildren(work);
   }
-  const nav = work.querySelector(".tools-nav"), pane = work.querySelector(".tools-pane");
-  const icons = { meetings: "people", fuel: "car", progress: "star" };
+  const nav = work.querySelector(".tools-nav");
+  let pane = work.querySelector(".tools-pane");
   const current = toolsManaging ? "" : id;
-  nav.replaceChildren(...on.map((m) => {
-    const i = el("span", { class: "tool-icon", "aria-hidden": "true" }); i.innerHTML = icon(icons[m.id] || "spark");
-    return el("a", { href: "#/" + routeOf(m.id), class: "tools-link" + (m.id === current ? " on" : ""), ...(m.id === current ? { "aria-current": "page" } : {}),
-      onclick: () => { toolsManaging = false; } }, i, displayName(m));
-  }), isAdmin() ? el("button", { type: "button", class: "tools-link manage" + (toolsManaging || !on.length ? " on" : ""), onclick: () => { toolsManaging = true; renderToolsPage(); } }, "Switch tools on or off") : null);
+  const menuFor = (m) => isAdmin() ? moreButton(`More for ${displayName(m)}`, [["Disable tool", () => setToolOn(m.id, false)]]) : null;
+  const link = (m) => {
+    const i = el("span", { class: "tool-icon", "aria-hidden": "true" }); i.innerHTML = icon(TOOL_ICONS[m.id] || "spark");
+    const open = m.id === current;
+    return el("a", { href: open && narrow ? "#/tools" : "#/" + routeOf(m.id), class: "tools-link" + (open ? " on" : ""), ...(open ? { "aria-current": "page" } : {}),
+      ...(narrow ? { "aria-expanded": String(open) } : {}), onclick: () => { toolsManaging = false; } }, i, el("span", { class: "grow" }, displayName(m)),
+      narrow ? el("span", { class: "tool-chev", "aria-hidden": "true" }, open ? "▴" : "▾") : null);
+  };
+  const more = isAdmin() && off.length ? el("button", { type: "button", class: "tools-link manage" + (toolsManaging ? " on" : ""), onclick: () => {
+    toolsManaging = !(toolsManaging && narrow); // on a phone a second tap closes it
+    if (location.hash !== "#/tools") location.hash = "#/tools"; else renderToolsPage();
+  } }, "More tools") : null;
+  if (narrow) {
+    // Each tool a box; the open one holds the pane.
+    const boxes = on.map((m) => {
+      const b = el("div", { class: "panel tool-box" + (m.id === current ? " open" : "") }, el("div", { class: "tool-box-head" }, link(m), menuFor(m)));
+      if (m.id === current) b.append(pane);
+      return b;
+    });
+    nav.replaceChildren(...boxes, ...(more ? [more] : []));
+    if (toolsManaging) nav.append(pane);
+  } else {
+    nav.replaceChildren(...on.map((m) => el("div", { class: "tools-row" }, link(m), menuFor(m))), ...(more ? [more] : []));
+    if (pane.parentElement !== work) work.append(pane);
+  }
   if (!on.length && !isAdmin()) { pane.replaceChildren(el("p", { class: "muted" }, "No tools are switched on. An admin switches them on.")); return; }
-  if (toolsManaging || !id) { pane.dataset.module = "tools"; pane.dataset.tool = ""; renderToolCards(pane); return; }
+  if (toolsManaging || (!id && !narrow)) { pane.dataset.module = "tools"; pane.dataset.tool = ""; renderToolCards(pane, off); return; }
+  if (!id) { pane.replaceChildren(); pane.dataset.tool = ""; if (!on.length) nav.prepend(el("p", { class: "muted" }, "No tools are on yet.")); return; }
   // The chosen tool draws into the pane, starting fresh when it changes.
   const mod = id === "fuel" ? "garage" : id;
   if (pane.dataset.module !== mod || pane.dataset.tool !== id) {
@@ -7464,23 +7503,21 @@ function renderToolsPage(chosen) {
   else if (id === "progress") renderProgress(pane);
   else if (id === "meetings") renderMeetings(pane);
 }
+// Switching between a phone's width and a wide one redraws Tools in the other layout.
+matchMedia("(max-width: 720px)").addEventListener("change", () => { if (location.hash.startsWith("#/tools") || TOOL_IDS.some((t) => location.hash === "#/" + routeOf(t))) renderView(); });
 
-function renderToolCards(box) {
+// The tools that are off, each with Turn on (an admin's). Others see nothing to switch.
+function renderToolCards(box, off) {
   box.dataset.module = "tools";
-  const icons = { meetings: "people", fuel: "car", progress: "star" };
-  const cards = TOOL_IDS.map((id) => moduleInfo(id)).filter(Boolean).map((m) => {
-    const sw = isAdmin() ? el("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": `${m.name} on`, ...(m.enabled ? { checked: "" } : {}) }) : null;
-    if (sw) sw.addEventListener("change", async () => {
-      const enabled = Object.fromEntries(modules.map((x) => [x.id, !!x.enabled]));
-      enabled[m.id] = sw.checked;
-      try { setModules(await api("PUT", "/api/admin/modules", { enabled, setupDone: true })); renderToolsPage(); } catch (err) { alert(err.message); sw.checked = !sw.checked; }
-    });
-    const shape = el("span", { class: "tool-icon" }); shape.innerHTML = icon(icons[m.id] || "spark");
-    return el("div", { class: "panel tool-card" + (m.enabled ? "" : " off") }, el("div", { class: "row" }, shape, el("h2", { class: "grow" }, displayName(m)), sw),
+  const list = off || TOOL_IDS.map((id) => moduleInfo(id)).filter((m) => m && !m.enabled && m.available !== false);
+  if (!list.length) { box.replaceChildren(el("p", { class: "muted" }, "Every tool is on.")); return; }
+  const cards = list.map((m) => {
+    const shape = el("span", { class: "tool-icon" }); shape.innerHTML = icon(TOOL_ICONS[m.id] || "spark");
+    return el("div", { class: "panel tool-card off" }, el("div", { class: "row" }, shape, el("h2", { class: "grow" }, displayName(m))),
       el("p", { class: "muted small" }, m.description),
-      m.enabled ? el("a", { class: "button", href: "#/" + routeOf(m.id) }, "Open") : el("p", { class: "muted small" }, isAdmin() ? "Switched off." : "Switched off. An admin switches it on."));
+      isAdmin() ? el("button", { type: "button", class: "tonal", onclick: () => setToolOn(m.id, true) }, "Turn on") : el("p", { class: "muted small" }, "An admin switches it on."));
   });
-  box.replaceChildren(el("div", { class: "tool-grid" }, ...cards));
+  box.replaceChildren(el("h2", { class: "tools-more-title" }, "More tools"), el("div", { class: "tool-grid" }, ...cards));
 }
 
 

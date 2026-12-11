@@ -1709,13 +1709,18 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 .tools-link .tool-icon svg { width: 20px; height: 20px; display: block; }
 .tools-link.manage { margin-top: 8px; border-top: 1px solid var(--line); border-radius: 0 0 14px 14px; font-weight: 500; color: var(--muted); }
 .tools-pane { min-width: 0; }
-/* Phones: the tools as a wrapping row above the tool, which gets the full width. */
-@media (max-width: 720px) {
-  .tools-work { grid-template-columns: 1fr; }
-  .tools-nav { position: static; flex-direction: row; flex-wrap: wrap; }
-  .tools-link { padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; }
-  .tools-link.manage { margin-top: 0; border-radius: 999px; }
-}
+.tools-row, .tool-box-head { display: flex; align-items: center; gap: 2px; }
+.tools-row .tools-link, .tool-box-head .tools-link { flex: 1; min-width: 0; }
+.tools-more-title { margin: 0 0 12px; }
+/* Phones: each tool its own box on the page, opening right there. */
+.tools-work.boxes { grid-template-columns: 1fr; }
+.tools-work.boxes .tools-nav { position: static; gap: 12px; }
+.tool-box { padding: 6px; }
+.tool-box.open { padding-bottom: 12px; }
+.tool-box .tools-link.on { background: transparent; color: var(--text); }
+.tool-box .tools-pane { padding: 6px 8px 0; }
+.tool-chev { color: var(--muted); }
+.tools-work.boxes .tools-link.manage { margin-top: 0; border: 0; border-radius: 14px; }
 .tool-icon svg { width: 1.6rem; height: 1.6rem; }
 .progress-bar { height: .5rem; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: .3rem; }
 .progress-bar > span { display: block; height: 100%; background: var(--secondary); border-radius: inherit; }
@@ -1849,3 +1854,4 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .suggest-size { width: 5.5em; }
 .suggest-head .icon-btn { background: transparent; border: 0; box-shadow: none; padding: 0; width: 40px; height: 40px; display: grid; place-items: center; color: var(--text); }
 .suggest-head .icon-btn svg { width: 20px; height: 20px; }
+.tools-link .grow { flex: 1; min-width: 0; }

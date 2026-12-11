@@ -145,7 +145,7 @@ var convoTile = regexp.MustCompile(`^convo\.[A-Za-z0-9_-]{1,64}$`)
 // routine" button for one routine ("startroutine.<routine id>"), one checklist ("checklist.<list id>") or a countdown to the person's own
 // date and label ("countdown.<base64url of 2027-01-31|Label>"). What they point at is checked when
 // they're used (a routine the person can no longer start just says so), not here.
-var configuredTile = regexp.MustCompile(`^(startroutine\.[A-Za-z0-9_-]{1,240}|checklist\.[A-Za-z0-9_-]{1,240}|countdown\.[A-Za-z0-9_-]{1,240})$`)
+var configuredTile = regexp.MustCompile(`^(startroutine\.[A-Za-z0-9_-]{1,240}|progress\.[A-Za-z0-9_-]{1,240}|checklist\.[A-Za-z0-9_-]{1,240}|countdown\.[A-Za-z0-9_-]{1,240})$`)
 
 // Tile sizes: "WxH" (1-3 columns wide, 1-2 rows tall), and the older half/wide/big.
 var tileSizes = []string{"1x1", "2x1", "3x1", "1x2", "2x2", "3x2", "half", "wide", "big"}
