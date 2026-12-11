@@ -43,7 +43,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -94,7 +93,7 @@ suspend fun loadBoard(prefs: Prefs): BoardData {
     }
 }
 
-/** The home tile: the newest few posts, on a cork-coloured board. Tapping opens the board. */
+/** The home tile: the newest few posts, in the theme's colours. Tapping opens the board. */
 @Composable
 fun BoardTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
     var data by remember { mutableStateOf<BoardData?>(null) }
@@ -102,20 +101,20 @@ fun BoardTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean) {
     val d = data
     val shown = d?.posts?.take(if (tall >= 2) 3 else 1) ?: emptyList()
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFFFF1A8)).clickable(onClickLabel = "Open Bulletin Board") { Board.open = true }.padding(14.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClickLabel = "Open Bulletin Board") { Board.open = true }.padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (tall >= 2 || wide >= 3) Text("📌 Bulletin Board", color = Color(0xFF6B5E20), style = MaterialTheme.typography.labelLarge)
+        if (tall >= 2 || wide >= 3) Text("📌 Bulletin Board", color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
         when {
-            d == null -> Text("…", color = Color(0xFF8A7A30))
+            d == null -> Text("…", color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
             shown.isEmpty() -> Text(if (d.canPost) "Nothing posted. Tap to post for the family." else "Nothing posted right now.",
-                Modifier.weight(1f), color = Color(0xFF8A7A30), style = MaterialTheme.typography.bodyLarge)
+                Modifier.weight(1f), color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyLarge)
             else -> shown.forEachIndexed { i, p ->
-                if (i > 0) HorizontalDivider(color = Color(0x336B5E20))
-                Text(p.text, color = Color(0xFF3A3210), maxLines = if (shown.size == 1) 4 else 2, overflow = TextOverflow.Ellipsis,
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.2f))
+                Text(p.text, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = if (shown.size == 1) 4 else 2, overflow = TextOverflow.Ellipsis,
                     style = if (shown.size == 1 && wide * tall >= 4) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
                 if (tall >= 2 || wide >= 2) Text("— " + listOf(p.byName, d.groupName(p.circle)).filter { it.isNotEmpty() }.joinToString(" · "),
-                    color = Color(0xFF6B5E20), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
         }
     }

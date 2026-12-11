@@ -210,9 +210,7 @@ fun StartRoutineDialog(prefs: Prefs, routines: List<Routine>, people: List<Membe
         title = { Text(pick?.let { "Start ${it.list.title}" } ?: "Start a routine") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (routines.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    routines.forEach { r -> FilterChip(selected = pick == r, onClick = { pick = r }, label = { Text(r.list.title) }) }
-                }
+                if (routines.size > 1) OptionPicker("Routine", routines.indices.map { it.toString() }, pick?.let { routines.indexOf(it).toString() } ?: "", { pick = routines[it.toInt()] }) { i -> i.toIntOrNull()?.let { routines.getOrNull(it)?.list?.title } ?: "Choose one" }
                 val shownIds = people.map { it.id }.toSet()
                 PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "For", none = "Nobody yet",
                     extras = FamilyDisplay.displays.filter { (id, _) -> id !in shownIds }.map { (id, n) -> PickExtra(id, "$n (TV)") })
@@ -342,14 +340,9 @@ private fun RoutineConditions(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (placeNames.isEmpty()) Text("Add places on the Map to start or end a routine there.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else {
-            Text("Only comes on once they're at (at once if they're already there)", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                placeNames.forEach { n -> FilterChip(selected = n in startArrive, onClick = { setStart(if (n in startArrive) startArrive - n else startArrive + n) }, label = { Text(n) }) }
-            }
-            Text("Ends early when they leave", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                placeNames.forEach { n -> FilterChip(selected = n in endLeave, onClick = { setLeave(if (n in endLeave) endLeave - n else endLeave + n) }, label = { Text(n) }) }
-            }
+            val pl = placeNames.map { PickExtra(it, it) }
+            PeoplePicker(emptyList(), startArrive, setStart, label = "Starts once they're at", none = "Anywhere", extras = pl, extraEmoji = "📍", showAll = false)
+            PeoplePicker(emptyList(), endLeave, setLeave, label = "Ends early when they leave", none = "Nowhere", extras = pl, extraEmoji = "📍", showAll = false)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(endDone, setDone)

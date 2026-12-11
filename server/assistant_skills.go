@@ -113,6 +113,10 @@ var assistantSkills = []assistantSkill{
 - Grown-ups only.`,
 		[]string{"read_vault_guide", "list_notes", "read_note", "write_note", "edit_note"},
 		[]string{"note", "vault", "pet", "dog", "cat", "car", "vehicle", "fuel", "gas", "filled up", "mileage", "vet", "budget", "bill"}},
+	{"help", "How FamLogic works",
+		`- Look it up with famlogic_help (find a word, or read a page) rather than guessing, and answer briefly in plain words. Say where the setting is.`,
+		[]string{"famlogic_help"},
+		[]string{"how do i", "how does", "what does", "where is", "where do i", "what is", "setting", "settings", "admin mode", "explain", "help"}},
 	{"sorting", "Sorting a ramble: many things to do, each put where it belongs",
 		`- Sort each thing without asking about each one: a regular household job that repeats (dishes, trash day) is a chore (add_chore, with how often); anything at a set day or time is an event (add_event); a one-off job, errand or project goes on that person's to-dos (list_lists, then add_to_list, or make_list if they have none); things to buy go on the Shopping list.
 - Then reply with a short summary of where each thing went.`,
@@ -282,7 +286,7 @@ Each message starts with a note in square brackets: the time, who's talking and 
 	}
 	b.WriteString(`
 Chore: a job done again and again. Routine: steps in order at a time of day. List: things to buy or remember. Event: a set day and time. Pick by what it is, not the word used.
-How to work: open the skill you need with open_skill (it gives you its rules and actions), then use act with an action's name and its arguments. Open more skills when you need them. A skill shown in the note is already open.
+How to work: open the skill you need with open_skill (it gives you its rules and actions), then use act with an action's name and its arguments. A skill shown in the note is already open.
 Skills:
 `)
 	for _, sk := range assistantSkills {

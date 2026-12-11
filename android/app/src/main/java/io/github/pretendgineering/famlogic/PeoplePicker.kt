@@ -62,13 +62,21 @@ fun PeoplePicker(
     extras: List<PickExtra> = emptyList(),
     startOpen: Boolean = false,
     extraEmoji: String = "📺",
+    // The calendar's "Just me" (my own calendar): a row of its own, null where it isn't offered.
+    // Others can still be tagged with it; Everyone and Just me turn each other off.
+    justMe: Boolean? = null,
+    onJustMe: (Boolean) -> Unit = {},
+    me: Member? = null,
+    // false: no Everyone row (places, say, where "all of them" isn't a thing).
+    showAll: Boolean = true,
 ) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
     val ids = people.map { it.id } + extras.map { it.id }
     val all = ids.isNotEmpty() && ids.all { it in chosen }
     val names = people.filter { it.id in chosen }.map { it.name } + extras.filter { it.id in chosen }.map { it.name }
     val summary = when {
-        all && ids.size > 1 -> "Everyone"
+        all && ids.size > 1 && showAll -> "Everyone"
+        justMe == true -> if (names.isEmpty()) "Just me" else "Me, " + names.take(3).joinToString(", ") + if (names.size > 3) " and ${names.size - 3} more" else ""
         names.isEmpty() -> none
         names.size > 3 -> names.take(3).joinToString(", ") + " and ${names.size - 3} more"
         else -> names.joinToString(", ")
@@ -93,11 +101,15 @@ fun PeoplePicker(
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                    if (ids.size > 1) PickRow(all, "Everyone", { onChange(if (all) emptySet() else chosen + ids) }) {
+                    if (ids.size > 1 && showAll) PickRow(all, "Everyone", { if (!all) onJustMe(false); onChange(if (all) emptySet() else chosen + ids) }) {
                         Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
                             Text("★", color = MaterialTheme.colorScheme.onSecondary)
                         }
                     }
+                    if (justMe != null) PickRow(justMe, "Just me (my own calendar)", {
+                        onJustMe(!justMe)
+                        if (!justMe && all) onChange(emptySet())
+                    }) { if (me != null) Avatar(me, 28) else Avatar("Me", "🙂", "#7d7a90", 28) }
                     people.forEach { p ->
                         PickRow(p.id in chosen, p.name, { onChange(if (p.id in chosen) chosen - p.id else chosen + p.id) }) { Avatar(p, 28) }
                     }
@@ -128,5 +140,38 @@ private fun PickRow(on: Boolean, name: String, onToggle: () -> Unit, face: @Comp
         Spacer(Modifier.width(12.dp))
         Text(name, Modifier.weight(1f).padding(vertical = 10.dp), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
             color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/**
+ * One choice from a short list, the same look as [PeoplePicker]: a closed bar showing what's
+ * chosen; tapped, it opens a list, one choice a row, lit when chosen. Picking one closes it.
+ */
+@Composable
+fun OptionPicker(label: String, options: List<String>, chosen: String, onPick: (String) -> Unit, names: (String) -> String = { it }) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+    Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = if (open) "Close the list" else "Open the list") { open = !open }
+                .semantics { stateDescription = if (open) "Open" else "Closed" }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(10.dp))
+            Text(names(chosen), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.padding(start = 6.dp).rotate(turn))
+        }
+        AnimatedVisibility(open) {
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    options.forEach { o -> PickRow(o == chosen, names(o), { onPick(o); open = false }) { } }
+                }
+            }
+        }
     }
 }

@@ -436,6 +436,11 @@ private fun NavBarCard(prefs: Prefs, features: Set<String>) {
             onClick = { prefs.assistantSide = if (left) "right" else "left" },
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         ) { Text(if (left) "Move ${Access.name("steward")} to the right" else "Move ${Access.name("steward")} to the left") }
+        if (Assistant.available(prefs) && !Access.isChild) {
+            var inChat by remember { mutableStateOf(prefs.stewardInChat) }
+            SwitchRow(title = "${Access.name("steward")} at the top of Chat", detail = "Off: Chat shows only your family's chats. ${Access.name("steward")} is still in the corner.",
+                checked = inChat, onChange = { inChat = it; prefs.stewardInChat = it })
+        }
     }
 }
 

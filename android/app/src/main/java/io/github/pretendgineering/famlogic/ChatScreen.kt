@@ -324,7 +324,7 @@ private fun ConversationList(
             }
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
             // Assistant, pinned at the top when the family has it.
-            if (Assistant.available(prefs) && !Access.isChild) item(key = "steward") { // the ongoing conversation is for grown-ups
+            if (Assistant.available(prefs) && !Access.isChild && prefs.stewardInChat) item(key = "steward") { // the ongoing conversation is for grown-ups
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpen("steward") }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

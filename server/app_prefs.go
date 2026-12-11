@@ -20,6 +20,7 @@ var appPrefKeys = map[string]int{
 	"hiddenModules": 1000, // modules they hid for themselves, comma-separated
 	"darkMode":      6,    // "system", "light" or "dark"
 	"hobbitMeals":   5,    // Hobbit Door's secret: "true" or "false"
+	"stewardInChat": 5,    // "false": no Steward chat at the top of Chat (Steward is still in the corner)
 }
 
 // HomePreset is a saved Home layout a person can switch to (an empty one is allowed).

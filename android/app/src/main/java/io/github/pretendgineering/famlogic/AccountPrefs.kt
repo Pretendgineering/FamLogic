@@ -26,6 +26,7 @@ object AccountPrefs {
         Key("navTabs", "nav_tabs", { it.navTabs }) { p, v -> p.navTabs = v },
         Key("navOnHome", "nav_on_home", { it.navOnHome.toString() }) { p, v -> p.navOnHome = v != "false" },
         Key("stewardSide", "steward_side", { it.assistantSide }) { p, v -> if (v == "left" || v == "right") p.assistantSide = v },
+        Key("stewardInChat", "steward_in_chat", { it.stewardInChat.toString() }) { p, v -> p.stewardInChat = v != "false" },
         Key("homeColumns", "home_columns", { if (it.homeColumns == 0) "" else it.homeColumns.toString() }) { p, v ->
             v.toIntOrNull()?.takeIf { it in 2..5 }?.let { p.homeColumns = it; HomeLayout.columns = it }
         },

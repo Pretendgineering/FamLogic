@@ -2258,6 +2258,15 @@ function avatarOf(m) {
   return el("div", { class: "avatar" + (m.emoji ? " emoji" : "") + (m.photo ? " photo" : ""), style: faceStyle(m) }, m.photo ? "" : m.emoji || initial(m.name));
 }
 
+// The Family list's groups: a name and one line each.
+const FAMILY_GROUPS = {
+  admin: ["Admins", "Grown-ups who run the family's FamLogic: people, modules and settings. Admin Mode lets them manage children's things."],
+  parent: ["Adults", "Everything for themselves; others' personal things only when shared with them."],
+  grandparent: ["Grandparents", "The app for themselves, with bigger buttons if they like. No admin pages."],
+  older_child: ["Older children", "Sign in with a password. A parent sets what they can use."],
+  younger_child: ["Younger children", "Sign in with a join code from a parent. A parent sets what they can use."],
+  dependent: ["Not using the app", "Babies and others without an account: tagged and in profiles, but they don't sign in."],
+};
 const ACCESS_LABELS = { display: "Family display", admin: "Admin", parent: "Parent", grandparent: "Grandparent", older_child: "Older child", younger_child: "Younger child", dependent: "Doesn't use the app" };
 const displayName = (m) => m.name;
 
@@ -2276,8 +2285,24 @@ function renderFamily() {
     el("div", { class: "acc-head" }, el("div", { class: "grow" }, el("div", { class: "title" }, "You're not in the family list yet"),
       el("div", { class: "sub" }, "Make your own account so you're on the map and in chats. The admin password stays, for recovery.")),
       el("button", { type: "button", class: "tonal", onclick: () => openSetupStep("You") }, "Add yourself"))) : null;
-  $("#family-list").replaceChildren(...(meRow ? [meRow] : []), ...people.map((m) => {
-    const access = m.access || (m.role === "child" ? "younger_child" : m.role === "dependent" ? "dependent" : "parent");
+  // Grouped by role, each group with one line about the role (not repeated under each person).
+  const accessOf = (m) => m.access || (m.role === "child" ? "younger_child" : m.role === "dependent" ? "dependent" : "parent");
+  const order = ["admin", "parent", "grandparent", "older_child", "younger_child", "dependent"];
+  const sorted = [...people].sort((a, b) => (order.indexOf(accessOf(a)) + 99) % 99 - (order.indexOf(accessOf(b)) + 99) % 99);
+  let lastGroup = "";
+  const rowsOut = [];
+  sorted.forEach((m) => {
+    const g = accessOf(m);
+    if (g !== lastGroup) {
+      lastGroup = g;
+      rowsOut.push(el("li", { class: "acc-group" }, el("h3", {}, FAMILY_GROUPS[g] ? FAMILY_GROUPS[g][0] : (ACCESS_LABELS[g] || g)),
+        FAMILY_GROUPS[g] ? el("p", { class: "muted small" }, FAMILY_GROUPS[g][1]) : null));
+    }
+    rowsOut.push(familyRow(m));
+  });
+  $("#family-list").replaceChildren(...(meRow ? [meRow] : []), ...rowsOut);
+  function familyRow(m) {
+    const access = accessOf(m);
     let control;
     if (!roles || !isAdmin() || access === "dependent") {
       control = el("span", { class: "badge" + (access === "admin" ? " on" : "") }, ACCESS_LABELS[access] || access);
@@ -2295,9 +2320,7 @@ function renderFamily() {
         catch (err) { alert(err.message); control.value = access; }
       });
     }
-    const sub = access === "dependent" ? "Non-user member"
-      : access === "younger_child" ? "Signs in with a join code from a parent (no password)"
-      : isAdmin() ? account(m) : "";
+    const sub = access === "dependent" || access === "younger_child" ? "" : isAdmin() ? account(m) : "";
     const opens = canSetUp && access !== "dependent";
     // The cue: a child's settings are a parent's to set; adults just see a note.
     const cue = access === "younger_child" || access === "older_child" ? el("span", { class: "acc-cue" }, "Set what they can use") : null;
@@ -2333,7 +2356,7 @@ function renderFamily() {
       if (accessOpen.has(m.id)) fillAccess(m, body);
     }
     return el("li", { class: "acc" }, head, body);
-  }));
+  }
   if (!people.length) $("#family-list").append(el("li", { class: "muted" }, "Nobody yet. Invite the first person."));
   // The end-of-day wrap-up (parents).
   if (isAdmin() && !renderFamily.wrapLoaded) {
@@ -2429,8 +2452,7 @@ const summaryBox = (lines) => (lines && lines.length) ? el("div", { class: "acc-
 async function fillAccess(m, body) {
   const access = m.access || "parent";
   if (access === "parent" || access === "admin" || access === "dependent" || access === "display") {
-    body.replaceChildren(...[access === "parent" || access === "admin" ? el("p", { class: "acc-note" }, "Grown-ups can use everything, and arrange their own home screen in the app.") : null,
-      summaryBox(accessSummaries[m.id])].filter(Boolean));
+    body.replaceChildren(...[summaryBox(accessSummaries[m.id])].filter(Boolean));
     return;
   }
   if (!accessData.has(m.id)) body.replaceChildren(el("p", { class: "acc-note" }, "Loading…"));

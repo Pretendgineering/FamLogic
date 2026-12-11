@@ -541,11 +541,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                 // A fence: arriving there while it's due sends a reminder.
                 val fences = (prefs.fenceNames.values.distinct().sorted() + listOfNotNull(fence.ifEmpty { null })).distinct()
                 if (fences.isNotEmpty()) {
-                    Text("Remind at a fence", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = fence == "", onClick = { fence = "" }, label = { Text("None") })
-                        fences.forEach { f -> FilterChip(selected = fence == f, onClick = { fence = f }, label = { Text(f) }) }
-                    }
+                    OptionPicker("Remind at a fence", listOf("") + fences, fence, { fence = it }) { it.ifEmpty { "None" } }
                 }
                 // It can start later on the day it's due: at a time, or once someone it's for gets somewhere.
                 Text("Starts", style = MaterialTheme.typography.labelLarge)
@@ -557,10 +553,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                     }, label = { Text(if (starts == "") "At a time…" else "At $starts") })
                 }
                 val arriveAt = (prefs.fenceNames.values.distinct().sorted() + listOfNotNull(startArrive.ifEmpty { null })).distinct()
-                if (arriveAt.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = startArrive == "", onClick = { startArrive = "" }, label = { Text("Not on arriving") })
-                    arriveAt.forEach { f -> FilterChip(selected = startArrive == f, onClick = { startArrive = f }, label = { Text("Once at $f") }) }
-                }
+                if (arriveAt.isNotEmpty()) OptionPicker("Once someone gets to", listOf("") + arriveAt, startArrive, { startArrive = it }) { it.ifEmpty { "Not on arriving" } }
                 // A repeating chore can end without being done: missed at a cutoff, or on leaving a place.
                 if (every.isNotEmpty()) {
                     Text("Missed if not done", style = MaterialTheme.typography.labelLarge)
@@ -572,10 +565,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                         }, label = { Text(if (ends == "") "By a time…" else "By $ends") })
                     }
                     val leaveAt = (prefs.fenceNames.values.distinct().sorted() + listOfNotNull(endLeave.ifEmpty { null })).distinct()
-                    if (leaveAt.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = endLeave == "", onClick = { endLeave = "" }, label = { Text("Not on leaving") })
-                        leaveAt.forEach { f -> FilterChip(selected = endLeave == f, onClick = { endLeave = f }, label = { Text("Leaving $f") }) }
-                    }
+                    if (leaveAt.isNotEmpty()) OptionPicker("On leaving", listOf("") + leaveAt, endLeave, { endLeave = it }) { it.ifEmpty { "Not on leaving" } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("From ", style = MaterialTheme.typography.labelLarge)

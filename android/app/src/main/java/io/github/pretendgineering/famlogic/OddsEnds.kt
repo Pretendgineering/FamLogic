@@ -716,13 +716,8 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it.take(200) }, label = { Text("Item") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Who", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = who.isEmpty(), onClick = { who = "" }, label = { Text("Anyone") })
-                    people.filter { it.role != "dependent" && !it.display }.forEach { p ->
-                        FilterChip(selected = who == p.id, onClick = { who = p.id }, label = { Text(p.name) })
-                    }
-                }
+                val whoCan = people.filter { it.role != "dependent" && !it.display }
+                OptionPicker("Who", listOf("") + whoCan.map { it.id }, who, { who = it }) { id -> whoCan.find { it.id == id }?.name ?: "Anyone" }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         val c = java.util.Calendar.getInstance()
@@ -749,22 +744,14 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
                         if (startTime.isNotEmpty()) TextButton(onClick = { startTime = "" }) { Text("Any time") }
                     }
                     if (places.isNotEmpty() || startArrive.isNotEmpty()) {
-                        Text("Starts once they get to", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = startArrive.isEmpty(), onClick = { startArrive = "" }, label = { Text("Anywhere") })
-                            (places + listOfNotNull(startArrive.ifEmpty { null })).distinct().forEach { f -> FilterChip(selected = startArrive == f, onClick = { startArrive = f }, label = { Text(f) }) }
-                        }
+                        OptionPicker("Starts once they get to", listOf("") + (places + listOfNotNull(startArrive.ifEmpty { null })).distinct(), startArrive, { startArrive = it }) { it.ifEmpty { "Anywhere" } }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { pickDayTime(context, endsAt) { endsAt = it } }) { Text(if (endsAt.isEmpty()) "Ends on a day…" else "Ends $endsAt") }
                         if (endsAt.isNotEmpty()) TextButton(onClick = { endsAt = "" }) { Text("Doesn't end") }
                     }
                     if (places.isNotEmpty() || endLeave.isNotEmpty()) {
-                        Text("Ends when they leave", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = endLeave.isEmpty(), onClick = { endLeave = "" }, label = { Text("Nowhere") })
-                            (places + listOfNotNull(endLeave.ifEmpty { null })).distinct().forEach { f -> FilterChip(selected = endLeave == f, onClick = { endLeave = f }, label = { Text(f) }) }
-                        }
+                        OptionPicker("Ends when they leave", listOf("") + (places + listOfNotNull(endLeave.ifEmpty { null })).distinct(), endLeave, { endLeave = it }) { it.ifEmpty { "Nowhere" } }
                     }
                 }
                 OutlinedTextField(url, { url = it.take(500).trim() }, label = { Text("Link (optional)") }, placeholder = { Text("https://…") }, singleLine = true,

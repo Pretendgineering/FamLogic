@@ -26,7 +26,7 @@ import (
 
 // actionScope: the key scope each action needs.
 var actionScope = map[string]string{
-	"web_search": "read", "list_reminders": "people", "add_reminder": "people", "list_pantry": "meals", "add_pantry": "meals", "list_routines": "lists", "add_routine": "lists", "start_routine": "lists", "list_vehicles": "vehicles", "log_fuel": "vehicles", "log_service": "vehicles", "list_people": "people", "read_feed": "feed", "ask_a_parent": "people",
+	"web_search": "read", "famlogic_help": "people", "list_reminders": "people", "add_reminder": "people", "list_pantry": "meals", "add_pantry": "meals", "list_routines": "lists", "add_routine": "lists", "start_routine": "lists", "list_vehicles": "vehicles", "log_fuel": "vehicles", "log_service": "vehicles", "list_people": "people", "read_feed": "feed", "ask_a_parent": "people",
 	"list_chores": "chores", "add_chore": "chores", "complete_chore": "chores", "list_rewards": "chores",
 	"list_events": "calendar", "add_event": "calendar", "edit_event": "calendar", "delete_event": "calendar",
 	"list_lists": "lists", "add_to_list": "lists", "make_list": "lists", "tick_list_item": "lists", "edit_list_item": "lists", "remove_list_item": "lists",

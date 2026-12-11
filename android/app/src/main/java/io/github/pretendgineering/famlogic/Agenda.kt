@@ -437,21 +437,13 @@ private fun EventDialog(prefs: Prefs, people: List<Member>, existing: CalEventFu
                     TextButton(onClick = { pickTime(until) { until = it } }) { Text(until) }
                 }
                 OutlinedTextField(where, { where = it.take(100) }, label = { Text("Where (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Repeats", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    REPEAT_CHOICES.forEach { (id, label) -> FilterChip(selected = every == id, onClick = { every = id }, label = { Text(label) }) }
-                    if (every == "keep") FilterChip(selected = true, onClick = {}, label = { Text("As set elsewhere") })
+                OptionPicker("Repeats", REPEAT_CHOICES.map { it.first } + listOfNotNull(if (every == "keep") "keep" else null), every, { every = it }) { id ->
+                    REPEAT_CHOICES.find { it.first == id }?.second ?: "As set elsewhere"
                 }
-                PeoplePicker(people, who, { who = it }, none = "The whole family (and the TV)")
+                PeoplePicker(people, who, { who = it }, none = "The whole family (and the TV)",
+                    justMe = if (canPersonal) personal else null, onJustMe = { personal = it }, me = people.find { it.id == prefs.memberId })
                 Text("Tag some people to keep it to them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
-                if (canPersonal) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Just me (my own calendar)")
-                        Text("Only you and the people you tag see it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(personal, { personal = it }, colors = accentSwitch())
-                }
                 if (existing != null && existing.canDelete) TextButton(onClick = {
                     if (existing.rrule.isNotEmpty() && at > 0) askScope = true
                     else scope.launch { runCatching { Api(prefs.serverUrl, prefs.token).deleteEvent(existing.id) }; onDone() }

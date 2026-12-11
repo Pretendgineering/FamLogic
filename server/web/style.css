@@ -796,7 +796,7 @@ button.danger { background: var(--danger); color: #fff; }
 .acc-head.opens:hover { background: var(--surface-2); }
 .acc-head .grow { flex: 1; min-width: 0; }
 .acc-head .acc-caret { margin-left: 0; }
-.acc-cue { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-family: inherit; font-weight: 600; font-size: .72rem; vertical-align: middle; background: color-mix(in srgb, var(--secondary) 18%, transparent); color: var(--secondary); }
+.acc-cue { display: inline-block; white-space: nowrap; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-family: inherit; font-weight: 600; font-size: .72rem; vertical-align: middle; background: color-mix(in srgb, var(--secondary) 18%, transparent); color: var(--secondary); }
 .acc-head .title { font-family: var(--serif); font-weight: 700; font-size: 1.05rem; }
 .acc-head .sub { color: var(--muted); font-size: .85rem; }
 .acc-caret { margin-left: auto; width: 22px; height: 22px; color: var(--muted); transition: transform .2s; }
@@ -1865,3 +1865,9 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .weather-spots { margin: 0; padding-left: 18px; }
 .weather-settings h3 { margin: 10px 0 4px; font-size: .95em; }
 .weather-settings .who-list { display: grid; gap: 2px; }
+/* Family: grouped by role */
+.acc-group { list-style: none; padding: 14px 4px 4px; border: none; background: none; }
+.acc-group:first-child { padding-top: 0; }
+.acc-group h3 { margin: 0; font-size: 1rem; }
+.acc-group p { margin: 2px 0 0; }
+@media (max-width: 480px) { .acc-cue { display: none; } }

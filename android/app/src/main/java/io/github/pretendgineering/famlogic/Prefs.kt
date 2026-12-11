@@ -285,6 +285,10 @@ class Prefs(context: Context) {
         get() = liveNavTabs.value ?: (sp.getString("nav_tabs", "") ?: "")
         set(v) { sp.edit { putString("nav_tabs", v) }; liveNavTabs.value = v; AccountPrefs.changed(app, "nav_tabs") }
     /** Which side the assistant's button sits on, in the bottom bar and when it floats: "right" (usual) or "left". */
+    /** Whether Steward's chat sits at the top of Chat (on unless switched off; kept with the account). */
+    var stewardInChat: Boolean
+        get() = liveStewardInChat.value ?: sp.getBoolean("steward_in_chat", true)
+        set(v) { sp.edit { putBoolean("steward_in_chat", v) }; liveStewardInChat.value = v; AccountPrefs.changed(app, "steward_in_chat") }
     var assistantSide: String
         get() = liveSide.value ?: (sp.getString("steward_side", "right") ?: "right")
         set(v) { sp.edit { putString("steward_side", v) }; liveSide.value = v; AccountPrefs.changed(app, "steward_side") }
@@ -387,6 +391,7 @@ class Prefs(context: Context) {
         // The bottom bar's look, read on screen: a change in Settings shows at once (no restart).
         // Null until changed on this run; the saved value is read then.
         private val liveSide = androidx.compose.runtime.mutableStateOf<String?>(null)
+        private val liveStewardInChat = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
         private val liveNavTabs = androidx.compose.runtime.mutableStateOf<String?>(null)
         private val liveNavOnHome = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
         const val DEFAULT_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
