@@ -1807,6 +1807,8 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .screen-access legend { font-weight: 600; padding: 0 4px; }
 .screen-access-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .screen-access-row select { min-width: 9em; }
+.screen-access-kids { display: grid; gap: 8px; padding: 4px 0 10px; }
+.screen-access-kids > button { justify-self: start; }
 
 /* Calendar: the View menu and the Calendars checkboxes, side by side */
 .cal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

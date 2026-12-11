@@ -7500,30 +7500,52 @@ function screensaverPanel(redraw, b) {
 // The apps on each display's launcher: on the home row, in the app drawer, or hidden; and
 // where an app installed later goes. A display reports what's installed; grown-ups place them.
 function launcherAppsPanel() {
-  const title = "Apps on each display";
+  const title = "Each display";
   const box = el("div", {}, el("h2", {}, title), el("p", { class: "muted small" }, "Loading…"));
   const PLACES = [["home", "Home row"], ["drawer", "App drawer"], ["hidden", "Hidden"]];
+  const MODES = [["tv", "TV"], ["display", "Shared display"], ["kids", "Kids' tablet"]];
   const draw = async () => {
     let d;
     try { d = await api("GET", "/api/launcher"); } catch (err) { box.replaceChildren(el("h2", {}, title), el("p", { class: "muted" }, err.message)); return; }
-    const shown = d.displays.filter((x) => x.installed.length);
-    if (!shown.length) { box.replaceChildren(el("h2", {}, title), el("p", { class: "muted small" }, "No display has listed its apps yet. They appear here once a display running FamLogic Launcher is on.")); return; }
-    const put = async (disp, body) => {
-      try { await api("PUT", `/api/launcher/${encodeURIComponent(disp.id)}/apps`, body); } catch (err) { alert(err.message); }
+    if (!d.displays.length) { box.replaceChildren(el("h2", {}, title), el("p", { class: "muted small" }, "No displays are paired yet.")); return; }
+    const kids = lastMembers.filter((m) => m.role === "child" && m.access !== "display");
+    const put = async (disp, path, body) => {
+      try { await api("PUT", `/api/launcher/${encodeURIComponent(disp.id)}/${path}`, body); } catch (err) { alert(err.message); }
       draw();
     };
-    const cards = shown.map((disp) => {
-      const later = el("select", { "aria-label": `Apps installed later on ${disp.name}` },
-        ...[["drawer", "App drawer"], ["hidden", "Hidden"]].map(([v, t]) => el("option", { value: v, selected: disp.newApps === v ? "" : null }, t)));
-      later.addEventListener("change", () => put(disp, { newApps: later.value }));
-      const rows = [...disp.installed].sort((a, b) => a.label.localeCompare(b.label)).map((a) => {
-        const sel = el("select", { "aria-label": `${a.label} on ${disp.name}` },
-          ...PLACES.map(([v, t]) => el("option", { value: v, selected: (disp.places[a.pkg] || disp.newApps) === v ? "" : null }, t)));
-        sel.addEventListener("change", () => put(disp, { places: { [a.pkg]: sel.value } }));
-        return el("label", { class: "screen-access-row" }, el("span", {}, a.label), sel);
+    const cards = d.displays.map((disp) => {
+      // What it is: a TV, a shared display, or a kids' tablet for one child or several.
+      const mode = el("select", { "aria-label": `What ${disp.name} is` },
+        ...MODES.map(([v, t]) => el("option", { value: v, selected: disp.mode === v ? "" : null }, t)));
+      const who = whoPicker(kids, disp.forChildren, { label: "For", none: "Choose a child" });
+      const save = el("button", { type: "button", class: "tonal" }, "Save");
+      const kidsRow = el("div", { class: "screen-access-kids", hidden: disp.mode === "kids" ? null : "" }, who,
+        el("p", { class: "muted small" }, "Shows these children's own chores, routines and events as well as the family's."), save);
+      mode.addEventListener("change", () => {
+        if (mode.value === "kids") { kidsRow.hidden = false; return; } // waits for who it's for
+        put(disp, "mode", { mode: mode.value });
       });
-      return el("fieldset", { class: "screen-access" }, el("legend", {}, disp.name),
-        el("label", { class: "screen-access-row" }, el("span", {}, "Apps installed later"), later), ...rows);
+      save.addEventListener("click", () => {
+        const ids = who.chosen().filter((id) => kids.some((k) => k.id === id));
+        if (!ids.length) { alert("Choose which child (or children) the tablet is for."); return; }
+        put(disp, "mode", { mode: "kids", forChildren: ids });
+      });
+      const parts = [el("legend", {}, disp.name), el("label", { class: "screen-access-row" }, el("span", {}, "What it is"), mode), kidsRow];
+      if (disp.installed.length) {
+        const later = el("select", { "aria-label": `Apps installed later on ${disp.name}` },
+          ...[["drawer", "App drawer"], ["hidden", "Hidden"]].map(([v, t]) => el("option", { value: v, selected: disp.newApps === v ? "" : null }, t)));
+        later.addEventListener("change", () => put(disp, "apps", { newApps: later.value }));
+        parts.push(el("label", { class: "screen-access-row" }, el("span", {}, "Apps installed later"), later),
+          ...[...disp.installed].sort((a, b) => a.label.localeCompare(b.label)).map((a) => {
+            const sel = el("select", { "aria-label": `${a.label} on ${disp.name}` },
+              ...PLACES.map(([v, t]) => el("option", { value: v, selected: (disp.places[a.pkg] || disp.newApps) === v ? "" : null }, t)));
+            sel.addEventListener("change", () => put(disp, "apps", { places: { [a.pkg]: sel.value } }));
+            return el("label", { class: "screen-access-row" }, el("span", {}, a.label), sel);
+          }));
+      } else {
+        parts.push(el("p", { class: "muted small" }, "Its apps appear here once it runs FamLogic Launcher."));
+      }
+      return el("fieldset", { class: "screen-access" }, ...parts);
     });
     box.replaceChildren(el("h2", {}, title), ...cards);
   };

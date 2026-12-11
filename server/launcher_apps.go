@@ -24,6 +24,9 @@ type LauncherApps struct {
 	Installed []DisplayApp      `json:"installed,omitempty"`
 	Places    map[string]string `json:"places,omitempty"`
 	NewApps   string            `json:"newApps,omitempty"` // where an app with no place goes: drawer (default) or hidden
+	// What the display is (launcher_mode.go): tv, display or kids; and, for a kids' tablet, whose.
+	Mode        string   `json:"mode,omitempty"`
+	ForChildren []string `json:"forChildren,omitempty"`
 }
 
 const maxLauncherApps = 300
@@ -47,8 +50,20 @@ func launcherView(m *Member) map[string]any {
 	newApps := la.NewApps
 	if newApps == "" {
 		newApps = PlaceDrawer
+		if la.Mode == ModeKids {
+			newApps = PlaceHidden // a kids' tablet: apps installed later wait for a parent
+		}
 	}
-	return map[string]any{"id": m.ID, "name": m.Name, "installed": installed, "places": places, "newApps": newApps}
+	mode := la.Mode
+	if mode == "" {
+		mode = ModeDisplay
+	}
+	kids := la.ForChildren
+	if kids == nil {
+		kids = []string{}
+	}
+	return map[string]any{"id": m.ID, "name": m.Name, "installed": installed, "places": places, "newApps": newApps,
+		"mode": mode, "forChildren": kids}
 }
 
 func (s *Store) updateLauncher(id string, f func(la *LauncherApps)) (*Member, bool) {
@@ -114,8 +129,9 @@ func applyLauncher(la *LauncherApps, b launcherBody, mayChange bool) {
 	if !mayChange {
 		return
 	}
+	hiddenFirst := la.NewApps == PlaceHidden || (la.NewApps == "" && la.Mode == ModeKids)
 	for pkg, p := range b.Places {
-		if p == PlaceDrawer && la.NewApps != PlaceHidden {
+		if p == PlaceDrawer && !hiddenFirst {
 			delete(la.Places, pkg) // the usual place: nothing to keep
 		} else if len(la.Places) < maxLauncherApps || la.Places[pkg] != "" {
 			la.Places[pkg] = p

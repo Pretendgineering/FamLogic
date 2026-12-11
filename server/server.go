@@ -191,6 +191,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/launcher/apps", s.device(s.handleLauncherApps))
 	mux.HandleFunc("GET /api/launcher/{id}/apps", s.device(s.handleLauncherApps))
 	mux.HandleFunc("PUT /api/launcher/{id}/apps", s.device(s.handleLauncherApps))
+	mux.HandleFunc("PUT /api/launcher/{id}/mode", s.device(s.handleLauncherMode))
 	mux.HandleFunc("PUT /api/display/access/{id}", s.device(s.handleDisplayAccess))
 	mux.HandleFunc("GET /api/display/board", s.choreAuth(s.handleDisplayBoard))
 	mux.HandleFunc("POST /api/display/quiet", s.choreAuth(s.handleQuietStart))

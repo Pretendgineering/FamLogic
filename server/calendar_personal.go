@@ -61,6 +61,9 @@ func (s *Server) eventSees(me *Member, people map[string]*Member, by string, who
 	if me.ID == by || containsStr(who, me.ID) {
 		return true
 	}
+	if me.Display && !personal && forTabletKids(me, who, s.store.Members()) {
+		return true // a kids' tablet: its children's events (never ones kept personal)
+	}
 	if actingAdmin(me) {
 		// Admin Mode reaches children's events.
 		for _, id := range append([]string{by}, who...) {

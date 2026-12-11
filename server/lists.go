@@ -950,6 +950,9 @@ func sharedWithHouse(display *Member, who []string, members []Member) bool {
 	if len(who) == 0 || containsStr(who, display.ID) || containsStr(who, "everyone") {
 		return true
 	}
+	if forTabletKids(display, who, members) { // a kids' tablet: its own children's things too
+		return true
+	}
 	people := 0
 	for _, m := range members {
 		if m.Display || m.role() == RoleDependent {
