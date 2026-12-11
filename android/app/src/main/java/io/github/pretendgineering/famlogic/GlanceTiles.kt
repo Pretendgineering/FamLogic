@@ -284,7 +284,12 @@ fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, on
             delay(15 * 60_000)
         }
     }
-    val w = wx
+    WeatherFace(wx, err, height, wide, tall, big, onClick)
+}
+
+/** The weather as a tile of [wide] x [tall] cells shows it, from [w] (null: [err], or still coming). */
+@Composable
+fun WeatherFace(w: JSONObject?, err: String, height: Dp, wide: Int, tall: Int, big: Boolean, onClick: (() -> Unit)? = null) {
     // One square: the picture over the temperature, centered, using the whole tile.
     val tap = if (onClick != null) Modifier.clickable(onClickLabel = "The week's weather", onClick = onClick) else Modifier
     if (w != null && wide < 2 && tall < 2) {
@@ -294,19 +299,38 @@ fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, on
         }
         return
     }
+    // One column, taller: stacked, the temperature first and as big as the column allows,
+    // then the high and low, then rain (each on its own line, nothing cut off).
+    if (w != null && wide < 2) {
+        Column(Modifier.fillMaxWidth().height(height).then(tap).padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+            Icon(weatherIcon(w.optInt("code")), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 36.dp else 30.dp))
+            val center = androidx.compose.ui.text.style.TextAlign.Center
+            FitText("${w.optDouble("temp").toInt()}°", Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, textAlign = center), maxLines = 1, minSize = 14.sp)
+            FitText("${w.optDouble("high").toInt()}° / ${w.optDouble("low").toInt()}°", Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = center), maxLines = 2)
+            val rain = w.optInt("rain")
+            if (rain >= 20 && tall >= 2) FitText("$rain% rain", Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall.copy(color = muted, textAlign = center), maxLines = 2)
+            if (tall >= 3) FitText(w.optString("text"), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall.copy(color = muted, textAlign = center), maxLines = 2)
+        }
+        return
+    }
     // One row tall: everything side by side, so nothing falls off the bottom of the tile.
     if (w != null && tall < 2) {
         val unit = w.optString("unit")
-        Row(Modifier.fillMaxWidth().height(height).then(tap).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(weatherIcon(w.optInt("code")), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 36.dp else 28.dp))
-            Spacer(Modifier.width(6.dp))
+        // Narrow (a 2 x 1 in five columns): no picture, so the high, low and rain fit beside the temperature.
+        val narrow = LocalTileWidth.current.let { it != Dp.Unspecified && it < 170.dp }
+        Row(Modifier.fillMaxWidth().height(height).then(tap).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!narrow) {
+                Icon(weatherIcon(w.optInt("code")), contentDescription = null, tint = Accent2, modifier = Modifier.size(if (big) 36.dp else 28.dp))
+                Spacer(Modifier.width(6.dp))
+            }
             BigFact("${w.optDouble("temp").toInt()}${unit.take(1)}", max = if (big) 34 else 28)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 val hiLo = "${w.optDouble("high").toInt()}° / ${w.optDouble("low").toInt()}°"
-                Text(if (wide >= 3) w.optString("text") + " · " + hiLo else hiLo, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                // Shrinking to fit rather than cut off (a 2 x 1 in five columns is narrow).
+                FitText(if (wide >= 3) w.optString("text") + " · " + hiLo else hiLo, style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface), maxLines = 1, minSize = 8.sp)
                 val rain = w.optInt("rain")
-                Text(if (rain >= 20) "$rain% rain" else w.optString("text"), color = muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                FitText(if (rain >= 20) "$rain% rain" else w.optString("text"), style = MaterialTheme.typography.labelSmall.copy(color = muted), maxLines = 1, minSize = 8.sp)
             }
         }
         return
@@ -320,8 +344,8 @@ fun WeatherTile(prefs: Prefs, height: Dp, wide: Int, tall: Int, big: Boolean, on
             BigFact("${w.optDouble("temp").toInt()}${unit.take(1)}")
         }
         if (wide >= 2 || tall >= 2) {
-            Text(w.optString("text") + " · " + "${w.optDouble("high").toInt()}° / ${w.optDouble("low").toInt()}°", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-            if (w.optInt("rain") >= 20) Text("${w.optInt("rain")}% chance of rain", color = muted, style = MaterialTheme.typography.bodySmall)
+            FitText(w.optString("text") + " · " + "${w.optDouble("high").toInt()}° / ${w.optDouble("low").toInt()}°", style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface), maxLines = 2)
+            if (w.optInt("rain") >= 20) FitText("${w.optInt("rain")}% chance of rain", style = MaterialTheme.typography.bodySmall.copy(color = muted), maxLines = 2)
         }
         // Wide: the next hours in a row.
         val hours = w.optJSONArray("hours")

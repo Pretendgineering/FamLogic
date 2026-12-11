@@ -1874,41 +1874,39 @@ private fun ConvoTile(c: ChatConversation?, members: List<Member>, me: String, b
 
 /** Wide and one row: its icon and its name. */
 @Composable
-private fun LabelTile(id: String, height: Dp, big: Boolean, onClick: () -> Unit) {
+internal fun LabelTile(id: String, height: Dp, big: Boolean, onClick: () -> Unit) {
     // Wide and one row: the icon, then the name on one line, shrinking rather than cutting off.
+    // Narrow (a 2 x 1 in five columns): a smaller icon and less margin, so the name has room.
+    val narrow = LocalTileWidth.current.let { it != Dp.Unspecified && it < 170.dp }
     Row(
-        Modifier.fillMaxWidth().height(height).clickable(onClickLabel = Access.name(id), onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.fillMaxWidth().height(height).clickable(onClickLabel = Access.name(id), onClick = onClick).padding(horizontal = if (narrow) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val s = (height * .42f).coerceAtMost(if (big) 52.dp else 44.dp)
+        val s = (height * .42f).coerceAtMost(if (big) 52.dp else 44.dp).let { if (narrow) it.coerceAtMost(26.dp) else it }
         val pic = if (Access.pictures) Pictures.forModule(id) else null
         if (pic != null) pic(s * 1.15f)
         else Box(Modifier.size(s + 10.dp).clip(CircleShape).background(Accent2.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
             Icon(tileIcon(id), contentDescription = null, tint = Accent2, modifier = Modifier.size(s * .7f))
         }
         val style = (if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(color = MaterialTheme.colorScheme.onSurface)
-        androidx.compose.foundation.text.BasicText(
-            Access.name(id), Modifier.weight(1f).padding(start = 12.dp), style = style, maxLines = 1,
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
-        )
+        // Shrinking to fit, on two lines if it must, never split mid-word ("Fuel &" / "Mileage").
+        FitText(Access.name(id), Modifier.weight(1f).padding(start = if (narrow) 8.dp else 12.dp), style = style, maxLines = 2, minSize = 10.sp)
     }
 }
 
 /** One column, taller: the icon above the name. */
 @Composable
-private fun TallLabelTile(id: String, height: Dp, big: Boolean, onClick: () -> Unit) {
+internal fun TallLabelTile(id: String, height: Dp, big: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().height(height).clickable(onClickLabel = Access.name(id), onClick = onClick).padding(8.dp),
+        Modifier.fillMaxWidth().height(height).clickable(onClickLabel = Access.name(id), onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val s = (LocalTileWidth.current.takeIf { it != Dp.Unspecified } ?: 64.dp) * .45f
         val pic = if (Access.pictures) Pictures.forModule(id) else null
         if (pic != null) pic(s * 1.2f) else Icon(tileIcon(id), contentDescription = null, tint = Accent2, modifier = Modifier.size(s))
         val style = (if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge).copy(color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        androidx.compose.foundation.text.BasicText(
-            Access.name(id), Modifier.fillMaxWidth().padding(top = 8.dp), style = style, maxLines = 1,
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
-        )
+        // Up to two lines, broken between words ("Fuel &" / "Mileage"), never mid-word.
+        FitText(Access.name(id), Modifier.fillMaxWidth().padding(top = 8.dp), style = style, maxLines = 2)
     }
 }
 
@@ -1930,7 +1928,7 @@ private fun ChatColumnTile(chats: List<ChatConversation>, members: List<Member>,
 }
 
 @Composable
-private fun IconTile(id: String, height: Dp, onClick: () -> Unit) {
+internal fun IconTile(id: String, height: Dp, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().height(height).clickable(onClickLabel = Access.name(id), onClick = onClick)
             .semantics { contentDescription = Access.name(id) },
@@ -1945,7 +1943,7 @@ private fun IconTile(id: String, height: Dp, onClick: () -> Unit) {
 
 /** A tile that does one thing: the whole tile is the button, in the theme's color. */
 @Composable
-private fun ButtonTile(
+internal fun ButtonTile(
     title: String, height: Dp, big: Boolean,
     picture: (@Composable (Dp) -> Unit)? = null, icon: ImageVector, onClick: () -> Unit,
 ) {
@@ -1962,18 +1960,15 @@ private fun ButtonTile(
             else Box(Modifier.size(s + 16.dp).clip(CircleShape).background(Accent2.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = Accent2, modifier = Modifier.size(s * .62f))
             }
-            // One line, shrinking to fit ("Pick me up" on a narrow tile).
+            // Shrinking to fit, on two lines at most and never split mid-word ("Start a" / "Routine" on a narrow tile).
             val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            androidx.compose.foundation.text.BasicText(
-                title, Modifier.fillMaxWidth().padding(top = 8.dp), style = style, maxLines = 1,
-                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
-            )
+            FitText(title, Modifier.fillMaxWidth().padding(top = 8.dp), style = style, maxLines = 2, minSize = 10.sp)
         }
     }
 }
 
 @Composable
-private fun SimpleTile(
+internal fun SimpleTile(
     title: String, sub: String, height: Dp, big: Boolean,
     picture: (@Composable (Dp) -> Unit)? = null, icon: ImageVector, onClick: () -> Unit,
 ) {
