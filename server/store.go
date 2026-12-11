@@ -133,6 +133,8 @@ type Member struct {
 	WeatherAlerts *WeatherWatch `json:"weatherAlerts,omitempty"`
 	// What this display may do with each part (see display_access.go); missing = Edit.
 	ScreenLevels map[string]string `json:"screenLevels,omitempty"`
+	// The apps on this display's launcher, and where each goes (launcher_apps.go).
+	LauncherApps *LauncherApps `json:"launcherApps,omitempty"`
 	// The calendars this person has unticked in Calendar (calendar_layers.go), on every device.
 	CalHidden []string `json:"calHidden,omitempty"`
 

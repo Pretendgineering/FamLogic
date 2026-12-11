@@ -104,6 +104,7 @@ import java.io.IOException
 private enum class SettingsPage(val title: String, val icon: ImageVector) {
     Look("Look and Feel", Icons.Filled.Edit),
     You("You", Icons.Filled.AccountCircle),
+    Family("Family", Icons.Filled.Face),
     Sharing("Location Sharing", Icons.Filled.Share),
     Alerts("Alerts & Safety", Icons.Filled.Notifications),
     Places("Groups & Fences", Icons.Filled.Place),
@@ -180,6 +181,7 @@ fun SettingsScreen(
                     val pages = SettingsPage.entries.filter {
                         when (it) {
                             SettingsPage.Places -> supports("circles") || supports("places")
+                            SettingsPage.Family -> prefs.access == "admin"
                             else -> true
                         } && (!limited || it in CHILD_PAGES)
                     }
@@ -206,6 +208,7 @@ fun SettingsScreen(
                     AccountPage(prefs, username, hasPassword, onPasswordSaved)
                     AccessSummaryCard(prefs)
                 }
+                SettingsPage.Family -> FamilyAdminPage(prefs, myId, onProfileChanged)
                 SettingsPage.Look -> {
                     LookCards(prefs)
                     if (!Access.isDisplay && !Access.isChild && features != null) NavBarCard(prefs, features)
@@ -251,6 +254,7 @@ private fun menuSummary(
     SettingsPage.Alerts -> prefs.mutedPeople.size.let { if (it == 0) "SOS, check-ins, driving, low battery" else "$it ${if (it == 1) "person" else "people"} muted" }
     SettingsPage.Look -> "Colors, names, home screen, voice"
     SettingsPage.Pebble -> "Pebble watch app, timeline, Index 01 ring"
+    SettingsPage.Family -> if (AdminMode.on) "Invite people, change their access" else "People and invites, in Admin Mode"
     SettingsPage.You -> when (hasPassword) {
         false -> "Your icon · no password yet: set one"
         else -> if (username.isNotEmpty()) "Your name and icon · signed in as $username" else "Your name, icon and sign-in"

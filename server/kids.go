@@ -414,23 +414,30 @@ func (s *Server) handleCheckPIN(w http.ResponseWriter, r *http.Request, me *Memb
 	if !readJSON(w, r, &body) {
 		return
 	}
+	if st, msg := s.checkParentPIN(me, body.PIN); st != 0 {
+		writeError(w, st, msg)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// checkParentPIN: 0 if pin is the family's parent PIN, else the status and why. Wrong tries
+// count against this device, as with /api/pin/check.
+func (s *Server) checkParentPIN(me *Member, pin string) (int, string) {
 	hash := s.store.ParentPINHash()
 	if hash == "" {
-		writeError(w, http.StatusNotFound, "no parent PIN is set; an admin sets one in the web console")
-		return
+		return http.StatusNotFound, "no parent PIN is set; an admin sets one in the web console"
 	}
 	key := "pin:" + me.ID
 	if d := s.limiter.Locked(key); d > 0 {
-		writeError(w, http.StatusTooManyRequests, "too many wrong tries; try again in "+minutesText(d))
-		return
+		return http.StatusTooManyRequests, "too many wrong tries; try again in " + minutesText(d)
 	}
-	if !VerifyPassword(body.PIN, hash) {
+	if !VerifyPassword(pin, hash) {
 		s.limiter.Fail(key)
-		writeError(w, http.StatusForbidden, "that's not the parent PIN")
-		return
+		return http.StatusForbidden, "that's not the parent PIN"
 	}
 	s.limiter.Succeed(key)
-	w.WriteHeader(http.StatusNoContent)
+	return 0, ""
 }
 
 // ---- a child's (or grandparent's) settings, for parents (app or console) and admins

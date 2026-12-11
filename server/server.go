@@ -121,7 +121,7 @@ func (s *Server) Routes() http.Handler {
 	// Web dashboard API (authenticated with the admin password).
 	mux.HandleFunc("POST /api/admin/login", s.handleLogin)
 	mux.HandleFunc("POST /api/admin/logout", s.handleLogout)
-	mux.HandleFunc("GET /api/admin/members", s.admin(s.handleAdminMembers))
+	mux.HandleFunc("GET /api/admin/members", s.phoneAdmin(s.handleAdminMembers))
 	mux.HandleFunc("GET /api/admin/backup", s.admin(s.handleAdminBackup))
 	mux.HandleFunc("POST /api/admin/restore", s.admin(s.handleAdminRestore))
 	mux.HandleFunc("GET /api/admin/modules", s.consoleUser(s.handleAdminModules)) // any console user: which modules are on
@@ -129,8 +129,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/modules", s.device(s.handleDeviceModules))
 	mux.HandleFunc("PUT /api/modules", s.device(s.handleDeviceSetModules))
 	mux.HandleFunc("POST /api/modules", s.device(s.handleDeviceSetModules)) // for clients that can't send PUT
-	mux.HandleFunc("PUT /api/admin/members/{id}/role", s.admin(s.handleAdminSetRole))
-	mux.HandleFunc("POST /api/admin/dependents", s.admin(s.handleAdminAddDependent))
+	mux.HandleFunc("PUT /api/admin/members/{id}/role", s.phoneAdmin(s.handleAdminSetRole))
+	mux.HandleFunc("POST /api/admin/dependents", s.phoneAdmin(s.handleAdminAddDependent))
 	mux.HandleFunc("GET /api/admin/session", s.handleSession)
 	mux.HandleFunc("GET /api/admin/chat", s.admin(s.handleAdminChatList))
 	mux.HandleFunc("GET /api/admin/chat/{id}/messages", s.admin(s.handleAdminChatMessages))
@@ -186,6 +186,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/family/time", s.choreAuth(s.handleSetFamilyTime))
 	mux.HandleFunc("PUT /api/me/calendars", s.device(s.handleCalendarShown))
 	mux.HandleFunc("GET /api/display/access", s.device(s.handleDisplayAccess))
+	mux.HandleFunc("GET /api/launcher", s.device(s.handleLauncherList))
+	mux.HandleFunc("GET /api/launcher/apps", s.device(s.handleLauncherApps))
+	mux.HandleFunc("PUT /api/launcher/apps", s.device(s.handleLauncherApps))
+	mux.HandleFunc("GET /api/launcher/{id}/apps", s.device(s.handleLauncherApps))
+	mux.HandleFunc("PUT /api/launcher/{id}/apps", s.device(s.handleLauncherApps))
 	mux.HandleFunc("PUT /api/display/access/{id}", s.device(s.handleDisplayAccess))
 	mux.HandleFunc("GET /api/display/board", s.choreAuth(s.handleDisplayBoard))
 	mux.HandleFunc("POST /api/display/quiet", s.choreAuth(s.handleQuietStart))
@@ -383,15 +388,16 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/members/{id}/kid", s.device(s.handleKidSettings)) // for clients that can't send PUT
 	mux.HandleFunc("POST /api/members/{id}/unlock", s.device(s.handleUnlock))
 	mux.HandleFunc("POST /api/admin/members/{id}/unlock", s.admin(s.handleAdminUnlock))
-	mux.HandleFunc("GET /api/admin/members/{id}/kid", s.admin(s.kidSettingsHTTP))
-	mux.HandleFunc("PUT /api/admin/members/{id}/kid", s.admin(s.kidSettingsHTTP))
-	mux.HandleFunc("PATCH /api/admin/members/{id}", s.admin(s.handleAdminPatchMember))
-	mux.HandleFunc("DELETE /api/admin/members/{id}", s.admin(s.handleAdminDeleteMember))
+	mux.HandleFunc("GET /api/admin/members/{id}/kid", s.phoneAdmin(s.kidSettingsHTTP))
+	mux.HandleFunc("PUT /api/admin/members/{id}/kid", s.phoneAdmin(s.kidSettingsHTTP))
+	mux.HandleFunc("PATCH /api/admin/members/{id}", s.phoneAdmin(s.handleAdminPatchMember))
+	mux.HandleFunc("POST /api/admin/members/{id}/update", s.phoneAdmin(s.handleAdminPatchMember)) // for clients that can't send PATCH
+	mux.HandleFunc("DELETE /api/admin/members/{id}", s.phoneAdmin(s.handleAdminDeleteMember))
 	mux.HandleFunc("POST /api/admin/members/{id}/photo", s.admin(s.handleAdminMemberPhoto))
 	mux.HandleFunc("DELETE /api/admin/members/{id}/photo", s.admin(s.handleAdminMemberPhoto))
-	mux.HandleFunc("POST /api/admin/members/{id}/reset", s.admin(s.handleAdminResetSignIn))
-	mux.HandleFunc("DELETE /api/admin/members/{id}/devices/{dev}", s.admin(s.handleAdminSignOutDevice))
-	mux.HandleFunc("POST /api/admin/members/{id}/devices/{dev}/delete", s.admin(s.handleAdminSignOutDevice))
+	mux.HandleFunc("POST /api/admin/members/{id}/reset", s.phoneAdmin(s.handleAdminResetSignIn))
+	mux.HandleFunc("DELETE /api/admin/members/{id}/devices/{dev}", s.phoneAdmin(s.handleAdminSignOutDevice))
+	mux.HandleFunc("POST /api/admin/members/{id}/devices/{dev}/delete", s.phoneAdmin(s.handleAdminSignOutDevice))
 	mux.HandleFunc("GET /api/admin/members/{id}/trail", s.admin(s.handleAdminTrail))
 	mux.HandleFunc("GET /api/admin/members/{id}/trips", s.admin(s.handleAdminTrips))
 	mux.HandleFunc("GET /api/admin/geocode", s.admin(s.handleAdminGeocode))
@@ -405,9 +411,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/circles/{id}", s.admin(s.handleAdminDeleteCircle))
 	mux.HandleFunc("PUT /api/admin/circles/{id}/members/{mid}", s.admin(s.handleAdminMembership))
 	mux.HandleFunc("DELETE /api/admin/circles/{id}/members/{mid}", s.admin(s.handleAdminMembership))
-	mux.HandleFunc("GET /api/admin/invites", s.admin(s.handleListInvites))
-	mux.HandleFunc("POST /api/admin/invites", s.admin(s.handleCreateInvite))
-	mux.HandleFunc("DELETE /api/admin/invites/{code}", s.admin(s.handleDeleteInvite))
+	mux.HandleFunc("GET /api/admin/invites", s.phoneAdmin(s.handleListInvites))
+	mux.HandleFunc("POST /api/admin/invites", s.phoneAdmin(s.handleCreateInvite))
+	mux.HandleFunc("DELETE /api/admin/invites/{code}", s.phoneAdmin(s.handleDeleteInvite))
 
 	// Invite landing page, opened on the phone from a shared link.
 	mux.HandleFunc("GET /join/{code}", s.handleJoinPage)
@@ -1484,6 +1490,9 @@ func (s *Server) sign(payload string) string {
 // session reads the console cookie: "exp.sig" (main admin, the original format)
 // or "exp.m-<memberID>.sig" (a person).
 func (s *Server) session(r *http.Request) Session {
+	if ps, ok := r.Context().Value(phoneSessionKey{}).(Session); ok {
+		return ps // a family admin's phone, checked by phoneAdmin
+	}
 	c, err := r.Cookie(adminCookie)
 	if err != nil {
 		return Session{}
@@ -1731,6 +1740,18 @@ func (s *Server) handleAdminPatchMember(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handleAdminDeleteMember(w http.ResponseWriter, r *http.Request) {
+	sess := s.session(r)
+	if target, ok := s.store.MemberByID(r.PathValue("id")); ok {
+		switch {
+		case sess.Member != nil && target.ID == sess.Member.ID:
+			writeError(w, http.StatusForbidden, "you can't remove yourself")
+			return
+		case !sess.Owner && (target.Admin || target.ID == s.store.OwnerMember()):
+			// Like changing who is an admin: only the main admin removes an admin.
+			writeError(w, http.StatusForbidden, "Only the main admin (with the admin password) can remove an admin.")
+			return
+		}
+	}
 	if err := s.store.DeleteMember(r.PathValue("id")); err != nil {
 		writeError(w, http.StatusNotFound, "no such member")
 		return

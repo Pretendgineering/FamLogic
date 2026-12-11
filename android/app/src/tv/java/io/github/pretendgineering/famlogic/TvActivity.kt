@@ -391,12 +391,29 @@ private class TvConfig(context: Context) {
         sp.edit().putBoolean("popSaver", saver).putBoolean("popHome", home).apply()
     }
 
-    /** Apps hidden from the app drawer (shown again from Settings). */
-    var hidden by mutableStateOf(sp.getString("hidden", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet())
+    /** Apps hidden from the app drawer here (shown again from Settings). */
+    var ownHidden by mutableStateOf(sp.getString("hidden", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet())
         private set
+    /** Apps a grown-up hid for this display (web console, or with the parent PIN): kept here too, for when the server can't be reached. */
+    var serverHidden by mutableStateOf(sp.getString("serverHidden", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet())
+        private set
+    /** Hidden either way: from the drawer and the launcher row. */
+    val hidden: Set<String> get() = ownHidden + serverHidden
 
-    fun hide(pkg: String) { hidden = hidden + pkg; sp.edit().putString("hidden", hidden.joinToString(",")).apply() }
-    fun unhide(pkg: String) { hidden = hidden - pkg; sp.edit().putString("hidden", hidden.joinToString(",")).apply() }
+    fun hide(pkg: String) { ownHidden = ownHidden + pkg; sp.edit().putString("hidden", ownHidden.joinToString(",")).apply() }
+    fun unhide(pkg: String) { ownHidden = ownHidden - pkg; sp.edit().putString("hidden", ownHidden.joinToString(",")).apply() }
+
+    /**
+     * Applies the places a grown-up set on the server: [hiddenNow] are kept off this display;
+     * an app newly put on the home row is added to the launcher (once: taking it off here sticks
+     * until a grown-up sets it again).
+     */
+    fun applyServer(hiddenNow: Set<String>, homeNow: Set<String>) {
+        serverHidden = hiddenNow
+        val before = sp.getString("serverHome", null)?.split(",")?.filter { it.isNotBlank() }?.toSet()
+        if (before != null) (homeNow - before).filter { it !in hiddenNow && it !in (apps ?: emptyList()) }.forEach { addApp(it) }
+        sp.edit().putString("serverHidden", hiddenNow.joinToString(",")).putString("serverHome", homeNow.joinToString(",")).apply()
+    }
     fun changeEdges(n: Int) { edges = n.coerceIn(0, 10); sp.edit().putInt("edges", edges).apply() }
     private fun save(list: List<String>) { apps = list; sp.edit().putString("apps", list.joinToString(",")).apply() }
     private fun shown() = (apps ?: emptyList()).take(slots).toMutableList().also { while (it.size < slots) it += "" }
@@ -651,6 +668,28 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
     // The first time, the launcher starts with Jellyfin, Spotify and SmartTube if the TV has them.
     LaunchedEffect(installed) {
         if (config.apps == null && installed.isNotEmpty()) SUGGESTED_APPS.filter { p -> installed.any { it.pkg == p } }.take(config.slots).forEachIndexed { i, p -> config.setApp(i, p) }
+    }
+    // The launcher's apps on the server (FamLogic Launcher): say what's installed (and, once, how
+    // this TV already had them), then follow the places a grown-up set: hidden, or the home row.
+    LaunchedEffect(installed) {
+        if (installed.isEmpty()) return@LaunchedEffect
+        val seed = JSONObject()
+        launcherApps(config, installed).forEach { seed.put(it.pkg, "home") }
+        config.ownHidden.filter { p -> installed.any { it.pkg == p } }.forEach { seed.put(it, "hidden") }
+        var body: JSONObject? = JSONObject()
+            .put("installed", JSONArray(installed.map { JSONObject().put("pkg", it.pkg).put("label", it.label) }))
+            .put("seed", seed)
+        while (true) {
+            runCatching {
+                val v = if (body != null) api.call("PUT", "/api/launcher/apps", body) else api.call("GET", "/api/launcher/apps")
+                body = null
+                val places = v.optJSONObject("places") ?: JSONObject()
+                val placeOf = { pkg: String -> places.optString(pkg).ifEmpty { v.optString("newApps", "drawer") } }
+                config.applyServer(installed.map { it.pkg }.filter { placeOf(it) == "hidden" }.toSet(),
+                    installed.map { it.pkg }.filter { placeOf(it) == "home" }.toSet())
+            }
+            delay(5 * 60_000L)
+        }
     }
     // Tell the server which apps are on the launcher, so the console can give each a picture.
     LaunchedEffect(config.apps, config.slots, installed) {
@@ -1868,7 +1907,10 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
         if (app == null) hiddenMenu = null
         else TvMenu(app.label, listOf<Pair<String, () -> Unit>>(
             "Open" to { launch(context, pkg) },
-            "Show in Apps again" to { config.unhide(pkg) },
+            "Show in Apps again" to {
+                config.unhide(pkg)
+                if (pkg in config.serverHidden) Toast.makeText(context, "A grown-up hid this one for this display. They can show it again from the web console.", Toast.LENGTH_LONG).show()
+            },
             "App info" to { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")), "This TV has no app info screen") },
             "Uninstall" to { open(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")), "This TV can't uninstall from here") },
         ), look) { hiddenMenu = null }
@@ -2161,7 +2203,7 @@ private fun Launcher(api: Api, config: TvConfig, installed: List<TvApp>, serverA
 
 /** The apps on the launcher, in order (ones since uninstalled are left out). */
 private fun launcherApps(config: TvConfig, installed: List<TvApp>): List<TvApp> =
-    (config.apps ?: emptyList()).take(config.slots).filter { it.isNotEmpty() }.mapNotNull { p -> installed.find { it.pkg == p } }
+    (config.apps ?: emptyList()).take(config.slots).filter { it.isNotEmpty() && it !in config.serverHidden }.mapNotNull { p -> installed.find { it.pkg == p } }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

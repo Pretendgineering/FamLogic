@@ -7497,6 +7497,40 @@ function screensaverPanel(redraw, b) {
     linkForm];
 }
 
+// The apps on each display's launcher: on the home row, in the app drawer, or hidden; and
+// where an app installed later goes. A display reports what's installed; grown-ups place them.
+function launcherAppsPanel() {
+  const title = "Apps on each display";
+  const box = el("div", {}, el("h2", {}, title), el("p", { class: "muted small" }, "Loading…"));
+  const PLACES = [["home", "Home row"], ["drawer", "App drawer"], ["hidden", "Hidden"]];
+  const draw = async () => {
+    let d;
+    try { d = await api("GET", "/api/launcher"); } catch (err) { box.replaceChildren(el("h2", {}, title), el("p", { class: "muted" }, err.message)); return; }
+    const shown = d.displays.filter((x) => x.installed.length);
+    if (!shown.length) { box.replaceChildren(el("h2", {}, title), el("p", { class: "muted small" }, "No display has listed its apps yet. They appear here once a display running FamLogic Launcher is on.")); return; }
+    const put = async (disp, body) => {
+      try { await api("PUT", `/api/launcher/${encodeURIComponent(disp.id)}/apps`, body); } catch (err) { alert(err.message); }
+      draw();
+    };
+    const cards = shown.map((disp) => {
+      const later = el("select", { "aria-label": `Apps installed later on ${disp.name}` },
+        ...[["drawer", "App drawer"], ["hidden", "Hidden"]].map(([v, t]) => el("option", { value: v, selected: disp.newApps === v ? "" : null }, t)));
+      later.addEventListener("change", () => put(disp, { newApps: later.value }));
+      const rows = [...disp.installed].sort((a, b) => a.label.localeCompare(b.label)).map((a) => {
+        const sel = el("select", { "aria-label": `${a.label} on ${disp.name}` },
+          ...PLACES.map(([v, t]) => el("option", { value: v, selected: (disp.places[a.pkg] || disp.newApps) === v ? "" : null }, t)));
+        sel.addEventListener("change", () => put(disp, { places: { [a.pkg]: sel.value } }));
+        return el("label", { class: "screen-access-row" }, el("span", {}, a.label), sel);
+      });
+      return el("fieldset", { class: "screen-access" }, el("legend", {}, disp.name),
+        el("label", { class: "screen-access-row" }, el("span", {}, "Apps installed later"), later), ...rows);
+    });
+    box.replaceChildren(el("h2", {}, title), ...cards);
+  };
+  draw();
+  return box;
+}
+
 let corkTarget = "";
 // What each display may do: Edit, View or Off for each part. A display acts only as itself
 // (nobody in front of it is taken to be anyone in particular), so this is all Steward on it
@@ -7559,7 +7593,7 @@ function displayShade() {
     })));
   }
   if (b.canControl) parts.push(...screensaverPanel(redraw, b));
-  if (b.canControl) parts.push(displayAccessPanel());
+  if (b.canControl) parts.push(displayAccessPanel(), launcherAppsPanel());
   parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install FamLogic Launcher (famlogic-launcher.apk) on the TV or display (with Obtainium or a file manager), and choose TV or Display when it asks. On the Devices page, choose Pair a family display, then type the server address and the code on the device. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
     target.replaceChildren(...parts.filter(Boolean));
   };
