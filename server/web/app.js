@@ -1503,16 +1503,17 @@ async function renderHome() {
   const on = (id) => moduleOn(id) && (moduleInfo(id) || {}).available !== false;
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const get = (cond, path) => cond ? api("GET", path).catch(() => null) : Promise.resolve(null);
-  const [feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx] = await Promise.all([
+  const [feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx, screen] = await Promise.all([
     get(true, `/api/feed?from=${midnight.getTime()}&to=${Date.now() + 60000}`),
     get(on("calendar"), `/api/events?from=${midnight.getTime()}&to=${midnight.getTime() + 8 * 86400000}`),
     get(on("chores"), "/api/chores"), get(on("todos"), "/api/lists"), get(on("meals"), "/api/meals"), get(on("routines"), "/api/routines"),
     get(on("profiles"), "/api/profiles"), get(on("homestead"), "/api/home"),
     get(on("maintenance"), "/api/maintenance"), get(on("progress"), "/api/progress"),
     get(on("weatheralerts") && !!me.member, "/api/weather/alerts"),
+    get(on("screentime") && isParentHere(), "/api/launcher/screen-report"),
   ]);
   if (view !== "home") return;
-  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx && [wx.watch.on, wx.alerts], chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
+  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx && [wx.watch.on, wx.alerts], screen, chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
   const extra = await homeGlance();
   if (view !== "home") return;
   homeSigData = sig; homeExtra = extra;
@@ -1586,8 +1587,15 @@ async function renderHome() {
   if (wx) out.weatheralerts = panel("#/" + routeOf("weatheralerts"), "storm", modName("weatheralerts"),
     !wx.watch.on ? el("p", { class: "muted small" }, "Off for you. Open to turn on.")
       : rows((wx.alerts || []).slice(0, 4).map((a) => li(a.event, (a.for || []).join(", "))), "No alerts for the places you watch."));
+  // Screen Time: each kids' tablet today, and whether it's asking for more.
+  if (screen) out.screentime = panel("#/" + routeOf("screentime"), "device", modName("screentime"),
+    rows(screen.tablets.map((t) => {
+      const today = t.days.find((d) => d.day === new Date().toISOString().slice(0, 10));
+      const asking = t.screen.asks.some((a) => !a.answer);
+      return li(t.name, (today ? fmtMinutes(today.total) : "Nothing yet") + " today" + (asking ? " · asking for more" : ""));
+    }), "No kids' tablets yet."));
   // Tools: the ones on, each a link; Meetings and Fuel & Mileage open their own pages.
-  const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal", weatheralerts: "Official weather warnings" };
+  const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal", weatheralerts: "Official weather warnings", screentime: "Kids' tablets' time" };
   if (toolsOn()) out.tools = panel("#/tools", "grid", "Tools",
     rows(TOOL_IDS.filter((id) => moduleOn(id)).map((id) => { const r = li(modName(id), TOOL_SUBS[id]); r.classList.add("clickable"); r.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); location.hash = "#/" + routeOf(id); }); return r; }), "No tools on."));
   if (moduleOn("meetings")) out.meetings = panel("#/meetings", "people", modName("meetings"), el("p", { class: "muted small" }, "Family meetings: agenda, notes and votes."));
@@ -1646,6 +1654,7 @@ const HOME_TILES = {
   meetings: { name: () => modName("meetings"), size: "2x2", icon: "people", ok: () => moduleOn("meetings") },
   fuel: { name: () => modName("fuel"), size: "2x2", icon: "car", ok: () => moduleOn("fuel") },
   weatheralerts: { name: () => modName("weatheralerts"), size: "2x2", icon: "storm", ok: () => moduleOn("weatheralerts") && !!me.member },
+  screentime: { name: () => modName("screentime"), size: "2x2", icon: "device", ok: () => moduleOn("screentime") && isParentHere() },
   mine: { name: () => "Tasks", size: "2x2", icon: "todo", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
@@ -2276,7 +2285,7 @@ const homeDrawerState = { open: null, animate: false }; // the module open in th
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && homeDrawerState.open && homeEditing) $("#home-drawer-list .drawer-back")?.click(); });
 // The drawer's groups, by module ("Glance" last: the rest).
 const TILE_GROUPS = [["Map", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
-  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel", "weatheralerts"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
+  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel", "weatheralerts", "screentime"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
@@ -2616,13 +2625,13 @@ const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check In",
   outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home Care", contacts: "Contacts",
   today: "Today", feed: "Feed", whoshome: "Who's Home", countdown: "Countdown", clock: "Clock", note: "Bulletin Board",
   quickadd: "Add to a Checklist", quiet: "Quiet Time", weather: "Weather", startroutine: "Start a Routine", frame: "Picture Frame",
-  maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools", weatheralerts: "Weather Alerts",
+  maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools", weatheralerts: "Weather Alerts", screentime: "Screen Time",
   "tasks.mine": "Tasks", "tasks.todos": "Checklists", "tasks.chores": "Chores", "tasks.routines": "Routines" };
 const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "checklist", chores: "chore", meals: "meal",
   routines: "routine", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
   pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
   clock: "sun", note: "note", quickadd: "checklist", quiet: "tv", weather: "sun", startroutine: "routine", frame: "camera",
-  maintenance: "house", fuel: "car", progress: "star", tools: "spark", weatheralerts: "storm",
+  maintenance: "house", fuel: "car", progress: "star", tools: "spark", weatheralerts: "storm", screentime: "device",
   "tasks.mine": "todo", "tasks.todos": "checklist", "tasks.chores": "chore", "tasks.routines": "routine" };
 // Tiles set up on the phone for one thing each ("startroutine.<code>", "checklist.<code>", "countdown.<code>").
 const SET_UP_TILE = /^(startroutine|checklist|countdown|progress)\./;
@@ -2920,7 +2929,7 @@ function homeGridCompact(tiles, cols) {
 // The app's drawer modules (as HomeScreen.kt's TileGroups has them), for the simulator.
 const APP_TILE_GROUPS = [["Map", ["map", "whoshome", "checkin", "sos"]], ["Chat", ["chat", "convo.new"]],
   ["Tasks", ["tasks.mine", "todos", "chores", "routines", "startroutine", "quickadd"]], ["Calendar", ["calendar", "today", "countdown"]],
-  ["Meals", ["meals"]], ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "meetings", "fuel", "progress", "weatheralerts"]], ["Profiles", ["profiles"]]];
+  ["Meals", ["meals"]], ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "meetings", "fuel", "progress", "weatheralerts", "screentime"]], ["Profiles", ["profiles"]]];
 const appTileGroup = (kind) => (APP_TILE_GROUPS.find(([, ids]) => ids.includes(kind)) || ["Glance"])[0];
 const appTileGroupRank = (g) => { const i = APP_TILE_GROUPS.findIndex(([x]) => x === g); return i < 0 ? APP_TILE_GROUPS.length : i; };
 
@@ -5802,12 +5811,12 @@ function whoPicker(people, picked = [], opts = {}) {
   const chosenText = el("span", { class: "who-chosen" });
   const bar = el("button", { type: "button", class: "who-bar", "aria-expanded": "false", "aria-controls": listId },
     el("span", { class: "who-label" }, opts.label || "Who"), chosenText, el("span", { class: "who-chev", "aria-hidden": "true" }, "▾"));
-  const list = el("div", { class: "who-list", id: listId, role: "group", "aria-label": opts.label || "Who", hidden: "" }, all, ...(mine ? [mine] : []), ...rows);
+  const list = el("div", { class: "who-list", id: listId, role: "group", "aria-label": opts.label || "Who", hidden: "" }, ...(opts.noAll ? [] : [all]), ...(mine ? [mine] : []), ...rows);
   const box = el("div", { class: "who-pick" }, bar, list);
   const on = (b) => b.getAttribute("aria-pressed") === "true";
   const summary = () => {
     const ids = rows.filter(on).map((b) => b.dataset.id);
-    if (on(all)) return "Everyone";
+    if (on(all) && !opts.noAll) return "Everyone";
     const names = ids.map((id) => (people.find((m) => m.id === id) || {}).name).filter(Boolean);
     if (mine && on(mine)) return names.length ? "Me, " + names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "") : "Just me";
     if (!ids.length) return opts.none || "Nobody yet";
@@ -7499,6 +7508,39 @@ function screensaverPanel(redraw, b) {
 
 // The apps on each display's launcher: on the home row, in the app drawer, or hidden; and
 // where an app installed later goes. A display reports what's installed; grown-ups place them.
+// A kids' tablet's screen time: one daily limit for its apps (FamLogic itself never counts),
+// limits for single apps, and bedtime on school nights and at weekends.
+function screenSettings(disp, save) {
+  const sc = disp.screen || {};
+  const LIMITS = [[0, "No limit"], [30, "30 min"], [60, "1 hour"], [90, "1½ hours"], [120, "2 hours"], [180, "3 hours"], [240, "4 hours"]];
+  const limitSel = (value, label) => {
+    const opts = LIMITS.some(([v]) => v === value) ? LIMITS : [...LIMITS, [value, fmtMinutes(value)]];
+    return el("select", { "aria-label": label }, ...opts.map(([v, t]) => el("option", { value: v, selected: v === value ? "" : null }, t)));
+  };
+  const daily = limitSel(sc.dailyMinutes || 0, `Daily limit on ${disp.name}`);
+  daily.addEventListener("change", () => save({ dailyMinutes: Number(daily.value) }));
+  const bed = (key, name, def) => {
+    const b = sc[key];
+    const on = el("input", { type: "checkbox", checked: b ? "" : null, "aria-label": `Bedtime on ${name.toLowerCase()} on ${disp.name}` });
+    const from = el("input", { type: "time", value: (b || def).from, "aria-label": `${name} bedtime starts`, disabled: b ? null : "" });
+    const to = el("input", { type: "time", value: (b || def).to, "aria-label": `${name} bedtime ends`, disabled: b ? null : "" });
+    const send = () => save(on.checked ? { [key]: { from: from.value, to: to.value } } : { [key === "school" ? "noSchool" : "noWeekend"]: true });
+    on.addEventListener("change", send); from.addEventListener("change", send); to.addEventListener("change", send);
+    return el("div", { class: "screen-bed" }, el("label", { class: "row" }, on, el("span", {}, name)), el("span", { class: "screen-bed-times" }, from, el("span", { class: "muted" }, "to"), to));
+  };
+  const perApp = disp.installed.length ? el("details", {}, el("summary", {}, "Limits for single apps"),
+    ...[...disp.installed].sort((a, b) => a.label.localeCompare(b.label)).map((a) => {
+      const sel = limitSel((sc.appMinutes || {})[a.pkg] || 0, `${a.label} limit on ${disp.name}`);
+      sel.addEventListener("change", () => save({ appMinutes: { [a.pkg]: Number(sel.value) } }));
+      return el("label", { class: "screen-access-row" }, el("span", {}, a.label), sel);
+    })) : null;
+  return el("div", { class: "screen-time-set" }, el("h3", {}, "Screen time"),
+    el("label", { class: "screen-access-row" }, el("span", {}, "Each day, for its apps"), daily),
+    bed("school", "School nights", { from: "20:00", to: "07:00" }), bed("weekend", "Weekends", { from: "21:00", to: "08:00" }),
+    el("p", { class: "muted small" }, "School nights are Sunday to Thursday. At bedtime only FamLogic stays open, and the bedtime routine starts if there is one."),
+    perApp);
+}
+
 function launcherAppsPanel() {
   const title = "Each display";
   const box = el("div", {}, el("h2", {}, title), el("p", { class: "muted small" }, "Loading…"));
@@ -7517,7 +7559,7 @@ function launcherAppsPanel() {
       // What it is: a TV, a shared display, or a kids' tablet for one child or several.
       const mode = el("select", { "aria-label": `What ${disp.name} is` },
         ...MODES.map(([v, t]) => el("option", { value: v, selected: disp.mode === v ? "" : null }, t)));
-      const who = whoPicker(kids, disp.forChildren, { label: "For", none: "Choose a child" });
+      const who = whoPicker(kids, disp.forChildren, { label: "For", none: "Choose a child", noAll: true });
       const save = el("button", { type: "button", class: "tonal" }, "Save");
       const kidsRow = el("div", { class: "screen-access-kids", hidden: disp.mode === "kids" ? null : "" }, who,
         el("p", { class: "muted small" }, "Shows these children's own chores, routines and events as well as the family's."), save);
@@ -7531,6 +7573,7 @@ function launcherAppsPanel() {
         put(disp, "mode", { mode: "kids", forChildren: ids });
       });
       const parts = [el("legend", {}, disp.name), el("label", { class: "screen-access-row" }, el("span", {}, "What it is"), mode), kidsRow];
+      if (disp.mode === "kids") parts.push(screenSettings(disp, (body) => put(disp, "screen", body)));
       if (disp.installed.length) {
         const later = el("select", { "aria-label": `Apps installed later on ${disp.name}` },
           ...[["drawer", "App drawer"], ["hidden", "Hidden"]].map(([v, t]) => el("option", { value: v, selected: disp.newApps === v ? "" : null }, t)));
@@ -7983,7 +8026,7 @@ async function renderAssets(box, force) {
 
 // ---- Tools: small things, each opened on its own. Switched on and off here (by an admin) or in
 // Settings → Modules, like any module.
-const TOOL_IDS = ["meetings", "fuel", "progress", "weatheralerts"];
+const TOOL_IDS = ["meetings", "fuel", "progress", "weatheralerts", "screentime"];
 const toolsOn = () => TOOL_IDS.some((id) => moduleOn(id));
 // The Tools workspace: the tools switched on down the left, and the one chosen beside them (on a
 // phone, the list across the top). #/tools opens the last one used (or the first); an admin's
@@ -7994,7 +8037,7 @@ let toolsManaging = false;
 // chosen one beside them. Phones: each tool a box on the page that opens right there (tap it
 // again, or its name, to close it). An admin turns a tool off from its ⋯ (for the whole family)
 // and on again under More tools.
-const TOOL_ICONS = { meetings: "people", fuel: "car", progress: "star", weatheralerts: "storm" };
+const TOOL_ICONS = { meetings: "people", fuel: "car", progress: "star", weatheralerts: "storm", screentime: "device" };
 const toolsNarrow = () => matchMedia("(max-width: 720px)").matches;
 async function setToolOn(id, on) {
   const enabled = Object.fromEntries(modules.map((x) => [x.id, !!x.enabled]));
@@ -8059,12 +8102,13 @@ function renderToolsPage(chosen) {
   const mod = id === "fuel" ? "garage" : id;
   if (pane.dataset.module !== mod || pane.dataset.tool !== id) {
     pane.dataset.module = mod; pane.dataset.tool = id; pane.replaceChildren();
-    vehicleLogDrawn = progressDrawn = meetingsDrawn = weatherDrawn = "";
+    vehicleLogDrawn = progressDrawn = meetingsDrawn = weatherDrawn = screenDrawn = "";
   }
   if (id === "fuel") renderVehicleLog(pane);
   else if (id === "progress") renderProgress(pane);
   else if (id === "meetings") renderMeetings(pane);
   else if (id === "weatheralerts") renderWeatherAlerts(pane);
+  else if (id === "screentime") renderScreenTime(pane);
 }
 // Switching between a phone's width and a wide one redraws Tools in the other layout.
 matchMedia("(max-width: 720px)").addEventListener("change", () => { if (location.hash.startsWith("#/tools") || TOOL_IDS.some((t) => location.hash === "#/" + routeOf(t))) renderView(); });
@@ -8089,6 +8133,51 @@ function renderToolCards(box, off) {
 let weatherDrawn = "";
 const WEATHER_LEVELS = [["warnings", "Warnings only"], ["watches", "Warnings and watches"], ["advisories", "Warnings, watches and advisories"], ["all", "Everything, statements too"]];
 const WEATHER_SPOT = { ok: "", stale: "Last location is old", unknown: "No location yet", outside: "Not covered (US only)", unavailable: "Not available now" };
+// Screen Time (parents): each kids' tablet's minutes per app, the last 30 days, and its
+// questions for more time, answered here (15, 30 or 60 minutes, or no).
+let screenDrawn = "";
+const isParentHere = () => isAdmin() || (me.member && me.member.role === "parent");
+const fmtMinutes = (n) => n >= 60 ? `${Math.floor(n / 60)} h ${n % 60 ? (n % 60) + " min" : ""}`.trim() : `${n} min`;
+async function renderScreenTime(box, force = false) {
+  if (!isParentHere()) { box.replaceChildren(el("p", { class: "muted" }, "Only parents see screen time.")); return; }
+  let d;
+  try { d = await api("GET", "/api/launcher/screen-report"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  if (box.dataset.tool !== "screentime") return;
+  const sig = JSON.stringify(d);
+  if (!force && sig === screenDrawn && box.childElementCount) return;
+  screenDrawn = sig;
+  if (!d.tablets.length) {
+    box.replaceChildren(el("p", { class: "muted" }, "No kids' tablets yet. Set a display to Kids' tablet in Settings → Modules → Family display, and its time shows here."));
+    return;
+  }
+  const kidName = (ids) => ids.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(" and ");
+  const cards = d.tablets.map((t) => {
+    const parts = [el("h2", {}, t.name + (t.forChildren.length ? ` · ${kidName(t.forChildren)}` : ""))];
+    const sc = t.screen;
+    const limits = [sc.dailyMinutes ? `${fmtMinutes(sc.dailyMinutes)} a day` : "No daily limit"];
+    if (sc.school) limits.push(`school nights ${sc.school.from}–${sc.school.to}`);
+    if (sc.weekend) limits.push(`weekends ${sc.weekend.from}–${sc.weekend.to}`);
+    parts.push(el("p", { class: "muted small" }, (sc.school || sc.weekend ? "Bedtime: " : "") + limits.join(" · ") + ". Change it in Settings → Modules → Family display."));
+    // Questions waiting.
+    for (const a of sc.asks.filter((x) => !x.answer)) {
+      const answer = async (minutes) => {
+        try { await api("POST", `/api/launcher/${encodeURIComponent(t.id)}/asks/${encodeURIComponent(a.id)}`, { minutes }); toast(minutes ? `Gave ${minutes} more minutes` : "Said no"); }
+        catch (err) { alert(err.message); }
+        renderScreenTime(box, true);
+      };
+      parts.push(el("div", { class: "panel screen-ask" }, el("p", {}, `Asks for more time${a.label ? " on " + a.label : ""}.`),
+        el("div", { class: "row wrap" }, ...[15, 30, 60].map((n) => el("button", { type: "button", class: "tonal", onclick: () => answer(n) }, `${n} min`)),
+          el("button", { type: "button", class: "secondary", onclick: () => answer(0) }, "No"))));
+    }
+    if (!t.days.length) parts.push(el("p", { class: "muted small" }, "No time counted yet."));
+    else parts.push(el("ul", { class: "list" }, ...t.days.map((day) => el("li", {},
+      el("details", {}, el("summary", {}, el("strong", {}, day.day === new Date().toISOString().slice(0, 10) ? "Today" : day.day), " · ", fmtMinutes(day.total), day.extra ? ` (+${day.extra} min given)` : ""),
+        el("ul", { class: "list small" }, ...day.apps.map((a) => el("li", { class: "row" }, el("span", { class: "grow" }, a.label), el("span", { class: "muted" }, fmtMinutes(a.minutes))))))))));
+    return el("div", { class: "panel" }, ...parts);
+  });
+  box.replaceChildren(...cards);
+}
+
 async function renderWeatherAlerts(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
   let d;

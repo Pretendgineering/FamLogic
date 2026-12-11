@@ -1809,6 +1809,10 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .screen-access-row select { min-width: 9em; }
 .screen-access-kids { display: grid; gap: 8px; padding: 4px 0 10px; }
 .screen-access-kids > button { justify-self: start; }
+.screen-bed { display: grid; gap: 6px; padding: 6px 0; }
+.screen-bed-times { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-left: 28px; }
+.screen-bed-times input[type="time"] { width: 9em; }
+.screen-ask { display: grid; gap: 8px; }
 
 /* Calendar: the View menu and the Calendars checkboxes, side by side */
 .cal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

@@ -128,7 +128,9 @@ var homeTiles = []string{"map", "chat", "sos", "checkin", "calendar", "todos", "
 	// 0.91: Maintenance, the tools, and Tasks opened on one filter
 	"maintenance", "fuel", "progress", "tools", "tasks.mine", "tasks.todos", "tasks.chores", "tasks.routines",
 	// 0.99.7: Weather Alerts
-	"weatheralerts"}
+	"weatheralerts",
+	// 0.99.14: Screen Time (parents)
+	"screentime"}
 
 // retiredTiles are still accepted in saved layouts (so nothing else is lost) but no longer
 // offered: Steward is in the corner of every screen now.

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -27,6 +28,8 @@ type LauncherApps struct {
 	// What the display is (launcher_mode.go): tv, display or kids; and, for a kids' tablet, whose.
 	Mode        string   `json:"mode,omitempty"`
 	ForChildren []string `json:"forChildren,omitempty"`
+	// Screen time and bedtime (screen_time.go).
+	Screen *ScreenTime `json:"screen,omitempty"`
 }
 
 const maxLauncherApps = 300
@@ -63,7 +66,7 @@ func launcherView(m *Member) map[string]any {
 		kids = []string{}
 	}
 	return map[string]any{"id": m.ID, "name": m.Name, "installed": installed, "places": places, "newApps": newApps,
-		"mode": mode, "modeSet": la.Mode != "", "forChildren": kids}
+		"mode": mode, "modeSet": la.Mode != "", "forChildren": kids, "screen": screenView(la, time.Now())}
 }
 
 func (s *Store) updateLauncher(id string, f func(la *LauncherApps)) (*Member, bool) {

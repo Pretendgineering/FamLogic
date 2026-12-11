@@ -57,6 +57,8 @@ var allModules = []ModuleInfo{
 	{"progress", "Progress Tracker", "Track numbers over time toward a goal: savings, reading minutes, weight, practice.", true, false, "", "tools"},
 	// 0.99.7: alerts from the US National Weather Service for places each person chooses.
 	{"weatheralerts", "Weather Alerts", "Official weather warnings for where you are, your places and family who share their location with you (United States).", true, false, "", "tools"},
+	// 0.99.14: how long each kids' tablet's apps were used, and questions for more time (parents).
+	{"screentime", "Screen Time", "Each kids' tablet's minutes per app, the last 30 days, and answering \"Ask for more time\".", true, false, "", "tools"},
 }
 
 func moduleCatalogByID(id string) (ModuleInfo, bool) {
