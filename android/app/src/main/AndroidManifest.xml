@@ -22,8 +22,18 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <!-- FamLogic Launcher and the FamLogic app on one phone: only apps signed with the same key
+         may ask each other whether the Launcher has taken over location and alerts. -->
+    <permission
+        android:name="io.github.pretendgineering.famlogic.permission.LAUNCHER_STATE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="io.github.pretendgineering.famlogic.permission.LAUNCHER_STATE" />
+
     <!-- To find the Pebble phone app (PebbleKit 2) -->
     <queries>
+        <!-- FamLogic Launcher and the FamLogic app, to find each other on one phone -->
+        <package android:name="io.github.pretendgineering.famlogic.tv" />
+        <package android:name="io.github.pretendgineering.famlogic" />
         <!-- Android Auto, to see whether the phone is in a car (one hint that driving started) -->
         <package android:name="com.google.android.projection.gearhead" />
         <intent>
@@ -117,6 +127,15 @@
             </intent-filter>
         </service>
 
+        <!-- FamLogic Launcher took over (or gave back) location and alerts on this phone. -->
+        <receiver
+            android:name=".TakeoverReceiver"
+            android:exported="true"
+            android:permission="io.github.pretendgineering.famlogic.permission.LAUNCHER_STATE">
+            <intent-filter>
+                <action android:name="io.github.pretendgineering.famlogic.LAUNCHER_CHANGED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

@@ -102,7 +102,7 @@ object Access {
     }
 
     /** A module's name: plain and clear (Map, Chat, Calendar...). */
-    fun name(id: String): String = NAMES[id] ?: NAMES[TileSetup.kind(id)] ?: id
+    fun name(id: String): String = if (LauncherPerson.isAppTile(id)) LauncherPerson.label(id) else NAMES[id] ?: NAMES[TileSetup.kind(id)] ?: id
 
     private val NAMES = mapOf(
         "map" to "Map", "thereabouts" to "Map",

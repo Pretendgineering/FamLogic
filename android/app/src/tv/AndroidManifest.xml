@@ -58,6 +58,14 @@
             android:exported="false"
             android:foregroundServiceType="location|remoteMessaging" />
 
+        <!-- Tells the FamLogic app on the same phone (signed with the same key) whether the
+             Launcher is this person's phone or tablet, so only one of them shares and alerts. -->
+        <provider
+            android:name=".LauncherStateProvider"
+            android:authorities="io.github.pretendgineering.famlogic.tv.state"
+            android:exported="true"
+            android:readPermission="io.github.pretendgineering.famlogic.permission.LAUNCHER_STATE" />
+
         <!-- The remote helper (see TvRemote.kt), switched on by the user in Accessibility settings. -->
         <service
             android:name=".TvRemoteService"

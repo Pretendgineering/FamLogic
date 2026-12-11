@@ -56,6 +56,23 @@ can't post. On the console's Devices page it's listed by its own name ("Living r
 what tells displays apart: pair a TV again with the same name (after a reset, say) and it takes
 over its old listing and settings. Signing a display out removes it from the list.
 
+## FamLogic Launcher as your own phone or tablet
+
+FamLogic Launcher can also be one person's home screen: choose **My phone** or **My tablet** on
+first start. FamLogic's own screens are then the home screen, and you join the family as yourself
+with a person's invite (not a display code).
+
+- **Apps** at the top of Home lists every app on the device, with a search box. Hold an app for
+  **Add to Home**, **Hide**, **App info** or **Uninstall**. Hidden apps wait under **Hidden apps**,
+  on that device only. An app added to Home is a tile like any other; on a device without that app
+  (or in the FamLogic app) it shows as "not here".
+- **Location** is shared from phones and from tablets with a SIM. A Wi-Fi-only tablet never asks.
+- **Settings → Look and Feel → This Device → Change mode** forgets everything on the device and
+  starts setup again.
+- With the FamLogic app on the same phone, signed in as the same person, the Launcher shares your
+  location and gets your alerts and the app stops doing both, so nothing arrives twice. You can
+  then uninstall the app.
+
 ## The TV's apps
 
 The launcher along the bottom holds up to 1 to 6 apps (choose how many in **Settings**), each shown as

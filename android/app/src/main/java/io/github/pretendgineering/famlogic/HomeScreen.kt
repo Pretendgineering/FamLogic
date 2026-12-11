@@ -268,6 +268,7 @@ fun HomeScreen(
             t.startsWith("progress.") -> usable("progress")
             t.startsWith("board.") -> usable("note")
             t.startsWith("countdown.") -> true
+            LauncherPerson.isAppTile(t) -> true // an app on Home (shown as "not here" where it can't open)
             else -> t.startsWith("convo.") && chatOn && Access.can("chat")
         }
     }
@@ -291,6 +292,27 @@ fun HomeScreen(
             Access.homeSet = true
             prefs.seenTiles = seen + fresh
         }
+    }
+    // FamLogic Launcher (My phone, My tablet): the app drawer, over everything. Add to Home puts
+    // the app at the end of Home and saves, like adding a tile.
+    if (LauncherPerson.drawerOpen) androidx.compose.ui.window.Dialog(
+        onDismissRequest = { LauncherPerson.drawerOpen = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AppDrawer(onAddToHome = { pkg ->
+            val id = LauncherPerson.PREFIX + pkg
+            if (saved.any { it.id == id }) { Toast.makeText(context, "${LauncherPerson.label(id)} is already on Home.", Toast.LENGTH_SHORT).show(); return@AppDrawer }
+            val list = (saved + HomeTile(id, "2x1")).map { it.encode() }
+            scope.launch {
+                runCatching { Api(prefs.serverUrl, prefs.token).setHome(list) }.onSuccess {
+                    prefs.homeTiles = list
+                    prefs.homeSet = true
+                    Access.home = list
+                    Access.homeSet = true
+                    Toast.makeText(context, "Added ${LauncherPerson.label(id)} to Home.", Toast.LENGTH_SHORT).show()
+                }.onFailure { Toast.makeText(context, "Couldn't add it: ${it.message}", Toast.LENGTH_LONG).show() }
+            }
+        }, onClose = { LauncherPerson.drawerOpen = false })
     }
     // While arranging: a draft, saved with Done.
     var draft by remember { mutableStateOf<List<HomeTile>?>(null) }
@@ -428,6 +450,7 @@ fun HomeScreen(
                             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
                         )
                     } else {
+                        if (LauncherPerson.active(context)) AppsButton(Modifier.upright(Upright.turn))
                         if (!Access.isChild && !Access.isDisplay) {
                             IconButton(onClick = { draft = saved.filter { usable(it.id) } }) { Icon(Icons.Filled.Edit, contentDescription = "Arrange home screen", modifier = Modifier.upright(Upright.turn)) }
                         }
@@ -521,7 +544,7 @@ fun HomeScreen(
                 //  - one column and taller: what fits a column (chats as faces, chores and lists as single items);
                 //  - 2 x 2 and up: the tile's full view.
                 // The map, the picture frame and SOS are always themselves.
-                val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.") || t.id.startsWith("startroutine.") || t.id.startsWith("countdown.") || t.id.startsWith("progress.")
+                val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.") || t.id.startsWith("startroutine.") || t.id.startsWith("countdown.") || t.id.startsWith("progress.") || LauncherPerson.isAppTile(t.id)
                 val glance1 = t.id in setOf("clock", "weather", "countdown") // a time, a temperature, a count: their 1 x 1 is a fact
                 val columnViews = setOf("chores", "todos", "calendar", "routines", "meals", "today", "feed", "whoshome", "countdown", "clock", "weather", "note")
                 val boardTall = t.id.startsWith("board.") && w == 1 && hh >= 2 // a group board's column view is the board itself
@@ -600,6 +623,8 @@ fun HomeScreen(
                         TrackerTile(prefs, TileSetup.tracker(t.id) ?: "", h, t.w(cols), t.h(), big) { Progress.open = true }
                     } else if (t.id.startsWith("checklist.")) {
                         ListsTile(prefs, h, t.w(cols), t.h(), big, listId = TileSetup.checklist(t.id) ?: "") { openChecklist(t.id) }
+                    } else if (LauncherPerson.isAppTile(t.id)) {
+                        AppTile(t.id, h, t.w(cols), big)
                     } else if (t.id.startsWith("countdown.")) {
                         val (date, label) = TileSetup.countdown(t.id) ?: ("" to "")
                         ChosenCountdownTile(date, label, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }

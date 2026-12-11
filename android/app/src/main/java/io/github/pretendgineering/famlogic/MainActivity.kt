@@ -55,6 +55,10 @@ class MainActivity : ComponentActivity() {
         joined = prefs.joined
         features = prefs.serverFeatures
         handleIntent(intent)
+        // FamLogic Launcher as someone's phone or tablet: this is the home screen, so Back at the
+        // top goes to Home and stops there (the screens' own Back comes first).
+        onBackPressedDispatcher.addCallback(this, homeBack)
+        homeBack.isEnabled = LauncherPerson.active(this)
         // Whatever screen is open, the app keeps up with the family's switches and this person's
         // account (modules on or off, their own app choices), so nothing waits for a restart.
         lifecycleScope.launch {
@@ -162,6 +166,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val homeBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            settingsRequest = null
+            tab = Tab.Home
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -171,6 +182,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // The service may have found out we were removed while the app was closed.
         joined = prefs.joined
+        homeBack.isEnabled = LauncherPerson.active(this)
+        // The Launcher as this person's phone: the FamLogic app here leaves sharing and alerts to it.
+        if (LauncherPerson.active(this) && prefs.joined) LauncherPerson.tellApp(this)
     }
 
     /**
@@ -211,6 +225,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        // The Home button, with the Launcher as someone's phone or tablet: back to Home.
+        if (intent?.getBooleanExtra(LauncherPerson.EXTRA_HOME, false) == true) {
+            LauncherPerson.drawerOpen = false
+            settingsRequest = null
+            settingsFrom = null
+            tab = Tab.Home
+        }
         intent?.getStringExtra(Alerts.EXTRA_FOCUS_MEMBER)?.let { focusMember = it; tab = if (Access.can("map")) Tab.Map else Tab.Home }
         if (intent?.getBooleanExtra(Alerts.EXTRA_OPEN_UPKEEP, false) == true) tab = toTasks(Tab.Chores)
         intent?.getStringExtra(ChatNotify.EXTRA_OPEN_CHAT)?.let { openChat = it; tab = Tab.Chat }

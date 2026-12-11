@@ -32,4 +32,21 @@ class LauncherModesTest {
         for (m in LauncherMode.entries) assertEquals(m, LauncherMode.of(m.id))
         assertNull(LauncherMode.of("fire"))
     }
+
+    @Test fun personModesAreReadyAndArePeople() {
+        for (m in LauncherMode.entries) assertTrue("${m.id} can be chosen", m.ready)
+        assertFalse(LauncherMode.Phone.display)
+        assertFalse(LauncherMode.Tablet.display)
+        assertTrue(LauncherMode.Kids.display && LauncherMode.Tv.display && LauncherMode.Display.display)
+    }
+
+    @Test fun appTilesNameTheirPackage() {
+        val id = LauncherPerson.PREFIX + "org.example.notes"
+        assertTrue(LauncherPerson.isAppTile(id))
+        assertEquals("org.example.notes", LauncherPerson.pkg(id))
+        assertFalse(LauncherPerson.isAppTile("checklist.abc"))
+        // A tile id with a package survives the layout's "id:size" encoding.
+        val t = HomeTile(id, "2x1")
+        assertEquals(t, parseTiles(listOf(t.encode())).single())
+    }
 }

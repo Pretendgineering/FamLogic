@@ -213,6 +213,7 @@ fun SettingsScreen(
                     LookCards(prefs)
                     if (!Access.isDisplay && !Access.isChild && features != null) NavBarCard(prefs, features)
                     if (!limited && !Access.isChild) HomeScreenCard(onOpenHomeEditor)
+                    if (LauncherPerson.active(LocalContext.current)) LauncherModeCard()
                     VoiceCard(prefs)
                     HobbitCard(prefs) // Hobbit Door's secret: tucked away at the very bottom
                 }
@@ -324,6 +325,48 @@ private fun VoiceCard(prefs: Prefs) {
             Hint("Now: listening with ${name(Voice.listener(context, features))}, and reading aloud with ${name(Voice.speaker(context, features))}.")
         }
     }
+}
+
+/**
+ * FamLogic Launcher as someone's phone or tablet: which mode this device is in, and changing
+ * it, which forgets everything on the device and starts setup again.
+ */
+@Composable
+private fun LauncherModeCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val mode = LauncherPerson.mode(context)
+    var ask by remember { mutableStateOf(false) }
+    SettingsCard("This Device") {
+        Text("FamLogic Launcher, as ${mode?.title?.replaceFirstChar { it.lowercase() } ?: "a person's device"}: your home screen, with your apps in Apps on Home.",
+            style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = { ask = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Change mode") }
+        // With the FamLogic app here too, the Launcher shares location and gets the alerts.
+        if (remember { LauncherPerson.appInstalled(context) }) {
+            Text("The FamLogic app is also on this device. The Launcher shares your location and gets your alerts, so you can remove the app.",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            OutlinedButton(onClick = { LauncherPerson.uninstall(context, LauncherPerson.APP_PACKAGE) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Remove the FamLogic app") }
+        }
+    }
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text("Change this device's mode?") },
+        text = { Text("This device leaves the family and forgets everything on it: your sign-in, settings and hidden apps. Then setup starts again, so you can choose TV, Display, Kids' tablet, My tablet or My phone.") },
+        confirmButton = {
+            TextButton(onClick = {
+                ask = false
+                scope.launch {
+                    LauncherDevice.forgetEverything(context)
+                    // Back to the Launcher's own start, which asks what this device is for.
+                    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    runCatching { context.startActivity(home) }
+                    (context as? android.app.Activity)?.finishAffinity()
+                }
+            }) { Text("Forget everything and change") }
+        },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("Cancel") } },
+    )
 }
 
 /**

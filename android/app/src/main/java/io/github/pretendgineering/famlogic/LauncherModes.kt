@@ -9,8 +9,8 @@ enum class LauncherMode(val id: String, val title: String, val blurb: String, va
     Tv("tv", "TV", "The family's board on the TV, run with the remote.", ready = true, display = true),
     Display("display", "Display", "A shared screen on the counter, in the hall or on the wall.", ready = true, display = true),
     Kids("kids", "Kids' tablet", "A child's tablet: their day on the home screen, and only the apps a parent allows.", ready = true, display = true),
-    Tablet("tablet", "My tablet", "One person's own tablet, with their home tiles and all their apps.", ready = false, display = false),
-    Phone("phone", "My phone", "FamLogic at the centre of one person's phone.", ready = false, display = false);
+    Tablet("tablet", "My tablet", "One person's own tablet, with their home tiles and all their apps.", ready = true, display = false),
+    Phone("phone", "My phone", "FamLogic at the centre of one person's phone.", ready = true, display = false);
 
     companion object {
         fun of(id: String?): LauncherMode? = entries.firstOrNull { it.id == id }

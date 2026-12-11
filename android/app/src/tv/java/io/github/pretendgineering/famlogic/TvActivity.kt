@@ -208,12 +208,21 @@ class TvActivity : ComponentActivity() {
         ThemeState.load(this)
         Clock.learn(this)
         takeOpen(intent)
+        if (LauncherPerson.active(this)) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         setContent { FamLogicTheme { TvApp() } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeOpen(intent)
+        // My phone or My tablet: the Home button goes to the phone screens' Home.
+        if (LauncherPerson.active(this)) toPersonHome(this, home = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back here with the phone screens closed (or after setup picked a person's mode): open them.
+        if (LauncherPerson.active(this)) toPersonHome(this, home = false)
     }
 
     /** The remote helper (or Home) asking for the board, or for Assistant. */
@@ -255,12 +264,32 @@ private fun TvApp() {
         TvScale(config.edges) {
             val m = mode
             when {
-                m == null -> ModePicker { LauncherDevice.setMode(context, it); mode = it }
+                m == null -> ModePicker {
+                    LauncherDevice.setMode(context, it); mode = it
+                    if (!it.display) (context as? android.app.Activity)?.let { a ->
+                        a.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        toPersonHome(a, home = true)
+                    }
+                }
+                // My phone, My tablet: the phone app's screens are the home screen (they join the family themselves).
+                !m.display -> Box(Modifier.fillMaxSize().background(Color(0xFF1E1B2C)))
                 !joined -> TvSetup(prefs, m, onChangeMode = { mode = null; context.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().apply() }) { joined = true }
                 else -> TvBoard(prefs, config)
             }
         }
     }
+}
+
+/**
+ * My phone or My tablet: the phone app's own screens (Home, the modules, Settings, joining the
+ * family as a person) act as this device's home screen, with the app drawer on Home.
+ */
+private fun toPersonHome(activity: android.app.Activity, home: Boolean) {
+    val i = Intent(activity, MainActivity::class.java)
+        .putExtra(LauncherPerson.EXTRA_HOME, home)
+        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+    activity.startActivity(i)
+    @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
 }
 
 // ---- first start: what is this device for?

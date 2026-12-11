@@ -58,5 +58,7 @@ object LauncherDevice {
         }
         context.cacheDir.deleteRecursively()
         context.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+        // The FamLogic app on this phone (if any) takes sharing and alerts back.
+        LauncherPerson.tellApp(context)
     }
 }
