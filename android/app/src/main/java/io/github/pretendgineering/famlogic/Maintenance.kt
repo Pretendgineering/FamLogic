@@ -353,7 +353,8 @@ fun ToolsScreen(prefs: Prefs, features: Set<String>, onBack: () -> Unit) {
     var chosen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var managing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val list = tools
-    val usable = list.orEmpty().filter { it.optBoolean("enabled") && Access.can(it.optString("id")) && prefs.access != "dependent" && it.optString("id") in TOOL_IDS }
+    val usable = list.orEmpty().filter { it.optBoolean("enabled") && Access.can(it.optString("id")) && prefs.access != "dependent" && it.optString("id") in TOOL_IDS &&
+        (it.optString("id") != "screentime" || ScreenTimeTool.mayUse(prefs)) }
     if (chosen != null && list != null && usable.none { it.optString("id") == chosen }) chosen = null
     val shown = chosen ?: if (wide && !managing) usable.firstOrNull()?.optString("id") else null
     @Composable fun Tool(id: String, back: () -> Unit) = when (id) {
@@ -361,6 +362,7 @@ fun ToolsScreen(prefs: Prefs, features: Set<String>, onBack: () -> Unit) {
         "fuel" -> VehicleLogScreen(prefs, back)
         "progress" -> ProgressScreen(prefs, back)
         "weatheralerts" -> WeatherAlertsScreen(prefs, back)
+        "screentime" -> ScreenTimeScreen(prefs, back)
         else -> {}
     }
     // Switching a tool on or off is for the whole family (an admin's); a tool's own ⋮ turns it off.

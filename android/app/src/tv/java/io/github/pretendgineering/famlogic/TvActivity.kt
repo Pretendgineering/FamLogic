@@ -153,6 +153,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -707,6 +708,7 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 val places = v.optJSONObject("places") ?: JSONObject()
                 val placeOf = { pkg: String -> places.optString(pkg).ifEmpty { v.optString("newApps", "drawer") } }
                 val kids = v.optJSONArray("forChildren")
+                ScreenGuard.apply(v.optJSONObject("screen"), v.optString("mode") == "kids")
                 config.applyMode(v.optString("mode"), (0 until (kids?.length() ?: 0)).map { kids!!.optString(it) })
                 // A parent set what this display is (TV, shared display or kids' tablet): follow it.
                 val set = LauncherMode.of(v.optString("mode"))
@@ -714,7 +716,30 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                 config.applyServer(installed.map { it.pkg }.filter { placeOf(it) == "hidden" }.toSet(),
                     installed.map { it.pkg }.filter { placeOf(it) == "home" }.toSet())
             }
-            delay(5 * 60_000L)
+            delay(if (ScreenGuard.active) 60_000L else 5 * 60_000L) // a kids' tablet hears about more time sooner
+        }
+    }
+    // Screen time (a kids' tablet): every 15 seconds count today's time and close what's over;
+    // every 5 minutes tell the server, for the parents' report. Bedtime opens the routines.
+    LaunchedEffect(installed) {
+        var sent = 0L
+        var wasBed = false
+        while (true) {
+            if (ScreenGuard.active) {
+                val labels = installed.associate { it.pkg to it.label }
+                val minutes = runCatching { ScreenGuard.check(context, labels) }.getOrDefault(emptyMap())
+                if (ScreenGuard.bedtime && !wasBed && board?.optJSONObject("routines") != null) nav.view = "routines"
+                wasBed = ScreenGuard.bedtime
+                if (System.currentTimeMillis() - sent > 5 * 60_000L && ScreenGuard.hasUsageAccess(context)) {
+                    sent = System.currentTimeMillis()
+                    runCatching {
+                        api.call("PUT", "/api/launcher/usage", JSONObject().put("day", java.time.LocalDate.now().toString())
+                            .put("minutes", JSONObject(minutes.filterKeys { it in labels }))
+                            .put("labels", JSONObject(labels.filterKeys { it in minutes })))
+                    }
+                }
+            }
+            delay(15_000L)
         }
     }
     // Tell the server which apps are on the launcher, so the console can give each a picture.
@@ -758,6 +783,21 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
                     Text(time(now), color = ink, fontFamily = Serif, fontSize = 42.sp)
                 }
                 if (problem.isNotEmpty()) Text(problem, color = look.soft, fontSize = 16.sp)
+                // Screen time: why an app closed, and a way to ask for more.
+                if (ScreenGuard.stopped.isNotEmpty()) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(ScreenGuard.stopped, color = ink, fontSize = 18.sp, modifier = Modifier.weight(1f, fill = false))
+                    if (!ScreenGuard.bedtime) TvButton("Ask for more time", look) {
+                        val pkg = ScreenGuard.stoppedPkg
+                        scope.launch {
+                            runCatching {
+                                api.call("POST", "/api/launcher/ask", JSONObject().put("pkg", pkg)
+                                    .put("label", runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("")))
+                            }.onSuccess { r -> Toast.makeText(context, if (r.optBoolean("alreadyAsked")) "Already asked. A parent will answer." else "Asked. A parent will answer.", Toast.LENGTH_LONG).show() }
+                                .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                    TvButton("OK", look) { ScreenGuard.stopped = "" }
+                }
                 Spacer(Modifier.height(12.dp))
                 // Routines, Chores and the Lists: the family's day at a glance.
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1798,6 +1838,24 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
                     if (config.serverMode == "kids" && names.isNotEmpty()) "Their own chores, routines and events show here, with the family's. A parent changes who in Settings → Modules → Family display on the web."
                     else "A parent chooses which child (or children) in Settings → Modules → Family display on the web. Until then it shows the family's things only.", look) {}
             }
+            if (LauncherDevice.mode(context) == LauncherMode.Kids) item {
+                val usage = ScreenGuard.hasUsageAccess(context)
+                SettingRow("Screen time: usage access", if (usage) "On. The launcher can count time in each app."
+                    else "Off. Turn it on so screen time limits and bedtime work.", look) {
+                    if (!usage) TvButton("Turn on", look) {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+            }
+            if (LauncherDevice.mode(context) == LauncherMode.Kids) item {
+                val over = ScreenGuard.canBringBack(context)
+                SettingRow("Screen time: come back to the launcher", if (over) "On. When time's up, the launcher comes back to the front."
+                    else "Off. Turn on \"Display over other apps\" so the launcher can close an app when time's up.", look) {
+                    if (!over) TvButton("Turn on", look) {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+            }
             item { Heading("The launcher", look) }
             item {
                 SettingRow("Tiles on the launcher", "Up to ${config.slots} along the bottom.", look) {
@@ -2053,7 +2111,7 @@ private fun AppDrawer(installed: List<TvApp>, look: Look, pickFor: Int?, onPick:
         CompositionLocalProvider(LocalBringIntoViewSpec provides CalmScroll) {
         LazyVerticalGrid(GridCells.Fixed(5), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(8.dp)) {
             itemsIndexed(installed, key = { _, a -> a.pkg }) { i, app ->
-                DrawerTile(app, look, if (i == 0) Modifier.focusRequester(first) else Modifier, onClick = { if (pickFor != null) onPick(app.pkg) else launch(context, app.pkg) }, onLongClick = { onMenu(app.pkg) })
+                DrawerTile(app, look, (if (i == 0) Modifier.focusRequester(first) else Modifier).alpha(if (app.pkg in ScreenGuard.closed) 0.4f else 1f), onClick = { if (pickFor != null) onPick(app.pkg) else launch(context, app.pkg) }, onLongClick = { onMenu(app.pkg) })
             }
         }
         }
@@ -2207,6 +2265,7 @@ private fun installedApps(context: Context): List<TvApp> {
 
 private fun launch(context: Context, pkg: String) {
     val pm = context.packageManager
+    if (!ScreenGuard.mayOpen(context, pkg, runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("this app"))) return
     val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: return
     context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

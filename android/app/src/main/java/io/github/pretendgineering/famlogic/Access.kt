@@ -114,7 +114,7 @@ object Access {
         "ride" to "Pickup", "convo.new" to "Chat Shortcut",
         "outings" to "Health", "garage" to "Vehicles", "ledger" to "Budget",
         "pets" to "Pets", "profiles" to "Profiles", "homestead" to "Home Care", "meetings" to "Meetings",
-        "maintenance" to "Maintenance", "fuel" to "Fuel & Mileage", "progress" to "Progress Tracker", "weatheralerts" to "Weather Alerts", "tools" to "Tools", "tasks.mine" to "Tasks",
+        "maintenance" to "Maintenance", "fuel" to "Fuel & Mileage", "progress" to "Progress Tracker", "weatheralerts" to "Weather Alerts", "screentime" to "Screen Time", "tools" to "Tools", "tasks.mine" to "Tasks",
         "tasks.todos" to "Checklists", "tasks.chores" to "Chores", "tasks.routines" to "Routines",
         "today" to "Today", "feed" to "Feed", "whoshome" to "Who's Home", "countdown" to "Countdown",
         "clock" to "Clock", "note" to "Bulletin Board", "quickadd" to "Add to a Checklist", "quiet" to "Quiet Time", "startroutine" to "Start a Routine", "frame" to "Picture Frame",
