@@ -539,33 +539,14 @@ private fun ThemeSwatch(p: Palette, size: Int = 28) {
     }
 }
 
-/** About → Advanced: things hardly anyone changes, folded away. */
+/** About → This device: shown only on a device paired as a family display (set by pairing, not a switch). */
 @Composable
 private fun AdvancedCard() {
-    val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
-    var open by rememberSaveable { mutableStateOf(Access.isDisplay) }
-    Row(
-        Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 4.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Advanced", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Hide" else "Show")
-    }
-    if (!open) return
-    SettingsCard("Device Mode") {
-        SwitchRow(
-            title = "Use as a Control Deck",
-            detail = "A family screen for the wall or the kitchen counter: full-screen home tiles, the screen stays on while charging, " +
-                "it doesn't share its own location, and settings open with the parent PIN. Tablets get the bigger layout either way.",
-            checked = Access.isDisplay,
-            onChange = { on ->
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                Access.setDeviceMode(context, if (on) "display" else "phone")
-                LocationService.start(context) // a Control Deck stops sharing its location
-            },
-        )
-        if (Access.isDisplay && !Access.pinSet) {
+    if (!Access.isDisplay) return
+    SettingsCard("This device") {
+        Hint("Paired as a family display: full-screen tiles, the screen stays on while charging and it doesn't share a location. " +
+            "To use it as a person's phone, choose Leave this server below and join again with a person's code.")
+        if (!Access.pinSet) {
             Hint("No parent PIN is set yet, so anyone can open settings here. An admin sets one in the web console (Access & Control → Parent PIN).")
         }
     }

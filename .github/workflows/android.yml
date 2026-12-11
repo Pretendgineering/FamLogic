@@ -126,7 +126,7 @@ jobs:
             exit 0
           fi
           cat > notes.md <<NOTES
-          Install \`famlogic.apk\` on your Android phone. \`famlogic-google.apk\` is the same app with Google Play services for quicker location fixes and driving detection from motion sensors; either installs over the other as an update. \`famlogic-launcher.apk\` is FamLogic Launcher, the home screen for a TV or a shared display; it installs beside the phone app. \`famlogic-tv.apk\` is the same file under its old name. The server image is \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/famlogic:latest\`. See the README for setup.
+          Two apps: \`famlogic.apk\` is the FamLogic app for phones and tablets (\`famlogic-google.apk\` is the same app with Google Play services for quicker location fixes and driving detection; either installs over the other as an update). \`famlogic-launcher.apk\` is FamLogic Launcher, the home screen for a TV, a wall or counter display, or a kids' tablet; it installs beside the phone app. (\`famlogic-tv.apk\` is a copy of the Launcher kept only so TVs that installed the old TV app keep updating.) The server image is \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/famlogic:latest\`. See the README for setup.
 
           Signing certificate SHA-256 (every official FamLogic APK has this same fingerprint):
           \`$CERT_SHA256\`

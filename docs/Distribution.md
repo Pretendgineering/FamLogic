@@ -4,7 +4,7 @@ How families get the FamLogic apps, now and later. Signing and the release build
 
 ## Where things stand
 
-- Every version bump on `main` publishes a GitHub release with `famlogic.apk`, `famlogic-google.apk` and `famlogic-launcher.apk` (also published as `famlogic-tv.apk`, its old name), all signed with the one release key.
+- Every version bump on `main` publishes a GitHub release with `famlogic.apk`, `famlogic-google.apk` and `famlogic-launcher.apk`: two apps, the phone app (in two builds) and FamLogic Launcher. A copy of the Launcher is also published as `famlogic-tv.apk` only so TVs that installed the old TV app keep updating; it isn't offered as a separate choice, all signed with the one release key.
 - People install by hand from the release page, and stay updated with Obtainium.
 - No app store lists FamLogic yet.
 
