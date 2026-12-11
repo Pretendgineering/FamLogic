@@ -3117,6 +3117,25 @@ function layoutBuilder(m, d, save) {
   const pageRows = () => modeSel.value === "pages" ? simPageRows(device, cols, !!d.big) : 0;
   const paged = (list) => { const pr = pageRows(); return pr ? simFitPages(list, cols, pr) : list; };
   const pageBar = el("div", { class: "lb-pages", role: "group", "aria-label": "Pages" });
+  // Your own layouts saved on the phone (Home presets) as a start; Undo puts theirs back.
+  const presetSel = el("select", { "aria-label": "Start from one of your saved layouts", hidden: "" }, el("option", { value: "" }, "Start from…"));
+  const presetLabel = el("label", { class: "lb-cols", hidden: "" }, "Saved layouts ", presetSel);
+  let myPresets = [];
+  if (me.member) api("GET", "/api/members").then((r) => {
+    myPresets = (r.settings && r.settings.homePresets) || [];
+    if (!myPresets.length) return;
+    presetSel.append(...myPresets.map((p, i) => el("option", { value: String(i) }, p.name)));
+    presetSel.hidden = false; presetLabel.hidden = false;
+  }).catch(() => {});
+  presetSel.addEventListener("change", () => {
+    const p = myPresets[+presetSel.value];
+    presetSel.value = "";
+    if (!p) return;
+    const before = tiles.map(encodeHomeTile);
+    tiles = paged((p.tiles || []).map(parseHomeTile).filter((t) => allowed.includes(tileKind(t.id)) || t.id.startsWith("convo.")));
+    beforeCompact = { before, after: JSON.stringify(tiles.map(encodeHomeTile)) };
+    selected = null; draw();
+  });
   const fit = () => { cols = +colsSel.value; };
   colsSel.addEventListener("change", () => { fit(); draw(); });
   deviceSel.addEventListener("change", () => {
@@ -3335,7 +3354,7 @@ function layoutBuilder(m, d, save) {
     el("div", { class: "lb-body" },
       el("div", { class: "lb-side" }, el("h3", {}, "Tiles"), drawer),
       el("div", { class: "lb-main" }, phone, el("div", { class: "lb-opts" }, el("label", { class: "lb-cols" }, "Preview on ", deviceSel),
-        el("label", { class: "lb-cols" }, "Tiles across ", colsSel), el("label", { class: "lb-cols" }, "Layout ", modeSel), compactBtn, undoBtn), pageBar)),
+        el("label", { class: "lb-cols" }, "Tiles across ", colsSel), el("label", { class: "lb-cols" }, "Layout ", modeSel), presetLabel, compactBtn, undoBtn), pageBar)),
     el("div", { class: "lb-foot" },
       el("button", { type: "button", class: "link", onclick: () => { if (confirm(`Go back to the app's usual layout for ${m.name}?`)) { save(null); dlg.close(); } } }, "Use the usual layout"),
       el("button", { type: "button", class: "secondary", onclick: () => dlg.close() }, "Cancel"), done));
