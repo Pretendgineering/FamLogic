@@ -56,7 +56,7 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 				if !same(c.Fence) || c.Finished || c.NotYet || (c.Due != "" && c.Due > today()) {
 					continue
 				}
-				if len(c.Who) > 0 && !containsStr(c.Who, memberID) {
+				if !c.forAnyone() && !containsStr(c.Who, memberID) {
 					continue
 				}
 				if fenceDue(memberID, "chore:"+c.ID) {
@@ -67,7 +67,7 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 	}
 	if s.lists != nil && s.store.Modules().Enabled["todos"] {
 		for _, l := range s.lists.all(members) {
-			if len(l.Who) > 0 && !containsStr(l.Who, memberID) {
+			if !l.forAnyone() && !containsStr(l.Who, memberID) {
 				continue
 			}
 			for _, it := range l.Items {

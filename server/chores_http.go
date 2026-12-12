@@ -333,11 +333,11 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 	}
 	list, _ := s.chores.list(people, false)
 	i := slices.IndexFunc(list, func(c Chore) bool { return c.ID == r.PathValue("id") })
-	if i < 0 || (me.Display && !sharedWithHouse(me, list[i].Who, s.store.Members())) { // a display: the family's only
+	if i < 0 || (me.Display && !sharedWithHouse(me, withLost(list[i].Who, len(list[i].Unknown) > 0), s.store.Members())) { // a display: the family's only
 		writeError(w, http.StatusNotFound, "no such chore")
 		return
 	}
-	if !actsForFamily(me) && len(list[i].Who) > 0 && !slices.Contains(list[i].Who, me.ID) {
+	if !actsForFamily(me) && !list[i].forAnyone() && !slices.Contains(list[i].Who, me.ID) {
 		writeError(w, http.StatusForbidden, "that chore is someone else's")
 		return
 	}
@@ -385,7 +385,7 @@ func (s *Server) handleChoreUndo(w http.ResponseWriter, r *http.Request, me *Mem
 	// or not quite done after all). The family display acts for everyone.
 	if me.Display { // the family's chores only
 		list, _ := s.chores.list(people, false)
-		if i := slices.IndexFunc(list, func(c Chore) bool { return c.ID == r.PathValue("id") }); i < 0 || !sharedWithHouse(me, list[i].Who, s.store.Members()) {
+		if i := slices.IndexFunc(list, func(c Chore) bool { return c.ID == r.PathValue("id") }); i < 0 || !sharedWithHouse(me, withLost(list[i].Who, len(list[i].Unknown) > 0), s.store.Members()) {
 			writeError(w, http.StatusNotFound, "no such chore")
 			return
 		}

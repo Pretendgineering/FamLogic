@@ -59,10 +59,8 @@ func (s *Server) handleListDetails(w http.ResponseWriter, r *http.Request, me *M
 				who = append(who, id)
 			}
 		}
-		v := "[]"
-		if len(who) > 0 {
-			v = whoLinks(who, members)
-		}
+		v := whoLinksKeeping(who, members, l.Lost) // naming nobody keeps tags for people who've left
+
 		fields = append(fields, [2]string{"who", v})
 	}
 	kind := l.Kind

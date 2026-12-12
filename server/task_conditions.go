@@ -284,7 +284,7 @@ func (s *Server) choresArrive(memberID, placeName string) {
 		if ch.Finished || ch.Due != day || ch.Started == day || !placeIn(ch.StartArrive, placeName) {
 			continue
 		}
-		if len(ch.Who) > 0 && !slices.Contains(ch.Who, memberID) {
+		if !ch.forAnyone() && !slices.Contains(ch.Who, memberID) {
 			continue
 		}
 		s.chores.mu.Lock()

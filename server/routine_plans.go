@@ -281,7 +281,7 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 	out := []List{}
 	for _, l := range all {
 		// A younger child sees the routines they're tagged for (see assignedOnly).
-		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.Who, members)) && mayTick(me, "routines", l.Who) {
+		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.audience(), members)) && mayTick(me, "routines", l.Who) {
 			// Each item's picture, for children who don't read yet.
 			l = routineFor(l, me)
 			// How it ended today, for each person it ended for (that the person asking may see).
@@ -387,7 +387,7 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 	}
 	members := s.store.Members()
 	l, err := s.routines.get(r.PathValue("id"), members)
-	if err != nil || !canSeeList(me, l) || !mayTick(me, "routines", l.Who) || (me.Display && !sharedWithHouse(me, l.Who, members)) {
+	if err != nil || !canSeeList(me, l) || !mayTick(me, "routines", l.Who) || (me.Display && !sharedWithHouse(me, l.audience(), members)) {
 		writeError(w, http.StatusNotFound, "no such routine")
 		return
 	}

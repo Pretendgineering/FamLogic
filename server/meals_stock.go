@@ -448,7 +448,7 @@ func (s *Server) wrapUpText(now time.Time) string {
 		for _, ev := range s.cal.all(members) {
 			// (One-off family events: repeating ones aren't expanded here, and personal ones and
 			// those for some people only are nobody else's.)
-			if familyWide(people, ev.Who, ev.Personal) && strings.HasPrefix(ev.Start, tom) && len(names) < 3 {
+			if familyWide(people, withLost(ev.Who, len(ev.Lost) > 0), ev.Personal) && strings.HasPrefix(ev.Start, tom) && len(names) < 3 {
 				names = append(names, ev.Title)
 			}
 		}

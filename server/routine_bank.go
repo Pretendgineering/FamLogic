@@ -157,7 +157,8 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 		fields = append(fields, [2]string{"days", "[" + strings.Join(lower(*body.Days), ", ") + "]"})
 	}
 	if body.Who != nil {
-		fields = append(fields, [2]string{"who", whoLinks(*body.Who, members)})
+		cur, _ := s.routines.get(r.PathValue("id"), members)
+		fields = append(fields, [2]string{"who", whoLinksKeeping(*body.Who, members, cur.Lost)})
 	}
 	if body.Paused != nil {
 		v := "false"

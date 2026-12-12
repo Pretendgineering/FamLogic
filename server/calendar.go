@@ -64,6 +64,9 @@ type CalEvent struct {
 	// Personal: on its maker's own calendar (front matter personal: true), not the family's: see
 	// calendar_personal.go for who sees it.
 	Personal bool `json:"personal,omitempty"`
+	// Lost: names in who that aren't anyone in the family any more (someone left or was renamed
+	// by hand). They still narrow who sees it: an event tagged only with them is not family-wide.
+	Lost []string `json:"lostWho,omitempty"`
 }
 
 // Occurrence is one showing of an event in a time range (repeats expanded).
@@ -87,6 +90,7 @@ type Occurrence struct {
 	// "family", "personal:<member>" or "feed:<outside calendar>".
 	Layer string `json:"layer,omitempty"`
 	by    string // who added it
+	lost  bool   // tagged with someone who isn't in the family any more (see CalEvent.Lost)
 }
 
 type calendar struct {
@@ -194,6 +198,8 @@ func (c *calendar) parse(n *note, members []Member) CalEvent {
 	for _, w := range who {
 		if m := memberByName(members, linkName(w)); m != nil {
 			ev.Who = append(ev.Who, m.ID)
+		} else if nm := strings.TrimSpace(linkName(w)); nm != "" {
+			ev.Lost = append(ev.Lost, nm)
 		}
 	}
 	// The title is the "# " heading (else the file name without its date).
@@ -364,8 +370,10 @@ func (c *calendar) save(id string, in EventInput, members []Member) (CalEvent, e
 		fields = append(fields, [2]string{"personal", p})
 	}
 	if in.Who != nil {
-		fields = append(fields, [2]string{"who", whoLinks(*in.Who, members)})
-	} else if len(cur.Who) == 0 {
+		// Naming people sets who it's for; naming nobody keeps any tags we can't match any more,
+		// so clearing the people never quietly shows it to the whole family.
+		fields = append(fields, [2]string{"who", whoLinksKeeping(*in.Who, members, cur.Lost)})
+	} else if len(cur.Who) == 0 && len(cur.Lost) == 0 {
 		fields = append(fields, [2]string{"who", "[]"})
 	}
 	notes := cur.Notes
@@ -444,7 +452,7 @@ func expandEvent(ev CalEvent, from, to time.Time) []Occurrence {
 	}
 	add := func(s time.Time, rec bool) {
 		out = append(out, Occurrence{ID: ev.ID, Title: ev.Title, Start: s.UnixMilli(), End: s.Add(dur).UnixMilli(), AllDay: allDay,
-			Who: ev.Who, Where: ev.Where, Notes: ev.Notes, Recurring: rec, by: ev.By, Personal: ev.Personal, By: personalBy(ev)})
+			Who: ev.Who, Where: ev.Where, Notes: ev.Notes, Recurring: rec, by: ev.By, Personal: ev.Personal, By: personalBy(ev), lost: len(ev.Lost) > 0})
 	}
 	if ev.RRule == "" {
 		if start.Before(to) && start.Add(dur).After(from) {
@@ -914,7 +922,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 	people := eventPeople(members)
 	shown := events[:0]
 	for _, o := range events {
-		if s.eventSees(me, people, o.by, o.Who, o.Personal) {
+		if s.eventSees(me, people, o.by, withLost(o.Who, o.lost), o.Personal) {
 			shown = append(shown, o)
 		}
 	}
@@ -977,6 +985,14 @@ func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Mem
 	if msg := in.check(id == ""); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
+	}
+	if in.Who != nil {
+		for _, wid := range *in.Who {
+			if memberByIDIn(s.store.Members(), wid) == nil { // never quietly dropped (and so shown to everyone)
+				writeError(w, http.StatusBadRequest, "pick people in the family")
+				return
+			}
+		}
 	}
 	by := me.ID
 	if id != "" {

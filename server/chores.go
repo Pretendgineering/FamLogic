@@ -241,7 +241,7 @@ func (c *chores) parse(n *note, members []Member) Chore {
 	}
 	stars, _ := strconv.Atoi(starsS)
 	whoS, whoL := n.field("who")
-	if whoL == nil && whoS != "" {
+	if whoL == nil && whoS != "" && whoS != "[]" {
 		whoL = []string{whoS}
 	}
 	forS, _ := n.field("for")
@@ -308,7 +308,20 @@ func memberByName(members []Member, name string) *Member {
 			return &members[i]
 		}
 	}
-	return nil
+	// Someone renamed: notes written before still tag their old name. Only when exactly one
+	// person had it, so a name two people have worn never picks one of them.
+	var found *Member
+	for i := range members {
+		for _, old := range members[i].FormerNames {
+			if strings.EqualFold(old, name) || strings.EqualFold(noteName(old), name) {
+				if found != nil && found != &members[i] {
+					return nil
+				}
+				found = &members[i]
+			}
+		}
+	}
+	return found
 }
 
 func newChoreID() string {
@@ -460,6 +473,23 @@ func whoLinks(ids []string, members []Member) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
+// forAnyone: nobody tagged at all (not even someone who's since left).
+func (c Chore) forAnyone() bool { return len(c.Who) == 0 && len(c.Unknown) == 0 }
+
+// whoLinksKeeping: whoLinks for ids; when they name nobody, keep the tags in lost (names that
+// no longer match anyone), so clearing the people can't widen who sees something.
+func whoLinksKeeping(ids []string, members []Member, lost []string) string {
+	links := whoLinks(ids, members)
+	if links != "[]" || len(lost) == 0 {
+		return links
+	}
+	var parts []string
+	for _, nm := range lost {
+		parts = append(parts, yamlString("[["+noteName(nm)+"]]"))
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
 // create writes a new chore note.
 func (c *chores) create(in ChoreInput, members []Member) (Chore, error) {
 	c.mu.Lock()
@@ -535,7 +565,7 @@ func (c *chores) update(id string, in ChoreInput, members []Member) (Chore, erro
 	}
 	var fields [][2]string
 	if in.Who != nil {
-		fields = append(fields, [2]string{"who", whoLinks(*in.Who, members)})
+		fields = append(fields, [2]string{"who", whoLinksKeeping(*in.Who, members, c.parse(n, members).Unknown)})
 	}
 	if in.Every != nil {
 		fields = append(fields, [2]string{"every", *in.Every})

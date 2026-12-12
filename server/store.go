@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -38,10 +39,13 @@ type Location struct {
 
 // Member is one person (one phone) in the family.
 type Member struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Color string `json:"color"`
-	Emoji string `json:"emoji,omitempty"` // shown instead of the initial, if set
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// FormerNames: names they had before (kept on the server only, never sent to the apps),
+	// so notes that still tag them by an old name stay theirs after a rename.
+	FormerNames []string `json:"formerNames,omitempty"`
+	Color       string   `json:"color"`
+	Emoji       string   `json:"emoji,omitempty"` // shown instead of the initial, if set
 	// The voice their messages are read aloud in: "female", "male" or "" (the default).
 	Voice string `json:"voice,omitempty"`
 	// Steward's voice for them (see voiceSpeakers), and for anything else read aloud to
@@ -555,6 +559,9 @@ func (s *Store) UpdateMember(id string, p MemberPatch) (*Member, error) {
 				old.signOutAllLocked()
 				s.removeMemberLocked(old.ID)
 			}
+		}
+		if old := strings.TrimSpace(m.Name); old != "" && !strings.EqualFold(old, strings.TrimSpace(*p.Name)) && !slices.ContainsFunc(m.FormerNames, func(n string) bool { return strings.EqualFold(n, old) }) {
+			m.FormerNames = append(m.FormerNames, old)
 		}
 		m.Name = *p.Name
 	}

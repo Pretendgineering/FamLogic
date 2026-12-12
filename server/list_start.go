@@ -36,7 +36,7 @@ func (s *Server) listsArrive(memberID, placeName string) {
 // listStartsFor: whether m's arriving starts the list: it's for them (or for everyone, and they
 // can see it), not someone else's own list.
 func (s *Server) listStartsFor(m *Member, l List, all []List) bool {
-	if len(l.Who) > 0 && !slices.Contains(l.Who, m.ID) {
+	if !l.forAnyone() && !slices.Contains(l.Who, m.ID) {
 		return false
 	}
 	if len(l.Who) == 0 && m.role() == RoleDependent {

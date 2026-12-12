@@ -83,9 +83,12 @@ type ListItem struct {
 type List struct {
 	ID    string   `json:"id"`
 	Title string   `json:"title"`
-	Kind  string   `json:"kind"`           // list or todos
-	Who   []string `json:"who"`            // member ids; empty = everyone's
-	When  string   `json:"when,omitempty"` // a time of day it matters
+	Kind  string   `json:"kind"` // list or todos
+	Who   []string `json:"who"`  // member ids; empty = everyone's
+	// Lost: names in who that aren't anyone in the family any more. They still narrow who sees
+	// it, so a list for someone who left never becomes everyone's.
+	Lost []string `json:"lostWho,omitempty"`
+	When string   `json:"when,omitempty"` // a time of day it matters
 	// Routines: when it comes round (HH:MM) and on which days (mon…sun; none: every day).
 	Starts string   `json:"starts,omitempty"`
 	Days   []string `json:"days,omitempty"`
@@ -238,6 +241,8 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	for _, w := range who {
 		if m := memberByName(members, linkName(w)); m != nil {
 			ls.Who = append(ls.Who, m.ID)
+		} else if nm := strings.TrimSpace(linkName(w)); nm != "" {
+			ls.Lost = append(ls.Lost, nm)
 		}
 	}
 	ls.When, _ = n.field("when")
@@ -940,8 +945,15 @@ func (s *Server) listsSetup(w http.ResponseWriter, me *Member) bool {
 // canSeeList: shared lists are everyone's; someone's to-dos are theirs and the grown-ups' (but
 // not someone else's own list: see othersOwnList), and whoever its owner shared it with.
 func canSeeList(me *Member, l List) bool {
-	return len(l.Who) == 0 || actsForFamily(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID) || shareGrant(me, l) != ""
+	return l.forAnyone() || actsForFamily(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID) || shareGrant(me, l) != ""
 }
+
+// forAnyone: nobody tagged at all (not even someone who's since left).
+func (l List) forAnyone() bool { return len(l.Who) == 0 && len(l.Lost) == 0 }
+
+// audience: who, with lostTag when some tags no longer match anyone, for the checks that treat
+// nobody tagged as everyone's.
+func (l List) audience() []string { return withLost(l.Who, len(l.Lost) > 0) }
 
 // sharedWithHouse: what a family display (a TV, a kitchen tablet) shows. Only things for
 // the whole family: nobody tagged, Everyone (every person in the family tagged), or the
@@ -982,7 +994,7 @@ func (s *Server) visibleList(w http.ResponseWriter, r *http.Request, me *Member)
 	members := s.store.Members()
 	l, err := s.lists.get(r.PathValue("id"), members)
 	all := s.lists.all(members)
-	if err != nil || !canSeeList(me, l) || s.othersOwnList(me, l, all) || (me.Display && !sharedWithHouse(me, l.Who, members)) {
+	if err != nil || !canSeeList(me, l) || s.othersOwnList(me, l, all) || (me.Display && !sharedWithHouse(me, l.audience(), members)) {
 		// Someone else's own list isn't there for you, unless it's a child's and you're an admin
 		// in Admin Mode, or its owner shared it with you. A family display has only the family's.
 		writeError(w, http.StatusNotFound, "no such list")
@@ -1121,7 +1133,7 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 	}
 	for _, l := range all {
 		l.Personal = personal[l.ID]
-		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.Who, members)) && !s.othersOwnList(me, l, all) { // Admin Mode is in othersOwnList
+		if canSeeList(me, l) && (me == nil || !me.Display || sharedWithHouse(me, l.audience(), members)) && !s.othersOwnList(me, l, all) { // Admin Mode is in othersOwnList
 			l.Pinned = pins[l.ID]
 			s.shareView(me, &l, all)
 			if me != nil && me.Display {

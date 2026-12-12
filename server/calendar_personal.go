@@ -35,8 +35,21 @@ func eventPeople(members []Member) map[string]*Member {
 	return out
 }
 
+// lostTag stands in a who list for tags that no longer match anyone (CalEvent.Lost): someone
+// who left, or a name changed by hand in the notes. It's never a member id.
+const lostTag = "?lost"
+
+// withLost: who, plus lostTag when some of its tags no longer match anyone.
+func withLost(who []string, lost bool) []string {
+	if !lost {
+		return who
+	}
+	return append(append([]string{}, who...), lostTag)
+}
+
 // familyWide: an event everyone sees (and the TV shows): not personal, and tagged with nobody
-// who has the app, or with all of them.
+// who has the app, or with all of them. A tag that no longer matches anyone still counts as
+// someone: it was for somebody, so it fails safe rather than showing to the whole family.
 func familyWide(people map[string]*Member, who []string, personal bool) bool {
 	if personal {
 		return false
@@ -47,7 +60,7 @@ func familyWide(people map[string]*Member, who []string, personal bool) bool {
 			n++
 		}
 	}
-	return n == 0 || n == len(people)
+	return n == len(people) || (n == 0 && !containsStr(who, lostTag))
 }
 
 // eventSees: whether me may see an event (added by by, tagged who, personal or not).
@@ -72,8 +85,9 @@ func (s *Server) eventSees(me *Member, people map[string]*Member, by string, who
 			}
 		}
 	}
-	// One nobody can see any more (its maker left, nobody's tagged): admins tidy it up.
-	if isFamilyAdmin(me) && personal && people[by] == nil {
+	// One nobody can see any more (its maker left, nobody's tagged, or only people who've left):
+	// admins tidy it up.
+	if isFamilyAdmin(me) && (personal || containsStr(who, lostTag)) && people[by] == nil {
 		for _, id := range who {
 			if people[id] != nil {
 				return false
@@ -85,7 +99,7 @@ func (s *Server) eventSees(me *Member, people map[string]*Member, by string, who
 }
 
 func (s *Server) seesEvent(me *Member, ev CalEvent) bool {
-	return s.eventSees(me, eventPeople(s.store.Members()), ev.By, ev.Who, ev.Personal)
+	return s.eventSees(me, eventPeople(s.store.Members()), ev.By, withLost(ev.Who, len(ev.Lost) > 0), ev.Personal)
 }
 
 // mayKeepPersonal: whether me may make an event personal (theirs), or change whether it is: the

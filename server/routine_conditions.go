@@ -158,7 +158,7 @@ func (s *Server) routinePlace(memberID, placeName string, leaving bool) {
 		return
 	}
 	for _, l := range all {
-		if l.Paused || !placeIn(l.StartArrive, placeName) || (len(l.Who) > 0 && !slices.Contains(l.Who, memberID)) {
+		if l.Paused || !placeIn(l.StartArrive, placeName) || (!l.forAnyone() && !slices.Contains(l.Who, memberID)) {
 			continue
 		}
 		if len(l.Who) == 0 && (me.role() == RoleDependent || me.Display) {

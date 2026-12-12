@@ -303,7 +303,7 @@ func (s *Server) routinesLater(me *Member, now time.Time) []map[string]any {
 	all := s.routines.all(members)
 	titles := map[string]string{}
 	for _, l := range all {
-		if me == nil || !me.Display || sharedWithHouse(me, l.Who, members) {
+		if me == nil || !me.Display || sharedWithHouse(me, l.audience(), members) {
 			titles[l.ID] = l.Title
 		}
 	}

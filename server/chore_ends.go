@@ -157,7 +157,7 @@ func (s *Server) choresLeave(memberID, placeName string) {
 		if ch.Every == "" || ch.Due == "" || ch.Due > day || !placeIn(ch.EndLeave, placeName) {
 			continue
 		}
-		if len(ch.Who) > 0 && !slices.Contains(ch.Who, memberID) {
+		if !ch.forAnyone() && !slices.Contains(ch.Who, memberID) {
 			continue
 		}
 		if ok, _ := s.chores.miss(ch.ID, ch.Due, "left "+placeName, members); ok {
