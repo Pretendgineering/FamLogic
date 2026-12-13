@@ -45,8 +45,9 @@ This specification is self-contained. The original drafts and owner worksheets a
 9. [Architecture, Markdown and Steward](#s9) · [Reference journeys](#examples)
 10. [Build sequence, validation and handoff](#s10) · [Decision finder](#decisions) · [Engineering checks](#engineering-checks)
 11. [Audit record](#audit) · [Discrepancy register](#discrepancies) · [Open owner choices](#open-choices) · [Ideas from the prototype's roadmap](#roadmap-ideas)
-12. [Build plan](#build-plan) · [Architecture](#architecture) · [Repository layout](#repo-layout) · [Technology](#tech-stack) · [Capabilities](#capabilities) · [Data and security](#data-design) · [Sync](#sync) · [Delivery](#delivery) · [CI and releases](#ci-release) · [Build slices](#slices) · [Migration map](#migration-map) · [Operations](#ops-plan) · [Risks](#risk-register)
+12. [Build plan](#build-plan) · [Architecture](#architecture) · [Repository layout](#repo-layout) · [Technology](#tech-stack) · [Capabilities](#capabilities) · [Data and security](#data-design) · [Sync](#sync) · [Delivery](#delivery) · [CI and releases](#ci-release) · [Build slices](#slices) · [Prototype data](#migration-map) · [Operations](#ops-plan) · [Risks](#risk-register)
 13. [Owner decision queue](#decision-queue)
+14. [After v1.0](#after-v1) · [Jellyfin in the Launcher](#fut-jellyfin) · [In the car](#fut-car) · [Ideas backlog](Ideas.md)
 
 ### Reading paths
 
@@ -98,7 +99,7 @@ These rules apply to every documentation pass on this specification, by any cont
 | **Required** | The approved behavior in each workspace, including all seven Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
 | **Optional to use** | A household can skip AI, cloud services, special hardware, shared displays, location history, livestock management. That does not remove their approved workflows from v1.0. Ordinary use must work without Google services or an AI provider. |
 | **Conditional** | Qualify sensors, local wake words, background delivery, platform widgets, receipt recognition and device-wide restrictions by tested configuration. Name limitations and alternatives. Never imply enforcement, readings or delivery that cannot be established. |
-| **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays and possible managed hosting. No provider selection or date implied. |
+| **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays, Jellyfin in the Launcher ([FUT-01](#fut-jellyfin)), car integration ([FUT-02](#fut-car)) and possible managed hosting. No provider selection or date implied. |
 | **Retired or excluded** | No new standalone TV APK. Preserve historical releases. FamLogic does not record surveillance footage, move money, or require app-store publication. Historical names are search aids, not new products. |
 
 Audit each behavior against its actual surfaces. Record implementation status and verification independently of this scope classification. Use a single decision ID wherever one rule affects several workflows.
@@ -188,13 +189,13 @@ Open with a one-page orientation: purpose, non-goals, core invariants, architect
 <a id="project-instruction"></a>
 ### Standing instruction for future work
 
-> Read the canonical rules and your feature's section first. Update affected rules, data contracts, UI states, Steward actions, migration notes and acceptance IDs in the same change as the behavior. If a new control is added, document its default, scope, editor and reset behavior. If an old behavior disappears, preserve its history and migration path. Do not mark a check passed without a dated result tied to a revision and client. Do not delete owner-entered ideas during regeneration.
+> Read the canonical rules and your feature's section first. Update affected rules, data contracts, UI states, Steward actions, schema-upgrade notes and acceptance IDs in the same change as the behavior. If a new control is added, document its default, scope, editor and reset behavior. If an old behavior disappears, preserve its history and migration path. Do not mark a check passed without a dated result tied to a revision and client. Do not delete owner-entered ideas during regeneration.
 
 **Proposed review record:** `change ID · decision it implements · sections touched · clients affected · privacy impact · stored-data impact · checks and evidence · remaining uncertainty`. Example: changing a task's audience picker also requires checking bulk edit, quick add, voice creation, tile previews and notification recipients. Only the shared audience rule should define what an empty selection means.
 
 **How to evolve this document:** A change to a feature may be local; a change to a shared invariant needs a search for every dependent workspace. Keep the short in-app wiki separate from internal engineering guidance. Generate concise user-facing reference text from the approved rules, not from unreviewed brainstorming.
 
-**Ready-to-adopt project instruction** (proposed text for the rebuild repository's contributor instructions; adopting it is a separate change):
+**Project instruction** (adopted 13 December 2026 in `AGENTS.md`, which every agent reads; the multi-agent way of working is in `docs/agents/Workflow.md`):
 
 > `docs/FamLogic-Rebuild.md` is the master specification. Before changing behavior, visual design, settings, permissions, storage, Steward, the API or a supported client, read the orientation, the affected decision and the feature's workspace. In the same change, update the affected rules, data contracts, UI states, Steward actions, migration notes and `QA-…` checks. Record a review line. Never mark a check passed without a dated result tied to a revision and client. Never delete owner notes or unchecked owner lines.
 
@@ -4399,7 +4400,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 ##### Features
 
 - [ ] Authorized album selector, independent photo tiles, refresh interval, fit or crop, idle delay, accessible pause and optional local fallback.
-- [ ] Configure the clock, daily bar, authorized routine and other in-frame overlays independently. Defer Jellyfin and other cross-app overlays.
+- [ ] Configure the clock, daily bar, authorized routine and other in-frame overlays independently. Defer Jellyfin and other cross-app overlays; Jellyfin in the Launcher is planned for after v1.0 ([FUT-01](#fut-jellyfin)).
 - [ ] Authorized Immich and household albums with progressive playback and adjustable overlays.
 - [ ] Add a feature…
 
@@ -5658,7 +5659,7 @@ Only choices that block or change what this document can promise. Every other di
 <a id="roadmap-ideas"></a>
 ### 11.4 Ideas from the prototype's roadmap
 
-The prototype's roadmap held ideas that no approved decision covers yet. They are **not approved**: each waits for the owner to accept, change or drop it, and is recorded here so none is lost. Ideas already settled by a decision are left out.
+The prototype's roadmap held ideas that no approved decision covers yet. They are **not approved**: each waits for the owner to accept, change or drop it, and is recorded here so none is lost. Ideas already settled by a decision are left out. New ideas go to [`docs/Ideas.md`](Ideas.md), and features planned for after v1.0 to [§14](#after-v1).
 
 | Idea | Where it would live | Status |
 |---|---|---|
@@ -5767,8 +5768,10 @@ famlogic/
 ├── conformance/            black-box tests every client contract must pass, run against a real server
 ├── tools/
 │   └── fixtures/           fixture generator and the real-data guard
+├── .github/                pull request template, issue forms; workflows added by S00
+├── AGENTS.md               rules for every agent; CLAUDE.md loads it
 ├── deploy/                 docker-compose.yml, TrueNAS notes, example env
-└── docs/
+└── docs/                 this spec, Ideas.md, Repo-Split-Plan.md, agents/Workflow.md
 ```
 
 **Generated, not duplicated.** `contracts/` is the single source for API shapes, record schemas, the capability list, settings and tiles. Go types, the TypeScript client and the Kotlin client are generated from it in CI; a client that hand-writes a type the contract defines fails review. Each client renders natively; only contracts and conformance tests are shared.
@@ -5877,7 +5880,7 @@ Each slice is independently reviewable and leaves `main` releasable as a pre-rel
 |---|---|---|---|---|
 | S00 · Scaffolding | M0 | Repo layout, `contracts/`, codegen, `ci.yml`, fixture generator, real-data guard | — | CI green on an empty server and clients |
 | S01 · Server core | M1 | Config, SQLite and migrations, journal, data layout, `/healthz`, Docker image `famlogic-v1`, compose file | S00 | Clean start, restart, downgrade refusal |
-| S02 · Crypto | M1 | Key hierarchy, envelope encryption, recovery kit export and import | S01, OPEN-07 | Copied DB and backup unreadable without keys |
+| S02 · Crypto | M1 | Key hierarchy, envelope encryption, recovery kit export and import | S01 | Copied DB and backup unreadable without keys |
 | S03 · Identity | M1 | Accounts, Argon2id, device pairing codes, sessions, revocation, first-run bootstrap (AUTH-01) | S01 | ADM-01, concurrent bootstrap race, [QA-FAMILY](#area-family), [QA-DEVICES](#area-devices) |
 | S04 · Groups | M1 | Groups, invitations, equal Group Admins, switch, archive and delete with recovery period | S03 | [QA-GROUPS](#area-groups), GRP-02 |
 | S05 · Policy | M1 | Presets with overrides, capability catalog, audiences, sharing levels, Tag/Share/Assign, effective-permissions preview, Server Admin elevation and audit | S04 | ISO-01, ADM-02, ADM-03, AUD-01–03, GRP-01 |
@@ -6021,3 +6024,49 @@ Google's push service (Firebase) needs a developer-owned project and server cred
 - **(c) Required authenticator app or passkey** for every Server Admin.
 
 **Recommendation: (b)** for v1.0, with passkeys considered after v1.0. **Status: Decided 13 December 2026, (b).** Setup recommends turning it on; each Server Admin can turn it on or off after reauthenticating, and recovery codes cover a lost phone.
+
+<a id="after-v1"></a>
+## 14. After v1.0
+
+Features the owner wants documented now and built after v1.0. Nothing here is part of v1.0, its release gates or its build slices. Each entry says what it is, how it could work, what v1.0 must leave room for, and what is still to decide. Deciding to build one needs the owner's go-ahead and a new decision; the questions are then added to the [decision queue](#decision-queue).
+
+Smaller ideas, not yet reviewed, are in [`docs/Ideas.md`](Ideas.md).
+
+<a id="fut-jellyfin"></a>
+### FUT-01 · Jellyfin in FamLogic Launcher
+
+**Status:** owner request, 13 December 2026, for a version after v1.0. Not approved for any particular release.
+
+**What it is.** The family's Jellyfin media server inside FamLogic Launcher on TVs and tablets: what to watch next on the home screen, each person and child seeing their own Jellyfin library with its own limits, and FamLogic's own alerts still able to reach the screen during a film.
+
+**How it could work, in stages:**
+
+1. **Tiles that open Jellyfin.** A Server Admin connects a Jellyfin server once. Each person links their own Jellyfin user; a child is linked to a Jellyfin user whose parental ratings and libraries the guardian chose. Tiles show Continue watching, Next up, Latest and Favourites for the person (or, on a shared display, for the display's own Jellyfin user). Choosing an item opens it in the installed Jellyfin app.
+2. **A player inside the Launcher.** Playback in FamLogic's own player (Android's Media3), using Jellyfin's streaming API, so FamLogic stays on screen. Then SOS alerts, quiet-time messages, a doorbell snapshot or a "dinner's ready" announcement can show over the film, and Screen Time counts and limits it directly. Watch progress is reported back to Jellyfin, so it continues anywhere.
+3. **Voice and remote control.** Steward can say "Play Bluey on the living room TV" or "Pause the TV", within what the asker may do and what the display allows. A family meeting vote can pick movie night.
+
+**What v1.0 must leave room for:**
+
+- Media sources are a pluggable kind in the Picture Frame and Media design ([06AY](#d-06ay)), so a video source can be added without reworking it.
+- Launcher tiles can come from an integration, with their own settings and data source ([06AZ](#d-06az), [03K](#d-03k)).
+- Display overlays have a priority order (SOS first) that later applies over playback too ([06AX](#d-06ax)).
+- Screen Time can count time in FamLogic's own screens as well as other apps ([OPEN-03](#open-03)).
+- Credentials for outside services are stored encrypted and per person ([§12.5](#data-design)).
+
+**Rules it will need to follow:**
+
+- A Jellyfin token is `sensitive` and never shown to Steward, agents or other people.
+- Jellyfin's own parental ratings and library access are the limit; FamLogic never shows a child more than their Jellyfin user may see, and a shared display shows only what its own Jellyfin user may see.
+- Nothing FamLogic does sends viewing history to anyone but the Jellyfin server.
+- Overlays over the Jellyfin app itself (rather than over FamLogic's player) stay deferred, as in [06AY](#d-06ay).
+
+**Still to decide when it's picked up:** whether stage 1 alone is worth shipping; whether one Jellyfin user per display or per person on shared screens; how Screen Time treats a film that runs past the limit; whether other media servers (Plex, Emby, Kodi) are wanted.
+
+<a id="fut-car"></a>
+### FUT-02 · FamLogic in the car
+
+**Status:** owner idea, 13 December 2026, being explored. Not approved for any release. The options, with what each depends on, are in [`docs/Ideas.md`, In the car](Ideas.md#in-the-car).
+
+**What v1.0 must leave room for:** the drive state the phone already reports ([Map](#area-map)) is exposed as a signal other features can use (notification holding, auto-reply, ride sharing), and the Launcher's modes ([06AZ](#d-06az)) can gain a new one without reworking setup.
+
+**Still to decide:** whether a phone-only drive mode belongs in v1.0; whether a Launcher car mode for aftermarket head units is wanted; whether to try Google's car app categories at all, given that they need Google's approval.

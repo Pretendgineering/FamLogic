@@ -7,7 +7,12 @@ A private, self-hosted hub for families and other groups: a shared calendar, tas
 ## Documentation
 
 - [`docs/FamLogic-Rebuild.md`](docs/FamLogic-Rebuild.md): the v1.0 specification. Product rules, the module and tool directory, acceptance checks and the build sequence.
+- [`docs/Ideas.md`](docs/Ideas.md): ideas waiting for review, not yet part of the specification.
 - [`docs/Repo-Split-Plan.md`](docs/Repo-Split-Plan.md): how this repository relates to the prototype, and how releases stay separate until v1.0.
+
+## Contributing
+
+FamLogic is built by several AI agents working with the owner. [`AGENTS.md`](AGENTS.md) holds the rules every agent follows, and [`docs/agents/Workflow.md`](docs/agents/Workflow.md) explains roles, tasks, branches, reviews and hand-offs.
 
 ## Licence
 
