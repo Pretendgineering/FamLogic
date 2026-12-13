@@ -5784,7 +5784,7 @@ famlogic/
 │   │   ├── voice/          speech to text and text to speech adapters
 │   │   └── modules/        one package per module: tasks, calendar, chat, map, …
 │   └── webui/              embeds the built web client
-├── web/                    web and PWA client (stack: OPEN-06)
+├── web/                    web and PWA client (TypeScript + Svelte)
 ├── android/                Gradle project
 │   ├── app/                FamLogic: flavors foss, google
 │   ├── launcher/           FamLogic Launcher: flavors foss, google (includes TV and display modes)
@@ -5820,7 +5820,7 @@ famlogic/
 | Encryption | XChaCha20-Poly1305 envelope encryption; per-group, per-category data keys wrapped by a master key; Argon2id for passwords | Standard, fast on ARM, no CGO | Proposed; key custody **OPEN-07** |
 | Live updates | Server-Sent Events per device, carrying only “group G changed after N” hints; data always fetched under current authority | Works through proxies; no data in the stream to leak | Proposed |
 | Push | Web Push (self-generated VAPID keys) for PWA; Android: persistent connection plus optional UnifiedPush | No developer-operated relay, matching [01](#d-01) | **OPEN-08** |
-| Web client | TypeScript, a compiled component framework, static build embedded in the server | Typed client from OpenAPI; PWA; no runtime server needed | **OPEN-06** |
+| Web client | TypeScript + Svelte, static build embedded in the server | Typed client from OpenAPI; PWA; no runtime server needed | Decided: [OPEN-06](#open-06) |
 | Android | Kotlin, Jetpack Compose, Material 3 as a base under FamLogic's own tokens; Room with encrypted payload columns, key in Android Keystore; minSdk 26 | Continuity with the prototype's stack and devices | Proposed |
 | Maps | OpenStreetMap tiles, configurable tile URL; osmdroid on Android, Leaflet on web | No Google dependency | Proposed |
 | Speech | whisper.cpp (speech to text) and a local text-to-speech engine in the image, as in the prototype; optional cloud providers under 02H | Works offline; privacy by default | Proposed |
@@ -6018,7 +6018,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | # | ID | Decision | Blocks | Status |
 |---:|---|---|---|---|
 | 1 | [OPEN-05](#open-05) | App database engine | S01 | Decided 13 Dec 2026: SQLite |
-| 2 | [OPEN-06](#open-06) | Web client technology | S08 | Open |
+| 2 | [OPEN-06](#open-06) | Web client technology | S08 | Decided 13 Dec 2026: Svelte |
 | 3 | [OPEN-07](#open-07) | Encryption key custody | S02 | Open |
 | 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Open |
 | 5 | [OPEN-09](#open-09) | Vault folder naming | S12 | Open |
@@ -6046,7 +6046,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 - **(c) TypeScript with plain web components**: no framework, closest to the prototype's hand-written `app.js`; more code to write for state and routing.
 - **(d) Kotlin Multiplatform with Compose for web**: share UI code with Android; web output is less mature for accessibility, text input and page size.
 
-**Recommendation: (a).** **Status: Open.**
+**Recommendation: (a).** **Status: Decided 13 December 2026, (a) TypeScript + Svelte.**
 
 <a id="open-07"></a>
 #### OPEN-07 · Encryption key custody
