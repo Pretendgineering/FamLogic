@@ -1,0 +1,45 @@
+# Secrets and signing keys: never commit these
+.env
+.env.*
+*.p12
+*.jks
+*.keystore
+*.b64
+local.properties
+
+# Local data: real family data never belongs in the repository
+/data/
+/vault/
+*.db
+*.db-wal
+*.db-shm
+
+# Go
+/bin/
+*.test
+*.out
+coverage.*
+
+# Android and Gradle
+.gradle/
+build/
+.kotlin/
+captures/
+*.apk
+*.aab
+
+# Node and web
+node_modules/
+dist/
+.cache/
+
+# Pebble
+.lock-waf*
+.wafpickle*
+
+# Editors and operating systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

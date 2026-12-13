@@ -1,0 +1,14 @@
+# FamLogic
+
+A private, self-hosted hub for families and other groups: a shared calendar, tasks and chores, chat, the family map, meals, household upkeep, a family display for the TV, and Steward, an optional AI helper. One server, run by the household. No hosted service, AI account or Google service is required.
+
+**Status:** version 1.0 is being designed and built here. It isn't ready to install yet. The current app is in [famlogic-prototype](https://github.com/Pretendgineering/famlogic-prototype).
+
+## Documentation
+
+- [`docs/FamLogic-Rebuild.md`](docs/FamLogic-Rebuild.md): the v1.0 specification. Product rules, the module and tool directory, acceptance checks and the build sequence.
+- [`docs/Repo-Split-Plan.md`](docs/Repo-Split-Plan.md): how this repository relates to the prototype, and how releases stay separate until v1.0.
+
+## Licence
+
+FamLogic is free software under the [GNU Affero General Public License v3.0](LICENSE).
