@@ -5817,7 +5817,7 @@ famlogic/
 | Server language | Go (current stable), standard library HTTP, no web framework | The prototype proved it; small static binary; ARM64 and x86-64 | Proposed |
 | App database | SQLite in WAL mode through the pure-Go driver (`modernc.org/sqlite`, already used for chat) | One file, no extra container, online backup API, works on TrueNAS and Raspberry Pi | Decided: [OPEN-05](#open-05) |
 | Schema changes | Numbered SQL migrations run at startup inside a transaction; refuse to start on a newer schema than the binary knows | Safe upgrades and paired rollbacks (05D) | Proposed |
-| Encryption | XChaCha20-Poly1305 envelope encryption; per-group, per-category data keys wrapped by a master key; Argon2id for passwords | Standard, fast on ARM, no CGO | Proposed; key custody **OPEN-07** |
+| Encryption | XChaCha20-Poly1305 envelope encryption; per-group, per-category data keys wrapped by a master key; Argon2id for passwords | Standard, fast on ARM, no CGO | Proposed; key custody decided: [OPEN-07](#open-07) |
 | Live updates | Server-Sent Events per device, carrying only “group G changed after N” hints; data always fetched under current authority | Works through proxies; no data in the stream to leak | Proposed |
 | Push | Web Push (self-generated VAPID keys) for PWA; Android: persistent connection plus optional UnifiedPush | No developer-operated relay, matching [01](#d-01) | **OPEN-08** |
 | Web client | TypeScript + Svelte, static build embedded in the server | Typed client from OpenAPI; PWA; no runtime server needed | Decided: [OPEN-06](#open-06) |
@@ -5867,7 +5867,7 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 
 **Common record envelope.** `id` (ULID, prefixed by family: `t_`, `ev_`, `ch_` …), `group_id`, `family`, `schema` (integer), `owner_id`, `created_by`, `created_at`, `updated_at`, `revision`, `class`, `audience` (explicit: `private` · `everyone` · `selected:[ids]` · `select_all:[ids]` per [03C](#d-03c)), `grants` (03F per person), `assignees`, `tags` (descriptive only), `deleted_at`, `payload` (plain or encrypted). Unknown fields in payloads are preserved on round trip.
 
-**Key hierarchy.** Master key (custody per **OPEN-07**) → per-group key-encryption key → data keys per `group × class`. Rotating a data key re-wraps without re-encrypting history; rotating the master re-wraps group keys. Backups are encrypted with a separate backup key held in the recovery kit, so a backup copy is useless without the kit ([02E](#d-02e)). Search over encrypted records uses an in-memory index rebuilt at startup for authorized principals; nothing private reaches the on-disk full-text index.
+**Key hierarchy.** Master key (held in a key file on a separate mount, outside the data volume and its backups, with a mandatory recovery kit: [OPEN-07](#open-07)) → per-group key-encryption key → data keys per `group × class`. Rotating a data key re-wraps without re-encrypting history; rotating the master re-wraps group keys. Backups are encrypted with a separate backup key held in the recovery kit, so a backup copy is useless without the kit ([02E](#d-02e)). Search over encrypted records uses an in-memory index rebuilt at startup for authorized principals; nothing private reaches the on-disk full-text index.
 
 **Vault bridge** ([02L](#d-02l)). Only `shared-ordinary` records of vault-eligible families (lists, checklists, tasks, chores, routines, recipes, meal weeks, meetings, maintenance notes, profiles' non-sensitive cards) are mirrored to Markdown. The app DB holds policy and identity; the Markdown body and named content fields are authoritative for content. A watcher (inotify, with a periodic rescan fallback) validates external edits against the schema, applies them as a command attributed to the configured vault editor identity, and keeps the last valid state plus a conflict copy when validation fails. Folder naming: **OPEN-09**.
 
@@ -6019,7 +6019,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 |---:|---|---|---|---|
 | 1 | [OPEN-05](#open-05) | App database engine | S01 | Decided 13 Dec 2026: SQLite |
 | 2 | [OPEN-06](#open-06) | Web client technology | S08 | Decided 13 Dec 2026: Svelte |
-| 3 | [OPEN-07](#open-07) | Encryption key custody | S02 | Open |
+| 3 | [OPEN-07](#open-07) | Encryption key custody | S02 | Decided 13 Dec 2026: separate key mount |
 | 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Open |
 | 5 | [OPEN-09](#open-09) | Vault folder naming | S12 | Open |
 | 6 | [OPEN-10](#open-10) | Second factor for Server Admin Mode | S05 | Open |
@@ -6055,7 +6055,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 - **(b) Passphrase typed at every server start**: strongest against a stolen disk, but the server can't restart on its own after a power cut or update.
 - **(c) Key file on a separate mount** (a Docker secret or a second folder, outside the data volume and its backups) plus a mandatory recovery kit: unattended restarts work, and a copy of the data volume or a backup alone reveals nothing.
 
-**Recommendation: (c).** Setup refuses to finish until the recovery kit is saved. **Status: Open.**
+**Recommendation: (c).** Setup refuses to finish until the recovery kit is saved. **Status: Decided 13 December 2026, (c).** The server starts unattended; it refuses to start if the key mount is missing or sits inside the data volume, and says why.
 
 <a id="open-08"></a>
 #### OPEN-08 · Android notifications without Google
