@@ -7,7 +7,7 @@ This repository is the clean v1.0 rebuild. The prototype, `Pretendgineering/faml
 `docs/FamLogic-Rebuild.md` is the master specification.
 
 - Before changing behavior, visual design, settings, permissions, storage, Steward, the API or a supported client, read its orientation, the affected decision and the feature's workspace.
-- In the same change, update the affected rules, data contracts, UI states, Steward actions, migration notes and `QA-…` checks, and record a review line.
+- In the same change, update the affected rules, data contracts, UI states, Steward actions, schema-upgrade notes and `QA-…` checks, and record a review line.
 - Never mark a check passed without a dated result tied to a revision and client.
 - Never delete owner notes or unchecked owner lines.
 - Implementation starts only when Taylor authorizes it (spec §10.5). Each milestone after that needs its own go-ahead.

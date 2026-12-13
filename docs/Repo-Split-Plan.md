@@ -17,7 +17,7 @@ GitHub treats repository names case-insensitively, so `famlogic` and `FamLogic` 
 | `server/wiki/Home.md`, `Roadmap.md`, `Architecture.md` | Source, commit history and licence links |
 | `server/geocode.go`, `nearby.go`, `weather_alerts.go` | User-Agent sent to map and weather services |
 
-The rebuild will eventually use the same Android app IDs and signing key, so phones can upgrade in place. Until cutover, prototype users' Obtainium entries must therefore never see a rebuild APK as the latest release.
+The rebuild will eventually use the same Android app IDs and signing key as the prototype. Until cutover, prototype users' Obtainium entries must therefore never see a rebuild APK as the latest release.
 
 The steps below handle this. First the rename, which is safe on its own because GitHub forwards the old links while no repo has the old name. Then a last prototype release with updated links. Then the new repo, which publishes only pre-releases until cutover.
 
@@ -84,7 +84,7 @@ This is the moment the old URL stops redirecting. Do it only after steps 1 and 2
 
 Only after the release gates in 05C pass and Taylor approves the release:
 
-- [ ] Run the migration rehearsal and dry run from the spec (05A, 05B, §10.3).
-- [ ] Switch the rebuild to the production app IDs (`io.github.pretendgineering.famlogic`, `.tv`) and add the `FAMLOGIC_KEY*` signing secrets to the new repo, so phones upgrade in place.
+- [ ] Run the clean-install and restore rehearsal from the spec (§10.3). Nothing is imported from the prototype: the household starts v1.0 fresh (05A superseded, 13 December 2026).
+- [ ] Switch the rebuild to the production app IDs (`io.github.pretendgineering.famlogic`, `.tv`) and add the `FAMLOGIC_KEY*` signing secrets to the new repo. On each household device, uninstall the prototype app, install v1.0 and join the new server fresh.
 - [ ] Give the new repo write access to the `famlogic` package (package settings → Manage Actions access), then publish v1.0 as `famlogic:latest` and as a full GitHub release.
-- [ ] Publish a last prototype release only if its links need to point anywhere new. Then disable the prototype's publishing workflows and archive `famlogic-prototype` (**Settings → Archive**).
+- [ ] Keep the prototype's last backup and leave it runnable until the household is settled on v1.0. Then disable the prototype's publishing workflows and archive `famlogic-prototype` (**Settings → Archive**).
