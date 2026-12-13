@@ -95,7 +95,7 @@ These rules apply to every documentation pass on this specification, by any cont
 
 | Status | How to interpret the catalog |
 |---|---|
-| **Required** | The approved behavior in each workspace, including all six Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
+| **Required** | The approved behavior in each workspace, including all seven Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
 | **Optional to use** | A household can skip AI, cloud services, special hardware, shared displays, location history, livestock management. That does not remove their approved workflows from v1.0. Ordinary use must work without Google services or an AI provider. |
 | **Conditional** | Qualify sensors, local wake words, background delivery, platform widgets, receipt recognition and device-wide restrictions by tested configuration. Name limitations and alternatives. Never imply enforcement, readings or delivery that cannot be established. |
 | **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays and possible managed hosting. No provider selection or date implied. |
@@ -149,7 +149,7 @@ The brief governs the target; the repository describes the prototype. When they 
 | `fuel` | Fuel & Mileage | true / false | — / tools | — | [Fuel & Mileage](#area-fuel) |
 | `progress` | Progress Tracker | true / false | — / tools | — | [Progress Tracker](#area-progress) |
 | `weatheralerts` | **Weather Alerts** (new since snapshot, 0.99.7) | true / false | — / tools | — | [Weather Alerts](#area-weather) |
-| `screentime` | **Screen Time** (new since snapshot, 0.99.14) | true / false | — / tools | — | [Screen Time (provisional)](#area-screentime) |
+| `screentime` | **Screen Time** (new since snapshot, 0.99.14) | true / false | — / tools | — | [Screen Time](#area-screentime) |
 | `contacts` | Contacts | no row | — | Rolodex | [Contacts](#area-contacts) |
 | `pets` | Pets | no row | — | Menagerie | [Pets](#area-pets) |
 
@@ -696,7 +696,7 @@ Include active, partial, disabled, hidden, platform-only, placeholder, idea-only
 | Homestead | 17 | ID `homestead` | [Home care](#area-house) |
 | Rolodex | 7 | no | [Contacts](#area-contacts) |
 | Menagerie | 9 | no | [Pets](#area-pets) |
-| Screen Time | new | `screen_time.go`, `ScreenTime.kt` | [Screen Time (provisional)](#area-screentime) |
+| Screen Time | new | `screen_time.go`, `ScreenTime.kt` | [Screen Time](#area-screentime) |
 | Nudges, Where's my ride | — | `requests.go`, `Nudges.kt`, placeholder tiles | [Safety, check-ins and SOS](#area-safety) · [Chat](#area-chat) |
 | Wrap-up (end-of-day summary) | — | `meals_stock.go` → `/api/wrapup` | [Meals](#area-meals) · [Notifications](#d-03j) |
 | Trails, Trips | — | `trails.go`, `trips.go` | [Map](#area-map) (06G history) |
@@ -729,7 +729,7 @@ Never infer admin status, unrestricted delete, disclosure, export or tracking co
 <a id="modules"></a>
 ### 8.3 Module and area index
 
-44 editable module, child and platform areas plus 6 [individual tools](#tools) and 1 [provisional candidate](#area-screentime). These are workspaces, not a count of shipping modules. The phase column is a proposed first review or build milestone, not a delivery date.
+44 editable module, child and platform areas plus 7 [individual tools](#tools). These are workspaces, not a count of shipping modules. The phase column is a proposed first review or build milestone, not a delivery date.
 
 | Workspace | Parent | First phase | Adult | Teenager | Older Child | Younger Child | Grandparent | Friend |
 |---|---|---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -3748,8 +3748,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 | [Timelines](#area-time) | Tools | M3 | B | P | V | V | V | – |
 | [Wake Up Clock](#area-wake) | Tools | M3 | S | V | V | V | V | – |
 | [Weather Alerts](#area-weather) | Tools | M4 | P | P | V | V | P | – |
+| [Screen Time](#area-screentime) | Tools | M4 | S | – | – | – | – | – |
 
-**Provisional candidate (not an approved tool):** [Screen Time](#area-screentime) exists in the prototype as a Tools entry. Its placement and presets are an [open owner choice](#open-choices).
+Screen Time's **S** applies only to the guardians of the child a device is set up for; being an adult in the group grants nothing on someone else's child's device ([OPEN-03](#open-03)).
 
 <a id="area-meeting"></a>
 #### Family Meetings
@@ -4174,13 +4175,22 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] A stale provider and a quiet device must not imply an all-clear or silently authorize a different provider.
 
 <a id="area-screentime"></a>
-#### Screen Time (provisional)
+#### Screen Time
 
-`AREA-SCREENTIME` · M4 · provisional · not an approved tool · [Back to tool index](#tools)
+`TOOL-SCREENTIME` · M4 · v1.0 · owner decision [OPEN-03](#open-03) · [Back to index](#tools) · Parent: [Tools](#area-tools)
 
-Parents see how long each kids' tablet's apps were used and answer “Ask for more time”. It exists in the prototype as a Tools entry; the approved behavior that covers it is device-wide restriction under the [Launcher](#d-06az), which is conditional on tested configuration.
+Let guardians set app time limits and bedtimes on the Launcher devices they choose, see how long apps were used, and answer “Ask for more time”.
 
-**Current evidence · `b14168c`:** S: `screentime` tool (0.99.14), `screen_time.go`, `/api/launcher/screen-report`, `/api/launcher/ask`, `/api/launcher/{id}/asks/{ask}`; W: `renderScreenTime`; A: `ScreenTime.kt`, `ScreenRules.kt`, `ScreenRulesTest`; TV: `ScreenGuard.kt`. **Status:** observed. **Open:** whether this is a seventh tool or a view inside the Launcher ([OPEN-03](#open-choices)).
+<a id="open-03"></a>
+**Owner decision, 13 December 2026 ([OPEN-03](#open-choices)):** Screen Time is the seventh tool, and it works through FamLogic Launcher.
+
+- **Switching it on** for a group adds it to Tools for that group's guardians. On its own it changes no device.
+- **Choosing devices.** A guardian turns Screen Time on per Launcher device they are authorized to manage ([06C](#d-06c)): a kids' tablet, or a managed child's own phone or tablet in a personal Launcher mode. Shared family displays and adults' own devices are never offered. The child sees that limits apply, from the device itself ([06F](#d-06f) disclosure principle).
+- **On the device.** The Launcher enforces the limits, bedtimes and extra time it receives; FamLogic itself never counts. The server holds the settings and never accepts changes to them from the device.
+- **Switching it off** for one device stops enforcement there at once and keeps its settings and usage history. Switching the tool off for the group stops it on every device, keeps settings, and purges usage history after 30 days.
+- Without the Launcher, the tool shows only how to set up a Launcher device; nothing else is collected.
+
+**Current evidence · `b14168c`:** S: `screentime` tool (0.99.14), `screen_time.go`, `/api/launcher/screen-report`, `/api/launcher/ask`, `/api/launcher/{id}/asks/{ask}`; W: `renderScreenTime`; A: `ScreenTime.kt`, `ScreenRules.kt`, `ScreenRulesTest`; TV: `ScreenGuard.kt`. **Status:** observed. **Gap:** the prototype applies limits to any kids' tablet; v1.0 adds the per-device choice and guardian-only authority ([OPEN-03](#open-03)).
 
 **Related decisions:** [06AJ](#d-06aj) · [06AZ](#d-06az)
 
@@ -4190,7 +4200,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 | Prototype behaviour | v1.0 | Reference |
 |---|---|---|
-| A parent sets a daily limit for a kids' tablet's apps (FamLogic itself never counts), optional per-app limits, and bedtimes for school nights (Sunday to Thursday) and weekends. | **Keep** | Placement is **OPEN-03**. |
+| A parent sets a daily limit for a kids' tablet's apps (FamLogic itself never counts), optional per-app limits, and bedtimes for school nights (Sunday to Thursday) and weekends. | **Keep** | A tool that guardians turn on per Launcher device ([OPEN-03](#open-03)). |
 | The tablet counts use itself, brings the Launcher back when an app's time is up, and greys it out until tomorrow. The server keeps the settings and never takes them from the tablet. | **Keep** |  |
 | "Ask for more time" reaches the parents, who give 15, 30 or 60 minutes or say no. Thirty days of minutes form a report for parents. | **Keep** |  |
 
@@ -4210,13 +4220,13 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 | | |
 |---|---|
-| Key | `launcher.screentime` |
-| Records and storage | Per-device usage samples, limits, bedtime, more-time requests |
-| Actions | set limits, answer request, view report |
-| Clients | W A L |
+| Key | `tools.screentime` |
+| Records and storage | Per-device enablement, limits, bedtimes, extra-time grants, more-time requests, daily usage per app (`private` to the child and their guardians, 30 days) |
+| Actions | turn on for a device, set limits and bedtimes, answer request, view report |
+| Clients | W A (guardians); L enforces on chosen devices |
 | Tiles | `screentime` |
 | Jobs and notifications | Usage rollup |
-| When switched off | Limits stop being enforced; history kept |
+| When switched off | Per device: enforcement stops, settings and history kept. For the group: enforcement stops everywhere, settings kept, usage history purged after 30 days |
 | Slice | [S25](#slices) |
 | Checks | QA-SCREENTIME |
 
@@ -4225,6 +4235,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 ##### Acceptance · `QA-SCREENTIME` · not run
 
 - [ ] A parent answers a child's request for more time on web; the tablet applies it once, and another group's parent cannot see the usage.
+- [ ] With the tool on for the group but no device chosen, no device enforces limits or sends usage. Turning it on for one tablet affects only that tablet.
+- [ ] An adult who is not the child's guardian cannot turn Screen Time on for the child's device, through the app, the API or Steward. A shared family display is never offered.
 
 <a id="area-display"></a>
 ### Family display
@@ -5012,7 +5024,7 @@ Work through at least two complete vertical examples: an adult assigns a child a
 | Measure | Count |
 |---|---|
 | Module, child and platform workspaces | 44, each with Features, Functions, Owner notes and an acceptance block |
-| Individual tools | 6 approved (Family Meetings, Fuel & Mileage, Progress Tracker, Timelines, Wake Up Clock, Weather Alerts) + 1 provisional (Screen Time) |
+| Individual tools | 7 approved (Family Meetings, Fuel & Mileage, Progress Tracker, Timelines, Wake Up Clock, Weather Alerts, Screen Time) |
 | Registry rows (`allModules`) | 22, every one mapped to a workspace |
 | Historical registry IDs with no row | 2 (`contacts`, `pets`), each with its own workspace |
 | Aliases mapped | 20 historical names in the [crosswalk](#s8), plus Libre360 |
@@ -5020,7 +5032,7 @@ Work through at least two complete vertical examples: an adult assigns a child a
 | Workspaces with current evidence recorded | 51 of 51 |
 | Workspaces with a build contract (records, actions, clients, tiles, jobs, slice, checks) | 51 of 51 |
 | Build slices | 38 (S00–S37), every workspace mapped to at least one |
-| Status at `b14168c` | Observed 38 · partial 6 (Groups, Family and accounts, Pets, Contacts, Budget, Server administration) · not built 6 (Home simulator, Trip Planner, Health, Cameras, Timelines, Wake Up Clock) · provisional 1 (Screen Time). Cross-cutting rules not built: Personal Archive, recycle bin, version history, encryption |
+| Status at `b14168c` | Observed 38 · partial 6 (Groups, Family and accounts, Pets, Contacts, Budget, Server administration) · not built 6 (Home simulator, Trip Planner, Health, Cameras, Timelines, Wake Up Clock). Cross-cutting rules not built: Personal Archive, recycle bin, version history, encryption |
 
 “Observed” means code and routes exist; it is not an end-to-end pass, and no `QA-…` check has been run. Planning history outside the repository was not available to this audit.
 
@@ -5639,7 +5651,7 @@ Only choices that block or change what this document can promise. Every other di
 |---|---|---|---|---|
 | OPEN-01 | How prototype circles migrate | Withdrawn 13 December 2026: no prototype import | — | — |
 | OPEN-02 | How children's prototype chats migrate | Withdrawn 13 December 2026: no prototype import | — | — |
-| OPEN-03 | Where Screen Time lives | (a) seventh tool; (b) a view inside the Launcher under 06AZ | (b): its data comes from Launcher devices | Tool index, QA-SCREENTIME |
+| OPEN-03 | Where Screen Time lives | (a) seventh tool; (b) a view inside the Launcher under 06AZ | Decided 13 December 2026: both. A seventh tool that guardians turn on per Launcher device ([details](#open-03)) | Tool index, QA-SCREENTIME |
 | OPEN-04 | Weather Alerts coverage outside the United States | (a) US-only at v1.0 with the limit stated; (b) add a provider before release | (a), stated in the tool and the wiki | QA-WEATHER |
 
 <a id="roadmap-ideas"></a>
@@ -5947,7 +5959,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | 6 | [OPEN-10](#open-10) | Second factor for Server Admin Mode | S05 | Decided 13 Dec 2026: optional TOTP |
 | 7 | [OPEN-01](#open-choices) | Migrating prototype circles | — | Withdrawn 13 Dec 2026: no import |
 | 8 | [OPEN-02](#open-choices) | Migrating children's chats | — | Withdrawn 13 Dec 2026: no import |
-| 9 | [OPEN-03](#open-choices) | Where Screen Time lives | S25 | Open |
+| 9 | [OPEN-03](#open-03) | Where Screen Time lives | S25 | Decided 13 Dec 2026: tool, per Launcher device |
 | 10 | [OPEN-04](#open-choices) | Weather Alerts outside the United States | S26 | Open |
 
 **Settled later by evidence, not by a decision now:** Home collision behavior (design trial D10), default local model and speech voices (benchmarks on target hardware), cache lifetimes per data class (S08 measurements), and the shared-device cache limit (S24 trial).
