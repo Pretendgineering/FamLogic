@@ -5923,7 +5923,7 @@ Each slice is independently reviewable and leaves `main` releasable as a pre-rel
 | S09 · Design system | M2 | Tokens, components, Standard and Easy Viewing, both clients | S08 | UI-01, accessibility checks |
 | S10 · Home | M2 | One tile catalog, grid, layouts per membership and device, managed Home, basic simulator | S09 | UI-02, UI-03, [QA-HOME](#area-home), [QA-SIM](#area-sim) |
 | S11 · Tasks core | M2 | Tasks shell, single tasks, checklists | S10 | **FLOW-01** on Android and web, [QA-TASKS](#area-tasks), [QA-SINGLE](#area-single), [QA-CHECK](#area-check) |
-| S12 · Vault bridge | M2 | Markdown writer, reader, watcher, validation, conflict copies | S11, OPEN-09 | 02L acceptance, DATA-01 |
+| S12 · Vault bridge | M2 | Markdown writer, reader, watcher, validation, conflict copies | S11 | 02L acceptance, DATA-01 |
 | S13 · Recurrence | M3 | Jobs engine, RRULE, occurrences, catch-up | S06 | TIME-01 |
 | S14 · Chores family | M3 | Chores and rotation, rewards and stars, habits, trades | S13 | QA-CHORES, QA-REWARDS, QA-HABITS, QA-TRADE |
 | S15 · Routines | M3 | Routines, conditions, picture steps, alternate launch | S13 | QA-ROUTINES, TV-01 (routine parts) |
@@ -6021,7 +6021,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | 2 | [OPEN-06](#open-06) | Web client technology | S08 | Decided 13 Dec 2026: Svelte |
 | 3 | [OPEN-07](#open-07) | Encryption key custody | S02 | Decided 13 Dec 2026: separate key mount |
 | 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Decided 13 Dec 2026: connection + UnifiedPush |
-| 5 | [OPEN-09](#open-09) | Vault folder naming | S12 | Open |
+| 5 | [OPEN-09](#open-09) | Vault folder naming | S12 | Decided 13 Dec 2026: readable names |
 | 6 | [OPEN-10](#open-10) | Second factor for Server Admin Mode | S05 | Open |
 | 7 | [OPEN-01](#open-choices) | Migrating prototype circles | S36 | Open |
 | 8 | [OPEN-02](#open-choices) | Migrating children's chats | S36 | Open |
@@ -6074,7 +6074,7 @@ Google's push service (Firebase) needs a developer-owned project and server cred
 - **(a) Readable**: `Cedar/Lists/Shopping.md`. Easy in Obsidian; renaming a group or note moves files, and FamLogic tracks them by the ID inside.
 - **(b) ID paths**: `groups/g_01H…/lists/l_01H….md`. Never moves; hard to browse by hand.
 
-**Recommendation: (a).** **Status: Open.**
+**Recommendation: (a).** **Status: Decided 13 December 2026, (a) readable names.** Files are named from the group and the record's title (`Cedar/Lists/Shopping.md`); each note carries its `famlogic_id`, so a rename moves the file without breaking links, and two records with the same title get a short suffix.
 
 <a id="open-10"></a>
 #### OPEN-10 · Second factor for Server Admin Mode
