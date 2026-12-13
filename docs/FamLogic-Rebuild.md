@@ -5852,7 +5852,7 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 
 **Enforcement points.** `policy.Decide` is called (1) in every command and query handler, (2) by every job before it acts and again before delivery, (3) by the projection builder before a count, preview or search entry is produced, (4) by the vault bridge before accepting an external edit, and (5) by Steward and MCP through the same handlers. A conformance test per action calls the API directly as each fixture persona and asserts allow or deny; a UI test is never the evidence for a denial.
 
-**Server Admin elevation.** `POST /v1/session/elevate` with password (and second factor if **OPEN-10** says so) returns a session-scoped elevation that expires after 15 minutes of inactivity (proposed), on sign-out, group switch or device change. Every private-record read under elevation writes an audit row: actor, record ID, group, reason text, time, device. Elevation is never accepted from a display, an agent key or Steward. The person whose private record was opened can see that an audited access happened (disclosure under [02A](#d-02a)); the proposed wording and placement are part of S05.
+**Server Admin elevation.** `POST /v1/session/elevate` with password (and an authenticator code when that admin has turned one on: [OPEN-10](#open-10)) returns a session-scoped elevation that expires after 15 minutes of inactivity (proposed), on sign-out, group switch or device change. Every private-record read under elevation writes an audit row: actor, record ID, group, reason text, time, device. Elevation is never accepted from a display, an agent key or Steward. The person whose private record was opened can see that an audited access happened (disclosure under [02A](#d-02a)); the proposed wording and placement are part of S05.
 
 <a id="data-design"></a>
 ### 12.5 Data, storage and security design
@@ -6022,7 +6022,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | 3 | [OPEN-07](#open-07) | Encryption key custody | S02 | Decided 13 Dec 2026: separate key mount |
 | 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Decided 13 Dec 2026: connection + UnifiedPush |
 | 5 | [OPEN-09](#open-09) | Vault folder naming | S12 | Decided 13 Dec 2026: readable names |
-| 6 | [OPEN-10](#open-10) | Second factor for Server Admin Mode | S05 | Open |
+| 6 | [OPEN-10](#open-10) | Second factor for Server Admin Mode | S05 | Decided 13 Dec 2026: optional TOTP |
 | 7 | [OPEN-01](#open-choices) | Migrating prototype circles | S36 | Open |
 | 8 | [OPEN-02](#open-choices) | Migrating children's chats | S36 | Open |
 | 9 | [OPEN-03](#open-choices) | Where Screen Time lives | S25 | Open |
@@ -6083,4 +6083,4 @@ Google's push service (Firebase) needs a developer-owned project and server cred
 - **(b) Optional authenticator app (TOTP)**, encouraged during setup.
 - **(c) Required authenticator app or passkey** for every Server Admin.
 
-**Recommendation: (b)** for v1.0, with passkeys considered after v1.0. **Status: Open.**
+**Recommendation: (b)** for v1.0, with passkeys considered after v1.0. **Status: Decided 13 December 2026, (b).** Setup recommends turning it on; each Server Admin can turn it on or off after reauthenticating, and recovery codes cover a lost phone.
