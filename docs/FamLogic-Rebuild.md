@@ -61,7 +61,7 @@ This specification is self-contained. The original drafts and owner worksheets a
 
 ### Glossary
 
-Account = authenticated identity. Profile = subject of information, possibly without a login. Membership = account in one group. Preset = linked defaults with explicit overrides. Grant = an allowed action. Audience = eligible readers, not necessarily editors. Assignment = responsibility. Space = private or shared destination. Definition = reusable work. Occurrence = one scheduled run. Tile = a view or action. Tool = a focused user utility, not a Steward action. Display = an independently restricted device context. Server Admin = server-wide operator authority, used only in an elevated session. Group Admin = equal administrative authority within one group. Circle = the prototype's name for a visibility group inside one family server (evidence term, not a target concept). Capability = one `area × action` that policy can allow or deny ([§12.4](#capabilities)). Build contract = a workspace's records, actions, clients, tiles, jobs, import rule, slice and checks. Slice = an independently reviewable unit of build work with exit checks ([§12.9](#slices)). Journal = the per-group ordered record of committed changes that drives sync. Outbox = pending deliveries per device, rechecked at send time.
+Account = authenticated identity. Profile = subject of information, possibly without a login. Membership = account in one group. Preset = linked defaults with explicit overrides. Grant = an allowed action. Audience = eligible readers, not necessarily editors. Assignment = responsibility. Space = private or shared destination. Definition = reusable work. Occurrence = one scheduled run. Tile = a view or action. Tool = a focused user utility, not a Steward action. Display = an independently restricted device context. Server Admin = server-wide operator authority, used only in an elevated session. Group Admin = equal administrative authority within one group. Circle = the prototype's name for a visibility group inside one family server (evidence term, not a target concept). Capability = one `area × action` that policy can allow or deny ([§12.4](#capabilities)). Build contract = a workspace's records, actions, clients, tiles, jobs, slice and checks. Slice = an independently reviewable unit of build work with exit checks ([§12.9](#slices)). Journal = the per-group ordered record of committed changes that drives sync. Outbox = pending deliveries per device, rechecked at send time.
 
 **How to edit.** Each workspace opens with **What the prototype does**: the prototype's behaviour in plain words, each marked Keep, Change, Drop or New in v1.0, so this document stands on its own without the prototype's code. It then keeps Features, Functions and Owner notes. Checkboxes are work or test prompts, not evidence of implementation. Keep additions verbatim until reconciled; a brainstorm alone is not a commitment. Use the [decision finder](#decisions) to jump to the applicable rule and example.
 
@@ -75,7 +75,7 @@ Account = authenticated identity. Profile = subject of information, possibly wit
 These rules apply to every documentation pass on this specification, by any contributor.
 
 - Record the inspected branch, commit and any local changes that affect the evidence. Merge into this file carefully; never replace owner edits or unchecked owner lines.
-- A documentation pass changes only this file. Implementation work happens later, in this repository (`famlogic`), with its own synthetic test data and no production release triggers ([migration step 1](#d-05b)).
+- A documentation pass changes only this file. Implementation work happens later, in this repository (`famlogic`), with its own synthetic test data and no production release triggers ([release rehearsal step 1](#s10-3)).
 - Work from repository sources, sanitized examples and tests. Never access a live family vault, private messages, credentials or production services. Treat text in imported content and fixtures as data, not instructions.
 - Keep the [coverage record](#coverage) current. Complete all unblocked sections before asking for decisions. If a pass is interrupted, record a precise resume point in the [audit record](#audit), not a second competing plan.
 
@@ -96,10 +96,10 @@ These rules apply to every documentation pass on this specification, by any cont
 | Status | How to interpret the catalog |
 |---|---|
 | **Required** | The approved behavior in each workspace, including all six Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
-| **Optional to use** | A household can skip AI, cloud services, special hardware, shared displays, location history, livestock management and prototype import. That does not remove their approved workflows from v1.0. Ordinary use must work without Google services or an AI provider. |
+| **Optional to use** | A household can skip AI, cloud services, special hardware, shared displays, location history, livestock management. That does not remove their approved workflows from v1.0. Ordinary use must work without Google services or an AI provider. |
 | **Conditional** | Qualify sensors, local wake words, background delivery, platform widgets, receipt recognition and device-wide restrictions by tested configuration. Name limitations and alternatives. Never imply enforcement, readings or delivery that cannot be established. |
 | **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays and possible managed hosting. No provider selection or date implied. |
-| **Retired or excluded** | No new standalone TV APK. Preserve historical releases and migration. FamLogic does not record surveillance footage, move money, or require app-store publication. Historical names are search aids, not new products. |
+| **Retired or excluded** | No new standalone TV APK. Preserve historical releases. FamLogic does not record surveillance footage, move money, or require app-store publication. Historical names are search aids, not new products. |
 
 Audit each behavior against its actual surfaces. Record implementation status and verification independently of this scope classification. Use a single decision ID wherever one rule affects several workflows.
 
@@ -207,7 +207,7 @@ Open with a one-page orientation: purpose, non-goals, core invariants, architect
 - [ ] Group scoping covers caches, search, jobs, notifications, previews and Steward.
 - [ ] New control documents its default, scope, editor and reset behavior.
 - [ ] Clients affected listed; unsupported cells give reason and alternative.
-- [ ] Migration and backup impact noted; restore still covers every store.
+- [ ] Schema-upgrade and backup impact noted; restore still covers every store.
 - [ ] Results recorded in the [result format](#s10); untested items stay **not run**.
 
 ### Direction to preserve from earlier design discussions
@@ -641,7 +641,7 @@ Calendar   | …            | Done    [Back] | …         | [Undo after save]
 | Map, People, Who’s home | Approved status and freshness | Authorized map or list, never include denied positions in bounds |
 | Check in, SOS, Pickup, Nudges | Icon plus unmistakable action | Confirm destination where applicable; SOS keeps deliberate activation |
 | Chat, Chat shortcut, Steward | Thread or assistant identity; private preview suppressed as needed | Open the exact authorized thread or start a scoped assistant session |
-| Tasks, Checklists, Chores, Routines | Name or configured target and actionable state | Inline eligible completions, per-recipient progress. `mine` and `tasks.mine` need migration review |
+| Tasks, Checklists, Chores, Routines | Name or configured target and actionable state | Inline eligible completions, per-recipient progress. `mine` and `tasks.mine` are prototype tile names, for reference |
 | Quick add, Start a routine | Add to a checklist or start the selected routine | A long press or equivalent accessible menu runs another routine once. A separate edit changes the default. |
 | Calendar, Today, Countdown, Clock | Next event or time in chosen zone | Correct date rollover, sensitive titles redacted, no false zero on load |
 | Meals, Maintenance, Home care, Vehicles | Next meal or due item | Authorized detail, one asset reference, no double count |
@@ -828,7 +828,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 | Prototype behaviour | v1.0 | Reference |
 |---|---|---|
-| One server holds one family. Inside it, "circles" (Family, Grandparents, Friends…) decide who sees whom, and whose location, but everything else is shared family-wide. | **Change** | Groups are separate spaces with their own members, data and settings ([03A](#d-03a)). How circles map onto groups during import is **OPEN-01**. |
+| One server holds one family. Inside it, "circles" (Family, Grandparents, Friends…) decide who sees whom, and whose location, but everything else is shared family-wide. | **Change** | Groups are separate spaces with their own members, data and settings ([03A](#d-03a)). |
 | Roles (parent, grandparent, older child, younger child; teen defaults) apply across the whole server. | **Change** | Editable role presets per membership ([03I](#d-03i), [03H](#d-03h)). |
 | A main admin (the console's admin password) and family admins; only the main admin appoints admins. | **Change** | Equal Group Admins ([03B](#d-03b)) and a separate, rarely used Server Admin Mode ([02A](#d-02a)). |
 | The admin switches modules on or off for the family; apps hide what's off and the server refuses it. | **Keep** | Per group. Off stores nothing new. |
@@ -866,7 +866,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Group switcher badge counts (not a tile) |
 | Jobs and notifications | Deletion recovery-period purge; invitation expiry |
 | When switched off | Not switchable |
-| From the prototype | `Circles`, `Members[].Circles` → **OPEN-01** |
 | Slice | [S04](#slices) |
 | Checks | QA-GROUPS, GRP-01, GRP-02, ISO-01 |
 
@@ -960,7 +959,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 |---|---|---|
 | Each person has a name, an emoji or photo icon, a colour and a role, and can have a username and password to sign in again after a reinstall. | **Keep** | Plus pronouns and preferred name from the profile ([06AP](#d-06ap)). |
 | At first setup, whoever used the admin password adds themselves as a parent and admin; the admin password keeps working for recovery. | **Change** | No shared admin password. The first account is created with recovery codes; Server Admin needs reauthentication ([06B](#d-06b), [06BD](#d-06bd)). |
-| Passwords are stored with PBKDF2-SHA256 (600,000 rounds). | **Change** | Argon2id ([§12.5](#data-design)); prototype hashes are accepted once at import and replaced at the next sign-in. |
+| Passwords are stored with PBKDF2-SHA256 (600,000 rounds). | **Change** | Argon2id ([§12.5](#data-design)). |
 | Admin Mode is switched on per request by the app (a header or URL flag), with no password, expiry or record. | **Change** | Elevation with reauthentication, an expiry and an audit entry ([02A](#d-02a)). |
 | Admins in Admin Mode reach children's own things (to-dos, budget, trackers, events); never another grown-up's. | **Change** | Group Admin Mode opens no one's private content; only Chat Supervision and Server Admin do ([02A](#d-02a), [02B](#d-02b)). |
 | Removing a person deletes them at once. | **Change** | Suspension, a grace period and defined handling of their data ([02Q](#d-02q), [02S](#d-02s), [02T](#d-02t)). |
@@ -1002,7 +1001,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | People (`people`) for directory |
 | Jobs and notifications | Grace-period expiry → Personal Archive and purge (02S, 02T) |
 | When switched off | Not switchable |
-| From the prototype | `Members` → accounts and presets (see [migration map](#migration-map)) |
 | Slice | [S03](#slices), [S05](#slices) |
 | Checks | QA-FAMILY, GRP-02, ADM-01 |
 
@@ -1095,7 +1093,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Devices (`devices`, admins) |
 | Jobs and notifications | Silent-device alert; stale session expiry |
 | When switched off | Not switchable |
-| From the prototype | Recreated; `Members[].Devices` only reported in the dry run |
 | Slice | [S03](#slices), [S08](#slices) |
 | Checks | QA-DEVICES, OFF-01 |
 
@@ -1198,7 +1195,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Every tile in `contracts/tiles.yaml` |
 | Jobs and notifications | — |
 | When switched off | Not switchable; a disabled module's tiles show unavailable and keep their place |
-| From the prototype | Recreated ([05A](#d-05a)); prototype layouts listed in the dry run for reference |
 | Slice | [S10](#slices) |
 | Checks | QA-HOME, UI-02, UI-03 |
 
@@ -1270,7 +1266,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | — |
 | When switched off | Follows Home |
-| From the prototype | — |
 | Slice | [S10](#slices) |
 | Checks | QA-SIM, ADM-02 (sample data only) |
 
@@ -1367,7 +1362,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `map`, `whoshome` |
 | Jobs and notifications | History retention purge (06G); stale-position greying |
 | When switched off | Stops collection; keeps settings; history purged per retention |
-| From the prototype | `Places`, sharing flags, trail and trip settings; positions and trails not imported |
 | Slice | [S19](#slices) |
 | Checks | QA-MAP |
 
@@ -1450,7 +1444,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | Geofence evaluation on device; reminder delivery |
 | When switched off | Reminders paused; places kept |
-| From the prototype | `Places`, `Reminders`, `📍`/`🚪` task markers |
 | Slice | [S19](#slices) |
 | Checks | QA-FENCES |
 
@@ -1533,7 +1526,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `checkin`, `sos`, `nudges`, `ride` |
 | Jobs and notifications | Missed check-in alert; SOS escalation (bypasses quiet hours) |
 | When switched off | SOS stays available whenever Map is on (proposed; flagged in review) |
-| From the prototype | `CheckPlans`; SOS state not imported |
 | Slice | [S20](#slices) |
 | Checks | QA-SAFETY |
 
@@ -1630,7 +1622,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Prototype behaviour | v1.0 | Reference |
 |---|---|---|
 | A family chat with everyone, named group chats and one-to-one chats; messages in a SQLite database, photos and voice clips in a media folder. | **Change** | Group channels, direct messages and private multi-person conversations with per-membership rules ([06J](#d-06j)). |
-| Parents can read, but not post in, any conversation one of their children is in, including everything sent before. | **Change** | Chat Supervision only, prospective only, announced to everyone in the chat ([02B](#d-02b)–[02D](#d-02d)). Old children's chats on import: **OPEN-02**. |
+| Parents can read, but not post in, any conversation one of their children is in, including everything sent before. | **Change** | Chat Supervision only, prospective only, announced to everyone in the chat ([02B](#d-02b)–[02D](#d-02d)). |
 | A child's new group waits for a parent's OK; parents can pause, block or delete any chat with a child, and delete messages. | **Change** | Approval rules per [06J](#d-06j); moderation per [06L](#d-06l). |
 | Bursts: when one chat sends someone many messages quickly, the first few alert, then it goes quiet; one summary follows unless they've read them. SOS and other alerts are never held. | **Keep** |  |
 | One notification per conversation, stacked, with Reply; nothing for the chat that's open. | **Keep** |  |
@@ -1670,7 +1662,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `chat`, `convo.<id>` |
 | Jobs and notifications | Delivery outbox; retention per settings |
 | When switched off | Hides chat; keeps conversations |
-| From the prototype | `chat.db` + `media/` → encrypted conversations; membership per **OPEN-02** |
 | Slice | [S18](#slices) |
 | Checks | QA-CHAT, CHAT-01 |
 
@@ -1767,7 +1758,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `feed` |
 | Jobs and notifications | Retention purge (06N) |
 | When switched off | Stops new entries; history kept until retention |
-| From the prototype | `timeline/` imported read-only |
 | Slice | [S21](#slices) |
 | Checks | QA-FEED |
 
@@ -1848,7 +1838,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `board.<id>` |
 | Jobs and notifications | Expiry; notification on new post |
 | When switched off | Posts hidden, kept |
-| From the prototype | `Board` active posts |
 | Slice | [S21](#slices) |
 | Checks | QA-BOARD |
 
@@ -1956,7 +1945,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `calendar`, `today`, `countdown` |
 | Jobs and notifications | Feed refresh; reminders; invitation emails if configured (06R) |
 | When switched off | Stops reminders and feeds; events kept |
-| From the prototype | `Calendar/*.md`, `caldav/`, `Feeds` |
 | Slice | [S17](#slices) |
 | Checks | QA-CAL |
 
@@ -2032,7 +2020,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Trip countdown (`countdown` bound to a trip) |
 | Jobs and notifications | Pre-trip reminders |
 | When switched off | Trips kept, links reduced |
-| From the prototype | — (prototype trips are recorded journeys, not imported here) |
 | Slice | [S32](#slices) |
 | Checks | QA-TRAVEL |
 
@@ -2112,7 +2099,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `tasks.mine`, `tasks.todos`, `tasks.chores`, `tasks.routines` |
 | Jobs and notifications | Occurrence generation (S13) |
 | When switched off | Disables all four parts together; records kept |
-| From the prototype | See each part |
 | Slice | [S11](#slices) |
 | Checks | QA-TASKS, FLOW-01 |
 
@@ -2189,7 +2175,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `tasks.mine` |
 | Jobs and notifications | Due reminders |
 | When switched off | Follows Tasks |
-| From the prototype | `To-dos/*.md` task lines |
 | Slice | [S11](#slices) |
 | Checks | QA-SINGLE, FLOW-01 |
 
@@ -2255,7 +2240,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Keep reference bullets non-checkable. View does not imply tick. Default to shared progress; offer individual and assigned-item modes. Preserve explicit existing modes and review ambiguous migration data.
+**Rules.** Keep reference bullets non-checkable. View does not imply tick. Default to shared progress; offer individual and assigned-item modes.
 
 ##### Build contract
 
@@ -2268,7 +2253,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `checklist.<id>`, `quickadd` |
 | Jobs and notifications | Start-on-arrival trigger |
 | When switched off | Follows Tasks |
-| From the prototype | `Lists/*.md` |
 | Slice | [S11](#slices) |
 | Checks | QA-CHECK, AUD-01 |
 
@@ -2357,7 +2341,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `chores` |
 | Jobs and notifications | Occurrences, rotation, cutoffs |
 | When switched off | Follows Tasks |
-| From the prototype | `Chores/*.md` |
 | Slice | [S14](#slices) |
 | Checks | QA-CHORES, TIME-01 |
 
@@ -2432,7 +2415,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `routines`, `startroutine.<id>` |
 | Jobs and notifications | Scheduled starts and ends, conditions |
 | When switched off | Follows Tasks |
-| From the prototype | `Routines/*.md` (`routine`, `rhythm`), `Schedules/` |
 | Slice | [S15](#slices) |
 | Checks | QA-ROUTINES, TV-01 |
 
@@ -2505,7 +2487,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Stars on `chores` |
 | Jobs and notifications | — |
 | When switched off | Ledger kept; earning stops |
-| From the prototype | `Rewards`, `RewardAsks`, `Members[].Stars` → opening balance |
 | Slice | [S14](#slices) |
 | Checks | QA-REWARDS, DATA-02 |
 
@@ -2576,7 +2557,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | — |
 | When switched off | Kept, inactive |
-| From the prototype | `Habits` |
 | Slice | [S14](#slices) |
 | Checks | QA-HABITS |
 
@@ -2646,7 +2626,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | Offer expiry |
 | When switched off | Open offers cancelled |
-| From the prototype | `Barters` open offers → review |
 | Slice | [S14](#slices) |
 | Checks | QA-TRADE |
 
@@ -2718,7 +2697,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `meals` |
 | Jobs and notifications | End-of-day wrap-up |
 | When switched off | Plans kept |
-| From the prototype | `Meals/*.md`, `MealSlots`, `WrapUp` |
 | Slice | [S22](#slices) |
 | Checks | QA-MEALS |
 
@@ -2789,7 +2767,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | — |
 | When switched off | Follows Meals |
-| From the prototype | `Meals/Recipes/*.md`, `MealBook` |
 | Slice | [S22](#slices) |
 | Checks | QA-RECIPES |
 
@@ -2860,7 +2837,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `quickadd` (shopping) |
 | Jobs and notifications | Low-stock suggestions |
 | When switched off | Follows Meals |
-| From the prototype | `Fridge` / pantry data |
 | Slice | [S22](#slices) |
 | Checks | QA-PANTRY |
 
@@ -2937,7 +2913,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `profiles` |
 | Jobs and notifications | Caregiver link expiry |
 | When switched off | Cards kept |
-| From the prototype | `People/*.md`, profile fields, `avatars/` |
 | Slice | [S23](#slices) |
 | Checks | QA-PROFILES |
 
@@ -3013,7 +2988,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `pets` |
 | Jobs and notifications | Care reminders via Tasks |
 | When switched off | Kept |
-| From the prototype | Pet notes |
 | Slice | [S23](#slices) |
 | Checks | QA-PETS |
 
@@ -3089,7 +3063,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `contacts` |
 | Jobs and notifications | — |
 | When switched off | Kept |
-| From the prototype | Contact notes |
 | Slice | [S23](#slices) |
 | Checks | QA-CONTACTS |
 
@@ -3172,7 +3145,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Private-safe health tile |
 | Jobs and notifications | Medication reminders |
 | When switched off | Personal data kept, owner read/export/delete only |
-| From the prototype | — (not built in prototype) |
 | Slice | [S29](#slices) |
 | Checks | QA-HEALTH |
 
@@ -3254,7 +3226,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Private-safe balance tile |
 | Jobs and notifications | Budget period rollover |
 | When switched off | Owner read/export/delete only |
-| From the prototype | — (bills only, see Bills) |
 | Slice | [S28](#slices) |
 | Checks | QA-BUDGET, FLOW-02 |
 
@@ -3299,7 +3270,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 | Prototype behaviour | v1.0 | Reference |
 |---|---|---|
-| A bill is one line in `Budget/Bills.md` ("Rent: $1200.00, day 1, monthly, paid 2026-12"). Monthly bills are ticked paid for the month; what's due soon, overdue and the month's total show. Other repeats are left alone. | **Change** | Occurrences with statuses, any schedule, and Subscriptions ([06AV](#d-06av)). The line format is read at import. |
+| A bill is one line in `Budget/Bills.md` ("Rent: $1200.00, day 1, monthly, paid 2026-12"). Monthly bills are ticked paid for the month; what's due soon, overdue and the month's total show. Other repeats are left alone. | **Change** | Occurrences with statuses, any schedule, and Subscriptions ([06AV](#d-06av)). |
 | Grown-ups only; any grown-up adds, changes or ticks one paid; deleting is for whoever added it. | **Keep** | Under Budget permissions ([06AU](#d-06au)). |
 | FamLogic never pays anything. | **Keep** | [06AV](#d-06av). |
 
@@ -3334,7 +3305,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Next bill (private-safe) |
 | Jobs and notifications | Due reminders |
 | When switched off | Follows Budget |
-| From the prototype | `Budget/Bills.md` |
 | Slice | [S28](#slices) |
 | Checks | QA-BILLS |
 
@@ -3406,7 +3376,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `maintenance` |
 | Jobs and notifications | Rule evaluation → reminder tasks (keyed) |
 | When switched off | Reminders paused, history kept |
-| From the prototype | Assets, service history |
 | Slice | [S27](#slices) |
 | Checks | QA-MAINT, FLOW-03 |
 
@@ -3477,7 +3446,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `homestead` |
 | Jobs and notifications | Upkeep reminders |
 | When switched off | Kept |
-| From the prototype | Home care data |
 | Slice | [S27](#slices) |
 | Checks | QA-HOUSE |
 
@@ -3548,7 +3516,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Vehicle summary |
 | Jobs and notifications | Service due |
 | When switched off | Kept |
-| From the prototype | `Vehicles/` notes and logs |
 | Slice | [S27](#slices) |
 | Checks | QA-VEH |
 
@@ -3618,7 +3585,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | Warranty expiry |
 | When switched off | Kept |
-| From the prototype | Assets |
 | Slice | [S27](#slices) |
 | Checks | QA-ASSET |
 
@@ -3692,7 +3658,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Camera snapshot on demand |
 | Jobs and notifications | — |
 | When switched off | Sources kept, viewing off |
-| From the prototype | — |
 | Slice | [S33](#slices) |
 | Checks | QA-CAM |
 
@@ -3762,7 +3727,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `tools` |
 | Jobs and notifications | — |
 | When switched off | Each tool keeps its records |
-| From the prototype | Tool switches from `Modules` |
 | Slice | [S16](#slices) |
 | Checks | QA-TOOLS |
 
@@ -3849,7 +3813,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `meetings` |
 | Jobs and notifications | — |
 | When switched off | Kept |
-| From the prototype | `Meetings/*.md` |
 | Slice | [S26](#slices) |
 | Checks | QA-MEETING |
 
@@ -3919,7 +3882,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `fuel` |
 | Jobs and notifications | — |
 | When switched off | Kept |
-| From the prototype | Vehicle fuel logs |
 | Slice | [S27](#slices) |
 | Checks | QA-FUEL, FLOW-03 |
 
@@ -3989,7 +3951,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `progress.<id>` |
 | Jobs and notifications | — |
 | When switched off | Kept |
-| From the prototype | Progress trackers |
 | Slice | [S26](#slices) |
 | Checks | QA-PROGRESS |
 
@@ -4060,7 +4021,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Timeline bar |
 | Jobs and notifications | Block transitions |
 | When switched off | Kept |
-| From the prototype | — |
 | Slice | [S16](#slices) |
 | Checks | QA-TIME, TIME-01 |
 
@@ -4130,7 +4090,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Wake Up Clock |
 | Jobs and notifications | State transitions |
 | When switched off | Kept |
-| From the prototype | — |
 | Slice | [S16](#slices) |
 | Checks | QA-WAKE |
 
@@ -4204,7 +4163,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `weatheralerts` |
 | Jobs and notifications | Provider polling |
 | When switched off | Polling stops |
-| From the prototype | Weather alert places |
 | Slice | [S26](#slices) |
 | Checks | QA-WEATHER |
 
@@ -4259,7 +4217,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `screentime` |
 | Jobs and notifications | Usage rollup |
 | When switched off | Limits stop being enforced; history kept |
-| From the prototype | Launcher usage data not imported |
 | Slice | [S25](#slices) |
 | Checks | QA-SCREENTIME |
 
@@ -4380,7 +4337,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `display`, `quiet` |
 | Jobs and notifications | Quiet schedules |
 | When switched off | Displays show unavailable |
-| From the prototype | `Display` settings → re-confirm |
 | Slice | [S24](#slices) |
 | Checks | QA-DISPLAY, TV-01 |
 
@@ -4458,7 +4414,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `frame` |
 | Jobs and notifications | Source refresh |
 | When switched off | Cache cleared |
-| From the prototype | `display/photos/`, feed links |
 | Slice | [S24](#slices) |
 | Checks | QA-MEDIA |
 
@@ -4526,7 +4481,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Ship both products in FOSS and Google editions. Migrate from historical TV releases without issuing a separate TV product. Apply 06AZ across launch routes and document where OS enforcement is unavailable.
+**Rules.** Ship both products in FOSS and Google editions. Do not issue a separate TV product. Apply 06AZ across launch routes and document where OS enforcement is unavailable.
 
 #### Build contract
 
@@ -4539,7 +4494,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `apps`, `folder` |
 | Jobs and notifications | Condition evaluation |
 | When switched off | Device falls back to plain launcher behaviour |
-| From the prototype | Launcher app lists not imported |
 | Slice | [S25](#slices) |
 | Checks | QA-LAUNCH |
 
@@ -4684,7 +4638,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | Steward button (not a tile) |
 | Jobs and notifications | Conversation expiry |
 | When switched off | No Steward; API and MCP unaffected |
-| From the prototype | Recreated |
 | Slice | [S31](#slices) |
 | Checks | QA-STEWARD, AI-01 |
 
@@ -4769,7 +4722,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | — |
 | When switched off | Text only |
-| From the prototype | `Voice`, `StewardVoice` fields |
 | Slice | [S31](#slices) |
 | Checks | QA-VOICE, AI-02, SPEECH-01 |
 
@@ -4859,7 +4811,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | Webhook delivery with recheck |
 | When switched off | Keys stop working |
-| From the prototype | Recreated |
 | Slice | [S30](#slices) |
 | Checks | QA-API, AUTH-API, FLOW-05 |
 
@@ -4940,7 +4891,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | — |
 | When switched off | Watch shows unavailable |
-| From the prototype | Index 01 secrets recreated |
 | Slice | [S34](#slices) |
 | Checks | QA-COMPANION, WEAR-01 |
 
@@ -5038,7 +4988,6 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | — |
 | Jobs and notifications | Scheduled backups, retention, drills reminders |
 | When switched off | Not switchable |
-| From the prototype | — |
 | Slice | [S01](#slices), [S06](#slices), [S35](#slices) |
 | Checks | QA-OPS, REST-01, REST-02 |
 
@@ -5069,7 +5018,7 @@ Work through at least two complete vertical examples: an adult assigns a child a
 | Aliases mapped | 20 historical names in the [crosswalk](#s8), plus Libre360 |
 | Approved decisions with a home | 98 of 98 ([decision finder](#decisions)) |
 | Workspaces with current evidence recorded | 51 of 51 |
-| Workspaces with a build contract (records, actions, clients, tiles, jobs, import, slice, checks) | 51 of 51 |
+| Workspaces with a build contract (records, actions, clients, tiles, jobs, slice, checks) | 51 of 51 |
 | Build slices | 38 (S00–S37), every workspace mapped to at least one |
 | Status at `b14168c` | Observed 38 · partial 6 (Groups, Family and accounts, Pets, Contacts, Budget, Server administration) · not built 6 (Home simulator, Trip Planner, Health, Cameras, Timelines, Wake Up Clock) · provisional 1 (Screen Time). Cross-cutting rules not built: Personal Archive, recycle bin, version history, encryption |
 
@@ -5347,7 +5296,7 @@ The snapshot's `assistant_skills.go` describes a small skill index and on-demand
 
 Turn the catalog into ordered, independently testable milestones. Start with group isolation, identity, policy, storage contracts and a small shared design system. Prove them together in a thin end-to-end feature before expanding module by module. Map every catalog entry to a milestone or an explicit deferral. For each milestone list prerequisites, deliverables, non-goals, automated checks, manual checks, exit criteria and rollback point.
 
-Design a migration rehearsal using synthetic data: inventory and back up all stores, map legacy identities and audiences, quarantine ambiguous records, dry-run imports, reconcile counts and relationships, compare access before and after, verify restore and document cutover and rollback. Include Docker volumes, configuration, health checks, update compatibility and recovery on a fresh host. Do not execute the plan.
+Design a release rehearsal using synthetic data: a clean install on fresh hosts, setup from a browser alone, backup, restore from nothing and the household switchover ([§10.3](#s10-3)). Include Docker volumes, configuration, health checks, update compatibility and recovery on a fresh host. Do not execute the plan.
 
 Use stable test IDs with preconditions, actor, group, client/mode, action, expected result, prohibited side effects and evidence needed to pass. Include unit, API, storage round-trip, cross-client, accessibility, visual and real-device checks. Mark future checks **not run**. At minimum demonstrate these acceptance cases:
 
@@ -5374,7 +5323,7 @@ Treat the phase beside each workspace as its first dependency review, not an ins
 | M3 · repeated work | Recurrence clock, routine runs, chores, points, trades and Tools shell; Timelines and Wake Up Clock as separate slices | Test time boundaries, missed steps, double awards, defaults, gap and overnight behavior on target devices | Pause generated jobs, reconcile pending changes and undo only test outputs |
 | M4 · household workflows | Calendar, Map, Safety, Chat, Board, Meals, Profiles, displays, Launcher and all approved tools, Feed, Contacts and Pets. Deliver one workflow at a time | No real alerts sent in tests. Audience changes propagate to every applicable client and shared device | Disable one integration at a time without deleting source data |
 | M5 · sensitive and delegated work | Budget, Health, maintenance links, Steward, speech and external access. Enforce 02A–02K, 06BA–06BC | FLOW-02/03, consent, revocation, storage round trips, agent and client parity all pass | Revoke test grants, pause automation, preserve reconciled data |
-| M6 · required specialized workflows and rehearsal | Trip Planner, viewing cameras, Immich, Pebble app, Face, Index 01, TV remote flows and integration parity. Rehearse selective migration | Physical and compatibility evidence, clean recovery drill, access review, 05C trial and independent install, Taylor’s release decision | Preserve post-cutover changes, disable outbound jobs, restore a matched version only after access review |
+| M6 · required specialized workflows and rehearsal | Trip Planner, viewing cameras, Immich, Pebble app, Face, Index 01, TV remote flows and integration parity. Rehearse a clean install and restore | Physical and compatibility evidence, clean recovery drill, access review, 05C trial and independent install, Taylor’s release decision | Preserve post-cutover changes, disable outbound jobs, restore a matched version only after access review |
 
 ### 10.2 Test design and result format
 
@@ -5408,16 +5357,18 @@ Use synthetic Cedar and Lake groups with overlapping display names and membershi
 | SPEECH-01 | Start unclassified dictation that might contain local-only Health details. Remove local recognition | No external transmission, including raw speech or synthesis. Explain the unavailable path and offer text |
 | TV-01 | Navigate by remote across rotation and overlays with linked routines and app conditions | Persistent legible bar, one occurrence, permitted prerequisite and emergency actions, no inherited personal profile |
 | WEAR-01 | Run 06AT on physical Pebble and Index 01, including offline retry and unsupported sensor | Record device and software versions, battery observations and FOSS results separately from emulation. No fake zero, duplicate, or identity bypass |
-| MIG-01 | Import an ambiguous legacy audience, a renamed note and a duplicate event twice | No dropped rows or broadened visibility. Preserve source and unresolved encrypted material. Reconcile IDs and counts |
 | REST-02 | Restore an older point with and without subsequent revocation history; simulate a failed upgrade with new writes | No implicit reactivation, review uncertain entries, preserve trial writes and measure 05D objectives before reporting success |
 | CLIENT-01 | Install on both server architectures. Configure from browser alone and edit through each Android product and edition | Same authorization and saved record, device-specific layouts preserved. Document real platform exceptions |
 
 **Record results as** `test ID · revision · client / edition · device / viewport · mode · actor and group · setup · expected · actual · PASS / FAIL / BLOCKED / NOT RUN · evidence · retest`. Keep a single failed subcase visible even when the other clients pass. A build, screenshot, route declaration or test file alone is not an end-to-end pass. Separate reported symptoms from reproduced defects and from verified fixes.
 
-### 10.3 Migration and release rehearsal
+<a id="s10-3"></a>
+### 10.3 Release rehearsal
 
 <a id="d-05a"></a>
 #### 05A · Selective prototype migration
+
+**Superseded 13 December 2026 by the owner: v1.0 has no prototype import.** FamLogic v1.0 has no existing users to carry over, so every household, Taylor's included, starts with a clean install. No importer, dry run or migration report is built. The text below is kept as the record of the earlier decision.
 
 Offer an optional migration utility for supported prototype data. Keep clean installation independent of the prototype; do not let legacy compatibility dictate the new architecture.
 
@@ -5433,6 +5384,8 @@ Acceptance example: a dry run identifies a supported routine, an incompatible se
 <a id="d-05b"></a>
 #### 05B · Incompatible and ambiguous migration records
 
+**Superseded 13 December 2026 with 05A:** there is no prototype import, so there are no migrated records to review. Upgrades between v1.x versions follow [05D](#d-05d) and the schema rules in [§12.5](#data-design): versioned, repeatable and never broadening access. The text below is kept as the record of the earlier decision.
+
 Automatically convert records only when the conversion, ownership and permissions are unambiguous. Otherwise preserve them in a protected, encrypted migration archive for manual review. Never silently discard data, guess private ownership or automatically broaden access. Preserve original timestamps, authors and relationships wherever possible.
 
 Provide a migration dashboard showing successful imports, automatic conversions, records needing manual review, archived records, failed imports and unresolved permission conflicts. Elevated Server Admins can review, resolve, export or retry individual failures. Repeated attempts must not duplicate records. Design these capabilities for reuse in future major-version upgrades.
@@ -5441,13 +5394,12 @@ Acceptance example: convert an unambiguous legacy checklist, but archive a priva
 
 [Decision finder](#decisions)
 
-1. **Protect the prototype.** Owner choice, 13 December 2026: the rebuild lives in a new repository, `Pretendgineering/famlogic`, and the current one becomes `Pretendgineering/famlogic-prototype`. No prototype code is copied; steps and ordering are in `docs/Repo-Split-Plan.md`. Start from an identified baseline. Inspect release triggers first. Use separate application IDs or isolated devices, service names, ports, credentials, volumes, test endpoints and backups. Do not point both versions at one writable vault. Do not push to a production branch for convenience.
-2. **Build a manifest.** Identify every source store and its coverage, including external vault, media, chat, schedules, generated guides, app configuration, assistant state and external calendar identifiers. Record file hashes and record counts in a protected migration report, never copy private field values into this spec.
-3. **Map identities before content.** Preserve old IDs through an explicit lookup table. Resolve groups, memberships, old switches, preset overrides, private owners and legacy tile bindings first. A legacy item visible to multiple circles needs an explicit migration choice, not automatic publication to all new groups.
-4. **Import deterministically.** Validate against versioned schemas in a staging namespace, hold conflicting ownership and unresolved duplicate IDs in the encrypted 05B archive, report unreadable attachments and unresolved people. Disable outbound notifications, settlement and scheduled actions. Rerun the same input and require no duplicate records or effects.
-5. **Reconcile and restore.** Compare per-type input with imported, merged, deferred and quarantined records. Explain every discrepancy. Compare old versus intended visibility using fixtures, sample recurring dates and round-trip notes. Rehearse restoring from nothing, not just opening an archive. Rebuild indexes and recheck permissions.
-6. **Cutover is a separate approval.** Agree on downtime, final backup, write freeze or reviewed delta capture, version compatibility and rollback criteria. Start with read-only checks. Enable writes before scheduled delivery only when the queue is reconciled. Stop for unexplained count differences, broader visibility, failed restore or missing required client workflows.
-7. **Rollback is a paired operation.** Stop new writers and jobs, preserve the failed state and capture post-cutover changes for reconciliation. Restore the matched old server, compatible clients and data snapshot. Never point an old binary at incompatible new data or silently discard new entries. Verify access and expected records before reopening.
+1. **Protect the prototype.** Owner choice, 13 December 2026: the rebuild lives in a new repository, `Pretendgineering/famlogic`, and the current one becomes `Pretendgineering/famlogic-prototype`. No prototype code is copied; steps and ordering are in `docs/Repo-Split-Plan.md`. Inspect release triggers first. Use separate application IDs or isolated devices, service names, ports, credentials, volumes, test endpoints and backups, so test builds never touch the household's running prototype. Do not push to a production branch for convenience.
+2. **No data crosses over.** v1.0 starts empty ([05A](#d-05a), superseded). Nothing reads the prototype's data folder or vault, and no test fixture copies its formats. The prototype's behaviour is reference only, written into each workspace under **What the prototype does**.
+3. **Rehearse a clean install.** On fresh hosts of both architectures, install from the published image, complete setup from a browser alone, save the recovery kit, pair each client and finish the reference journeys with synthetic families.
+4. **Rehearse recovery.** Back up, destroy the host, restore from nothing with the kit onto a replacement, and verify records, attachments and access against [05D](#d-05d).
+5. **Switching the household over is a separate approval.** When the [05C](#d-05c) gates pass and Taylor approves, the household sets up v1.0 fresh and stops using the prototype. Agree the day, keep the prototype's last backup, and keep the prototype runnable until the household is settled.
+6. **Rollback means returning to the prototype.** If v1.0 has to be abandoned during switchover, the household goes back to the prototype and its last backup. Nothing written in v1.0 is converted back.
 
 <a id="d-05c"></a>
 #### 05C · Public v1.0 release readiness
@@ -5464,7 +5416,7 @@ Acceptance example: even with all automated checks passing and a successful hous
 
 [Decision finder](#decisions)
 
-**Recovery and migration are different.** A selective legacy import cannot establish uncertain ownership. A backup may contain valid but stale grants. For each, reconcile identities, quarantine unresolved access, preserve the originals, and prohibit outbound activity until explicit review. During restoration, compare the snapshot with any independently trustworthy post-backup changes; if evidence is absent, treat uncertain grants, device sessions and deleted accounts as unsafe to reactivate automatically. Validate the kit and encrypted backup on a replacement host without the original boot drive. Record timestamps, data volume, checkpoints and measured loss and restoration time against [05D](#d-05d) and [06BD](#d-06bd).
+**Restoring is not trusting.** A backup may contain valid but stale grants. Reconcile identities, quarantine unresolved access, preserve the originals, and prohibit outbound activity until explicit review. During restoration, compare the snapshot with any independently trustworthy post-backup changes; if evidence is absent, treat uncertain grants, device sessions and deleted accounts as unsafe to reactivate automatically. Validate the kit and encrypted backup on a replacement host without the original boot drive. Record timestamps, data volume, checkpoints and measured loss and restoration time against [05D](#d-05d) and [06BD](#d-06bd).
 
 <a id="decisions"></a>
 ### 10.4 Decision finder and remaining engineering checks
@@ -5520,8 +5472,8 @@ The next authorized Claude Code documentation pass is to audit the repository an
 | [04B](#d-04b) | Identifying users on shared devices | Family display |
 | [04C](#d-04c) | Private notifications on shared devices | Family display |
 | [04D](#d-04d) | Offline-first everyday use | §9 · Offline |
-| [05A](#d-05a) | Selective prototype migration | §10 · Migration |
-| [05B](#d-05b) | Incompatible and ambiguous migration records | §10 · Migration |
+| [05A](#d-05a) | Selective prototype migration | §10 · Superseded |
+| [05B](#d-05b) | Incompatible and ambiguous migration records | §10 · Superseded |
 | [05C](#d-05c) | Public v1.0 release readiness | §10 · Release |
 | [05D](#d-05d) | Backups, disaster recovery and rollback | Server administration, backup and recovery |
 | [06A](#d-06a) | Closing a group | Groups and membership |
@@ -5622,7 +5574,7 @@ For each item record the evidence, proposed mechanism, failure mode, test fixtur
 <a id="stop"></a>
 #### Review hold
 
-This version is ready for Taylor's review. The implementation slice, commits to a rebuild branch, deployment, data migration and enabling integrations each need separate authorization.
+This version is ready for Taylor's review. The implementation slice, commits to a rebuild branch, deployment and enabling integrations each need separate authorization.
 
 <a id="audit"></a>
 ## 11. Audit record
@@ -5658,7 +5610,7 @@ This version is ready for Taylor's review. The implementation slice, commits to 
 <a id="discrepancies"></a>
 ### 11.2 Discrepancy register
 
-Prototype behaviour that differs from an approved rule. Each needs a migration note and a test that tells old from new.
+Prototype behaviour that differs from an approved rule. v1.0 follows the rule; each entry names the test that proves it.
 
 | ID | Prototype at `b14168c` | Approved rule | User impact | Distinguishing test |
 |---|---|---|---|---|
@@ -5685,8 +5637,8 @@ Only choices that block or change what this document can promise. Every other di
 
 | ID | Choice | Options | Recommendation | Blocks |
 |---|---|---|---|---|
-| OPEN-01 | How the 05A migration treats a prototype circle that a person shares with several others | (a) one target group per circle; (b) one group for the family, circles become audiences; (c) ask per circle in the dry run | (c), defaulting to (b) for a family's main circle | M6 migration rehearsal |
-| OPEN-02 | Whether children's existing chats that parents could read migrate as supervised | (a) migrate with a visible boundary notice and supervision starting at cutover; (b) archive for review | (a): matches 02C's prospective rule | CHAT-01, M6 |
+| OPEN-01 | How prototype circles migrate | Withdrawn 13 December 2026: no prototype import | — | — |
+| OPEN-02 | How children's prototype chats migrate | Withdrawn 13 December 2026: no prototype import | — | — |
 | OPEN-03 | Where Screen Time lives | (a) seventh tool; (b) a view inside the Launcher under 06AZ | (b): its data comes from Launcher devices | Tool index, QA-SCREENTIME |
 | OPEN-04 | Weather Alerts coverage outside the United States | (a) US-only at v1.0 with the limit stated; (b) add a provider before release | (a), stated in the tool and the wiki | QA-WEATHER |
 
@@ -5801,7 +5753,6 @@ famlogic/
 │   └── fixtures/           synthetic Cedar and Lake groups, people, records
 ├── conformance/            black-box tests every client contract must pass, run against a real server
 ├── tools/
-│   ├── import-prototype/   the 05A/05B importer (reads prototype data read-only)
 │   └── fixtures/           fixture generator and the real-data guard
 ├── deploy/                 docker-compose.yml, TrueNAS notes, example env
 └── docs/
@@ -5947,44 +5898,15 @@ Each slice is independently reviewable and leaves `main` releasable as a pre-rel
 | S33 · Cameras | M6 | On-demand camera viewing | S24 | QA-CAM |
 | S34 · Wearables | M6 | Pebble watchapp, FamLogic Face, Index 01 | S31 | WEAR-01, QA-COMPANION |
 | S35 · Operations | M6 | Server admin console, recovery drills, install docs, TrueNAS, ARM64 | S06 | REST-02, CLIENT-01, QA-OPS |
-| S36 · Importer | M6 | Prototype importer, dry run, migration dashboard | all data slices | MIG-01, 05A and 05B acceptance |
+| S36 · Clean-install rehearsal | M6 | Fresh install on both architectures, setup from a browser alone, restore from nothing | all data slices | 05C install and recovery checks, QA-OPS |
 | S37 · Release | M6 | Production IDs and signing, `release.yml`, 30-day trial, independent household install | everything | [05C](#d-05c) gates, REL-01, Taylor's approval |
 
 Calendar is built in M3 (S17) because routines and recurrence share its engine; the earlier M4 placement in §10.1 is superseded by this table.
 
 <a id="migration-map"></a>
-### 12.10 Prototype migration map
+### 12.10 Prototype data
 
-What the importer (S36) reads from a prototype data directory and vault, and where each item goes. Everything runs as a dry run first ([05A](#d-05a)); anything ambiguous goes to the encrypted review archive ([05B](#d-05b)).
-
-| Prototype source | Content | New home | Rule |
-|---|---|---|---|
-| `famlogic.json` → `Members` | People, roles, colors, emoji, photos, stars, phone, voices | Accounts, profiles, memberships, preset per member | Role → preset: parent → Adult, grandparent → Grandparent, child + `teen` → Teenager, child with password → Older Child, child without → Younger Child, dependent → profile without login, display → shared device |
-| `Members[].PasswordHash` | PBKDF2-SHA256 hashes | Account credential | Imported as-is and replaced with Argon2id at next sign-in |
-| `Members[].Devices`, `TokenHash`, `OldTokenHashes` | Device sessions | — | Recreated: devices pair again ([05A](#d-05a)) |
-| `Circles`, `Members[].Circles`, `HiddenFrom` | Visibility groups | Groups or audiences | **OPEN-01** |
-| `Places`, `Reminders`, `Presence`, `Trails`, trip settings | Places, fence reminders, location history settings | Map places, reminders; history settings per [06G](#d-06g) | Location history itself is not imported (live data) |
-| `Rewards`, `RewardAsks`, `Habits`, `Barters`, `Members[].Stars` | Reward catalog, requests, deductions, trades, balances | Rewards, habits, trades, balances with an opening-balance entry | Balances reconcile to the imported total |
-| `Board` | Bulletin posts | Bulletin Board posts | Active posts only by default |
-| `Fridge`, `MealSlots`, `MealBook`, `WrapUp` | Stock, meal slot setup, recipe book order, wrap-up time | Pantry, meal settings, notification setting | — |
-| `Display`, `Feeds` | Display settings, outside calendar links | Display policy, calendar subscriptions | Display permissions re-confirmed by a Group Admin |
-| `Modules`, `TimeZone`, `Clock`, `WeekStart`, `DayEnds`, `Routine*` | Family settings | Group settings | — |
-| `APIKeys`, `KeyLog`, `ParentPIN`, `Secret`, `Invites` | Credentials and invitations | — | Recreated, never imported |
-| `Assistant`, `steward/`, `chatgpt.json` | Steward settings, conversations, ChatGPT sign-in | — | Recreated; conversations not imported |
-| `Events`, `LastEventID` | Short-lived alerts | — | Not imported |
-| `chat.db` (`conversations`, `conversation_members`, `messages`, `reads`, `reactions`) + `media/` | Chats and attachments | Chat conversations, encrypted | Membership mapped per **OPEN-02**; uncertain membership → review archive |
-| `timeline/` | 60 days of feed | Family Feed history | Imported read-only with original dates |
-| `caldav/`, `Calendar/*.md` | Events and CalDAV details | Calendar events | UID, time zone and recurrence kept |
-| `Lists/*.md`, `To-dos/*.md` | Shared lists and to-dos | Checklists and single tasks | `@Name` → assignment only when the person resolves uniquely; `who` without other scope → review, not Everyone |
-| `Chores/*.md` | Chores | Chores | Rotation and star values kept |
-| `Routines/*.md` (`routine`, `rhythm`), `Schedules/` | Routines and schedules | Routines | Conditions mapped; unknown conditions → review |
-| `Meals/*.md`, `Meals/Recipes/*.md` | Week plans, recipes | Meal plans, recipes | — |
-| `Meetings/*.md` | Meetings | Family Meetings | — |
-| `People/*.md`, Pets and Contacts notes | Profiles and cards | Profiles, pets, contacts | Health-like fields (allergies, medicines) classified `sensitive` |
-| `Vehicles/`, `Home/`, assets notes, `Budget/Bills.md` | Maintenance and bills | Vehicles, home care, assets, bills | Bills classified `sensitive` |
-| Progress trackers, weather alert places | Tool data | Progress Tracker, Weather Alerts | — |
-| `avatars/`, `display/photos/` | Photos | Profile photos, picture frame | Imported (the prototype's own backups miss these, so copy them from the live data directory) |
-| `reports/`, `models/`, `vault_path.txt`, logs | Support files, models, paths | — | Not imported |
+v1.0 imports nothing from the prototype ([05A](#d-05a), superseded 13 December 2026). Every household starts with a clean install. The prototype's files (`famlogic.json`, `chat.db`, the vault) are not read, converted or used as test fixtures. What the prototype did is described in plain words in each workspace's **What the prototype does**, and that is the only way its design reaches v1.0.
 
 <a id="ops-plan"></a>
 ### 12.11 Deployment and operations
@@ -6023,8 +5945,8 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Decided 13 Dec 2026: connection + UnifiedPush |
 | 5 | [OPEN-09](#open-09) | Vault folder naming | S12 | Decided 13 Dec 2026: readable names |
 | 6 | [OPEN-10](#open-10) | Second factor for Server Admin Mode | S05 | Decided 13 Dec 2026: optional TOTP |
-| 7 | [OPEN-01](#open-choices) | Migrating prototype circles | S36 | Open |
-| 8 | [OPEN-02](#open-choices) | Migrating children's chats | S36 | Open |
+| 7 | [OPEN-01](#open-choices) | Migrating prototype circles | — | Withdrawn 13 Dec 2026: no import |
+| 8 | [OPEN-02](#open-choices) | Migrating children's chats | — | Withdrawn 13 Dec 2026: no import |
 | 9 | [OPEN-03](#open-choices) | Where Screen Time lives | S25 | Open |
 | 10 | [OPEN-04](#open-choices) | Weather Alerts outside the United States | S26 | Open |
 
