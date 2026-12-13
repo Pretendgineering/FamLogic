@@ -5819,7 +5819,7 @@ famlogic/
 | Schema changes | Numbered SQL migrations run at startup inside a transaction; refuse to start on a newer schema than the binary knows | Safe upgrades and paired rollbacks (05D) | Proposed |
 | Encryption | XChaCha20-Poly1305 envelope encryption; per-group, per-category data keys wrapped by a master key; Argon2id for passwords | Standard, fast on ARM, no CGO | Proposed; key custody decided: [OPEN-07](#open-07) |
 | Live updates | Server-Sent Events per device, carrying only “group G changed after N” hints; data always fetched under current authority | Works through proxies; no data in the stream to leak | Proposed |
-| Push | Web Push (self-generated VAPID keys) for PWA; Android: persistent connection plus optional UnifiedPush | No developer-operated relay, matching [01](#d-01) | **OPEN-08** |
+| Push | Web Push (self-generated VAPID keys) for PWA; Android: persistent connection plus optional UnifiedPush | No developer-operated relay, matching [01](#d-01) | Decided: [OPEN-08](#open-08) |
 | Web client | TypeScript + Svelte, static build embedded in the server | Typed client from OpenAPI; PWA; no runtime server needed | Decided: [OPEN-06](#open-06) |
 | Android | Kotlin, Jetpack Compose, Material 3 as a base under FamLogic's own tokens; Room with encrypted payload columns, key in Android Keystore; minSdk 26 | Continuity with the prototype's stack and devices | Proposed |
 | Maps | OpenStreetMap tiles, configurable tile URL; osmdroid on Android, Leaflet on web | No Google dependency | Proposed |
@@ -5888,7 +5888,7 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 ### 12.7 Notifications and background work
 
 - **Outbox.** Every notification is an outbox row per recipient device: category, group, record reference, preview level, priority. Delivery rechecks policy, quiet hours ([03J](#d-03j)) and the device's disclosure rules ([04C](#d-04c)) at send time, not at write time.
-- **Channels.** SSE when the app is open; Web Push for installed PWAs (including iPhone and iPad home-screen web apps); Android per **OPEN-08**; Pebble through the phone app. Urgent safety alerts (SOS) bypass quiet hours and use the highest priority each channel offers.
+- **Channels.** SSE when the app is open; Web Push for installed PWAs (including iPhone and iPad home-screen web apps); Android through its own persistent connection, or UnifiedPush where the family runs a distributor ([OPEN-08](#open-08)); Pebble through the phone app. Urgent safety alerts (SOS) bypass quiet hours and use the highest priority each channel offers.
 - **Jobs.** A durable job table keyed by `(source key, occurrence start)`; a run is claimed with a lease, executed, and recorded once. Catch-up after downtime follows each job's policy (`run_once`, `skip`, `run_all`). Time zones are named per group; daylight-saving gaps and overlaps resolve per RFC 5545 ([TIME-01](#s10)).
 
 <a id="ci-release"></a>
@@ -6020,7 +6020,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | 1 | [OPEN-05](#open-05) | App database engine | S01 | Decided 13 Dec 2026: SQLite |
 | 2 | [OPEN-06](#open-06) | Web client technology | S08 | Decided 13 Dec 2026: Svelte |
 | 3 | [OPEN-07](#open-07) | Encryption key custody | S02 | Decided 13 Dec 2026: separate key mount |
-| 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Open |
+| 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Decided 13 Dec 2026: connection + UnifiedPush |
 | 5 | [OPEN-09](#open-09) | Vault folder naming | S12 | Open |
 | 6 | [OPEN-10](#open-10) | Second factor for Server Admin Mode | S05 | Open |
 | 7 | [OPEN-01](#open-choices) | Migrating prototype circles | S36 | Open |
@@ -6066,7 +6066,7 @@ Google's push service (Firebase) needs a developer-owned project and server cred
 - **(b) Persistent connection, plus optional UnifiedPush**: families who run a UnifiedPush distributor (such as ntfy) get battery-friendly push; everyone else keeps (a).
 - **(c) Firebase in the Google edition** through a relay Taylor operates.
 
-**Recommendation: (b), in both editions.** Web and PWA use Web Push, which needs no developer account. **Status: Open.**
+**Recommendation: (b), in both editions.** Web and PWA use Web Push, which needs no developer account. **Status: Decided 13 December 2026, (b), in both editions.** No Firebase and no developer-operated relay.
 
 <a id="open-09"></a>
 #### OPEN-09 · Vault folder naming
