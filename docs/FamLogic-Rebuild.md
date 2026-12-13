@@ -44,7 +44,7 @@ This specification is self-contained. The original drafts and owner worksheets a
 8. [Module and tool directory](#s8) · [Module index](#modules) · [Tool index](#tools) · [Coverage](#coverage)
 9. [Architecture, Markdown and Steward](#s9) · [Reference journeys](#examples)
 10. [Build sequence, validation and handoff](#s10) · [Decision finder](#decisions) · [Engineering checks](#engineering-checks)
-11. [Audit record](#audit) · [Discrepancy register](#discrepancies) · [Open owner choices](#open-choices)
+11. [Audit record](#audit) · [Discrepancy register](#discrepancies) · [Open owner choices](#open-choices) · [Ideas from the prototype's roadmap](#roadmap-ideas)
 12. [Build plan](#build-plan) · [Architecture](#architecture) · [Repository layout](#repo-layout) · [Technology](#tech-stack) · [Capabilities](#capabilities) · [Data and security](#data-design) · [Sync](#sync) · [Delivery](#delivery) · [CI and releases](#ci-release) · [Build slices](#slices) · [Migration map](#migration-map) · [Operations](#ops-plan) · [Risks](#risk-register)
 13. [Owner decision queue](#decision-queue)
 
@@ -63,7 +63,7 @@ This specification is self-contained. The original drafts and owner worksheets a
 
 Account = authenticated identity. Profile = subject of information, possibly without a login. Membership = account in one group. Preset = linked defaults with explicit overrides. Grant = an allowed action. Audience = eligible readers, not necessarily editors. Assignment = responsibility. Space = private or shared destination. Definition = reusable work. Occurrence = one scheduled run. Tile = a view or action. Tool = a focused user utility, not a Steward action. Display = an independently restricted device context. Server Admin = server-wide operator authority, used only in an elevated session. Group Admin = equal administrative authority within one group. Circle = the prototype's name for a visibility group inside one family server (evidence term, not a target concept). Capability = one `area × action` that policy can allow or deny ([§12.4](#capabilities)). Build contract = a workspace's records, actions, clients, tiles, jobs, import rule, slice and checks. Slice = an independently reviewable unit of build work with exit checks ([§12.9](#slices)). Journal = the per-group ordered record of committed changes that drives sync. Outbox = pending deliveries per device, rechecked at send time.
 
-**How to edit.** Each workspace keeps Features, Functions and Owner notes. Checkboxes are work or test prompts, not evidence of implementation. Keep additions verbatim until reconciled; a brainstorm alone is not a commitment. Use the [decision finder](#decisions) to jump to the applicable rule and example.
+**How to edit.** Each workspace opens with **What the prototype does**: the prototype's behaviour in plain words, each marked Keep, Change, Drop or New in v1.0, so this document stands on its own without the prototype's code. It then keeps Features, Functions and Owner notes. Checkboxes are work or test prompts, not evidence of implementation. Keep additions verbatim until reconciled; a brainstorm alone is not a commitment. Use the [decision finder](#decisions) to jump to the applicable rule and example.
 
 **Evidence boundary.** The audit in this version inspected the repository at `b14168c8cbf8febff61535641e02781666632266` (branch `claude/exciting-carson-o8gso2`, identical to `main`, app version 0.99.19, clean working tree). The earlier draft cited a local snapshot `382e20728cbfd568cf62431ab2f6f6b4aaa2e203`; that commit is not in the published history (329 commits, 19 Nov – 12 Dec 2026), so the delta is recorded against the snapshot's documented registry and file names rather than a Git diff ([Audit record](#audit)). Evidence paths (`server/…`, `android/…`, `pebble/…`) refer to the prototype repository, now `Pretendgineering/famlogic-prototype`, at that commit. Evidence comes from its sources, tests, in-repo wiki and developer documents. No family records, live services or credentials were used. It is not a report on a live deployment.
 
@@ -822,6 +822,19 @@ Acceptance example: archiving a vacation group stops its recurring reminders whi
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| One server holds one family. Inside it, "circles" (Family, Grandparents, Friends…) decide who sees whom, and whose location, but everything else is shared family-wide. | **Change** | Groups are separate spaces with their own members, data and settings ([03A](#d-03a)). How circles map onto groups during import is **OPEN-01**. |
+| Roles (parent, grandparent, older child, younger child; teen defaults) apply across the whole server. | **Change** | Editable role presets per membership ([03I](#d-03i), [03H](#d-03h)). |
+| A main admin (the console's admin password) and family admins; only the main admin appoints admins. | **Change** | Equal Group Admins ([03B](#d-03b)) and a separate, rarely used Server Admin Mode ([02A](#d-02a)). |
+| The admin switches modules on or off for the family; apps hide what's off and the server refuses it. | **Keep** | Per group. Off stores nothing new. |
+| The family's name, and an initial taken from it ("The Smiths" → S) used as its crest. | **Keep** | Per group. |
+| No way to close a family. | **New in v1.0** | Closing a group ([06A](#d-06a)). |
+
 #### Features
 
 - [ ] Named groups with a recognizable crest, member directory, invitation status and a visible current-group switcher.
@@ -939,6 +952,25 @@ Acceptance example: with the default period, an old device session stops working
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each person has a name, an emoji or photo icon, a colour and a role, and can have a username and password to sign in again after a reinstall. | **Keep** | Plus pronouns and preferred name from the profile ([06AP](#d-06ap)). |
+| At first setup, whoever used the admin password adds themselves as a parent and admin; the admin password keeps working for recovery. | **Change** | No shared admin password. The first account is created with recovery codes; Server Admin needs reauthentication ([06B](#d-06b), [06BD](#d-06bd)). |
+| Passwords are stored with PBKDF2-SHA256 (600,000 rounds). | **Change** | Argon2id ([§12.5](#data-design)); prototype hashes are accepted once at import and replaced at the next sign-in. |
+| Admin Mode is switched on per request by the app (a header or URL flag), with no password, expiry or record. | **Change** | Elevation with reauthentication, an expiry and an audit entry ([02A](#d-02a)). |
+| Admins in Admin Mode reach children's own things (to-dos, budget, trackers, events); never another grown-up's. | **Change** | Group Admin Mode opens no one's private content; only Chat Supervision and Server Admin do ([02A](#d-02a), [02B](#d-02b)). |
+| Removing a person deletes them at once. | **Change** | Suspension, a grace period and defined handling of their data ([02Q](#d-02q), [02S](#d-02s), [02T](#d-02t)). |
+| "What can they do?": plain sentences listing what someone can see and do, from their role, switches and the family's privacy rules. | **Keep** | Generated from the capability table ([§12.4](#capabilities)). |
+| App choices follow the account: theme, light or dark, the bottom bar, where Steward's button sits, Home's columns, and modules hidden for oneself. | **Keep** |  |
+| The family's time zone (from the server's TZ, or the first grown-up's browser) and clock style (12, 24 or the phone's choice). | **Keep** | Per group, with a personal override. |
+| A few colour palettes with light and dark versions (Muted Dracula by default), serif headings over sans text. | **Keep** | Starting look for [§7](#s7). |
+| Younger children have no settings except colours; a parent gets in by holding the family name. | **Keep** | Governed by the role preset and the parent PIN. |
+| A family parent PIN unlocks settings on a child's device or a display. | **Keep** | Per group, set by a Group Admin. |
+
 #### Features
 
 - [ ] Grouped member list with a short explanation once per preset. Compact panels for modules, personal spaces, shared actions, Home, speech, devices and admin eligibility.
@@ -1017,6 +1049,19 @@ Subject to authorization and operating-system support, allow ringing the device,
 Acceptance example: an authorized guardian can ring a designated child’s supported tablet without a location grant. That action does not reveal its location. A Group Admin can update the group’s shared display layout but cannot use that role to sign out another adult’s personal phone. Clearing the FamLogic cache leaves unrelated device files untouched.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A phone joins with an invite link or QR code; displays join and a parent approves them. | **Change** | Separate account creation, group joining and sign-in, with pairing codes that expire after 15 minutes or first use, and a child-device wizard ([06B](#d-06b)). |
+| A person may be signed in on a few devices; one more signs out the one used longest ago; a reset link signs them all out. There's no devices page. | **Change** | A Devices section with names, versions, last sync and revoke ([06C](#d-06c)). |
+| Each phone reports its app version and anything that could stop it sharing (no "Allow all the time", battery restrictions), so problems show before they matter. | **Keep** | Shown in Devices. |
+| If a phone that shares its location goes quiet for hours, the people it shares with get one "hasn't been in touch" alert. | **Keep** |  |
+| When FamLogic Launcher on the same phone has joined as the same person, the phone app hands sharing and alerts over to it (only apps signed with the same key may ask). | **Keep** |  |
+| A family admin's phone can open the people pages (invite, roles, sign-in link, remove) in Admin Mode. | **Change** | Group Admin Mode with reauthentication ([02A](#d-02a)). |
 
 ##### Features
 
@@ -1106,6 +1151,21 @@ Acceptance example: a member with the Grandparent preset chooses Productivity on
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each person arranges their own grid of tiles. A tile keeps its place ("2x2@1,3"), gaps included; moving one pushes only the tiles it would cover; a same-size tile swaps; **Compact** packs everything up. Narrower screens keep their own layouts. | **Keep** | Grab-and-drag with keyboard and screen-reader moves (project rule). |
+| A tile is a shortcut when small and a live mini version from 2×2 (Chores ticked right on the tile, the next events, the lists). | **Keep** |  |
+| Glance tiles: weather at home (Open-Meteo, position rounded to about 1 km, cached 30 minutes), a countdown to a date, "Start a routine" for chosen people. A tile's settings ride in its id, so they follow the layout to every device. | **Keep** |  |
+| Turning a phone sideways leaves Home where it is on the glass; tile contents turn to read upright. | **Keep** | Project rule. |
+| Text shrinks to fit whole words; a list that overflows by a little squeezes its spacing instead of scrolling. | **Keep** |  |
+| Parents arrange children's Home in the web console as a list. | **Change** | The layout simulator ([06E](#d-06e)). |
+| No starter layouts. | **New in v1.0** | Starter templates by role preset ([06D](#d-06d)). |
+| Every tile shows the one family. | **Change** | A data source per tile across groups ([03K](#d-03k)). |
+
 #### Features
 
 - [ ] Saved layouts per membership, surface and viewing mode, including named presets, page boundaries, deliberate gaps and repeated configured tiles.
@@ -1170,6 +1230,14 @@ The simulator must accurately preview the target screen dimensions, orientation 
 Acceptance example: a guardian pins the morning routine and Wake Up Clock on a child’s tablet and prevents removal while allowing personal pages. Saving the draft does not change the tablet. If the child adds a personal page before publication, publishing the locks keeps that page intact. The child sees which tiles are locked and can still customize the unlocked area.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Not built. The roadmap planned "a small working picture of the tablet" in the console, with tiles you drag, resize and set up. | **New in v1.0** | Built as the Home simulator ([06E](#d-06e)). |
 
 ##### Features
 
@@ -1250,6 +1318,23 @@ Acceptance example: someone with live-only access cannot replay or export yester
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Phones share their position with Android's own location service, so it works without Google; the Google edition can use Google's fused provider. During an SOS the phone shares every 15 seconds. | **Keep** |  |
+| Sharing is set per circle, with a pause. | **Change** | Per group: audience, precision, duration, history and pause ([06F](#d-06f)). |
+| "How long ago" is worded the same everywhere and says "last seen" once a phone has been quiet, so an old spot isn't read as where someone is now. | **Keep** |  |
+| Trails: an opt-in line of the last few hours; turning it off deletes it. Only people who can see the location see the trail. | **Change** | Location history with separate grants and retention defaults ([06G](#d-06g)). |
+| Trips: a trail split at places someone stayed ("Home → School, 12 min, 4.2 km"), worked out when asked. | **Keep** | Retention per [06G](#d-06g). |
+| Driving: a GPS speed above about 25 km/h, confirmed by a second fix 20 seconds later, kept through stops of up to 3 minutes. Android Auto makes it quicker to believe, never decides alone. Others can ask to be told when someone sets off. | **Keep** |  |
+| Tapping someone opens directions, alert choices about them and their trips. | **Keep** |  |
+| Map styles are free OpenStreetMap tiles needing no key, picked per phone, with a server default. Distances in miles or km by region. | **Keep** |  |
+| A person's pin shows their photo, emoji or initial. | **Keep** |  |
+| Address search through Nominatim (or a self-hosted one, or off), one request a second, cached. | **Keep** |  |
+
 #### Features
 
 - [ ] Show everyone, person detail, last update, accuracy, sharing status, named places, nearby search, trips and optional history.
@@ -1319,6 +1404,20 @@ Acceptance example: Steward sets a one-time reminder to buy screws on the next a
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Places belong to one circle and are circles on the map. | **Change** | Personal and shared places per group, with polygons ([06H](#d-06h)). |
+| You arrive inside the radius but only leave once you're a margin further out, so standing at the edge doesn't flicker. | **Keep** |  |
+| "Arrived at School" and "left Work" alerts, optionally only at set times (School, weekdays 07:00–17:00, in the setter's time zone). | **Keep** | More triggers and conditions ([06H](#d-06h)); alerts about another person need their own permission. |
+| Place reminders: "when I get home, take the trash out" (on arriving 📍 or leaving 🚪). | **Keep** |  |
+| A chore or to-do tied to a place reminds on arrival while it's still to do, at most once every half hour. | **Keep** |  |
+| A place can "ask after you leave" (a shop or fuel station: "what did you buy?"). | **Keep** | Feeds Pantry and Fuel ([06AD](#d-06ad), [06AI](#d-06ai)). |
+| Suggest places: pharmacies, parks or fuel stations near Home from OpenStreetMap's Overpass; only the search centre is sent; nothing is added until someone picks it. | **Keep** |  |
+
 ##### Features
 
 - [ ] Named boundaries, arrival or departure, individual reminders, linked task conditions and separately configurable presence announcements.
@@ -1387,6 +1486,20 @@ Make a deliberate request for help or a routine check-in easy to send and easy t
 Acceptance example: in test mode, simulate a missed check-in and an expired grace period. Show the simulated escalation without sending real emergency alerts. A simulated delivery without a reply must not count as acknowledgment. If connectivity prevents sending a real alert, warn the sender and keep the manual call option available without initiating a call.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| SOS alerts everyone, turns sharing back on, and pressing it again re-sends. The phone retries until the server has it. | **Change** | A cancel countdown, chosen recipients, emergency contacts and per-recipient delivery and acknowledgement ([06I](#d-06i)). |
+| An SOS fills the screen, even over the lock screen, and rings until answered: call, directions, "On my way", or "I've seen it". The person sees who has seen it. | **Keep** |  |
+| "I'm OK" check-ins with a note and the position. | **Keep** |  |
+| Check-in windows: a parent picks a child, a place, days and a window; the child is nudged at the start; parents are told if by the end they haven't arrived or checked in. | **Keep** |  |
+| Rides: answering "Pick me up" (or an SOS) with "On my way" shows the asker how far away you are, for up to 90 minutes or until within 150 m. | **Keep** |  |
+| One-tap requests and nudges: pick me up, call me, where are you?, a heart, a thumbs up, "here I am". Grown-up nudges go only between adults, checked on the server. | **Keep** | Messaging permissions per [06J](#d-06j). |
+| Alerts wait on the server for two days and are picked up when phones next connect (or at once over the open connection). | **Change** | An outbox with confirmed delivery ([§12.7](#delivery)). |
 
 #### Features
 
@@ -1510,6 +1623,21 @@ Acceptance example: under the defaults, a sender edits a message after 10 minute
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A family chat with everyone, named group chats and one-to-one chats; messages in a SQLite database, photos and voice clips in a media folder. | **Change** | Group channels, direct messages and private multi-person conversations with per-membership rules ([06J](#d-06j)). |
+| Parents can read, but not post in, any conversation one of their children is in, including everything sent before. | **Change** | Chat Supervision only, prospective only, announced to everyone in the chat ([02B](#d-02b)–[02D](#d-02d)). Old children's chats on import: **OPEN-02**. |
+| A child's new group waits for a parent's OK; parents can pause, block or delete any chat with a child, and delete messages. | **Change** | Approval rules per [06J](#d-06j); moderation per [06L](#d-06l). |
+| Bursts: when one chat sends someone many messages quickly, the first few alert, then it goes quiet; one summary follows unless they've read them. SOS and other alerts are never held. | **Keep** |  |
+| One notification per conversation, stacked, with Reply; nothing for the chat that's open. | **Keep** |  |
+| Nudges work as reactions to a message. | **Keep** |  |
+| Hold to talk to send words, and hearing messages read aloud. | **Keep** | [06BB](#d-06bb). |
+| Joining with earlier history, editing windows and "delete for everyone" aren't defined. | **New in v1.0** | [06K](#d-06k), [06L](#d-06l). |
+
 #### Features
 
 - [ ] Group-wide, selected-member and direct conversations; text, photos, reaction or nudge shortcuts, read receipts, per-thread notification and speech choices.
@@ -1596,6 +1724,18 @@ Acceptance example: a maintenance update expires from the Feed after 90 days whi
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| The feed keeps notable alerts ("Sam got to School", "Mia unloaded the dishwasher", "Dad finished a trip") for 60 days, one file a day. | **Change** | Retention by type ([06N](#d-06n)); Combined, Posts and Activity views ([06M](#d-06m)). |
+| Who sees an item follows the same rules as the alert: an arrival only reaches people the person shares location with. | **Keep** |  |
+| Trades, meeting outcomes and a child's routine ending (for grown-ups) appear in it. | **Keep** | Deduction reasons never do ([06Z](#d-06z)). |
+| The Feed tile opens the feed beside Home. | **Keep** |  |
+| Member posts, photos, comments and Memories. | **New in v1.0** | [06M](#d-06m), [06N](#d-06n). |
+
 #### Features
 
 - [ ] Date-grouped entries for permitted arrivals, completed chores, trips, announcements and other chosen activity.
@@ -1663,6 +1803,19 @@ Keep persistent notices separate from the chronological Family Feed. Support mul
 Acceptance example: an authorized family board tile reflects a changed meal plan without republishing. A required announcement rotates onto the kitchen display without marking anyone as having acknowledged it. When one member explicitly acknowledges, the publisher sees only that member credited.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Announcements that grew out of the fridge sticky note. A grown-up posts to the family or one group; it shows on Home and in Bulletin Board, family-wide ones on the TV, and notifies unless the poster says not to. | **Keep** |  |
+| Children, the TV and people without the app only read it. | **Change** | Posting and moderation permissions per [06O](#d-06o). |
+| A post stays until its poster or an admin takes it down, then is kept 30 days to put back. | **Change** | The recycle bin ([02N](#d-02n)). |
+| One board of text posts. | **Change** | Several boards, layouts and rich content ([06O](#d-06o)). |
+| Steward reads back a post before sending it. | **Keep** | [02K](#d-02k). |
+| Older apps' `/api/fridge` sticky-note endpoint. | **Drop** | No old clients to serve. |
 
 #### Features
 
@@ -1756,6 +1909,21 @@ Acceptance example: a relative without an account can RSVP, submit a dietary res
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each event is a Markdown note in `Calendar/` (start, end, people, place, repeat rule). | **Change** | A database record, mirrored to Markdown only when it's `shared-ordinary` ([§12.5](#data-design)). |
+| Two-way CalDAV per person: the family calendar and one's own, at `/dav/<person>/…`, found through `/.well-known/caldav` (DAVx5, iPhone, Thunderbird). Extra details a calendar app adds are kept and sent back. | **Keep** | With app passwords instead of the main password. |
+| Outside calendars by `.ics` or `webcal://` link, fetched every few hours, keeping the last good copy. | **Keep** |  |
+| Layers (family, one's own, outside calendars, the day's routines), each ticked on or off and remembered per account. Hiding never changes who may see an event. | **Keep** | [06P](#d-06p). |
+| Who sees an event: nobody tagged means everyone's and on the TV; tagged means its maker and the people tagged. Anyone else isn't told it exists: not listed, not found by id, not on the TV, not in Steward's answers, not over CalDAV. No "busy" markers. | **Keep** | Generalised to calendars with their own permissions ([06P](#d-06p)). |
+| Admins in Admin Mode see children's events. | **Change** | [02A](#d-02a). |
+| Three-day, work-week, week and month views; each event coloured by its outside calendar or person. | **Keep** |  |
+| Invitations, replies and guest pages. | **New in v1.0** | [06Q](#d-06q), [06R](#d-06r). |
+
 #### Features
 
 - [ ] Day, week, month and agenda views; personal, optional work, family and external layers. Remember chosen layers by membership across devices.
@@ -1825,6 +1993,14 @@ Acceptance example: a family plans a multi-stop trip, checks a reservation offli
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Not built. The roadmap planned vacations, road trips and day trips as an ordered agenda with optional times, hotel and rest-stop search along a route (through the family's SearXNG), saved to Calendar, with packing lists. (Map's "trips" are recorded journeys, a different thing.) | **New in v1.0** | [06S](#d-06s). |
+
 #### Features
 
 - [ ] Ordered day trips, road trips or vacations with optional times, stops, lodging, rest breaks, notes, packing lists and chosen travelers.
@@ -1890,6 +2066,19 @@ Preserve ownership, assignments, sharing permissions, attachments, comments, com
 Acceptance example: adding a weekly schedule to a Task makes it a Chore. Adding steps makes it a Routine; removing recurrence makes it a Checklist. The same Home tile and calendar links still work. Restoring a prior version does not erase completion history or award points twice.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Lists and to-dos are Markdown notes (`Lists/`, `To-dos/`); an item is a task line with `@who`, `#tag` and `📅 date`, under optional sections. Items are matched by their text. | **Change** | One task record type with stable ids and conversion ([06T](#d-06t)); Markdown is a mirror. |
+| Live updates: every change moves a counter; clients fetch again and get only what they may see. Nothing about the change itself is sent. | **Keep** | The change feed ([§12.6](#sync)). |
+| Starts and ends: an item can start on a day or time (🛫) or on arriving somewhere (🛬), and end at a time (⌛) or on leaving (🏁). Ending isn't doing; nothing is sent when something starts or ends. | **Keep** |  |
+| Someone's own To-Do list can be shared per person as View or Edit; Edit never lets them delete the owner's items or share it on; a role can still limit it. | **Keep** | General sharing rules ([03F](#d-03f)). |
+| Deleting is for whoever added it, or an admin in Admin Mode; items with no known maker only for admins. | **Change** | Creator rules stay; the recycle bin and [02A](#d-02a) apply. |
+| The family can rename parts ("Lists" was once "Odds & Ends"). | **Keep** |  |
 
 #### Features
 
@@ -1958,6 +2147,16 @@ Acceptance example: entering “Buy batteries” and pressing Enter creates a ta
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A to-do sits in someone's own To-Do list or a family one, with a due day, a person, tags and an optional place reminder. | **Keep** |  |
+| Someone's own list is private; an admin in Admin Mode reaches a child's. | **Change** | [02A](#d-02a). |
+| Jobs from a family meeting land on a "From family meetings" list. | **Keep** |  |
+
 ##### Features
 
 - [ ] One-off task, optional due time, link, place or time reminder, assignee, notes and explicit completion.
@@ -2024,6 +2223,18 @@ Support expandable categories and sections, drag-and-drop ordering, optional qua
 Acceptance example: checking milk on a shared grocery list updates everyone’s view. On an individual packing list, one child checking socks leaves the other child’s socks unchecked. An authorized parent can see both children’s progress separately. A party checklist can mix shared preparations with a cake pickup assigned to one person.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Shared lists (shopping, packing) with sections, ticked from the list or its tile. | **Keep** |  |
+| A list each person does: one packing list for Sam and Mia; each ticks their own, and an item is done for the family when everyone has. Points go to each person once. Off by default. | **Keep** | [06V](#d-06v). |
+| A list can start on arriving somewhere (once; the day is kept) and end at a time or on leaving, taking its undone items with it. | **Keep** |  |
+| A recipe's ingredients go onto the shopping list in one tap. | **Keep** | Combined quantities ([06AD](#d-06ad)). |
+| Saving a list to use again. | **New in v1.0** | [06V](#d-06v). |
 
 ##### Features
 
@@ -2100,6 +2311,20 @@ Acceptance example: an unassigned car wash is available for an eligible member t
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each chore is a Markdown note (who, how often, next due, stars) with its history as lines ("done by Sam"). | **Change** | A database record with a completion log; Markdown mirror. |
+| A chore is for the people named on it. | **Change** | Seven assignment modes, Open by default when no one is named ([06W](#d-06w)). |
+| A repeating chore stays due until done, or ends at a cutoff ("ends 20:00") or when someone leaves a place; that day is kept as missed and it moves on. Doing it later turns missed into done. | **Keep** |  |
+| A chore can start at a time or when someone arrives somewhere. | **Keep** |  |
+| Stars go to whoever did it. Children see theirs first, big, with a tick; parents see everyone's. | **Keep** | [06Y](#d-06y). |
+| A reminder at the chore's time of day, and on arriving at its place. | **Keep** |  |
+| Home care, vehicles and other assets make their upkeep chores once per job, marked with where they came from. | **Keep** | [06AF](#d-06af). |
+
 ##### Features
 
 - [ ] Cadence, actionable window, rotation or named assignment, optional claim, reminders, completion history, end conditions and links to assets.
@@ -2162,6 +2387,18 @@ At the end of a scheduled run, mark unfinished steps incomplete without a penalt
 Acceptance example: An unfinished bedtime step is marked incomplete without a penalty. Running a different routine once from the tile leaves the original shortcut unchanged.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A routine (Morning, After school, Bedtime) has people, a start and optional end time, and days. Its steps are ticked for this time round and clear when it comes round again. It stays on until its end, or the next one starts. | **Keep** |  |
+| Separate schedule notes (`Schedules/`, type rhythm) that set routine times. | **Drop** | Each routine carries its own schedule. |
+| Routines can be switched off and kept, started by hand for someone (app, console, a tile or Steward), and several can be on at once. | **Keep** | Starting from a tile runs it once ([06X](#d-06x)). |
+| Start on arriving, end on leaving, or end when every step is done; whichever end comes first wins. Unfinished steps stay not done and show a small "missed last time" sign next time. A child's routine ending goes to the feed for grown-ups. | **Keep** | No penalty ([06X](#d-06x)). |
+| Each step gets a picture from its words ("Brush teeth" → toothbrush), or the emoji it starts with, so young children can follow without reading. | **Keep** |  |
 
 ##### Features
 
@@ -2226,6 +2463,17 @@ Acceptance example: Two sync attempts for the same verified chore yield one cred
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Parents list rewards priced in stars; a child asks; a parent approves (stars come off) or declines. | **Keep** | [06Y](#d-06y). |
+| A balance per child, changed in place. | **Change** | A transaction history with linked reversals ([06Y](#d-06y)). |
+| A child's points at the top of Chores: total, this week, and the next reward. | **Keep** |  |
+| Stars handed out in a family meeting, which a parent can take back. | **Keep** | As a linked reversal. |
+
 ##### Features
 
 - [ ] Optional reward catalog, point balance, reasoned history, claim or redemption, approval and reversal.
@@ -2287,6 +2535,15 @@ Make habits optional and deductions off by default. If enabled, require a reason
 Acceptance example: If deductions are enabled, a deduction cannot take the balance below zero. The member and authorized reviewers can see the reason, but it never appears in the public feed.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Deductions: parents list habits with points ("Left toys out: 5"); tapping one for a child takes the points off, never below zero, with a note to the child saying why. | **Change** | Off by default; the reason is seen by the child and reviewers only ([06Z](#d-06z)). |
+| Tracking habits to build. | **New in v1.0** | [06Z](#d-06z). |
 
 ##### Features
 
@@ -2350,6 +2607,14 @@ Acceptance example: Two managed children accept a swap. The original assignment 
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A child offers a chore to a sibling for points. Once accepted it's theirs (for its next time); when done the points move. It shows in the feed and a parent can undo any trade. | **Change** | Guardian approval before it takes effect; missed work stays with the new assignee ([06AA](#d-06aa)). |
+
 ##### Features
 
 - [ ] Offer, amount, intended recipient, accept, decline, withdraw, expire, complete and authorized reversal.
@@ -2411,6 +2676,16 @@ Offer weekly planning, leftovers, serving counts, shared display views and a sho
 Acceptance example: A household plans weekly servings and leftovers, previews the shopping list and displays the menu in the kitchen without creating a nutrition log.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| The week's meals as one note per week, a heading per day and lines like "Dinner: Lasagne", with a choice of which meal slots show. | **Keep** |  |
+| The menu on the family display. | **Keep** |  |
+| Servings, leftovers and a shopping preview. | **New in v1.0** | [06AB](#d-06ab). |
 
 #### Features
 
@@ -2474,6 +2749,15 @@ Acceptance example: Editing a recipe after shopping leaves the planned ingredien
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Recipes as notes with an Ingredients section; tags; rules for who may change one; removing one. | **Keep** |  |
+| Ingredients to the shopping list in one tap; recipe cards print on a clean paper page. | **Keep** |  |
+
 ##### Features
 
 - [ ] Yield, ingredient groups, quantities and units, instructions, source, notes and optional nutrition data.
@@ -2535,6 +2819,15 @@ Suggest shortages and combine compatible quantities. Checking off an item does n
 Acceptance example: Two recipes call for milk in compatible units. The list combines the quantities and flags a shortage. Checking off milk alone changes neither stock nor expenses.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| What's in, by place (Fridge, Freezer, Cupboard…), with when it was added and its cost over time; barcode lookup from Open Food Facts (free and open), showing the Nutri-Score. | **Keep** |  |
+| A question after leaving a shop, and an end-of-day wrap-up for grown-ups. | **Keep** | Nothing changes stock or spending until confirmed ([06AD](#d-06ad)). |
 
 ##### Features
 
@@ -2601,6 +2894,17 @@ Authorized users can create **Care Cards** for named recipients, choosing exactl
 Acceptance example: a weekend sitter can see a child’s selected allergies, emergency contacts and bedtime routine, but not insurance documents or unshared medical details. The preview matches the sitter’s view, access is logged and the card stops working on expiration or earlier revocation. Linking the child’s future account preserves the existing profile.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each person's profile (birthday, allergies, medicines, sleep, likes, sizes, doctor, emergency contacts) is a section of their People note. Everyone sees all profiles; parents change anyone's, older children and grandparents their own. | **Change** | Field-level permissions ([06AP](#d-06ap)); medical fields are `sensitive`. |
+| A profile prints or shares as one page for a babysitter. | **Keep** |  |
+| A square photo as someone's icon, cropped and made small, with the emoji or initial as fallback. | **Keep** | Photos are included in backups ([05D](#d-05d)). |
+| People without the app (a baby, a pet) can be tagged; they never narrow who sees something. | **Keep** | Profiles without accounts, linkable later ([06AP](#d-06ap)). |
 
 #### Features
 
@@ -2670,6 +2974,14 @@ Acceptance example: a household can see when its dog was last fed without settin
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each pet is a note with plain sections, kept with Profiles. | **Keep** | Care schedules and records ([06AQ](#d-06aq)). |
+
 ##### Features
 
 - [ ] Food and walk schedule, instructions, vet, medications, vaccination reminders, identifying details and a care log.
@@ -2737,6 +3049,14 @@ Ship a comprehensive internal address book with selective import and export. Pre
 Acceptance example: import only a selected babysitter from a phone, share their work number without private notes and link them to a temporary Care Card. When they later join FamLogic, associate the account with the existing contact without duplicating the entry or extending expired Care Card access.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each contact is a note with plain sections, kept with Profiles. No phone sync. | **Change** | [06AR](#d-06ar); phone sync was a roadmap idea (CardDAV). |
 
 ##### Features
 
@@ -2812,6 +3132,14 @@ Give a person control over their own activity and wellbeing information, one sou
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A switch and a note format only; nothing reads the notes. (The prototype's "phone health" is about devices, not people.) | **New in v1.0** | [06AS](#d-06as). Roadmap ideas are in [§11.4](#roadmap-ideas). |
+
 #### Features
 
 - [ ] Opt-in walks, runs, cycling, steps, sleep, meals and macros, water, body measurements, workouts and a separately controlled cycle tracker.
@@ -2885,6 +3213,15 @@ Let someone manage personal finances independently of the household budget, incl
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Only Bills is built; the rest shows "coming soon". | **Change** | [06AU](#d-06au). |
+| Each person can keep a private budget of their own; teens by default; an admin in Admin Mode reaches a child's. | **Change** | Personal spaces ([§5](#s5)); [02A](#d-02a). |
+
 #### Features
 
 - [ ] Personal and separately authorized group ledgers, categories, income and expenses, recurring bills, grocery costs, savings, debts, payoff scenarios, receipts and import review.
@@ -2956,6 +3293,16 @@ Provide **Bills** and **Subscriptions** as dedicated sections within Budget. Tra
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A bill is one line in `Budget/Bills.md` ("Rent: $1200.00, day 1, monthly, paid 2026-12"). Monthly bills are ticked paid for the month; what's due soon, overdue and the month's total show. Other repeats are left alone. | **Change** | Occurrences with statuses, any schedule, and Subscriptions ([06AV](#d-06av)). The line format is read at import. |
+| Grown-ups only; any grown-up adds, changes or ticks one paid; deleting is for whoever added it. | **Keep** | Under Budget permissions ([06AU](#d-06au)). |
+| FamLogic never pays anything. | **Keep** | [06AV](#d-06av). |
+
 ##### Features
 
 - [ ] Recurring and one-off schedules, due soon and overdue views, per-period totals, reminders and optional calendar layer.
@@ -3017,6 +3364,16 @@ Link service history, tasks, costs and receipts to the asset. Apply the narrower
 Acceptance example: A member allowed to see a vehicle but not a linked repair expense cannot infer that expense from the vehicle total or open its receipt.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Everything looked after is an asset: a home, a vehicle (or RV, boat, trailer) or anything else, each with a service history table (date, what, cost). | **Keep** |  |
+| Upkeep that comes round again is a chore, made once per job and marked with its asset, so nothing shows twice. | **Keep** |  |
+| One page gathers the assets, what's coming up and what's been spent. | **Keep** | Totals respect narrower access ([06AE](#d-06ae)). |
 
 #### Features
 
@@ -3080,6 +3437,15 @@ Acceptance example: Disabling a filter replacement schedule stops new tasks, pre
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Tick what the home has (furnace, smoke alarms, gutters, lawn…) and the trash day; the matching chores and bin days on the calendar are kept up by themselves. Each chore's history is the log. | **Keep** |  |
+| Unticking something retires its chores. | **Change** | Stop new work, keep history and ask before cancelling what's outstanding ([06AF](#d-06af)). |
+
 ##### Features
 
 - [ ] Multiple properties, features and equipment, seasonal jobs, customizable service intervals, trash and recycling days and completion history.
@@ -3142,6 +3508,15 @@ Acceptance example: A car can have a distance-based service reminder while a gen
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each vehicle with its details, fuel log and service history; jobs that come round again ("oil every 6 months") become chores; ticking the chore adds to the service history. | **Keep** |  |
+| Time-based upkeep only. | **Change** | Distance- and engine-hour reminders ([06AG](#d-06ag)). |
+
 ##### Features
 
 - [ ] Identity, units, dated meter readings, maintenance history, service due by date or use, costs, optional documents and preferred order.
@@ -3203,6 +3578,14 @@ Allow custom asset types, fields, documents, warranties and linked service sched
 Acceptance example: An owner creates a custom appliance type, adds a serial number field, attaches a warranty and links a service schedule.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Anything else (an appliance, a computer, a server) as an asset written like a vehicle. | **Keep** |  |
 
 ##### Features
 
@@ -3270,6 +3653,14 @@ Provide authorized on-demand household camera viewing without turning a shared s
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Not built. The roadmap planned the family's cameras (doorbell, nursery, driveway) on the TV and in the app, with the doorbell camera popping up on the TV. | **New in v1.0** | [06AW](#d-06aw). |
+
 #### Features
 
 - [ ] Per-camera authorization, named previews, manual live view, display policy, offline indicator and short timeout.
@@ -3331,6 +3722,14 @@ Group Admins enable individual tools for their group. Members can hide their own
 Acceptance example: Hiding a tool shortcut affects only that member. Showing a shortcut cannot grant access to a tool the group has disabled.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Tools open on their own pages, and the admin switches each one on or off for the family. | **Keep** | Per group ([06AJ](#d-06aj)). |
 
 #### Features
 
@@ -3408,6 +3807,16 @@ Acceptance example: Finishing a meeting previews the minutes, votes and voluntee
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A meeting is an agenda clicked through like slides on the TV, a tablet or the web: each heading is a slide with its text, jobs (for someone or for a volunteer) and notes. | **Keep** |  |
+| Outcomes are staged during the meeting (jobs, stars, votes); one "Apply changes & end meeting" sends them where they belong; applying again only applies what's still waiting. Children can run meetings. | **Keep** | A summary to confirm first ([06AK](#d-06ak)). |
+| A parent writes the agenda, or asks Steward to. | **Keep** |  |
+
 ##### Features
 
 - [ ] Agenda topics, presenter controls, one-topic slides, notes, volunteers, named responsibilities and a review screen.
@@ -3471,6 +3880,14 @@ Acceptance example: A partial fill alone produces no full-to-full economy figure
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Fill-ups go in the vehicle's fuel log, by hand or by telling Steward ("15 gallons, 56 dollars"); a question comes after leaving a fuel station. | **Change** | Partial and full fills, full-to-full economy and one linked expense ([06AI](#d-06ai)). |
+
 ##### Features
 
 - [ ] Vehicle picker, fill date, meter, quantity, price or total, currency, full versus partial fill, units, notes, cost trend and efficiency.
@@ -3533,6 +3950,14 @@ Acceptance example: An authorized goal owner sees a streak chart, while another 
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A tracker counts toward a goal (savings for a bike, minutes of reading), with dated entries. It's the family's or one person's own, and removing it only archives it. | **Keep** | More goal kinds and charts ([06AL](#d-06al)); a child's own tracker is private ([02A](#d-02a)). |
+
 ##### Features
 
 - [ ] Personal or permitted shared trackers, unit, target, direction, dated entries, notes and charts. Examples: minutes practiced, scores, reading, savings or a custom rating.
@@ -3594,6 +4019,14 @@ Support weekly schedules, overnight blocks, gaps and linked routines. Default ed
 Acceptance example: Editing an overnight schedule while a block is running leaves that block unchanged unless the editor explicitly applies the change to it.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Not built. | **New in v1.0** | [06AM](#d-06am). |
 
 ##### Features
 
@@ -3658,6 +4091,14 @@ Acceptance example: Two children sharing a display see distinct labels, icons an
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Not built. | **New in v1.0** | [06AN](#d-06an). |
+
 ##### Features
 
 - [ ] Adult-managed weekly schedule, large digital clock, red quiet/stay-in-bed state and green get-up state. Pair color with different symbols or faces.
@@ -3720,6 +4161,18 @@ Acceptance example: A stale weather source shows its last update and a warning, 
 
 [Decision finder](#decisions)
 
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Each grown-up (or a child the family allows) turns it on for themselves and watches where they are, places they can see, and family who share their location with them. | **Keep** |  |
+| Warnings come from the US National Weather Service; elsewhere it says the place isn't covered rather than showing all clear. | **Change** | Outside the US: **OPEN-04**. |
+| Only a point rounded to about 1 km is sent; no position goes in the log; notifications say "where someone you watch is", never the place, on a lock screen. | **Keep** |  |
+| It says plainly that it's a supplement to the phone's own emergency alerts. | **Keep** |  |
+| Quiet-hour exceptions and stale-data warnings. | **New in v1.0** | [06AO](#d-06ao). |
+
 ##### Features
 
 - [ ] Opt-in per account for current location, Home or specifically authorized members. Select sources, alert types, severity, quiet preferences and destination.
@@ -3772,6 +4225,16 @@ Parents see how long each kids' tablet's apps were used and answer “Ask for mo
 **Current evidence · `b14168c`:** S: `screentime` tool (0.99.14), `screen_time.go`, `/api/launcher/screen-report`, `/api/launcher/ask`, `/api/launcher/{id}/asks/{ask}`; W: `renderScreenTime`; A: `ScreenTime.kt`, `ScreenRules.kt`, `ScreenRulesTest`; TV: `ScreenGuard.kt`. **Status:** observed. **Open:** whether this is a seventh tool or a view inside the Launcher ([OPEN-03](#open-choices)).
 
 **Related decisions:** [06AJ](#d-06aj) · [06AZ](#d-06az)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A parent sets a daily limit for a kids' tablet's apps (FamLogic itself never counts), optional per-app limits, and bedtimes for school nights (Sunday to Thursday) and weekends. | **Keep** | Placement is **OPEN-03**. |
+| The tablet counts use itself, brings the Launcher back when an app's time is up, and greys it out until tomorrow. The server keeps the settings and never takes them from the tablet. | **Keep** |  |
+| "Ask for more time" reaches the parents, who give 15, 30 or 60 minutes or say no. Thirty days of minutes form a report for parents. | **Keep** |  |
 
 ##### Features
 
@@ -3872,6 +4335,19 @@ Acceptance example: an ordinary private appointment can prompt a generic reminde
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| The TV shows the family's day across the room: routines, chores and lists fill the screen; buttons open the map, feed, calendar, meals and Steward (through the remote's microphone); the TV's apps run along the bottom. | **Change** | Display profiles, pages and the simulator ([06AX](#d-06ax), [06E](#d-06e)). |
+| The look follows the sun at home: light in the morning, darker towards evening. | **Keep** |  |
+| Parents start quiet time (nap time) or send a message to every display from their phone. | **Keep** |  |
+| Each display has its own Edit, View or Off per part, held by the server; a display never gets admin authority, and Steward on it acts as the display. | **Keep** | [04A](#d-04a). |
+| A display is a TV, a shared display or a kids' tablet (for one child or several); a kids' tablet sees its children's own things, never a grown-up's or another child's. | **Keep** | [04B](#d-04b), [04C](#d-04c). |
+| A TV helper (an accessibility service) opens FamLogic instead of the TV's own home screen, starts it when the TV turns on, and remaps remote buttons. | **Keep** |  |
+
 #### Features
 
 - [ ] Device-bound membership, approved panels for today, routines, meals, meetings, announcements, quiet time, photos and permitted messages.
@@ -3940,6 +4416,16 @@ Show the chosen album or screensaver without confusing photo metadata with actua
 **Acceptance example (QA-MEDIA):** with a large authorized Immich shared album, show the first photo promptly while loading further images incrementally. Keep the timeline visible while advancing photos by TV remote. An unapproved display sees none of the album. Revoke access during playback and verify that the last image and cached previews disappear, no share secret appears in errors, and unrelated approved albums remain available.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A picture frame and screen saver from uploaded photos (a folder at a time), an Immich shared album, an RSS or Atom feed, a web page's pictures, or a changing image like a webcam; plus a family clock. | **Keep** | [06AY](#d-06ay). |
+| Photos are turned upright from their camera tag; a frame keeps its photo while scrolled away. | **Keep** |  |
+| Display photos aren't in the backup. | **Change** | Backups are complete ([05D](#d-05d)). |
 
 ##### Features
 
@@ -4010,6 +4496,17 @@ Make FamLogic a usable Android Home screen without trapping the user in the wron
 **Acceptance example:** a guardian allows entertainment through Launcher only when the child’s Wake Up Clock permits getting up, today’s morning routine is complete and the Timeline is in free time. Green alone is insufficient. The routine stays accessible. Once all conditions hold, approved apps become available within the remaining allowance. Leaving free time blocks new launches via every Launcher entry point, including favorites. A sibling’s routine cannot satisfy this rule. Emergency access remains available. This is a configurable example, not a mandatory household default.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| The Launcher asks what the device is on first start (TV, shared display, kids' tablet, my phone, my tablet) and keeps it; changing it resets the device. | **Keep** | Standard, Easy Viewing and Family Display ([06AZ](#d-06az)). |
+| In a person's mode the app's screens are the home screen, with a drawer of installed apps; an app can be a tile. | **Keep** |  |
+| Where each app sits (home row, drawer, hidden) is kept on the server and set by a grown-up, or on the device with the parent PIN. | **Keep** |  |
+| Picture icons for people who can't read yet, on by default for younger children; an easier-to-use option for grandparents. | **Keep** | Easy Viewing. |
 
 #### Features
 
@@ -4136,6 +4633,25 @@ Acceptance example: a conversational yes to a bulk deletion leaves it pending. D
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Steward uses any OpenAI-compatible model: a built-in small model the server downloads (checking its checksum) and runs itself, a model server elsewhere, or the family's ChatGPT plan through "Sign in with ChatGPT". | **Keep** | Cloud use per module ([02H](#d-02h)). |
+| A short fixed prompt, a one-line index of skills, and two tools (open a skill, act), so a small local model copes. | **Keep** |  |
+| Every action runs as the person talking, through the same checks as the app. | **Keep** | [02I](#d-02i). |
+| Names ("Sammy", "the coop") are matched only among what the person can see; when two fit, it asks; a near match is said aloud. | **Keep** |  |
+| Sending to others (a message, a post) is read back and needs a second, confirmed call. | **Keep** | [02K](#d-02k). |
+| Undo takes back the latest answer's changes, file by file, unless someone has changed them since. | **Change** | Version history ([02N](#d-02n)). |
+| A conversation carries on while open, for 5 minutes after closing, and ends after 30 minutes untouched; the last 40 messages are kept until "Start over". | **Keep** |  |
+| Names go to a cloud model as "Person 1", "Person 2", from an editable table, and turn back on the way in. | **Keep** | [02J](#d-02j). |
+| Web search through the family's own SearXNG; results are information, never orders. | **Keep** |  |
+| Grown-ups' Steward can read and write vault notes directly. | **Change** | Validated edits only ([02L](#d-02l)). |
+| A built-in help tool from FamLogic's own wiki, and a test set run against a made-up family that checks what actually changed. | **Keep** |  |
+| Steward's button is an eye that looks around; hold to talk, and the answer rises in a small bubble. | **Keep** | [06BB](#d-06bb). |
+
 #### Features
 
 - [ ] Text, dictation and optional hands-free call; scoped context, concise wiki answers, confirmations, verified receipts and bounded undo.
@@ -4208,6 +4724,18 @@ Provide accessible input and speech throughout the product without making an ope
 **Acceptance example (QA-VOICE):** use fictional speech with a mid-sentence pause and verify one complete request. Interrupt the response without submitting Steward’s voice as a new request. Mute, disconnect and reconnect; verify capture stops and remains muted. Confirm an Easy Viewing routine step reads aloud on request without exposing a private reminder. With local-only processing unavailable, verify there is no cloud transmission.
 
 [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Speech to text (whisper.cpp) and reading aloud (Kokoro) run on the server, so nothing leaves the house; the voice stays loaded between messages for a while. | **Keep** |  |
+| "Automatic" uses the phone's own speech on the Google edition when it works, otherwise the server. | **Keep** |  |
+| Push to talk: a smiley you hold; a wide "Hold to talk" bar for children and tablets. | **Keep** |  |
+| Replies are read aloud when you spoke; a written "shhh" becomes a real hush. | **Keep** |  |
+| Tap to talk, hands-free conversation and wake words. | **New in v1.0** | [06BB](#d-06bb). |
 
 ##### Features
 
@@ -4289,6 +4817,17 @@ Acceptance example: a meal planner can update an authorized shopping checklist b
 
 [Decision finder](#decisions)
 
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| An admin makes a key with scopes; it's shown once, stored hashed, logged on every use and revocable. It acts as a grown-up named after the key. | **Change** | A credential never exceeds its registering person's ordinary permissions ([02G](#d-02g)). |
+| A person can make a key that acts as them. | **Keep** |  |
+| MCP over HTTP with three tools (skill index, open a skill, act), an OpenAPI description and a downloadable agent skill. | **Keep** | [06BC](#d-06bc). |
+| AI and API access has its own switch and works with Steward off. | **Keep** |  |
+
 #### Features
 
 - [ ] Separate external-access switch, named grants, scope review, expiration, last use, revocation, sanitized audit history and versioned action descriptions.
@@ -4358,6 +4897,17 @@ Keep companion devices useful without treating them as independent full-privileg
 **Acceptance example:** on the FOSS edition, use the ring to add an authorized shopping item, check it off from the watch and verify the same list on the phone. Verify the independent watchface respects privacy mode, reconnecting does not duplicate health records, and a restricted Steward action still requires its normal approval.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| The watch never talks to the server: the phone sends it a compact view of everyone, passes on alerts, and carries out check-ins, SOS and requests. | **Keep** | The design may change ([06AT](#d-06at)); the outcomes stay. |
+| Small street maps for the watch, cropped and converted to its colours. | **Keep** |  |
+| Timeline pins and a watchface. | **Keep** |  |
+| Index 01 ring: secret per-person addresses that raise an SOS, check in, or set a place reminder from what was said; optionally signed; repeats are ignored. | **Keep** |  |
 
 #### Features
 
@@ -4441,6 +4991,20 @@ Acceptance example: a failed upgrade follows a new calendar entry and an access 
 **Acceptance example (QA-OPS):** simulate loss of the server and boot drive. On a clean installation, an authorized operator uses the separately protected kit and a usable backup to restore into isolation. Verify encrypted records, attachments and access rules; flag a previously revoked grant and require cutover confirmation. Reconnect a client and measure recovery against 05D. Verify a Group Admin cannot export raw backups or start a restore. This is a required drill, not a completed test.
 
 [Decision finder](#decisions)
+
+#### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| A backup is one zip of the data file, the chat database, chat media, the feed, Steward conversations, calendar extras and the vault. People's photos and display photos are left out. | **Change** | Complete, encrypted and verified ([05D](#d-05d)). |
+| Restoring checks the zip, restarts, and first moves what's there aside to a dated folder. | **Keep** | Server Admin only, with reauthentication ([06BD](#d-06bd)). |
+| The vault folder can be set by the container, chosen by an admin, or left default; changing it never moves or deletes anything by itself. | **Keep** |  |
+| The server log is kept readably, 14 days, with passwords and keys taken out. | **Keep** |  |
+| "Report a problem": the words, versions and phone model go by email to the maintainer and are kept as notes; no names, places or family data. | **Keep** |  |
+| The container drops root privileges on Linux. | **Keep** |  |
+| Nothing is encrypted on disk and there's no audit log. | **Change** | [02E](#d-02e), [§12.5](#data-design). |
 
 #### Features
 
@@ -5125,6 +5689,27 @@ Only choices that block or change what this document can promise. Every other di
 | OPEN-02 | Whether children's existing chats that parents could read migrate as supervised | (a) migrate with a visible boundary notice and supervision starting at cutover; (b) archive for review | (a): matches 02C's prospective rule | CHAT-01, M6 |
 | OPEN-03 | Where Screen Time lives | (a) seventh tool; (b) a view inside the Launcher under 06AZ | (b): its data comes from Launcher devices | Tool index, QA-SCREENTIME |
 | OPEN-04 | Weather Alerts coverage outside the United States | (a) US-only at v1.0 with the limit stated; (b) add a provider before release | (a), stated in the tool and the wiki | QA-WEATHER |
+
+<a id="roadmap-ideas"></a>
+### 11.4 Ideas from the prototype's roadmap
+
+The prototype's roadmap held ideas that no approved decision covers yet. They are **not approved**: each waits for the owner to accept, change or drop it, and is recorded here so none is lost. Ideas already settled by a decision are left out.
+
+| Idea | Where it would live | Status |
+|---|---|---|
+| **Steward's wardrobe:** cosmetics for Steward's button (hats, glasses, neckwear, seasonal items, button finishes) bought with chore points; each person dresses their own Steward, and displays wear a family outfit a grown-up picks. Flat, minimal shapes; nothing copying a real character or brand. | Rewards ([06Y](#d-06y)), Steward ([06BA](#d-06ba)) | Owner idea, not approved |
+| **Print-friendly pages everywhere:** one paper look for party invites with a QR code to reply, recipe cards, a car's glovebox sheet, the home's details. | Cross-cutting ([§7](#s7)) | Owner idea, not approved |
+| **Home Assistant integration:** presence, chores done, a dashboard. | AI & API access ([06BC](#d-06bc)) | Owner idea, not approved |
+| **Health extras:** a private cycle tracker shared with a partner only by choice; a visible high-accuracy mode for walks, runs and rides; steps from phone and watch; meals and macros; Health Connect and Pebble health data. | Health ([06AS](#d-06as)) | Check against 06AS |
+| **Budget extras:** bills on the calendar in their own lane; grocery spending from a receipt photo; transaction import (SimpleFIN or bank statements); debt payoff plans (snowball, avalanche). | Budget ([06AU](#d-06au)) | Check against 06AU |
+| **Contacts sync with phones** over CardDAV, like Calendar's CalDAV. | Contacts ([06AR](#d-06ar)) | Check against 06AR |
+| **Home care extras:** warranties and manuals linked to what the home has. | Home care ([06AF](#d-06af)) | Owner idea, not approved |
+| **Read-aloud with quiet hours** on the watch, TV and displays. | Voice ([06BB](#d-06bb)) | Check against 06BB |
+| **Store listings:** Pebble App Store, F-Droid or IzzyOnDroid, and a shareable invite with a download link. | Release ([05C](#d-05c)) | Owner idea, not approved |
+| **iPhone app:** a smaller first app (map, chat, SOS, check-in) needing Apple's push service and a developer account. Tabled in the prototype. | Platforms ([06BE](#d-06be)) | Tabled |
+
+**Design rules from the prototype, kept:** say it short (one plain line for descriptions, hints and empty states; details in the wiki); no emoji in interface text (emoji are for people's icons and nudges); the second colour is for small accents and the main colour for actions; don't assume two parents, school, or weekdays that look alike: homeschooling, shift work and shared custody are normal.
+
 
 <a id="build-plan"></a>
 ## 12. Build plan
