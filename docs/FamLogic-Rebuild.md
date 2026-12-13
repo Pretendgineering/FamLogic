@@ -4128,7 +4128,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Prototype behaviour | v1.0 | Reference |
 |---|---|---|
 | Each grown-up (or a child the family allows) turns it on for themselves and watches where they are, places they can see, and family who share their location with them. | **Keep** |  |
-| Warnings come from the US National Weather Service; elsewhere it says the place isn't covered rather than showing all clear. | **Change** | Outside the US: **OPEN-04**. |
+| Warnings come from the US National Weather Service; elsewhere it says the place isn't covered rather than showing all clear. | **Keep** | US-only for v1.0, with the alert source replaceable so other countries can be added later ([OPEN-04](#open-choices)). |
 | Only a point rounded to about 1 km is sent; no position goes in the log; notifications say "where someone you watch is", never the place, on a lock screen. | **Keep** |  |
 | It says plainly that it's a supplement to the phone's own emergency alerts. | **Keep** |  |
 | Quiet-hour exceptions and stale-data warnings. | **New in v1.0** | [06AO](#d-06ao). |
@@ -4173,6 +4173,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Two subscribed locations match one warning. Show one coherent alert to the subscriber. Revoke a member's location permission before the next update; no further inference about that location is possible.
 - [ ] A stale provider and a quiet device must not imply an all-clear or silently authorize a different provider.
+- [ ] Watch a place outside the United States. The tool says the place isn't covered by Weather Alerts; it never shows it as all clear.
 
 <a id="area-screentime"></a>
 #### Screen Time
@@ -5652,7 +5653,7 @@ Only choices that block or change what this document can promise. Every other di
 | OPEN-01 | How prototype circles migrate | Withdrawn 13 December 2026: no prototype import | — | — |
 | OPEN-02 | How children's prototype chats migrate | Withdrawn 13 December 2026: no prototype import | — | — |
 | OPEN-03 | Where Screen Time lives | (a) seventh tool; (b) a view inside the Launcher under 06AZ | Decided 13 December 2026: both. A seventh tool that guardians turn on per Launcher device ([details](#open-03)) | Tool index, QA-SCREENTIME |
-| OPEN-04 | Weather Alerts coverage outside the United States | (a) US-only at v1.0 with the limit stated; (b) add a provider before release | (a), stated in the tool and the wiki | QA-WEATHER |
+| OPEN-04 | Weather Alerts coverage outside the United States | (a) US-only at v1.0 with the limit stated; (b) add a provider before release | Decided 13 December 2026: (a). US-only for v1.0, stated in the tool and the wiki; the alert source sits behind one interface so another country's provider can be added without changing the tool | QA-WEATHER |
 
 <a id="roadmap-ideas"></a>
 ### 11.4 Ideas from the prototype's roadmap
@@ -5949,6 +5950,8 @@ v1.0 imports nothing from the prototype ([05A](#d-05a), superseded 13 December 2
 
 Decisions only the owner can make, in the order they block work. They are taken one at a time; each answer is recorded here with its date and the sections it changed, and its status moves from **Open** to **Decided**. Engineering choices not listed here are proposals in [§12](#build-plan) that the builder may settle with evidence.
 
+**All ten are settled as of 13 December 2026:** eight decided and two withdrawn with the prototype import. Nothing in this queue blocks the first slice. New owner questions found during the build are added below with the next number.
+
 | # | ID | Decision | Blocks | Status |
 |---:|---|---|---|---|
 | 1 | [OPEN-05](#open-05) | App database engine | S01 | Decided 13 Dec 2026: SQLite |
@@ -5960,7 +5963,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | 7 | [OPEN-01](#open-choices) | Migrating prototype circles | — | Withdrawn 13 Dec 2026: no import |
 | 8 | [OPEN-02](#open-choices) | Migrating children's chats | — | Withdrawn 13 Dec 2026: no import |
 | 9 | [OPEN-03](#open-03) | Where Screen Time lives | S25 | Decided 13 Dec 2026: tool, per Launcher device |
-| 10 | [OPEN-04](#open-choices) | Weather Alerts outside the United States | S26 | Open |
+| 10 | [OPEN-04](#open-choices) | Weather Alerts outside the United States | S26 | Decided 13 Dec 2026: US-only for v1.0 |
 
 **Settled later by evidence, not by a decision now:** Home collision behavior (design trial D10), default local model and speech voices (benchmarks on target hardware), cache lifetimes per data class (S08 measurements), and the shared-device cache limit (S24 trial).
 
