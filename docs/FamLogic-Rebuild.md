@@ -5815,7 +5815,7 @@ famlogic/
 | Layer | Proposal | Why | Status |
 |---|---|---|---|
 | Server language | Go (current stable), standard library HTTP, no web framework | The prototype proved it; small static binary; ARM64 and x86-64 | Proposed |
-| App database | SQLite in WAL mode through the pure-Go driver (`modernc.org/sqlite`, already used for chat) | One file, no extra container, online backup API, works on TrueNAS and Raspberry Pi | **OPEN-05** |
+| App database | SQLite in WAL mode through the pure-Go driver (`modernc.org/sqlite`, already used for chat) | One file, no extra container, online backup API, works on TrueNAS and Raspberry Pi | Decided: [OPEN-05](#open-05) |
 | Schema changes | Numbered SQL migrations run at startup inside a transaction; refuse to start on a newer schema than the binary knows | Safe upgrades and paired rollbacks (05D) | Proposed |
 | Encryption | XChaCha20-Poly1305 envelope encryption; per-group, per-category data keys wrapped by a master key; Argon2id for passwords | Standard, fast on ARM, no CGO | Proposed; key custody **OPEN-07** |
 | Live updates | Server-Sent Events per device, carrying only “group G changed after N” hints; data always fetched under current authority | Works through proxies; no data in the stream to leak | Proposed |
@@ -6017,7 +6017,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 
 | # | ID | Decision | Blocks | Status |
 |---:|---|---|---|---|
-| 1 | [OPEN-05](#open-05) | App database engine | S01 | Open |
+| 1 | [OPEN-05](#open-05) | App database engine | S01 | Decided 13 Dec 2026: SQLite |
 | 2 | [OPEN-06](#open-06) | Web client technology | S08 | Open |
 | 3 | [OPEN-07](#open-07) | Encryption key custody | S02 | Open |
 | 4 | [OPEN-08](#open-08) | Android notifications without Google | S07 | Open |
@@ -6036,7 +6036,7 @@ Decisions only the owner can make, in the order they block work. They are taken 
 - **(a) SQLite**, embedded in the server: one file in the data volume, nothing else to run. The prototype already uses it for chat.
 - **(b) PostgreSQL** in a second container: more concurrent writers and more familiar to large deployments, but one more service for every household to run, back up and upgrade.
 
-**Recommendation: (a).** A household's write volume is tiny, and [01](#d-01) asks for an install a reasonably technical family can run alone. The storage layer stays behind an interface, so managed hosting could add PostgreSQL later. **Status: Open.**
+**Recommendation: (a).** A household's write volume is tiny, and [01](#d-01) asks for an install a reasonably technical family can run alone. The storage layer stays behind an interface, so managed hosting could add PostgreSQL later. **Status: Decided 13 December 2026, (a) SQLite.** The owner accepted the recommendation. PostgreSQL is not part of v1.0; adding it later needs a new decision.
 
 <a id="open-06"></a>
 #### OPEN-06 · Web client technology
