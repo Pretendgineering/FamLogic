@@ -2,6 +2,13 @@
 
 Ideas for improving FamLogic, gathered before the v1.0 build starts. **Nothing here is approved.** The owner accepts, changes or drops each idea. An accepted idea moves into [the specification](FamLogic-Rebuild.md): into a workspace's Features or Functions for v1.0, or into [§14 After v1.0](FamLogic-Rebuild.md#after-v1) for later. Then its line here is marked with where it went.
 
+**How ideas are reviewed** (owner's choice, 13 December 2026): the Hermes project manager does the first pass, once it's running.
+
+1. Hermes reads each `proposed` idea against the spec and adds a suggestion: **fits v1.0**, **later** or **doesn't fit**, with a one-line reason, and flags ideas that need a decision first.
+2. The suggestions arrive as one pull request to this file. Its description lists every idea suggested for v1.0, since each adds work to v1.0, and the clear "later" and "doesn't fit" ones in short groups.
+3. The close calls become owner questions, presented to Taylor one at a time.
+4. Merging the pull request accepts the suggestions it lists. Ideas accepted for v1.0 or later then move into the spec through ordinary pull requests, and their lines here are marked with where they went.
+
 **Status values:** `proposed` (not reviewed) · `v1.0` (accepted into the spec) · `later` (accepted for after v1.0) · `dropped` (with a reason).
 
 **Adding an idea:** give it the next free number in its area, one or two plain sentences, and why it would help. Agents add ideas here, never straight into the spec. Owner notes inside the spec's workspaces stay the owner's own.

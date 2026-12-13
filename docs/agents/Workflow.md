@@ -7,7 +7,7 @@ Several agents build FamLogic at once: Claude Code and Codex write the code, a H
 | Role | Who | Does | Never does |
 |---|---|---|---|
 | **Owner** | Taylor | Makes product decisions, approves slices to start, merges pull requests, approves releases. | — |
-| **Project manager** | Hermes agent | Turns approved slices into tickets, assigns them, tracks status and dependencies, keeps the order of work, collects owner questions and presents them one at a time, triages `docs/Ideas.md`, keeps spec §11, §13 and §14 up to date with the owner's answers. | Write product code, merge, decide product questions, start a slice the owner hasn't approved. |
+| **Project manager** | Hermes agent | Turns approved slices into tickets, assigns them, tracks status and dependencies, keeps the order of work, collects owner questions and presents them one at a time, does the first pass over `docs/Ideas.md` (suggests fits v1.0, later or doesn't fit for each idea, and brings only the close calls to the owner; see the process in that file), keeps spec §11, §13 and §14 up to date with the owner's answers. | Write product code, merge, decide product questions, start a slice the owner hasn't approved. |
 | **Builder** | Claude Code, Codex | Builds one ticket at a time: code, tests and the spec changes that go with them, in one pull request. | Merge, push to `main`, change another builder's open branch, edit owner-only spec sections. |
 | **Reviewer** | The other builder | Reviews each pull request against the spec and the checklist before the owner sees it: Codex reviews Claude Code's work, and Claude Code reviews Codex's. | Approve on GitHub on the owner's behalf, push to the branch under review. |
 
