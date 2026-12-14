@@ -88,15 +88,15 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-080 | **Leave-by reminders** from travel time to the event's place. | "Dentist at 3" really means "leave at 2:35". | proposed |
-| IDEA-081 | **Who's driving** on an event: assign a driver, who gets the leave-by reminder and a ride is offered to the passengers. | Activity runs are the core family logistics problem. | proposed |
-| IDEA-082 | **Carpool rotation** with other families (people outside FamLogic get an `.ics` and a guest page). | Shared school runs. | proposed |
-| IDEA-083 | **Packing list from event type** (swim, football, sleepover), attached when the event is created. | Pairs with checklist templates ([06V](FamLogic-Rebuild.md#d-06v)). | proposed |
-| IDEA-084 | **Birthday and anniversary calendar** made from profiles, with a reminder a week before. | Never forget. | proposed |
-| IDEA-085 | **Conflict hints:** "Sam has football and Mia has swimming at the same time; both need a driver." | Plans with clashes are caught early. | proposed |
-| IDEA-086 | **Trip budget and shared expenses** inside a Trip Planner trip, linked to Budget. | Holidays are expensive and shared. | proposed |
-| IDEA-087 | **Trip day pages** for the display: today's plan, weather at the destination, the next stop. | Useful on the road and on the TV in a holiday rental. | proposed |
-| IDEA-088 | **Travel documents** attached to a trip (tickets, bookings), private by default. | Everything in one place. | proposed |
+| IDEA-080 | **Leave-by reminders** from travel time to the event's place. | "Dentist at 3" really means "leave at 2:35". | v1.0 · [Calendar, 06Q](FamLogic-Rebuild.md#d-06q) |
+| IDEA-081 | **Who's driving** on an event: assign a driver, who gets the leave-by reminder and a ride is offered to the passengers. | Activity runs are the core family logistics problem. | v1.0 · [Calendar, 06Q](FamLogic-Rebuild.md#d-06q) |
+| IDEA-082 | **Carpool rotation** with other families (people outside FamLogic get an `.ics` and a guest page). | Shared school runs. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-083 | **Packing list from event type** (swim, football, sleepover), attached when the event is created. | Pairs with checklist templates ([06V](FamLogic-Rebuild.md#d-06v)). | v1.0 · [Checklists](FamLogic-Rebuild.md#area-check) |
+| IDEA-084 | **Birthday and anniversary calendar** made from profiles, with a reminder a week before. | Never forget. | v1.0 · [Calendar](FamLogic-Rebuild.md#area-cal) |
+| IDEA-085 | **Conflict hints:** "Sam has football and Mia has swimming at the same time; both need a driver." | Plans with clashes are caught early. | v1.0 · [Calendar, 06Q](FamLogic-Rebuild.md#d-06q) |
+| IDEA-086 | **Trip budget and shared expenses** inside a Trip Planner trip, linked to Budget. | Holidays are expensive and shared. | v1.0 (already required) · [Trip Planner](FamLogic-Rebuild.md#area-travel) |
+| IDEA-087 | **Trip day pages** for the display: today's plan, weather at the destination, the next stop. | Useful on the road and on the TV in a holiday rental. | v1.0 · [Family Display, 06AX](FamLogic-Rebuild.md#d-06ax) |
+| IDEA-088 | **Travel documents** attached to a trip (tickets, bookings), private by default. | Everything in one place. | v1.0 (already required) · [Trip Planner](FamLogic-Rebuild.md#area-travel) |
 
 ## Tasks, chores, routines and rewards
 

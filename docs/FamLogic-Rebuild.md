@@ -1985,6 +1985,8 @@ Support proposed alternative dates and times, scheduling conflict detection and 
 
 Acceptance example: a birthday party is visible to the household, but only invitees appear on the RSVP list. One optional guest accepts and sees the same event in their calendar. A cake pickup task is assigned separately. When the organizer proposes a new time, a private appointment appears only as a scheduling conflict, not by title or details.
 
+**Extended 13 December 2026 (IDEA-080, IDEA-081, IDEA-085, [§13](#ideas-review)).** **Leave-by reminders** use supported travel estimates or manual durations, configurable preparation and arrival buffers, optional location awareness and [journey](#journeys) integration; continuous tracking is not required. **Who's driving:** drop-off and pickup drivers are assigned on events through the existing Assign control; unassigned rides feed conflict hints; the driver receives leave-by reminders and can start ETA sharing in one tap; ride offers can be accepted or declined and handovers are recorded. Seeing the driver grants passengers no access to the driver’s location. **Conflict hints** are configurable and advisory: overlapping transport duties, too little travel time, chores assigned during absences, routine overlaps and pickup or work conflicts. They never block or reassign automatically, use only authorized availability without exposing private details, and work without AI; Steward may suggest alternatives.
+
 [Decision finder](#decisions)
 
 <a id="d-06r"></a>
@@ -2022,6 +2024,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Layered calendars, selective invitations and controlled guest access.
 - [ ] School and other calendars drive Universal Day Profiles, including per-child school calendars and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007, IDEA-008)
 - [ ] Multi-event **countdown tile** for linked calendar events, custom dates, recurring birthdays and anniversaries, with icons, photos, colours, sizes, date or manual order, optional progress bars, day/hour/minute display and optional milestone alerts, on Home, Family Display and Easy Viewing, including a child-friendly sleeps view. (IDEA-026)
+- [ ] Leave-by reminders from a travel estimate or manual duration, with preparation and arrival buffers ([06Q](#d-06q)). (IDEA-080)
+- [ ] Drop-off and pickup drivers on events, ride offers, recorded handovers and one-tap ETA sharing for the driver ([06Q](#d-06q)). (IDEA-081)
+- [ ] A birthday and anniversary layer, toggled on its own, from permitted profile and contact birthdays, weddings, adoptions, pet birthdays and adoption dates, and custom significant dates, deduplicated, with advance reminders. (IDEA-084)
+- [ ] Advisory conflict hints for rides, travel time, absences, routines and pickup or work clashes, without AI ([06Q](#d-06q)). (IDEA-085)
+- [ ] When an event of a chosen category or series is created, offer the linked packing template for review ([Checklists](#area-check)). (IDEA-083)
 - [ ] Add a feature…
 
 #### Functions
@@ -2031,24 +2038,27 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Edit one occurrence, future occurrences or the series with an impact preview. Preserve external UID and source ownership.
 - [ ] Preview visibility, invitations, responsibilities and notifications separately; support a local calendar file when guest pages are unreachable.
 - [ ] Reorder a countdown tile's events by date or by hand; a countdown never creates a running timer ([Timers & Stopwatches](#area-tools)). (IDEA-026)
+- [ ] Assign a driver; swap the drive to someone else, who accepts or declines; the handover is recorded. (IDEA-081)
+- [ ] Show a conflict as busy time only when the other event is private. (IDEA-085)
+- [ ] Show ages or anniversary years only when permitted. (IDEA-084)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Calendar selection is meaningful. Distinguish opening a generic Add action from deliberately adding to Family. Removing the last recipient requires explicit confirmation of the wider scope. Respect time zone, date-only boundaries, recurrence exceptions and stale feed state.
+**Rules and implementation notes.** Calendar selection is meaningful. Distinguish opening a generic Add action from deliberately adding to Family. Removing the last recipient requires explicit confirmation of the wider scope. Respect time zone, date-only boundaries, recurrence exceptions and stale feed state. A driver assignment is a responsibility (03E), not a location grant. Conflict hints read only availability the viewer may see. The birthday layer is derived from Profiles, Contacts and Pets under their own field permissions and never exposes an age or birth year on birthday-only access.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `calendar` |
-| Records and storage | Calendar (layer), event with UID, RRULE, exceptions, time zone; invitation; external subscription; CalDAV mapping |
+| Records and storage | Calendar (layer), event with UID, RRULE, exceptions, time zone; invitation; external subscription; CalDAV mapping; ride assignments (drop-off, pickup, handovers); leave-by settings; derived birthday and anniversary layer; event-category link to packing templates |
 | Actions | create personal/shared event, invite, respond, edit series or occurrence, subscribe to .ics, sync via CalDAV |
 | Clients | W A L D; I |
 | Tiles | `calendar`, `today`, `countdown`; multi-event `countdown` (IDEA-026) |
-| Jobs and notifications | Feed refresh; reminders; invitation emails if configured (06R) |
+| Jobs and notifications | Feed refresh; reminders; invitation emails if configured (06R); leave-by reminders; conflict hints |
 | When switched off | Stops reminders and feeds; events kept |
 | Slice | [S17](#slices) |
 | Checks | QA-CAL |
@@ -2060,6 +2070,10 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Create a family event for two participants. Only those participants and authorized managers can access it as allowed; no personal copy exists. Revoke one participant and confirm the layer, reminder and export agree.
 - [ ] Revoke a guest link and confirm the page stops working without implying that an already downloaded calendar file was erased.
 - [ ] Show a recurring birthday and a one-off holiday on one tile; change order and show a sleeps visualization on an authorized display without creating active timers. (IDEA-026)
+- [ ] With location disabled, use a manual travel duration and an arrival buffer to issue a leave-by reminder before the appointment. (IDEA-080)
+- [ ] Assign Dad as pickup driver; he gets the leave-by reminder. A swap to Mum is accepted and recorded. Passengers see the driver name but no location unless separately shared. (IDEA-081)
+- [ ] A person listed in Profiles and Contacts appears once in the birthday layer. Birthday-only access does not expose age or birth year. (IDEA-084)
+- [ ] Flag competing rides without AI or automatic reassignment. Reveal only authorized busy time for a private appointment, not its title. (IDEA-085)
 
 <a id="area-travel"></a>
 ### Trip Planner
@@ -2100,6 +2114,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Ordered day trips, road trips or vacations with optional times, stops, lodging, rest breaks, notes, packing lists and chosen travelers.
 - [ ] Keep planned stops distinct from recorded routes and optional live location.
 - [ ] A Trip Overview connecting itinerary, lodging, preparation, authorized costs and archived memories.
+- [ ] Trip day pages as an editable display and Home template: today's itinerary, next stop and ETA, destination weather and today's checklist items ([06AX](#d-06ax)). (IDEA-087)
+- [ ] Journey ETAs and destination weather summaries for trips ([journeys](#journeys), [06AO](#d-06ao)). (IDEA-041, IDEA-051)
 - [ ] Add a feature…
 
 #### Functions
@@ -2114,6 +2130,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules.** Require a deliberate action to publish anything to a wider group. Link authorized events once by trip and stop IDs. Specify an offline essentials cache under 04D; compare route providers separately.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-086 Trip budget and shared expenses: trip budgets, split expenses and Budget links are explicit in [06S](#d-06s); verify one purchase appears once across both views. IDEA-088 Travel documents: private travel attachments already fit Trip Overview; test offline access and that joining a trip does not grant document access.
 
 #### Build contract
 
@@ -2135,6 +2153,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.
 - [ ] A traveler can see the shared itinerary without gaining access to the organizer’s receipt, historical route or private document.
+- [ ] On a holiday-rental TV, show today’s itinerary and next stop from the trip day template while hiding confirmation numbers and documents. Edit the template without affecting the source trip. (IDEA-087)
 
 <a id="area-tasks"></a>
 ### Tasks
@@ -2333,6 +2352,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Named lists, sections, ordered items, optional links, checkboxes or reference bullets; repeatable Home tiles, each targeting a chosen list.
 - [ ] Distinguish a shared collective checklist from linked individual progress. Label the mode; never infer it from the number of people.
 - [ ] Shared, individual and assigned-item modes with progress attribution and reusable templates.
+- [ ] Packing templates linked to event categories or recurring events; a matching new event offers the checklist for review and each acceptance makes a fresh copy for the right person. Works with Day Profiles and custody schedules; no AI. (IDEA-083)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2341,6 +2361,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Insert an item while other people are working. Propagate the definition to active views but preserve each person's ticks in individual mode.
 - [ ] Reorder without changing IDs. Make a repeating checklist a Routine after confirmation.
 - [ ] Offer individual mode for packing, shared mode by default, and identify who checked each line and when.
+- [ ] Accepting an offered packing list creates a new assigned checklist; the template is unchanged. Nothing is attached without review. (IDEA-083)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
@@ -2369,6 +2390,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Two siblings use individual progress. One completes a step; a parent adds another. Both see the new step, but only one has the original tick. A read-only observer cannot tick it.
 - [ ] Check one personal packing item. A different participant remains unchecked, while a shared grocery line updates for both.
+- [ ] Create a swimming event; the swim-kit template is offered, and accepting creates a new assigned checklist without changing the template. (IDEA-083)
 
 <a id="area-chores"></a>
 #### Chores
@@ -2997,6 +3019,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Person cards, interests, sizes, emergency contacts, routines, selected care information, printable sitter view and non-login profiles.
 - [ ] Circular photo preview with pan, zoom, rotation and border; maintain one photo revision across mobile and web.
 - [ ] Field-level sharing and expiring Care Cards with a recipient preview.
+- [ ] Profile birthdays and significant dates feed the Calendar's birthday layer under field permissions ([Calendar](#area-cal)). (IDEA-084)
 - [ ] Add a feature…
 
 #### Functions
@@ -4425,6 +4448,10 @@ Acceptance example: an ordinary private appointment can prompt a generic reminde
 
 **Acceptance example:** from across the room a child sees the marker move from snack to homework, and the linked routine appears once. The bar and routine remain visible as other panels rotate. Navigating away and back with the TV remote preserves progress without restarting the routine. An unidentified viewer cannot claim completion or open a forbidden camera, in preview or on the TV. After a verified action the screen returns to shared access.
 
+**Trip day pages (added 13 December 2026, IDEA-087).** Trip day pages are an editable Family Display and Home template like Morning Board, not a fixed screen ([REQ-09](#s3)). They show today’s Trip Overview itinerary, the next stop and ETA, destination weather and today’s checklist items. Shared screens show reservation summaries only, without confirmation numbers or documents unless explicitly allowed. They can optionally switch on with the Vacation Day Profile ([XC-DAYPROFILES](#xc-dayprofiles)).
+
+Acceptance example: on a holiday-rental TV, show today’s itinerary and next stop from the template while hiding confirmation numbers and documents. Edit the template without affecting the source trip.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4446,6 +4473,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Large-distance type, clear focus, remote and touch controls, dimming and privacy-aware idle behavior.
 - [ ] Timed page rotation with persistent routine and day-clock areas on TV-friendly layouts.
 - [ ] Authorized incoming journeys (who is on their way, ETA, never position) on displays whose permissions allow it ([journeys](#journeys)). (IDEA-040)
+- [ ] Trip day pages template ([06AX](#d-06ax)). (IDEA-087)
 - [ ] Add a feature…
 
 #### Functions
@@ -6461,6 +6489,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-050 Offline maps | Regional map downloads, map packages, and storage and refresh management, once a permitted offline map source is available. | Permitted caching, offline authorized saved Places, timestamped last-known positions, offline indicators, configurable map providers and room for future downloads ([04D](#d-04d)). No regional download or prefetch from a provider that disallows it. |
 | IDEA-051 Weather on the map (later part) | Interactive radar layers, animation and detailed weather overlays, pending suitable sources and permissions. | Place, journey and trip weather summaries and warnings ([06AO](#d-06ao)). |
 | IDEA-063 Message translation | On-demand, local-first translation of messages, labelled as machine-generated, with no silent transmission of private conversations to external providers. | Original message text is preserved and the message model leaves room for a translation layer; interface localization is v1.0 scope (IDEA-382, [§6](#s6)). |
+| IDEA-082 Carpool rotation | Rotating carpools with families outside FamLogic. Needs a design for delegated pickup authority, trusted confirmations and changes beyond guest invitations. | Who's driving ([06Q](#d-06q)) and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)) cover coordination within one server. Guest invitation pages grant no pickup authority. |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
