@@ -276,11 +276,11 @@ Taylor's idea: Android car head unit integration. These are ways it could work, 
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-380 | **Read-everything-aloud mode** for people who can't read yet or have low vision. | Extends picture icons. | proposed |
-| IDEA-381 | **Dyslexia-friendly font option** and larger spacing. | Small change, real help. | proposed |
-| IDEA-382 | **Several languages** in the interface, starting with the household's own, with plain-language copy kept per language. | Families with several languages. | proposed |
-| IDEA-383 | **Colour-blind safe palettes** checked for every theme. | Status colours must not rely on hue alone. | proposed |
-| IDEA-384 | **Switch access and big-target mode** for motor impairments. | Inclusion. | proposed |
+| IDEA-380 | **Read-everything-aloud mode** for people who can't read yet or have low vision. | Extends picture icons. | v1.0 · [Read-aloud modes](FamLogic-Rebuild.md#read-aloud) |
+| IDEA-381 | **Dyslexia-friendly font option** and larger spacing. | Small change, real help. | v1.0 · [XC-ACCESS](FamLogic-Rebuild.md#xc-access) |
+| IDEA-382 | **Several languages** in the interface, starting with the household's own, with plain-language copy kept per language. | Families with several languages. | v1.0 · [XC-LANG](FamLogic-Rebuild.md#xc-lang) |
+| IDEA-383 | **Colour-blind safe palettes** checked for every theme. | Status colours must not rely on hue alone. | v1.0 · [XC-ACCESS](FamLogic-Rebuild.md#xc-access) |
+| IDEA-384 | **Switch access and big-target mode** for motor impairments. | Inclusion. | v1.0 · [XC-ACCESS](FamLogic-Rebuild.md#xc-access) |
 
 ## Building FamLogic
 

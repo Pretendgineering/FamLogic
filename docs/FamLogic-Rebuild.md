@@ -469,6 +469,8 @@ POL-09  Commit once. Project only allowed fields. Recheck rights before each del
 <a id="s6"></a>
 ## 6. Account variables and settings
 
+Language and regional format settings are in [XC-LANG](#xc-lang) (IDEA-382, owner review [13 December 2026](#ideas-review)).
+
 Build a typed settings catalog. For each field give its key, plain-language label, allowed values, default by preset, scope, who can read/change it, whether an admin can lock it, dependencies, storage, sync behavior and what happens on reset. Distinguish “not set” from explicit false, zero or an empty layout.
 
 Cover all approved settings, particularly personal spaces, action grants, linked presets, admin eligibility, Easy Viewing, Home locks, speech, quiet hours, location, device and offline policy. Specify additional preferences such as language, contrast and week start as proposals. The key names below are illustrative; approved defaults take precedence.
@@ -556,6 +558,8 @@ Acceptance example (IDEA-010): queue ordinary updates for an evening digest with
 
 <a id="s7"></a>
 ## 7. A recognizable, adaptable FamLogic interface
+
+Typography, colour and input accessibility settings are in [XC-ACCESS](#xc-access) (IDEA-381, IDEA-383, IDEA-384, owner review [13 December 2026](#ideas-review)).
 
 Give the three primary clients equivalent workflows wherever applicable. Use this launch contract for every milestone, not a count of three binaries. Treat personal Launcher and shared Family Display as distinct contexts.
 
@@ -2609,7 +2613,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules and implementation notes.** A time trigger and its linked timeline block must converge on one run. Resolve skipped and repeated wall times once. Distinguish template edits from per-run state; do not reset ongoing participants when a step is added. Guided mode and celebrations are optional per person and device. A timer expiry is never a completion and never a penalty. Picture countdowns pair with non-colour cues ([XC-ACCESS](#cross-cutting)).
+**Rules and implementation notes.** A time trigger and its linked timeline block must converge on one run. Resolve skipped and repeated wall times once. Distinguish template edits from per-run state; do not reset ongoing participants when a step is added. Guided mode and celebrations are optional per person and device. A timer expiry is never a completion and never a penalty. Picture countdowns pair with non-colour cues ([XC-ACCESS](#xc-access)).
 
 ##### Build contract
 
@@ -5185,6 +5189,10 @@ Provide accessible input and speech throughout the product without making an ope
 
 **Steward child preset (added 13 December 2026, IDEA-264).** A preset with a simpler voice, picture-supported answers and a restricted child-safe action set, always within the child’s existing permissions, with its own tests.
 
+<a id="read-aloud"></a>**Read-aloud modes (added 13 December 2026, IDEA-380).** Eligible content offers Off, On demand, Navigation assistance, Guided and Comprehensive speech modes, with highlighting while speaking, pause, resume, repeat and skip, adjustable rate and verbosity, optional simplified explanations, a pronunciation dictionary, settings per person and per device, compatibility with the system screen reader, nonvoice alternatives, and local speech that works without Steward or cloud AI. Protected content is never spoken automatically on a shared device just because the current user can view it.
+
+Acceptance example: complete a guided routine with spoken prompts, then without speech. On a shared display, private text is not spoken automatically.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -5206,6 +5214,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Call, push and tap modes, accessibility read-aloud, local opt-in wake detection and separate speech providers.
 - [ ] Voice message transcription for Chat, local-first and on demand, labelled as generated ([Chat](#area-chat)). (IDEA-064)
 - [ ] Steward child preset: simpler voice, picture-supported answers and a child-safe action set within existing permissions ([06BB](#d-06bb)). (IDEA-264)
+- [ ] Read-aloud modes: Off, On demand, Navigation assistance, Guided and Comprehensive, with highlighting, rate, verbosity and a pronunciation dictionary, working locally without AI ([read-aloud](#read-aloud)). (IDEA-380)
 - [ ] Add a feature…
 
 ##### Functions
@@ -5220,7 +5229,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Compare phone, server and browser speech endpointing. Do not transmit unclassified speech before its processing policy is safe. Apply 04C independently to spoken output. Keep mute through reconnect.
+**Rules.** Compare phone, server and browser speech endpointing. Do not transmit unclassified speech before its processing policy is safe. Apply 04C independently to spoken output. Keep mute through reconnect. Read-aloud never speaks protected content automatically on a shared device (IDEA-380).
 
 **Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-266 voice profiles on shared displays ([04B](#d-04b)): a voice match may suggest a profile; test that a voice match alone never authorizes a sensitive action.
 
@@ -5246,6 +5255,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] A shared speaker requests a sensitive result. Without appropriate disclosure rights, neither the answer nor private metadata is spoken.
 - [ ] With the child preset on a Cedar child’s tablet, answers use pictures and the simpler voice, and an action outside the child-safe set or the child’s permissions is refused. (IDEA-264)
 - [ ] A voice match alone never authorizes a sensitive action on a shared display. (IDEA-266)
+- [ ] Complete a guided routine with spoken prompts, then without speech. On a shared display confirm private text is not automatically spoken. (IDEA-380)
 
 <a id="area-api"></a>
 ### AI & API access
@@ -5570,6 +5580,8 @@ Features accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas
 | [XC-ANDROID](#xc-android) | Android share target, widgets and Quick Settings | IDEA-011, IDEA-012, IDEA-013 | [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch) |
 | [XC-POLLS](#xc-polls) | Shared polls | IDEA-061 | [Chat](#area-chat) · [Bulletin Board](#area-board) · [Family Feed](#area-feed) · [Family Meetings](#area-meeting) · [Calendar](#area-cal) · [Meals](#area-meals) |
 | [XC-DRIVE](#xc-drive) | Drive mode on the phone | IDEA-300 | [Map](#area-map) · [Safety](#area-safety) · [Launcher](#area-launch) |
+| [XC-ACCESS](#xc-access) | Reading, colour and input accessibility | IDEA-381, IDEA-383, IDEA-384 | [§7](#s7) · [Home](#area-home) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Time](#area-time) |
+| [XC-LANG](#xc-lang) | Languages and regional formats | IDEA-382 | [§6](#s6) · [§7](#s7) · [Chat](#area-chat) · [Family Display](#area-display) |
 
 <a id="xc-quickadd"></a>
 #### Universal Quick Add
@@ -5860,6 +5872,77 @@ An optional phone-only drive mode that keeps FamLogic quiet while someone drives
 ##### Acceptance · `QA-XC-DRIVE` · not run
 
 - [ ] With drive mode enabled, hold a routine alert, apply the user’s configured emergency exceptions, and show a summary after the trip. A passenger can opt out. No auto-reply, spoken details or status broadcast occurs. (IDEA-300)
+
+<a id="xc-access"></a>
+#### Reading, colour and input accessibility
+
+`XC-ACCESS` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-381, IDEA-383, IDEA-384 · [Back to cross-cutting features](#cross-cutting)
+
+Settings that let each person read comfortably, tell states apart without relying on colour, and use FamLogic with the input they have. They apply to every client and to Standard and Easy Viewing ([§7](#s7)).
+
+**Approved scope.** **Typography (IDEA-381):** standard, accessible and optional dyslexia-oriented fonts; size, weight, letter, word, line and paragraph spacing, contrast and optional left alignment where supported; line highlighting, reduced clutter and optional reading focus, adjustable width, icon-and-text navigation, a live preview and saved preferences. Zoom and legibility are preserved, and no medical claims are made. **Colour (IDEA-383):** protanopia-, deuteranopia- and tritanopia-oriented, high-contrast, monochrome and customizable semantic palettes. Hue is never the only cue: symbols, patterns, text, numbers, audio and vibration carry meaning in Wake Up Clock, Timeline, tasks, locations, Budget, Calendar, Screen Time, SOS and progress. Every built-in theme is checked, including monochrome contexts, and a custom theme with possible contrast problems gets a warning. **Input (IDEA-384):** adjustable targets and spacing, large buttons, optional hold-to-confirm, long-press duration, repeated-tap protection, reduced motion, alternatives to swiping and dragging, keyboard, TV remote, directional pad and compatible switch navigation, configurable visible focus, optional one-handed preferences, simplified confirmations, adjustable timeouts, automatic focus advancement, compatible single-switch scanning and optional voice alternatives. Tiles can be moved by menu, repositioned across pages, resized, placed by position entry and confirmed, alongside grab-and-drag. Complete journeys are tested with each supported alternative input.
+
+##### Features
+
+- [ ] Typography settings with live preview: fonts including dyslexia-oriented options, sizes, spacing, line focus and width. (IDEA-381)
+- [ ] Colour-vision palettes, high-contrast and monochrome themes, with non-colour cues everywhere. (IDEA-383)
+- [ ] Input alternatives: larger targets, hold-to-confirm, switch scanning, remote and directional-pad navigation, and tile moving and resizing without dragging. (IDEA-384)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Preview and save typography preferences per person. (IDEA-381)
+- [ ] Warn when a custom theme’s contrast may be too low. (IDEA-383)
+- [ ] Move and resize a tile by menu or position entry, as an alternative to grab-and-drag. (IDEA-384)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Accessibility settings never change permissions. Colour is never the only way to tell states apart. Every action reachable by dragging or swiping has a non-drag alternative.
+
+**Build:** slice S09 ([§12.9](#ideas-slices)) · **Linked from:** [§7](#s7) · [Home](#area-home) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Time](#area-time)
+
+##### Acceptance · `QA-XC-ACCESS` · not run
+
+- [ ] In Standard mode enlarge text, widen spacing and enable line focus. Preview and reopen the settings without clipping controls or changing permissions. (IDEA-381)
+- [ ] In monochrome, distinguish wake/sleep, Timeline segments, restrictions and SOS status. Verify a low-contrast customization triggers a warning. (IDEA-383)
+- [ ] Using switch navigation alone, open a chore, read its instructions, complete it and return Home. Move and resize a tile without dragging. (IDEA-384)
+
+<a id="xc-lang"></a>
+#### Languages and regional formats
+
+`XC-LANG` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-382 · [Back to cross-cutting features](#cross-cutting)
+
+Localization-ready from the start, so FamLogic can be used in more languages without rework ([§6](#s6)).
+
+**Approved scope.** English is the only language that must be complete and verified for launch; additional reviewed translations can ship whenever they are ready. A couple of languages widely used in US households get a modest head start, without fixing a language list or delaying release. Translatable strings and accessibility labels are centralized. Each person and each shared display has its own language preference, with device language detection, regional dates, times, units, currency and number formats, a configurable week start, plural and grammar rules, right-to-left layouts and English fallback. The interface works offline without AI. Nonprogrammers have a way to contribute translations. Automatic translation of family content is separate and not part of this decision ([§14](#later-ideas), IDEA-063).
+
+##### Features
+
+- [ ] Interface language per person and per shared display, with English fallback. (IDEA-382)
+- [ ] Regional dates, times, units, currency, number formats and week start. (IDEA-382)
+- [ ] Right-to-left layouts. (IDEA-382)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Choose the interface language and regional formats for yourself or for a shared display. (IDEA-382)
+- [ ] Contribute or review a translation without programming. (IDEA-382)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Interface language never changes family content: messages and records stay as written. A missing string falls back to English. An incomplete extra translation does not block a release.
+
+**Build:** slice S09 ([§12.9](#ideas-slices)) · **Linked from:** [§6](#s6) · [§7](#s7) · [Chat](#area-chat) · [Family Display](#area-display)
+
+##### Acceptance · `QA-XC-LANG` · not run
+
+- [ ] With no internet or AI, select different interface languages on a personal device and a shared display using a test translation. Check plural forms, accessibility labels, right-to-left layout and regional formatting. Missing strings fall back to English, and family messages remain unchanged. Incomplete extra translations do not block release. (IDEA-382)
 
 <a id="coverage"></a>
 ### 8.4 Prove coverage
@@ -6523,7 +6606,7 @@ The prototype's roadmap held ideas that no approved decision covers yet. They ar
 | **Budget extras:** bills on the calendar in their own lane; grocery spending from a receipt photo; transaction import (SimpleFIN or bank statements); debt payoff plans (snowball, avalanche). | Budget ([06AU](#d-06au)) | Check against 06AU |
 | **Contacts sync with phones** over CardDAV, like Calendar's CalDAV. | Contacts ([06AR](#d-06ar)) | Check against 06AR |
 | **Home care extras:** warranties and manuals linked to what the home has. | Home care ([06AF](#d-06af)) | Accepted for v1.0 on 13 December 2026 (IDEA-200, IDEA-201) |
-| **Read-aloud with quiet hours** on the watch, TV and displays. | Voice ([06BB](#d-06bb)) | Check against 06BB |
+| **Read-aloud with quiet hours** on the watch, TV and displays. | Voice ([06BB](#d-06bb)) | Read-aloud modes accepted for v1.0 on 13 December 2026 (IDEA-380, [read-aloud](#read-aloud)) |
 | **Store listings:** Pebble App Store, F-Droid or IzzyOnDroid, and a shareable invite with a download link. | Release ([05C](#d-05c)) | Owner idea, not approved |
 | **iPhone app:** a smaller first app (map, chat, SOS, check-in) needing Apple's push service and a developer account. Tabled in the prototype. | Platforms ([06BE](#d-06be)) | Tabled |
 
@@ -6905,7 +6988,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-045 Crash and fall detection | Prioritized after launch: opt-in automatic crash and fall detection favoring validated device capabilities, cancellation and false-alarm handling, hardware testing and clear limitations. | Deliberate SOS, check-ins, timers, delivery confirmation and escalation ([06I](#d-06i)). The app never implies automatic detection is active. |
 | IDEA-050 Offline maps | Regional map downloads, map packages, and storage and refresh management, once a permitted offline map source is available. | Permitted caching, offline authorized saved Places, timestamped last-known positions, offline indicators, configurable map providers and room for future downloads ([04D](#d-04d)). No regional download or prefetch from a provider that disallows it. |
 | IDEA-051 Weather on the map (later part) | Interactive radar layers, animation and detailed weather overlays, pending suitable sources and permissions. | Place, journey and trip weather summaries and warnings ([06AO](#d-06ao)). |
-| IDEA-063 Message translation | On-demand, local-first translation of messages, labelled as machine-generated, with no silent transmission of private conversations to external providers. | Original message text is preserved and the message model leaves room for a translation layer; interface localization is v1.0 scope (IDEA-382, [§6](#s6)). |
+| IDEA-063 Message translation | On-demand, local-first translation of messages, labelled as machine-generated, with no silent transmission of private conversations to external providers. | Original message text is preserved and the message model leaves room for a translation layer; interface localization is v1.0 scope (IDEA-382, [XC-LANG](#xc-lang)). |
 | IDEA-082 Carpool rotation | Rotating carpools with families outside FamLogic. Needs a design for delegated pickup authority, trusted confirmations and changes beyond guest invitations. | Who's driving ([06Q](#d-06q)) and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)) cover coordination within one server. Guest invitation pages grant no pickup authority. |
 | IDEA-126 Shopping list sorted by aisle (later part) | Aisle order learned automatically from the order items are checked. | Manually set aisle or category order per store ([06AD](#d-06ad)). |
 | IDEA-162 Family walk tracker | A group walk tracker. Combining participants’ location and health histories needs separate consent before anything is posted to the Feed. | Individual location history ([06G](#d-06g)) and Health activity ([06AS](#d-06as)) stay separate. |
