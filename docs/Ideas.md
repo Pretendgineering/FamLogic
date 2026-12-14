@@ -178,13 +178,13 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-220 | **Family Meetings: recurring agenda items** (allowance review, upcoming week) added automatically. | Meetings get started faster. | proposed |
-| IDEA-221 | **Family Meetings: rotating chair** so children run the meeting in turn. | Children already can run them; make it a habit. | proposed |
-| IDEA-222 | **Timer tool** for displays and phones: named, several at once, visible on the TV. | Already allowed on shared devices by default ([04A](FamLogic-Rebuild.md#d-04a)). | proposed |
-| IDEA-223 | **Wake Up Clock: gentle sunrise** on a bedside Launcher tablet, with "OK to wake" colours for small children. | A popular children's clock, built in. Check against 06AN. | proposed |
-| IDEA-224 | **Progress Tracker: shared family goal** ("read 100 books this year together"). | Team goals. | proposed |
-| IDEA-225 | **Screen Time: earn extra time** with stars, when a parent allows it. | Ties rewards to screen time. | proposed |
-| IDEA-226 | **Screen Time: homework first:** chosen apps unlock only after a routine or checklist is done. | Common parental rule. Check against 06AZ conditional access. | proposed |
+| IDEA-220 | **Family Meetings: recurring agenda items** (allowance review, upcoming week) added automatically. | Meetings get started faster. | v1.0 · [Family Meetings, 06AK](FamLogic-Rebuild.md#d-06ak) |
+| IDEA-221 | **Family Meetings: rotating chair** so children run the meeting in turn. | Children already can run them; make it a habit. | v1.0 · [Family Meetings, 06AK](FamLogic-Rebuild.md#d-06ak) |
+| IDEA-222 | **Timer tool** for displays and phones: named, several at once, visible on the TV. | Already allowed on shared devices by default ([04A](FamLogic-Rebuild.md#d-04a)). | v1.0 · [Timers & Stopwatches](FamLogic-Rebuild.md#area-timers) |
+| IDEA-223 | **Wake Up Clock: gentle sunrise** on a bedside Launcher tablet, with "OK to wake" colours for small children. | A popular children's clock, built in. Check against 06AN. | v1.0 · [Wake Up Clock, 06AN](FamLogic-Rebuild.md#d-06an) |
+| IDEA-224 | **Progress Tracker: shared family goal** ("read 100 books this year together"). | Team goals. | v1.0 · [Progress Tracker, 06AL](FamLogic-Rebuild.md#d-06al) |
+| IDEA-225 | **Screen Time: earn extra time** with stars, when a parent allows it. | Ties rewards to screen time. | v1.0 (already required) · [Launcher, 06AZ](FamLogic-Rebuild.md#d-06az) |
+| IDEA-226 | **Screen Time: homework first:** chosen apps unlock only after a routine or checklist is done. | Common parental rule. Check against 06AZ conditional access. | v1.0 · [Launcher, 06AZ](FamLogic-Rebuild.md#d-06az) |
 
 ## Family display, media and Launcher
 

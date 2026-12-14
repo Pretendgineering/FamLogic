@@ -2040,7 +2040,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Keep one shared event. Display it as an authorized layer rather than cloning it into private calendars.
 - [ ] Edit one occurrence, future occurrences or the series with an impact preview. Preserve external UID and source ownership.
 - [ ] Preview visibility, invitations, responsibilities and notifications separately; support a local calendar file when guest pages are unreachable.
-- [ ] Reorder a countdown tile's events by date or by hand; a countdown never creates a running timer ([Timers & Stopwatches](#area-tools)). (IDEA-026)
+- [ ] Reorder a countdown tile's events by date or by hand; a countdown never creates a running timer ([Timers & Stopwatches](#area-timers)). (IDEA-026)
 - [ ] Assign a driver; swap the drive to someone else, who accepts or declines; the handover is recorded. (IDEA-081)
 - [ ] Show a conflict as busy time only when the other event is private. (IDEA-085)
 - [ ] Show ages or anniversary years only when permitted. (IDEA-084)
@@ -2527,7 +2527,7 @@ At the end of a scheduled run, mark unfinished steps incomplete without a penalt
 
 Acceptance example: An unfinished bedtime step is marked incomplete without a penalty. Running a different routine once from the tile leaves the original shortcut unchanged.
 
-<a id="guided-routines"></a>**Guided routine mode (added 13 December 2026: IDEA-106, [Q06](#ideas-review) option C).** A fully integrated guided mode for children and adults, explicitly optional and configurable; ordinary untimed checklists stay usable without it ([REQ-09](#s3)). Steps can be untimed, suggested-duration or minimum-duration. Offer configurable picture countdowns (bars, rings or visual clocks), independent visual, audible and tactile cues, spoken instructions, gentle expiry alerts, pause and resume, extra-time and assistance requests. Offer distraction-free full screen, the next step presented after confirmed completion, overall progress and an estimated finish, and optional redistribution of remaining suggested time. Integrate with Daily Timeline, authorized single- or multi-person Family Display, a configurable Launcher foreground, Pebble step, time and completion controls, and an authorized parental view of the current step and help requests. Timing uses [Timers & Stopwatches](#area-tools). Expiry never marks a step done or advances it as completed. No automatic overtime penalty; the routine-end rules above still apply.
+<a id="guided-routines"></a>**Guided routine mode (added 13 December 2026: IDEA-106, [Q06](#ideas-review) option C).** A fully integrated guided mode for children and adults, explicitly optional and configurable; ordinary untimed checklists stay usable without it ([REQ-09](#s3)). Steps can be untimed, suggested-duration or minimum-duration. Offer configurable picture countdowns (bars, rings or visual clocks), independent visual, audible and tactile cues, spoken instructions, gentle expiry alerts, pause and resume, extra-time and assistance requests. Offer distraction-free full screen, the next step presented after confirmed completion, overall progress and an estimated finish, and optional redistribution of remaining suggested time. Integrate with Daily Timeline, authorized single- or multi-person Family Display, a configurable Launcher foreground, Pebble step, time and completion controls, and an authorized parental view of the current step and help requests. Timing uses [Timers & Stopwatches](#area-timers). Expiry never marks a step done or advances it as completed. No automatic overtime penalty; the routine-end rules above still apply.
 
 **Done for today (added 13 December 2026, IDEA-107).** An optional celebration when a person finishes a routine or their chores, configurable per person, device and routine. It respects reduced motion and quiet hours, can be dismissed instantly, never blocks the screen, and can optionally show on Family Display and Pebble.
 
@@ -2915,7 +2915,7 @@ Save the chosen recipe version with each planned meal. Offer an explicit update 
 
 Acceptance example: Editing a recipe after shopping leaves the planned ingredients unchanged until the planner explicitly updates that meal.
 
-**Extended 13 December 2026 (IDEA-120, IDEA-121, IDEA-122, [§13](#ideas-review)).** **Import from a web page** using schema.org Recipe data, with a preview and source attribution; page content is treated strictly as data, never as instructions. **Cooking Mode** is distraction-free, with adjustable large text and touch targets, optional screen-awake, step-by-step instructions with step-specific quantities, ingredient and preparation checklists, concurrent cooking timers through [Timers & Stopwatches](#area-tools), hands-free navigation and timer commands, optional read-aloud, preserved progress and authorized cross-device continuation. It works offline for locally available recipes without Steward or AI; Steward help is optional. **Scaling and conversion** by servings or a custom factor, metric and US customary units, fractions and kitchen-friendly formatting, Fahrenheit and Celsius, personal unit preferences and a confirmed shopping-list recalculation. The source and non-numeric amounts are preserved; uncertain or incompatible conversions are flagged; ingredient-specific mass and volume conversions are used only with reliable information. Cooking time and temperature are not scaled automatically.
+**Extended 13 December 2026 (IDEA-120, IDEA-121, IDEA-122, [§13](#ideas-review)).** **Import from a web page** using schema.org Recipe data, with a preview and source attribution; page content is treated strictly as data, never as instructions. **Cooking Mode** is distraction-free, with adjustable large text and touch targets, optional screen-awake, step-by-step instructions with step-specific quantities, ingredient and preparation checklists, concurrent cooking timers through [Timers & Stopwatches](#area-timers), hands-free navigation and timer commands, optional read-aloud, preserved progress and authorized cross-device continuation. It works offline for locally available recipes without Steward or AI; Steward help is optional. **Scaling and conversion** by servings or a custom factor, metric and US customary units, fractions and kitchen-friendly formatting, Fahrenheit and Celsius, personal unit preferences and a confirmed shopping-list recalculation. The source and non-numeric amounts are preserved; uncertain or incompatible conversions are flagged; ingredient-specific mass and volume conversions are used only with reliable information. Cooking time and temperature are not scaled automatically.
 
 Acceptance examples: with Steward off, open a locally available recipe offline, advance by touch, and start two timers. Resume after interruption without losing the step or checkmarks; once synced, continue from another authorized device (IDEA-121). Scale a recipe and verify that numeric ingredient amounts adjust but seasoning to taste, cooking time, temperature and the saved original do not. An unsupported cups-to-grams conversion is flagged; the shopping list changes only after confirmation (IDEA-122).
 
@@ -3992,6 +3992,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] A compact work area first and a catalog of optional tools second. Keep Tools discoverable in web navigation and eligible for mobile navigation.
 - [ ] Every enabled tool can offer an optional Home tile; enabling does not place it automatically.
 - [ ] Independently enabled utilities with distinct tile and navigation controls.
+- [ ] Timers & Stopwatches as an eighth tool ([Q09](#d-q09)). (IDEA-222)
 - [ ] Add a feature…
 
 #### Functions
@@ -4040,8 +4041,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 | [Wake Up Clock](#area-wake) | Tools | M3 | S | V | V | V | V | – |
 | [Weather Alerts](#area-weather) | Tools | M4 | P | P | V | V | P | – |
 | [Screen Time](#area-screentime) | Tools | M4 | S | – | – | – | – | – |
+| [Timers & Stopwatches](#area-timers) | Tools | M3 | B | P | P | X | P | – |
 
-Screen Time's **S** applies only to the guardians of the child a device is set up for; being an adult in the group grants nothing on someone else's child's device ([OPEN-03](#open-03)).
+Timers & Stopwatches was added by the owner's ideas review of 13 December 2026 ([Q09](#d-q09)); its row is a proposed starting point awaiting the owner. Screen Time's **S** applies only to the guardians of the child a device is set up for; being an adult in the group grants nothing on someone else's child's device ([OPEN-03](#open-03)).
 
 <a id="area-meeting"></a>
 #### Family Meetings
@@ -4061,6 +4063,8 @@ Support agendas, minutes, votes, volunteering and follow-up tasks. Finish shows 
 
 Acceptance example: Finishing a meeting previews the minutes, votes and volunteered follow-ups. Confirming the same summary twice does not duplicate tasks.
 
+**Extended 13 December 2026 (IDEA-220, IDEA-221).** Recurring agenda items are added to each meeting automatically, without duplicates, and carry over from a skipped meeting. An optional rotating meeting chair uses the chore rotation engine, with eligibility, absences and a manual override.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4079,6 +4083,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Optional scheduled session and a Home tile for the next authorized meeting.
 - [ ] Confirm the intended voting and stars behavior against the existing slide actions. Record eligibility and results without replaying awards.
 - [ ] A meeting closeout with minutes, vote outcomes and reviewed follow-up work.
+- [ ] Recurring agenda items added automatically, without duplicates, carried over from a skipped meeting ([06AK](#d-06ak)). (IDEA-220)
+- [ ] Optional rotating chair through the rotation engine, with eligibility, absences and manual override ([06AK](#d-06ak)). (IDEA-221)
+- [ ] Meeting votes use [shared polls](#xc-polls). (IDEA-061)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4204,6 +4211,10 @@ Acceptance example: An authorized goal owner sees a streak chart, while another 
 
 **Extended 13 December 2026 (IDEA-103).** Optional per-person, per-routine streaks and configurable goals appear on Progress Tracker. Excused days pause a streak rather than breaking it; a one-time alternate routine counts. Breaking a streak carries no penalty or guilt messaging.
 
+**Shared goals (added 13 December 2026, IDEA-224).** Progress Tracker extends to individual, selected-member and group-wide goals with configurable contribution rights, manual and authorized automatic contributions, optional individual breakdowns, cooperative goals without rankings, milestones, deadlines, progress bars, charts, themes, optional celebrations, Rewards and Stars integration, Home tiles, Family Display widgets and optional recurring challenges. Private goals, finances or Health data are never aggregated without authorization.
+
+Acceptance example: create a household reading goal without rankings, add permitted contributions and show the shared total on an approved display without disclosing private goals or individual totals.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4220,6 +4231,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Independent Home tile per chosen tracker; show value, unit, goal and trend as space allows.
 - [ ] Goal-specific access and independent tracker tiles.
 - [ ] Gentle routine streaks and goals per person and routine; excused days pause rather than break them ([06AL](#d-06al)). (IDEA-103)
+- [ ] Shared family goals for selected members or the whole group, cooperative and unranked, with contribution rights, milestones and display widgets ([06AL](#d-06al)). (IDEA-224)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4255,6 +4267,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Place two trackers on Home, then revoke access to one. The other still refreshes; the revoked name, chart and trend do not leak in a placeholder or voice answer.
 - [ ] A parent managing layout sees safe samples, not a child’s unshared goal or derived result.
+- [ ] Create a household reading goal without rankings, add permitted contributions and show the shared total on an approved display without disclosing private goals or individual totals. (IDEA-224)
 
 <a id="area-time"></a>
 #### Timelines
@@ -4345,6 +4358,8 @@ Use a configurable home time zone by default with an optional travel mode. Show 
 
 Acceptance example: Two children sharing a display see distinct labels, icons and colors. A time zone change does not shift the home schedule unless travel mode is chosen.
 
+**Extended 13 December 2026 (IDEA-223).** A gentle sunrise on bedside Launcher tablets where brightness control is supported, plus “OK to wake” colour cues for small children, always paired with a non-colour cue (icon, shape or sound). Tested on real hardware.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4361,6 +4376,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Optional child-tablet tile and shared wall or counter display. Keep it independent from Timelines.
 - [ ] Home-time and optional travel schedules with separate labeled cues per child.
 - [ ] Alarms follow Day Profiles; a closure day changes only the affected person's alarm ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
+- [ ] Gentle sunrise on supported bedside Launcher tablets and “OK to wake” colours paired with non-colour cues ([06AN](#d-06an)). (IDEA-223)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4396,6 +4412,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Cross midnight on a weekend transition, reopen offline and advance to the exact wake boundary. Icon and color change together once, without granting the viewer schedule editing.
 - [ ] One child’s clock changes to green. A sibling’s access and incomplete prerequisites remain unchanged.
+- [ ] On a real bedside tablet that supports brightness control, the sunrise ramps before wake time; on one that doesn't, the clock says so and the OK-to-wake cue still shows with a non-colour signal. (IDEA-223)
 
 <a id="area-weather"></a>
 #### Weather Alerts
@@ -4510,6 +4527,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 ##### Features
 
 - [ ] Rules can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
+- [ ] “Homework first”: unlock chosen apps only after today's task, chore, checklist or routine occurrence is done, with optional guardian verification and a child-facing reason ([06AZ](#d-06az)). (IDEA-226)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4541,6 +4559,78 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] A parent answers a child's request for more time on web; the tablet applies it once, and another group's parent cannot see the usage.
 - [ ] With the tool on for the group but no device chosen, no device enforces limits or sends usage. Turning it on for one tablet affects only that tablet.
 - [ ] An adult who is not the child's guardian cannot turn Screen Time on for the child's device, through the app, the API or Steward. A shared family display is never offered.
+- [ ] Yesterday’s completed checklist does not unlock games today. Show the reason and open today’s homework. Keep guardian contact and emergency controls available. Apply any required verification before unlocking. (IDEA-226)
+
+<a id="area-timers"></a>
+#### Timers & Stopwatches
+
+`TOOL-TIMERS` · M3 · v1.0 · owner decision [Q09](#ideas-review) · [Back to index](#tools) · Parent: [Tools](#area-tools)
+
+Run named timers and stopwatches on any device, share them with the people and screens that need them, and let other modules reuse the same timing.
+
+**Current evidence · `b14168c`:** not recorded; this tool was added by the owner's ideas review of 13 December 2026, after the audit, and the prototype was not re-inspected for it. Shared devices may already start timers under [04A](#d-04a). **Status:** not verified. **Gap:** the whole tool.
+
+**Related decisions:** [04A](#d-04a) · [04D](#d-04d) · [06I](#d-06i) · [06X](#d-06x) · [06AC](#d-06ac) · [06AJ](#d-06aj) · [06AX](#d-06ax)
+
+<a id="d-q09"></a>
+##### Q09 · Timers & Stopwatches
+
+Add Timers & Stopwatches as a dedicated tool in Tools for v1.0, with shared timing capabilities reused across modules. Support concurrent named personal and shared timers, custom durations and sounds, presets, start, pause, resume, reset and cancel, cross-device synchronization and handoff, separate viewing and management permissions, selected people and devices for alerts, Home tiles and Family Display. Include stopwatches with laps, splits and saved results, repeatable work and rest intervals, sequential timers, and progress bars, rings, digital and child-friendly visual countdowns. Integrate with recipe steps ([06AC](#d-06ac)), optional guided routines ([06X](#d-06x)), optional chore and task time tracking and suggested durations, Pebble controls and optional Steward commands. Continue offline; restore active timers after an app restart and identify expirations during downtime. Sharing a timer must not expose a private source record. Expiry may notify or start the next timer but must never mark a real-world activity complete. Keep safety timers and emergency escalation separately protected ([06I](#d-06i)).
+
+Acceptance example: start two named timers on a phone and share one with a kitchen display. A view-only display cannot change either or see the private timer or its source task. Restart the phone offline; restore the running timer and flag any elapsed timer without completing a task or interfering with a safety check-in.
+
+Decided by the owner on 13 December 2026 (IDEA-222, option C). [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Not recorded as a tool in the audit of `b14168c`. | **New in v1.0** | [Q09](#d-q09). |
+
+##### Features
+
+- [ ] Several named timers at once, personal or shared, with custom durations and sounds and saved presets. (IDEA-222)
+- [ ] Stopwatches with laps, splits and saved results; repeating work and rest intervals; sequential timers. (IDEA-222)
+- [ ] Visual countdowns: progress bar, ring, digital and a child-friendly picture countdown. (IDEA-222)
+- [ ] Home tiles, Family Display, Pebble controls, Android widget ([XC-ANDROID](#xc-android)) and Quick Settings preset timer. (IDEA-222, IDEA-012, IDEA-013)
+- [ ] Timing reused by Cooking Mode, guided routines and optional chore and task time tracking. (IDEA-222, IDEA-121, IDEA-106)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Start, pause, resume, reset and cancel; hand a running timer to another device without restarting it. (IDEA-222)
+- [ ] Share a timer to view or to manage, separately; choose which people and devices are alerted. (IDEA-222)
+- [ ] After a restart or time offline, restore running timers and show which ones ended in the meantime. (IDEA-222)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Viewing and managing a timer are separate grants. A shared timer shows its own name only, never its private source record. Expiry notifies or starts the next timer and nothing else: it never completes a task, step, chore or check-in. Safety timers and SOS escalation stay in Safety under their own rules ([06I](#d-06i)); this tool cannot pause or cancel them. A countdown tile for events is a Calendar view, not a running timer ([Calendar](#area-cal)). Timer state is kept on the server and on each device so it survives restarts and offline periods ([04D](#d-04d)).
+
+##### Build contract
+
+| | |
+|---|---|
+| Key | `tools.timers` |
+| Records and storage | Timer (name, owner, audience, view and manage grants, duration, state, start and pause instants, alert targets, optional source reference); stopwatch (laps, splits, saved results); interval and sequence sets; presets |
+| Actions | create, start, pause, resume, reset, cancel, hand off, share to view or manage, lap, save result |
+| Clients | W A L D P; I |
+| Tiles | `timers`, `timer.<id>` |
+| Jobs and notifications | Expiry alerts to chosen people and devices; restore and catch-up after downtime |
+| When switched off | Timers and results kept; running timers pause per [06AJ](#d-06aj) |
+| Slice | not yet placed ([§12.9](#ideas-slices)) |
+| Checks | QA-TIMERS |
+
+Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
+
+##### Acceptance · `QA-TIMERS` · not run
+
+- [ ] Start two named timers on a phone and share one with a kitchen display. A view-only display cannot change either or see the private timer or its source task. Restart the phone offline; restore the running timer and flag any elapsed timer without completing a task or interfering with a safety check-in. (IDEA-222)
+- [ ] Disable the tool for the group while a timer runs. The timer pauses, other tools keep working, and re-enabling restores it without a duplicate.
 
 <a id="area-display"></a>
 ### Family display
@@ -4777,6 +4867,10 @@ Make FamLogic a usable Android Home screen without trapping the user in the wron
 
 **Acceptance example:** a guardian allows entertainment through Launcher only when the child’s Wake Up Clock permits getting up, today’s morning routine is complete and the Timeline is in free time. Green alone is insufficient. The routine stays accessible. Once all conditions hold, approved apps become available within the remaining allowance. Leaving free time blocks new launches via every Launcher entry point, including favorites. A sibling’s routine cannot satisfy this rule. Emergency access remains available. This is a configurable example, not a mandatory household default.
 
+**Extended 13 December 2026 (IDEA-226, “homework first”).** Conditional access on authorized managed child devices only extends to per-child, per-device all-or-any conditions on the applicable Task, Chore, Checklist or Routine occurrence, Day Profiles, Timeline and Wake Up Clock rules, earned time, optional guardian verification, temporary overrides, exception requests, child-facing explanations and links to the unfinished responsibilities. Emergency access, designated guardian contact, FamLogic and the tools needed to meet the conditions stay available. Adult devices and shared Family Displays are excluded. The Launcher explains the difference between Launcher and device-level enforcement.
+
+Acceptance example: yesterday’s completed checklist does not unlock games today. The reason is shown and today’s homework opens. Guardian contact and emergency controls stay available. Any required verification is applied before unlocking.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4810,6 +4904,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules.** Ship both products in FOSS and Google editions. Do not issue a separate TV product. Apply 06AZ across launch routes and document where OS enforcement is unavailable.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-225 Screen Time, earn extra time: guardian-limited, duplicate-safe star redemption for extra time is already a Launcher requirement ([06AZ](#d-06az)).
 
 #### Build contract
 
