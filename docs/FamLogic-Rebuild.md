@@ -3328,6 +3328,12 @@ Give a person control over their own activity and wellbeing information, one sou
 
 **Prototype evidence, not a passing test:** at checkout `382e207`, inspect `pebble/app`, `pebble/face`, the Android Pebble bridge and `server/index01.go`. The watchapp reads heart rate for SOS; that alone does not establish routine health synchronization. Test real devices before claiming compatibility.
 
+**Extended 13 December 2026 (IDEA-161, IDEA-163, IDEA-164, [§13](#ideas-review)).** All three keep Health private and encrypted by default, with granular caregiver permissions, restrictive AI processing defaults and no automated diagnosis or treatment advice.
+
+- **Illness episodes (IDEA-161):** named episodes with start, end and resolution history; several observations a day; linked measurements and medication administration records rather than duplicates; configurable symptoms and severity, hydration, appetite, sleep, photos, documents and notes; authorized caregiver collaboration, comparisons with earlier episodes, symptom and measurement timelines, and selective, date-limited printable or exportable visit summaries.
+- **Water and sleep check-ins (IDEA-163):** private quick water and sleep entry; a customizable hydration Home tile, serving sizes, metric and US units, personal goals, optional reminders, corrections, trends and Progress Tracker integration; manual bedtime and wake time, interruptions, quality, naps, optional goals, comparisons and reconciliation with supported Pebble imports; Pebble hydration entry and sleep summaries, configurable Index 01 hydration gestures, optional Face hydration progress, Steward voice logging, and offline sync.
+- **Appointment preparation (IDEA-164):** private Health notes linked to Calendar appointments. Before: questions, concerns, checklists, relevant illness history, selected measurements and trends, medication and allergy summaries, documents. During: check off questions, add notes and provider instructions, record prescriptions or requested tests for later review. After: save summaries, schedule follow-ups, create authorized tasks and reminders, link results and documents, track outstanding actions. Calendar visibility never grants access to Health notes, reasons or outcomes, which are never copied into shared event details or invitations.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3344,6 +3350,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Distinguish manually entered, imported and estimated figures. Show source and freshness; do not make clinical judgments.
 - [ ] Private manual tracking, caregiver coordination and opt-in Pebble metrics.
 - [ ] Optional, explicitly authorized link from selected Health details to dietary tags; the planner sees the restriction, not the diagnosis ([dietary](#dietary)). (IDEA-125)
+- [ ] Illness episodes with daily observations, linked measurements and doses, timelines and selective printable visit summaries ([06AS](#d-06as)). (IDEA-161)
+- [ ] Quick private water and sleep check-ins with goals, trends, a hydration tile, Pebble and Index 01 entry and Pebble sleep reconciliation ([06AS](#d-06as)). (IDEA-163)
+- [ ] Appointment preparation notes before, during and after a visit, linked to a Calendar appointment but never copied into it ([06AS](#d-06as)). (IDEA-164)
 - [ ] Add a feature…
 
 #### Functions
@@ -3352,6 +3361,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Keep high-accuracy recording deliberate, visible and stoppable. Separate sharing a workout summary from revealing its route.
 - [ ] Offer a private calendar or progress link only after showing the exact fields and recipients.
 - [ ] Review a reading’s source and sensor availability. Keep dependent care permissions separate from journal access.
+- [ ] Link an existing temperature reading and dose to an illness episode instead of re-entering them. (IDEA-161)
+- [ ] Reconcile a manually logged night with a Pebble sleep import without counting it twice. (IDEA-163)
+- [ ] From appointment notes, create a follow-up reminder that names no Health detail. (IDEA-164)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -3360,14 +3372,14 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Private-first. If no safe personal destination exists, do not offer personal logging in the shared area. Honor explicit category, record and caregiver grants under 06AS. The server file health.go describes device status, not proof of a wellness module.
 
-**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-141 Growth log: height, weight and trends already fit Health ([06AS](#d-06as)) with explicit caregiver grants, not an automatic right for every guardian.
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-141 Growth log: height, weight and trends already fit Health ([06AS](#d-06as)) with explicit caregiver grants, not an automatic right for every guardian. IDEA-160 Medicine schedule with “given” ticks: use one administration history for authorized caregivers and test duplicate warnings, including concurrent and offline entries.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `health` |
-| Records and storage | Health entries (activity, measurements, conditions, medications) — sensitive, encrypted; caregiver grants |
+| Records and storage | Health entries (activity, measurements, conditions, medications) — sensitive, encrypted; caregiver grants; illness episode linking existing observations, measurements and doses; water and sleep entries; appointment preparation notes (all sensitive) |
 | Actions | log, view own, share with caregiver (scoped), export |
 | Clients | W A; P (steps where supported) |
 | Tiles | Private-safe health tile |
@@ -3382,6 +3394,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Import the same activity twice, then turn off its source. One activity remains, no new points arrive, and no family tile reveals the person's route or cycle history.
 - [ ] Reconcile two caregivers’ entries for the same scheduled dose without implying a second dose. Unsupported sensors must not produce zeros.
+- [ ] Link an existing temperature and dose to an episode, add multiple daily observations, and print selected dates without unrelated private records. Resolving the illness preserves its history and does not duplicate the dose. (IDEA-161)
+- [ ] Log hydration offline via a configured Index 01 gesture, sync once and correct the entry. Reconcile a manually logged night with a Pebble import without double-counting sleep or publishing private progress. (IDEA-163)
+- [ ] Share an appointment time while keeping preparation questions, provider instructions and results private. Create an authorized follow-up reminder without exposing private Health content through the shared event. (IDEA-164)
 
 <a id="area-budget"></a>
 ### Budget
@@ -5137,6 +5152,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Keep an extension path for future client platforms, e-ink displays and Home Assistant. Test supported Android widgets under Launcher separately.
 - [ ] A separate configurable Face, watchapp and ring workflows with minimal device permissions.
 - [ ] Pebble: start a saved journey, check incoming ETAs, and Safe Journey actions on Pebble and Index 01 ([journeys](#journeys), [06I](#d-06i)). (IDEA-040, IDEA-048)
+- [ ] Pebble hydration entry and sleep summaries, configurable Index 01 hydration gestures and optional Face hydration progress ([06AS](#d-06as)). (IDEA-163)
 - [ ] Add a feature…
 
 #### Functions
@@ -6589,6 +6605,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-063 Message translation | On-demand, local-first translation of messages, labelled as machine-generated, with no silent transmission of private conversations to external providers. | Original message text is preserved and the message model leaves room for a translation layer; interface localization is v1.0 scope (IDEA-382, [§6](#s6)). |
 | IDEA-082 Carpool rotation | Rotating carpools with families outside FamLogic. Needs a design for delegated pickup authority, trusted confirmations and changes beyond guest invitations. | Who's driving ([06Q](#d-06q)) and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)) cover coordination within one server. Guest invitation pages grant no pickup authority. |
 | IDEA-126 Shopping list sorted by aisle (later part) | Aisle order learned automatically from the order items are checked. | Manually set aisle or category order per store ([06AD](#d-06ad)). |
+| IDEA-162 Family walk tracker | A group walk tracker. Combining participants’ location and health histories needs separate consent before anything is posted to the Feed. | Individual location history ([06G](#d-06g)) and Health activity ([06AS](#d-06as)) stay separate. |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher

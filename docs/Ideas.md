@@ -146,11 +146,11 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-160 | **Medicine schedule with "given" ticks** for children, shared between guardians, warning about a double dose. | Prevents mistakes between two parents. | proposed |
-| IDEA-161 | **Illness log:** temperature and symptoms over a few days, printable for the doctor. | Useful at the clinic. | proposed |
-| IDEA-162 | **Family walk tracker:** start a walk together, see distance and a map, post it to the Feed if wanted. | From the prototype roadmap's "grown from walks and runs". | proposed |
-| IDEA-163 | **Water and sleep check-ins** as simple taps, private by default. | Light-touch habits. | proposed |
-| IDEA-164 | **Appointment prep notes:** questions to ask the doctor, attached to the calendar event. | Better appointments. | proposed |
+| IDEA-160 | **Medicine schedule with "given" ticks** for children, shared between guardians, warning about a double dose. | Prevents mistakes between two parents. | v1.0 (already required) · [Health, 06AS](FamLogic-Rebuild.md#d-06as) |
+| IDEA-161 | **Illness log:** temperature and symptoms over a few days, printable for the doctor. | Useful at the clinic. | v1.0 · [Health, 06AS](FamLogic-Rebuild.md#d-06as) |
+| IDEA-162 | **Family walk tracker:** start a walk together, see distance and a map, post it to the Feed if wanted. | From the prototype roadmap's "grown from walks and runs". | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-163 | **Water and sleep check-ins** as simple taps, private by default. | Light-touch habits. | v1.0 · [Health, 06AS](FamLogic-Rebuild.md#d-06as) |
+| IDEA-164 | **Appointment prep notes:** questions to ask the doctor, attached to the calendar event. | Better appointments. | v1.0 · [Health, 06AS](FamLogic-Rebuild.md#d-06as) |
 
 ## Budget and bills
 
