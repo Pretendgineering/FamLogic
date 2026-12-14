@@ -5315,6 +5315,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Management is separately gated. Intersect key scope with current principal and object policy at use time. Never inherit interactive Admin Mode. Reconcile routes with OpenAPI and tool descriptions; an advertised operation does not guarantee access.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-366 webhooks out ([06BC](#d-06bc)): scoped, authenticated webhooks with retries and duplicate protection are already required.
+
 #### Build contract
 
 | | |
@@ -5335,6 +5337,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Keep Steward off and permit one read-only integration. Reading an eligible list works, editing fails, a disallowed group is invisible and revocation blocks the next read.
 - [ ] A webhook retry after scope loss cannot disclose a record. Turning off Steward does not disable an otherwise approved connection.
+- [ ] Revoke a webhook subscription while a delivery is waiting to retry; the retry is not sent. (IDEA-366)
 
 <a id="area-companion"></a>
 ### Wearables and integrations
@@ -6515,7 +6518,7 @@ The prototype's roadmap held ideas that no approved decision covers yet. They ar
 |---|---|---|
 | **Steward's wardrobe:** cosmetics for Steward's button (hats, glasses, neckwear, seasonal items, button finishes) bought with chore points; each person dresses their own Steward, and displays wear a family outfit a grown-up picks. Flat, minimal shapes; nothing copying a real character or brand. | Rewards ([06Y](#d-06y)), Steward ([06BA](#d-06ba)) | Owner idea, not approved |
 | **Print-friendly pages everywhere:** one paper look for party invites with a QR code to reply, recipe cards, a car's glovebox sheet, the home's details. | Cross-cutting ([§7](#s7)) | Glovebox sheet accepted for v1.0 on 13 December 2026 (IDEA-206, [06AG](#d-06ag)); the rest not approved |
-| **Home Assistant integration:** presence, chores done, a dashboard. | AI & API access ([06BC](#d-06bc)) | Owner idea, not approved |
+| **Home Assistant integration:** presence, chores done, a dashboard. | AI & API access ([06BC](#d-06bc)) | After v1.0, first in line after launch (IDEA-360, [§14](#later-ideas)). Scoped webhooks, HTTP and MCP are the v1.0 foundation |
 | **Health extras:** a private cycle tracker shared with a partner only by choice; a visible high-accuracy mode for walks, runs and rides; steps from phone and watch; meals and macros; Health Connect and Pebble health data. | Health ([06AS](#d-06as)) | Check against 06AS |
 | **Budget extras:** bills on the calendar in their own lane; grocery spending from a receipt photo; transaction import (SimpleFIN or bank statements); debt payoff plans (snowball, avalanche). | Budget ([06AU](#d-06au)) | Check against 06AU |
 | **Contacts sync with phones** over CardDAV, like Calendar's CalDAV. | Contacts ([06AR](#d-06ar)) | Check against 06AR |
@@ -6705,7 +6708,8 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 ### 12.7 Notifications and background work
 
 - **Outbox.** Every notification is an outbox row per recipient device: category, group, record reference, preview level, priority. Delivery rechecks policy, quiet hours ([03J](#d-03j)) and the device's disclosure rules ([04C](#d-04c)) at send time, not at write time.
-- **Channels.** SSE when the app is open; Web Push for installed PWAs (including iPhone and iPad home-screen web apps); Android through its own persistent connection, or UnifiedPush where the family runs a distributor ([OPEN-08](#open-08)); Pebble through the phone app. Urgent safety alerts (SOS) bypass quiet hours and use the highest priority each channel offers.
+- **Channels.** SSE when the app is open; Web Push for installed PWAs (including iPhone and iPad home-screen web apps); Android through its own persistent connection, or UnifiedPush where the family runs a distributor ([OPEN-08](#open-08)); ntfy, including on desktops (IDEA-362); Pebble through the phone app. Urgent safety alerts (SOS) bypass quiet hours and use the highest priority each channel offers.
+- **ntfy** (added 13 December 2026, IDEA-362). ntfy is a notification channel like the others: each subscription can be revoked on its own, and delivery and preview level are tested separately, so a revoked subscription gets nothing and a private record never appears in an ntfy preview beyond what the device's disclosure rules allow.
 - **Jobs.** A durable job table keyed by `(source key, occurrence start)`; a run is claimed with a lease, executed, and recorded once. Catch-up after downtime follows each job's policy (`run_once`, `skip`, `run_all`). Time zones are named per group; daylight-saving gaps and overlaps resolve per RFC 5545 ([TIME-01](#s10)).
 
 <a id="ci-release"></a>
@@ -6915,6 +6919,11 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-303 One-tap family actions in the car | Projected Android Auto actions. | Departure and pickup controls in Launcher [Car mode](#car-mode). |
 | IDEA-305 Automatic trip logging (later part) | Logging trips detected by the phone alone. | Confirmed trips from Car mode ([06AI](#d-06ai)). |
 | IDEA-342 One-line installers (later part) | One-line installers for Unraid, Proxmox, Synology, Raspberry Pi and others. | Docker Compose and TrueNAS paths ([§12.11](#ops-plan)). |
+| IDEA-360 Home Assistant | Presence, chores and alerts as Home Assistant entities, and triggers such as everyone leaving. First in line after launch. | Scoped webhooks, HTTP API and MCP ([06BC](#d-06bc)). |
+| IDEA-361 Nextcloud | Nextcloud files and photos as a picture-frame source; calendar and contacts sync. | Authorized network storage sources ([06AR](#d-06ar), [06AY](#d-06ay)). |
+| IDEA-363 Grocy | Grocy import and sync for pantry and chores. | Pantry and Chores as they are ([06AD](#d-06ad)). |
+| IDEA-364 Mealie or Tandoor | Recipe import from Mealie or Tandoor. | Recipe import from links and files ([06AC](#d-06ac)). |
+| IDEA-365 Paperless-ngx | Paperless-ngx as the store for bills, receipts and manuals. | Documents attached to assets ([06AE](#d-06ae)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher

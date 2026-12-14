@@ -264,13 +264,13 @@ Taylor's idea: Android car head unit integration. These are ways it could work, 
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-360 | **Home Assistant:** presence, chores and alerts as entities; "everyone's left" triggers. Builds on the roadmap idea in spec §11.4. | Popular with self-hosters. | proposed |
-| IDEA-361 | **Nextcloud:** files and photos as a picture-frame source; calendar and contacts sync. | Common self-hosted stack. | proposed |
-| IDEA-362 | **ntfy** as a notification channel besides UnifiedPush, for desktops. | Already chosen for Android push ([OPEN-08](FamLogic-Rebuild.md#open-08)). | proposed |
-| IDEA-363 | **Grocy** import and sync for pantry and chores. | Existing self-hosted users. | proposed |
-| IDEA-364 | **Mealie or Tandoor** recipe import. | Existing self-hosted recipe managers. | proposed |
-| IDEA-365 | **Paperless-ngx** for bills, receipts and manuals. | Self-hosted document store. | proposed |
-| IDEA-366 | **Webhooks out:** FamLogic events sent to a URL the family chooses, scoped like API keys. | Automation without code in FamLogic. | proposed |
+| IDEA-360 | **Home Assistant:** presence, chores and alerts as entities; "everyone's left" triggers. Builds on the roadmap idea in spec §11.4. | Popular with self-hosters. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-361 | **Nextcloud:** files and photos as a picture-frame source; calendar and contacts sync. | Common self-hosted stack. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-362 | **ntfy** as a notification channel besides UnifiedPush, for desktops. | Already chosen for Android push ([OPEN-08](FamLogic-Rebuild.md#open-08)). | v1.0 · [§12.7](FamLogic-Rebuild.md#delivery) |
+| IDEA-363 | **Grocy** import and sync for pantry and chores. | Existing self-hosted users. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-364 | **Mealie or Tandoor** recipe import. | Existing self-hosted recipe managers. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-365 | **Paperless-ngx** for bills, receipts and manuals. | Self-hosted document store. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-366 | **Webhooks out:** FamLogic events sent to a URL the family chooses, scoped like API keys. | Automation without code in FamLogic. | v1.0 (already required) · [AI & API, 06BC](FamLogic-Rebuild.md#d-06bc) |
 
 ## Accessibility and inclusion
 
