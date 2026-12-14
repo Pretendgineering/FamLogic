@@ -492,6 +492,8 @@ Acceptance example: while viewing Cedar, a member sees Lake’s unread count inc
 
 Acceptance example (IDEA-010): queue ordinary updates for an evening digest without AI. Keep urgent notices outside the digest delay and do not include a record that is no longer authorized.
 
+**Tile badges (IDEA-024, 13 December 2026).** Home tiles distinguish an action badge (overdue, or waiting on this person) from an unread count. Badges follow each person's notification and mute settings and use symbols and text, not colour alone.
+
 [Decision finder](#decisions)
 
 ### Proposed settings dictionary
@@ -1154,6 +1156,8 @@ Acceptance example: a member with the Grandparent preset chooses Productivity on
 
 **Extended 13 December 2026 (IDEA-001, [Q02](#ideas-review), option B).** A **Today** starter template is included: an optional, customizable Home template or additional Home page, not a separate module or forced landing screen. It fills ordinary rearrangeable tiles from authorized source records and respects Easy Viewing, Launcher, managed layout locks and module availability. Saved and intentionally blank layouts are preserved ([REQ-09](#s3)).
 
+**Extended 13 December 2026 (IDEA-021, IDEA-023, [§13](#ideas-review)).** Home supports named, independently arranged **pages**, reached by swiping or direct selection, preserving Free scrolling and existing tile positions. A person can **share** a page or a whole layout with selected people or groups, keep personal templates, duplicate across devices, and import or export a layout file, with a preview. An import adds pages without replacing existing layouts, adapts to compatible screens and optionally carries appearance settings. Sharing transfers structure, never underlying private data or permissions: private tile targets become configurable placeholders, and managed restrictions are preserved. No online gallery is required at launch.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1178,6 +1182,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Multi-source, clearly labeled tiles and optional starter layouts.
 - [ ] **Today** as an optional starter template or additional page built from ordinary tiles, never a forced landing screen. (IDEA-001)
 - [ ] A Universal Search tile and button ([XC-SEARCH](#xc-search)) and a Quick Add entry ([XC-QUICKADD](#xc-quickadd)).
+- [ ] Tile gallery with a live preview of each supported size, using sample data where appropriate, the device's dimensions and Easy Viewing ([06E](#d-06e)). (IDEA-020)
+- [ ] Named Home pages, reached by swiping or direct selection, each independently arranged; Free scrolling and tile positions are preserved. (IDEA-021)
+- [ ] Time-of-day pages: choose which existing personal page shows by time, weekday, Day Profile, Timeline block, routine, device or authorized location condition, in Disabled, Suggest or Automatic mode. (IDEA-022)
+- [ ] Layout sharing: send a page or whole layout to people or groups, personal templates, cross-device duplication and layout file import and export. (IDEA-023)
+- [ ] Tile badges that mark only what needs action, distinct from unread counts, shown with symbols and text, not colour alone. (IDEA-024)
 - [ ] Add a feature…
 
 #### Functions
@@ -1187,21 +1196,25 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Start with a small eligible layout only if there is no saved one. A saved zero-tile layout stays empty with permitted editing controls.
 - [ ] Preview the selected template against current grants. Require a destination before writing from a combined view.
 - [ ] Preview Today, then add it as a new page or apply it to an empty Home; its tiles rearrange like any other. (IDEA-001)
+- [ ] Switch directly to a named page; switch between page and Free scrolling without moving any tile. (IDEA-021)
+- [ ] In Automatic mode, select the configured page on launch or on return Home only; never rearrange tiles or interrupt an open activity. Disabled keeps the preferred or last page; Suggest offers the page without switching. (IDEA-022)
+- [ ] Import a shared page as an additional page; private tile targets arrive as placeholders to configure. (IDEA-023)
+- [ ] Badges follow the person's notification and mute settings; a muted group or an ordinary non-empty list raises no action badge. (IDEA-024)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Store instance ID apart from tile type and target ID. Resolve data under current permissions at render and tap. If access goes away, redact immediately without destroying a layout unnecessarily. Do not copy rendered content into layout presets.
+**Rules and implementation notes.** Store instance ID apart from tile type and target ID. Resolve data under current permissions at render and tap. If access goes away, redact immediately without destroying a layout unnecessarily. Do not copy rendered content into layout presets. Time-of-day selection only chooses among the person's existing pages. A shared or imported layout carries structure only: no records, grants or managed locks change, and private targets become placeholders. An action badge means overdue or waiting on this person; an unread count is shown differently, and neither relies on hue ([03J](#d-03j)).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `core.home` |
-| Records and storage | Layout per membership × device class (version, tiles with instance ID, size, position, bound source), presets including empty |
-| Actions | edit own layout, apply saved layout, compact with undo, set page/scroll, lock (manager) |
+| Records and storage | Layout per membership × device class (version, tiles with instance ID, size, position, bound source), presets including empty; named pages; page-selection rules (time, weekday, Day Profile, Timeline block, routine, device, location); shared layout packages with placeholders |
+| Actions | edit own layout, apply saved layout, compact with undo, set page/scroll, lock (manager); add or switch page, set page-selection mode, share or import a layout, export a layout file |
 | Clients | W A L D |
 | Tiles | Every tile in `contracts/tiles.yaml` |
 | Jobs and notifications | — |
@@ -1216,6 +1229,11 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Put two different checklist tiles on separate pages, remove one, sign in elsewhere and restore. Confirm the other target and deliberate gaps survive; then save a blank layout and repeat.
 - [ ] Show two groups on one calendar tile; revoke one grant during refresh. No late response restores its entries.
 - [ ] Preview Today, add it as a second page and rearrange an unlocked tile. After reopening, the original page and the edited Today page remain intact. An intentionally blank Home stays empty unless its owner chooses a layout. (IDEA-001)
+- [ ] Preview multiple sizes in Easy Viewing and cancel without changing the layout. (IDEA-020)
+- [ ] Switch directly to a named page, switch scrolling modes and confirm both layouts retain their positions. (IDEA-021)
+- [ ] Switch to a school morning profile while editing a list. The list stays open. Returning Home selects the configured page in automatic mode without moving tiles. (IDEA-022)
+- [ ] Import a shared page as an additional page. Private calendar and balance tiles become configurable placeholders. Confirm no records, grants or managed locks change. (IDEA-023)
+- [ ] An overdue item and unread chat are distinguishable without color. A muted group and an ordinary populated shopping list do not generate action badges. (IDEA-024)
 
 <a id="area-sim"></a>
 #### Home simulator
@@ -1236,6 +1254,8 @@ Only people authorized to manage the target layout or device may apply administr
 The simulator must accurately preview the target screen dimensions, orientation and grid. Provide the same drag-and-drop editing capabilities as the device. Allow switching between Standard, Easy Viewing, Launcher and shared display layouts. Support saving unpublished drafts, previewing changes before publishing, undo, redo, restoring previous layouts, copying between compatible devices and saving reusable templates. Publishing administrative changes must preserve unrelated user customizations. Apply 02M to concurrent edits.
 
 Acceptance example: a guardian pins the morning routine and Wake Up Clock on a child’s tablet and prevents removal while allowing personal pages. Saving the draft does not change the tablet. If the child adds a personal page before publication, publishing the locks keeps that page intact. The child sees which tiles are locked and can still customize the unlocked area.
+
+**Extended 13 December 2026 (IDEA-020, [§13](#ideas-review)).** The tile gallery previews each supported size before placement, using the simulator's placement rules, representative sample data where appropriate, the device's dimensions and Easy Viewing settings. Cancelling a preview leaves the layout unchanged.
 
 [Decision finder](#decisions)
 
@@ -1825,6 +1845,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Independent group-bound board tiles, optional notification, expiry or archive, author and publication time. Use active theme colors rather than a fixed yellow note.
 - [ ] Preserve earlier sticky-note content and subsequent board history.
 - [ ] Named boards with scheduling, acknowledgments and permission-aware pinned tiles.
+- [ ] **Note tile:** a personal or shared free-text sticky note shown as a live Home tile, backed by one Board note and inheriting its permissions and editing. (IDEA-025)
 - [ ] Add a feature…
 
 #### Functions
@@ -1832,6 +1853,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Open the target board, show the selected group by name and compose without a redundant whole-family question. Keep Send a notification optional.
 - [ ] Show authorized boards from different groups side by side with clear origin labels. Recheck access at render and tap. Ask for one destination when posting from a combined view.
 - [ ] Offer personal, shared and group-wide boards; distinguish a display rendering from a person acknowledging a post.
+- [ ] Edit the note from the tile or the Board; both show the same note, never a second copy. (IDEA-025)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -1848,7 +1870,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Records and storage | Board, post (text, image, expiry), per-tile source and notification setting |
 | Actions | post, edit own, remove (own or manager), pin, set expiry, restore |
 | Clients | W A L D |
-| Tiles | `board.<id>` |
+| Tiles | `board.<id>`; `note.<id>` (one Board note) |
 | Jobs and notifications | Expiry; notification on new post |
 | When switched off | Posts hidden, kept |
 | Slice | [S21](#slices) |
@@ -1860,6 +1882,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Two groups have identically named boards. Switch via the tile, post once with notifications off, then return. No content crosses boards and no alert is queued.
 - [ ] Permit posting for one child by override. Another child inherits view-only access and a slideshow awards neither an acknowledgment.
+- [ ] Edit the Board note and see the change reflected on the tile without a second copy. Revoking access hides the note. (IDEA-025)
 
 <a id="area-cal"></a>
 ### Calendar
@@ -1932,6 +1955,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] All-day and timed events, repeats and exceptions, reminders, a single-day Routines overlay and explicit read-only feeds.
 - [ ] Layered calendars, selective invitations and controlled guest access.
 - [ ] School and other calendars drive Universal Day Profiles, including per-child school calendars and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007, IDEA-008)
+- [ ] Multi-event **countdown tile** for linked calendar events, custom dates, recurring birthdays and anniversaries, with icons, photos, colours, sizes, date or manual order, optional progress bars, day/hour/minute display and optional milestone alerts, on Home, Family Display and Easy Viewing, including a child-friendly sleeps view. (IDEA-026)
 - [ ] Add a feature…
 
 #### Functions
@@ -1940,6 +1964,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Keep one shared event. Display it as an authorized layer rather than cloning it into private calendars.
 - [ ] Edit one occurrence, future occurrences or the series with an impact preview. Preserve external UID and source ownership.
 - [ ] Preview visibility, invitations, responsibilities and notifications separately; support a local calendar file when guest pages are unreachable.
+- [ ] Reorder a countdown tile's events by date or by hand; a countdown never creates a running timer ([Timers & Stopwatches](#area-tools)). (IDEA-026)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -1956,7 +1981,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Records and storage | Calendar (layer), event with UID, RRULE, exceptions, time zone; invitation; external subscription; CalDAV mapping |
 | Actions | create personal/shared event, invite, respond, edit series or occurrence, subscribe to .ics, sync via CalDAV |
 | Clients | W A L D; I |
-| Tiles | `calendar`, `today`, `countdown` |
+| Tiles | `calendar`, `today`, `countdown`; multi-event `countdown` (IDEA-026) |
 | Jobs and notifications | Feed refresh; reminders; invitation emails if configured (06R) |
 | When switched off | Stops reminders and feeds; events kept |
 | Slice | [S17](#slices) |
@@ -1968,6 +1993,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Create a family event for two participants. Only those participants and authorized managers can access it as allowed; no personal copy exists. Revoke one participant and confirm the layer, reminder and export agree.
 - [ ] Revoke a guest link and confirm the page stops working without implying that an already downloaded calendar file was erased.
+- [ ] Show a recurring birthday and a one-off holiday on one tile; change order and show a sleeps visualization on an authorized display without creating active timers. (IDEA-026)
 
 <a id="area-travel"></a>
 ### Trip Planner
@@ -3054,6 +3080,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Name, organization, relationship, phone, address, email, preferred method, relevant people or assets and optional external address-book sync.
 - [ ] Separate private contacts from a shared directory.
 - [ ] Selective import, field sharing and account linking without duplicate contacts.
+- [ ] **Contact tile:** authorized name and photo with a configurable one-tap call or quick message. (IDEA-027)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3061,6 +3088,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Link a vet, sitter or contractor to a record. Confirm identity before merging similar names.
 - [ ] Preview included fields before exporting. A contact can be referenced without inviting them to sign in.
 - [ ] Preview matching fields and distinguish merging a contact from granting permission to its linked records.
+- [ ] Check field authorization again when the tile is tapped, before calling or messaging. (IDEA-027)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
@@ -3077,7 +3105,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Records and storage | Contact (sensitive personal details, encrypted), groups of contacts |
 | Actions | create, edit, share, import vCard, export |
 | Clients | W A; I |
-| Tiles | `contacts` |
+| Tiles | `contacts`; `contact.<id>` (call or message) |
 | Jobs and notifications | — |
 | When switched off | Kept |
 | Slice | [S23](#slices) |
@@ -3089,6 +3117,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Two people share a name. A proposed merge or invitation requires a deliberate choice and does not combine their private notes.
 - [ ] A shared provider phone number cannot open a private appointment through search or reverse links.
+- [ ] Revoke access to a saved phone number and verify that the shortcut cannot call it. (IDEA-027)
 
 <a id="area-health"></a>
 ### Health

@@ -42,14 +42,14 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-020 | **Tile gallery with live previews** of each tile at each size before placing it. | Tiles change a lot between 1×1 and 3×3. | proposed |
-| IDEA-021 | **Pages on Home** (swipe between "Today", "House", "Kids"), each its own grid. | Big households outgrow one grid. | proposed |
-| IDEA-022 | **Time-of-day Home:** a different page shows first in the morning, after school and in the evening. | The right things at the right time. | proposed |
-| IDEA-023 | **Layout sharing:** send your Home layout to someone else as a starting point, or save it as a group template ([06D](FamLogic-Rebuild.md#d-06d)). | Saves setting up every phone by hand. | proposed |
-| IDEA-024 | **Tile badges** that show only what needs action (a red dot only for overdue or waiting on you). | Calm screen; attention where it's needed. | proposed |
-| IDEA-025 | **Note tile:** a free-text sticky note on your own Home, private or shared. | The fridge note, personally. | proposed |
-| IDEA-026 | **Countdown tile** for several events at once (birthday, holiday, last day of school). | Children love countdowns. | proposed |
-| IDEA-027 | **Contact tile:** one-tap call or message a chosen person, with their photo. | Grandparents and young children. | proposed |
+| IDEA-020 | **Tile gallery with live previews** of each tile at each size before placing it. | Tiles change a lot between 1×1 and 3×3. | v1.0 · [Home](FamLogic-Rebuild.md#area-home) |
+| IDEA-021 | **Pages on Home** (swipe between "Today", "House", "Kids"), each its own grid. | Big households outgrow one grid. | v1.0 · [Home](FamLogic-Rebuild.md#area-home) |
+| IDEA-022 | **Time-of-day Home:** a different page shows first in the morning, after school and in the evening. | The right things at the right time. | v1.0 · [Home](FamLogic-Rebuild.md#area-home) |
+| IDEA-023 | **Layout sharing:** send your Home layout to someone else as a starting point, or save it as a group template ([06D](FamLogic-Rebuild.md#d-06d)). | Saves setting up every phone by hand. | v1.0 · [Home](FamLogic-Rebuild.md#area-home) |
+| IDEA-024 | **Tile badges** that show only what needs action (a red dot only for overdue or waiting on you). | Calm screen; attention where it's needed. | v1.0 · [Home](FamLogic-Rebuild.md#area-home) |
+| IDEA-025 | **Note tile:** a free-text sticky note on your own Home, private or shared. | The fridge note, personally. | v1.0 · [Bulletin Board](FamLogic-Rebuild.md#area-board) |
+| IDEA-026 | **Countdown tile** for several events at once (birthday, holiday, last day of school). | Children love countdowns. | v1.0 · [Calendar](FamLogic-Rebuild.md#area-cal) |
+| IDEA-027 | **Contact tile:** one-tap call or message a chosen person, with their photo. | Grandparents and young children. | v1.0 · [Contacts](FamLogic-Rebuild.md#area-contacts) |
 
 ## Map, places and safety
 
