@@ -216,10 +216,10 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-280 | **Chores and routine steps on the watch**, ticked from the wrist. | From the prototype roadmap's "chores on the Pebble". | proposed |
-| IDEA-281 | **Shopping list on the watch.** | Hands full in the shop. | proposed |
-| IDEA-282 | **Wear OS companion** with the same core: check in, SOS, who's home, nudges. | Most Android watches now. | proposed |
-| IDEA-283 | **Index 01 gestures for chores** ("done dishes"). | Uses the ring beyond SOS. | proposed |
+| IDEA-280 | **Chores and routine steps on the watch**, ticked from the wrist. | From the prototype roadmap's "chores on the Pebble". | v1.0 (already required) · [Companion, 06AT](FamLogic-Rebuild.md#d-06at) |
+| IDEA-281 | **Shopping list on the watch.** | Hands full in the shop. | v1.0 · [Pebble Shopping Mode](FamLogic-Rebuild.md#pebble-shopping) |
+| IDEA-282 | **Wear OS companion** with the same core: check in, SOS, who's home, nudges. | Most Android watches now. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-283 | **Index 01 gestures for chores** ("done dishes"). | Uses the ring beyond SOS. | v1.0 (already required) · [Companion, 06AT](FamLogic-Rebuild.md#d-06at) |
 
 ## In the car
 

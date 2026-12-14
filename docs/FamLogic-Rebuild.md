@@ -3021,6 +3021,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Store lists with a manually set aisle or category order ([06AD](#d-06ad)). (IDEA-126)
 - [ ] Batches with use-by, best-before, purchase and opening dates; Use Soon filter and tile; consumed, discarded, donated and frozen actions; optional waste history ([06AD](#d-06ad)). (IDEA-127)
 - [ ] Product conflict flags from dietary tags on shopping items and pantry filters ([Meals](#area-meals)). (IDEA-125)
+- [ ] Shopping lists can be used from the Pebble watch in Shopping Mode ([Shopping Mode](#pebble-shopping)). (IDEA-281)
 - [ ] Add a feature…
 
 ##### Functions
@@ -5315,6 +5316,10 @@ Keep companion devices useful without treating them as independent full-privileg
 
 **Acceptance example:** on the FOSS edition, use the ring to add an authorized shopping item, check it off from the watch and verify the same list on the phone. Verify the independent watchface respects privacy mode, reconnecting does not duplicate health records, and a restricted Steward action still requires its normal approval.
 
+<a id="pebble-shopping"></a>**Pebble Shopping Mode (added 13 December 2026, IDEA-281).** A dedicated mode for authorized lists: list selection and quick resume, physical-button navigation, check and uncheck, quantities, units, short notes, grouping by category or store aisle, optional hiding of completed items, counts and progress, monochrome and color layouts, and configurable text and vibration. Several people can shop at once with live household updates, optional vibration for new items, a visible sync state, offline recent lists and queued, duplicate-safe sync that shows edit and removal conflicts clearly. Configurable Index 01 mappings can open the mode, check the selection and advance, add an item or edit a quantity by voice, and undo by watch button, subject to the hardware and reliable companion communication. Optional store lists, aisle order, permitted substitution notes and pre-shopping and completion summaries are included, with review on the phone before any explicit Pantry or Budget action. A checkmark alone never changes inventory or records spending. Real-hardware tests cover battery, reconnection, button use while carrying groceries, monochrome readability, the FOSS companion and Pebble and Index 01 interoperability.
+
+Acceptance example: using a supported ring mapping and the FOSS companion, add an item and check it on the watch. Disconnect, edit another item from the phone and reconnect. Conflicts show without duplicate writes, and Pantry and Budget are unchanged.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -5335,6 +5340,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] A separate configurable Face, watchapp and ring workflows with minimal device permissions.
 - [ ] Pebble: start a saved journey, check incoming ETAs, and Safe Journey actions on Pebble and Index 01 ([journeys](#journeys), [06I](#d-06i)). (IDEA-040, IDEA-048)
 - [ ] Pebble hydration entry and sleep summaries, configurable Index 01 hydration gestures and optional Face hydration progress ([06AS](#d-06as)). (IDEA-163)
+- [ ] Pebble Shopping Mode for authorized lists, with button navigation, quantities, aisle grouping, offline recent lists, shared live updates and Index 01 mappings ([Shopping Mode](#pebble-shopping)). (IDEA-281)
 - [ ] Add a feature…
 
 #### Functions
@@ -5348,7 +5354,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Protect ambient watchfaces and stale widgets. Require scoped authority per device. The SOS heart-rate read in `pebble/app/src/c/main.c` is not evidence of routine health imports. Inspect `server/index01.go` separately. Do not require compatibility with old identifiers or protocols.
+**Rules.** Protect ambient watchfaces and stale widgets. Require scoped authority per device. The SOS heart-rate read in `pebble/app/src/c/main.c` is not evidence of routine health imports. Inspect `server/index01.go` separately. Do not require compatibility with old identifiers or protocols. Ticking an item on the watch never changes Pantry stock or records spending; those need an explicit action reviewed on the phone (IDEA-281).
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-280 chores and routine steps on the watch ([06AT](#d-06at)); IDEA-283 Index 01 gestures for chores ([06AT](#d-06at), explicit and authorized, with disambiguation when several chores match).
 
 #### Build contract
 
@@ -5370,6 +5378,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Revoke the paired phone's session while a companion is offline. Old queued actions cannot replay under another person's new session.
 - [ ] Unpair and reconnect during a pending operation. No second completion, stale private watchface data or false success is allowed.
+- [ ] Using a supported ring mapping and the FOSS companion, add an item and check it on the watch. Disconnect, edit another item from the phone and reconnect. Show conflicts without duplicate writes and verify Pantry and Budget are unchanged. (IDEA-281)
+- [ ] Replay a queued chore completion and routine step from the watch; credit is not duplicated. (IDEA-280)
+- [ ] An Index 01 gesture that matches several chores asks which one before completing anything. (IDEA-283)
 
 <a id="area-ops"></a>
 ### Server administration, backup and recovery
@@ -6795,6 +6806,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-205 Odometer from the phone's trips | Estimated odometer readings between real readings from the phone's detected trips. | Measured readings stay authoritative ([06AG](#d-06ag)). |
 | IDEA-240 Presence-aware display (later part) | Wake a display with a camera-free motion sensor. It never identifies the person approaching. | Wake and page choice by tap or schedule ([06AX](#d-06ax)). |
 | IDEA-246 Launcher guest mode | A guest mode for visitors' children, once isolation from other Android apps and family data can be demonstrated. | Managed profiles and conditional access ([06AZ](#d-06az)). |
+| IDEA-282 Wear OS companion | A Wear OS companion with check-in, SOS, who's home and nudges. | Deferred until Pebble, FamLogic Face and Index 01 are validated ([06AT](#d-06at)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
