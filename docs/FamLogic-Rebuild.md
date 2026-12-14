@@ -41,13 +41,13 @@ This specification is self-contained. The original drafts and owner worksheets a
 5. [Personal spaces, tagging and sharing](#s5)
 6. [Account variables and settings](#s6)
 7. [Interface, clients and tiles](#s7)
-8. [Module and tool directory](#s8) · [Module index](#modules) · [Tool index](#tools) · [Coverage](#coverage)
+8. [Module and tool directory](#s8) · [Module index](#modules) · [Tool index](#tools) · [Cross-cutting features](#cross-cutting) · [Coverage](#coverage)
 9. [Architecture, Markdown and Steward](#s9) · [Reference journeys](#examples)
 10. [Build sequence, validation and handoff](#s10) · [Decision finder](#decisions) · [Engineering checks](#engineering-checks)
 11. [Audit record](#audit) · [Discrepancy register](#discrepancies) · [Open owner choices](#open-choices) · [Ideas from the prototype's roadmap](#roadmap-ideas)
 12. [Build plan](#build-plan) · [Architecture](#architecture) · [Repository layout](#repo-layout) · [Technology](#tech-stack) · [Capabilities](#capabilities) · [Data and security](#data-design) · [Sync](#sync) · [Delivery](#delivery) · [CI and releases](#ci-release) · [Build slices](#slices) · [Prototype data](#migration-map) · [Operations](#ops-plan) · [Risks](#risk-register)
-13. [Owner decision queue](#decision-queue)
-14. [After v1.0](#after-v1) · [Jellyfin in the Launcher](#fut-jellyfin) · [In the car](#fut-car) · [Ideas backlog](Ideas.md)
+13. [Owner decision queue](#decision-queue) · [Ideas backlog review](#ideas-review)
+14. [After v1.0](#after-v1) · [Ideas accepted for later](#later-ideas) · [Jellyfin in the Launcher](#fut-jellyfin) · [Android Auto](#fut-car) · [Ideas backlog](Ideas.md)
 
 ### Reading paths
 
@@ -57,7 +57,7 @@ This specification is self-contained. The original drafts and owner worksheets a
 | Designer | [Interface and clients](#s7) · [Home](#area-home) · [Launcher](#area-launch) · [Family display](#area-display) · [Easy Viewing walk-through](#s7) |
 | Module author | [Adding a module](#add-module) · [Capabilities](#capabilities) · [Sharing](#s5) · [Settings](#s6) · your workspace's build contract in the [index](#modules) · [Steward interface contract](#s9) |
 | Test engineer | [Test design](#s10) · [Reference journeys](#examples) · each workspace's `QA-…` block · [Audit record](#audit) |
-| Owner adding ideas | [Module index](#modules) · [Tool index](#tools) · [Decisions](#decisions) |
+| Owner adding ideas | [Module index](#modules) · [Tool index](#tools) · [Cross-cutting features](#cross-cutting) · [Decisions](#decisions) · [Ideas backlog review](#ideas-review) · [Ideas backlog](Ideas.md) |
 | Policy and product | [Groups and accounts](#s4) · [Sharing](#s5) · [Settings](#s6) |
 
 ### Glossary
@@ -96,10 +96,10 @@ These rules apply to every documentation pass on this specification, by any cont
 
 | Status | How to interpret the catalog |
 |---|---|
-| **Required** | The approved behavior in each workspace, including all seven Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
+| **Required** | The approved behavior in each workspace, including all eight Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, Launcher Car mode, phone drive mode, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
 | **Optional to use** | A household can skip AI, cloud services, special hardware, shared displays, location history, livestock management. That does not remove their approved workflows from v1.0. Ordinary use must work without Google services or an AI provider. |
 | **Conditional** | Qualify sensors, local wake words, background delivery, platform widgets, receipt recognition and device-wide restrictions by tested configuration. Name limitations and alternatives. Never imply enforcement, readings or delivery that cannot be established. |
-| **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays, Jellyfin in the Launcher ([FUT-01](#fut-jellyfin)), car integration ([FUT-02](#fut-car)) and possible managed hosting. No provider selection or date implied. |
+| **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays, Jellyfin in the Launcher ([FUT-01](#fut-jellyfin)), Android Auto ([FUT-02](#fut-car)), the other ideas accepted for later ([§14](#later-ideas)) and possible managed hosting. No provider selection or date implied. |
 | **Retired or excluded** | No new standalone TV APK. Preserve historical releases. FamLogic does not record surveillance footage, move money, or require app-store publication. Historical names are search aids, not new products. |
 
 Audit each behavior against its actual surfaces. Record implementation status and verification independently of this scope classification. Use a single decision ID wherever one rule affects several workflows.
@@ -193,6 +193,10 @@ Open with a one-page orientation: purpose, non-goals, core invariants, architect
 
 **Proposed review record:** `change ID · decision it implements · sections touched · clients affected · privacy impact · stored-data impact · checks and evidence · remaining uncertainty`. Example: changing a task's audience picker also requires checking bulk edit, quick add, voice creation, tile previews and notification recipients. Only the shared audience rule should define what an empty selection means.
 
+**Review records:**
+
+- `IDEAS-2026-12-13` · owner ideas review Q01–Q15, B01–B11, L01–L15 ([§13](#ideas-review)) · sections touched: §1 launch boundaries, §3 (REQ-09), §6, §7, §8 workspaces and tool index, cross-cutting features, coverage, §10.2, decision finder, §11.4, §12.4, §12.7, §12.8, §12.9, §12.11, §13, §14 · clients affected: all · privacy impact: new sharing, export, handover, camera preview, announcement and location rules, each stated in its workspace and enforced on the server · stored-data impact: new records listed in each affected build contract · checks and evidence: new `QA-…` lines, all not run · remaining uncertainty: items not yet placed in a slice ([§12.9](#ideas-slices)) and the proposed Timers preset letters
+
 **How to evolve this document:** A change to a feature may be local; a change to a shared invariant needs a search for every dependent workspace. Keep the short in-app wiki separate from internal engineering guidance. Generate concise user-facing reference text from the approved rules, not from unreviewed brainstorming.
 
 **Project instruction** (adopted 13 December 2026 in `AGENTS.md`, which every agent reads; the multi-agent way of working is in `docs/agents/Workflow.md`):
@@ -223,6 +227,7 @@ These are product requests, not findings about what has shipped. Where the exist
 - **REQ-06** — Each Bulletin Board tile has a source and notification setting; use the active theme. Child posting and editing start off, not hard-coded. Apply authorized per-member overrides and recheck group access on every source (03I, 03K, 06O).
 - **REQ-07** — Steward should be able to do what the authenticated requester may do, not what the integration technically can do. Keep a clear voice session, a desk bell rather than a notification bell, optional manual voice previews and natural pauses. A successful conversation turn is not proof of a successful write.
 - **REQ-08** — Android distribution targets FamLogic and FamLogic Launcher, each with FOSS and Google variants. Keep edition identity, existing user data and a safe path from historical TV builds. Server-hosted update checks and invitation downloads must not assume silent installation. Keep channel-specific requirements as a verification task for the release owner.
+- **REQ-09** — Convenience features complement existing capabilities, especially Home customization; they never replace or discourage them. Dashboards such as Today, Morning Board and trip day pages are optional, editable templates or pages, not fixed screens. Guided modes are optional and configurable. (Owner, ideas review of 13 December 2026, [§13](#ideas-review).)
 
 <a id="add-module"></a>
 ### First-pass contract for adding a module
@@ -400,6 +405,8 @@ For a shopping list, each tier includes the previous tier’s actions:
 
 Acceptance example: a parent grants a child View plus Add items through Custom permissions. The child can read the list and add groceries but cannot check off, edit or remove items, rename the list, change sharing or delete the list.
 
+**Hidden from the subject (13 December 2026, IDEA-143).** A gift ideas list is shared with chosen people and is never visible to the person it is about, whatever their role; this exclusion applies to every derived view ([Profiles](#area-profiles)).
+
 [Decision finder](#decisions)
 
 <a id="d-03g"></a>
@@ -466,6 +473,8 @@ POL-09  Commit once. Project only allowed fields. Recheck rights before each del
 <a id="s6"></a>
 ## 6. Account variables and settings
 
+Language and regional format settings are in [XC-LANG](#xc-lang) (IDEA-382, owner review [13 December 2026](#ideas-review)).
+
 Build a typed settings catalog. For each field give its key, plain-language label, allowed values, default by preset, scope, who can read/change it, whether an admin can lock it, dependencies, storage, sync behavior and what happens on reset. Distinguish “not set” from explicit false, zero or an empty layout.
 
 Cover all approved settings, particularly personal spaces, action grants, linked presets, admin eligibility, Easy Viewing, Home locks, speech, quiet hours, location, device and offline policy. Specify additional preferences such as language, contrast and week start as proposals. The key names below are illustrative; approved defaults take precedence.
@@ -486,6 +495,12 @@ The active group determines the current view, not notification eligibility. Each
 Support individual-group and all-groups filters in the notification center, plus per-group unread counters in the group switcher. Identify the source group on every notification. Tapping a notification opens the corresponding group and item, subject to current access.
 
 Acceptance example: while viewing Cedar, a member sees Lake’s unread count increase silently and receives a clearly labeled direct message alert from another group set to Important only. Tapping the alert opens the correct conversation in its own group. A muted group produces neither an alert nor a counter.
+
+**Extended 13 December 2026 (IDEA-010, [§13](#ideas-review)).** Support per-person morning, evening and custom notification digests, multiple schedules, per-group and per-module settings, and immediate, digest-only or combined delivery, with authorized links and privacy-controlled previews. Allow important-alert exemptions; never silently hold emergency, time-critical or explicitly urgent notices. Digests work without AI; Steward summaries are optional. A digest is built at send time under current permissions, so a record no longer authorized is left out.
+
+Acceptance example (IDEA-010): queue ordinary updates for an evening digest without AI. Keep urgent notices outside the digest delay and do not include a record that is no longer authorized.
+
+**Tile badges (IDEA-024, 13 December 2026).** Home tiles distinguish an action badge (overdue, or waiting on this person) from an unread count. Badges follow each person's notification and mute settings and use symbols and text, not colour alone.
 
 [Decision finder](#decisions)
 
@@ -515,7 +530,7 @@ Acceptance example: while viewing Cedar, a member sees Lake’s unread count inc
 | `time.dayEnd` / End of day | G · local time · midnight proposed | Admin preview next transition and effects on active routines |
 | `ui.locale` / Language and formats | M · locale, time format, units, week start · device seed | Personal choices affect presentation, not historical measurements |
 | `calendar.layers` / Calendars shown | M · ordered layer IDs · eligible layers | Owner; intersect saved selection with current permission every time |
-| `notice.rules` / Notifications | M+D · per-group mode, quiet hours, categories, preview | Member preference within OS limits. Follow 03J and explicit urgent exceptions. Limit shared disclosure under 04C |
+| `notice.rules` / Notifications | M+D · per-group mode, quiet hours, categories, preview, digest schedules and delivery (immediate, digest-only, both) | Member preference within OS limits. Follow 03J and explicit urgent exceptions. Limit shared disclosure under 04C |
 | `map.sharing` / Location sharing | M+D · audience, precision, duration, history · off | User or explicitly authorized, disclosed guardian under 06F. OS grant required; history separate |
 | `voice.input` / Dictation | M+D · source, locale, review policy · off until allowed | Local consent each required device. Never persist a hot mic |
 | `voice.output` / Read aloud | M+D · voice, tone, accent, rate · 100% | Owner or authorized configurator; manual preview. Device can silence playback |
@@ -547,6 +562,8 @@ Acceptance example: while viewing Cedar, a member sees Lake’s unread count inc
 
 <a id="s7"></a>
 ## 7. A recognizable, adaptable FamLogic interface
+
+Typography, colour and input accessibility settings are in [XC-ACCESS](#xc-access) (IDEA-381, IDEA-383, IDEA-384, owner review [13 December 2026](#ideas-review)).
 
 Give the three primary clients equivalent workflows wherever applicable. Use this launch contract for every milestone, not a count of three binaries. Treat personal Launcher and shared Family Display as distinct contexts.
 
@@ -730,7 +747,7 @@ Never infer admin status, unrestricted delete, disclosure, export or tracking co
 <a id="modules"></a>
 ### 8.3 Module and area index
 
-44 editable module, child and platform areas plus 7 [individual tools](#tools). These are workspaces, not a count of shipping modules. The phase column is a proposed first review or build milestone, not a delivery date.
+44 editable module, child and platform areas plus 8 [individual tools](#tools) (Timers & Stopwatches was added by the owner's ideas review, [Q09](#d-q09)), and the [cross-cutting features](#cross-cutting) accepted in that review. These are workspaces, not a count of shipping modules. The phase column is a proposed first review or build milestone, not a delivery date.
 
 | Workspace | Parent | First phase | Adult | Teenager | Older Child | Younger Child | Grandparent | Friend |
 |---|---|---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -738,7 +755,7 @@ Never infer admin status, unrestricted delete, disclosure, export or tracking co
 | [Family, accounts and settings](#area-family) | — | M1 | V | V | V | V | V | V |
 | [Setup, invitations and devices](#area-devices) | Family, accounts and settings | M1 | O | O | V | V | O | O |
 | [Home dashboard](#area-home) | — | M2 | P | P | V | V | P | V |
-| [Home simulator](#area-sim) | Home dashboard | M2 | – | – | – | – | – | – |
+| [Home simulator and Account Experience Simulator](#area-sim) | Home dashboard | M2 | – | – | – | – | – | – |
 | [Map](#area-map) | — | M4 | B | P | V | V | V | – |
 | [Places, fences and reminders](#area-fences) | Map | M4 | S | P | V | V | V | – |
 | [Safety, check-ins and SOS](#area-safety) | — | M4 | S | X | X | X | X | – |
@@ -939,6 +956,8 @@ Retain group-owned and shared tasks, checklists, calendar events, financial and 
 
 Acceptance example: deleting an account removes its private budget and Personal Archive, but the household’s shared bill history remains intact, prior recipients retain sent messages, historical attribution reads “Deleted user,” and the old credentials no longer work.
 
+<a id="export-my-data"></a>**Export My Data (added 13 December 2026: IDEA-325, [Q13](#ideas-review)).** Comprehensive personal data portability in v1.0. One on-demand export covers all eligible personal data or a selection by module, group, date range and whether attachments are included. A preview shows what is included and excluded and the estimated size. The export has an offline HTML index, machine-readable structured data and open formats where practical: Markdown for notes and documents, iCalendar (.ics), vCard (.vcf), Markdown, CSV or JSON for tasks, chores and routines, CSV or JSON for finances and Health, GPX or GeoJSON for location, original photos and files, and JSON for preferences and Home layouts. Exports can be password-protected, and encryption is required when sensitive data is included; each has a manifest and checksums. Data moves between independent FamLogic servers, with selective module or record import, duplicate detection and merge, skip or replace options. Group ownership is preserved and shared-record export policies are enforced. Other people’s private information, authentication credentials, encryption keys and integration secrets are excluded. Imported permissions confer no authority on the destination. A personal export is not an administrative backup ([05D](#d-05d)).
+
 [Decision finder](#decisions)
 
 <a id="d-02t"></a>
@@ -976,6 +995,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Grouped member list with a short explanation once per preset. Compact panels for modules, personal spaces, shared actions, Home, speech, devices and admin eligibility.
 - [ ] Show effective access and why a toggle is locked; do not hide another user's private data behind an admin preview.
 - [ ] Member status, scope of suspension and a protected Personal Archive.
+- [ ] Optional yearly privacy check-up for each person, covering location, profile, posts and other shared data ([06F](#d-06f)). (IDEA-320)
+- [ ] Managed Account Handover: a guided move from a managed to an independent account, with advance notice, a review of every grant and new credentials and recovery ([handover](#account-handover)). (IDEA-322)
+- [ ] Export My Data: on-demand personal export by module, group, date range and attachments, in open formats, with encrypted archives and selective import on another server ([export](#export-my-data)). (IDEA-325)
 - [ ] Add a feature…
 
 #### Functions
@@ -983,21 +1005,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Create a preset from intentionally selected settings, not another person's content, memberships or device secrets. Preview changes before applying.
 - [ ] Link a future account to a profile only after confirming identity. Preserve old references without granting automatic access to all related records.
 - [ ] Show the difference between suspending one membership, removing it and deleting the whole account before confirmation.
+- [ ] Schedule a handover review for a date; nothing changes until the handover is completed. (IDEA-322)
+- [ ] Preview an export, download an encrypted archive, and import selected modules elsewhere with duplicate handling. (IDEA-325)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Membership management is a separate admin action, never implied by viewing a directory. The simulator uses synthetic values; an admin can manage layout policy without fetching private rows. Do not derive access from a display name or apparent age.
+**Rules and implementation notes.** Membership management is a separate admin action, never implied by viewing a directory. The simulator uses synthetic values; an admin can manage layout policy without fetching private rows. Do not derive access from a display name or apparent age. A handover never changes rights by age alone. A personal export never includes other people’s private information, credentials, encryption keys or integration secrets, and imported permissions confer no authority on the destination server (IDEA-322, IDEA-325).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `core.accounts` |
-| Records and storage | Account, credential, profile link, preset link and overrides, suspension, deletion grace state, Personal Archive (encrypted) |
-| Actions | create account, edit own profile, set preset, override grants, suspend/reinstate membership, delete account (02R), restore within grace (02T) |
+| Records and storage | Account, credential, profile link, preset link and overrides, suspension, deletion grace state, Personal Archive (encrypted); handover (target, trigger, review items, state); personal export job (selection, manifest, checksums, encryption) |
+| Actions | create account, edit own profile, set preset, override grants, suspend/reinstate membership, delete account (02R), restore within grace (02T); start or schedule a handover review, complete a handover, export my data, import an export |
 | Clients | W A; L for own profile |
 | Tiles | People (`people`) for directory |
 | Jobs and notifications | Grace-period expiry → Personal Archive and purge (02S, 02T) |
@@ -1011,6 +1035,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Copy an Adult preset from an admin, rename it Helper and apply it to a new member. No admin eligibility, personal notes, consent choices or sessions are copied.
 - [ ] Remove a member from Cedar. Their private records remain encrypted and exportable, never reassigned to the household.
+- [ ] A scheduled birthday triggers review, not a permission change. After independent recovery is established and handover completes, the former guardian cannot use supervision to read previously supervised messages. The account holder keeps their history, family calendar and chosen voluntary shares and controls their own privacy. (IDEA-322)
+- [ ] After handover, preview an export of personal notes, Health and Home layouts. Unlock the encrypted archive offline, browse its HTML index and verify checksums. Selectively import onto another server, resolve a duplicate without creating extra copies, and verify that private household records, secrets and elevated privileges did not transfer. (IDEA-325)
 
 <a id="area-devices"></a>
 #### Setup, invitations and devices
@@ -1033,6 +1059,8 @@ QR setup automatically configures the server address. Temporary pairing codes ex
 Restore saved settings, layouts and preferences automatically after sign-in. Offer to sign out the same account’s other devices when replacing a device, only after successful authentication.
 
 Acceptance example: an authorized parent pairs a replacement tablet with the child’s existing account by QR code. The saved Home layout returns without creating a new account or membership. The QR code cannot be reused, and choosing to sign out the child’s other devices leaves unrelated family sessions intact.
+
+**Group invites by QR (added 13 December 2026, IDEA-324).** A group invitation can be shown as a short-lived QR code on a TV or display. It is separate from device pairing, and each join still needs an admin’s approval.
 
 [Decision finder](#decisions)
 
@@ -1067,6 +1095,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Distinct flows for a new server, joining an existing group, adding a device to an existing account and provisioning a shared screen.
 - [ ] Registered devices show owner or display, actual mode, last contact and revocation status. Distinguish a reusable member code from a one-time invitation.
 - [ ] Pairing, replacement sign-in and role-scoped device actions.
+- [ ] Group invites by short-lived QR code on a TV, separate from device pairing; every join needs admin approval ([06B](#d-06b)). (IDEA-324)
 - [ ] Add a feature…
 
 ##### Functions
@@ -1103,6 +1132,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Fail a replacement sign-in, then succeed with sign-out selected. Only the intended prior personal sessions end; another member and an independently paired display remain signed in.
 - [ ] Attempt a replacement with an expired pairing code. No old session is destroyed and no device is silently enrolled.
+- [ ] Scan a group invite QR on the living room TV: the join waits for admin approval, the code expires on time, and it cannot pair a device. (IDEA-324)
 
 <a id="area-home"></a>
 ### Home dashboard
@@ -1147,6 +1177,14 @@ Support separate saved layouts by group, device type and Launcher mode. Preserve
 
 Acceptance example: a member with the Grandparent preset chooses Productivity on a tablet and Blank on a phone. The preview omits disabled modules. After an administrator updates the template and the member reinstalls the app, the customized tablet layout and intentionally empty phone layout remain intact.
 
+**Extended 13 December 2026 (IDEA-001, [Q02](#ideas-review), option B).** A **Today** starter template is included: an optional, customizable Home template or additional Home page, not a separate module or forced landing screen. It fills ordinary rearrangeable tiles from authorized source records and respects Easy Viewing, Launcher, managed layout locks and module availability. Saved and intentionally blank layouts are preserved ([REQ-09](#s3)).
+
+**Extended 13 December 2026 (IDEA-021, IDEA-023, [§13](#ideas-review)).** Home supports named, independently arranged **pages**, reached by swiping or direct selection, preserving Free scrolling and existing tile positions. A person can **share** a page or a whole layout with selected people or groups, keep personal templates, duplicate across devices, and import or export a layout file, with a preview. An import adds pages without replacing existing layouts, adapts to compatible screens and optionally carries appearance settings. Sharing transfers structure, never underlying private data or permissions: private tile targets become configurable placeholders, and managed restrictions are preserved. No online gallery is required at launch.
+
+<a id="easy-viewing"></a>**Easy Viewing starter layouts (added 13 December 2026, IDEA-323).** Editable, optional starter layouts: Photos & Family, Communication Only, Daily Essentials, and Care & Support. They offer adjustable text and icons, simpler navigation, optional descriptive labels, high contrast, read-aloud, optional confirmation prompts, less clutter, configurable persistent navigation, authorized remote layout help and a return to Standard without losing customization where permitted. They show authorized content only. They are not roles or age-based restrictions: choosing one changes no permissions and gives no one else control.
+
+Acceptance example: an adult chooses Photos & Family, personalizes it, then returns to Standard. Their permissions, helpers and saved customizations are unchanged.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1169,6 +1207,14 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Saved layouts per membership, surface and viewing mode, including named presets, page boundaries, deliberate gaps and repeated configured tiles.
 - [ ] Page-based scrolling starts as the default. Free scrolling is selectable without deleting positions. Easy Viewing gets the same customizable grid, not a mandatory map.
 - [ ] Multi-source, clearly labeled tiles and optional starter layouts.
+- [ ] **Today** as an optional starter template or additional page built from ordinary tiles, never a forced landing screen. (IDEA-001)
+- [ ] A Universal Search tile and button ([XC-SEARCH](#xc-search)) and a Quick Add entry ([XC-QUICKADD](#xc-quickadd)).
+- [ ] Tile gallery with a live preview of each supported size, using sample data where appropriate, the device's dimensions and Easy Viewing ([06E](#d-06e)). (IDEA-020)
+- [ ] Named Home pages, reached by swiping or direct selection, each independently arranged; Free scrolling and tile positions are preserved. (IDEA-021)
+- [ ] Time-of-day pages: choose which existing personal page shows by time, weekday, Day Profile, Timeline block, routine, device or authorized location condition, in Disabled, Suggest or Automatic mode. (IDEA-022)
+- [ ] Layout sharing: send a page or whole layout to people or groups, personal templates, cross-device duplication and layout file import and export. (IDEA-023)
+- [ ] Tile badges that mark only what needs action, distinct from unread counts, shown with symbols and text, not colour alone. (IDEA-024)
+- [ ] Easy Viewing starter layouts: Photos & Family, Communication Only, Daily Essentials, Care & Support, each editable ([Easy Viewing](#easy-viewing)). (IDEA-323)
 - [ ] Add a feature…
 
 #### Functions
@@ -1177,21 +1223,26 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Edit a tile's target in place, resize, move, undo or explicitly Compact. Never auto-pack on load.
 - [ ] Start with a small eligible layout only if there is no saved one. A saved zero-tile layout stays empty with permitted editing controls.
 - [ ] Preview the selected template against current grants. Require a destination before writing from a combined view.
+- [ ] Preview Today, then add it as a new page or apply it to an empty Home; its tiles rearrange like any other. (IDEA-001)
+- [ ] Switch directly to a named page; switch between page and Free scrolling without moving any tile. (IDEA-021)
+- [ ] In Automatic mode, select the configured page on launch or on return Home only; never rearrange tiles or interrupt an open activity. Disabled keeps the preferred or last page; Suggest offers the page without switching. (IDEA-022)
+- [ ] Import a shared page as an additional page; private tile targets arrive as placeholders to configure. (IDEA-023)
+- [ ] Badges follow the person's notification and mute settings; a muted group or an ordinary non-empty list raises no action badge. (IDEA-024)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Store instance ID apart from tile type and target ID. Resolve data under current permissions at render and tap. If access goes away, redact immediately without destroying a layout unnecessarily. Do not copy rendered content into layout presets.
+**Rules and implementation notes.** Store instance ID apart from tile type and target ID. Resolve data under current permissions at render and tap. If access goes away, redact immediately without destroying a layout unnecessarily. Do not copy rendered content into layout presets. Time-of-day selection only chooses among the person's existing pages. A shared or imported layout carries structure only: no records, grants or managed locks change, and private targets become placeholders. An action badge means overdue or waiting on this person; an unread count is shown differently, and neither relies on hue ([03J](#d-03j)).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `core.home` |
-| Records and storage | Layout per membership × device class (version, tiles with instance ID, size, position, bound source), presets including empty |
-| Actions | edit own layout, apply saved layout, compact with undo, set page/scroll, lock (manager) |
+| Records and storage | Layout per membership × device class (version, tiles with instance ID, size, position, bound source), presets including empty; named pages; page-selection rules (time, weekday, Day Profile, Timeline block, routine, device, location); shared layout packages with placeholders |
+| Actions | edit own layout, apply saved layout, compact with undo, set page/scroll, lock (manager); add or switch page, set page-selection mode, share or import a layout, export a layout file |
 | Clients | W A L D |
 | Tiles | Every tile in `contracts/tiles.yaml` |
 | Jobs and notifications | — |
@@ -1205,9 +1256,16 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Put two different checklist tiles on separate pages, remove one, sign in elsewhere and restore. Confirm the other target and deliberate gaps survive; then save a blank layout and repeat.
 - [ ] Show two groups on one calendar tile; revoke one grant during refresh. No late response restores its entries.
+- [ ] Preview Today, add it as a second page and rearrange an unlocked tile. After reopening, the original page and the edited Today page remain intact. An intentionally blank Home stays empty unless its owner chooses a layout. (IDEA-001)
+- [ ] Preview multiple sizes in Easy Viewing and cancel without changing the layout. (IDEA-020)
+- [ ] Switch directly to a named page, switch scrolling modes and confirm both layouts retain their positions. (IDEA-021)
+- [ ] Switch to a school morning profile while editing a list. The list stays open. Returning Home selects the configured page in automatic mode without moving tiles. (IDEA-022)
+- [ ] Import a shared page as an additional page. Private calendar and balance tiles become configurable placeholders. Confirm no records, grants or managed locks change. (IDEA-023)
+- [ ] An overdue item and unread chat are distinguishable without color. A muted group and an ordinary populated shopping list do not generate action badges. (IDEA-024)
+- [ ] An adult chooses Photos & Family, personalizes it, then returns to Standard. Verify their permissions, helpers and saved customizations remain unchanged. (IDEA-323)
 
 <a id="area-sim"></a>
-#### Home simulator
+#### Home simulator and Account Experience Simulator
 
 `AREA-SIM` · M2 · v1.0 · approved behavior below · [Back to index](#modules) · Parent: [Home dashboard](#area-home)
 
@@ -1226,6 +1284,12 @@ The simulator must accurately preview the target screen dimensions, orientation 
 
 Acceptance example: a guardian pins the morning routine and Wake Up Clock on a child’s tablet and prevents removal while allowing personal pages. Saving the draft does not change the tablet. If the child adds a personal page before publication, publishing the locks keeps that page intact. The child sees which tiles are locked and can still customize the unlocked area.
 
+**Extended 13 December 2026 (IDEA-020, [§13](#ideas-review)).** The tile gallery previews each supported size before placement, using the simulator's placement rules, representative sample data where appropriate, the device's dimensions and Easy Viewing settings. Cancelling a preview leaves the layout unchanged.
+
+<a id="account-simulator"></a>**Account Experience Simulator (added 13 December 2026, IDEA-321).** The Home simulator expands into an Account Experience Simulator for authorized administrators. It previews permitted navigation, visible modules, menus, controls, settings, inherited permissions, individual overrides, explanations of restrictions, Home, Easy Viewing, Launcher, Screen Time and conditional access at a chosen time and Day Profile. It compares current and proposed settings side by side, previews before applying and warns of conflicting or ineffective rules. Private records are replaced with synthetic content: this is not impersonation or a live account session. It never exposes actual private conversations, Health, notes or finances, never acts as another user and never bypasses privacy or supervision. Exceptional Server Admin access stays separate, authenticated and audited.
+
+Acceptance example: preview a school morning with an unfinished routine, compare a proposed app rule with the current settings, and explain a restriction without exposing private content or applying a change.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -1241,6 +1305,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Select membership, device type, mode, grid width, orientation, page and permitted catalog. Show the actual editable bounds and page indicator.
 - [ ] Reuse placement rules from the client. Offer safe samples for private-capable tiles and an explicit before/after view.
 - [ ] Lock indicators, draft publication, undo, restoration and an unidentified-viewer preview.
+- [ ] Account Experience Simulator: preview another account’s navigation, modules, controls, restrictions, Launcher and Screen Time at a chosen time and Day Profile, with synthetic content in place of private records ([simulator](#account-simulator)). (IDEA-321)
+- [ ] Compare current and proposed settings side by side, with warnings for conflicting or ineffective rules. (IDEA-321)
 - [ ] Add a feature…
 
 ##### Functions
@@ -1254,7 +1320,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules and implementation notes.** Access is an explicit management grant, not a default preset. Store bindings as opaque authorized references where possible. Revalidate the recipient's capabilities before applying. Never borrow the admin's broader module list.
+**Rules and implementation notes.** Access is an explicit management grant, not a default preset. Store bindings as opaque authorized references where possible. Revalidate the recipient's capabilities before applying. Never borrow the admin's broader module list. The Account Experience Simulator uses synthetic content for private records, never acts as the account and never applies a change without a separate confirmation (IDEA-321).
 
 ##### Build contract
 
@@ -1276,6 +1342,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Select five columns, fill the fifth, save and reopen on the intended screen. A dropdown that says five while only four columns can be used is a failure.
 - [ ] Change an unrelated personal tile after a guardian opens the editor. Publishing the draft preserves the new tile or exposes a real conflict.
+- [ ] Preview a school morning with an unfinished routine, compare a proposed app rule with the current settings, and explain a restriction without exposing private content or applying a change. (IDEA-321)
 
 <a id="area-map"></a>
 ### Map
@@ -1298,6 +1365,20 @@ Configure sharing independently per group: on/off, audience (Everyone, selected 
 Show a visible indicator while sharing is active and let the person see exactly who can view their location. Show last update time and accuracy, distinguishing live, outdated, paused and unavailable locations. History retention is a separate decision.
 
 Acceptance example: a person shares exact location with immediate family, approximate location with extended family and nothing with a neighborhood group. A temporary share expires without enabling permanent tracking or changing another group’s settings. A managed user can see when a guardian controls sharing.
+
+<a id="journeys"></a>**Journeys and ETA sharing (added 13 December 2026: IDEA-040, IDEA-042, [Q05](#ideas-review) option C; IDEA-041).** Comprehensive journey integration is required for v1.0. One-tap departure (“I'm leaving now”) with selected recipients and destination, a manual or automatically calculated ETA, ongoing ETA updates, optional arrival alerts and significant-delay notifications. Trip shares expire on arrival, cancellation or timeout. Departure notice, ETA and temporary live location are independent permissions: ETA alone grants no position access and never turns on permanent tracking or location history. Include saved journeys, sharing with selected relevant calendar attendees, pickup proximity alerts, authorized incoming journeys on Home tiles and Family Display, Pebble saved-journey start and incoming ETA checks, optional Steward commands and opt-in departure automation on leaving a designated Place. Preserve existing audience and display permissions. For pickups, ETAs use road-based estimates where data is available, with optional self-hosted routing such as OSRM or GraphHopper, live recalculation, configurable proximity notices, a manual fallback and explicit stale or unavailable states. No routing server is mandatory, and an ETA recipient never receives the exact position.
+
+Acceptance examples: start a saved trip from Pebble and share departure and ETA with a selected recipient, but not position. A significant delay updates the recipient without exposing coordinates. An unapproved display shows nothing. Arrival, cancellation or timeout stops updates without changing standing permissions or enabling history (IDEA-040, IDEA-042). During a pickup, update the recipient’s ETA without sending coordinates. If routing fails, label the estimate stale or unavailable and allow a manual estimate (IDEA-041).
+
+**Battery-aware sharing (added 13 December 2026, IDEA-043).** Configure low and critical battery thresholds, personal conservation profiles, a minimum update frequency, charging behavior where available, active journey updates and explicit handling for safety sessions and emergencies. Indicate location freshness. Battery-saving explanations, optional low-battery alerts, battery percentage and charging status each need authorization; battery percentage is an independent permission.
+
+Acceptance example: in low-power mode, show a timestamp to a location recipient without exposing unshared battery status. Check configured safety-session behavior independently from ordinary update throttling.
+
+<a id="privacy-zones"></a>**Location Privacy Zones (added 13 December 2026: IDEA-049, revised from doesn't-fit, option C).** Named-place disclosure requires independent explicit authorization; approximate sharing never implies it. Rules per person and group choose exact, approximate, city-only, named place, custom status or hidden. Support independent private boundaries without a shared Place, schedules, temporary overrides, optional delayed arrival and departure disclosure, and separate current and historical controls. Overlaps default to the most restrictive applicable rule unless explicitly configured otherwise. Ordinary preferences resume on exit. Show active rules to the person sharing, offer recipient previews and integrate with the [Account Experience Simulator](#area-sim) using safe examples. Evaluate rules before distribution. Never disclose a hidden zone’s name or existence, or reconstruct unauthorized locations through history, routes, Timeline, notices, search or Steward. Disclosed guardian management and emergency sharing policies are preserved.
+
+Acceptance example: simulate a private boundary overlapping a named workplace. An authorized label-only recipient sees At Work without coordinates outside the private boundary, no zone identity or location inside it, and the permitted status again after exit. An approximate-only recipient never receives the workplace label. History and derived views cannot reveal the hidden segment.
+
+**Privacy check-up (added 13 December 2026, IDEA-320).** An optional yearly check-up prompts each person to review who sees their location, profile, posts and other shared data, using the [Account Experience Simulator](#account-simulator).
 
 [Decision finder](#decisions)
 
@@ -1336,6 +1417,12 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Show everyone, person detail, last update, accuracy, sharing status, named places, nearby search, trips and optional history.
 - [ ] Differentiate stale, paused, permission denied and no fix. Avoid implying a person is currently at an old location.
 - [ ] Per-group precision and duration, disclosed guardian controls and separately authorized history.
+- [ ] Journeys: “I'm leaving now”, saved journeys, ETA sharing with chosen recipients or event attendees, pickup proximity alerts, arrival and delay notices, incoming journeys on authorized Home tiles and displays ([journeys](#journeys)). (IDEA-040, IDEA-042)
+- [ ] Road-based arrival prediction where data is available, optional self-hosted routing, manual fallback and stale or unavailable labels. (IDEA-041)
+- [ ] Battery-aware sharing with conservation profiles and freshness indicators; battery level shared only by separate permission. (IDEA-043)
+- [ ] Location Privacy Zones: per person and group exact, approximate, city-only, named place, custom status or hidden, with private boundaries and separate current and history controls ([privacy zones](#privacy-zones)). (IDEA-049)
+- [ ] Drive mode on the phone uses the drive state Map already detects ([XC-DRIVE](#xc-drive)). (IDEA-300)
+- [ ] Optional yearly privacy check-up: review who sees your location, profile, posts and other shared data ([06F](#d-06f)). (IDEA-320)
 - [ ] Add a feature…
 
 #### Functions
@@ -1344,24 +1431,27 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Share a location with selected groups, review recipients, pause or stop. End related subscriptions and expire old snapshots.
 - [ ] Handle no positions, a single marker, distant members and a failed map provider without hiding useful text status.
 - [ ] Show who can see a position now, at which precision, and whether each viewer can see saved routes.
+- [ ] Start a journey in one tap; choose recipients, destination and whether to add temporary live location, each separately. (IDEA-040, IDEA-042)
+- [ ] Opt in to start a journey automatically on leaving a designated Place. (IDEA-040)
+- [ ] Preview what each recipient sees under the active privacy-zone rules before saving them. (IDEA-049)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** A profile does not grant location. Check the effective sharing policy, disclosed management, OS permission and viewer grants separately. Enforce precision and history limits on alerts, maps, exports and derived place names.
+**Rules.** A profile does not grant location. Check the effective sharing policy, disclosed management, OS permission and viewer grants separately. Enforce precision and history limits on alerts, maps, exports and derived place names. Departure notice, ETA and temporary live location are three separate grants; a journey ends on arrival, cancellation or timeout and never enables history. Privacy-zone rules are evaluated on the server before any position, label, notice, search result or Steward answer is produced; overlapping rules take the most restrictive unless configured otherwise. Battery percentage is its own permission.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `thereabouts` |
-| Records and storage | Live position (ephemeral, encrypted at rest), sharing settings per membership, location history (sensitive, opt-in), trips |
-| Actions | share position (audience, precision, duration), view map, view history (consented), pause sharing |
+| Records and storage | Live position (ephemeral, encrypted at rest), sharing settings per membership, location history (sensitive, opt-in), trips; journey (recipients, destination, ETA, expiry; separate grants for departure, ETA and live position); saved journey; privacy-zone rules and private boundaries (sensitive); battery-sharing settings |
+| Actions | share position (audience, precision, duration), view map, view history (consented), pause sharing; start, update, cancel or arrive a journey; save a journey; set privacy-zone rules; set battery sharing |
 | Clients | W A L; P (who's where) |
-| Tiles | `map`, `whoshome` |
-| Jobs and notifications | History retention purge (06G); stale-position greying |
+| Tiles | `map`, `whoshome`; `journeys` (incoming, authorized) |
+| Jobs and notifications | History retention purge (06G); stale-position greying; Journey ETA recalculation, delay and arrival notices, journey expiry; low-battery notice (opt-in) |
 | When switched off | Stops collection; keeps settings; history purged per retention |
 | Slice | [S19](#slices) |
 | Checks | QA-MAP |
@@ -1372,6 +1462,10 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Share in Cedar only. In Lake, direct view, Who’s home, map bounds, weather monitoring and Steward reveal neither a point nor an inferred place.
 - [ ] Give Lake city-only access and Cedar precise access. Route replay, bounding boxes and exports cannot reveal precise locations to Lake.
+- [ ] Start a saved trip from Pebble and share departure and ETA with a selected recipient, but not position. A significant delay updates the recipient without exposing coordinates. An unapproved display shows nothing. Arrival, cancellation or timeout stops updates without changing standing permissions or enabling history. (IDEA-040, IDEA-042)
+- [ ] During a pickup, update the recipient’s ETA without sending coordinates. If routing fails, label the estimate stale or unavailable and allow a manual estimate. (IDEA-041)
+- [ ] In low-power mode, show a timestamp to a location recipient without exposing unshared battery status. Check configured safety-session behavior independently from ordinary update throttling. (IDEA-043)
+- [ ] Simulate a private boundary overlapping a named workplace. An authorized label-only recipient sees At Work without coordinates outside the boundary, nothing inside it, and the permitted status again after exit. An approximate-only recipient never receives the label. History and derived views cannot reveal the hidden segment. (IDEA-049)
 
 <a id="area-fences"></a>
 #### Places, fences and reminders
@@ -1434,6 +1528,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Use separate IDs for a place, a personal reminder and a task link. Display what will break before archiving a place. Do not infer that permission to assign work authorizes tracking someone.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-044 Place hours: time-of-day and weekday conditions ([06H](#d-06h)) already support school-hour alerts; test a crossing outside the window.
+
 ##### Build contract
 
 | | |
@@ -1479,6 +1575,10 @@ Make a deliberate request for help or a routine check-in easy to send and easy t
 
 Acceptance example: in test mode, simulate a missed check-in and an expired grace period. Show the simulated escalation without sending real emergency alerts. A simulated delivery without a reply must not count as acknowledgment. If connectivity prevents sending a real alert, warn the sender and keep the manual call option available without initiating a call.
 
+**Safe Journey (added 13 December 2026, IDEA-048).** An explicitly started Safe Journey with chosen trusted recipients, a destination or a duration-only session, temporary live sharing, ETA, watcher acknowledgment, configurable check-ins, extensions, manual safe arrival, optional arrival detection, missed-arrival warnings and escalation, accessible SOS, supported Pebble and Index 01 actions, and automatic expiry. A request to watch is distinct from a watcher's acknowledgment; unacknowledged, stale and offline states are shown clearly. Never contact emergency services automatically.
+
+Acceptance example: start a duration-only session. Do not imply anyone is watching before acknowledgment. Simulate lost connectivity, expiry and missed check-in escalation with no real emergency contact. Verify temporary sharing ends.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1500,6 +1600,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Separate SOS from ordinary check-ins, expected arrival windows, Pickup, Call me and lightweight nudges.
 - [ ] Large deliberate activation, clear cancellation, recipients, send state and individual acknowledgments.
 - [ ] Distinct alert delivery and acknowledgment states, safety timers and a no-alert rehearsal mode.
+- [ ] Check-in schedules can follow Day Profiles; protected safety checks stay on through profile changes and Away mode ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007)
+- [ ] Safe Journey: a watched walk or trip with chosen recipients, check-ins, extensions, safe-arrival confirmation, escalation and automatic expiry; builds on [journeys](#journeys). (IDEA-048)
+- [ ] Urgent exceptions to drive mode let safety alerts through as the person configures ([XC-DRIVE](#xc-drive)). (IDEA-300)
 - [ ] Add a feature…
 
 #### Functions
@@ -1508,6 +1611,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Label pending, sent, seen and resolved separately. Do not claim help is coming because someone opened a notification.
 - [ ] Keep failed sends visible with a retry and an explanation that family messaging does not contact emergency services.
 - [ ] Show exactly which contacts and temporary fields a check-in or SOS will use, then track each outcome independently.
+- [ ] Show “Waiting for someone to watch” until a recipient acknowledges; then show who is watching. Ending the session stops the temporary sharing. (IDEA-048)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -1516,13 +1620,15 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Use independent initiate, receive, acknowledge and manage grants. Do not silently attach coordinates or notify every group. Resolve quiet-hours exceptions explicitly. Use test endpoints only in rehearsals.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-046 SOS practice mode: the no-alert rehearsal is required ([06I](#d-06i)); test that practice never sends, queues or escalates an actual SOS. IDEA-047 Emergency card: configurable lock-screen cards are already planned where supported; test selected fields only, with no new guardian override.
+
 #### Build contract
 
 | | |
 |---|---|
 | Key | `safety` |
-| Records and storage | Check-in, check-in plan, SOS episode, ride request, nudge (sensitive for location parts) |
-| Actions | check in, start SOS, acknowledge SOS, plan check-in window, request ride, send nudge |
+| Records and storage | Check-in, check-in plan, SOS episode, ride request, nudge (sensitive for location parts); Safe Journey session (recipients, acknowledgments, check-ins, expiry) |
+| Actions | check in, start SOS, acknowledge SOS, plan check-in window, request ride, send nudge; start, extend or end a Safe Journey; acknowledge watching |
 | Clients | A L P; W view and acknowledge |
 | Tiles | `checkin`, `sos`, `nudges`, `ride` |
 | Jobs and notifications | Missed check-in alert; SOS escalation (bypasses quiet hours) |
@@ -1536,6 +1642,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Simulate a network outage on a child tablet. No false sent indicator. A retry and a second acknowledgment from one recipient create one incident and one receipt for that person.
 - [ ] In rehearsal, disconnect the phone after a watch request. Neither pending delivery nor stale location is presented as confirmed.
+- [ ] Start a duration-only Safe Journey. Do not imply anyone is watching before acknowledgment. Simulate lost connectivity, expiry and missed check-in escalation with no real emergency contact. Verify temporary sharing ends. (IDEA-048)
+- [ ] v1.0 manual SOS and safety sessions work on their own, and nothing in the app implies automatic crash or fall detection is active (IDEA-045 is after v1.0).
 
 <a id="area-chat"></a>
 ### Chat
@@ -1575,6 +1683,10 @@ Disabling supervision stops access to subsequent messages. A guardian who was au
 
 Acceptance example: messages sent before, during and after supervision are A, B and C. After supervision ends, the still-authorized guardian can read only B. Once their guardian authority is revoked, they can no longer read B through supervision.
 
+<a id="account-handover"></a>**Managed Account Handover (added 13 December 2026: IDEA-322, [Q12](#ideas-review); supersedes the earlier recommendation to leave it for later).** A guided handover for coming of age, changing caregiving arrangements and adults moving to independent account management. It starts manually or from a configurable age or date that prompts a review only; rights never change by age alone. The guardian and account holder are told in advance; restrictions and proposed changes are explained; independent credentials and recovery are set up; and existing access, supervised conversations, location and history grants, Health and financial sharing, devices, integrations and guardian settings are reviewed. When the handover completes, guardian management and Chat Supervision end, guardian-specific access is revoked (including to historical supervised messages, as above), managed Launcher restrictions are removed or revised, and personal privacy and sharing controls pass to the account holder. Selected voluntary sharing can continue. Identity, records, history and family membership are preserved, and the person can later join or create another group under the ordinary rules. Exceptional Server Admin safeguards are unchanged.
+
+Acceptance example: a scheduled birthday triggers a review, not a permission change. After independent recovery is set up and the handover completes, the former guardian cannot use supervision to read previously supervised messages. The account holder keeps their history, family calendar and chosen voluntary shares and controls their own privacy.
+
 [Decision finder](#decisions)
 
 <a id="d-06j"></a>
@@ -1589,6 +1701,8 @@ Distinguish group-wide channels, private direct messages and private multi-perso
 Support guardian-approved contact lists for managed children where enabled. Let children request contact approval and notify guardians of new requests. An adult joining the group does not by itself grant permission to message a managed child. Provide blocking and reporting for inappropriate communication.
 
 Acceptance example: a new adult joins a group and cannot directly message a child restricted to approved contacts. The child can request approval and the guardian is notified. Approval permits communication within the applicable sending and receiving rules without changing Chat Supervision or granting cross-group access.
+
+**Extended 13 December 2026 (IDEA-062, IDEA-065, [§13](#ideas-review)).** **Scheduled messages** are held on the server with specific times and presets, recipient-local time where available, optional recurrence, attachments, editing, cancellation, a scheduled list and optional pre-send reminders. At delivery the server rechecks sender rights, membership, supervision and communication restrictions, attachment authorization and the destination; after a material audience change the message is held for the sender's review rather than sent. **Pinned messages:** personal pins and permission-controlled conversation pins, multiple pins, optional expiry, a pinned browser, jump to message, optional shared-pin notification, and pinned polls, photos, documents and linked records. Pinning never extends retention, grants history, exposes deleted or unauthorized content, grants access to a linked record or gives ordinary Group Admins private-chat moderation rights. The Board remains the place for persistent household notices.
 
 [Decision finder](#decisions)
 
@@ -1636,6 +1750,13 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Group-wide, selected-member and direct conversations; text, photos, reaction or nudge shortcuts, read receipts, per-thread notification and speech choices.
 - [ ] A separate Steward entry can be hidden without disabling assistance elsewhere.
 - [ ] Separate channel, direct and multi-person histories with visible supervision boundaries.
+- [ ] Turn a message, or a selected part of it, into a shopping item, task, chore, event, reminder, checklist item, Board post, note or Steward request, with an editable preview. (IDEA-060)
+- [ ] Polls in chat through [shared polls](#xc-polls). (IDEA-061)
+- [ ] Scheduled messages with presets, recipient-local time, optional recurrence, a scheduled list and cancellation ([06J](#d-06j)). (IDEA-062)
+- [ ] Voice message transcripts: on-demand local-first transcription, optional automatic transcription for permitted conversations, labelled as generated, with timestamp navigation, permitted search and separately marked corrections ([06BB](#d-06bb)). (IDEA-064)
+- [ ] Personal and conversation pins with a pinned browser and optional expiry ([06J](#d-06j)). (IDEA-065)
+- [ ] Add sent photos to a FamLogic album ([Picture frame and media](#area-media)). (IDEA-066)
+- [ ] Chat Supervision ends at a completed Managed Account Handover, including access to past supervised messages ([handover](#account-handover)). (IDEA-322)
 - [ ] Add a feature…
 
 #### Functions
@@ -1644,24 +1765,27 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Merge local sends, realtime echoes and retries by stable message ID. Group burst notifications without dropping messages.
 - [ ] Offer speak, dictate, stop and review. Make any immediate-send mode obvious and controlled. Preserve a draft through rotation or network loss.
 - [ ] Preview who must approve a private history grant, enforce its window and leave supervision notices visible.
+- [ ] Long-press a message, choose destination module, group and audience, and optionally extract dates, quantities and assignments with the [Quick Add](#xc-quickadd) rules or Steward; only the selected text goes into the new item unless more is chosen. Optional confirmation reply. (IDEA-060)
+- [ ] Hold a scheduled message for the sender's review if the conversation's audience changed materially before it was due. (IDEA-062)
+- [ ] Convert a transcribed voice message into a task. If transcription fails, the audio still plays. (IDEA-064)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Check thread membership and history windows for messages, attachments, thumbnails and receipts. Remove image location metadata before sharing. Supervision and exceptional Server Admin reads are neither participation nor impersonation. Uncertain legacy coverage belongs in protected migration review, not a retroactive grant.
+**Rules.** Check thread membership and history windows for messages, attachments, thumbnails and receipts. Remove image location metadata before sharing. Supervision and exceptional Server Admin reads are neither participation nor impersonation. Uncertain legacy coverage belongs in protected migration review, not a retroactive grant. A converted item carries only the selected content, never the sender, attachments or surrounding conversation unless chosen, and its back-link opens only for people who may already read the message. Transcripts inherit the message's access, supervision, history, retention and deletion; deleting for everyone removes the transcript. Pins and scheduled messages are rechecked against current membership and history windows ([06K](#d-06k)).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `chat` |
-| Records and storage | Conversation, participant, message, attachment (encrypted), read state, reaction, supervision interval |
-| Actions | start conversation, send, edit, delete (06L), react, add participant with history choice (06K), supervise (guardian, prospective) |
+| Records and storage | Conversation, participant, message, attachment (encrypted), read state, reaction, supervision interval; scheduled message (server-held); pin (personal or conversation, optional expiry); transcript (generated, linked to its message); poll ([XC-POLLS](#xc-polls)) |
+| Actions | start conversation, send, edit, delete (06L), react, add participant with history choice (06K), supervise (guardian, prospective); convert message to item, schedule or cancel a message, pin or unpin, transcribe, create poll |
 | Clients | W A L; P quick replies; I with 06BC scope |
 | Tiles | `chat`, `convo.<id>` |
-| Jobs and notifications | Delivery outbox; retention per settings |
+| Jobs and notifications | Delivery outbox; retention per settings; Scheduled sends with recheck at delivery; pin expiry; transcription jobs |
 | When switched off | Hides chat; keeps conversations |
 | Slice | [S18](#slices) |
 | Checks | QA-CHAT, CHAT-01 |
@@ -1672,6 +1796,10 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Send a photo and two messages offline, reconnect, then reopen on web. Each appears once, reading position survives a refresh, and a removed participant cannot fetch a thumbnail.
 - [ ] Toggle supervision on and off. A guardian never sees an earlier unsupervised interval; a new participant cannot bypass unanimous consent.
+- [ ] Convert part of a private message into a shared shopping item. Other list members see only the selected text and cannot open the original message through the back-link. (IDEA-060)
+- [ ] Schedule a message, then add a participant to the conversation. The message is held for review rather than delivered to the new audience. A cancelled message never sends. (IDEA-062)
+- [ ] Transcribe a voice message locally and convert it into a task. Deleting the message for everyone removes transcript search results; a late participant without history access sees neither. (IDEA-064)
+- [ ] Pin a linked record in conversation. A newly added participant without history access cannot see an older pinned message, and a participant without record access cannot open it. (IDEA-065)
 
 <a id="area-feed"></a>
 ### Family Feed
@@ -1733,6 +1861,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Date-grouped entries for permitted arrivals, completed chores, trips, announcements and other chosen activity.
 - [ ] Separate short-lived delivery events from longer-lived history. A feed filter is not a privacy boundary.
 - [ ] Chronological social and activity views with independent source visibility and retention.
+- [ ] Kudos posts: anyone permitted to post can thank someone, optionally privately. Authorized adults may attach stars; stars proposed by a child or Steward wait for adult approval before crediting ([06Y](#d-06y)). No leaderboards or kudos counts by default. (IDEA-067)
 - [ ] Add a feature…
 
 #### Functions
@@ -1740,6 +1869,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Open a source item with the same authorization as its home module. Let people select categories and dates.
 - [ ] Redact obsolete entries and derived totals after access changes. Avoid a visible gap label that discloses the kind of hidden record.
 - [ ] Open posts from their source, filter by category, and suppress expired or no-longer-authorized projections.
+- [ ] A correction to kudos stars is a linked reversal in the rewards ledger, never an edit of history. (IDEA-067)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -1747,6 +1877,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** The prototype's timeline.go describes the family feed, not the Timelines clock. Keep a source reference, event time and scoped projection; do not permanently duplicate private descriptions in a shared event body.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-068 “On this day”: Memories already cover prior-year posts ([06N](#d-06n)); confirm opt-in, exclusions and current permissions before resurfacing photos.
 
 #### Build contract
 
@@ -1768,6 +1900,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] After a source is made private, reopen an older feed page and query its badge. Neither text, name nor count survives for former viewers.
 - [ ] An expired activity disappears from a weekly summary without deleting its source or revealing a private message.
+- [ ] A child gives kudos with proposed stars; nothing is credited until an authorized adult approves. A later correction appears as a linked reversal. No ranking appears. (IDEA-067)
 
 <a id="area-board"></a>
 ### Bulletin Board
@@ -1793,6 +1926,10 @@ Keep persistent notices separate from the chronological Family Feed. Support mul
 
 Acceptance example: an authorized family board tile reflects a changed meal plan without republishing. A required announcement rotates onto the kitchen display without marking anyone as having acknowledged it. When one member explicitly acknowledges, the publisher sees only that member credited.
 
+**Extended 13 December 2026 (IDEA-069).** A notice can be linked to a calendar event and expire at its start, its end or a set offset after. Rescheduling moves the expiry. On cancellation the publisher chooses to expire it, keep it or mark it Cancelled. Expired notices are archived, never deleted. A viewer without access to the event sees only the expiry date, not event details.
+
+<a id="announcements"></a>**Announcement & Acknowledgment (added 13 December 2026: IDEA-070, revised from doesn't-fit, option C).** Optional and comprehensive; ordinary Board posts stay informal by default. Distinguish published, confirmed device delivery, deliberate opening by an identified recipient, explicit acknowledgment and expiration. Tracking opens is configurable and disclosed. Authorized publishers can request no, optional or required acknowledgment, choose recipients and deadlines, and designate which responses count (Understood, question, need help, cannot do this, remind me later or custom). Support optional reminders and escalation to an authorized guardian or coordinator, read-aloud and picture assistance, optional Pebble controls, integration with household announcements ([Family display](#area-display), IDEA-243), authorized individual history, revision-specific acknowledgments with renewed confirmation for material changes, and visibly pending offline responses. Only authorized viewers may inspect individual status. Require identification on shared devices. Display, rotation, speech or opening alone never counts as acknowledgment. No gaze, microphone or attention monitoring. Acknowledgment is not proof of comprehension. This extends **Required reading** above.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1813,6 +1950,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Independent group-bound board tiles, optional notification, expiry or archive, author and publication time. Use active theme colors rather than a fixed yellow note.
 - [ ] Preserve earlier sticky-note content and subsequent board history.
 - [ ] Named boards with scheduling, acknowledgments and permission-aware pinned tiles.
+- [ ] **Note tile:** a personal or shared free-text sticky note shown as a live Home tile, backed by one Board note and inheriting its permissions and editing. (IDEA-025)
+- [ ] Notices linked to a calendar event expire with it (start, end or an offset), follow reschedules, and are archived rather than deleted. (IDEA-069)
+- [ ] Announcement & Acknowledgment: none, optional or required acknowledgment, chosen recipients and deadlines, counting responses, reminders and escalation, revision-specific acknowledgments ([announcements](#announcements)). (IDEA-070)
+- [ ] Polls on boards through [shared polls](#xc-polls). (IDEA-061)
 - [ ] Add a feature…
 
 #### Functions
@@ -1820,24 +1961,27 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Open the target board, show the selected group by name and compose without a redundant whole-family question. Keep Send a notification optional.
 - [ ] Show authorized boards from different groups side by side with clear origin labels. Recheck access at render and tap. Ask for one destination when posting from a combined view.
 - [ ] Offer personal, shared and group-wide boards; distinguish a display rendering from a person acknowledging a post.
+- [ ] Edit the note from the tile or the Board; both show the same note, never a second copy. (IDEA-025)
+- [ ] When a linked event is cancelled, ask the publisher to expire the notice, keep it or mark it Cancelled. (IDEA-069)
+- [ ] Respond to an announcement with a chosen response; a response configured not to count leaves the acknowledgment open. Offline responses show as pending until synced. (IDEA-070)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Child presets start with eligible reading, not posting or editing. Apply explicit overrides. Each board retains its own group, notification choice and access policy even when neighboring tiles show another group.
+**Rules.** Child presets start with eligible reading, not posting or editing. Apply explicit overrides. Each board retains its own group, notification choice and access policy even when neighboring tiles show another group. Only authorized viewers see individual acknowledgment status. Opening, display, rotation or speech never counts as acknowledgment; on shared devices the responder must be identified ([04B](#d-04b)). A material edit asks for fresh acknowledgment and keeps the earlier history.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `board` |
-| Records and storage | Board, post (text, image, expiry), per-tile source and notification setting |
-| Actions | post, edit own, remove (own or manager), pin, set expiry, restore |
+| Records and storage | Board, post (text, image, expiry), per-tile source and notification setting; event link and expiry rule; acknowledgment request (recipients, deadline, counting responses, revision); per-recipient delivery, open and acknowledgment state |
+| Actions | post, edit own, remove (own or manager), pin, set expiry, restore; link notice to event, request acknowledgment, respond, view individual status (authorized) |
 | Clients | W A L D |
-| Tiles | `board.<id>` |
-| Jobs and notifications | Expiry; notification on new post |
+| Tiles | `board.<id>`; `note.<id>` (one Board note) |
+| Jobs and notifications | Expiry; notification on new post; event-linked expiry; acknowledgment reminders and escalation |
 | When switched off | Posts hidden, kept |
 | Slice | [S21](#slices) |
 | Checks | QA-BOARD |
@@ -1848,6 +1992,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Two groups have identically named boards. Switch via the tile, post once with notifications off, then return. No content crosses boards and no alert is queued.
 - [ ] Permit posting for one child by override. Another child inherits view-only access and a slideshow awards neither an acknowledgment.
+- [ ] Edit the Board note and see the change reflected on the tile without a second copy. Revoking access hides the note. (IDEA-025)
+- [ ] Reschedule a linked event and verify the notice expiry follows. Cancel it and see the publisher prompt. A viewer without event access sees no event title or details. (IDEA-069)
+- [ ] Rotate a notice on the kitchen screen without crediting anyone. An identified recipient opens it and selects a response configured not to count. A subsequent explicit qualifying response offline stays pending until sync and credits only that person and revision. A material edit requests fresh acknowledgment without erasing the original history. (IDEA-070)
 
 <a id="area-cal"></a>
 ### Calendar
@@ -1884,6 +2031,8 @@ Support proposed alternative dates and times, scheduling conflict detection and 
 
 Acceptance example: a birthday party is visible to the household, but only invitees appear on the RSVP list. One optional guest accepts and sees the same event in their calendar. A cake pickup task is assigned separately. When the organizer proposes a new time, a private appointment appears only as a scheduling conflict, not by title or details.
 
+**Extended 13 December 2026 (IDEA-080, IDEA-081, IDEA-085, [§13](#ideas-review)).** **Leave-by reminders** use supported travel estimates or manual durations, configurable preparation and arrival buffers, optional location awareness and [journey](#journeys) integration; continuous tracking is not required. **Who's driving:** drop-off and pickup drivers are assigned on events through the existing Assign control; unassigned rides feed conflict hints; the driver receives leave-by reminders and can start ETA sharing in one tap; ride offers can be accepted or declined and handovers are recorded. Seeing the driver grants passengers no access to the driver’s location. **Conflict hints** are configurable and advisory: overlapping transport duties, too little travel time, chores assigned during absences, routine overlaps and pickup or work conflicts. They never block or reassign automatically, use only authorized availability without exposing private details, and work without AI; Steward may suggest alternatives.
+
 [Decision finder](#decisions)
 
 <a id="d-06r"></a>
@@ -1919,6 +2068,14 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Day, week, month and agenda views; personal, optional work, family and external layers. Remember chosen layers by membership across devices.
 - [ ] All-day and timed events, repeats and exceptions, reminders, a single-day Routines overlay and explicit read-only feeds.
 - [ ] Layered calendars, selective invitations and controlled guest access.
+- [ ] School and other calendars drive Universal Day Profiles, including per-child school calendars and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007, IDEA-008)
+- [ ] Multi-event **countdown tile** for linked calendar events, custom dates, recurring birthdays and anniversaries, with icons, photos, colours, sizes, date or manual order, optional progress bars, day/hour/minute display and optional milestone alerts, on Home, Family Display and Easy Viewing, including a child-friendly sleeps view. (IDEA-026)
+- [ ] Leave-by reminders from a travel estimate or manual duration, with preparation and arrival buffers ([06Q](#d-06q)). (IDEA-080)
+- [ ] Drop-off and pickup drivers on events, ride offers, recorded handovers and one-tap ETA sharing for the driver ([06Q](#d-06q)). (IDEA-081)
+- [ ] A birthday and anniversary layer, toggled on its own, from permitted profile and contact birthdays, weddings, adoptions, pet birthdays and adoption dates, and custom significant dates, deduplicated, with advance reminders. (IDEA-084)
+- [ ] Advisory conflict hints for rides, travel time, absences, routines and pickup or work clashes, without AI ([06Q](#d-06q)). (IDEA-085)
+- [ ] When an event of a chosen category or series is created, offer the linked packing template for review ([Checklists](#area-check)). (IDEA-083)
+- [ ] Temporary dietary restrictions from event RSVPs feed meal planning ([dietary](#dietary)). (IDEA-125)
 - [ ] Add a feature…
 
 #### Functions
@@ -1927,24 +2084,28 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Keep one shared event. Display it as an authorized layer rather than cloning it into private calendars.
 - [ ] Edit one occurrence, future occurrences or the series with an impact preview. Preserve external UID and source ownership.
 - [ ] Preview visibility, invitations, responsibilities and notifications separately; support a local calendar file when guest pages are unreachable.
+- [ ] Reorder a countdown tile's events by date or by hand; a countdown never creates a running timer ([Timers & Stopwatches](#area-timers)). (IDEA-026)
+- [ ] Assign a driver; swap the drive to someone else, who accepts or declines; the handover is recorded. (IDEA-081)
+- [ ] Show a conflict as busy time only when the other event is private. (IDEA-085)
+- [ ] Show ages or anniversary years only when permitted. (IDEA-084)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Calendar selection is meaningful. Distinguish opening a generic Add action from deliberately adding to Family. Removing the last recipient requires explicit confirmation of the wider scope. Respect time zone, date-only boundaries, recurrence exceptions and stale feed state.
+**Rules and implementation notes.** Calendar selection is meaningful. Distinguish opening a generic Add action from deliberately adding to Family. Removing the last recipient requires explicit confirmation of the wider scope. Respect time zone, date-only boundaries, recurrence exceptions and stale feed state. A driver assignment is a responsibility (03E), not a location grant. Conflict hints read only availability the viewer may see. The birthday layer is derived from Profiles, Contacts and Pets under their own field permissions and never exposes an age or birth year on birthday-only access.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `calendar` |
-| Records and storage | Calendar (layer), event with UID, RRULE, exceptions, time zone; invitation; external subscription; CalDAV mapping |
+| Records and storage | Calendar (layer), event with UID, RRULE, exceptions, time zone; invitation; external subscription; CalDAV mapping; ride assignments (drop-off, pickup, handovers); leave-by settings; derived birthday and anniversary layer; event-category link to packing templates |
 | Actions | create personal/shared event, invite, respond, edit series or occurrence, subscribe to .ics, sync via CalDAV |
 | Clients | W A L D; I |
-| Tiles | `calendar`, `today`, `countdown` |
-| Jobs and notifications | Feed refresh; reminders; invitation emails if configured (06R) |
+| Tiles | `calendar`, `today`, `countdown`; multi-event `countdown` (IDEA-026) |
+| Jobs and notifications | Feed refresh; reminders; invitation emails if configured (06R); leave-by reminders; conflict hints |
 | When switched off | Stops reminders and feeds; events kept |
 | Slice | [S17](#slices) |
 | Checks | QA-CAL |
@@ -1955,6 +2116,11 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Create a family event for two participants. Only those participants and authorized managers can access it as allowed; no personal copy exists. Revoke one participant and confirm the layer, reminder and export agree.
 - [ ] Revoke a guest link and confirm the page stops working without implying that an already downloaded calendar file was erased.
+- [ ] Show a recurring birthday and a one-off holiday on one tile; change order and show a sleeps visualization on an authorized display without creating active timers. (IDEA-026)
+- [ ] With location disabled, use a manual travel duration and an arrival buffer to issue a leave-by reminder before the appointment. (IDEA-080)
+- [ ] Assign Dad as pickup driver; he gets the leave-by reminder. A swap to Mum is accepted and recorded. Passengers see the driver name but no location unless separately shared. (IDEA-081)
+- [ ] A person listed in Profiles and Contacts appears once in the birthday layer. Birthday-only access does not expose age or birth year. (IDEA-084)
+- [ ] Flag competing rides without AI or automatic reassignment. Reveal only authorized busy time for a private appointment, not its title. (IDEA-085)
 
 <a id="area-travel"></a>
 ### Trip Planner
@@ -1995,6 +2161,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Ordered day trips, road trips or vacations with optional times, stops, lodging, rest breaks, notes, packing lists and chosen travelers.
 - [ ] Keep planned stops distinct from recorded routes and optional live location.
 - [ ] A Trip Overview connecting itinerary, lodging, preparation, authorized costs and archived memories.
+- [ ] Trip day pages as an editable display and Home template: today's itinerary, next stop and ETA, destination weather and today's checklist items ([06AX](#d-06ax)). (IDEA-087)
+- [ ] Journey ETAs and destination weather summaries for trips ([journeys](#journeys), [06AO](#d-06ao)). (IDEA-041, IDEA-051)
+- [ ] Trip summaries from shared expense arrangements ([shared expenses](#shared-expenses)). (IDEA-182)
 - [ ] Add a feature…
 
 #### Functions
@@ -2009,6 +2178,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules.** Require a deliberate action to publish anything to a wider group. Link authorized events once by trip and stop IDs. Specify an offline essentials cache under 04D; compare route providers separately.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-086 Trip budget and shared expenses: trip budgets, split expenses and Budget links are explicit in [06S](#d-06s); verify one purchase appears once across both views. IDEA-088 Travel documents: private travel attachments already fit Trip Overview; test offline access and that joining a trip does not grant document access.
 
 #### Build contract
 
@@ -2030,6 +2201,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.
 - [ ] A traveler can see the shared itinerary without gaining access to the organizer’s receipt, historical route or private document.
+- [ ] On a holiday-rental TV, show today’s itinerary and next stop from the trip day template while hiding confirmation numbers and documents. Edit the template without affecting the source trip. (IDEA-087)
 
 <a id="area-tasks"></a>
 ### Tasks
@@ -2132,6 +2304,10 @@ Support drag-and-drop prioritization, bulk editing and reassignment, snoozing an
 
 Acceptance example: entering “Buy batteries” and pressing Enter creates a task with no additional form or deadline. An authorized adult can assign it to a child who cannot create tasks. The child can complete the assigned task without gaining task creation rights.
 
+**Extended 13 December 2026 (IDEA-108).** Prerequisites are expanded across Tasks and, where appropriate, Chores, Checklists and Routines: multiple prerequisites and cross-person sequences, automatic availability when prerequisites are met, optional ready notifications, optional ready-only filtering, discoverable blocked work with reasons, expandable dependency sequences, circular dependency prevention and authorized bypass that never falsely completes a prerequisite. Visibility permissions are respected: a blocked reason never reveals a prerequisite the viewer may not see.
+
+Acceptance example: one person completes the last prerequisite and the next assignee sees the ready task. A circular dependency is blocked. An authorized override does not mark any outstanding prerequisite complete.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2149,6 +2325,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] One-off task, optional due time, link, place or time reminder, assignee, notes and explicit completion.
 - [ ] No recurrence or due date by default. Default to private where enabled if no audience, assignment or destination was chosen. Otherwise preview the authorized shared destination. A tag alone never changes this.
 - [ ] Title-only creation with optional scheduling, dependencies, evidence and approval.
+- [ ] Quick Add from anywhere ([XC-QUICKADD](#xc-quickadd)), snooze shortcuts ([XC-SNOOZE](#xc-snooze)) and Undo ([XC-UNDO](#xc-undo)). (IDEA-002, IDEA-005, IDEA-004)
+- [ ] Task dependencies across people and, where appropriate, chores, checklists and routines, with ready notifications, a ready-only filter and blocked reasons ([06U](#d-06u)). (IDEA-108)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2185,6 +2363,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Add a private task with no deadline. Advance the date, sign out, sign in on web, then complete it. It survives until completion and never appears on a family display.
 - [ ] Assign work to someone with completion but no creation grant; completing must not let them create a second task.
+- [ ] One person completes the last prerequisite and the next assignee sees the ready task. Block a circular dependency. An authorized override does not mark any outstanding prerequisite complete. (IDEA-108)
 
 <a id="area-check"></a>
 #### Checklists
@@ -2208,6 +2387,10 @@ Support expandable categories and sections, drag-and-drop ordering, optional qua
 
 Acceptance example: checking milk on a shared grocery list updates everyone’s view. On an individual packing list, one child checking socks leaves the other child’s socks unchecked. An authorized parent can see both children’s progress separately. A party checklist can mix shared preparations with a cake pickup assigned to one person.
 
+**Extended 13 December 2026 (IDEA-109).** Recurring checklists start a fresh occurrence on a daily, weekly, monthly or custom schedule or by Day Profile, with a configurable reset time, optional early manual reset and optional carryover. Completion history, assignments, categories, attached instructions and the shared or individual progress mode are preserved. Duplicate rewards are prevented and a late offline update applies only to its own occurrence. A recurring checklist stays distinct from a recurring chore, and a reusable checklist can be attached to a chore.
+
+Acceptance example: start a new weekly checklist attached to a chore. Prior history and instructions are preserved. A late offline check from last week changes only that occurrence and cannot award twice.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2227,6 +2410,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Named lists, sections, ordered items, optional links, checkboxes or reference bullets; repeatable Home tiles, each targeting a chosen list.
 - [ ] Distinguish a shared collective checklist from linked individual progress. Label the mode; never infer it from the number of people.
 - [ ] Shared, individual and assigned-item modes with progress attribution and reusable templates.
+- [ ] Packing templates linked to event categories or recurring events; a matching new event offers the checklist for review and each acceptance makes a fresh copy for the right person. Works with Day Profiles and custody schedules; no AI. (IDEA-083)
+- [ ] Recurring checklists that reset on a schedule or Day Profile into a fresh occurrence, keeping history, assignments and instructions; attachable to a chore ([06V](#d-06v)). (IDEA-109)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2235,6 +2420,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Insert an item while other people are working. Propagate the definition to active views but preserve each person's ticks in individual mode.
 - [ ] Reorder without changing IDs. Make a repeating checklist a Routine after confirmation.
 - [ ] Offer individual mode for packing, shared mode by default, and identify who checked each line and when.
+- [ ] Accepting an offered packing list creates a new assigned checklist; the template is unchanged. Nothing is attached without review. (IDEA-083)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
@@ -2263,6 +2449,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Two siblings use individual progress. One completes a step; a parent adds another. Both see the new step, but only one has the original tick. A read-only observer cannot tick it.
 - [ ] Check one personal packing item. A different participant remains unchecked, while a shared grocery line updates for both.
+- [ ] Create a swimming event; the swim-kit template is offered, and accepting creates a new assigned checklist without changing the template. (IDEA-083)
+- [ ] Start a new weekly checklist attached to a chore. Preserve prior history and instructions. A late offline check from last week changes only that occurrence and cannot award twice. (IDEA-109)
 
 <a id="area-chores"></a>
 #### Chores
@@ -2294,6 +2482,8 @@ Provide configurable deadlines, reminders and missed-chore handling, optional ph
 
 Acceptance example: an unassigned car wash is available for an eligible member to claim. A retry of the same completion credits the performer only once. A one-time substitute for a rotating chore receives the credit without permanently changing the rotation order.
 
+**Extended 13 December 2026 (IDEA-101, IDEA-102, IDEA-111, [§13](#ideas-review)).** **Fairness view:** a weekly view for authorized adults of how household work is shared, using a configurable effort measure (count, estimated minutes, weights or stars). Adult chores count. Excused days (vacation, illness, custody) are not counted against anyone. No leaderboard; private to authorized adults by default. **Chore marketplace:** Open chores may carry optional bonus stars that can increase until claimed. Claims are first come, first served, decided atomically on the server: simultaneous claims yield one winner and no double payout. Optional fallback to rotation and claim release. Bonus payouts are approved by an adult through the normal rewards ledger. **Seasonal chores:** annually repeating active date ranges set by the user (hemisphere-neutral), optionally following Day Profiles. Out-of-season chores are hidden from active views but keep their history.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2315,6 +2505,12 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Cadence, actionable window, rotation or named assignment, optional claim, reminders, completion history, end conditions and links to assets.
 - [ ] Separate skip, missed, completed, undo and retired states. Avoid deleting a schedule to pause it.
 - [ ] Recurring work with rotation preview, exclusions, substitutes and actual-performer credit.
+- [ ] Chores follow Day Profiles and Away mode: excused days aren't missed, essentials are kept or reassigned ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007)
+- [ ] Weekly fairness view for authorized adults with a configurable effort measure; adult chores count, excused days don't; no leaderboard ([06W](#d-06w)). (IDEA-101)
+- [ ] Chore marketplace: Open chores with optional bonus stars that can grow until claimed, optional fallback to rotation and claim release ([06W](#d-06w)). (IDEA-102)
+- [ ] Seasonal chores with yearly active date ranges, optionally following Day Profiles ([06W](#d-06w)). (IDEA-111)
+- [ ] The rotation engine also rotates meal cooks for a linked meal plan ([Meals](#area-meals)). (IDEA-129)
+- [ ] Bill responsibilities appear as linked chores; ticking one never marks the bill paid ([06AV](#d-06av)). (IDEA-180)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2323,20 +2519,24 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Display the responsible person and whether a parent recorded completion on their behalf. Confirm reassignment and retirement.
 - [ ] Recalculate upcoming obligations without rewriting historical credit.
 - [ ] Apply a one-off substitute to the intended occurrence and preview the next rotation before accepting.
+- [ ] Two members claim the same open chore at once: one wins, the other is told it's taken, and one bonus is paid after adult approval. (IDEA-102)
+- [ ] Out-of-season chores leave active views and return when their range starts; their history stays readable. (IDEA-111)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Use a stable occurrence identity and a separate award record. A repeated tap, an offline replay or a second screen must not award twice. Changing an asset rule updates only work created by that rule.
+**Rules and implementation notes.** Use a stable occurrence identity and a separate award record. A repeated tap, an offline replay or a second screen must not award twice. Changing an asset rule updates only work created by that rule. A marketplace claim is a single server-side compare-and-set; retries and offline claims cannot produce two winners or two payouts. Seasonal ranges are evaluated in the group's time zone and tested across the year boundary, including devices that were offline. The fairness view is visible only to authorized adults unless shared.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-100 Photo proof: photo evidence and parental approval are explicit in [06W](#d-06w); exercise optional proof without posting it to the Feed. IDEA-110 Grown-up chores: use the same eligible-member assignment and completion rules for adults; include an adult in the rotation test.
 
 ##### Build contract
 
 | | |
 |---|---|
 | Key | `tasks.chores` |
-| Records and storage | Chore definition, rotation, occurrence, completion with evidence, reward value |
+| Records and storage | Chore definition, rotation, occurrence, completion with evidence, reward value; bonus offer and claim (marketplace); seasonal active range; effort measure |
 | Actions | create, assign/rotate, complete with note or photo, approve (if required), skip, end occurrence |
 | Clients | W A L D; P; I |
 | Tiles | `chores` |
@@ -2351,6 +2551,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Complete the same occurrence from two devices, replay the request and undo once. There is one completion and at most one matching credit and reversal; the next occurrence still exists.
 - [ ] Two people claim the same open occurrence concurrently. Resolve the conflict without a duplicate completion or payout.
+- [ ] Advance a seasonal chore across the year boundary with one device offline; it activates once, in season, and its history survives. (IDEA-111)
 
 <a id="area-routines"></a>
 #### Routines
@@ -2369,6 +2570,12 @@ Turn a repeatable sequence into a fresh run without losing its instructions or h
 At the end of a scheduled run, mark unfinished steps incomplete without a penalty. Offer optional carryover. Choosing another routine from a tile runs it once; changing the default takes a separate action.
 
 Acceptance example: An unfinished bedtime step is marked incomplete without a penalty. Running a different routine once from the tile leaves the original shortcut unchanged.
+
+<a id="guided-routines"></a>**Guided routine mode (added 13 December 2026: IDEA-106, [Q06](#ideas-review) option C).** A fully integrated guided mode for children and adults, explicitly optional and configurable; ordinary untimed checklists stay usable without it ([REQ-09](#s3)). Steps can be untimed, suggested-duration or minimum-duration. Offer configurable picture countdowns (bars, rings or visual clocks), independent visual, audible and tactile cues, spoken instructions, gentle expiry alerts, pause and resume, extra-time and assistance requests. Offer distraction-free full screen, the next step presented after confirmed completion, overall progress and an estimated finish, and optional redistribution of remaining suggested time. Integrate with Daily Timeline, authorized single- or multi-person Family Display, a configurable Launcher foreground, Pebble step, time and completion controls, and an authorized parental view of the current step and help requests. Timing uses [Timers & Stopwatches](#area-timers). Expiry never marks a step done or advances it as completed. No automatic overtime penalty; the routine-end rules above still apply.
+
+**Done for today (added 13 December 2026, IDEA-107).** An optional celebration when a person finishes a routine or their chores, configurable per person, device and routine. It respects reduced motion and quiet hours, can be dismissed instantly, never blocks the screen, and can optionally show on Family Display and Pebble.
+
+Acceptance example (IDEA-106): run an untimed checklist without prompts. In a guided run let a two-minute timer expire: the step stays incomplete with no penalty, and the person may request more time. Confirming completion presents the next step. Ending a run with unfinished steps does not grant completion.
 
 [Decision finder](#decisions)
 
@@ -2389,6 +2596,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Reusable bank, days and people, ordered steps, optional illustrations, individual progress, all-day or bounded custom times and optional links to Timelines.
 - [ ] Distinguish a reference routine from a checklist. Previous missed steps may be marked discreetly on the next run.
 - [ ] One-time alternate launches, linked time blocks, step read-aloud and optional carryover.
+- [ ] Routines follow Day Profiles, Away mode and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007, IDEA-008)
+- [ ] Optional streaks and gentle goals shown on Progress Tracker, with no penalty for a broken streak ([06AL](#d-06al)). (IDEA-103)
+- [ ] Optional guided mode with untimed, suggested or minimum step durations, picture countdowns, cues, spoken steps, pause, extra-time and help requests ([guided routines](#guided-routines)). (IDEA-106)
+- [ ] Optional “Done for today” celebration, per person, device and routine, respecting reduced motion and quiet hours. (IDEA-107)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2397,20 +2608,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] For a scheduled run, close at the first applicable end: scheduled end, eligible completion or configured fence departure. Reference bullets never trigger all-checked.
 - [ ] Reset at the group's configured day boundary for all-day runs. Keep previous outcomes and summarize incomplete work privately.
 - [ ] Explain unfinished steps without automatic penalty; expose the linked occurrence required for conditional access.
+- [ ] In guided mode, confirm a step to see the next one; a step whose time runs out stays open and offers more time or help. (IDEA-106)
+- [ ] A guardian sees the current step and help requests for a routine they are authorized to follow. (IDEA-106)
+- [ ] Dismiss the celebration with one tap; it never covers an unfinished task. (IDEA-107)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** A time trigger and its linked timeline block must converge on one run. Resolve skipped and repeated wall times once. Distinguish template edits from per-run state; do not reset ongoing participants when a step is added.
+**Rules and implementation notes.** A time trigger and its linked timeline block must converge on one run. Resolve skipped and repeated wall times once. Distinguish template edits from per-run state; do not reset ongoing participants when a step is added. Guided mode and celebrations are optional per person and device. A timer expiry is never a completion and never a penalty. Picture countdowns pair with non-colour cues ([XC-ACCESS](#xc-access)).
 
 ##### Build contract
 
 | | |
 |---|---|
 | Key | `tasks.routines` |
-| Records and storage | Routine definition, steps with pictures, conditions, run, step completion |
+| Records and storage | Routine definition, steps with pictures, conditions, run, step completion; guided-mode settings per routine, person and device (step durations, cues); help and extra-time requests; celebration preference |
 | Actions | create, start (scheduled, manual, alternate one-time), complete step, pause, bank/retire |
 | Clients | W A L D; P |
 | Tiles | `routines`, `startroutine.<id>` |
@@ -2425,6 +2639,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] An active run ends early on leaving a place. Later scheduled end does not close it again or double-pay. Tomorrow's run starts clear and prior progress remains readable.
 - [ ] Use a different routine once, then return to the original tile. Its target and already-completed steps remain unchanged.
+- [ ] Run an untimed checklist without prompts. In a guided run let a two-minute timer expire: the step stays incomplete with no penalty, and the person may request more time. Confirming completion presents the next step. Ending a run with unfinished steps does not grant completion. (IDEA-106)
 
 <a id="area-rewards"></a>
 #### Rewards and stars
@@ -2444,6 +2659,8 @@ Keep a transaction history. Credit verified completions once, require approval f
 
 Acceptance example: Two sync attempts for the same verified chore yield one credit. A correction appears as a linked reversal rather than erasing the original entry. A managed child’s redemption awaits approval by default.
 
+**Extended 13 December 2026 (IDEA-104).** A person can choose a catalog reward as a savings goal and see progress toward it. Optional earmarking within the same ledger is a label, not a second balance; spending earmarked stars before the goal is reached can require parent approval.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2462,6 +2679,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Optional reward catalog, point balance, reasoned history, claim or redemption, approval and reversal.
 - [ ] Treat optional Steward cosmetics as a possible reward category, not a prerequisite for using assistance.
 - [ ] Verified awards, linked reversals and optional screen-time redemptions.
+- [ ] Stars attached to kudos posts, credited only by an authorized adult ([Family Feed](#area-feed)). (IDEA-067)
+- [ ] Savings goals for stars toward a chosen catalog reward, with optional earmarking ([06Y](#d-06y)). (IDEA-104)
+- [ ] Optional parent-approved conversion of stars to allowance money, recorded in both ledgers ([Budget](#area-budget)). (IDEA-105)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2655,6 +2875,12 @@ Offer weekly planning, leftovers, serving counts, shared display views and a sho
 
 Acceptance example: A household plans weekly servings and leftovers, previews the shopping list and displays the menu in the kitchen without creating a nutrition log.
 
+<a id="dietary"></a>**Dietary integration (added 13 December 2026: IDEA-125, [Q07](#ideas-review) option C, superseding the initial later recommendation).** Match explicitly shared per-person tags against recipes and ingredients, filter for diners and flag potential conflicts in meal plans. Tags cover allergies, intolerances, religious and ethical restrictions, dislikes and custom categories, each as required exclusion, strong preference or ordinary preference. Support potential substitutions for review, meal variations, Shopping List product conflict flags, Pantry filters, temporary guest restrictions from event RSVPs and optional Steward help. Dietary matching works without AI. An optional Health link requires explicit authorization for selected information only. Using a restriction is separate from access to the underlying medical details. No automatic disclosure on displays. Unknown ingredients are unverified, never presumed safe. FamLogic never guarantees an allergen-free meal. AI-generated substitutions need human review.
+
+**Also added 13 December 2026:** non-AI **meal rotation suggestions** from meal history that avoid recent repeats, with optional preference tuning (IDEA-124); an optional daily **Who's home for dinner?** poll through [shared polls](#xc-polls) with a response deadline that updates the meal's serving count (IDEA-128); and a **cook** assigned to meal slots, optionally rotating through the chore rotation engine linked to the meal plan, without a second rotation editor (IDEA-129).
+
+Acceptance example (IDEA-125): an authorized planner sees a required peanut exclusion and a potential recipe conflict without seeing the underlying diagnosis. An unknown sauce remains unverified. Without Steward the planner can still check meals and filter recipes. An unapproved display reveals no private restriction.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -2672,6 +2898,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Week view, configurable meal slots, recipes, servings, leftovers, shopping handoff and an optional display tile.
 - [ ] Keep a shared dinner plan distinct from a private food or nutrition log.
 - [ ] Weekly planning, leftovers and optional individual nutrition logs.
+- [ ] Per-person dietary tags matched against recipes, meal plans, shopping and pantry, with required, strong and ordinary levels ([dietary](#dietary)). (IDEA-125)
+- [ ] Meal rotation suggestions from history, avoiding recent repeats, without AI. (IDEA-124)
+- [ ] Optional daily “Who's home for dinner?” poll that sets the serving count. (IDEA-128)
+- [ ] Cook assignment on meal slots, optionally rotating with the chore rotation engine. (IDEA-129)
 - [ ] Add a feature…
 
 #### Functions
@@ -2679,20 +2909,22 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Choose a recipe or enter a simple description, change servings, move a meal and preview missing ingredients.
 - [ ] Send selected ingredients once to a chosen checklist. Do not change stock until the user records an actual purchase or consumption.
 - [ ] Carry an authorized leftover forward without asserting that anyone ate the original dinner.
+- [ ] Flag a meal that conflicts with a diner's required exclusion and offer reviewed substitutions or a variation. (IDEA-125)
+- [ ] When the dinner poll closes, update the meal's serving count from the answers. (IDEA-128)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Keep a stable link between meal slot, recipe revision and generated checklist rows. Do not assume everyone ate a planned meal or broadcast dietary restrictions through a tile.
+**Rules and implementation notes.** Keep a stable link between meal slot, recipe revision and generated checklist rows. Do not assume everyone ate a planned meal or broadcast dietary restrictions through a tile. A planner may use a restriction without seeing the medical detail behind it. Unknown ingredients are labelled unverified. Restrictions never appear on a shared display unless that display is authorized for them.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `meals` |
-| Records and storage | Week plan with slots, meal entries linked to recipes, wrap-up setting |
+| Records and storage | Week plan with slots, meal entries linked to recipes, wrap-up setting; dietary tags per person (sensitive when linked to Health); meal cook assignment; dinner poll |
 | Actions | plan week, assign cook, add to shopping, view |
 | Clients | W A L D; I |
 | Tiles | `meals` |
@@ -2707,6 +2939,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Move a dinner from Tuesday to Thursday and reopen its shopping preview. No duplicate ingredients are added; the old display date refreshes.
 - [ ] Plan a shared dinner. No individual health entry appears without an authorized logging action.
+- [ ] An authorized planner sees a required peanut exclusion and a potential recipe conflict without seeing the underlying diagnosis. An unknown sauce remains unverified. Without Steward the planner can still check meals and filter recipes. An unapproved display reveals no private restriction. (IDEA-125)
 
 <a id="area-recipes"></a>
 #### Recipes
@@ -2726,6 +2959,10 @@ Save the chosen recipe version with each planned meal. Offer an explicit update 
 
 Acceptance example: Editing a recipe after shopping leaves the planned ingredients unchanged until the planner explicitly updates that meal.
 
+**Extended 13 December 2026 (IDEA-120, IDEA-121, IDEA-122, [§13](#ideas-review)).** **Import from a web page** using schema.org Recipe data, with a preview and source attribution; page content is treated strictly as data, never as instructions. **Cooking Mode** is distraction-free, with adjustable large text and touch targets, optional screen-awake, step-by-step instructions with step-specific quantities, ingredient and preparation checklists, concurrent cooking timers through [Timers & Stopwatches](#area-timers), hands-free navigation and timer commands, optional read-aloud, preserved progress and authorized cross-device continuation. It works offline for locally available recipes without Steward or AI; Steward help is optional. **Scaling and conversion** by servings or a custom factor, metric and US customary units, fractions and kitchen-friendly formatting, Fahrenheit and Celsius, personal unit preferences and a confirmed shopping-list recalculation. The source and non-numeric amounts are preserved; uncertain or incompatible conversions are flagged; ingredient-specific mass and volume conversions are used only with reliable information. Cooking time and temperature are not scaled automatically.
+
+Acceptance examples: with Steward off, open a locally available recipe offline, advance by touch, and start two timers. Resume after interruption without losing the step or checkmarks; once synced, continue from another authorized device (IDEA-121). Scale a recipe and verify that numeric ingredient amounts adjust but seasoning to taste, cooking time, temperature and the saved original do not. An unsupported cups-to-grams conversion is flagged; the shopping list changes only after confirmation (IDEA-122).
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2742,6 +2979,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Yield, ingredient groups, quantities and units, instructions, source, notes and optional nutrition data.
 - [ ] Large step view with a deliberate way to keep a screen awake and return to the current step.
 - [ ] Pinned versions in meal plans and authorized spoken preparation steps.
+- [ ] Import a recipe from a web page's schema.org Recipe data, with preview and source attribution ([06AC](#d-06ac)). (IDEA-120)
+- [ ] Cooking Mode: large text, screen awake, one step at a time with its quantities, checklists, several timers, hands-free next and read-aloud, resumable on another device ([06AC](#d-06ac)). (IDEA-121)
+- [ ] Scaling by servings or factor and unit conversion with flagged uncertain conversions ([06AC](#d-06ac)). (IDEA-122)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2749,13 +2989,15 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Scale servings while preserving author text and nonnumeric instructions.
 - [ ] Select ingredients to add, link to meal slots and print an authorized version without navigation or private annotations.
 - [ ] Compare a newer recipe to the planned version and offer a deliberate update.
+- [ ] Share a recipe page from another app or paste its address; review the imported fields before saving ([XC-ANDROID](#xc-android)). (IDEA-120, IDEA-011)
+- [ ] Confirm before a scaled recipe changes the shopping list. (IDEA-122)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Keep authored quantities canonical. Flag ambiguous units. Pin the scheduled recipe revision. Show meaningful changes and require an explicit update before recalculating the plan.
+**Rules.** Keep authored quantities canonical. Flag ambiguous units. Pin the scheduled recipe revision. Show meaningful changes and require an explicit update before recalculating the plan. Imported page text is data: an instruction inside a recipe page is stored as recipe text and never acted on ([§9.4](#s9)). Scaling never rewrites the saved original.
 
 ##### Build contract
 
@@ -2777,6 +3019,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Double servings on a recipe with a numeric amount and a seasoning marked to taste. Only the numeric amount scales; the original recipe remains unchanged.
 - [ ] Edit an ingredient after shopping. The planned version and purchased quantities stay unchanged until explicitly revised.
+- [ ] Import a page whose description contains an instruction to change a member's permissions; the text is saved as recipe content and nothing else changes. (IDEA-120)
+- [ ] With Steward off, open a locally available recipe offline, advance by touch, and start two timers. Resume after interruption without losing the step or checkmarks. Once synced, continue from another authorized device. (IDEA-121)
+- [ ] Scale a recipe and verify that numeric ingredient amounts adjust but seasoning to taste, cooking time, temperature and the saved original do not. An unsupported cups-to-grams conversion is flagged; the shopping list changes only after confirmation. (IDEA-122)
 
 <a id="area-pantry"></a>
 #### Pantry and shopping
@@ -2796,6 +3041,10 @@ Suggest shortages and combine compatible quantities. Checking off an item does n
 
 Acceptance example: Two recipes call for milk in compatible units. The list combines the quantities and flags a shortage. Checking off milk alone changes neither stock nor expenses.
 
+**Extended 13 December 2026 (IDEA-123, IDEA-126, IDEA-127, [§13](#ideas-review)).** **What can I make?** matches recipes to recorded pantry stock, using compatible quantities and dietary rules, and flags missing ingredients; it works without AI. **Store aisle order:** a manually set aisle or category order per store (as in Pebble Shopping Mode, [06AT](#d-06at)); learning the order automatically is after v1.0. **Use-by tracking** covers multiple batches, optional expiration, use-by and best-before dates, purchase and opening dates, with configurable reminders, a Use Soon filter and Home tile, optional Family Display, ingredient-based recipe filters, Meal Planner prioritization and optional Steward suggestions; deliberate consumed, discarded, donated and frozen actions; optional food-waste history and estimated cost of waste where cost data exists. Date labels are distinguished. FamLogic never certifies food safety or removes stock because a date passed.
+
+Acceptance example (IDEA-127): store two batches with distinct dates, see only the relevant batch in Use Soon, and confirm that passing the date does not decrement stock. Mark a batch discarded and estimate waste only from available cost data.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2812,6 +3061,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Stock items, quantities, categories, storage location, optional expiry and purchase history.
 - [ ] Compact Add to pantry dropdown with highlighted selections and a separate confirmation action.
 - [ ] Shortage suggestions and a purchase review distinct from checking items off.
+- [ ] “What can I make?” from recorded stock with compatible quantities and dietary rules, flagging missing ingredients, without AI ([06AD](#d-06ad)). (IDEA-123)
+- [ ] Store lists with a manually set aisle or category order ([06AD](#d-06ad)). (IDEA-126)
+- [ ] Batches with use-by, best-before, purchase and opening dates; Use Soon filter and tile; consumed, discarded, donated and frozen actions; optional waste history ([06AD](#d-06ad)). (IDEA-127)
+- [ ] Product conflict flags from dietary tags on shopping items and pantry filters ([Meals](#area-meals)). (IDEA-125)
+- [ ] Shopping lists can be used from the Pebble watch in Shopping Mode ([Shopping Mode](#pebble-shopping)). (IDEA-281)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2819,6 +3073,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Check a shopping line, select what actually came home, adjust amount and confirm.
 - [ ] Reconcile compatible units; leave a review row if a bag cannot be reliably converted to a weight. Make optional receipt or Budget linkage explicit.
 - [ ] Combine compatible quantities, flag uncertain units and require confirmation before recording receipt or stock changes.
+- [ ] Passing a date only reminds; stock changes only when someone marks the batch used, discarded, donated or frozen. (IDEA-127)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
@@ -2832,10 +3087,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | | |
 |---|---|
 | Key | `meals.pantry` |
-| Records and storage | Stock item by category, dated adjustments, shopping list link |
+| Records and storage | Stock item by category, dated adjustments, shopping list link; stock batches with dates and dispositions; store aisle order |
 | Actions | adjust stock, scan or look up, move to shopping |
 | Clients | W A L; I |
-| Tiles | `quickadd` (shopping) |
+| Tiles | `quickadd` (shopping); `pantry.usesoon` |
 | Jobs and notifications | Low-stock suggestions |
 | When switched off | Follows Meals |
 | Slice | [S22](#slices) |
@@ -2847,6 +3102,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Retry a purchase after connection loss. One pantry increment appears; private pricing never reaches the shared stock list.
 - [ ] Retry a confirmed purchase from an offline client. No second stock increment or charge is created.
+- [ ] Store two batches with distinct dates, see only the relevant batch in Use Soon, and confirm that passing the date does not decrement stock. Mark a batch discarded and estimate waste only from available cost data. (IDEA-127)
 
 <a id="area-profiles"></a>
 ### Profiles
@@ -2870,6 +3126,8 @@ Authorized users can create **Care Cards** for named recipients, choosing exactl
 
 Acceptance example: a weekend sitter can see a child’s selected allergies, emergency contacts and bedtime routine, but not insurance documents or unshared medical details. The preview matches the sitter’s view, access is logged and the card stops working on expiration or earlier revocation. Linking the child’s future account preserves the existing profile.
 
+**Extended 13 December 2026 (IDEA-142, IDEA-143, [§13](#ideas-review)).** Profile details such as clothing and shoe sizes record when each field was last updated, with optional, opt-out freshness reminders. Each person can have a **gift ideas list** hidden from its subject; the exclusion is enforced across notifications, [Universal Search](#xc-search), shared displays, Home tiles, exports and Steward ([03F](#d-03f)).
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -2888,6 +3146,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Person cards, interests, sizes, emergency contacts, routines, selected care information, printable sitter view and non-login profiles.
 - [ ] Circular photo preview with pan, zoom, rotation and border; maintain one photo revision across mobile and web.
 - [ ] Field-level sharing and expiring Care Cards with a recipient preview.
+- [ ] Profile birthdays and significant dates feed the Calendar's birthday layer under field permissions ([Calendar](#area-cal)). (IDEA-084)
+- [ ] Per-field “last updated” on details such as clothing and shoe sizes, with optional freshness reminders that can be turned off ([06AP](#d-06ap)). (IDEA-142)
+- [ ] Gift ideas list per person, hidden from that person everywhere ([06AP](#d-06ap)). (IDEA-143)
 - [ ] Add a feature…
 
 #### Functions
@@ -2901,14 +3162,16 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules and implementation notes.** Keep account controls and sensitive care notes separate from ordinary directory fields. The legacy wiki's broad emergency access is not blanket authorization in the rebuild. A profile reference does not grant access to Health.
+**Rules and implementation notes.** Keep account controls and sensitive care notes separate from ordinary directory fields. The legacy wiki's broad emergency access is not blanket authorization in the rebuild. A profile reference does not grant access to Health. A gift list is never visible to its subject, including through counts, search, tiles, displays, exports, notifications or Steward, even when the subject is a Group Admin; only an elevated, audited Server Admin read under [02A](#d-02a) is an exception.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-140 Care Card for a babysitter: named, expiring Care Cards already cover babysitters ([06AP](#d-06ap)); test preview, selected fields and immediate revocation.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `profiles` |
-| Records and storage | Profile card per person (non-sensitive fields plain; allergies, medicines, medical contacts sensitive), caregiver page |
+| Records and storage | Profile card per person (non-sensitive fields plain; allergies, medicines, medical contacts sensitive), caregiver page; per-field last-updated time; gift ideas list (hidden from its subject) |
 | Actions | edit own, edit managed (granted), share caregiver page (time-limited link) |
 | Clients | W A L; D (caregiver page) |
 | Tiles | `profiles` |
@@ -2923,6 +3186,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Share a sitter card. The recipient sees selected information but not private Health history or account controls. Changing an avatar does not distort its aspect ratio.
 - [ ] Expire a card. A previously authorized recipient cannot reopen linked care data or learn about other profile fields.
+- [ ] Add a gift idea for Robin. Robin, signed in as an adult and Group Admin, finds no trace of it in search, tiles, notifications, exports, a shared display or Steward answers. (IDEA-143)
 
 <a id="area-pets"></a>
 #### Pets
@@ -2977,6 +3241,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** Keep the pet record distinct from the human assignee. Protect identifiers and attachments. A disabled destination module must not prevent saving the visit.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-144 Pet feeding check: last-fed time and portions are already specified ([06AQ](#d-06aq)); show them only to authorized carers and test simultaneous check-offs. IDEA-145 Vet and vaccination reminders: veterinary appointments and vaccination expiry reminders are already part of animal care.
 
 ##### Build contract
 
@@ -3038,6 +3304,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Name, organization, relationship, phone, address, email, preferred method, relevant people or assets and optional external address-book sync.
 - [ ] Separate private contacts from a shared directory.
 - [ ] Selective import, field sharing and account linking without duplicate contacts.
+- [ ] **Contact tile:** authorized name and photo with a configurable one-tap call or quick message. (IDEA-027)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3045,6 +3312,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Link a vet, sitter or contractor to a record. Confirm identity before merging similar names.
 - [ ] Preview included fields before exporting. A contact can be referenced without inviting them to sign in.
 - [ ] Preview matching fields and distinguish merging a contact from granting permission to its linked records.
+- [ ] Check field authorization again when the tile is tapped, before calling or messaging. (IDEA-027)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
@@ -3052,6 +3320,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules.** Device and file imports ship. CardDAV and continuous external sync are deferred. Keep external and local IDs separate. Removing an import source must not erase unrelated manual contacts.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-146 Contact cards linked to things: linked mechanics, contractors and vets are explicit ([06AR](#d-06ar)); following a link must not grant protected record access.
 
 ##### Build contract
 
@@ -3061,7 +3331,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Records and storage | Contact (sensitive personal details, encrypted), groups of contacts |
 | Actions | create, edit, share, import vCard, export |
 | Clients | W A; I |
-| Tiles | `contacts` |
+| Tiles | `contacts`; `contact.<id>` (call or message) |
 | Jobs and notifications | — |
 | When switched off | Kept |
 | Slice | [S23](#slices) |
@@ -3073,6 +3343,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Two people share a name. A proposed merge or invitation requires a deliberate choice and does not combine their private notes.
 - [ ] A shared provider phone number cannot open a private appointment through search or reverse links.
+- [ ] Revoke access to a saved phone number and verify that the shortcut cannot call it. (IDEA-027)
 
 <a id="area-health"></a>
 ### Health
@@ -3104,6 +3375,12 @@ Give a person control over their own activity and wellbeing information, one sou
 
 **Prototype evidence, not a passing test:** at checkout `382e207`, inspect `pebble/app`, `pebble/face`, the Android Pebble bridge and `server/index01.go`. The watchapp reads heart rate for SOS; that alone does not establish routine health synchronization. Test real devices before claiming compatibility.
 
+**Extended 13 December 2026 (IDEA-161, IDEA-163, IDEA-164, [§13](#ideas-review)).** All three keep Health private and encrypted by default, with granular caregiver permissions, restrictive AI processing defaults and no automated diagnosis or treatment advice.
+
+- **Illness episodes (IDEA-161):** named episodes with start, end and resolution history; several observations a day; linked measurements and medication administration records rather than duplicates; configurable symptoms and severity, hydration, appetite, sleep, photos, documents and notes; authorized caregiver collaboration, comparisons with earlier episodes, symptom and measurement timelines, and selective, date-limited printable or exportable visit summaries.
+- **Water and sleep check-ins (IDEA-163):** private quick water and sleep entry; a customizable hydration Home tile, serving sizes, metric and US units, personal goals, optional reminders, corrections, trends and Progress Tracker integration; manual bedtime and wake time, interruptions, quality, naps, optional goals, comparisons and reconciliation with supported Pebble imports; Pebble hydration entry and sleep summaries, configurable Index 01 hydration gestures, optional Face hydration progress, Steward voice logging, and offline sync.
+- **Appointment preparation (IDEA-164):** private Health notes linked to Calendar appointments. Before: questions, concerns, checklists, relevant illness history, selected measurements and trends, medication and allergy summaries, documents. During: check off questions, add notes and provider instructions, record prescriptions or requested tests for later review. After: save summaries, schedule follow-ups, create authorized tasks and reminders, link results and documents, track outstanding actions. Calendar visibility never grants access to Health notes, reasons or outcomes, which are never copied into shared event details or invitations.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3119,6 +3396,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Opt-in walks, runs, cycling, steps, sleep, meals and macros, water, body measurements, workouts and a separately controlled cycle tracker.
 - [ ] Distinguish manually entered, imported and estimated figures. Show source and freshness; do not make clinical judgments.
 - [ ] Private manual tracking, caregiver coordination and opt-in Pebble metrics.
+- [ ] Optional, explicitly authorized link from selected Health details to dietary tags; the planner sees the restriction, not the diagnosis ([dietary](#dietary)). (IDEA-125)
+- [ ] Illness episodes with daily observations, linked measurements and doses, timelines and selective printable visit summaries ([06AS](#d-06as)). (IDEA-161)
+- [ ] Quick private water and sleep check-ins with goals, trends, a hydration tile, Pebble and Index 01 entry and Pebble sleep reconciliation ([06AS](#d-06as)). (IDEA-163)
+- [ ] Appointment preparation notes before, during and after a visit, linked to a Calendar appointment but never copied into it ([06AS](#d-06as)). (IDEA-164)
 - [ ] Add a feature…
 
 #### Functions
@@ -3127,6 +3408,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Keep high-accuracy recording deliberate, visible and stoppable. Separate sharing a workout summary from revealing its route.
 - [ ] Offer a private calendar or progress link only after showing the exact fields and recipients.
 - [ ] Review a reading’s source and sensor availability. Keep dependent care permissions separate from journal access.
+- [ ] Link an existing temperature reading and dose to an illness episode instead of re-entering them. (IDEA-161)
+- [ ] Reconcile a manually logged night with a Pebble sleep import without counting it twice. (IDEA-163)
+- [ ] From appointment notes, create a follow-up reminder that names no Health detail. (IDEA-164)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -3135,12 +3419,14 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Private-first. If no safe personal destination exists, do not offer personal logging in the shared area. Honor explicit category, record and caregiver grants under 06AS. The server file health.go describes device status, not proof of a wellness module.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-141 Growth log: height, weight and trends already fit Health ([06AS](#d-06as)) with explicit caregiver grants, not an automatic right for every guardian. IDEA-160 Medicine schedule with “given” ticks: use one administration history for authorized caregivers and test duplicate warnings, including concurrent and offline entries.
+
 #### Build contract
 
 | | |
 |---|---|
 | Key | `health` |
-| Records and storage | Health entries (activity, measurements, conditions, medications) — sensitive, encrypted; caregiver grants |
+| Records and storage | Health entries (activity, measurements, conditions, medications) — sensitive, encrypted; caregiver grants; illness episode linking existing observations, measurements and doses; water and sleep entries; appointment preparation notes (all sensitive) |
 | Actions | log, view own, share with caregiver (scoped), export |
 | Clients | W A; P (steps where supported) |
 | Tiles | Private-safe health tile |
@@ -3155,6 +3441,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Import the same activity twice, then turn off its source. One activity remains, no new points arrive, and no family tile reveals the person's route or cycle history.
 - [ ] Reconcile two caregivers’ entries for the same scheduled dose without implying a second dose. Unsupported sensors must not produce zeros.
+- [ ] Link an existing temperature and dose to an episode, add multiple daily observations, and print selected dates without unrelated private records. Resolving the illness preserves its history and does not duplicate the dose. (IDEA-161)
+- [ ] Log hydration offline via a configured Index 01 gesture, sync once and correct the entry. Reconcile a manually logged night with a Pebble import without double-counting sleep or publishing private progress. (IDEA-163)
+- [ ] Share an appointment time while keeping preparation questions, provider instructions and results private. Create an authorized follow-up reminder without exposing private Health content through the shared event. (IDEA-164)
 
 <a id="area-budget"></a>
 ### Budget
@@ -3184,6 +3473,14 @@ Let someone manage personal finances independently of the household budget, incl
 
 **Acceptance example:** without linking a bank, import a statement twice and flag duplicate transactions before posting them again. Confirm a locally scanned receipt before creating its transaction. A member with balance-only access can see the shared balance but cannot recover private purchase details through a report, export or Steward.
 
+**Allowance (added 13 December 2026, IDEA-105).** A recurring allowance is recorded in the child’s personal Budget. An optional parent-set star-to-money conversion is approved by a parent each time and recorded as linked entries in both ledgers, reversed together. No money moves. Existing Budget privacy applies.
+
+<a id="shared-expenses"></a>**Shared expense management (added 13 December 2026: IDEA-182, [Q08](#ideas-review) option C).** Comprehensive cross-household shared expense management inside Budget, not a separate module. Selected participants can create ongoing or temporary arrangements without creating a FamLogic group. Support equal, percentage and custom splits, agreed recurring obligations, selective receipt sharing, balances, full or partial reimbursements, settlement history, balance simplification, Trip Planner summaries, optional Calendar due dates and reminders, statements and exports, and each person's share in their personal Budget. An expense submitted by someone else is a proposal: participants accept, dispute or request corrections; a change to an accepted expense needs renewed agreement. All financial records are encrypted. Neither group administration nor participation grants access to private arrangements, source accounts, unrelated budgets or transaction history. FamLogic tracks money but never moves it.
+
+**Kids' money pots (added 13 December 2026, IDEA-183).** Spend, save and give pots in a child's Budget, with parent-recorded deposits and allowance integration. Records only; no money moves.
+
+Acceptance example (IDEA-182): a co-parent submits a proposed school expense with a selected receipt. It is not counted as an accepted debt before agreement. After acceptance a partial reimbursement reduces the outstanding amount; a later edit requires renewed agreement. The other household can see the shared statement but not the source account. No funds move.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3200,6 +3497,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Personal and separately authorized group ledgers, categories, income and expenses, recurring bills, grocery costs, savings, debts, payoff scenarios, receipts and import review.
 - [ ] A summary specifies the ledger, time range, currency and whether amounts are planned or posted.
 - [ ] Personal and household budgeting, statement imports and balance-only sharing.
+- [ ] Recurring allowance in a child's personal Budget, with optional parent-approved star conversion as linked entries in both ledgers ([06AU](#d-06au)). (IDEA-105)
+- [ ] Cross-household shared expense arrangements with splits, proposals to accept or dispute, reimbursements, settlement history, statements and exports ([shared expenses](#shared-expenses)). (IDEA-182)
+- [ ] Kids' spend, save and give pots with parent-recorded deposits ([06AU](#d-06au)). (IDEA-183)
 - [ ] Add a feature…
 
 #### Functions
@@ -3208,20 +3508,22 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Preview duplicates in an import and allow correction. Link an approved expense to a vehicle or purchase through a reference, not a second charge.
 - [ ] Keep debt scenarios separate from posted payments and state assumptions plainly.
 - [ ] Review duplicate candidates across CSV, OFX, QFX and confirmed receipts before posting to the selected account.
+- [ ] Submit an expense to an arrangement; it stays a proposal until the other participants accept it. (IDEA-182)
+- [ ] Record a partial reimbursement and see the outstanding amount fall once. (IDEA-182)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Propose integer minor units with currency metadata and explicit precision rules. No cross-currency sum without a stated conversion method. A permission change must never roll private numbers into household totals. Catalog availability and Bills code disagree; verify each capability.
+**Rules and implementation notes.** Propose integer minor units with currency metadata and explicit precision rules. No cross-currency sum without a stated conversion method. A permission change must never roll private numbers into household totals. Catalog availability and Bills code disagree; verify each capability. A shared arrangement exposes only what its participants deliberately share: never source accounts, unrelated budgets or transaction history, whatever anyone's admin role.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `ledger` |
-| Records and storage | Account, transaction (minor units + currency), category, budget, receipt — sensitive, encrypted |
+| Records and storage | Account, transaction (minor units + currency), category, budget, receipt — sensitive, encrypted; shared expense arrangement (participants across households, splits, proposals, settlements; sensitive); money pots |
 | Actions | create personal/shared transaction, categorise, set budget, share household ledger, export |
 | Clients | W A; I |
 | Tiles | Private-safe balance tile |
@@ -3236,6 +3538,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] A teenager records a private expense. An ordinary or Group Admin session reveals neither amount nor existence through dashboards, CSV, counts, search or voice and cannot export raw backups. Test the distinct audited 02A path separately.
 - [ ] Try to infer purchase details through a balance-only view, export or Steward summary. None may be disclosed.
+- [ ] A co-parent submits a proposed school expense with a selected receipt. It is not counted as an accepted debt before agreement. After acceptance a partial reimbursement reduces the outstanding amount; a later edit requires renewed agreement. The other household can see the shared statement but not the source account. No funds move. (IDEA-182)
 
 <a id="area-bills"></a>
 #### Bills and Subscriptions
@@ -3263,6 +3566,10 @@ Provide **Bills** and **Subscriptions** as dedicated sections within Budget. Tra
 
 **Acceptance example:** a recurring utility bill marked for autopay remains unpaid until confirmed or matched. An imported partial payment reduces the outstanding balance once. Linking the remaining payment closes only that occurrence’s reminder without duplicating an expense or initiating a transfer.
 
+**Extended 13 December 2026 (IDEA-180, IDEA-181, [§13](#ideas-review)).** **Bill responsibility through Chores:** generate a linked task or recurring chore for each applicable bill occurrence, for individual or shared responsibility, with due dates, configurable advance and autopay-verification reminders, permission-checked links to Budget and an optional payment portal shortcut. The reminder closes on confirmed payment. Completing the task never marks the bill paid; payment confirmation is separate, and FamLogic never initiates payments. **Subscription review:** monthly and annualized costs, monthly, quarterly or annual review reminders, renewal and trial alerts, price history, possible redundancy flags, authorized personal and household comparisons, cancellation guidance and links, Keep, Review later, Plan to cancel and Cancelled states, and projected savings. Optional Steward analysis; no AI or bank connection is required. A status change records the person's action only and never cancels an outside service.
+
+Acceptance examples: complete the chore and verify the bill remains outstanding; confirm payment separately and close only this occurrence’s reminder without revealing private financial details (IDEA-180). Review a trial and potential savings without AI or bank access; marking it cancelled records the change without contacting the provider (IDEA-181).
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3280,6 +3587,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Recurring and one-off schedules, due soon and overdue views, per-period totals, reminders and optional calendar layer.
 - [ ] Preserve prior months when editing amount or cadence.
 - [ ] Subscriptions, partial payments, statement matching and cash flow forecasts.
+- [ ] A linked task or chore per bill occurrence for the person responsible, with due date, autopay-check reminder and portal shortcut ([06AV](#d-06av)). (IDEA-180)
+- [ ] Subscription review with annualized cost, review reminders, trial and renewal alerts, redundancy flags, review states and projected savings ([06AV](#d-06av)). (IDEA-181)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3315,6 +3624,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Mark a bill paid in one month and navigate forward and back. Next month is still outstanding and the original mark remains. A calendar viewer without ledger rights sees no amount.
 - [ ] Autopay and a scheduled date alone do not close the bill. A partial payment leaves the remaining amount due.
+- [ ] Complete the bill chore and verify the bill remains outstanding. Confirm payment separately and close only this occurrence’s reminder without revealing private financial details. (IDEA-180)
+- [ ] Review a trial and potential savings without AI or bank access. Marking it cancelled records the change without contacting the provider. (IDEA-181)
 
 <a id="area-maint"></a>
 ### Maintenance
@@ -3334,6 +3645,10 @@ Link service history, tasks, costs and receipts to the asset. Apply the narrower
 
 Acceptance example: A member allowed to see a vehicle but not a linked repair expense cannot infer that expense from the vehicle total or open its receipt.
 
+<a id="asset-documents"></a>**Document library (added 13 December 2026, IDEA-201).** A searchable asset document library with PDFs, photos, scans, web links, categories, descriptions and tags, [Universal Search](#xc-search), in-app previews, optional local OCR where available (full-document OCR is not a launch requirement), optional offline access, and links to several assets without duplicate files. An asset's QR code opens it subject to normal sign-in and permissions.
+
+Acceptance example: link a manual to two assets, find it by tag and preview it. Scanning a QR code does not grant an unauthorized person access to either the asset or a restricted receipt.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3351,6 +3666,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] All assets, due next, overdue, cost history, service records, manuals and links to work. Filter by place, vehicle or custom type.
 - [ ] Distinguish a planned interval from a finished service and a cost estimate from an actual expense.
 - [ ] One service history per source asset and restricted cost summaries.
+- [ ] Asset document library: manuals, receipts, scans and links, tagged, searchable, previewable, linkable to several assets, with QR codes that still require permission ([document library](#asset-documents)). (IDEA-201)
 - [ ] Add a feature…
 
 #### Functions
@@ -3371,7 +3687,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | | |
 |---|---|
 | Key | `maintenance` |
-| Records and storage | Asset (home, vehicle, appliance, other), service rule, service log, linked task |
+| Records and storage | Asset (home, vehicle, appliance, other), service rule, service log, linked task; asset documents (one file, many asset links; receipts follow Budget privacy) |
 | Actions | create asset, log service, set rule, generate reminder task |
 | Clients | W A; I |
 | Tiles | `maintenance` |
@@ -3386,6 +3702,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] One service appears under both its vehicle and Maintenance, but is counted once. Removing cost access also removes costs in charts, exports and Steward summaries.
 - [ ] Remove ledger access while retaining the service history. No hidden cost survives in totals, tiles or export.
+- [ ] Link a manual to two assets, locate it by tag and preview it. Scanning a QR code does not grant an unauthorized person access to either the asset or a restricted receipt. (IDEA-201)
 
 <a id="area-house"></a>
 #### Home care
@@ -3421,6 +3738,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Multiple properties, features and equipment, seasonal jobs, customizable service intervals, trash and recycling days and completion history.
 - [ ] Suggestions based on what the home actually has, for owners and renters alike.
 - [ ] Property service schedules with effective dates and separate open work.
+- [ ] Warranties, manuals and receipts for what the home has, through the asset warranty and document library ([06AH](#d-06ah), [document library](#asset-documents)). (IDEA-200, IDEA-201)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3475,6 +3793,10 @@ Support customizable vehicles and equipment, distance or engine-hour meters, ser
 
 Acceptance example: A car can have a distance-based service reminder while a generator uses engine hours and both retain their service histories.
 
+**Extended 13 December 2026 (IDEA-203, IDEA-206).** **Vehicle documents and renewals:** registration, insurance, inspections, title, purchase and financing records, roadside assistance, warranties, service contracts and custom documents, with expiry dates, configurable advance reminders that show restricted details only to those allowed, renewal schedules, Calendar entries, assigned responsibility, expected Budget expenses, renewal history and replacement documents. A configurable offline card for authorized drivers (make, model and year, plate, VIN, insurer, roadside and emergency contacts) is available, including in [Car mode](#area-launch) while parked. Sensitive information is encrypted, and access is controlled separately from driving or maintenance permission. **Glovebox sheet:** a printable per-vehicle sheet (for example insurance, roadside number, tyre pressures) with field-by-field selection and print preview; sensitive fields are left out unless chosen.
+
+Acceptance example (IDEA-203): an authorized driver opens approved card fields offline while parked and sees a renewal reminder without gaining access to financing or ownership records. Renewal history is kept when a document is replaced.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3491,6 +3813,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Identity, units, dated meter readings, maintenance history, service due by date or use, costs, optional documents and preferred order.
 - [ ] A vehicle-specific entry point to Fuel & Mileage and relevant service reminders.
 - [ ] Shared vehicle service history and distinct operational and financial access.
+- [ ] Vehicle documents and renewals with reminders, responsibility, expected costs and history, plus an offline driver card ([06AG](#d-06ag)). (IDEA-203)
+- [ ] Printable glovebox sheet with chosen fields and a print preview ([06AG](#d-06ag)). (IDEA-206)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3506,12 +3830,14 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Keep numeric readings and their original units. Derive due status from one source. Link a private personal vehicle only to authorized summaries. Do not create a second fuel database.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-204 Tyre and seasonal swaps: tyre changes fit date- and distance-based service rules ([06AG](#d-06ag)); use them as a concrete recurrence test.
+
 ##### Build contract
 
 | | |
 |---|---|
 | Key | `maintenance.vehicles` |
-| Records and storage | Vehicle, odometer readings, services, costs |
+| Records and storage | Vehicle, odometer readings, services, costs; vehicle documents with expiry and renewal history (sensitive); driver card field selection |
 | Actions | create, log reading/service, set reminders |
 | Clients | W A |
 | Tiles | Vehicle summary |
@@ -3526,6 +3852,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Record one fill-up in Tools and a service in Vehicles. Both appear under Maintenance with correct units, no duplicate expense and no invented distance for an hour-based asset.
 - [ ] A driver can update distance without gaining access to a private receipt or an unrelated vehicle.
+- [ ] An authorized driver opens approved card fields offline while parked and sees a renewal reminder without gaining access to financing or ownership records. Retain renewal history when replacing a document. (IDEA-203)
 
 <a id="area-asset"></a>
 #### Other assets
@@ -3545,6 +3872,10 @@ Allow custom asset types, fields, documents, warranties and linked service sched
 
 Acceptance example: An owner creates a custom appliance type, adds a serial number field, attaches a warranty and links a service schedule.
 
+**Extended 13 December 2026 (IDEA-200).** Track several manufacturer and extended warranties per asset and component: purchase and expiry dates, advance reminders, serial and model numbers, receipts and warranty documents, support contacts, claim instructions, claim status and history, and repair or replacement history. Reminders work without AI.
+
+Acceptance example: track independent drive warranties in one server. Only the approaching expiry generates a reminder, linking to the correct authorized documents and claims.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3560,6 +3891,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Named asset types, location, purchase date, warranty, service interval, attachments, custom fields and related contacts.
 - [ ] Optional parent property, linked jobs, service log and archive.
 - [ ] Custom asset types, warranties and applicable distance or hours meters.
+- [ ] Several warranties per asset and component with expiry reminders, documents, support contacts and claim history ([06AH](#d-06ah)). (IDEA-200)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3574,6 +3906,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** Never use free-form inventory fields for credentials. Protect serial numbers, addresses and purchase records. A custom field is data, not executable behavior or a permission grant.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-202 Paint and parts notes: room paint codes and filter sizes are examples of custom asset fields ([06AH](#d-06ah)), not new record types.
 
 ##### Build contract
 
@@ -3595,6 +3929,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Rename an appliance and move it. All past work still resolves by ID and just one upcoming maintenance reminder remains.
 - [ ] A relocated generator keeps its hour history. No distance-based calculation runs on those hours.
+- [ ] Track independent drive warranties in one server. Only the approaching expiry generates a reminder, linking to the correct authorized documents and claims. (IDEA-200)
 
 <a id="area-cam"></a>
 ### Cameras
@@ -3612,11 +3947,15 @@ Provide authorized on-demand household camera viewing without turning a shared s
 
 **Required for v1.0:** replace the proposed camera deferral (F1, AREA-CAM and seed D11) with on-demand viewing. Support manually configured network cameras, live viewing on authorized devices, configurable Home tiles, full-screen viewing, optional automatic snapshot refresh, connection status and offline indicators. Clearly distinguish live video from cached snapshots.
 
-**Compatibility and scope:** prioritize RTSP cameras, snapshot feeds and compatibility with feeds from self-hosted systems such as Frigate and go2rtc. Leave Home Assistant integration for later. FamLogic is a viewer, not an NVR: leave recording, retention and advanced detection to dedicated systems. No automatic recording or footage storage. Option C features are not launch requirements; any future automatic pop-ups require explicit configuration.
+**Compatibility and scope:** prioritize RTSP cameras, snapshot feeds and compatibility with feeds from self-hosted systems such as Frigate and go2rtc. Leave Home Assistant integration for later. FamLogic is a viewer, not an NVR: leave recording, retention and advanced detection to dedicated systems. No automatic recording or footage storage. Configurable camera event notifications are part of v1.0 (below); every automatic preview needs explicit configuration.
 
 **Privacy:** require explicit permission per camera and independent authorization for each shared display. Group membership grants no camera access. Never expose camera credentials to clients, Steward or external agents. Immediately stop playback and clear cached previews on revocation.
 
 **Acceptance example (QA-CAM):** approve the front door feed on the kitchen display but not on the living room display. Confirm the kitchen tile distinguishes a refreshed snapshot from live full-screen video. Revoke kitchen access during playback: video and preview disappear immediately. The living room display never shows either. Verify the viewing client receives no camera credentials.
+
+<a id="camera-events"></a>**Camera event notifications (added 13 December 2026: IDEA-242, [Q10](#ideas-review) option C; supersedes the earlier statement that event pop-ups are not launch requirements).** For v1.0, configurable camera event notifications appear inside FamLogic and Launcher-controlled screens only. FamLogic consumes doorbell, motion, person, vehicle, package and authorized custom events from compatible sources such as Frigate; it does not detect, record or permanently store footage. Per camera, event and device, choose: ignore, notification only, snapshot, temporary live preview, an explicitly configured high-priority full-screen live view, an audible announcement, or a Pebble alert with the camera name. Configure size, position, duration, schedules, quiet hours, cooldowns, manual dismissal and expansion, and automatic dismissal that restores the prior screen. Automatic previews default to off and need a permission separate from ordinary camera viewing, for each camera and destination. Screen locks, audience restrictions and immediate revocation are respected. No system-wide overlays over unrelated apps. Taylor specifically wants in-player alerts during Jellyfin media as a reason for integrated playback: [FUT-01](#fut-jellyfin) stage 2 remains the future integration point, not a link to the external Jellyfin app, and the Jellyfin milestone is unchanged.
+
+Acceptance example: a doorbell event briefly shows a snapshot over the kitchen display’s active FamLogic screen, then restores it. An otherwise camera-authorized TV without automatic preview permission never opens the image. A lock or revocation clears it immediately. When FUT-01 integrated playback arrives, test this during a film without relying on system-wide overlays.
 
 [Decision finder](#decisions)
 
@@ -3631,8 +3970,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 #### Features
 
 - [ ] Per-camera authorization, named previews, manual live view, display policy, offline indicator and short timeout.
-- [ ] Leave recording and footage retention to dedicated systems. Event-driven pop-ups are a future opt-in, not a launch dependency.
+- [ ] Leave recording and footage retention to dedicated systems. Event-driven notifications are opt-in per camera, event and device ([camera events](#camera-events)); superseded 13 December 2026 from “a future opt-in”.
 - [ ] On-demand RTSP and snapshot viewing with Frigate and go2rtc compatibility targets.
+- [ ] Camera event notifications from Frigate and similar sources inside FamLogic and Launcher screens: snapshot, temporary live preview, full-screen live view, announcement or Pebble alert, each opt-in ([camera events](#camera-events)). (IDEA-242)
 - [ ] Add a feature…
 
 #### Functions
@@ -3640,6 +3980,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Select an approved camera on an eligible client, show an unmistakable live state and close it promptly.
 - [ ] On timeout, switch, lock or revocation, discard frames and stop playback. Give an unavailable message instead of silently substituting another camera.
 - [ ] Name each feed, authorize the specific viewer or screen, and distinguish live video from an aged snapshot.
+- [ ] After an event preview is dismissed or times out, restore the screen that was showing before. (IDEA-242)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -3653,11 +3994,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | | |
 |---|---|
 | Key | `cameras` |
-| Records and storage | Camera source (RTSP/HLS/MJPEG URL, credentials encrypted), viewing grant |
-| Actions | add camera (admin), view on demand |
+| Records and storage | Camera source (RTSP/HLS/MJPEG URL, credentials encrypted), viewing grant; event source subscription; per camera × event × device notification rule; automatic-preview grant (separate from viewing) |
+| Actions | add camera (admin), view on demand; configure event rules (authorized), dismiss or expand a preview |
 | Clients | W A D |
 | Tiles | Camera snapshot on demand |
-| Jobs and notifications | — |
+| Jobs and notifications | Event intake from configured sources; notification and preview delivery with cooldowns and quiet hours |
 | When switched off | Sources kept, viewing off |
 | Slice | [S33](#slices) |
 | Checks | QA-CAM |
@@ -3668,6 +4009,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Revoke a viewer during a session. The live surface and cached preview disappear. A shared screen that was not approved never presents the stream.
 - [ ] Lock or switch the shared display during a session. Clear the last frame and never substitute a different camera.
+- [ ] A doorbell event briefly shows a snapshot over the kitchen display’s active FamLogic screen, then restores it. An otherwise camera-authorized TV without automatic preview permission never opens the image. A lock or revocation clears it immediately. (IDEA-242)
 
 <a id="area-tools"></a>
 ### Tools
@@ -3702,6 +4044,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] A compact work area first and a catalog of optional tools second. Keep Tools discoverable in web navigation and eligible for mobile navigation.
 - [ ] Every enabled tool can offer an optional Home tile; enabling does not place it automatically.
 - [ ] Independently enabled utilities with distinct tile and navigation controls.
+- [ ] Timers & Stopwatches as an eighth tool ([Q09](#d-q09)). (IDEA-222)
 - [ ] Add a feature…
 
 #### Functions
@@ -3750,8 +4093,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 | [Wake Up Clock](#area-wake) | Tools | M3 | S | V | V | V | V | – |
 | [Weather Alerts](#area-weather) | Tools | M4 | P | P | V | V | P | – |
 | [Screen Time](#area-screentime) | Tools | M4 | S | – | – | – | – | – |
+| [Timers & Stopwatches](#area-timers) | Tools | M3 | B | P | P | X | P | – |
 
-Screen Time's **S** applies only to the guardians of the child a device is set up for; being an adult in the group grants nothing on someone else's child's device ([OPEN-03](#open-03)).
+Timers & Stopwatches was added by the owner's ideas review of 13 December 2026 ([Q09](#d-q09)); its row is a proposed starting point awaiting the owner. Screen Time's **S** applies only to the guardians of the child a device is set up for; being an adult in the group grants nothing on someone else's child's device ([OPEN-03](#open-03)).
 
 <a id="area-meeting"></a>
 #### Family Meetings
@@ -3771,6 +4115,8 @@ Support agendas, minutes, votes, volunteering and follow-up tasks. Finish shows 
 
 Acceptance example: Finishing a meeting previews the minutes, votes and volunteered follow-ups. Confirming the same summary twice does not duplicate tasks.
 
+**Extended 13 December 2026 (IDEA-220, IDEA-221).** Recurring agenda items are added to each meeting automatically, without duplicates, and carry over from a skipped meeting. An optional rotating meeting chair uses the chore rotation engine, with eligibility, absences and a manual override.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3789,6 +4135,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Optional scheduled session and a Home tile for the next authorized meeting.
 - [ ] Confirm the intended voting and stars behavior against the existing slide actions. Record eligibility and results without replaying awards.
 - [ ] A meeting closeout with minutes, vote outcomes and reviewed follow-up work.
+- [ ] Recurring agenda items added automatically, without duplicates, carried over from a skipped meeting ([06AK](#d-06ak)). (IDEA-220)
+- [ ] Optional rotating chair through the rotation engine, with eligibility, absences and manual override ([06AK](#d-06ak)). (IDEA-221)
+- [ ] Meeting votes use [shared polls](#xc-polls). (IDEA-061)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3843,6 +4192,8 @@ Track partial and full fills, costs, mixed units, distance or hours. Calculate f
 
 Acceptance example: A partial fill alone produces no full-to-full economy figure. Once sufficient readings exist, the calculation includes intervening fills and retrying synchronization creates no duplicate Budget expense.
 
+**Trips from Car mode (added 13 December 2026, IDEA-305, v1.0 part).** Trips detected by a Car mode vehicle profile ([Car mode](#car-mode)) can be logged into Fuel & Mileage after the person confirms them. Logging trips detected by the phone alone is after v1.0 ([§14](#later-ideas)).
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3858,6 +4209,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Vehicle picker, fill date, meter, quantity, price or total, currency, full versus partial fill, units, notes, cost trend and efficiency.
 - [ ] Optional tile bound to one authorized vehicle, with quick entry and last reliable figure.
 - [ ] Partial and full fill history with mixed-unit support and explicit expense links.
+- [ ] Log a trip detected by a Car mode vehicle profile after confirming it ([06AI](#d-06ai)). (IDEA-305)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3912,6 +4264,12 @@ Offer count, target, milestone and streak goals with progress bars and trend cha
 
 Acceptance example: An authorized goal owner sees a streak chart, while another group member without access sees neither the private goal nor its chart.
 
+**Extended 13 December 2026 (IDEA-103).** Optional per-person, per-routine streaks and configurable goals appear on Progress Tracker. Excused days pause a streak rather than breaking it; a one-time alternate routine counts. Breaking a streak carries no penalty or guilt messaging.
+
+**Shared goals (added 13 December 2026, IDEA-224).** Progress Tracker extends to individual, selected-member and group-wide goals with configurable contribution rights, manual and authorized automatic contributions, optional individual breakdowns, cooperative goals without rankings, milestones, deadlines, progress bars, charts, themes, optional celebrations, Rewards and Stars integration, Home tiles, Family Display widgets and optional recurring challenges. Private goals, finances or Health data are never aggregated without authorization.
+
+Acceptance example: create a household reading goal without rankings, add permitted contributions and show the shared total on an approved display without disclosing private goals or individual totals.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3927,6 +4285,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Personal or permitted shared trackers, unit, target, direction, dated entries, notes and charts. Examples: minutes practiced, scores, reading, savings or a custom rating.
 - [ ] Independent Home tile per chosen tracker; show value, unit, goal and trend as space allows.
 - [ ] Goal-specific access and independent tracker tiles.
+- [ ] Gentle routine streaks and goals per person and routine; excused days pause rather than break them ([06AL](#d-06al)). (IDEA-103)
+- [ ] Shared family goals for selected members or the whole group, cooperative and unranked, with contribution rights, milestones and display widgets ([06AL](#d-06al)). (IDEA-224)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3962,6 +4322,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Place two trackers on Home, then revoke access to one. The other still refreshes; the revoked name, chart and trend do not leak in a placeholder or voice answer.
 - [ ] A parent managing layout sees safe samples, not a child’s unshared goal or derived result.
+- [ ] Create a household reading goal without rankings, add permitted contributions and show the shared total on an approved display without disclosing private goals or individual totals. (IDEA-224)
 
 <a id="area-time"></a>
 #### Timelines
@@ -3996,6 +4357,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Reusable schedules with a configurable range, nonoverlapping blocks, optional blank gaps, text or emoji, color, optional ticks and a moving current-time marker.
 - [ ] Weekly assignment per person or display, including weekday/weekend presets. Full-bar tile where legible, current-block tile when small.
 - [ ] Reusable weekly linear clocks with live markers, optional ticks and linked routines.
+- [ ] Schedules can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4051,6 +4413,8 @@ Use a configurable home time zone by default with an optional travel mode. Show 
 
 Acceptance example: Two children sharing a display see distinct labels, icons and colors. A time zone change does not shift the home schedule unless travel mode is chosen.
 
+**Extended 13 December 2026 (IDEA-223).** A gentle sunrise on bedside Launcher tablets where brightness control is supported, plus “OK to wake” colour cues for small children, always paired with a non-colour cue (icon, shape or sound). Tested on real hardware.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4066,6 +4430,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Adult-managed weekly schedule, large digital clock, red quiet/stay-in-bed state and green get-up state. Pair color with different symbols or faces.
 - [ ] Optional child-tablet tile and shared wall or counter display. Keep it independent from Timelines.
 - [ ] Home-time and optional travel schedules with separate labeled cues per child.
+- [ ] Alarms follow Day Profiles; a closure day changes only the affected person's alarm ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
+- [ ] Gentle sunrise on supported bedside Launcher tablets and “OK to wake” colours paired with non-colour cues ([06AN](#d-06an)). (IDEA-223)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4101,6 +4467,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Cross midnight on a weekend transition, reopen offline and advance to the exact wake boundary. Icon and color change together once, without granting the viewer schedule editing.
 - [ ] One child’s clock changes to green. A sibling’s access and incomplete prerequisites remain unchanged.
+- [ ] On a real bedside tablet that supports brightness control, the sunrise ramps before wake time; on one that doesn't, the clock says so and the OK-to-wake cue still shows with a non-colour signal. (IDEA-223)
 
 <a id="area-weather"></a>
 #### Weather Alerts
@@ -4119,6 +4486,10 @@ Warn subscribers about relevant weather without giving them a second way to trac
 Let users choose locations, alert types and explicit quiet-hour exceptions. Show source and last update; warn about stale data rather than implying an all-clear.
 
 Acceptance example: A stale weather source shows its last update and a warning, not an all-clear. Only an explicitly selected exception can bypass quiet hours.
+
+**Extended 13 December 2026 (IDEA-051, split).** At launch include authorized saved-Place weather summaries, relevant alerts, optional journey and Trip Planner weather summaries, and permitted links from warnings to affected locations. A warning never reveals a hidden location through its details or links ([privacy zones](#privacy-zones)). Interactive radar layers, animation and detailed overlays are after v1.0 ([§14](#later-ideas)).
+
+Acceptance example: a journey shows an enabled weather summary without radar. A weather warning never reveals a hidden location through its details or links.
 
 [Decision finder](#decisions)
 
@@ -4139,6 +4510,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Opt-in per account for current location, Home or specifically authorized members. Select sources, alert types, severity, quiet preferences and destination.
 - [ ] Optional tile for active alerts, issue and expiry time, source and last successful check. Separate a forecast from a warning.
 - [ ] Per-location alert subscriptions with explicit quiet-hour exceptions and freshness.
+- [ ] Weather summaries for authorized saved Places, journeys and Trip Planner trips, with links from a warning to the affected place where permitted. No radar at launch. (IDEA-051)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4175,6 +4547,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Two subscribed locations match one warning. Show one coherent alert to the subscriber. Revoke a member's location permission before the next update; no further inference about that location is possible.
 - [ ] A stale provider and a quiet device must not imply an all-clear or silently authorize a different provider.
 - [ ] Watch a place outside the United States. The tool says the place isn't covered by Weather Alerts; it never shows it as all clear.
+- [ ] A journey shows an enabled weather summary without radar. A weather warning never reveals a hidden location through its details or links. (IDEA-051)
 
 <a id="area-screentime"></a>
 #### Screen Time
@@ -4208,6 +4581,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 ##### Features
 
+- [ ] Rules can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
+- [ ] “Homework first”: unlock chosen apps only after today's task, chore, checklist or routine occurrence is done, with optional guardian verification and a child-facing reason ([06AZ](#d-06az)). (IDEA-226)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4239,6 +4614,78 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] A parent answers a child's request for more time on web; the tablet applies it once, and another group's parent cannot see the usage.
 - [ ] With the tool on for the group but no device chosen, no device enforces limits or sends usage. Turning it on for one tablet affects only that tablet.
 - [ ] An adult who is not the child's guardian cannot turn Screen Time on for the child's device, through the app, the API or Steward. A shared family display is never offered.
+- [ ] Yesterday’s completed checklist does not unlock games today. Show the reason and open today’s homework. Keep guardian contact and emergency controls available. Apply any required verification before unlocking. (IDEA-226)
+
+<a id="area-timers"></a>
+#### Timers & Stopwatches
+
+`TOOL-TIMERS` · M3 · v1.0 · owner decision [Q09](#ideas-review) · [Back to index](#tools) · Parent: [Tools](#area-tools)
+
+Run named timers and stopwatches on any device, share them with the people and screens that need them, and let other modules reuse the same timing.
+
+**Current evidence · `b14168c`:** not recorded; this tool was added by the owner's ideas review of 13 December 2026, after the audit, and the prototype was not re-inspected for it. Shared devices may already start timers under [04A](#d-04a). **Status:** not verified. **Gap:** the whole tool.
+
+**Related decisions:** [04A](#d-04a) · [04D](#d-04d) · [06I](#d-06i) · [06X](#d-06x) · [06AC](#d-06ac) · [06AJ](#d-06aj) · [06AX](#d-06ax)
+
+<a id="d-q09"></a>
+##### Q09 · Timers & Stopwatches
+
+Add Timers & Stopwatches as a dedicated tool in Tools for v1.0, with shared timing capabilities reused across modules. Support concurrent named personal and shared timers, custom durations and sounds, presets, start, pause, resume, reset and cancel, cross-device synchronization and handoff, separate viewing and management permissions, selected people and devices for alerts, Home tiles and Family Display. Include stopwatches with laps, splits and saved results, repeatable work and rest intervals, sequential timers, and progress bars, rings, digital and child-friendly visual countdowns. Integrate with recipe steps ([06AC](#d-06ac)), optional guided routines ([06X](#d-06x)), optional chore and task time tracking and suggested durations, Pebble controls and optional Steward commands. Continue offline; restore active timers after an app restart and identify expirations during downtime. Sharing a timer must not expose a private source record. Expiry may notify or start the next timer but must never mark a real-world activity complete. Keep safety timers and emergency escalation separately protected ([06I](#d-06i)).
+
+Acceptance example: start two named timers on a phone and share one with a kitchen display. A view-only display cannot change either or see the private timer or its source task. Restart the phone offline; restore the running timer and flag any elapsed timer without completing a task or interfering with a safety check-in.
+
+Decided by the owner on 13 December 2026 (IDEA-222, option C). [Decision finder](#decisions)
+
+##### What the prototype does
+
+How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does with it. **Keep** carries the behaviour over; **Change** keeps the purpose but follows the reference given; **Drop** leaves it out; **New in v1.0** is what the prototype lacks.
+
+| Prototype behaviour | v1.0 | Reference |
+|---|---|---|
+| Not recorded as a tool in the audit of `b14168c`. | **New in v1.0** | [Q09](#d-q09). |
+
+##### Features
+
+- [ ] Several named timers at once, personal or shared, with custom durations and sounds and saved presets. (IDEA-222)
+- [ ] Stopwatches with laps, splits and saved results; repeating work and rest intervals; sequential timers. (IDEA-222)
+- [ ] Visual countdowns: progress bar, ring, digital and a child-friendly picture countdown. (IDEA-222)
+- [ ] Home tiles, Family Display, Pebble controls, Android widget ([XC-ANDROID](#xc-android)) and Quick Settings preset timer. (IDEA-222, IDEA-012, IDEA-013)
+- [ ] Timing reused by Cooking Mode, guided routines and optional chore and task time tracking. (IDEA-222, IDEA-121, IDEA-106)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Start, pause, resume, reset and cancel; hand a running timer to another device without restarting it. (IDEA-222)
+- [ ] Share a timer to view or to manage, separately; choose which people and devices are alerted. (IDEA-222)
+- [ ] After a restart or time offline, restore running timers and show which ones ended in the meantime. (IDEA-222)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Viewing and managing a timer are separate grants. A shared timer shows its own name only, never its private source record. Expiry notifies or starts the next timer and nothing else: it never completes a task, step, chore or check-in. Safety timers and SOS escalation stay in Safety under their own rules ([06I](#d-06i)); this tool cannot pause or cancel them. A countdown tile for events is a Calendar view, not a running timer ([Calendar](#area-cal)). Timer state is kept on the server and on each device so it survives restarts and offline periods ([04D](#d-04d)).
+
+##### Build contract
+
+| | |
+|---|---|
+| Key | `tools.timers` |
+| Records and storage | Timer (name, owner, audience, view and manage grants, duration, state, start and pause instants, alert targets, optional source reference); stopwatch (laps, splits, saved results); interval and sequence sets; presets |
+| Actions | create, start, pause, resume, reset, cancel, hand off, share to view or manage, lap, save result |
+| Clients | W A L D P; I |
+| Tiles | `timers`, `timer.<id>` |
+| Jobs and notifications | Expiry alerts to chosen people and devices; restore and catch-up after downtime |
+| When switched off | Timers and results kept; running timers pause per [06AJ](#d-06aj) |
+| Slice | not yet placed ([§12.9](#ideas-slices)) |
+| Checks | QA-TIMERS |
+
+Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
+
+##### Acceptance · `QA-TIMERS` · not run
+
+- [ ] Start two named timers on a phone and share one with a kitchen display. A view-only display cannot change either or see the private timer or its source task. Restart the phone offline; restore the running timer and flag any elapsed timer without completing a task or interfering with a safety check-in. (IDEA-222)
+- [ ] Disable the tool for the group while a timer runs. The timer pauses, other tools keep working, and re-enabling restores it without a duplicate.
 
 <a id="area-display"></a>
 ### Family display
@@ -4304,6 +4751,18 @@ Acceptance example: an ordinary private appointment can prompt a generic reminde
 
 **Acceptance example:** from across the room a child sees the marker move from snack to homework, and the linked routine appears once. The bar and routine remain visible as other panels rotate. Navigating away and back with the TV remote preserves progress without restarting the routine. An unidentified viewer cannot claim completion or open a forbidden camera, in preview or on the TV. After a verified action the screen returns to shared access.
 
+**Trip day pages (added 13 December 2026, IDEA-087).** Trip day pages are an editable Family Display and Home template like Morning Board, not a fixed screen ([REQ-09](#s3)). They show today’s Trip Overview itinerary, the next stop and ETA, destination weather and today’s checklist items. Shared screens show reservation summaries only, without confirmation numbers or documents unless explicitly allowed. They can optionally switch on with the Vacation Day Profile ([XC-DAYPROFILES](#xc-dayprofiles)).
+
+Acceptance example: on a holiday-rental TV, show today’s itinerary and next stop from the template while hiding confirmation numbers and documents. Edit the template without affecting the source trip.
+
+<a id="morning-board"></a>**Morning Board (added 13 December 2026, IDEA-241).** An optional, editable, duplicable and schedulable Family Display template, not a fixed dashboard ([REQ-09](#s3)). It supports Universal Day Profile variations ([XC-DAYPROFILES](#xc-dayprofiles)), weather and configurable clothing suggestions, authorized events, departures, routine progress, responsibilities, meals, school information, packing lists, announcements, the persistent Daily Timeline bar and an optional spoken briefing. Display permissions and existing custom layouts are respected.
+
+<a id="household-announcements"></a>**Household announcements (added 13 December 2026, IDEA-243).** Authorized announcements by text-to-speech, intentionally recorded short voice clips, presets, optional Steward commands, schedules, approved automations, the Pebble watchapp and an explicitly configured Index 01 preset gesture. Target single displays, rooms, device groups or all authorized household displays, with optional personal and Pebble delivery. Include in-app banners and overlays, configurable voices and sounds, volume limits, quiet hours, automatic dismissal, optional acknowledgments ([announcements](#announcements)) and quick replies. Sent, received and acknowledged are shown separately. Never silently activate a microphone, listen remotely or open two-way audio automatically; a voice response needs the recipient's deliberate action.
+
+**Wake by tap or schedule (added 13 December 2026, IDEA-240, v1.0 part).** A display wakes and selects the right page on a tap or on its schedule. It never identifies the person approaching. Waking by a camera-free motion sensor is after v1.0 ([§14](#later-ideas)).
+
+Acceptance examples: customize and duplicate the breakfast template for a weekend profile; show only permitted routines and events, keep the Timeline across rotations, and leave the original layout unchanged (IDEA-241). Send a preset announcement to two approved rooms, enforce quiet hours and display a visual alternative; show receipt separately from acknowledgment; a quick reply never opens a microphone or live channel automatically (IDEA-243).
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4324,6 +4783,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Device-bound membership, approved panels for today, routines, meals, meetings, announcements, quiet time, photos and permitted messages.
 - [ ] Large-distance type, clear focus, remote and touch controls, dimming and privacy-aware idle behavior.
 - [ ] Timed page rotation with persistent routine and day-clock areas on TV-friendly layouts.
+- [ ] Authorized incoming journeys (who is on their way, ETA, never position) on displays whose permissions allow it ([journeys](#journeys)). (IDEA-040)
+- [ ] Trip day pages template ([06AX](#d-06ax)). (IDEA-087)
+- [ ] Morning Board template: editable, duplicable and schedulable, with Day Profile variations, weather and clothing suggestions, the day's events, departures, routines, meals, packing and announcements ([Morning Board](#morning-board)). (IDEA-241)
+- [ ] Household announcements to chosen displays, rooms or device groups, by speech, recorded clip or preset, with quiet hours and optional acknowledgment ([announcements](#household-announcements)). (IDEA-243)
+- [ ] Wake and choose the page on a tap or on a schedule, never by recognizing who is there. (IDEA-240)
 - [ ] Add a feature…
 
 #### Functions
@@ -4332,21 +4796,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Accept an authorized message addressed to this screen without converting it into a task. A person claiming completion must be identified separately.
 - [ ] During an outage show only still-authorized offline content. Clear protected panels on notice of revocation, permission expiry or uncertainty. Fall back to a neutral screen or clock.
 - [ ] Preview what a stranger can see, hear, ask or change without borrowing the editor’s privileges.
+- [ ] Duplicate Morning Board for a weekend profile and edit the copy; the original is unchanged. (IDEA-241)
+- [ ] Send an announcement from a phone or Pebble preset; see which displays received it and who acknowledged it, separately. (IDEA-243)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** No personal space and no independent earnings. Display configuration permission is not permission to pair as a different person. Never infer the speaker from the last adult session or expose private notifications on lock screens.
+**Rules and implementation notes.** No personal space and no independent earnings. Display configuration permission is not permission to pair as a different person. Never infer the speaker from the last adult session or expose private notifications on lock screens. Templates (Morning Board, trip day pages) are ordinary editable layouts. An announcement never turns on a microphone or opens a live audio channel; quiet hours apply unless a configured exception says otherwise, and a visual alternative is always shown.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `display` |
-| Records and storage | Display device policy (panels, actions, quiet schedule), messages to display |
-| Actions | configure (Group Admin), send message, start quiet time, identify user on display (04B) |
+| Records and storage | Display device policy (panels, actions, quiet schedule), messages to display; templates (Morning Board, trip day pages); announcement (targets, content, schedule, receipts, acknowledgments); wake schedule |
+| Actions | configure (Group Admin), send message, start quiet time, identify user on display (04B); apply or duplicate a template, send an announcement, acknowledge or quick-reply |
 | Clients | D; W A configure |
 | Tiles | `display`, `quiet` |
 | Jobs and notifications | Quiet schedules |
@@ -4360,6 +4826,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] A wall display with shared create access adds a household item. It cannot request a private save or use a spoken command to assume the admin who set it up.
 - [ ] A display accepts an allowed grocery action. A protected action still needs verification and the personal session expires afterward.
+- [ ] Customize and duplicate the breakfast template for a weekend profile. Show only permitted routines and events, retain the Timeline across rotations, and leave the original layout unchanged. (IDEA-241)
+- [ ] Send a preset announcement to two approved rooms, enforce quiet hours and display a visual alternative. Show receipt separately from acknowledgment. A quick reply never opens a microphone or live channel automatically. (IDEA-243)
 
 <a id="area-media"></a>
 #### Picture frame and media
@@ -4385,6 +4853,10 @@ Show the chosen album or screensaver without confusing photo metadata with actua
 
 **Acceptance example (QA-MEDIA):** with a large authorized Immich shared album, show the first photo promptly while loading further images incrementally. Keep the timeline visible while advancing photos by TV remote. An unapproved display sees none of the album. Revoke access during playback and verify that the last image and cached previews disappear, no share secret appears in errors, and unrelated approved albums remain available.
 
+**Extended 13 December 2026 (IDEA-066).** The sender of a chat photo, or someone they authorize, can deliberately add selected photos or a whole set to a FamLogic album, including picture-frame and Family Display albums, after an audience preview. Original quality is kept where available and location metadata is stripped by default. Removing from the album and from the chat are independent. An optional back-link is visible only to people already in the chat. Nothing is copied automatically. Writing to Immich is after v1.0; Immich stays read-only at launch.
+
+Acceptance example: a participant who did not send a photo cannot add it without the sender’s permission. After adding, an album viewer outside the chat sees the photo but not the conversation, and removing it from the album leaves the message intact.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4402,6 +4874,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Authorized album selector, independent photo tiles, refresh interval, fit or crop, idle delay, accessible pause and optional local fallback.
 - [ ] Configure the clock, daily bar, authorized routine and other in-frame overlays independently. Defer Jellyfin and other cross-app overlays; Jellyfin in the Launcher is planned for after v1.0 ([FUT-01](#fut-jellyfin)).
 - [ ] Authorized Immich and household albums with progressive playback and adjustable overlays.
+- [ ] Add chat photos to a FamLogic album deliberately, with an audience preview; the sender decides ([06AY](#d-06ay)). (IDEA-066)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4464,6 +4937,16 @@ Make FamLogic a usable Android Home screen without trapping the user in the wron
 
 **Acceptance example:** a guardian allows entertainment through Launcher only when the child’s Wake Up Clock permits getting up, today’s morning routine is complete and the Timeline is in free time. Green alone is insufficient. The routine stays accessible. Once all conditions hold, approved apps become available within the remaining allowance. Leaving free time blocks new launches via every Launcher entry point, including favorites. A sibling’s routine cannot satisfy this rule. Emergency access remains available. This is a configurable example, not a mandatory household default.
 
+**Extended 13 December 2026 (IDEA-226, “homework first”).** Conditional access on authorized managed child devices only extends to per-child, per-device all-or-any conditions on the applicable Task, Chore, Checklist or Routine occurrence, Day Profiles, Timeline and Wake Up Clock rules, earned time, optional guardian verification, temporary overrides, exception requests, child-facing explanations and links to the unfinished responsibilities. Emergency access, designated guardian contact, FamLogic and the tools needed to meet the conditions stay available. Adult devices and shared Family Displays are excluded. The Launcher explains the difference between Launcher and device-level enforcement.
+
+Acceptance example: yesterday’s completed checklist does not unlock games today. The reason is shown and today’s homework opens. Guardian contact and emergency controls stay available. Any required verification is applied before unlocking.
+
+**Extended 13 December 2026 (IDEA-244, IDEA-245).** A configurable **bedtime wind-down** on managed child tablets dims the screen and switches to a calm page before bedtime, through the Launcher, Day Profiles and conditional access, without abruptly interrupting an active task. **App requests:** a child asks for an app and a guardian approves or declines from their own device; approval enables an app that is already installed, and new installations stay a manual guardian step.
+
+<a id="car-mode"></a>**Car mode (added 13 December 2026: IDEA-304, [Q11](#ideas-review); also covers IDEA-247; supersedes the earlier recommendation to leave it for later, not the rest of [FUT-02](#fut-car)).** A dedicated Car mode inside FamLogic Launcher for compatible aftermarket Android head units. Launcher modes become extensible. Car mode includes vehicle and driver profiles, automatic activation on configured devices, awareness of driving and parked states with separate interfaces, configurable driving restrictions, large customizable Home controls, navigation shortcuts to Places and calendar destinations, family pickup and ride coordination, ETA and departure sharing, media app shortcuts and playback controls, hands-free Steward, the shared voice and notification controls, optional spoken notifications, and vehicle maintenance and fuel information when parked only. It does not approve separate Android Auto apps and does not change the phone drive mode limits ([XC-DRIVE](#xc-drive)).
+
+Acceptance example: on a configured compatible head unit, boot into Car mode with the correct driver profile. Test a saved destination and ETA share. Parked-only maintenance and fuel screens are unavailable while driving. Test mode changes and reconnection without bypassing restrictions.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4482,6 +4965,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Separate Standard and Easy Viewing personal layouts from the shared Display surface. Both personal navbars have Apps. Offer an Apps tile and approved individual app or folder tiles.
 - [ ] Optional timeline edge, device-appropriate controls and a protected path to management.
 - [ ] Managed personal layouts with conditional app and function availability.
+- [ ] Quick Add shortcut ([XC-QUICKADD](#xc-quickadd)); conditions can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-002, IDEA-007)
+- [ ] Bedtime wind-down on managed child tablets: dimming and a calm page before bedtime ([06AZ](#d-06az)). (IDEA-244)
+- [ ] App requests from a child, approved or declined by a guardian from their own device; approval enables an installed app only ([06AZ](#d-06az)). (IDEA-245)
+- [ ] Event and announcement overlays inside Launcher screens ([camera events](#camera-events), [announcements](#household-announcements)). (IDEA-242, IDEA-243)
+- [ ] Car mode for compatible aftermarket Android head units, with driver profiles, driving and parked interfaces, navigation shortcuts, ETA sharing, pickup coordination, media controls and hands-free Steward ([Car mode](#car-mode)). (IDEA-304, IDEA-247)
 - [ ] Add a feature…
 
 #### Functions
@@ -4489,20 +4977,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] On personal devices, Home returns to the selected personal layout. On a shared TV, never open a private profile without verification. Honor rotation lock; after a deliberate near-quarter turn and stabilization, reorient content while respecting intended physical positions.
 - [ ] Navigate a full app list without a tiny scroll area. Keep restricted apps unavailable from folders, shortcuts and search alike.
 - [ ] Evaluate linked schedules and the correct routine occurrence on every Launcher route, including folders and search.
+- [ ] Boot a head unit into Car mode with the configured driver profile; switch between driving and parked interfaces automatically. (IDEA-304)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Ship both products in FOSS and Google editions. Do not issue a separate TV product. Apply 06AZ across launch routes and document where OS enforcement is unavailable.
+**Rules.** Ship both products in FOSS and Google editions. Do not issue a separate TV product. Apply 06AZ across launch routes and document where OS enforcement is unavailable. In Car mode, parked-only screens (maintenance, fuel) are unavailable while driving, and a mode change or reconnection never bypasses driving restrictions (IDEA-304).
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-225 Screen Time, earn extra time: guardian-limited, duplicate-safe star redemption for extra time is already a Launcher requirement ([06AZ](#d-06az)).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `launcher` |
-| Records and storage | Launcher device mode, app list, folders, conditions |
+| Records and storage | Launcher device mode, app list, folders, conditions; Car mode: vehicle and driver profiles, configured head units, driving restrictions |
 | Actions | set mode, choose apps, set conditions |
 | Clients | L; W A configure |
 | Tiles | `apps`, `folder` |
@@ -4517,6 +5008,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Test actual Home, not just an orientation probe. Rotate in each direction, lock rotation, reopen an app and press Home. Verify correct page, mode, tile geometry and permitted Apps access.
 - [ ] End free time with a game still open. Block new launches and report the true enforcement level without claiming the app was stopped.
+- [ ] On a configured compatible head unit, boot into Car mode with the correct driver profile. Test a saved destination and ETA share. Parked-only maintenance and fuel screens are unavailable in driving mode. Test mode changes and reconnection without bypassing restrictions. (IDEA-304)
 
 <a id="area-steward"></a>
 ### Steward
@@ -4580,6 +5072,10 @@ FamLogic presents an expiring approval card showing the requesting agent, exact 
 
 Acceptance example: a conversational yes to a bulk deletion leaves it pending. Denying the card or letting it expire deletes nothing. Independent approval permits only the reviewed operation.
 
+<a id="steward-suggestions"></a>**Steward suggestions (added 13 December 2026, IDEA-261).** Opt-in proactive suggestion cards with a plain explanation, a why-shown detail, permitted source links and actions, and accept, edit, dismiss, snooze and do-not-suggest-again controls, with optional feedback and preference memory the person controls. People configure categories, frequency, quiet hours and immediate or digest delivery. Cards appear in an inbox, an optional Home tile, notifications per preference, display-safe suggestions on permitted displays, optional Pebble notices and morning and evening briefings. Nothing happens without an explicit interaction: the change is previewed, access is checked again and state recorded, mandatory independent approval under 02J and this decision still applies, and the result is verified by readback, with undo where appropriate. Stale or duplicate cards expire. No artificial engagement, guilt or undue urgency, and a dismissed suggestion does not return unless something meaningful has changed. A suggestion confers no authority.
+
+Acceptance example: when someone assigns the bins, the unassigned-task card is retired; an old tap cannot override that assignment or bypass independent approval; dismissed cards do not recur unchanged.
+
 [Decision finder](#decisions)
 
 <a id="d-06ba"></a>
@@ -4625,6 +5121,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Text, dictation and optional hands-free call; scoped context, concise wiki answers, confirmations, verified receipts and bounded undo.
 - [ ] Hide the Steward entry at the top of Chat without disabling Steward elsewhere. Use a small expressive orb at upper right while in chat.
 - [ ] Cross-module plans, optional briefings, controlled memory and version-matched help.
+- [ ] Suggestion cards, opt-in, with why-shown details, accept, edit, dismiss, snooze and do-not-suggest-again, in an inbox, an optional Home tile, notifications or a digest ([suggestions](#steward-suggestions)). (IDEA-261)
 - [ ] Add a feature…
 
 #### Functions
@@ -4633,20 +5130,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Send a message, create a task and post to a display as different operations. Never substitute one for another.
 - [ ] Identify each provider and disclosure boundary. Follow per-module policy before any transmission. Consent cannot bypass Local processing only. No silent fallback.
 - [ ] Clarify ambiguous destinations, check each operation, verify the saved result and identify unfinished actions.
+- [ ] Accept a suggestion card: preview the change, revalidate access, apply and read back the result. (IDEA-261)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Enforce the same authorization and read-back as regular clients. Bind actions to requester, membership and conversation, not a global service identity. Keep one person's history out of another session and prevent instruction text in imported notes from changing policy.
+**Rules and implementation notes.** Enforce the same authorization and read-back as regular clients. Bind actions to requester, membership and conversation, not a global service identity. Keep one person's history out of another session and prevent instruction text in imported notes from changing policy. A suggestion card confers no authority; acting on it goes through the same checks and approvals as any other request (IDEA-261).
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-009 Weekly review: use this as an example of authorized opt-in weekly summaries ([06BA](#d-06ba)); a fixed Sunday schedule is not a new launch requirement. IDEA-260 morning briefing by voice ([06BA](#d-06ba); use the display’s audience and speech limits, not the owner’s); IDEA-262 explain why ([06BA](#d-06ba); version-matched explanations that never reveal restricted content); IDEA-263 memory notes the person can read and delete ([06BA](#d-06ba)).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `agents` |
-| Records and storage | Steward settings per group (model, processing policy per module), conversation (encrypted, short retention), pending confirmations |
+| Records and storage | Steward settings per group (model, processing policy per module), conversation (encrypted, short retention), pending confirmations; suggestion card (category, reason, sources, state, expiry); suggestion preferences |
 | Actions | ask, confirm, undo |
 | Clients | W A L D (display grant only); P via voice |
 | Tiles | Steward button (not a tile) |
@@ -4661,6 +5161,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Ask for an assignment to a child while a similarly named display exists. Only the confirmed task is created; an unavailable action gets a truthful failure, never an invented success.
 - [ ] During meal planning let a reminder fail after grocery creation. Retry only the failed step without another grocery entry.
+- [ ] When someone assigns the bins, retire the unassigned-task card. An old tap cannot override that assignment or bypass independent approval. Dismissed cards do not recur unchanged. (IDEA-261)
 
 <a id="area-voice"></a>
 #### Speech, dictation and read-aloud
@@ -4690,6 +5191,12 @@ Provide accessible input and speech throughout the product without making an ope
 
 **Acceptance example (QA-VOICE):** use fictional speech with a mid-sentence pause and verify one complete request. Interrupt the response without submitting Steward’s voice as a new request. Mute, disconnect and reconnect; verify capture stops and remains muted. Confirm an Easy Viewing routine step reads aloud on request without exposing a private reminder. With local-only processing unavailable, verify there is no cloud transmission.
 
+**Steward child preset (added 13 December 2026, IDEA-264).** A preset with a simpler voice, picture-supported answers and a restricted child-safe action set, always within the child’s existing permissions, with its own tests.
+
+<a id="read-aloud"></a>**Read-aloud modes (added 13 December 2026, IDEA-380).** Eligible content offers Off, On demand, Navigation assistance, Guided and Comprehensive speech modes, with highlighting while speaking, pause, resume, repeat and skip, adjustable rate and verbosity, optional simplified explanations, a pronunciation dictionary, settings per person and per device, compatibility with the system screen reader, nonvoice alternatives, and local speech that works without Steward or cloud AI. Protected content is never spoken automatically on a shared device just because the current user can view it.
+
+Acceptance example: complete a guided routine with spoken prompts, then without speech. On a shared display, private text is not spoken automatically.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4709,6 +5216,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Concierge desk bell starts a call. Show listening, thinking, speaking, muted and ended states, with mute and hang-up always reachable.
 - [ ] Compact gender, accent and tone selectors, independent manual preview per settings group, rate control from 50% to at least 300% where supported, new-user default 100%.
 - [ ] Call, push and tap modes, accessibility read-aloud, local opt-in wake detection and separate speech providers.
+- [ ] Voice message transcription for Chat, local-first and on demand, labelled as generated ([Chat](#area-chat)). (IDEA-064)
+- [ ] Steward child preset: simpler voice, picture-supported answers and a child-safe action set within existing permissions ([06BB](#d-06bb)). (IDEA-264)
+- [ ] Read-aloud modes: Off, On demand, Navigation assistance, Guided and Comprehensive, with highlighting, rate, verbosity and a pronunciation dictionary, working locally without AI ([read-aloud](#read-aloud)). (IDEA-380)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4723,7 +5233,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Compare phone, server and browser speech endpointing. Do not transmit unclassified speech before its processing policy is safe. Apply 04C independently to spoken output. Keep mute through reconnect.
+**Rules.** Compare phone, server and browser speech endpointing. Do not transmit unclassified speech before its processing policy is safe. Apply 04C independently to spoken output. Keep mute through reconnect. Read-aloud never speaks protected content automatically on a shared device (IDEA-380).
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-266 voice profiles on shared displays ([04B](#d-04b)): a voice match may suggest a profile; test that a voice match alone never authorizes a sensitive action.
 
 ##### Build contract
 
@@ -4745,6 +5257,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] With fictional prerecorded speech, pause mid-sentence, then finish. Confirm a single complete request, no recognition of the reply, no playback on option change and immediate recording stop on hang-up.
 - [ ] A shared speaker requests a sensitive result. Without appropriate disclosure rights, neither the answer nor private metadata is spoken.
+- [ ] With the child preset on a Cedar child’s tablet, answers use pictures and the simpler voice, and an action outside the child-safe set or the child’s permissions is refused. (IDEA-264)
+- [ ] A voice match alone never authorizes a sensitive action on a shared display. (IDEA-266)
+- [ ] Complete a guided routine with spoken prompts, then without speech. On a shared display confirm private text is not automatically spoken. (IDEA-380)
 
 <a id="area-api"></a>
 ### AI & API access
@@ -4814,6 +5329,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Management is separately gated. Intersect key scope with current principal and object policy at use time. Never inherit interactive Admin Mode. Reconcile routes with OpenAPI and tool descriptions; an advertised operation does not guarantee access.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-366 webhooks out ([06BC](#d-06bc)): scoped, authenticated webhooks with retries and duplicate protection are already required.
+
 #### Build contract
 
 | | |
@@ -4834,6 +5351,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Keep Steward off and permit one read-only integration. Reading an eligible list works, editing fails, a disallowed group is invisible and revocation blocks the next read.
 - [ ] A webhook retry after scope loss cannot disclose a record. Turning off Steward does not disable an otherwise approved connection.
+- [ ] Revoke a webhook subscription while a delivery is waiting to retry; the retry is not sent. (IDEA-366)
 
 <a id="area-companion"></a>
 ### Wearables and integrations
@@ -4861,6 +5379,10 @@ Keep companion devices useful without treating them as independent full-privileg
 
 **Acceptance example:** on the FOSS edition, use the ring to add an authorized shopping item, check it off from the watch and verify the same list on the phone. Verify the independent watchface respects privacy mode, reconnecting does not duplicate health records, and a restricted Steward action still requires its normal approval.
 
+<a id="pebble-shopping"></a>**Pebble Shopping Mode (added 13 December 2026, IDEA-281).** A dedicated mode for authorized lists: list selection and quick resume, physical-button navigation, check and uncheck, quantities, units, short notes, grouping by category or store aisle, optional hiding of completed items, counts and progress, monochrome and color layouts, and configurable text and vibration. Several people can shop at once with live household updates, optional vibration for new items, a visible sync state, offline recent lists and queued, duplicate-safe sync that shows edit and removal conflicts clearly. Configurable Index 01 mappings can open the mode, check the selection and advance, add an item or edit a quantity by voice, and undo by watch button, subject to the hardware and reliable companion communication. Optional store lists, aisle order, permitted substitution notes and pre-shopping and completion summaries are included, with review on the phone before any explicit Pantry or Budget action. A checkmark alone never changes inventory or records spending. Real-hardware tests cover battery, reconnection, button use while carrying groceries, monochrome readability, the FOSS companion and Pebble and Index 01 interoperability.
+
+Acceptance example: using a supported ring mapping and the FOSS companion, add an item and check it on the watch. Disconnect, edit another item from the phone and reconnect. Conflicts show without duplicate writes, and Pantry and Budget are unchanged.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4879,6 +5401,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Deliver a Pebble watchapp, a separate FamLogic Face and Index 01 input workflows. Verify notifications, quick check-ins, the next action, paired status and supported health data on physical hardware.
 - [ ] Keep an extension path for future client platforms, e-ink displays and Home Assistant. Test supported Android widgets under Launcher separately.
 - [ ] A separate configurable Face, watchapp and ring workflows with minimal device permissions.
+- [ ] Pebble: start a saved journey, check incoming ETAs, and Safe Journey actions on Pebble and Index 01 ([journeys](#journeys), [06I](#d-06i)). (IDEA-040, IDEA-048)
+- [ ] Pebble hydration entry and sleep summaries, configurable Index 01 hydration gestures and optional Face hydration progress ([06AS](#d-06as)). (IDEA-163)
+- [ ] Pebble Shopping Mode for authorized lists, with button navigation, quantities, aisle grouping, offline recent lists, shared live updates and Index 01 mappings ([Shopping Mode](#pebble-shopping)). (IDEA-281)
 - [ ] Add a feature…
 
 #### Functions
@@ -4892,7 +5417,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Protect ambient watchfaces and stale widgets. Require scoped authority per device. The SOS heart-rate read in `pebble/app/src/c/main.c` is not evidence of routine health imports. Inspect `server/index01.go` separately. Do not require compatibility with old identifiers or protocols.
+**Rules.** Protect ambient watchfaces and stale widgets. Require scoped authority per device. The SOS heart-rate read in `pebble/app/src/c/main.c` is not evidence of routine health imports. Inspect `server/index01.go` separately. Do not require compatibility with old identifiers or protocols. Ticking an item on the watch never changes Pantry stock or records spending; those need an explicit action reviewed on the phone (IDEA-281).
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-280 chores and routine steps on the watch ([06AT](#d-06at)); IDEA-283 Index 01 gestures for chores ([06AT](#d-06at), explicit and authorized, with disambiguation when several chores match).
 
 #### Build contract
 
@@ -4914,6 +5441,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Revoke the paired phone's session while a companion is offline. Old queued actions cannot replay under another person's new session.
 - [ ] Unpair and reconnect during a pending operation. No second completion, stale private watchface data or false success is allowed.
+- [ ] Using a supported ring mapping and the FOSS companion, add an item and check it on the watch. Disconnect, edit another item from the phone and reconnect. Show conflicts without duplicate writes and verify Pantry and Budget are unchanged. (IDEA-281)
+- [ ] Replay a queued chore completion and routine step from the watch; credit is not duplicated. (IDEA-280)
+- [ ] An Index 01 gesture that matches several chores asks which one before completing anything. (IDEA-283)
 
 <a id="area-ops"></a>
 ### Server administration, backup and recovery
@@ -4935,6 +5465,10 @@ Encrypt backups independently with recoverable keys. Provide automatic integrity
 
 Acceptance example: a failed upgrade follows a new calendar entry and an access revocation. A safe rollback preserves the entry or makes it available for manual recovery and does not silently reinstate the revoked permission. During a clean restore drill, measure restoration time and the age of the latest usable recovery point against the targets.
 
+<a id="backup-destinations"></a>**Backup destinations (added 13 December 2026: IDEA-340, [Q14](#ideas-review); supersedes the earlier statement that cloud and object-storage targets were proposals).** Native management of several destinations at once: local directories, mounted network storage, removable USB, S3-compatible object storage and SFTP. Each destination has its own schedule and retention. Verified backups are replicated off-site, with optional, explicitly configured immutability where the destination supports it, scheduled transfers and bandwidth controls, resumable transfers, availability and capacity monitoring and reminders to reconnect. A destination health dashboard shows backup age, storage use, verification and outstanding issues. Guided monthly restore tests and automated monthly restores into an isolated temporary instance check recoverability, subject to the server’s resources. Integrity is verified before success is claimed, and transfer, integrity verification and actual restore are reported as separate outcomes. Data is encrypted before it leaves the server, with independent offline key recovery. Destination credentials are hidden from ordinary users, Steward and external agents, and configuring destinations or restoring needs elevated Server Admin authority. No cloud or paid service is required. The recovery commitments above and in [06BD](#d-06bd) are unchanged. Example destinations and schedules are illustrations, not deployment instructions.
+
+Acceptance example: interrupt an encrypted off-site upload, resume it and verify integrity at the destination. A missing USB drive is reported separately. A completed transfer alone cannot pass verification. Restore a verified backup into isolation, record the recovery result separately from integrity checks, and show a skipped test when resources are insufficient.
+
 [Decision finder](#decisions)
 
 <a id="d-06bd"></a>
@@ -4953,6 +5487,14 @@ Acceptance example: a failed upgrade follows a new calendar entry and an access 
 **Maintenance:** warn of low storage, failed synchronization and backup failures. Include integration connection tests, database integrity checks, orphaned attachment detection, configuration validation, encryption and recovery readiness checks, sanitized support bundles, maintenance mode and safe application restart/shutdown. Never automatically delete suspect records or orphaned files without review and confirmation.
 
 **Acceptance example (QA-OPS):** simulate loss of the server and boot drive. On a clean installation, an authorized operator uses the separately protected kit and a usable backup to restore into isolation. Verify encrypted records, attachments and access rules; flag a previously revoked grant and require cutover confirmation. Reconnect a client and measure recovery against 05D. Verify a Group Admin cannot export raw backups or start a restore. This is a required drill, not a completed test.
+
+**Model health page (added 13 December 2026, IDEA-265).** An admin page showing the local model’s response latency and its score on the synthetic test set, with guidance when it is too slow. It is separate from server health.
+
+<a id="remote-access"></a>**Guided remote access (added 13 December 2026, IDEA-343).** Initial setup and Server Administration include a skippable guide comparing LAN only, Tailscale, WireGuard, an HTTPS reverse proxy, Cloudflare Tunnel, an existing private network and manual setup, with troubleshooting. It includes TrueNAS, Docker Compose and proxy examples, the tradeoffs of external traffic and metadata, configured internal and external addresses with automatic choice of an available one, QR pairing, instructions for family members, a status dashboard and diagnostics for local and remote reachability, DNS, certificates, proxy configuration, live connections, sync and notifications. Explanations are plain, with troubleshooting links and sanitized reports. No account, relay or paid service is required. FamLogic never forwards ports automatically, changes a firewall silently, bypasses a certificate, exposes admin pages unnecessarily or puts credentials in a report. Room is left for optional managed hosting without weakening independent self-hosting.
+
+**Server health tile (added 13 December 2026, IDEA-341).** A Home tile visible only to Server Admin accounts shows minimal server status. Details need elevated Server Admin mode.
+
+Acceptance example: skip remote setup and run locally. Later, an invalid external certificate is explained by the guide without bypassing validation, opening ports or disclosing credentials in a report (IDEA-343).
 
 [Decision finder](#decisions)
 
@@ -4975,6 +5517,12 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Setup health, storage location, backups, restore rehearsal, diagnostics, provider configuration, update status, trusted Android downloads and edition-aware installation help.
 - [ ] Show what a backup includes and excludes, last verified restore, free-space problems and service state without exposing family records.
 - [ ] Guided setup, independently protected recovery kit, elevated administration and update verification.
+- [ ] Model health page: local model latency and synthetic test-set score, with guidance when too slow, separate from server health ([06BD](#d-06bd)). (IDEA-265)
+- [ ] Backup destinations: local, network, USB, S3-compatible and SFTP, each with its schedule, retention and health, plus monthly restore tests ([backup destinations](#backup-destinations)). (IDEA-340)
+- [ ] Guided remote access in setup and administration, with diagnostics and sanitized reports ([remote access](#remote-access)). (IDEA-343)
+- [ ] Server health Home tile for Server Admins, with details behind elevation ([06BD](#d-06bd)). (IDEA-341)
+- [ ] Docker Compose and TrueNAS installation paths ([§12.11](#ops-plan)). (IDEA-342)
+- [ ] Local, resettable demo mode with synthetic families ([§12.11](#ops-plan)). (IDEA-344)
 - [ ] Add a feature…
 
 #### Functions
@@ -4989,14 +5537,16 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Only elevated Server Admin Mode may export raw backups or restore. Separate server-managed encryption, independent backup protection and offline kit custody. No unrestricted file browser or terminal. Keep recovery secrets out of reports.
+**Rules.** Only elevated Server Admin Mode may export raw backups or restore. Separate server-managed encryption, independent backup protection and offline kit custody. No unrestricted file browser or terminal. Keep recovery secrets out of reports. Destination credentials are never shown to ordinary users, Steward or agents; a completed transfer is not a verified backup, and a verified backup is not a tested restore (IDEA-340). The remote access guide never opens ports, changes firewalls or bypasses certificate checks (IDEA-343).
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-345 update channels ([06BD](#d-06bd)): stable and optional prerelease channels with notes and compatibility checks are already required.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `core.ops` |
-| Records and storage | Recovery point, backup schedule, restore log, server settings, audit |
+| Records and storage | Recovery point, backup schedule, restore log, server settings, audit; backup destinations (type, schedule, retention, health; credentials sealed); restore test results; remote access addresses |
 | Actions | back up, restore, drill, configure, view audit (elevated) |
 | Clients | W |
 | Tiles | — |
@@ -5011,6 +5561,392 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Restore a disposable instance with a separate vault and attachments, validate permissions, then roll back. A mismatched APK is rejected and a failed update leaves the prior version usable.
 - [ ] A clean restore never silently reinstates a deleted account. An operator can inspect sanitized results without receiving raw credentials.
+- [ ] Interrupt an encrypted off-site upload, resume it and verify integrity at the destination. Report a missing USB drive separately. A completed transfer alone cannot pass verification. Restore a verified backup into isolation, record recovery results separately from integrity checks, and make a skipped test visible when resources are insufficient. (IDEA-340)
+- [ ] Skip remote setup and run locally. Later test an invalid external certificate and verify that the wizard explains the problem without bypassing validation, opening ports or disclosing credentials in a report. (IDEA-343)
+- [ ] The server health tile shows only to Server Admin accounts, and its details need elevation. (IDEA-341)
+- [ ] Demo mode resets to its baseline and sends no real notification or upload. (IDEA-344)
+- [ ] Release notes for the stable and prerelease channels are in plain language. (IDEA-345)
+
+<a id="cross-cutting"></a>
+### Cross-cutting features
+
+Features accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review)) that span several modules. Each is defined once here, with the same editable lists as a workspace; the affected workspaces link to it instead of repeating it. A cross-cutting feature never grants access by itself: every record it touches is checked under that record's own module, group and audience rules.
+
+**Design principle** ([REQ-09](#s3)): convenience features complement existing capabilities, especially Home customization, and never replace or discourage them. Templates and pages are optional and editable; guided modes are optional and configurable.
+
+| ID | Feature | Ideas | Linked from |
+|---|---|---|---|
+| [XC-QUICKADD](#xc-quickadd) | Universal Quick Add | IDEA-002 | [Home](#area-home) · [Single Tasks](#area-single) · [Launcher](#area-launch) · [Steward](#area-steward) |
+| [XC-SEARCH](#xc-search) | Universal Search | IDEA-003 | [Home](#area-home) · [§9.5 reference journeys](#examples) · [Steward](#area-steward) · [Maintenance](#area-maint) |
+| [XC-UNDO](#xc-undo) | Permission-aware Undo | IDEA-004 | [Tasks](#area-tasks) · [Rewards and stars](#area-rewards) · [Home](#area-home) · [04D offline](#d-04d) |
+| [XC-SNOOZE](#xc-snooze) | Snooze | IDEA-005 | [Single Tasks](#area-single) · [Places](#area-fences) · [03J notifications](#d-03j) |
+| [XC-DAYPROFILES](#xc-dayprofiles) | Universal Day Profiles, away mode and shared custody | IDEA-007, IDEA-006, IDEA-008 | [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety) |
+| [XC-ANDROID](#xc-android) | Android share target, widgets and Quick Settings | IDEA-011, IDEA-012, IDEA-013 | [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch) |
+| [XC-POLLS](#xc-polls) | Shared polls | IDEA-061 | [Chat](#area-chat) · [Bulletin Board](#area-board) · [Family Feed](#area-feed) · [Family Meetings](#area-meeting) · [Calendar](#area-cal) · [Meals](#area-meals) |
+| [XC-DRIVE](#xc-drive) | Drive mode on the phone | IDEA-300 | [Map](#area-map) · [Safety](#area-safety) · [Launcher](#area-launch) |
+| [XC-ACCESS](#xc-access) | Reading, colour and input accessibility | IDEA-381, IDEA-383, IDEA-384 | [§7](#s7) · [Home](#area-home) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Time](#area-time) |
+| [XC-LANG](#xc-lang) | Languages and regional formats | IDEA-382 | [§6](#s6) · [§7](#s7) · [Chat](#area-chat) · [Family Display](#area-display) |
+
+<a id="xc-quickadd"></a>
+#### Universal Quick Add
+
+`XC-QUICKADD` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-002 · [Back to cross-cutting features](#cross-cutting)
+
+Capture something in plain words from anywhere and file it in the right place, with or without Steward.
+
+**Approved scope.** Provide Universal Quick Add from Home, modules, [Universal Search](#xc-search) and a configurable Launcher shortcut. Use deliberately limited non-AI rules for common dates, people, quantities and recurrence to propose an appropriate destination. Show a preview before saving; optional Steward enhancements handle complex language.
+
+##### Features
+
+- [ ] One Quick Add entry point on Home, inside modules, in Universal Search and as a configurable Launcher shortcut.
+- [ ] Non-AI rules for common dates, people, quantities and recurrence that propose a destination module, group and person.
+- [ ] Optional Steward enhancement for complex language, never required.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Type “dentist Tuesday 3pm for Sam”, see the proposed event, person, date and destination, change any of them and save.
+- [ ] Recurrence in the text proposes a Chore, following [06U](#d-06u): a repeating single task is a Chore.
+- [ ] Nothing is saved before the preview is confirmed.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** The preview is the confirmation; nothing is written without it. A proposed destination is checked against the requester's create and assign grants before the preview offers it. An unknown or ambiguous person stops the write ([AUD-02](#s10)); it never falls back to Everyone. With Steward off the rules still work. The rules are the same ones message conversion uses ([Chat](#area-chat), IDEA-060).
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [Single Tasks](#area-single) · [Launcher](#area-launch) · [Steward](#area-steward)
+
+##### Acceptance · `QA-XC-QUICKADD` · not run
+
+- [ ] With Steward disabled, preview a dentist appointment and a recurring chore from plain text. Confirm the selected person, date and destination before creating either. (IDEA-002)
+
+<a id="xc-search"></a>
+#### Universal Search
+
+`XC-SEARCH` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-003 · [Back to cross-cutting features](#cross-cutting)
+
+Find anything a person may see, across modules and groups, without AI.
+
+**Approved scope.** Comprehensive universal search is required in v1.0 ([Q03](#ideas-review), superseding the initial later recommendation). Search across authorized modules and multiple groups with configurable default scope, module, date, person and record-type filters, personal and shared records, attachment filenames and permitted document contents. Include recent and saved searches, module and group labels, direct navigation, a search button, a keyboard shortcut, a Home tile and optional Steward access. Search must work without AI. Enforce current permissions for each group on results, suggestions, previews, counts, history, saved queries, cached data and deep links.
+
+##### Features
+
+- [ ] Search across authorized modules and groups with a configurable default scope.
+- [ ] Filters by module, date, person and record type; personal and shared records; attachment filenames and permitted document contents.
+- [ ] Recent and saved searches; results labelled by module and group; direct navigation to the record.
+- [ ] Search button, keyboard shortcut, Home tile and optional Steward access. Works without AI.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Search “Toyota” and open a result straight into its own group and module.
+- [ ] Save a search; rerunning it applies current permissions, not those at saving time.
+- [ ] Start Quick Add from the search box ([XC-QUICKADD](#xc-quickadd)).
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Every result, suggestion, preview, count, history entry, saved query, cache and deep link is filtered by `policy.Decide` for its own group at the time it is shown ([§12.4](#capabilities)). Private and sensitive records are indexed only in memory, never in the on-disk full-text index ([§12.5](#data-design)). Revoking access removes matches from saved and recent searches and autocomplete. Records hidden from their subject (such as a gift list, IDEA-143) stay hidden from that subject's search. Group switch drops stale results ([ISO-01](#s10)).
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [§9.5 reference journeys](#examples) · [Steward](#area-steward) · [Maintenance](#area-maint)
+
+##### Acceptance · `QA-XC-SEARCH` · not run
+
+- [ ] Search Toyota across Cedar and Lake with different membership rights. Only authorized matches appear with source labels. After access is revoked, a repeated or saved search, autocomplete, previews, counts and old links reveal no protected record. With Steward disabled the standard search still works. (IDEA-003)
+
+<a id="xc-undo"></a>
+#### Permission-aware Undo
+
+`XC-UNDO` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-004 · [Back to cross-cutting features](#cross-cutting)
+
+Let a person take back an eligible action right after making it, without pretending irreversible effects never happened.
+
+**Approved scope.** Use a consistent application-wide Undo bar for eligible actions only, with configurable accessible duration, keyboard shortcuts where supported, and Pebble and TV interactions where practical. Allow undo for eligible checkoffs, task completions and layout changes; restore notes or recoverable deletions and revoke assignments when authorized. Use a linked reversal for credited rewards, preserving history. Revalidate permissions and current state on the server for synced reversals and do not overwrite subsequent edits. Support undo of eligible pending offline actions. Explain unavailable reversals. Respect message retraction rules, SOS cancellation or follow-up, confirmation and audit for sensitive permission changes and existing permanent deletion safeguards. Never imply irreversible effects were erased. No centralized Action History & Recovery Center is added by this decision.
+
+##### Features
+
+- [ ] One Undo bar across clients for eligible actions, with an adjustable, accessible duration.
+- [ ] Keyboard shortcut where supported; Pebble and TV remote interaction where practical.
+- [ ] Undo of pending offline actions before they sync.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Tick “Bins out”, tap Undo: the completion is withdrawn and the item is due again.
+- [ ] Undo a credited chore: a linked reversal is recorded and the original credit stays in history ([06Y](#d-06y)).
+- [ ] Where Undo isn't available, say why (for example a delivered SOS or a sent message under [06L](#d-06l)).
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Undo is a new command, checked by the server against current permissions and current state; it is never a client-side rollback. A later edit by someone else is not overwritten ([02M](#d-02m)). Rewards are reversed by a linked ledger entry, never deleted. Permanent deletion, permission changes, SOS and message retraction keep their own rules. Recovery beyond the Undo window is the recycle bin and history ([02N](#d-02n)).
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Tasks](#area-tasks) · [Rewards and stars](#area-rewards) · [Home](#area-home) · [04D offline](#d-04d)
+
+##### Acceptance · `QA-XC-UNDO` · not run
+
+- [ ] Undoing a synchronized rewarded chore preserves the original credit and creates at most one linked reversal. Undo an unsent eligible checkoff offline without replaying it on reconnect. A later edit by someone else is not overwritten. A delivered SOS does not offer Undo. (IDEA-004)
+
+<a id="xc-snooze"></a>
+#### Snooze
+
+`XC-SNOOZE` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-005 · [Back to cross-cutting features](#cross-cutting)
+
+Put a reminder off to a better moment without changing anyone else's deadline.
+
+**Approved scope.** Offer customizable personal snooze shortcuts across applicable reminders, tasks and to-dos: short intervals, evening, next morning, weekend, custom dates and times, and arrival at Home or another selected Place. Do not alter shared deadlines or interrupt safety escalations.
+
+##### Features
+
+- [ ] Personal snooze shortcuts: short intervals, evening, next morning, weekend, custom date and time.
+- [ ] Snooze until arrival at Home or another selected Place ([06H](#d-06h)).
+- [ ] Each person can customize their own shortcut list.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Snooze a reminder until home; it returns when the person arrives, or stays snoozed while location is off and says so.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Snooze changes only the snoozing person's reminder. Shared due dates, other assignees' reminders and safety escalations ([06I](#d-06i)) are unchanged. Arrival-based snooze uses the person's own place reminder and needs no sharing with anyone.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Single Tasks](#area-single) · [Places](#area-fences) · [03J notifications](#d-03j)
+
+##### Acceptance · `QA-XC-SNOOZE` · not run
+
+- [ ] Snooze until home and verify another assignee’s deadline and safety alerts are unchanged. (IDEA-005)
+
+<a id="xc-dayprofiles"></a>
+#### Universal Day Profiles, away mode and shared custody
+
+`XC-DAYPROFILES` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-007, IDEA-006, IDEA-008 · [Back to cross-cutting features](#cross-cutting)
+
+Let schedules follow the kind of day it is (school, holiday, night shift, custody day, away) instead of assuming every weekday is alike.
+
+**Approved scope.** **Day Profiles (IDEA-007, [Q04](#ideas-review), option C).** Include Universal Day Profiles in v1.0. This expands the initial school-calendar suggestion and includes external school calendar imports, different calendars per child, school days, holidays, breaks and manual exceptions. Assign customizable profiles (for example Homeschool, Work From Home, Night Shift, Vacation, Sick Day or Custody Day) to individuals or groups through calendars or recurring schedules. Temporary overrides leave the underlying schedule intact. Use profiles as conditions in Wake Up Clock, routines, chores, check-ins, Screen Time, Timeline, reminders and Launcher. Preview changes, resolve overlapping profiles and protect safety-critical rules from accidental deactivation.
+
+**Away and vacation mode (IDEA-006).** Allow individual and authorized household Away/Vacation Mode using Day Profiles, absences and notification controls. Preview and pause selected chores and routines, adjust rotations and reassign essentials, hold non-urgent reminders, prevent missed chores and broken streaks for excused periods, and resume automatically. Support early return, extensions and explicit exceptions for medication, animals, safety checks and other essential duties. Sharing absence status is opt-in only.
+
+**Shared custody (IDEA-008).** Support multi-household child schedules with alternating weeks, weekends, custom recurrences, school holidays, temporary changes, handover reminders, and household-specific routines, chores, Home layouts and packing reminders. Use existing memberships and Day Profiles. A schedule never proves location, transfers authority or discloses locations or private information to another household. Legal custody management and dispute resolution are excluded.
+
+##### Features
+
+- [ ] Profiles assigned to a person or group by calendar or recurring schedule, with temporary overrides.
+- [ ] School calendar import, separate calendars per child, school days, holidays, breaks and manual exceptions.
+- [ ] Profiles as conditions in Wake Up Clock, routines, chores, check-ins, Screen Time, Timelines, reminders and Launcher.
+- [ ] Away/Vacation Mode for a person or, when authorized, a household, with essentials kept and absence status shared only by choice.
+- [ ] Multi-household child schedules with handover reminders and household-specific routines, chores, layouts and packing reminders.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Preview what a profile change does before saving: which routines, chores, alarms and check-ins change.
+- [ ] Resolve two overlapping profiles explicitly; protected safety rules stay on.
+- [ ] Return early from Away mode; normal scheduling resumes from that day.
+- [ ] Make a one-off custody swap; the child's routine and packing list follow it.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** A profile changes which rules apply, never who may see or do something. Safety-critical rules (check-ins, medication, animal care) are protected from accidental deactivation and need an explicit exception. Excused days are not counted as missed and don't break streaks. A custody schedule never sends location or private details to the other household and never changes either household's permissions.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety)
+
+##### Acceptance · `QA-XC-DAYPROFILES` · not run
+
+- [ ] A one-day closure changes only the affected child’s morning routine and Wake Up Clock. Preview the effects, identify overlaps and preserve protected safety checks. The usual schedule resumes on the next school day without a permanent edit. (IDEA-007)
+- [ ] Preview a holiday, keep animal care assigned and safety checks active, excuse selected chores without missed penalties, share no absence status by default and restore normal scheduling on early return. (IDEA-006)
+- [ ] A one-off schedule change shows the appropriate permitted routine and packing list without transmitting location or changing either household’s permissions. (IDEA-008)
+
+<a id="xc-android"></a>
+#### Android share target, widgets and Quick Settings
+
+`XC-ANDROID` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-011, IDEA-012, IDEA-013 · [Back to cross-cutting features](#cross-cutting)
+
+Reach FamLogic from the rest of the phone: share into it, glance at it from another launcher, and start common actions from Quick Settings.
+
+**Approved scope.** **Share target (IDEA-011).** Receive Android shares including links, images and receipts, addresses, documents and selected text. Offer appropriate permitted destinations such as Recipes, Board, Chat, notes, lists, assets, Calendar, Places and Quick Add. Require destination group and audience selection and a preview before saving or sending, with file validation, authorization, optional image metadata removal, eligible offline capture and optional Steward classification.
+
+**Home-screen widgets (IDEA-012).** Ship a limited catalog of configurable FamLogic widgets for other Android launchers: Calendar, Tasks and Chores, Shopping Lists, Routines, Quick Add, Timers and Daily Timeline. Support multiple sizes, independent configuration and privacy controls. Do not reproduce the full FamLogic Home interface. Additional widgets are future candidates, not launch requirements. This is distinct from hosting widgets in FamLogic Launcher.
+
+**Quick Settings tiles (IDEA-013).** Provide Android Quick Settings shortcuts to existing actions: Quick Add, configured check-in, location sharing review, pause and resume, saved journey departure, selected shopping list, routine open and start, intentional Steward voice interaction, announcement controls, preset timer and the protected SOS interface. Require appropriate device authentication and account and device permissions, clear location changes, normal SOS safeguards and no unrestricted microphone access.
+
+##### Features
+
+- [ ] Share sheet target for links, images, receipts, addresses, documents and selected text, with a destination, group and audience preview.
+- [ ] Widget catalog for other launchers: Calendar, Tasks and Chores, Shopping Lists, Routines, Quick Add, Timers and Daily Timeline, each in several sizes with its own settings.
+- [ ] Quick Settings tiles for the listed existing actions, including a protected SOS path.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Share a web page to Recipes; the import preview runs before anything is saved ([Recipes](#area-recipes), IDEA-120).
+- [ ] Configure a shopping widget for one list; it shows only that list under current access.
+- [ ] Tap the SOS Quick Settings tile on a locked phone; the safeguarded activation path opens.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Applies to FamLogic Android in both editions. A share is held as a draft bound to its account and group until the preview is confirmed; on sync, access is rechecked and nothing goes to a revoked audience. Widgets render under current permission and redact on loss of access; changing a widget never rearranges FamLogic Home. A Quick Settings tile is a shortcut into an existing action and carries that action's safeguards; it never grants standing microphone or location permission.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch)
+
+##### Acceptance · `QA-XC-ANDROID` · not run
+
+- [ ] Share a photo offline; preview the permitted target and audience before committing. Recheck access on sync and do not deliver to a revoked audience. (IDEA-011)
+- [ ] Configure a shopping widget and a Timeline widget on another launcher. Ensure the selected list respects current access and widget changes do not rearrange FamLogic Home. (IDEA-012)
+- [ ] On a locked device an SOS shortcut opens the safeguarded activation path, not an automatic dispatch. A voice shortcut grants no standing microphone permission. (IDEA-013)
+
+<a id="xc-polls"></a>
+#### Shared polls
+
+`XC-POLLS` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-061 · [Back to cross-cutting features](#cross-cutting)
+
+One polling capability that Chat, Bulletin Board, Family Feed, Family Meetings, event invitations and the dinner poll all reuse.
+
+**Approved scope.** Add chat polls using one shared polling capability reused by Board, Feed, Family Meetings and event invitations, respecting each module’s audience and permissions. Support single and multiple choice, optional anonymity, closing times, participant-added options, vote changes before close, closing notifications, results visibility before or after voting, optional participation requests, and authorized actions such as adding the result to Meal Planner or Calendar.
+
+##### Features
+
+- [ ] Single or multiple choice, optional anonymity, closing time, participant-added options and vote changes until close.
+- [ ] Results shown before or only after voting; optional participation request; closing notification.
+- [ ] After closing, an authorized participant can send the result to Meal Planner or Calendar.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Create a poll in a chat, on a board, in a Feed post, in a meeting or on an event invitation; the same poll record serves each.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** A poll's audience is its host's audience: chat participants, board viewers, Feed audience, meeting participants or invitees. Non-members see neither the poll nor individual votes. In an anonymous poll individual votes are never shown to anyone, including admins and Steward. Acting on a result checks the actor's rights in the destination module.
+
+**Build:** first delivered with [S18](#slices) (Chat), reused by S21, S22, S26 and S17 · **Linked from:** [Chat](#area-chat) · [Bulletin Board](#area-board) · [Family Feed](#area-feed) · [Family Meetings](#area-meeting) · [Calendar](#area-cal) · [Meals](#area-meals)
+
+##### Acceptance · `QA-XC-POLLS` · not run
+
+- [ ] A participant changes an anonymous vote before closing. After it closes, an authorized participant adds the winner to Meal Planner; non-members cannot see the poll or individual votes. (IDEA-061)
+
+<a id="xc-drive"></a>
+#### Drive mode on the phone
+
+`XC-DRIVE` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-300 · [Back to cross-cutting features](#cross-cutting)
+
+An optional phone-only drive mode that keeps FamLogic quiet while someone drives. It needs no Android Auto and no special hardware.
+
+**Approved scope.** FamLogic detects driving automatically, holds nonurgent FamLogic notifications, offers a passenger override, respects the person's configured urgent exceptions and summarizes the held items after the drive. Driving status is never disclosed automatically. Driving-specific auto-replies and spoken alerts are not part of v1.0. A head-unit Launcher is a separate decision ([Car mode](#car-mode)).
+
+##### Features
+
+- [ ] Optional drive mode that holds nonurgent FamLogic notifications while driving and summarizes them afterwards. (IDEA-300)
+- [ ] Passenger override and configurable urgent exceptions. (IDEA-300)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Turn drive mode on or off and choose which alerts still come through while driving. (IDEA-300)
+- [ ] Say “I'm a passenger” to release held notifications for this trip. (IDEA-300)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Drive mode is off until the person turns it on. It never sends an auto-reply, speaks message details or broadcasts that the person is driving. Emergency alerts follow the person's configured exceptions.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Map](#area-map) · [Safety](#area-safety) · [Launcher](#area-launch)
+
+##### Acceptance · `QA-XC-DRIVE` · not run
+
+- [ ] With drive mode enabled, hold a routine alert, apply the user’s configured emergency exceptions, and show a summary after the trip. A passenger can opt out. No auto-reply, spoken details or status broadcast occurs. (IDEA-300)
+
+<a id="xc-access"></a>
+#### Reading, colour and input accessibility
+
+`XC-ACCESS` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-381, IDEA-383, IDEA-384 · [Back to cross-cutting features](#cross-cutting)
+
+Settings that let each person read comfortably, tell states apart without relying on colour, and use FamLogic with the input they have. They apply to every client and to Standard and Easy Viewing ([§7](#s7)).
+
+**Approved scope.** **Typography (IDEA-381):** standard, accessible and optional dyslexia-oriented fonts; size, weight, letter, word, line and paragraph spacing, contrast and optional left alignment where supported; line highlighting, reduced clutter and optional reading focus, adjustable width, icon-and-text navigation, a live preview and saved preferences. Zoom and legibility are preserved, and no medical claims are made. **Colour (IDEA-383):** protanopia-, deuteranopia- and tritanopia-oriented, high-contrast, monochrome and customizable semantic palettes. Hue is never the only cue: symbols, patterns, text, numbers, audio and vibration carry meaning in Wake Up Clock, Timeline, tasks, locations, Budget, Calendar, Screen Time, SOS and progress. Every built-in theme is checked, including monochrome contexts, and a custom theme with possible contrast problems gets a warning. **Input (IDEA-384):** adjustable targets and spacing, large buttons, optional hold-to-confirm, long-press duration, repeated-tap protection, reduced motion, alternatives to swiping and dragging, keyboard, TV remote, directional pad and compatible switch navigation, configurable visible focus, optional one-handed preferences, simplified confirmations, adjustable timeouts, automatic focus advancement, compatible single-switch scanning and optional voice alternatives. Tiles can be moved by menu, repositioned across pages, resized, placed by position entry and confirmed, alongside grab-and-drag. Complete journeys are tested with each supported alternative input.
+
+##### Features
+
+- [ ] Typography settings with live preview: fonts including dyslexia-oriented options, sizes, spacing, line focus and width. (IDEA-381)
+- [ ] Colour-vision palettes, high-contrast and monochrome themes, with non-colour cues everywhere. (IDEA-383)
+- [ ] Input alternatives: larger targets, hold-to-confirm, switch scanning, remote and directional-pad navigation, and tile moving and resizing without dragging. (IDEA-384)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Preview and save typography preferences per person. (IDEA-381)
+- [ ] Warn when a custom theme’s contrast may be too low. (IDEA-383)
+- [ ] Move and resize a tile by menu or position entry, as an alternative to grab-and-drag. (IDEA-384)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Accessibility settings never change permissions. Colour is never the only way to tell states apart. Every action reachable by dragging or swiping has a non-drag alternative.
+
+**Build:** slice S09 ([§12.9](#ideas-slices)) · **Linked from:** [§7](#s7) · [Home](#area-home) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Time](#area-time)
+
+##### Acceptance · `QA-XC-ACCESS` · not run
+
+- [ ] In Standard mode enlarge text, widen spacing and enable line focus. Preview and reopen the settings without clipping controls or changing permissions. (IDEA-381)
+- [ ] In monochrome, distinguish wake/sleep, Timeline segments, restrictions and SOS status. Verify a low-contrast customization triggers a warning. (IDEA-383)
+- [ ] Using switch navigation alone, open a chore, read its instructions, complete it and return Home. Move and resize a tile without dragging. (IDEA-384)
+
+<a id="xc-lang"></a>
+#### Languages and regional formats
+
+`XC-LANG` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-382 · [Back to cross-cutting features](#cross-cutting)
+
+Localization-ready from the start, so FamLogic can be used in more languages without rework ([§6](#s6)).
+
+**Approved scope.** English is the only language that must be complete and verified for launch; additional reviewed translations can ship whenever they are ready. A couple of languages widely used in US households get a modest head start, without fixing a language list or delaying release. Translatable strings and accessibility labels are centralized. Each person and each shared display has its own language preference, with device language detection, regional dates, times, units, currency and number formats, a configurable week start, plural and grammar rules, right-to-left layouts and English fallback. The interface works offline without AI. Nonprogrammers have a way to contribute translations. Automatic translation of family content is separate and not part of this decision ([§14](#later-ideas), IDEA-063).
+
+##### Features
+
+- [ ] Interface language per person and per shared display, with English fallback. (IDEA-382)
+- [ ] Regional dates, times, units, currency, number formats and week start. (IDEA-382)
+- [ ] Right-to-left layouts. (IDEA-382)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Choose the interface language and regional formats for yourself or for a shared display. (IDEA-382)
+- [ ] Contribute or review a translation without programming. (IDEA-382)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Interface language never changes family content: messages and records stay as written. A missing string falls back to English. An incomplete extra translation does not block a release.
+
+**Build:** slice S09 ([§12.9](#ideas-slices)) · **Linked from:** [§6](#s6) · [§7](#s7) · [Chat](#area-chat) · [Family Display](#area-display)
+
+##### Acceptance · `QA-XC-LANG` · not run
+
+- [ ] With no internet or AI, select different interface languages on a personal device and a shared display using a test translation. Check plural forms, accessibility labels, right-to-left layout and regional formatting. Missing strings fall back to English, and family messages remain unchanged. Incomplete extra translations do not block release. (IDEA-382)
 
 <a id="coverage"></a>
 ### 8.4 Prove coverage
@@ -5026,14 +5962,16 @@ Work through at least two complete vertical examples: an adult assigns a child a
 | Measure | Count |
 |---|---|
 | Module, child and platform workspaces | 44, each with Features, Functions, Owner notes and an acceptance block |
-| Individual tools | 7 approved (Family Meetings, Fuel & Mileage, Progress Tracker, Timelines, Wake Up Clock, Weather Alerts, Screen Time) |
+| Individual tools | 7 approved at the audit (Family Meetings, Fuel & Mileage, Progress Tracker, Timelines, Wake Up Clock, Weather Alerts, Screen Time); 8 since the owner's ideas review added Timers & Stopwatches ([Q09](#d-q09)) |
 | Registry rows (`allModules`) | 22, every one mapped to a workspace |
 | Historical registry IDs with no row | 2 (`contacts`, `pets`), each with its own workspace |
 | Aliases mapped | 20 historical names in the [crosswalk](#s8), plus Libre360 |
-| Approved decisions with a home | 98 of 98 ([decision finder](#decisions)) |
-| Workspaces with current evidence recorded | 51 of 51 |
-| Workspaces with a build contract (records, actions, clients, tiles, jobs, slice, checks) | 51 of 51 |
-| Build slices | 38 (S00–S37), every workspace mapped to at least one |
+| Approved decisions with a home | 98 of 98 ([decision finder](#decisions)), plus the owner's ideas review of 13 December 2026: Q01–Q15 and 26 batches ([§13](#ideas-review)), with Q09 as its own decision block |
+| Cross-cutting features | 10, added by the ideas review ([index](#cross-cutting)) |
+| Ideas backlog | 160 reviewed 13 December 2026: 109 new v1.0 scope, 26 already required, 1 duplicate, 6 split, 18 later ([§13](#ideas-review), [§14](#later-ideas)) |
+| Workspaces with current evidence recorded | 51 of 52 (Timers & Stopwatches, added after the audit, is not yet inspected) |
+| Workspaces with a build contract (records, actions, clients, tiles, jobs, slice, checks) | 52 of 52 |
+| Build slices | 38 (S00–S37), every workspace mapped to at least one except Timers & Stopwatches, which waits for the owner ([§12.9](#ideas-slices)) |
 | Status at `b14168c` | Observed 38 · partial 6 (Groups, Family and accounts, Pets, Contacts, Budget, Server administration) · not built 6 (Home simulator, Trip Planner, Health, Cameras, Timelines, Wake Up Clock). Cross-cutting rules not built: Personal Archive, recycle bin, version history, encryption |
 
 “Observed” means code and routes exist; it is not an end-to-end pass, and no `QA-…` check has been run. Planning history outside the repository was not available to this audit.
@@ -5144,6 +6082,10 @@ Show an unobtrusive offline indicator. Encrypt locally stored data, including pe
 Synchronize automatically on reconnection. Revalidate current permissions before accepting queued changes and apply 02M for deduplication, compatible merges and conflict review.
 
 Acceptance example: a child follows a morning routine and records completion offline. If still authorized, the completion syncs once despite a retry. If access was revoked before reconnection, the server rejects the change. An offline message remains visibly pending until its status is confirmed.
+
+**Extended 13 December 2026 (IDEA-014, [§13](#ideas-review)).** The offline indicator is a subtle banner with a pending count that expands to explain what still works locally, what is queued, which messages are pending, that locations are last-known with a timestamp, and that emergency delivery is unavailable or unconfirmed. An action that needs a connection says so prominently before it is attempted.
+
+Acceptance example (IDEA-014): while offline, queue a chore completion and a message. Show the pending changes; do not show the message as delivered, any position as live, or emergency delivery as confirmed.
 
 [Decision finder](#decisions)
 
@@ -5342,6 +6284,10 @@ Treat the phase beside each workspace as its first dependency review, not an ins
 ### 10.2 Test design and result format
 
 Use synthetic Cedar and Lake groups with overlapping display names and membership IDs that differ by group. Include an admin in ordinary and elevated sessions, an adult without admin rights, teen, older and younger child, grandparent, friend, no-login profile, restricted shared display, revoked session and scoped integration. Check not just the positive UI path but direct service calls, counts, previews, exports, scheduled jobs and assistant responses. Keep production URLs, data, messages and third-party alert traffic out of fixtures.
+
+<a id="synthetic-generator"></a>**Synthetic family generator (added 13 December 2026, IDEA-400).** A reproducible generator is built early, as a developer command-line tool with an optional development-only GUI. It extends the fictional Cedar and Lake groups into configurable scenarios: one person, a couple, children, several generations, co-parenting, roommates, caregivers, overlapping groups, many devices and custom mixes. It covers empty to high-volume households with bounded sizes, seeds and date ranges up to a year, with realistic history across the modules that apply, permissions and device activity. It can simulate offline use, delayed sync, sensors and wearables, advance time under control, save scenarios, restore and reset, scale for performance tests, and give consistent fixtures for screenshots, documentation and the demo ([§12.11](#ops-plan)). It runs only in visibly identified, isolated test environments with their own storage, credentials and keys: never production seeding, never real family or prototype data. Real notifications and outside communication are off by default, and a simulated emergency can never reach a real recipient.
+
+Acceptance example: regenerate the same seeded year of history, test delayed updates across a simulated annual boundary and restore the baseline. No production data or keys are used and no simulated emergency can reach a real recipient.
 
 | ID | Fixture and action | Expected result and negative assertion |
 |---|---|---|
@@ -5548,6 +6494,9 @@ The next authorized Claude Code documentation pass is to audit the repository an
 | [06BD](#d-06bd) | Server administration and disaster recovery | Server administration, backup and recovery |
 | [06BE](#d-06be) | Launch platforms and client parity | §7 · Clients |
 | [06BF](#d-06bf) | Final consolidation and handoff | §10 · Handoff |
+| [Q09](#d-q09) | Timers & Stopwatches (owner ideas review, 13 December 2026) | Timers & Stopwatches |
+
+The other answers from the owner's ideas review (Q01–Q15 and the batches) extend the decisions above at their point of use; [§13](#ideas-review) lists each with links.
 
 **Earlier draft crosswalk.** The legacy D numbers below are not review numbers or new decisions. The tile collision trial in D10 remains an engineering comparison.
 
@@ -5664,13 +6613,13 @@ The prototype's roadmap held ideas that no approved decision covers yet. They ar
 | Idea | Where it would live | Status |
 |---|---|---|
 | **Steward's wardrobe:** cosmetics for Steward's button (hats, glasses, neckwear, seasonal items, button finishes) bought with chore points; each person dresses their own Steward, and displays wear a family outfit a grown-up picks. Flat, minimal shapes; nothing copying a real character or brand. | Rewards ([06Y](#d-06y)), Steward ([06BA](#d-06ba)) | Owner idea, not approved |
-| **Print-friendly pages everywhere:** one paper look for party invites with a QR code to reply, recipe cards, a car's glovebox sheet, the home's details. | Cross-cutting ([§7](#s7)) | Owner idea, not approved |
-| **Home Assistant integration:** presence, chores done, a dashboard. | AI & API access ([06BC](#d-06bc)) | Owner idea, not approved |
+| **Print-friendly pages everywhere:** one paper look for party invites with a QR code to reply, recipe cards, a car's glovebox sheet, the home's details. | Cross-cutting ([§7](#s7)) | Glovebox sheet accepted for v1.0 on 13 December 2026 (IDEA-206, [06AG](#d-06ag)); the rest not approved |
+| **Home Assistant integration:** presence, chores done, a dashboard. | AI & API access ([06BC](#d-06bc)) | After v1.0, first in line after launch (IDEA-360, [§14](#later-ideas)). Scoped webhooks, HTTP and MCP are the v1.0 foundation |
 | **Health extras:** a private cycle tracker shared with a partner only by choice; a visible high-accuracy mode for walks, runs and rides; steps from phone and watch; meals and macros; Health Connect and Pebble health data. | Health ([06AS](#d-06as)) | Check against 06AS |
 | **Budget extras:** bills on the calendar in their own lane; grocery spending from a receipt photo; transaction import (SimpleFIN or bank statements); debt payoff plans (snowball, avalanche). | Budget ([06AU](#d-06au)) | Check against 06AU |
 | **Contacts sync with phones** over CardDAV, like Calendar's CalDAV. | Contacts ([06AR](#d-06ar)) | Check against 06AR |
-| **Home care extras:** warranties and manuals linked to what the home has. | Home care ([06AF](#d-06af)) | Owner idea, not approved |
-| **Read-aloud with quiet hours** on the watch, TV and displays. | Voice ([06BB](#d-06bb)) | Check against 06BB |
+| **Home care extras:** warranties and manuals linked to what the home has. | Home care ([06AF](#d-06af)) | Accepted for v1.0 on 13 December 2026 (IDEA-200, IDEA-201) |
+| **Read-aloud with quiet hours** on the watch, TV and displays. | Voice ([06BB](#d-06bb)) | Read-aloud modes accepted for v1.0 on 13 December 2026 (IDEA-380, [read-aloud](#read-aloud)) |
 | **Store listings:** Pebble App Store, F-Droid or IzzyOnDroid, and a shareable invite with a download link. | Release ([05C](#d-05c)) | Owner idea, not approved |
 | **iPhone app:** a smaller first app (map, chat, SOS, check-in) needing Apple's push service and a developer account. Tabled in the prototype. | Platforms ([06BE](#d-06be)) | Tabled |
 
@@ -5819,6 +6768,10 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 
 **Enforcement points.** `policy.Decide` is called (1) in every command and query handler, (2) by every job before it acts and again before delivery, (3) by the projection builder before a count, preview or search entry is produced, (4) by the vault bridge before accepting an external edit, and (5) by Steward and MCP through the same handlers. A conformance test per action calls the API directly as each fixture persona and asserts allow or deny; a UI test is never the evidence for a denial.
 
+<a id="permission-testing"></a>**Permission testing (added 13 December 2026, IDEA-402).** Permission testing is mandatory from early development through release. Allow and deny coverage is generated from the capability catalog and run against a real, isolated test server for the applicable presets, overrides, memberships, modules, actions, ownership, sharing, clients, device conditions, elevation and offline states. Independent expected outcomes and hand-written cross-group and privacy cases, not derived from the policy code, sit alongside it. The tests exercise the PWA, Android, Launcher, TV and displays, the Pebble app and Face, Index 01, Steward, the HTTP API, MCP, background work, external Markdown edits, search and autocomplete, previews, notifications, exports, reports, offline data and resync. They check indirect disclosure through totals, previews, cached records and other derived data, including after revocation. Every new module or action needs its capabilities and tests; permission changes get regression checks; pull requests run automated checks; each milestone has integrated coverage; and a release candidate runs the full suite across supported clients. An unresolved security failure blocks the affected merge. Reports are readable by the project manager: expected and actual results, module and client, the spec decision, release impact and reproducible evidence, for independent review by Claude Code or Codex, without real data.
+
+Acceptance example: a synthetic private transaction is readable by its owner and denied to another member, with no leak through totals, search, exports or cached data after reconnection. Independently defined expectations catch an incorrect policy even when the generated matrix agrees with it. A security failure blocks the affected merge and links to evidence.
+
 **Server Admin elevation.** `POST /v1/session/elevate` with password (and an authenticator code when that admin has turned one on: [OPEN-10](#open-10)) returns a session-scoped elevation that expires after 15 minutes of inactivity (proposed), on sign-out, group switch or device change. Every private-record read under elevation writes an audit row: actor, record ID, group, reason text, time, device. Elevation is never accepted from a display, an agent key or Steward. The person whose private record was opened can see that an audited access happened (disclosure under [02A](#d-02a)); the proposed wording and placement are part of S05.
 
 <a id="data-design"></a>
@@ -5855,7 +6808,8 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 ### 12.7 Notifications and background work
 
 - **Outbox.** Every notification is an outbox row per recipient device: category, group, record reference, preview level, priority. Delivery rechecks policy, quiet hours ([03J](#d-03j)) and the device's disclosure rules ([04C](#d-04c)) at send time, not at write time.
-- **Channels.** SSE when the app is open; Web Push for installed PWAs (including iPhone and iPad home-screen web apps); Android through its own persistent connection, or UnifiedPush where the family runs a distributor ([OPEN-08](#open-08)); Pebble through the phone app. Urgent safety alerts (SOS) bypass quiet hours and use the highest priority each channel offers.
+- **Channels.** SSE when the app is open; Web Push for installed PWAs (including iPhone and iPad home-screen web apps); Android through its own persistent connection, or UnifiedPush where the family runs a distributor ([OPEN-08](#open-08)); ntfy, including on desktops (IDEA-362); Pebble through the phone app. Urgent safety alerts (SOS) bypass quiet hours and use the highest priority each channel offers.
+- **ntfy** (added 13 December 2026, IDEA-362). ntfy is a notification channel like the others: each subscription can be revoked on its own, and delivery and preview level are tested separately, so a revoked subscription gets nothing and a private record never appears in an ntfy preview beyond what the device's disclosure rules allow.
 - **Jobs.** A durable job table keyed by `(source key, occurrence start)`; a run is claimed with a lease, executed, and recorded once. Catch-up after downtime follows each job's policy (`run_once`, `skip`, `run_all`). Time zones are named per group; daylight-saving gaps and overlaps resolve per RFC 5545 ([TIME-01](#s10)).
 
 <a id="ci-release"></a>
@@ -5866,6 +6820,8 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 | `ci.yml` | Every pull request and push to `main` | Contracts lint and codegen check; Go vet, tests and race tests; web typecheck, tests, build; Android unit tests for all four product × edition variants; Pebble build; conformance suite against a real server with fixtures; real-data guard | Nothing |
 | `dev-release.yml` | Manual dispatch on `main` | Builds `.dev` APKs signed with a development key; image `ghcr.io/pretendgineering/famlogic-v1:edge` and `:1.0.0-alpha.N` | GitHub **pre-release** only |
 | `release.yml` | Added only at cutover (S37), tag `v1.0.0` | Production app IDs and signing key; `famlogic:latest` | Full release |
+
+**Screenshot tests (added 13 December 2026, IDEA-401, v1.0 part).** Screenshot tests cover representative key screens at phone, tablet, TV and web sizes, in each theme, using the [synthetic generator](#synthetic-generator)'s fixtures. Every screen on every pull request is after v1.0 ([§14](#later-ideas)). Documentation stays versioned in the repository; a public documentation site is after v1.0 (IDEA-403).
 
 **Real-data guard.** A CI step fails if fixtures or tests contain names, coordinates, phone numbers or addresses outside the synthetic fixture vocabulary (Cedar, Lake, Jules, Robin, Casey, Sam …), or files from a prototype data directory.
 
@@ -5919,6 +6875,44 @@ Each slice is independently reviewable and leaves `main` releasable as a pre-rel
 
 Calendar is built in M3 (S17) because routines and recurrence share its engine; the earlier M4 placement in §10.1 is superseded by this table.
 
+<a id="ideas-slices"></a>
+**Ideas accepted for v1.0 on 13 December 2026** ([§13](#ideas-review)) join the slices in this table. Their checks join that slice's exit checks. Items whose slice or order isn't obvious are listed as not yet placed and wait for the owner; no slice is started by this list.
+
+| Slice | Ideas added (owner review, 13 December 2026) |
+|---|---|
+| [S00](#slices) | 400 Synthetic family generator ([Synthetic generator, §10.2](#synthetic-generator)) |
+| [S04](#slices) | 324 Group invites by QR on the TV ([Onboarding, 06B](#d-06b)) |
+| [S05](#slices) | 402 Permission matrix test ([Permission testing, §12.4](#permission-testing)) |
+| [S07](#slices) | 010 Daily digest notification ([03J](#d-03j)) · 362 ntfy ([§12.7](#delivery)) |
+| [S08](#slices) | 014 Offline banner that says what still works ([04D](#d-04d)) |
+| [S09](#slices) | 381 Dyslexia-friendly font option ([XC-ACCESS](#xc-access)) · 382 Several languages ([XC-LANG](#xc-lang)) · 383 Colour-blind safe palettes ([XC-ACCESS](#xc-access)) · 384 Switch access and big-target mode ([XC-ACCESS](#xc-access)) · 401 Screenshot tests ([§12.8](#ci-release)) |
+| [S10](#slices) | 001 Today view ([Home, 06D](#d-06d)) · 020 Tile gallery with live previews ([Home](#area-home)) · 021 Pages on Home ([Home](#area-home)) · 022 Time-of-day Home ([Home](#area-home)) · 023 Layout sharing ([Home](#area-home)) · 024 Tile badges ([Home](#area-home)) · 323 Grandparent-light accounts ([Easy Viewing](#easy-viewing)) |
+| [S11](#slices) | 108 Task dependencies ([Single Tasks, 06U](#d-06u)) |
+| [S14](#slices) | 101 Chore difficulty and fairness view ([Chores, 06W](#d-06w)) · 102 Chore marketplace ([Chores, 06W](#d-06w)) · 104 Savings goals for stars ([Rewards, 06Y](#d-06y)) · 111 Seasonal chores ([Chores, 06W](#d-06w)) |
+| [S15](#slices) | 106 Routine timer mode ([Guided routines](#guided-routines)) · 107 "Done for today" ([Routines, 06X](#d-06x)) |
+| [S16](#slices) | 223 Wake Up Clock: gentle sunrise ([Wake Up Clock, 06AN](#d-06an)) |
+| [S17](#slices) | 026 Countdown tile ([Calendar](#area-cal)) · 080 Leave-by reminders ([Calendar, 06Q](#d-06q)) · 081 Who's driving ([Calendar, 06Q](#d-06q)) · 083 Packing list from event type ([Checklists](#area-check)) · 084 Birthday and anniversary calendar ([Calendar](#area-cal)) · 085 Conflict hints ([Calendar, 06Q](#d-06q)) |
+| [S18](#slices) | 060 Turn a message into a task, event or list item ([Chat](#area-chat)) · 061 Polls in chat ([Shared polls](#xc-polls)) · 062 Scheduled messages ([Chat, 06J](#d-06j)) · 065 Pinned messages ([Chat, 06J](#d-06j)) |
+| [S19](#slices) | 040 ETA sharing ([Map, journeys](#journeys)) · 041 Arrival prediction ([Map, journeys](#journeys)) · 042 "I'm leaving now" ([Map, journeys](#journeys)) · 043 Battery-aware sharing ([Map](#area-map)) · 049 Location precision per place ([Map, privacy zones](#privacy-zones)) |
+| [S20](#slices) | 048 Safe-walk ([Safety](#area-safety)) |
+| [S21](#slices) | 025 Note tile ([Bulletin Board](#area-board)) · 067 Kudos posts ([Family Feed](#area-feed)) · 069 Board post expiry by event ([Bulletin Board, 06O](#d-06o)) · 070 Read receipts on Board notices ([Announcement & Acknowledgment](#announcements)) |
+| [S22](#slices) | 120 Recipe import from a web page ([Recipes, 06AC](#d-06ac)) · 121 Cooking mode ([Recipes, 06AC](#d-06ac)) · 122 Recipe scaling and unit conversion ([Recipes, 06AC](#d-06ac)) · 123 "What can I make?" ([Pantry, 06AD](#d-06ad)) · 124 Meal rotation suggestions ([Meals, 06AB](#d-06ab)) · 125 Dietary tags per person ([Meals, dietary](#dietary)) · 126 Shopping list sorted by shop aisle ([Pantry, 06AD](#d-06ad)) · 127 Use-by reminders ([Pantry, 06AD](#d-06ad)) · 128 Who's home for dinner ([Meals, 06AB](#d-06ab)) · 129 Cook assignment ([Meals, 06AB](#d-06ab)) |
+| [S23](#slices) | 027 Contact tile ([Contacts](#area-contacts)) · 142 Size reminders ([Profiles, 06AP](#d-06ap)) · 143 Gift ideas list ([Profiles, 06AP](#d-06ap)) |
+| [S24](#slices) | 066 Photo albums from chat ([Picture frame and media, 06AY](#d-06ay)) · 240 Presence-aware display ([Family Display, 06AX](#d-06ax)) · 241 Morning board ([Morning Board](#morning-board)) · 243 Display "announce" ([Household announcements](#household-announcements)) |
+| [S25](#slices) | 226 Screen Time: homework first ([Launcher, 06AZ](#d-06az)) · 244 Kid's tablet bedtime wind-down ([Launcher, 06AZ](#d-06az)) · 245 Launcher: app requests ([Launcher, 06AZ](#d-06az)) |
+| [S26](#slices) | 051 Weather on the map ([Weather Alerts](#area-weather)) · 103 Streaks and gentle goals ([Progress Tracker, 06AL](#d-06al)) · 220 Family Meetings: recurring agenda items ([Family Meetings, 06AK](#d-06ak)) · 221 Family Meetings: rotating chair ([Family Meetings, 06AK](#d-06ak)) · 224 Progress Tracker: shared family goal ([Progress Tracker, 06AL](#d-06al)) |
+| [S27](#slices) | 200 Warranty expiry reminders ([Other assets, 06AH](#d-06ah)) · 201 Manuals and receipts ([Maintenance, document library](#asset-documents)) · 203 Vehicle documents and renewals ([Vehicles, 06AG](#d-06ag)) · 206 Glovebox sheet ([Vehicles, 06AG](#d-06ag)) |
+| [S28](#slices) | 105 Allowance ([Budget, 06AU](#d-06au)) · 180 Bill reminders through Chores ([Bills, 06AV](#d-06av)) · 181 Subscription audit ([Bills, 06AV](#d-06av)) · 182 Shared expense splitting ([Budget, shared expenses](#shared-expenses)) · 183 Kids' money pots ([Budget, 06AU](#d-06au)) |
+| [S29](#slices) | 161 Illness log ([Health, 06AS](#d-06as)) · 163 Water and sleep check-ins ([Health, 06AS](#d-06as)) · 164 Appointment prep notes ([Health, 06AS](#d-06as)) |
+| [S31](#slices) | 261 Steward suggestions ([Steward suggestions](#steward-suggestions)) · 264 Steward for children ([Voice, 06BB](#d-06bb)) · 265 Model health page ([Server, 06BD](#d-06bd)) · 380 Read-everything-aloud mode ([Read-aloud modes](#read-aloud)) |
+| [S32](#slices) | 087 Trip day pages ([Family Display, 06AX](#d-06ax)) |
+| [S33](#slices) | 242 Doorbell on the TV ([Cameras, event notifications](#camera-events)) |
+| [S34](#slices) | 281 Shopping list on the watch ([Pebble Shopping Mode](#pebble-shopping)) |
+| [S35](#slices) | 340 Off-site backup targets ([Backup destinations](#backup-destinations)) · 341 Health page and status tile ([Server, 06BD](#d-06bd)) · 342 One-line installers ([§12.11](#ops-plan)) · 343 Remote access guide ([Guided remote access](#remote-access)) · 344 Demo mode ([§12.11](#ops-plan)) |
+
+**Not yet placed, waiting for the owner:** 002 Universal quick add ([Quick Add](#xc-quickadd)); 003 Search everything ([Universal Search](#xc-search)); 004 Undo bar ([Undo](#xc-undo)); 005 Snooze ([Snooze](#xc-snooze)); 006 Away mode / vacation mode ([Day Profiles](#xc-dayprofiles)); 007 School-day and no-school-day calendars ([Day Profiles](#xc-dayprofiles)); 008 Shared custody schedule ([Day Profiles](#xc-dayprofiles)); 011 Share sheet target ([Android](#xc-android)); 012 Home-screen widgets ([Android](#xc-android)); 013 Quick Settings tiles ([Android](#xc-android)); 064 Voice message transcripts ([Chat](#area-chat)), needs speech recognition from S31; it could join S18 Chat or follow S31; 109 Recurring checklist resets ([Checklists, 06V](#d-06v)); 222 Timer tool ([Timers & Stopwatches](#area-timers)), Timers & Stopwatches could join S16 (Wake Up Clock and Timelines) or S26 (Tools); the proposed tool-index preset letters also wait for the owner; 300 Drive mode on the phone ([XC-DRIVE](#xc-drive)); 304 Launcher car mode for aftermarket Android head units ([Launcher, Car mode](#car-mode)), Car mode, with the v1.0 part of IDEA-305; no Launcher slice covers head units yet; 305 Automatic trip logging into Fuel & Mileage ([Fuel & Mileage, 06AI](#d-06ai)), follows Car mode (IDEA-304); 320 Privacy check-up ([Location sharing, 06F](#d-06f)); 321 "What does Sam see?" ([Account Experience Simulator](#account-simulator)); 322 Coming-of-age handover ([Managed Account Handover](#account-handover)); 325 Data export per person ([Export My Data](#export-my-data)). Each cross-cutting feature’s build line says the same.
+
+
 <a id="migration-map"></a>
 ### 12.10 Prototype data
 
@@ -5927,11 +6921,12 @@ v1.0 imports nothing from the prototype ([05A](#d-05a), superseded 13 December 2
 <a id="ops-plan"></a>
 ### 12.11 Deployment and operations
 
-- **Install.** `docker compose up -d` with one data volume, one key mount and a vault path; first run opens a setup page that creates the first Server Admin, the first group and the recovery kit ([06B](#d-06b), AUTH-01). Works on x86-64 and ARM64; documented for plain Docker and TrueNAS.
+- **Install.** `docker compose up -d` with one data volume, one key mount and a vault path; first run opens a setup page that creates the first Server Admin, the first group and the recovery kit ([06B](#d-06b), AUTH-01). Works on x86-64 and ARM64. Docker Compose and TrueNAS are maintained installation paths (IDEA-342); one-line installers for other platforms are after v1.0 ([§14](#later-ideas)).
+- **Demo mode** (IDEA-344). A local, resettable demo built with the synthetic family generator ([§10.2](#s10)), fully isolated from real accounts, uploads and notifications. There is no public hosted demo.
 - **Configuration.** Environment variables only for deployment facts (paths, port, public URL, tile server, optional providers). Everything a family changes lives in the settings catalog, not in env vars.
 - **Health.** `/healthz` (process up), `/readyz` (DB, keys, vault writable, jobs running). The admin console shows backup age, last restore drill, disk use, job lag and failed deliveries.
 - **Upgrades.** Migrations run forward only; before a migration the server takes a recovery point. A newer schema refuses to start on an older binary. Rollback = previous image + matching recovery point ([05D](#d-05d)).
-- **Backups.** Daily recovery points of the DB (online backup), vault and blobs, encrypted with the backup key, kept per the configured schedule; optional copy to a second location the admin chooses (a mounted path; cloud targets are proposals). Restore drill from the admin console onto a fresh instance.
+- **Backups.** Daily recovery points of the DB (online backup), vault and blobs, encrypted with the backup key, kept per the configured schedule; copied to the destinations the admin configures (local directories, network storage, USB, S3-compatible storage, SFTP), each with its own schedule and retention ([backup destinations](#backup-destinations); superseded 13 December 2026 from “a mounted path; cloud targets are proposals”). Restore drill from the admin console onto a fresh instance.
 
 <a id="risk-register"></a>
 ### 12.12 Engineering risk register
@@ -5967,6 +6962,8 @@ Decisions only the owner can make, in the order they block work. They are taken 
 | 8 | [OPEN-02](#open-choices) | Migrating children's chats | — | Withdrawn 13 Dec 2026: no import |
 | 9 | [OPEN-03](#open-03) | Where Screen Time lives | S25 | Decided 13 Dec 2026: tool, per Launcher device |
 | 10 | [OPEN-04](#open-choices) | Weather Alerts outside the United States | S26 | Decided 13 Dec 2026: US-only for v1.0 |
+
+**Ideas backlog review, 13 December 2026:** fifteen individual questions (Q01–Q15) and twenty-six batches (B01–B11, L01–L15), numbered 11 onward, are recorded in [Ideas backlog review](#ideas-review).
 
 **Settled later by evidence, not by a decision now:** Home collision behavior (design trial D10), default local model and speech voices (benchmarks on target hardware), cache lifetimes per data class (S08 measurements), and the shared-device cache limit (S24 trial).
 
@@ -6025,12 +7022,120 @@ Google's push service (Firebase) needs a developer-owned project and server cred
 
 **Recommendation: (b)** for v1.0, with passkeys considered after v1.0. **Status: Decided 13 December 2026, (b).** Setup recommends turning it on; each Server Admin can turn it on or off after reauthenticating, and recovery codes cover a lost phone.
 
+<a id="ideas-review"></a>
+### Ideas backlog review · 13 December 2026
+
+Taylor reviewed every proposed idea in [`docs/Ideas.md`](Ideas.md) on 13 December 2026 and asked for the outcomes to be written into this specification. Of the 160 ideas, 109 are new or expanded v1.0 scope, 26 were already required (linked to the existing text, no scope added), 1 duplicates another (IDEA-247, covered by IDEA-304), 6 are split between v1.0 and later, and 18 are accepted for after v1.0 ([§14](#later-ideas)). Each idea's status in `docs/Ideas.md` links to where it went. Accepting an idea adds launch scope; it does not approve starting any slice. The owner's design principle from this review is [REQ-09](#s3).
+
+**Individually decided questions.** Numbering continues the queue above.
+
+| # | ID | Decision | Blocks | Status |
+|---:|---|---|---|---|
+| 11 | Q01 | Drive mode on the phone ([300](#xc-drive)) | not placed | Decided 13 Dec 2026: option B. v1.0, phone only; no auto-reply or status broadcast |
+| 12 | Q02 | Today view ([001](#d-06d)) | S10 | Decided 13 Dec 2026: option B. v1.0, as an optional editable page |
+| 13 | Q03 | Search everything ([003](#xc-search)) | not placed | Decided 13 Dec 2026: option C. v1.0 |
+| 14 | Q04 | School-day and no-school-day calendars ([007](#xc-dayprofiles)) | not placed | Decided 13 Dec 2026: option C. v1.0, as Universal Day Profiles |
+| 15 | Q05 | ETA sharing and “I'm leaving now” ([040](#journeys), [042](#journeys)) | S19 | Decided 13 Dec 2026: option C. v1.0, as journeys |
+| 16 | Q06 | Routine timer mode ([106](#guided-routines)) | S15 | Decided 13 Dec 2026: option C. v1.0, as optional guided routines |
+| 17 | Q07 | Dietary tags per person ([125](#dietary)) | S22 | Decided 13 Dec 2026: option C. v1.0 |
+| 18 | Q08 | Shared expense splitting ([182](#shared-expenses)) | S28 | Decided 13 Dec 2026: option C. v1.0 |
+| 19 | Q09 | Timer tool ([222](#area-timers)) | not placed | Decided 13 Dec 2026: option C. v1.0, a new eighth tool, Timers & Stopwatches |
+| 20 | Q10 | Doorbell on the TV ([242](#camera-events)) | S33 | Decided 13 Dec 2026: option C. v1.0, camera event notifications inside FamLogic |
+| 21 | Q11 | Launcher car mode for aftermarket head units ([304](#car-mode)) | not placed | Decided 13 Dec 2026: option C. v1.0, Car mode; Android Auto stays later |
+| 22 | Q12 | Coming-of-age handover ([322](#account-handover)) | not placed | Decided 13 Dec 2026: option C. v1.0, Managed Account Handover |
+| 23 | Q13 | Data export per person ([325](#export-my-data)) | not placed | Decided 13 Dec 2026: option C. v1.0, Export My Data |
+| 24 | Q14 | Off-site backup targets ([340](#backup-destinations)) | S35 | Decided 13 Dec 2026: option C. v1.0, backup destinations |
+| 25 | Q15 | Several languages ([382](#xc-lang)) | S09 | Decided 13 Dec 2026: option B. v1.0, localization-ready; English complete at launch |
+
+**Batches.** Each batch was decided as a whole. The idea numbers link to where each one now lives; [`docs/Ideas.md`](Ideas.md) carries the same links.
+
+| # | ID | Ideas | Blocks | Status |
+|---:|---|---|---|---|
+| 26 | B01 | 020 Tile gallery with live previews, 021 Pages on Home, 024 Tile badges, 025 Note tile, 027 Contact tile | S10 · S21 · S23 | Decided 13 Dec 2026, approved for v1.0. v1.0: [020](#area-home), [021](#area-home), [024](#area-home), [025](#area-board), [027](#area-contacts) |
+| 27 | B02 | 005 Snooze, 014 Offline banner that says what still works, 080 Leave-by reminders, 084 Birthday and anniversary calendar, 085 Conflict hints | S08 · S17 · not placed | Decided 13 Dec 2026, approved for v1.0. v1.0: [005](#xc-snooze), [014](#d-04d), [080](#d-06q), [084](#area-cal), [085](#d-06q) |
+| 28 | B03 | 108 Task dependencies, 109 Recurring checklist resets | S11 · not placed | Decided 13 Dec 2026, approved for v1.0. v1.0: [108](#d-06u), [109](#d-06v) |
+| 29 | B04 | 121 Cooking mode, 122 Recipe scaling and unit conversion, 127 Use-by reminders | S22 | Decided 13 Dec 2026, approved for v1.0. v1.0: [121](#d-06ac), [122](#d-06ac), [127](#d-06ad) |
+| 30 | B05 | 161 Illness log, 163 Water and sleep check-ins, 164 Appointment prep notes | S29 | Decided 13 Dec 2026, approved for v1.0. v1.0: [161](#d-06as), [163](#d-06as), [164](#d-06as) |
+| 31 | B06 | 180 Bill reminders through Chores, 181 Subscription audit, 200 Warranty expiry reminders, 201 Manuals and receipts, 203 Vehicle documents and renewals | S27 · S28 | Decided 13 Dec 2026, approved for v1.0. v1.0: [180](#d-06av), [181](#d-06av), [200](#d-06ah), [201](#asset-documents), [203](#d-06ag) |
+| 32 | B07 | 224 Progress Tracker: shared family goal, 226 Screen Time: homework first, 241 Morning board, 243 Display "announce" | S24 · S25 · S26 | Decided 13 Dec 2026, approved for v1.0. v1.0: [224](#d-06al), [226](#d-06az), [241](#morning-board), [243](#household-announcements) |
+| 33 | B08 | 261 Steward suggestions, 281 Shopping list on the watch | S31 · S34 | Decided 13 Dec 2026, approved for v1.0. v1.0: [261](#steward-suggestions), [281](#pebble-shopping) |
+| 34 | B09 | 321 "What does Sam see?", 323 Grandparent-light accounts, 343 Remote access guide | S10 · S35 · not placed | Decided 13 Dec 2026, approved for v1.0. v1.0: [321](#account-simulator), [323](#easy-viewing), [343](#remote-access) |
+| 35 | B10 | 380 Read-everything-aloud mode, 381 Dyslexia-friendly font option, 383 Colour-blind safe palettes, 384 Switch access and big-target mode | S09 · S31 | Decided 13 Dec 2026, approved for v1.0. v1.0: [380](#read-aloud), [381](#xc-access), [383](#xc-access), [384](#xc-access) |
+| 36 | B11 | 400 Synthetic family generator, 402 Permission matrix test | S00 · S05 | Decided 13 Dec 2026, approved for v1.0. v1.0: [400](#synthetic-generator), [402](#permission-testing) |
+| 37 | L01 | 002 Universal quick add, 006 Away mode / vacation mode, 008 Shared custody schedule, 010 Daily digest notification | S07 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [002](#xc-quickadd), [006](#xc-dayprofiles), [008](#xc-dayprofiles), [010](#d-03j) |
+| 38 | L02 | 011 Share sheet target, 012 Home-screen widgets, 013 Quick Settings tiles, 022 Time-of-day Home, 023 Layout sharing, 026 Countdown tile | S10 · S17 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [011](#xc-android), [012](#xc-android), [013](#xc-android), [022](#area-home), [023](#area-home), [026](#area-cal) |
+| 39 | L03 | 041 Arrival prediction, 043 Battery-aware sharing, 045 Crash and fall detection, 048 Safe-walk, 050 Offline maps, 051 Weather on the map | S19 · S20 · S26 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [041](#journeys), [043](#area-map), [048](#area-safety); later: [045](#later-ideas), [050](#later-ideas); split: [051](#area-weather) |
+| 40 | L04 | 060 Turn a message into a task, event or list item, 061 Polls in chat, 062 Scheduled messages, 063 Message translation, 064 Voice message transcripts, 065 Pinned messages | S18 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [060](#area-chat), [061](#xc-polls), [062](#d-06j), [064](#area-chat), [065](#d-06j); later: [063](#later-ideas) |
+| 41 | L05 | 066 Photo albums from chat, 067 Kudos posts, 069 Board post expiry by event | S21 · S24 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [066](#d-06ay), [067](#area-feed), [069](#d-06o) |
+| 42 | L06 | 081 Who's driving, 082 Carpool rotation, 083 Packing list from event type, 087 Trip day pages | S17 · S32 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [081](#d-06q), [083](#area-check), [087](#d-06ax); later: [082](#later-ideas) |
+| 43 | L07 | 101 Chore difficulty and fairness view, 102 Chore marketplace, 103 Streaks and gentle goals, 104 Savings goals for stars, 105 Allowance, 107 "Done for today", 111 Seasonal chores | S14 · S15 · S26 · S28 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [101](#d-06w), [102](#d-06w), [103](#d-06al), [104](#d-06y), [105](#d-06au), [107](#d-06x), [111](#d-06w) |
+| 44 | L08 | 120 Recipe import from a web page, 123 "What can I make?", 124 Meal rotation suggestions, 126 Shopping list sorted by shop aisle, 128 Who's home for dinner, 129 Cook assignment | S22 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [120](#d-06ac), [123](#d-06ad), [124](#d-06ab), [128](#d-06ab), [129](#d-06ab); split: [126](#d-06ad) |
+| 45 | L09 | 142 Size reminders, 143 Gift ideas list, 162 Family walk tracker, 183 Kids' money pots, 184 Price watch | S23 · S28 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [142](#d-06ap), [143](#d-06ap), [183](#d-06au); later: [162](#later-ideas), [184](#later-ideas) |
+| 46 | L10 | 220 Family Meetings: recurring agenda items, 221 Family Meetings: rotating chair, 223 Wake Up Clock: gentle sunrise, 240 Presence-aware display, 244 Kid's tablet bedtime wind-down, 245 Launcher: app requests, 246 Launcher: guest mode | S16 · S24 · S25 · S26 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [220](#d-06ak), [221](#d-06ak), [223](#d-06an), [244](#d-06az), [245](#d-06az); split: [240](#d-06ax); later: [246](#later-ideas) |
+| 47 | L11 | 264 Steward for children, 265 Model health page, 282 Wear OS companion | S31 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [264](#d-06bb), [265](#d-06bd); later: [282](#later-ideas) |
+| 48 | L12 | 205 Odometer from the phone's trips, 206 Glovebox sheet, 301 Chat in the car, 302 Family places in the car, 303 One-tap family actions in the car, 305 Automatic trip logging into Fuel & Mileage | S27 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. later: [205](#later-ideas), [301](#later-ideas), [302](#later-ideas), [303](#later-ideas); v1.0: [206](#d-06ag); split: [305](#d-06ai) |
+| 49 | L13 | 320 Privacy check-up, 324 Group invites by QR on the TV, 341 Health page and status tile, 342 One-line installers, 344 Demo mode | S04 · S35 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [320](#d-06f), [324](#d-06b), [341](#d-06bd), [344](#ops-plan); split: [342](#ops-plan) |
+| 50 | L14 | 360 Home Assistant, 361 Nextcloud, 362 ntfy, 363 Grocy, 364 Mealie or Tandoor, 365 Paperless-ngx | S07 | Decided 13 Dec 2026, deferred ideas reviewed. later: [360](#later-ideas), [361](#later-ideas), [363](#later-ideas), [364](#later-ideas), [365](#later-ideas); v1.0: [362](#delivery) |
+| 51 | L15 | 401 Screenshot tests, 403 Living docs site | S09 | Decided 13 Dec 2026, deferred ideas reviewed. split: [401](#ci-release); later: [403](#later-ideas) |
+
+**Revised from “doesn’t fit”:** [004](#xc-undo) Undo bar (option B); [049](#privacy-zones) Location precision per place (option C); [070](#announcements) Read receipts on Board notices (option C). All three are v1.0.
+
+**Already required (26):** [009](#area-steward) Weekly review, [044](#area-fences) Place hours, [046](#area-safety) SOS practice mode, [047](#area-safety) Emergency card, [068](#d-06n) "On this day", [086](#area-travel) Trip budget and shared expenses, [088](#area-travel) Travel documents, [100](#area-chores) Photo proof, [110](#area-chores) Grown-up chores, [140](#d-06ap) Care Card for a babysitter, [141](#area-health) Growth log, [144](#d-06aq) Pet feeding check, [145](#d-06aq) Vet and vaccination reminders, [146](#d-06ar) Contact cards linked to things, [160](#d-06as) Medicine schedule with "given" ticks, [202](#d-06ah) Paint and parts notes, [204](#d-06ag) Tyre and seasonal swaps, [225](#d-06az) Screen Time: earn extra time, [260](#d-06ba) Morning briefing by voice, [262](#d-06ba) Explain why, [263](#d-06ba) Steward memory notes, [266](#d-04b) Voice profiles, [280](#d-06at) Chores and routine steps on the watch, [283](#d-06at) Index 01 gestures for chores, [345](#d-06bd) Update channels, [366](#d-06bc) Webhooks out. Each is recorded as covered in its workspace, sometimes with an added check; no new scope.
+
+**Duplicate:** [247](#car-mode) Launcher: car mode is decided with IDEA-304 (Q11).
+
+**Statements superseded by this review** (each corrected where it appears):
+
+- Cameras, Features: “Event-driven pop-ups are a future opt-in, not a launch dependency” → opt-in camera event notifications in v1.0 ([camera events](#camera-events), IDEA-242, Q10).
+- [06AW](#d-06aw): “Option C features are not launch requirements” → configurable camera event notifications are part of v1.0 (IDEA-242, Q10).
+- [§12.11](#ops-plan) Backups: “a mounted path; cloud targets are proposals” → native backup destinations including S3-compatible storage and SFTP ([backup destinations](#backup-destinations), IDEA-340, Q14).
+- [Launch boundaries](#launch-boundaries), Deferred: “car integration (FUT-02)” → Android Auto only; phone drive mode and Launcher Car mode are Required (IDEA-300, IDEA-304, Q01, Q11).
+- [Launch boundaries](#launch-boundaries), Required: “all seven Tools” → all eight Tools (IDEA-222, Q09).
+- [FUT-02](#fut-car): status, what v1.0 must leave room for, and still to decide, now limited to Android Auto and phone-only trip logging (IDEA-300 to IDEA-305).
+- The earlier recommendations in `docs/Ideas.md` to leave IDEA-304 and IDEA-322 for later (Q11, Q12).
+- [§11.4](#roadmap-ideas): the print-friendly glovebox sheet, home care extras, Home Assistant and read-aloud rows now record the review (IDEA-206, IDEA-200, IDEA-201, IDEA-360, IDEA-380).
+- [§12.11](#ops-plan) Install: “documented for plain Docker and TrueNAS” → maintained Docker Compose and TrueNAS installation paths (IDEA-342).
+- Home simulator renamed Home simulator and Account Experience Simulator (IDEA-321).
+
+
 <a id="after-v1"></a>
 ## 14. After v1.0
 
 Features the owner wants documented now and built after v1.0. Nothing here is part of v1.0, its release gates or its build slices. Each entry says what it is, how it could work, what v1.0 must leave room for, and what is still to decide. Deciding to build one needs the owner's go-ahead and a new decision; the questions are then added to the [decision queue](#decision-queue).
 
-Smaller ideas, not yet reviewed, are in [`docs/Ideas.md`](Ideas.md).
+The owner reviewed the ideas backlog in [`docs/Ideas.md`](Ideas.md) on 13 December 2026. The ideas accepted for after v1.0 are listed first; FUT-01 and FUT-02 follow.
+
+<a id="later-ideas"></a>
+### Ideas accepted for after v1.0
+
+Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review)) for a version after v1.0. Accepting keeps the idea; it does not set a release. Building one needs the owner's go-ahead. Split ideas list only their later part here; their v1.0 part is in the linked section. Original wording is in [`docs/Ideas.md`](Ideas.md).
+
+| Idea | Accepted for later | What v1.0 keeps or leaves room for |
+|---|---|---|
+| IDEA-045 Crash and fall detection | Prioritized after launch: opt-in automatic crash and fall detection favoring validated device capabilities, cancellation and false-alarm handling, hardware testing and clear limitations. | Deliberate SOS, check-ins, timers, delivery confirmation and escalation ([06I](#d-06i)). The app never implies automatic detection is active. |
+| IDEA-050 Offline maps | Regional map downloads, map packages, and storage and refresh management, once a permitted offline map source is available. | Permitted caching, offline authorized saved Places, timestamped last-known positions, offline indicators, configurable map providers and room for future downloads ([04D](#d-04d)). No regional download or prefetch from a provider that disallows it. |
+| IDEA-051 Weather on the map (later part) | Interactive radar layers, animation and detailed weather overlays, pending suitable sources and permissions. | Place, journey and trip weather summaries and warnings ([06AO](#d-06ao)). |
+| IDEA-063 Message translation | On-demand, local-first translation of messages, labelled as machine-generated, with no silent transmission of private conversations to external providers. | Original message text is preserved and the message model leaves room for a translation layer; interface localization is v1.0 scope (IDEA-382, [XC-LANG](#xc-lang)). |
+| IDEA-082 Carpool rotation | Rotating carpools with families outside FamLogic. Needs a design for delegated pickup authority, trusted confirmations and changes beyond guest invitations. | Who's driving ([06Q](#d-06q)) and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)) cover coordination within one server. Guest invitation pages grant no pickup authority. |
+| IDEA-126 Shopping list sorted by aisle (later part) | Aisle order learned automatically from the order items are checked. | Manually set aisle or category order per store ([06AD](#d-06ad)). |
+| IDEA-162 Family walk tracker | A group walk tracker. Combining participants’ location and health histories needs separate consent before anything is posted to the Feed. | Individual location history ([06G](#d-06g)) and Health activity ([06AS](#d-06as)) stay separate. |
+| IDEA-184 Price watch | Grocery price watch from receipts, pending item matching and unit normalization across receipts. | Receipt attachments and manual transactions ([06AU](#d-06au)). |
+| IDEA-205 Odometer from the phone's trips | Estimated odometer readings between real readings from the phone's detected trips. | Measured readings stay authoritative ([06AG](#d-06ag)). |
+| IDEA-240 Presence-aware display (later part) | Wake a display with a camera-free motion sensor. It never identifies the person approaching. | Wake and page choice by tap or schedule ([06AX](#d-06ax)). |
+| IDEA-246 Launcher guest mode | A guest mode for visitors' children, once isolation from other Android apps and family data can be demonstrated. | Managed profiles and conditional access ([06AZ](#d-06az)). |
+| IDEA-282 Wear OS companion | A Wear OS companion with check-in, SOS, who's home and nudges. | Deferred until Pebble, FamLogic Face and Index 01 are validated ([06AT](#d-06at)). |
+| IDEA-301 Chat in the car | Android Auto chat. | Spoken notifications in Launcher [Car mode](#car-mode). |
+| IDEA-302 Family places in the car | Android Auto destination integration. | Navigation shortcuts in Launcher [Car mode](#car-mode). |
+| IDEA-303 One-tap family actions in the car | Projected Android Auto actions. | Departure and pickup controls in Launcher [Car mode](#car-mode). |
+| IDEA-305 Automatic trip logging (later part) | Logging trips detected by the phone alone. | Confirmed trips from Car mode ([06AI](#d-06ai)). |
+| IDEA-342 One-line installers (later part) | One-line installers for Unraid, Proxmox, Synology, Raspberry Pi and others. | Docker Compose and TrueNAS paths ([§12.11](#ops-plan)). |
+| IDEA-360 Home Assistant | Presence, chores and alerts as Home Assistant entities, and triggers such as everyone leaving. First in line after launch. | Scoped webhooks, HTTP API and MCP ([06BC](#d-06bc)). |
+| IDEA-361 Nextcloud | Nextcloud files and photos as a picture-frame source; calendar and contacts sync. | Authorized network storage sources ([06AR](#d-06ar), [06AY](#d-06ay)). |
+| IDEA-363 Grocy | Grocy import and sync for pantry and chores. | Pantry and Chores as they are ([06AD](#d-06ad)). |
+| IDEA-364 Mealie or Tandoor | Recipe import from Mealie or Tandoor. | Recipe import from links and files ([06AC](#d-06ac)). |
+| IDEA-365 Paperless-ngx | Paperless-ngx as the store for bills, receipts and manuals. | Documents attached to assets ([06AE](#d-06ae)). |
+| IDEA-401 Screenshot tests (later part) | Screenshot tests for every screen on every pull request. | Representative key screens across sizes and themes ([§12.8](#ci-release)). |
+| IDEA-403 Living docs site | A public documentation site. | Versioned docs in the repository. |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
@@ -6042,7 +7147,7 @@ Smaller ideas, not yet reviewed, are in [`docs/Ideas.md`](Ideas.md).
 **How it could work, in stages:**
 
 1. **Tiles that open Jellyfin.** A Server Admin connects a Jellyfin server once. Each person links their own Jellyfin user; a child is linked to a Jellyfin user whose parental ratings and libraries the guardian chose. Tiles show Continue watching, Next up, Latest and Favourites for the person (or, on a shared display, for the display's own Jellyfin user). Choosing an item opens it in the installed Jellyfin app.
-2. **A player inside the Launcher.** Playback in FamLogic's own player (Android's Media3), using Jellyfin's streaming API, so FamLogic stays on screen. Then SOS alerts, quiet-time messages, a doorbell snapshot or a "dinner's ready" announcement can show over the film, and Screen Time counts and limits it directly. Watch progress is reported back to Jellyfin, so it continues anywhere.
+2. **A player inside the Launcher.** Playback in FamLogic's own player (Android's Media3), using Jellyfin's streaming API, so FamLogic stays on screen. Then SOS alerts, quiet-time messages, a doorbell snapshot or a "dinner's ready" announcement can show over the film (in-player camera alerts are one of the owner's reasons for this stage: [Q10](#camera-events), 13 December 2026), and Screen Time counts and limits it directly. Watch progress is reported back to Jellyfin, so it continues anywhere.
 3. **Voice and remote control.** Steward can say "Play Bluey on the living room TV" or "Pause the TV", within what the asker may do and what the display allows. A family meeting vote can pick movie night.
 
 **What v1.0 must leave room for:**
@@ -6063,10 +7168,10 @@ Smaller ideas, not yet reviewed, are in [`docs/Ideas.md`](Ideas.md).
 **Still to decide when it's picked up:** whether stage 1 alone is worth shipping; whether one Jellyfin user per display or per person on shared screens; how Screen Time treats a film that runs past the limit; whether other media servers (Plex, Emby, Kodi) are wanted.
 
 <a id="fut-car"></a>
-### FUT-02 · FamLogic in the car
+### FUT-02 · Android Auto
 
-**Status:** owner idea, 13 December 2026, being explored. Not approved for any release. The options, with what each depends on, are in [`docs/Ideas.md`, In the car](Ideas.md#in-the-car).
+**Status:** owner idea, 13 December 2026. After the ideas review the same day ([Q01, Q11](#ideas-review)), phone drive mode ([XC-DRIVE](#xc-drive)) and Launcher [Car mode](#car-mode) are part of v1.0. What stays here, for after v1.0, is Android Auto: chat (IDEA-301), destinations (IDEA-302) and projected actions (IDEA-303). Logging trips detected by the phone alone (IDEA-305) is also later. The options are in [`docs/Ideas.md`, In the car](Ideas.md#in-the-car).
 
-**What v1.0 must leave room for:** the drive state the phone already reports ([Map](#area-map)) is exposed as a signal other features can use (notification holding, auto-reply, ride sharing), and the Launcher's modes ([06AZ](#d-06az)) can gain a new one without reworking setup.
+**What v1.0 must leave room for:** the drive state the phone reports ([Map](#area-map)) is a signal other features can use (drive mode in v1.0; Android Auto later), and Car mode's destinations, pickup and spoken notifications ([Car mode](#car-mode)) are built so an Android Auto surface could reuse them.
 
-**Still to decide:** whether a phone-only drive mode belongs in v1.0; whether a Launcher car mode for aftermarket head units is wanted; whether to try Google's car app categories at all, given that they need Google's approval.
+**Still to decide:** whether to try Google's car app categories at all, given that they need Google's approval.
