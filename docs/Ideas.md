@@ -134,13 +134,13 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-140 | **Care Card for a babysitter**: a time-limited link with only the chosen profile fields, house rules and emergency numbers ([06AP](FamLogic-Rebuild.md#d-06ap)). | Safe sharing with people outside FamLogic. | proposed |
-| IDEA-141 | **Growth log:** height and weight over time, private to guardians. | Families track this anyway. | proposed |
-| IDEA-142 | **Size reminders:** "Sam's shoe size was last updated 8 months ago." | Kids grow. | proposed |
-| IDEA-143 | **Gift ideas list** per person, hidden from that person. | Birthdays and holidays. | proposed |
-| IDEA-144 | **Pet feeding check** shared by everyone, so the dog isn't fed twice. | Real household problem. | proposed |
-| IDEA-145 | **Vet and vaccination reminders** from pet records. | Covered partly by 06AQ; check. | proposed |
-| IDEA-146 | **Contact cards linked to things:** the plumber on the home, the mechanic on the car, the vet on the pet. | Find the right number from the thing. | proposed |
+| IDEA-140 | **Care Card for a babysitter**: a time-limited link with only the chosen profile fields, house rules and emergency numbers ([06AP](FamLogic-Rebuild.md#d-06ap)). | Safe sharing with people outside FamLogic. | v1.0 (already required) · [Profiles, 06AP](FamLogic-Rebuild.md#d-06ap) |
+| IDEA-141 | **Growth log:** height and weight over time, private to guardians. | Families track this anyway. | v1.0 (already required) · [Health, 06AS](FamLogic-Rebuild.md#area-health) |
+| IDEA-142 | **Size reminders:** "Sam's shoe size was last updated 8 months ago." | Kids grow. | v1.0 · [Profiles, 06AP](FamLogic-Rebuild.md#d-06ap) |
+| IDEA-143 | **Gift ideas list** per person, hidden from that person. | Birthdays and holidays. | v1.0 · [Profiles, 06AP](FamLogic-Rebuild.md#d-06ap) |
+| IDEA-144 | **Pet feeding check** shared by everyone, so the dog isn't fed twice. | Real household problem. | v1.0 (already required) · [Pets, 06AQ](FamLogic-Rebuild.md#d-06aq) |
+| IDEA-145 | **Vet and vaccination reminders** from pet records. | Covered partly by 06AQ; check. | v1.0 (already required) · [Pets, 06AQ](FamLogic-Rebuild.md#d-06aq) |
+| IDEA-146 | **Contact cards linked to things:** the plumber on the home, the mechanic on the car, the vet on the pet. | Find the right number from the thing. | v1.0 (already required) · [Contacts, 06AR](FamLogic-Rebuild.md#d-06ar) |
 
 ## Health
 

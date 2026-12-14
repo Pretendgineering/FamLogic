@@ -401,6 +401,8 @@ For a shopping list, each tier includes the previous tier’s actions:
 
 Acceptance example: a parent grants a child View plus Add items through Custom permissions. The child can read the list and add groceries but cannot check off, edit or remove items, rename the list, change sharing or delete the list.
 
+**Hidden from the subject (13 December 2026, IDEA-143).** A gift ideas list is shared with chosen people and is never visible to the person it is about, whatever their role; this exclusion applies to every derived view ([Profiles](#area-profiles)).
+
 [Decision finder](#decisions)
 
 <a id="d-03g"></a>
@@ -3077,6 +3079,8 @@ Authorized users can create **Care Cards** for named recipients, choosing exactl
 
 Acceptance example: a weekend sitter can see a child’s selected allergies, emergency contacts and bedtime routine, but not insurance documents or unshared medical details. The preview matches the sitter’s view, access is logged and the card stops working on expiration or earlier revocation. Linking the child’s future account preserves the existing profile.
 
+**Extended 13 December 2026 (IDEA-142, IDEA-143, [§13](#ideas-review)).** Profile details such as clothing and shoe sizes record when each field was last updated, with optional, opt-out freshness reminders. Each person can have a **gift ideas list** hidden from its subject; the exclusion is enforced across notifications, [Universal Search](#xc-search), shared displays, Home tiles, exports and Steward ([03F](#d-03f)).
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3096,6 +3100,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Circular photo preview with pan, zoom, rotation and border; maintain one photo revision across mobile and web.
 - [ ] Field-level sharing and expiring Care Cards with a recipient preview.
 - [ ] Profile birthdays and significant dates feed the Calendar's birthday layer under field permissions ([Calendar](#area-cal)). (IDEA-084)
+- [ ] Per-field “last updated” on details such as clothing and shoe sizes, with optional freshness reminders that can be turned off ([06AP](#d-06ap)). (IDEA-142)
+- [ ] Gift ideas list per person, hidden from that person everywhere ([06AP](#d-06ap)). (IDEA-143)
 - [ ] Add a feature…
 
 #### Functions
@@ -3109,14 +3115,16 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules and implementation notes.** Keep account controls and sensitive care notes separate from ordinary directory fields. The legacy wiki's broad emergency access is not blanket authorization in the rebuild. A profile reference does not grant access to Health.
+**Rules and implementation notes.** Keep account controls and sensitive care notes separate from ordinary directory fields. The legacy wiki's broad emergency access is not blanket authorization in the rebuild. A profile reference does not grant access to Health. A gift list is never visible to its subject, including through counts, search, tiles, displays, exports, notifications or Steward, even when the subject is a Group Admin; only an elevated, audited Server Admin read under [02A](#d-02a) is an exception.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-140 Care Card for a babysitter: named, expiring Care Cards already cover babysitters ([06AP](#d-06ap)); test preview, selected fields and immediate revocation.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `profiles` |
-| Records and storage | Profile card per person (non-sensitive fields plain; allergies, medicines, medical contacts sensitive), caregiver page |
+| Records and storage | Profile card per person (non-sensitive fields plain; allergies, medicines, medical contacts sensitive), caregiver page; per-field last-updated time; gift ideas list (hidden from its subject) |
 | Actions | edit own, edit managed (granted), share caregiver page (time-limited link) |
 | Clients | W A L; D (caregiver page) |
 | Tiles | `profiles` |
@@ -3131,6 +3139,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Share a sitter card. The recipient sees selected information but not private Health history or account controls. Changing an avatar does not distort its aspect ratio.
 - [ ] Expire a card. A previously authorized recipient cannot reopen linked care data or learn about other profile fields.
+- [ ] Add a gift idea for Robin. Robin, signed in as an adult and Group Admin, finds no trace of it in search, tiles, notifications, exports, a shared display or Steward answers. (IDEA-143)
 
 <a id="area-pets"></a>
 #### Pets
@@ -3185,6 +3194,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** Keep the pet record distinct from the human assignee. Protect identifiers and attachments. A disabled destination module must not prevent saving the visit.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-144 Pet feeding check: last-fed time and portions are already specified ([06AQ](#d-06aq)); show them only to authorized carers and test simultaneous check-offs. IDEA-145 Vet and vaccination reminders: veterinary appointments and vaccination expiry reminders are already part of animal care.
 
 ##### Build contract
 
@@ -3262,6 +3273,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules.** Device and file imports ship. CardDAV and continuous external sync are deferred. Keep external and local IDs separate. Removing an import source must not erase unrelated manual contacts.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-146 Contact cards linked to things: linked mechanics, contractors and vets are explicit ([06AR](#d-06ar)); following a link must not grant protected record access.
 
 ##### Build contract
 
@@ -3346,6 +3359,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** Private-first. If no safe personal destination exists, do not offer personal logging in the shared area. Honor explicit category, record and caregiver grants under 06AS. The server file health.go describes device status, not proof of a wellness module.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-141 Growth log: height, weight and trends already fit Health ([06AS](#d-06as)) with explicit caregiver grants, not an automatic right for every guardian.
 
 #### Build contract
 
