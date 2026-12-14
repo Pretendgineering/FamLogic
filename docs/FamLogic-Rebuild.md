@@ -2256,6 +2256,10 @@ Support drag-and-drop prioritization, bulk editing and reassignment, snoozing an
 
 Acceptance example: entering “Buy batteries” and pressing Enter creates a task with no additional form or deadline. An authorized adult can assign it to a child who cannot create tasks. The child can complete the assigned task without gaining task creation rights.
 
+**Extended 13 December 2026 (IDEA-108).** Prerequisites are expanded across Tasks and, where appropriate, Chores, Checklists and Routines: multiple prerequisites and cross-person sequences, automatic availability when prerequisites are met, optional ready notifications, optional ready-only filtering, discoverable blocked work with reasons, expandable dependency sequences, circular dependency prevention and authorized bypass that never falsely completes a prerequisite. Visibility permissions are respected: a blocked reason never reveals a prerequisite the viewer may not see.
+
+Acceptance example: one person completes the last prerequisite and the next assignee sees the ready task. A circular dependency is blocked. An authorized override does not mark any outstanding prerequisite complete.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2274,6 +2278,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] No recurrence or due date by default. Default to private where enabled if no audience, assignment or destination was chosen. Otherwise preview the authorized shared destination. A tag alone never changes this.
 - [ ] Title-only creation with optional scheduling, dependencies, evidence and approval.
 - [ ] Quick Add from anywhere ([XC-QUICKADD](#xc-quickadd)), snooze shortcuts ([XC-SNOOZE](#xc-snooze)) and Undo ([XC-UNDO](#xc-undo)). (IDEA-002, IDEA-005, IDEA-004)
+- [ ] Task dependencies across people and, where appropriate, chores, checklists and routines, with ready notifications, a ready-only filter and blocked reasons ([06U](#d-06u)). (IDEA-108)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2310,6 +2315,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Add a private task with no deadline. Advance the date, sign out, sign in on web, then complete it. It survives until completion and never appears on a family display.
 - [ ] Assign work to someone with completion but no creation grant; completing must not let them create a second task.
+- [ ] One person completes the last prerequisite and the next assignee sees the ready task. Block a circular dependency. An authorized override does not mark any outstanding prerequisite complete. (IDEA-108)
 
 <a id="area-check"></a>
 #### Checklists
@@ -2333,6 +2339,10 @@ Support expandable categories and sections, drag-and-drop ordering, optional qua
 
 Acceptance example: checking milk on a shared grocery list updates everyone’s view. On an individual packing list, one child checking socks leaves the other child’s socks unchecked. An authorized parent can see both children’s progress separately. A party checklist can mix shared preparations with a cake pickup assigned to one person.
 
+**Extended 13 December 2026 (IDEA-109).** Recurring checklists start a fresh occurrence on a daily, weekly, monthly or custom schedule or by Day Profile, with a configurable reset time, optional early manual reset and optional carryover. Completion history, assignments, categories, attached instructions and the shared or individual progress mode are preserved. Duplicate rewards are prevented and a late offline update applies only to its own occurrence. A recurring checklist stays distinct from a recurring chore, and a reusable checklist can be attached to a chore.
+
+Acceptance example: start a new weekly checklist attached to a chore. Prior history and instructions are preserved. A late offline check from last week changes only that occurrence and cannot award twice.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2353,6 +2363,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Distinguish a shared collective checklist from linked individual progress. Label the mode; never infer it from the number of people.
 - [ ] Shared, individual and assigned-item modes with progress attribution and reusable templates.
 - [ ] Packing templates linked to event categories or recurring events; a matching new event offers the checklist for review and each acceptance makes a fresh copy for the right person. Works with Day Profiles and custody schedules; no AI. (IDEA-083)
+- [ ] Recurring checklists that reset on a schedule or Day Profile into a fresh occurrence, keeping history, assignments and instructions; attachable to a chore ([06V](#d-06v)). (IDEA-109)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2391,6 +2402,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Two siblings use individual progress. One completes a step; a parent adds another. Both see the new step, but only one has the original tick. A read-only observer cannot tick it.
 - [ ] Check one personal packing item. A different participant remains unchecked, while a shared grocery line updates for both.
 - [ ] Create a swimming event; the swim-kit template is offered, and accepting creates a new assigned checklist without changing the template. (IDEA-083)
+- [ ] Start a new weekly checklist attached to a chore. Preserve prior history and instructions. A late offline check from last week changes only that occurrence and cannot award twice. (IDEA-109)
 
 <a id="area-chores"></a>
 #### Chores
@@ -2422,6 +2434,8 @@ Provide configurable deadlines, reminders and missed-chore handling, optional ph
 
 Acceptance example: an unassigned car wash is available for an eligible member to claim. A retry of the same completion credits the performer only once. A one-time substitute for a rotating chore receives the credit without permanently changing the rotation order.
 
+**Extended 13 December 2026 (IDEA-101, IDEA-102, IDEA-111, [§13](#ideas-review)).** **Fairness view:** a weekly view for authorized adults of how household work is shared, using a configurable effort measure (count, estimated minutes, weights or stars). Adult chores count. Excused days (vacation, illness, custody) are not counted against anyone. No leaderboard; private to authorized adults by default. **Chore marketplace:** Open chores may carry optional bonus stars that can increase until claimed. Claims are first come, first served, decided atomically on the server: simultaneous claims yield one winner and no double payout. Optional fallback to rotation and claim release. Bonus payouts are approved by an adult through the normal rewards ledger. **Seasonal chores:** annually repeating active date ranges set by the user (hemisphere-neutral), optionally following Day Profiles. Out-of-season chores are hidden from active views but keep their history.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2444,6 +2458,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Separate skip, missed, completed, undo and retired states. Avoid deleting a schedule to pause it.
 - [ ] Recurring work with rotation preview, exclusions, substitutes and actual-performer credit.
 - [ ] Chores follow Day Profiles and Away mode: excused days aren't missed, essentials are kept or reassigned ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007)
+- [ ] Weekly fairness view for authorized adults with a configurable effort measure; adult chores count, excused days don't; no leaderboard ([06W](#d-06w)). (IDEA-101)
+- [ ] Chore marketplace: Open chores with optional bonus stars that can grow until claimed, optional fallback to rotation and claim release ([06W](#d-06w)). (IDEA-102)
+- [ ] Seasonal chores with yearly active date ranges, optionally following Day Profiles ([06W](#d-06w)). (IDEA-111)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2452,20 +2469,24 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Display the responsible person and whether a parent recorded completion on their behalf. Confirm reassignment and retirement.
 - [ ] Recalculate upcoming obligations without rewriting historical credit.
 - [ ] Apply a one-off substitute to the intended occurrence and preview the next rotation before accepting.
+- [ ] Two members claim the same open chore at once: one wins, the other is told it's taken, and one bonus is paid after adult approval. (IDEA-102)
+- [ ] Out-of-season chores leave active views and return when their range starts; their history stays readable. (IDEA-111)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Use a stable occurrence identity and a separate award record. A repeated tap, an offline replay or a second screen must not award twice. Changing an asset rule updates only work created by that rule.
+**Rules and implementation notes.** Use a stable occurrence identity and a separate award record. A repeated tap, an offline replay or a second screen must not award twice. Changing an asset rule updates only work created by that rule. A marketplace claim is a single server-side compare-and-set; retries and offline claims cannot produce two winners or two payouts. Seasonal ranges are evaluated in the group's time zone and tested across the year boundary, including devices that were offline. The fairness view is visible only to authorized adults unless shared.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-100 Photo proof: photo evidence and parental approval are explicit in [06W](#d-06w); exercise optional proof without posting it to the Feed. IDEA-110 Grown-up chores: use the same eligible-member assignment and completion rules for adults; include an adult in the rotation test.
 
 ##### Build contract
 
 | | |
 |---|---|
 | Key | `tasks.chores` |
-| Records and storage | Chore definition, rotation, occurrence, completion with evidence, reward value |
+| Records and storage | Chore definition, rotation, occurrence, completion with evidence, reward value; bonus offer and claim (marketplace); seasonal active range; effort measure |
 | Actions | create, assign/rotate, complete with note or photo, approve (if required), skip, end occurrence |
 | Clients | W A L D; P; I |
 | Tiles | `chores` |
@@ -2480,6 +2501,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Complete the same occurrence from two devices, replay the request and undo once. There is one completion and at most one matching credit and reversal; the next occurrence still exists.
 - [ ] Two people claim the same open occurrence concurrently. Resolve the conflict without a duplicate completion or payout.
+- [ ] Advance a seasonal chore across the year boundary with one device offline; it activates once, in season, and its history survives. (IDEA-111)
 
 <a id="area-routines"></a>
 #### Routines
@@ -2498,6 +2520,12 @@ Turn a repeatable sequence into a fresh run without losing its instructions or h
 At the end of a scheduled run, mark unfinished steps incomplete without a penalty. Offer optional carryover. Choosing another routine from a tile runs it once; changing the default takes a separate action.
 
 Acceptance example: An unfinished bedtime step is marked incomplete without a penalty. Running a different routine once from the tile leaves the original shortcut unchanged.
+
+<a id="guided-routines"></a>**Guided routine mode (added 13 December 2026: IDEA-106, [Q06](#ideas-review) option C).** A fully integrated guided mode for children and adults, explicitly optional and configurable; ordinary untimed checklists stay usable without it ([REQ-09](#s3)). Steps can be untimed, suggested-duration or minimum-duration. Offer configurable picture countdowns (bars, rings or visual clocks), independent visual, audible and tactile cues, spoken instructions, gentle expiry alerts, pause and resume, extra-time and assistance requests. Offer distraction-free full screen, the next step presented after confirmed completion, overall progress and an estimated finish, and optional redistribution of remaining suggested time. Integrate with Daily Timeline, authorized single- or multi-person Family Display, a configurable Launcher foreground, Pebble step, time and completion controls, and an authorized parental view of the current step and help requests. Timing uses [Timers & Stopwatches](#area-tools). Expiry never marks a step done or advances it as completed. No automatic overtime penalty; the routine-end rules above still apply.
+
+**Done for today (added 13 December 2026, IDEA-107).** An optional celebration when a person finishes a routine or their chores, configurable per person, device and routine. It respects reduced motion and quiet hours, can be dismissed instantly, never blocks the screen, and can optionally show on Family Display and Pebble.
+
+Acceptance example (IDEA-106): run an untimed checklist without prompts. In a guided run let a two-minute timer expire: the step stays incomplete with no penalty, and the person may request more time. Confirming completion presents the next step. Ending a run with unfinished steps does not grant completion.
 
 [Decision finder](#decisions)
 
@@ -2519,6 +2547,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Distinguish a reference routine from a checklist. Previous missed steps may be marked discreetly on the next run.
 - [ ] One-time alternate launches, linked time blocks, step read-aloud and optional carryover.
 - [ ] Routines follow Day Profiles, Away mode and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007, IDEA-008)
+- [ ] Optional streaks and gentle goals shown on Progress Tracker, with no penalty for a broken streak ([06AL](#d-06al)). (IDEA-103)
+- [ ] Optional guided mode with untimed, suggested or minimum step durations, picture countdowns, cues, spoken steps, pause, extra-time and help requests ([guided routines](#guided-routines)). (IDEA-106)
+- [ ] Optional “Done for today” celebration, per person, device and routine, respecting reduced motion and quiet hours. (IDEA-107)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2527,20 +2558,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] For a scheduled run, close at the first applicable end: scheduled end, eligible completion or configured fence departure. Reference bullets never trigger all-checked.
 - [ ] Reset at the group's configured day boundary for all-day runs. Keep previous outcomes and summarize incomplete work privately.
 - [ ] Explain unfinished steps without automatic penalty; expose the linked occurrence required for conditional access.
+- [ ] In guided mode, confirm a step to see the next one; a step whose time runs out stays open and offers more time or help. (IDEA-106)
+- [ ] A guardian sees the current step and help requests for a routine they are authorized to follow. (IDEA-106)
+- [ ] Dismiss the celebration with one tap; it never covers an unfinished task. (IDEA-107)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** A time trigger and its linked timeline block must converge on one run. Resolve skipped and repeated wall times once. Distinguish template edits from per-run state; do not reset ongoing participants when a step is added.
+**Rules and implementation notes.** A time trigger and its linked timeline block must converge on one run. Resolve skipped and repeated wall times once. Distinguish template edits from per-run state; do not reset ongoing participants when a step is added. Guided mode and celebrations are optional per person and device. A timer expiry is never a completion and never a penalty. Picture countdowns pair with non-colour cues ([XC-ACCESS](#cross-cutting)).
 
 ##### Build contract
 
 | | |
 |---|---|
 | Key | `tasks.routines` |
-| Records and storage | Routine definition, steps with pictures, conditions, run, step completion |
+| Records and storage | Routine definition, steps with pictures, conditions, run, step completion; guided-mode settings per routine, person and device (step durations, cues); help and extra-time requests; celebration preference |
 | Actions | create, start (scheduled, manual, alternate one-time), complete step, pause, bank/retire |
 | Clients | W A L D; P |
 | Tiles | `routines`, `startroutine.<id>` |
@@ -2555,6 +2589,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] An active run ends early on leaving a place. Later scheduled end does not close it again or double-pay. Tomorrow's run starts clear and prior progress remains readable.
 - [ ] Use a different routine once, then return to the original tile. Its target and already-completed steps remain unchanged.
+- [ ] Run an untimed checklist without prompts. In a guided run let a two-minute timer expire: the step stays incomplete with no penalty, and the person may request more time. Confirming completion presents the next step. Ending a run with unfinished steps does not grant completion. (IDEA-106)
 
 <a id="area-rewards"></a>
 #### Rewards and stars
@@ -2573,6 +2608,8 @@ Make point changes understandable to the person who earned or spent them.
 Keep a transaction history. Credit verified completions once, require approval for managed children’s redemptions by default, and correct mistakes with a linked reversal. Stars do not expire by default.
 
 Acceptance example: Two sync attempts for the same verified chore yield one credit. A correction appears as a linked reversal rather than erasing the original entry. A managed child’s redemption awaits approval by default.
+
+**Extended 13 December 2026 (IDEA-104).** A person can choose a catalog reward as a savings goal and see progress toward it. Optional earmarking within the same ledger is a label, not a second balance; spending earmarked stars before the goal is reached can require parent approval.
 
 [Decision finder](#decisions)
 
@@ -2593,6 +2630,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Treat optional Steward cosmetics as a possible reward category, not a prerequisite for using assistance.
 - [ ] Verified awards, linked reversals and optional screen-time redemptions.
 - [ ] Stars attached to kudos posts, credited only by an authorized adult ([Family Feed](#area-feed)). (IDEA-067)
+- [ ] Savings goals for stars toward a chosen catalog reward, with optional earmarking ([06Y](#d-06y)). (IDEA-104)
+- [ ] Optional parent-approved conversion of stars to allowance money, recorded in both ledgers ([Budget](#area-budget)). (IDEA-105)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3319,6 +3358,8 @@ Let someone manage personal finances independently of the household budget, incl
 
 **Acceptance example:** without linking a bank, import a statement twice and flag duplicate transactions before posting them again. Confirm a locally scanned receipt before creating its transaction. A member with balance-only access can see the shared balance but cannot recover private purchase details through a report, export or Steward.
 
+**Allowance (added 13 December 2026, IDEA-105).** A recurring allowance is recorded in the child’s personal Budget. An optional parent-set star-to-money conversion is approved by a parent each time and recorded as linked entries in both ledgers, reversed together. No money moves. Existing Budget privacy applies.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3335,6 +3376,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Personal and separately authorized group ledgers, categories, income and expenses, recurring bills, grocery costs, savings, debts, payoff scenarios, receipts and import review.
 - [ ] A summary specifies the ledger, time range, currency and whether amounts are planned or posted.
 - [ ] Personal and household budgeting, statement imports and balance-only sharing.
+- [ ] Recurring allowance in a child's personal Budget, with optional parent-approved star conversion as linked entries in both ledgers ([06AU](#d-06au)). (IDEA-105)
 - [ ] Add a feature…
 
 #### Functions
@@ -4047,6 +4089,8 @@ Offer count, target, milestone and streak goals with progress bars and trend cha
 
 Acceptance example: An authorized goal owner sees a streak chart, while another group member without access sees neither the private goal nor its chart.
 
+**Extended 13 December 2026 (IDEA-103).** Optional per-person, per-routine streaks and configurable goals appear on Progress Tracker. Excused days pause a streak rather than breaking it; a one-time alternate routine counts. Breaking a streak carries no penalty or guilt messaging.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4062,6 +4106,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Personal or permitted shared trackers, unit, target, direction, dated entries, notes and charts. Examples: minutes practiced, scores, reading, savings or a custom rating.
 - [ ] Independent Home tile per chosen tracker; show value, unit, goal and trend as space allows.
 - [ ] Goal-specific access and independent tracker tiles.
+- [ ] Gentle routine streaks and goals per person and routine; excused days pause rather than break them ([06AL](#d-06al)). (IDEA-103)
 - [ ] Add a feature…
 
 ##### Functions

@@ -102,18 +102,18 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-100 | **Photo proof** for a chore ("show me the tidy room"), optional per chore, reviewed by a parent. | Verified completion ([06Y](FamLogic-Rebuild.md#d-06y)). | proposed |
-| IDEA-101 | **Chore difficulty and fairness view:** stars or minutes per person per week, so parents see whether work is shared fairly. | Fair rotation, visible. | proposed |
-| IDEA-102 | **Chore marketplace:** open chores with a bonus for picking them up, claimed first come first served. | Extends Open mode ([06W](FamLogic-Rebuild.md#d-06w)). | proposed |
-| IDEA-103 | **Streaks and gentle goals** for routines ("5 mornings in a row"), with no penalty for breaking them. | Motivation without punishment. | proposed |
-| IDEA-104 | **Savings goals for stars** (save toward a big reward, with a progress bar). | Teaches saving. | proposed |
-| IDEA-105 | **Allowance:** stars convert to money at a parent-set rate, recorded in the child's personal budget. | Links chores to money skills. Check against Budget privacy. | proposed |
-| IDEA-106 | **Routine timer mode** for young children: each step has a time and a visual countdown (pairs with Timelines). | Mornings run on time. | proposed |
-| IDEA-107 | **"Done for today"** celebration screen when a child finishes their routine or chores. | Small reward moments. | proposed |
-| IDEA-108 | **Task dependencies:** "Hang washing" appears only once "Run washing machine" is done. | Real household sequences. | proposed |
-| IDEA-109 | **Recurring checklist resets** on a schedule (weekly cleaning list resets every Saturday). | Reuse without effort. | proposed |
-| IDEA-110 | **Grown-up chores** shown with the same weight as children's, so the system isn't only for kids. | Fairness and buy-in. | proposed |
-| IDEA-111 | **Seasonal chores** that only exist part of the year (gutters in autumn, mowing in summer). | Less noise off-season. | proposed |
+| IDEA-100 | **Photo proof** for a chore ("show me the tidy room"), optional per chore, reviewed by a parent. | Verified completion ([06Y](FamLogic-Rebuild.md#d-06y)). | v1.0 (already required) · [Chores](FamLogic-Rebuild.md#area-chores) |
+| IDEA-101 | **Chore difficulty and fairness view:** stars or minutes per person per week, so parents see whether work is shared fairly. | Fair rotation, visible. | v1.0 · [Chores, 06W](FamLogic-Rebuild.md#d-06w) |
+| IDEA-102 | **Chore marketplace:** open chores with a bonus for picking them up, claimed first come first served. | Extends Open mode ([06W](FamLogic-Rebuild.md#d-06w)). | v1.0 · [Chores, 06W](FamLogic-Rebuild.md#d-06w) |
+| IDEA-103 | **Streaks and gentle goals** for routines ("5 mornings in a row"), with no penalty for breaking them. | Motivation without punishment. | v1.0 · [Progress Tracker, 06AL](FamLogic-Rebuild.md#d-06al) |
+| IDEA-104 | **Savings goals for stars** (save toward a big reward, with a progress bar). | Teaches saving. | v1.0 · [Rewards, 06Y](FamLogic-Rebuild.md#d-06y) |
+| IDEA-105 | **Allowance:** stars convert to money at a parent-set rate, recorded in the child's personal budget. | Links chores to money skills. Check against Budget privacy. | v1.0 · [Budget, 06AU](FamLogic-Rebuild.md#d-06au) |
+| IDEA-106 | **Routine timer mode** for young children: each step has a time and a visual countdown (pairs with Timelines). | Mornings run on time. | v1.0 · [Guided routines](FamLogic-Rebuild.md#guided-routines) |
+| IDEA-107 | **"Done for today"** celebration screen when a child finishes their routine or chores. | Small reward moments. | v1.0 · [Routines, 06X](FamLogic-Rebuild.md#d-06x) |
+| IDEA-108 | **Task dependencies:** "Hang washing" appears only once "Run washing machine" is done. | Real household sequences. | v1.0 · [Single Tasks, 06U](FamLogic-Rebuild.md#d-06u) |
+| IDEA-109 | **Recurring checklist resets** on a schedule (weekly cleaning list resets every Saturday). | Reuse without effort. | v1.0 · [Checklists, 06V](FamLogic-Rebuild.md#d-06v) |
+| IDEA-110 | **Grown-up chores** shown with the same weight as children's, so the system isn't only for kids. | Fairness and buy-in. | v1.0 (already required) · [Chores](FamLogic-Rebuild.md#area-chores) |
+| IDEA-111 | **Seasonal chores** that only exist part of the year (gutters in autumn, mowing in summer). | Less noise off-season. | v1.0 · [Chores, 06W](FamLogic-Rebuild.md#d-06w) |
 
 ## Meals, recipes and pantry
 
