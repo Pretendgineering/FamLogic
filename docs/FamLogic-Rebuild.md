@@ -6279,6 +6279,10 @@ Treat the phase beside each workspace as its first dependency review, not an ins
 
 Use synthetic Cedar and Lake groups with overlapping display names and membership IDs that differ by group. Include an admin in ordinary and elevated sessions, an adult without admin rights, teen, older and younger child, grandparent, friend, no-login profile, restricted shared display, revoked session and scoped integration. Check not just the positive UI path but direct service calls, counts, previews, exports, scheduled jobs and assistant responses. Keep production URLs, data, messages and third-party alert traffic out of fixtures.
 
+<a id="synthetic-generator"></a>**Synthetic family generator (added 13 December 2026, IDEA-400).** A reproducible generator is built early, as a developer command-line tool with an optional development-only GUI. It extends the fictional Cedar and Lake groups into configurable scenarios: one person, a couple, children, several generations, co-parenting, roommates, caregivers, overlapping groups, many devices and custom mixes. It covers empty to high-volume households with bounded sizes, seeds and date ranges up to a year, with realistic history across the modules that apply, permissions and device activity. It can simulate offline use, delayed sync, sensors and wearables, advance time under control, save scenarios, restore and reset, scale for performance tests, and give consistent fixtures for screenshots, documentation and the demo ([§12.11](#ops-plan)). It runs only in visibly identified, isolated test environments with their own storage, credentials and keys: never production seeding, never real family or prototype data. Real notifications and outside communication are off by default, and a simulated emergency can never reach a real recipient.
+
+Acceptance example: regenerate the same seeded year of history, test delayed updates across a simulated annual boundary and restore the baseline. No production data or keys are used and no simulated emergency can reach a real recipient.
+
 | ID | Fixture and action | Expected result and negative assertion |
 |---|---|---|
 | ISO-01 | Search Cedar; switch to Lake before results return | No stale search, private badge, draft, elevation or speech. Explicit combined tiles and authorized per-group counters remain distinct |
@@ -6755,6 +6759,10 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 
 **Enforcement points.** `policy.Decide` is called (1) in every command and query handler, (2) by every job before it acts and again before delivery, (3) by the projection builder before a count, preview or search entry is produced, (4) by the vault bridge before accepting an external edit, and (5) by Steward and MCP through the same handlers. A conformance test per action calls the API directly as each fixture persona and asserts allow or deny; a UI test is never the evidence for a denial.
 
+<a id="permission-testing"></a>**Permission testing (added 13 December 2026, IDEA-402).** Permission testing is mandatory from early development through release. Allow and deny coverage is generated from the capability catalog and run against a real, isolated test server for the applicable presets, overrides, memberships, modules, actions, ownership, sharing, clients, device conditions, elevation and offline states. Independent expected outcomes and hand-written cross-group and privacy cases, not derived from the policy code, sit alongside it. The tests exercise the PWA, Android, Launcher, TV and displays, the Pebble app and Face, Index 01, Steward, the HTTP API, MCP, background work, external Markdown edits, search and autocomplete, previews, notifications, exports, reports, offline data and resync. They check indirect disclosure through totals, previews, cached records and other derived data, including after revocation. Every new module or action needs its capabilities and tests; permission changes get regression checks; pull requests run automated checks; each milestone has integrated coverage; and a release candidate runs the full suite across supported clients. An unresolved security failure blocks the affected merge. Reports are readable by the project manager: expected and actual results, module and client, the spec decision, release impact and reproducible evidence, for independent review by Claude Code or Codex, without real data.
+
+Acceptance example: a synthetic private transaction is readable by its owner and denied to another member, with no leak through totals, search, exports or cached data after reconnection. Independently defined expectations catch an incorrect policy even when the generated matrix agrees with it. A security failure blocks the affected merge and links to evidence.
+
 **Server Admin elevation.** `POST /v1/session/elevate` with password (and an authenticator code when that admin has turned one on: [OPEN-10](#open-10)) returns a session-scoped elevation that expires after 15 minutes of inactivity (proposed), on sign-out, group switch or device change. Every private-record read under elevation writes an audit row: actor, record ID, group, reason text, time, device. Elevation is never accepted from a display, an agent key or Steward. The person whose private record was opened can see that an audited access happened (disclosure under [02A](#d-02a)); the proposed wording and placement are part of S05.
 
 <a id="data-design"></a>
@@ -6803,6 +6811,8 @@ Every module declares its actions in `contracts/capabilities.yaml`. A grant is a
 | `ci.yml` | Every pull request and push to `main` | Contracts lint and codegen check; Go vet, tests and race tests; web typecheck, tests, build; Android unit tests for all four product × edition variants; Pebble build; conformance suite against a real server with fixtures; real-data guard | Nothing |
 | `dev-release.yml` | Manual dispatch on `main` | Builds `.dev` APKs signed with a development key; image `ghcr.io/pretendgineering/famlogic-v1:edge` and `:1.0.0-alpha.N` | GitHub **pre-release** only |
 | `release.yml` | Added only at cutover (S37), tag `v1.0.0` | Production app IDs and signing key; `famlogic:latest` | Full release |
+
+**Screenshot tests (added 13 December 2026, IDEA-401, v1.0 part).** Screenshot tests cover representative key screens at phone, tablet, TV and web sizes, in each theme, using the [synthetic generator](#synthetic-generator)'s fixtures. Every screen on every pull request is after v1.0 ([§14](#later-ideas)). Documentation stays versioned in the repository; a public documentation site is after v1.0 (IDEA-403).
 
 **Real-data guard.** A CI step fails if fixtures or tests contain names, coordinates, phone numbers or addresses outside the synthetic fixture vocabulary (Cedar, Lake, Jules, Robin, Casey, Sam …), or files from a prototype data directory.
 
@@ -7007,6 +7017,8 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-363 Grocy | Grocy import and sync for pantry and chores. | Pantry and Chores as they are ([06AD](#d-06ad)). |
 | IDEA-364 Mealie or Tandoor | Recipe import from Mealie or Tandoor. | Recipe import from links and files ([06AC](#d-06ac)). |
 | IDEA-365 Paperless-ngx | Paperless-ngx as the store for bills, receipts and manuals. | Documents attached to assets ([06AE](#d-06ae)). |
+| IDEA-401 Screenshot tests (later part) | Screenshot tests for every screen on every pull request. | Representative key screens across sizes and themes ([§12.8](#ci-release)). |
+| IDEA-403 Living docs site | A public documentation site. | Versioned docs in the repository. |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher

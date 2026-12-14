@@ -286,7 +286,7 @@ Taylor's idea: Android car head unit integration. These are ways it could work, 
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-400 | **Synthetic family generator** that makes Cedar and Lake test groups at any size, with a year of history. | Realistic tests without real data. | proposed |
-| IDEA-401 | **Screenshot tests** of every screen at phone, tablet, TV and web sizes, in light and dark, compared on each pull request. | Catches visual breakage across many clients. | proposed |
-| IDEA-402 | **Permission matrix test** generated from the capability table: every role × action × client, run against a real server. | Proves "the server enforces every permission". | proposed |
-| IDEA-403 | **Living docs site** built from the spec and the user wiki, published with each pre-release. | Easier reading than one long file. | proposed |
+| IDEA-400 | **Synthetic family generator** that makes Cedar and Lake test groups at any size, with a year of history. | Realistic tests without real data. | v1.0 · [Synthetic generator, §10.2](FamLogic-Rebuild.md#synthetic-generator) |
+| IDEA-401 | **Screenshot tests** of every screen at phone, tablet, TV and web sizes, in light and dark, compared on each pull request. | Catches visual breakage across many clients. | v1.0 (key screens), every screen later · [§12.8](FamLogic-Rebuild.md#ci-release) · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-402 | **Permission matrix test** generated from the capability table: every role × action × client, run against a real server. | Proves "the server enforces every permission". | v1.0 · [Permission testing, §12.4](FamLogic-Rebuild.md#permission-testing) |
+| IDEA-403 | **Living docs site** built from the spec and the user wiki, published with each pre-release. | Easier reading than one long file. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
