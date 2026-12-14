@@ -2119,6 +2119,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] A Trip Overview connecting itinerary, lodging, preparation, authorized costs and archived memories.
 - [ ] Trip day pages as an editable display and Home template: today's itinerary, next stop and ETA, destination weather and today's checklist items ([06AX](#d-06ax)). (IDEA-087)
 - [ ] Journey ETAs and destination weather summaries for trips ([journeys](#journeys), [06AO](#d-06ao)). (IDEA-041, IDEA-051)
+- [ ] Trip summaries from shared expense arrangements ([shared expenses](#shared-expenses)). (IDEA-182)
 - [ ] Add a feature…
 
 #### Functions
@@ -2465,6 +2466,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Chore marketplace: Open chores with optional bonus stars that can grow until claimed, optional fallback to rotation and claim release ([06W](#d-06w)). (IDEA-102)
 - [ ] Seasonal chores with yearly active date ranges, optionally following Day Profiles ([06W](#d-06w)). (IDEA-111)
 - [ ] The rotation engine also rotates meal cooks for a linked meal plan ([Meals](#area-meals)). (IDEA-129)
+- [ ] Bill responsibilities appear as linked chores; ticking one never marks the bill paid ([06AV](#d-06av)). (IDEA-180)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3428,6 +3430,12 @@ Let someone manage personal finances independently of the household budget, incl
 
 **Allowance (added 13 December 2026, IDEA-105).** A recurring allowance is recorded in the child’s personal Budget. An optional parent-set star-to-money conversion is approved by a parent each time and recorded as linked entries in both ledgers, reversed together. No money moves. Existing Budget privacy applies.
 
+<a id="shared-expenses"></a>**Shared expense management (added 13 December 2026: IDEA-182, [Q08](#ideas-review) option C).** Comprehensive cross-household shared expense management inside Budget, not a separate module. Selected participants can create ongoing or temporary arrangements without creating a FamLogic group. Support equal, percentage and custom splits, agreed recurring obligations, selective receipt sharing, balances, full or partial reimbursements, settlement history, balance simplification, Trip Planner summaries, optional Calendar due dates and reminders, statements and exports, and each person's share in their personal Budget. An expense submitted by someone else is a proposal: participants accept, dispute or request corrections; a change to an accepted expense needs renewed agreement. All financial records are encrypted. Neither group administration nor participation grants access to private arrangements, source accounts, unrelated budgets or transaction history. FamLogic tracks money but never moves it.
+
+**Kids' money pots (added 13 December 2026, IDEA-183).** Spend, save and give pots in a child's Budget, with parent-recorded deposits and allowance integration. Records only; no money moves.
+
+Acceptance example (IDEA-182): a co-parent submits a proposed school expense with a selected receipt. It is not counted as an accepted debt before agreement. After acceptance a partial reimbursement reduces the outstanding amount; a later edit requires renewed agreement. The other household can see the shared statement but not the source account. No funds move.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3445,6 +3453,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] A summary specifies the ledger, time range, currency and whether amounts are planned or posted.
 - [ ] Personal and household budgeting, statement imports and balance-only sharing.
 - [ ] Recurring allowance in a child's personal Budget, with optional parent-approved star conversion as linked entries in both ledgers ([06AU](#d-06au)). (IDEA-105)
+- [ ] Cross-household shared expense arrangements with splits, proposals to accept or dispute, reimbursements, settlement history, statements and exports ([shared expenses](#shared-expenses)). (IDEA-182)
+- [ ] Kids' spend, save and give pots with parent-recorded deposits ([06AU](#d-06au)). (IDEA-183)
 - [ ] Add a feature…
 
 #### Functions
@@ -3453,20 +3463,22 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Preview duplicates in an import and allow correction. Link an approved expense to a vehicle or purchase through a reference, not a second charge.
 - [ ] Keep debt scenarios separate from posted payments and state assumptions plainly.
 - [ ] Review duplicate candidates across CSV, OFX, QFX and confirmed receipts before posting to the selected account.
+- [ ] Submit an expense to an arrangement; it stays a proposal until the other participants accept it. (IDEA-182)
+- [ ] Record a partial reimbursement and see the outstanding amount fall once. (IDEA-182)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Propose integer minor units with currency metadata and explicit precision rules. No cross-currency sum without a stated conversion method. A permission change must never roll private numbers into household totals. Catalog availability and Bills code disagree; verify each capability.
+**Rules and implementation notes.** Propose integer minor units with currency metadata and explicit precision rules. No cross-currency sum without a stated conversion method. A permission change must never roll private numbers into household totals. Catalog availability and Bills code disagree; verify each capability. A shared arrangement exposes only what its participants deliberately share: never source accounts, unrelated budgets or transaction history, whatever anyone's admin role.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `ledger` |
-| Records and storage | Account, transaction (minor units + currency), category, budget, receipt — sensitive, encrypted |
+| Records and storage | Account, transaction (minor units + currency), category, budget, receipt — sensitive, encrypted; shared expense arrangement (participants across households, splits, proposals, settlements; sensitive); money pots |
 | Actions | create personal/shared transaction, categorise, set budget, share household ledger, export |
 | Clients | W A; I |
 | Tiles | Private-safe balance tile |
@@ -3481,6 +3493,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] A teenager records a private expense. An ordinary or Group Admin session reveals neither amount nor existence through dashboards, CSV, counts, search or voice and cannot export raw backups. Test the distinct audited 02A path separately.
 - [ ] Try to infer purchase details through a balance-only view, export or Steward summary. None may be disclosed.
+- [ ] A co-parent submits a proposed school expense with a selected receipt. It is not counted as an accepted debt before agreement. After acceptance a partial reimbursement reduces the outstanding amount; a later edit requires renewed agreement. The other household can see the shared statement but not the source account. No funds move. (IDEA-182)
 
 <a id="area-bills"></a>
 #### Bills and Subscriptions
@@ -3508,6 +3521,10 @@ Provide **Bills** and **Subscriptions** as dedicated sections within Budget. Tra
 
 **Acceptance example:** a recurring utility bill marked for autopay remains unpaid until confirmed or matched. An imported partial payment reduces the outstanding balance once. Linking the remaining payment closes only that occurrence’s reminder without duplicating an expense or initiating a transfer.
 
+**Extended 13 December 2026 (IDEA-180, IDEA-181, [§13](#ideas-review)).** **Bill responsibility through Chores:** generate a linked task or recurring chore for each applicable bill occurrence, for individual or shared responsibility, with due dates, configurable advance and autopay-verification reminders, permission-checked links to Budget and an optional payment portal shortcut. The reminder closes on confirmed payment. Completing the task never marks the bill paid; payment confirmation is separate, and FamLogic never initiates payments. **Subscription review:** monthly and annualized costs, monthly, quarterly or annual review reminders, renewal and trial alerts, price history, possible redundancy flags, authorized personal and household comparisons, cancellation guidance and links, Keep, Review later, Plan to cancel and Cancelled states, and projected savings. Optional Steward analysis; no AI or bank connection is required. A status change records the person's action only and never cancels an outside service.
+
+Acceptance examples: complete the chore and verify the bill remains outstanding; confirm payment separately and close only this occurrence’s reminder without revealing private financial details (IDEA-180). Review a trial and potential savings without AI or bank access; marking it cancelled records the change without contacting the provider (IDEA-181).
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3525,6 +3542,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Recurring and one-off schedules, due soon and overdue views, per-period totals, reminders and optional calendar layer.
 - [ ] Preserve prior months when editing amount or cadence.
 - [ ] Subscriptions, partial payments, statement matching and cash flow forecasts.
+- [ ] A linked task or chore per bill occurrence for the person responsible, with due date, autopay-check reminder and portal shortcut ([06AV](#d-06av)). (IDEA-180)
+- [ ] Subscription review with annualized cost, review reminders, trial and renewal alerts, redundancy flags, review states and projected savings ([06AV](#d-06av)). (IDEA-181)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3560,6 +3579,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Mark a bill paid in one month and navigate forward and back. Next month is still outstanding and the original mark remains. A calendar viewer without ledger rights sees no amount.
 - [ ] Autopay and a scheduled date alone do not close the bill. A partial payment leaves the remaining amount due.
+- [ ] Complete the bill chore and verify the bill remains outstanding. Confirm payment separately and close only this occurrence’s reminder without revealing private financial details. (IDEA-180)
+- [ ] Review a trial and potential savings without AI or bank access. Marking it cancelled records the change without contacting the provider. (IDEA-181)
 
 <a id="area-maint"></a>
 ### Maintenance
@@ -6606,6 +6627,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-082 Carpool rotation | Rotating carpools with families outside FamLogic. Needs a design for delegated pickup authority, trusted confirmations and changes beyond guest invitations. | Who's driving ([06Q](#d-06q)) and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)) cover coordination within one server. Guest invitation pages grant no pickup authority. |
 | IDEA-126 Shopping list sorted by aisle (later part) | Aisle order learned automatically from the order items are checked. | Manually set aisle or category order per store ([06AD](#d-06ad)). |
 | IDEA-162 Family walk tracker | A group walk tracker. Combining participants’ location and health histories needs separate consent before anything is posted to the Feed. | Individual location history ([06G](#d-06g)) and Health activity ([06AS](#d-06as)) stay separate. |
+| IDEA-184 Price watch | Grocery price watch from receipts, pending item matching and unit normalization across receipts. | Receipt attachments and manual transactions ([06AU](#d-06au)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher

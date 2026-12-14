@@ -156,11 +156,11 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-180 | **Bill reminders through Chores:** paying a bill can be someone's task with the due date. | Responsibility is clear. | proposed |
-| IDEA-181 | **Subscription audit:** list of all subscriptions with yearly cost and a "review" reminder. | Finds forgotten spending. | proposed |
-| IDEA-182 | **Shared expense splitting** between adults or households (who owes whom), without moving money. | Co-parents and housemates. | proposed |
-| IDEA-183 | **Kids' money pots:** spend, save, give, with a parent recording deposits. | Money skills. | proposed |
-| IDEA-184 | **Price watch** on regular groceries from receipts. | Notice price rises. | proposed |
+| IDEA-180 | **Bill reminders through Chores:** paying a bill can be someone's task with the due date. | Responsibility is clear. | v1.0 · [Bills, 06AV](FamLogic-Rebuild.md#d-06av) |
+| IDEA-181 | **Subscription audit:** list of all subscriptions with yearly cost and a "review" reminder. | Finds forgotten spending. | v1.0 · [Bills, 06AV](FamLogic-Rebuild.md#d-06av) |
+| IDEA-182 | **Shared expense splitting** between adults or households (who owes whom), without moving money. | Co-parents and housemates. | v1.0 · [Budget, shared expenses](FamLogic-Rebuild.md#shared-expenses) |
+| IDEA-183 | **Kids' money pots:** spend, save, give, with a parent recording deposits. | Money skills. | v1.0 · [Budget, 06AU](FamLogic-Rebuild.md#d-06au) |
+| IDEA-184 | **Price watch** on regular groceries from receipts. | Notice price rises. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
 
 ## Maintenance and vehicles
 
