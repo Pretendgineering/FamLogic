@@ -72,17 +72,17 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-060 | **Turn a message into a task, event or list item** with a long-press, linked back to the message. | Chat is where plans are made. | proposed |
-| IDEA-061 | **Polls in chat** ("Pizza or tacos?") that close at a time. | Quick family decisions. | proposed |
-| IDEA-062 | **Scheduled messages** ("send at 7am"). | Reminders to others without waking them. | proposed |
-| IDEA-063 | **Message translation** on the server, for families with several languages. Local only, through Steward's local model. | Grandparents in another language. | proposed |
-| IDEA-064 | **Voice message transcripts** shown under the clip (server speech to text). | Read when you can't listen. | proposed |
-| IDEA-065 | **Pinned messages** per chat. | The wifi password, the gate code. | proposed |
-| IDEA-066 | **Photo albums from chat:** photos sent in a chat can be added to a shared album for the picture frame. | Family photos end up on the TV without extra steps. | proposed |
-| IDEA-067 | **Kudos posts** in the Feed: thank someone for something, optionally with stars from a parent. | Positive culture, not only chores. | proposed |
-| IDEA-068 | **"On this day"** memories in the Feed from posts and photos, opt-in ([06N](FamLogic-Rebuild.md#d-06n) Memories). | Shared history. | proposed |
-| IDEA-069 | **Board post expiry by event:** a notice ends when its linked event ends. | Notices don't go stale. | proposed |
-| IDEA-070 | **Read receipts on Board notices** for important ones ("3 of 5 have seen this"). | Know the message landed. | proposed |
+| IDEA-060 | **Turn a message into a task, event or list item** with a long-press, linked back to the message. | Chat is where plans are made. | v1.0 · [Chat](FamLogic-Rebuild.md#area-chat) |
+| IDEA-061 | **Polls in chat** ("Pizza or tacos?") that close at a time. | Quick family decisions. | v1.0 · [Shared polls](FamLogic-Rebuild.md#xc-polls) |
+| IDEA-062 | **Scheduled messages** ("send at 7am"). | Reminders to others without waking them. | v1.0 · [Chat, 06J](FamLogic-Rebuild.md#d-06j) |
+| IDEA-063 | **Message translation** on the server, for families with several languages. Local only, through Steward's local model. | Grandparents in another language. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-064 | **Voice message transcripts** shown under the clip (server speech to text). | Read when you can't listen. | v1.0 · [Chat](FamLogic-Rebuild.md#area-chat) |
+| IDEA-065 | **Pinned messages** per chat. | The wifi password, the gate code. | v1.0 · [Chat, 06J](FamLogic-Rebuild.md#d-06j) |
+| IDEA-066 | **Photo albums from chat:** photos sent in a chat can be added to a shared album for the picture frame. | Family photos end up on the TV without extra steps. | v1.0 · [Picture frame and media, 06AY](FamLogic-Rebuild.md#d-06ay) |
+| IDEA-067 | **Kudos posts** in the Feed: thank someone for something, optionally with stars from a parent. | Positive culture, not only chores. | v1.0 · [Family Feed](FamLogic-Rebuild.md#area-feed) |
+| IDEA-068 | **"On this day"** memories in the Feed from posts and photos, opt-in ([06N](FamLogic-Rebuild.md#d-06n) Memories). | Shared history. | v1.0 (already required) · [Family Feed, 06N](FamLogic-Rebuild.md#d-06n) |
+| IDEA-069 | **Board post expiry by event:** a notice ends when its linked event ends. | Notices don't go stale. | v1.0 · [Bulletin Board, 06O](FamLogic-Rebuild.md#d-06o) |
+| IDEA-070 | **Read receipts on Board notices** for important ones ("3 of 5 have seen this"). | Know the message landed. | v1.0 · [Announcement & Acknowledgment](FamLogic-Rebuild.md#announcements) |
 
 ## Calendar and trips
 

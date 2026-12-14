@@ -1657,6 +1657,8 @@ Support guardian-approved contact lists for managed children where enabled. Let 
 
 Acceptance example: a new adult joins a group and cannot directly message a child restricted to approved contacts. The child can request approval and the guardian is notified. Approval permits communication within the applicable sending and receiving rules without changing Chat Supervision or granting cross-group access.
 
+**Extended 13 December 2026 (IDEA-062, IDEA-065, [§13](#ideas-review)).** **Scheduled messages** are held on the server with specific times and presets, recipient-local time where available, optional recurrence, attachments, editing, cancellation, a scheduled list and optional pre-send reminders. At delivery the server rechecks sender rights, membership, supervision and communication restrictions, attachment authorization and the destination; after a material audience change the message is held for the sender's review rather than sent. **Pinned messages:** personal pins and permission-controlled conversation pins, multiple pins, optional expiry, a pinned browser, jump to message, optional shared-pin notification, and pinned polls, photos, documents and linked records. Pinning never extends retention, grants history, exposes deleted or unauthorized content, grants access to a linked record or gives ordinary Group Admins private-chat moderation rights. The Board remains the place for persistent household notices.
+
 [Decision finder](#decisions)
 
 <a id="d-06k"></a>
@@ -1703,6 +1705,12 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Group-wide, selected-member and direct conversations; text, photos, reaction or nudge shortcuts, read receipts, per-thread notification and speech choices.
 - [ ] A separate Steward entry can be hidden without disabling assistance elsewhere.
 - [ ] Separate channel, direct and multi-person histories with visible supervision boundaries.
+- [ ] Turn a message, or a selected part of it, into a shopping item, task, chore, event, reminder, checklist item, Board post, note or Steward request, with an editable preview. (IDEA-060)
+- [ ] Polls in chat through [shared polls](#xc-polls). (IDEA-061)
+- [ ] Scheduled messages with presets, recipient-local time, optional recurrence, a scheduled list and cancellation ([06J](#d-06j)). (IDEA-062)
+- [ ] Voice message transcripts: on-demand local-first transcription, optional automatic transcription for permitted conversations, labelled as generated, with timestamp navigation, permitted search and separately marked corrections ([06BB](#d-06bb)). (IDEA-064)
+- [ ] Personal and conversation pins with a pinned browser and optional expiry ([06J](#d-06j)). (IDEA-065)
+- [ ] Add sent photos to a FamLogic album ([Picture frame and media](#area-media)). (IDEA-066)
 - [ ] Add a feature…
 
 #### Functions
@@ -1711,24 +1719,27 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Merge local sends, realtime echoes and retries by stable message ID. Group burst notifications without dropping messages.
 - [ ] Offer speak, dictate, stop and review. Make any immediate-send mode obvious and controlled. Preserve a draft through rotation or network loss.
 - [ ] Preview who must approve a private history grant, enforce its window and leave supervision notices visible.
+- [ ] Long-press a message, choose destination module, group and audience, and optionally extract dates, quantities and assignments with the [Quick Add](#xc-quickadd) rules or Steward; only the selected text goes into the new item unless more is chosen. Optional confirmation reply. (IDEA-060)
+- [ ] Hold a scheduled message for the sender's review if the conversation's audience changed materially before it was due. (IDEA-062)
+- [ ] Convert a transcribed voice message into a task. If transcription fails, the audio still plays. (IDEA-064)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Check thread membership and history windows for messages, attachments, thumbnails and receipts. Remove image location metadata before sharing. Supervision and exceptional Server Admin reads are neither participation nor impersonation. Uncertain legacy coverage belongs in protected migration review, not a retroactive grant.
+**Rules.** Check thread membership and history windows for messages, attachments, thumbnails and receipts. Remove image location metadata before sharing. Supervision and exceptional Server Admin reads are neither participation nor impersonation. Uncertain legacy coverage belongs in protected migration review, not a retroactive grant. A converted item carries only the selected content, never the sender, attachments or surrounding conversation unless chosen, and its back-link opens only for people who may already read the message. Transcripts inherit the message's access, supervision, history, retention and deletion; deleting for everyone removes the transcript. Pins and scheduled messages are rechecked against current membership and history windows ([06K](#d-06k)).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `chat` |
-| Records and storage | Conversation, participant, message, attachment (encrypted), read state, reaction, supervision interval |
-| Actions | start conversation, send, edit, delete (06L), react, add participant with history choice (06K), supervise (guardian, prospective) |
+| Records and storage | Conversation, participant, message, attachment (encrypted), read state, reaction, supervision interval; scheduled message (server-held); pin (personal or conversation, optional expiry); transcript (generated, linked to its message); poll ([XC-POLLS](#xc-polls)) |
+| Actions | start conversation, send, edit, delete (06L), react, add participant with history choice (06K), supervise (guardian, prospective); convert message to item, schedule or cancel a message, pin or unpin, transcribe, create poll |
 | Clients | W A L; P quick replies; I with 06BC scope |
 | Tiles | `chat`, `convo.<id>` |
-| Jobs and notifications | Delivery outbox; retention per settings |
+| Jobs and notifications | Delivery outbox; retention per settings; Scheduled sends with recheck at delivery; pin expiry; transcription jobs |
 | When switched off | Hides chat; keeps conversations |
 | Slice | [S18](#slices) |
 | Checks | QA-CHAT, CHAT-01 |
@@ -1739,6 +1750,10 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Send a photo and two messages offline, reconnect, then reopen on web. Each appears once, reading position survives a refresh, and a removed participant cannot fetch a thumbnail.
 - [ ] Toggle supervision on and off. A guardian never sees an earlier unsupervised interval; a new participant cannot bypass unanimous consent.
+- [ ] Convert part of a private message into a shared shopping item. Other list members see only the selected text and cannot open the original message through the back-link. (IDEA-060)
+- [ ] Schedule a message, then add a participant to the conversation. The message is held for review rather than delivered to the new audience. A cancelled message never sends. (IDEA-062)
+- [ ] Transcribe a voice message locally and convert it into a task. Deleting the message for everyone removes transcript search results; a late participant without history access sees neither. (IDEA-064)
+- [ ] Pin a linked record in conversation. A newly added participant without history access cannot see an older pinned message, and a participant without record access cannot open it. (IDEA-065)
 
 <a id="area-feed"></a>
 ### Family Feed
@@ -1800,6 +1815,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Date-grouped entries for permitted arrivals, completed chores, trips, announcements and other chosen activity.
 - [ ] Separate short-lived delivery events from longer-lived history. A feed filter is not a privacy boundary.
 - [ ] Chronological social and activity views with independent source visibility and retention.
+- [ ] Kudos posts: anyone permitted to post can thank someone, optionally privately. Authorized adults may attach stars; stars proposed by a child or Steward wait for adult approval before crediting ([06Y](#d-06y)). No leaderboards or kudos counts by default. (IDEA-067)
 - [ ] Add a feature…
 
 #### Functions
@@ -1807,6 +1823,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Open a source item with the same authorization as its home module. Let people select categories and dates.
 - [ ] Redact obsolete entries and derived totals after access changes. Avoid a visible gap label that discloses the kind of hidden record.
 - [ ] Open posts from their source, filter by category, and suppress expired or no-longer-authorized projections.
+- [ ] A correction to kudos stars is a linked reversal in the rewards ledger, never an edit of history. (IDEA-067)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -1814,6 +1831,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** The prototype's timeline.go describes the family feed, not the Timelines clock. Keep a source reference, event time and scoped projection; do not permanently duplicate private descriptions in a shared event body.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-068 “On this day”: Memories already cover prior-year posts ([06N](#d-06n)); confirm opt-in, exclusions and current permissions before resurfacing photos.
 
 #### Build contract
 
@@ -1835,6 +1854,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] After a source is made private, reopen an older feed page and query its badge. Neither text, name nor count survives for former viewers.
 - [ ] An expired activity disappears from a weekly summary without deleting its source or revealing a private message.
+- [ ] A child gives kudos with proposed stars; nothing is credited until an authorized adult approves. A later correction appears as a linked reversal. No ranking appears. (IDEA-067)
 
 <a id="area-board"></a>
 ### Bulletin Board
@@ -1860,6 +1880,10 @@ Keep persistent notices separate from the chronological Family Feed. Support mul
 
 Acceptance example: an authorized family board tile reflects a changed meal plan without republishing. A required announcement rotates onto the kitchen display without marking anyone as having acknowledged it. When one member explicitly acknowledges, the publisher sees only that member credited.
 
+**Extended 13 December 2026 (IDEA-069).** A notice can be linked to a calendar event and expire at its start, its end or a set offset after. Rescheduling moves the expiry. On cancellation the publisher chooses to expire it, keep it or mark it Cancelled. Expired notices are archived, never deleted. A viewer without access to the event sees only the expiry date, not event details.
+
+<a id="announcements"></a>**Announcement & Acknowledgment (added 13 December 2026: IDEA-070, revised from doesn't-fit, option C).** Optional and comprehensive; ordinary Board posts stay informal by default. Distinguish published, confirmed device delivery, deliberate opening by an identified recipient, explicit acknowledgment and expiration. Tracking opens is configurable and disclosed. Authorized publishers can request no, optional or required acknowledgment, choose recipients and deadlines, and designate which responses count (Understood, question, need help, cannot do this, remind me later or custom). Support optional reminders and escalation to an authorized guardian or coordinator, read-aloud and picture assistance, optional Pebble controls, integration with household announcements ([Family display](#area-display), IDEA-243), authorized individual history, revision-specific acknowledgments with renewed confirmation for material changes, and visibly pending offline responses. Only authorized viewers may inspect individual status. Require identification on shared devices. Display, rotation, speech or opening alone never counts as acknowledgment. No gaze, microphone or attention monitoring. Acknowledgment is not proof of comprehension. This extends **Required reading** above.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1881,6 +1905,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Preserve earlier sticky-note content and subsequent board history.
 - [ ] Named boards with scheduling, acknowledgments and permission-aware pinned tiles.
 - [ ] **Note tile:** a personal or shared free-text sticky note shown as a live Home tile, backed by one Board note and inheriting its permissions and editing. (IDEA-025)
+- [ ] Notices linked to a calendar event expire with it (start, end or an offset), follow reschedules, and are archived rather than deleted. (IDEA-069)
+- [ ] Announcement & Acknowledgment: none, optional or required acknowledgment, chosen recipients and deadlines, counting responses, reminders and escalation, revision-specific acknowledgments ([announcements](#announcements)). (IDEA-070)
+- [ ] Polls on boards through [shared polls](#xc-polls). (IDEA-061)
 - [ ] Add a feature…
 
 #### Functions
@@ -1889,24 +1916,26 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Show authorized boards from different groups side by side with clear origin labels. Recheck access at render and tap. Ask for one destination when posting from a combined view.
 - [ ] Offer personal, shared and group-wide boards; distinguish a display rendering from a person acknowledging a post.
 - [ ] Edit the note from the tile or the Board; both show the same note, never a second copy. (IDEA-025)
+- [ ] When a linked event is cancelled, ask the publisher to expire the notice, keep it or mark it Cancelled. (IDEA-069)
+- [ ] Respond to an announcement with a chosen response; a response configured not to count leaves the acknowledgment open. Offline responses show as pending until synced. (IDEA-070)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Child presets start with eligible reading, not posting or editing. Apply explicit overrides. Each board retains its own group, notification choice and access policy even when neighboring tiles show another group.
+**Rules.** Child presets start with eligible reading, not posting or editing. Apply explicit overrides. Each board retains its own group, notification choice and access policy even when neighboring tiles show another group. Only authorized viewers see individual acknowledgment status. Opening, display, rotation or speech never counts as acknowledgment; on shared devices the responder must be identified ([04B](#d-04b)). A material edit asks for fresh acknowledgment and keeps the earlier history.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `board` |
-| Records and storage | Board, post (text, image, expiry), per-tile source and notification setting |
-| Actions | post, edit own, remove (own or manager), pin, set expiry, restore |
+| Records and storage | Board, post (text, image, expiry), per-tile source and notification setting; event link and expiry rule; acknowledgment request (recipients, deadline, counting responses, revision); per-recipient delivery, open and acknowledgment state |
+| Actions | post, edit own, remove (own or manager), pin, set expiry, restore; link notice to event, request acknowledgment, respond, view individual status (authorized) |
 | Clients | W A L D |
 | Tiles | `board.<id>`; `note.<id>` (one Board note) |
-| Jobs and notifications | Expiry; notification on new post |
+| Jobs and notifications | Expiry; notification on new post; event-linked expiry; acknowledgment reminders and escalation |
 | When switched off | Posts hidden, kept |
 | Slice | [S21](#slices) |
 | Checks | QA-BOARD |
@@ -1918,6 +1947,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Two groups have identically named boards. Switch via the tile, post once with notifications off, then return. No content crosses boards and no alert is queued.
 - [ ] Permit posting for one child by override. Another child inherits view-only access and a slideshow awards neither an acknowledgment.
 - [ ] Edit the Board note and see the change reflected on the tile without a second copy. Revoking access hides the note. (IDEA-025)
+- [ ] Reschedule a linked event and verify the notice expiry follows. Cancel it and see the publisher prompt. A viewer without event access sees no event title or details. (IDEA-069)
+- [ ] Rotate a notice on the kitchen screen without crediting anyone. An identified recipient opens it and selects a response configured not to count. A subsequent explicit qualifying response offline stays pending until sync and credits only that person and revision. A material edit requests fresh acknowledgment without erasing the original history. (IDEA-070)
 
 <a id="area-cal"></a>
 ### Calendar
@@ -2539,6 +2570,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Optional reward catalog, point balance, reasoned history, claim or redemption, approval and reversal.
 - [ ] Treat optional Steward cosmetics as a possible reward category, not a prerequisite for using assistance.
 - [ ] Verified awards, linked reversals and optional screen-time redemptions.
+- [ ] Stars attached to kudos posts, credited only by an authorized adult ([Family Feed](#area-feed)). (IDEA-067)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4475,6 +4507,10 @@ Show the chosen album or screensaver without confusing photo metadata with actua
 
 **Acceptance example (QA-MEDIA):** with a large authorized Immich shared album, show the first photo promptly while loading further images incrementally. Keep the timeline visible while advancing photos by TV remote. An unapproved display sees none of the album. Revoke access during playback and verify that the last image and cached previews disappear, no share secret appears in errors, and unrelated approved albums remain available.
 
+**Extended 13 December 2026 (IDEA-066).** The sender of a chat photo, or someone they authorize, can deliberately add selected photos or a whole set to a FamLogic album, including picture-frame and Family Display albums, after an audience preview. Original quality is kept where available and location metadata is stripped by default. Removing from the album and from the chat are independent. An optional back-link is visible only to people already in the chat. Nothing is copied automatically. Writing to Immich is after v1.0; Immich stays read-only at launch.
+
+Acceptance example: a participant who did not send a photo cannot add it without the sender’s permission. After adding, an album viewer outside the chat sees the photo but not the conversation, and removing it from the album leaves the message intact.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4492,6 +4528,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Authorized album selector, independent photo tiles, refresh interval, fit or crop, idle delay, accessible pause and optional local fallback.
 - [ ] Configure the clock, daily bar, authorized routine and other in-frame overlays independently. Defer Jellyfin and other cross-app overlays; Jellyfin in the Launcher is planned for after v1.0 ([FUT-01](#fut-jellyfin)).
 - [ ] Authorized Immich and household albums with progressive playback and adjustable overlays.
+- [ ] Add chat photos to a FamLogic album deliberately, with an audience preview; the sender decides ([06AY](#d-06ay)). (IDEA-066)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4802,6 +4839,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Concierge desk bell starts a call. Show listening, thinking, speaking, muted and ended states, with mute and hang-up always reachable.
 - [ ] Compact gender, accent and tone selectors, independent manual preview per settings group, rate control from 50% to at least 300% where supported, new-user default 100%.
 - [ ] Call, push and tap modes, accessibility read-aloud, local opt-in wake detection and separate speech providers.
+- [ ] Voice message transcription for Chat, local-first and on demand, labelled as generated ([Chat](#area-chat)). (IDEA-064)
 - [ ] Add a feature…
 
 ##### Functions
@@ -5121,6 +5159,7 @@ Features accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas
 | [XC-SNOOZE](#xc-snooze) | Snooze | IDEA-005 | [Single Tasks](#area-single) · [Places](#area-fences) · [03J notifications](#d-03j) |
 | [XC-DAYPROFILES](#xc-dayprofiles) | Universal Day Profiles, away mode and shared custody | IDEA-007, IDEA-006, IDEA-008 | [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety) |
 | [XC-ANDROID](#xc-android) | Android share target, widgets and Quick Settings | IDEA-011, IDEA-012, IDEA-013 | [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch) |
+| [XC-POLLS](#xc-polls) | Shared polls | IDEA-061 | [Chat](#area-chat) · [Bulletin Board](#area-board) · [Family Feed](#area-feed) · [Family Meetings](#area-meeting) · [Calendar](#area-cal) · [Meals](#area-meals) |
 
 <a id="xc-quickadd"></a>
 #### Universal Quick Add
@@ -5345,6 +5384,39 @@ Reach FamLogic from the rest of the phone: share into it, glance at it from anot
 - [ ] Share a photo offline; preview the permitted target and audience before committing. Recheck access on sync and do not deliver to a revoked audience. (IDEA-011)
 - [ ] Configure a shopping widget and a Timeline widget on another launcher. Ensure the selected list respects current access and widget changes do not rearrange FamLogic Home. (IDEA-012)
 - [ ] On a locked device an SOS shortcut opens the safeguarded activation path, not an automatic dispatch. A voice shortcut grants no standing microphone permission. (IDEA-013)
+
+<a id="xc-polls"></a>
+#### Shared polls
+
+`XC-POLLS` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-061 · [Back to cross-cutting features](#cross-cutting)
+
+One polling capability that Chat, Bulletin Board, Family Feed, Family Meetings, event invitations and the dinner poll all reuse.
+
+**Approved scope.** Add chat polls using one shared polling capability reused by Board, Feed, Family Meetings and event invitations, respecting each module’s audience and permissions. Support single and multiple choice, optional anonymity, closing times, participant-added options, vote changes before close, closing notifications, results visibility before or after voting, optional participation requests, and authorized actions such as adding the result to Meal Planner or Calendar.
+
+##### Features
+
+- [ ] Single or multiple choice, optional anonymity, closing time, participant-added options and vote changes until close.
+- [ ] Results shown before or only after voting; optional participation request; closing notification.
+- [ ] After closing, an authorized participant can send the result to Meal Planner or Calendar.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Create a poll in a chat, on a board, in a Feed post, in a meeting or on an event invitation; the same poll record serves each.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** A poll's audience is its host's audience: chat participants, board viewers, Feed audience, meeting participants or invitees. Non-members see neither the poll nor individual votes. In an anonymous poll individual votes are never shown to anyone, including admins and Steward. Acting on a result checks the actor's rights in the destination module.
+
+**Build:** first delivered with [S18](#slices) (Chat), reused by S21, S22, S26 and S17 · **Linked from:** [Chat](#area-chat) · [Bulletin Board](#area-board) · [Family Feed](#area-feed) · [Family Meetings](#area-meeting) · [Calendar](#area-cal) · [Meals](#area-meals)
+
+##### Acceptance · `QA-XC-POLLS` · not run
+
+- [ ] A participant changes an anonymous vote before closing. After it closes, an authorized participant adds the winner to Meal Planner; non-members cannot see the poll or individual votes. (IDEA-061)
 
 <a id="coverage"></a>
 ### 8.4 Prove coverage
@@ -6388,6 +6460,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-045 Crash and fall detection | Prioritized after launch: opt-in automatic crash and fall detection favoring validated device capabilities, cancellation and false-alarm handling, hardware testing and clear limitations. | Deliberate SOS, check-ins, timers, delivery confirmation and escalation ([06I](#d-06i)). The app never implies automatic detection is active. |
 | IDEA-050 Offline maps | Regional map downloads, map packages, and storage and refresh management, once a permitted offline map source is available. | Permitted caching, offline authorized saved Places, timestamped last-known positions, offline indicators, configurable map providers and room for future downloads ([04D](#d-04d)). No regional download or prefetch from a provider that disallows it. |
 | IDEA-051 Weather on the map (later part) | Interactive radar layers, animation and detailed weather overlays, pending suitable sources and permissions. | Place, journey and trip weather summaries and warnings ([06AO](#d-06ao)). |
+| IDEA-063 Message translation | On-demand, local-first translation of messages, labelled as machine-generated, with no silent transmission of private conversations to external providers. | Original message text is preserved and the message model leaves room for a translation layer; interface localization is v1.0 scope (IDEA-382, [§6](#s6)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
