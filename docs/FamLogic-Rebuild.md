@@ -3600,6 +3600,10 @@ Link service history, tasks, costs and receipts to the asset. Apply the narrower
 
 Acceptance example: A member allowed to see a vehicle but not a linked repair expense cannot infer that expense from the vehicle total or open its receipt.
 
+<a id="asset-documents"></a>**Document library (added 13 December 2026, IDEA-201).** A searchable asset document library with PDFs, photos, scans, web links, categories, descriptions and tags, [Universal Search](#xc-search), in-app previews, optional local OCR where available (full-document OCR is not a launch requirement), optional offline access, and links to several assets without duplicate files. An asset's QR code opens it subject to normal sign-in and permissions.
+
+Acceptance example: link a manual to two assets, find it by tag and preview it. Scanning a QR code does not grant an unauthorized person access to either the asset or a restricted receipt.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -3617,6 +3621,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] All assets, due next, overdue, cost history, service records, manuals and links to work. Filter by place, vehicle or custom type.
 - [ ] Distinguish a planned interval from a finished service and a cost estimate from an actual expense.
 - [ ] One service history per source asset and restricted cost summaries.
+- [ ] Asset document library: manuals, receipts, scans and links, tagged, searchable, previewable, linkable to several assets, with QR codes that still require permission ([document library](#asset-documents)). (IDEA-201)
 - [ ] Add a feature…
 
 #### Functions
@@ -3637,7 +3642,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | | |
 |---|---|
 | Key | `maintenance` |
-| Records and storage | Asset (home, vehicle, appliance, other), service rule, service log, linked task |
+| Records and storage | Asset (home, vehicle, appliance, other), service rule, service log, linked task; asset documents (one file, many asset links; receipts follow Budget privacy) |
 | Actions | create asset, log service, set rule, generate reminder task |
 | Clients | W A; I |
 | Tiles | `maintenance` |
@@ -3652,6 +3657,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] One service appears under both its vehicle and Maintenance, but is counted once. Removing cost access also removes costs in charts, exports and Steward summaries.
 - [ ] Remove ledger access while retaining the service history. No hidden cost survives in totals, tiles or export.
+- [ ] Link a manual to two assets, locate it by tag and preview it. Scanning a QR code does not grant an unauthorized person access to either the asset or a restricted receipt. (IDEA-201)
 
 <a id="area-house"></a>
 #### Home care
@@ -3687,6 +3693,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Multiple properties, features and equipment, seasonal jobs, customizable service intervals, trash and recycling days and completion history.
 - [ ] Suggestions based on what the home actually has, for owners and renters alike.
 - [ ] Property service schedules with effective dates and separate open work.
+- [ ] Warranties, manuals and receipts for what the home has, through the asset warranty and document library ([06AH](#d-06ah), [document library](#asset-documents)). (IDEA-200, IDEA-201)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3741,6 +3748,10 @@ Support customizable vehicles and equipment, distance or engine-hour meters, ser
 
 Acceptance example: A car can have a distance-based service reminder while a generator uses engine hours and both retain their service histories.
 
+**Extended 13 December 2026 (IDEA-203, IDEA-206).** **Vehicle documents and renewals:** registration, insurance, inspections, title, purchase and financing records, roadside assistance, warranties, service contracts and custom documents, with expiry dates, configurable advance reminders that show restricted details only to those allowed, renewal schedules, Calendar entries, assigned responsibility, expected Budget expenses, renewal history and replacement documents. A configurable offline card for authorized drivers (make, model and year, plate, VIN, insurer, roadside and emergency contacts) is available, including in [Car mode](#area-launch) while parked. Sensitive information is encrypted, and access is controlled separately from driving or maintenance permission. **Glovebox sheet:** a printable per-vehicle sheet (for example insurance, roadside number, tyre pressures) with field-by-field selection and print preview; sensitive fields are left out unless chosen.
+
+Acceptance example (IDEA-203): an authorized driver opens approved card fields offline while parked and sees a renewal reminder without gaining access to financing or ownership records. Renewal history is kept when a document is replaced.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3757,6 +3768,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Identity, units, dated meter readings, maintenance history, service due by date or use, costs, optional documents and preferred order.
 - [ ] A vehicle-specific entry point to Fuel & Mileage and relevant service reminders.
 - [ ] Shared vehicle service history and distinct operational and financial access.
+- [ ] Vehicle documents and renewals with reminders, responsibility, expected costs and history, plus an offline driver card ([06AG](#d-06ag)). (IDEA-203)
+- [ ] Printable glovebox sheet with chosen fields and a print preview ([06AG](#d-06ag)). (IDEA-206)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3772,12 +3785,14 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Keep numeric readings and their original units. Derive due status from one source. Link a private personal vehicle only to authorized summaries. Do not create a second fuel database.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-204 Tyre and seasonal swaps: tyre changes fit date- and distance-based service rules ([06AG](#d-06ag)); use them as a concrete recurrence test.
+
 ##### Build contract
 
 | | |
 |---|---|
 | Key | `maintenance.vehicles` |
-| Records and storage | Vehicle, odometer readings, services, costs |
+| Records and storage | Vehicle, odometer readings, services, costs; vehicle documents with expiry and renewal history (sensitive); driver card field selection |
 | Actions | create, log reading/service, set reminders |
 | Clients | W A |
 | Tiles | Vehicle summary |
@@ -3792,6 +3807,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Record one fill-up in Tools and a service in Vehicles. Both appear under Maintenance with correct units, no duplicate expense and no invented distance for an hour-based asset.
 - [ ] A driver can update distance without gaining access to a private receipt or an unrelated vehicle.
+- [ ] An authorized driver opens approved card fields offline while parked and sees a renewal reminder without gaining access to financing or ownership records. Retain renewal history when replacing a document. (IDEA-203)
 
 <a id="area-asset"></a>
 #### Other assets
@@ -3811,6 +3827,10 @@ Allow custom asset types, fields, documents, warranties and linked service sched
 
 Acceptance example: An owner creates a custom appliance type, adds a serial number field, attaches a warranty and links a service schedule.
 
+**Extended 13 December 2026 (IDEA-200).** Track several manufacturer and extended warranties per asset and component: purchase and expiry dates, advance reminders, serial and model numbers, receipts and warranty documents, support contacts, claim instructions, claim status and history, and repair or replacement history. Reminders work without AI.
+
+Acceptance example: track independent drive warranties in one server. Only the approaching expiry generates a reminder, linking to the correct authorized documents and claims.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -3826,6 +3846,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Named asset types, location, purchase date, warranty, service interval, attachments, custom fields and related contacts.
 - [ ] Optional parent property, linked jobs, service log and archive.
 - [ ] Custom asset types, warranties and applicable distance or hours meters.
+- [ ] Several warranties per asset and component with expiry reminders, documents, support contacts and claim history ([06AH](#d-06ah)). (IDEA-200)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3840,6 +3861,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** Never use free-form inventory fields for credentials. Protect serial numbers, addresses and purchase records. A custom field is data, not executable behavior or a permission grant.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-202 Paint and parts notes: room paint codes and filter sizes are examples of custom asset fields ([06AH](#d-06ah)), not new record types.
 
 ##### Build contract
 
@@ -3861,6 +3884,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Rename an appliance and move it. All past work still resolves by ID and just one upcoming maintenance reminder remains.
 - [ ] A relocated generator keeps its hour history. No distance-based calculation runs on those hours.
+- [ ] Track independent drive warranties in one server. Only the approaching expiry generates a reminder, linking to the correct authorized documents and claims. (IDEA-200)
 
 <a id="area-cam"></a>
 ### Cameras
@@ -6237,12 +6261,12 @@ The prototype's roadmap held ideas that no approved decision covers yet. They ar
 | Idea | Where it would live | Status |
 |---|---|---|
 | **Steward's wardrobe:** cosmetics for Steward's button (hats, glasses, neckwear, seasonal items, button finishes) bought with chore points; each person dresses their own Steward, and displays wear a family outfit a grown-up picks. Flat, minimal shapes; nothing copying a real character or brand. | Rewards ([06Y](#d-06y)), Steward ([06BA](#d-06ba)) | Owner idea, not approved |
-| **Print-friendly pages everywhere:** one paper look for party invites with a QR code to reply, recipe cards, a car's glovebox sheet, the home's details. | Cross-cutting ([§7](#s7)) | Owner idea, not approved |
+| **Print-friendly pages everywhere:** one paper look for party invites with a QR code to reply, recipe cards, a car's glovebox sheet, the home's details. | Cross-cutting ([§7](#s7)) | Glovebox sheet accepted for v1.0 on 13 December 2026 (IDEA-206, [06AG](#d-06ag)); the rest not approved |
 | **Home Assistant integration:** presence, chores done, a dashboard. | AI & API access ([06BC](#d-06bc)) | Owner idea, not approved |
 | **Health extras:** a private cycle tracker shared with a partner only by choice; a visible high-accuracy mode for walks, runs and rides; steps from phone and watch; meals and macros; Health Connect and Pebble health data. | Health ([06AS](#d-06as)) | Check against 06AS |
 | **Budget extras:** bills on the calendar in their own lane; grocery spending from a receipt photo; transaction import (SimpleFIN or bank statements); debt payoff plans (snowball, avalanche). | Budget ([06AU](#d-06au)) | Check against 06AU |
 | **Contacts sync with phones** over CardDAV, like Calendar's CalDAV. | Contacts ([06AR](#d-06ar)) | Check against 06AR |
-| **Home care extras:** warranties and manuals linked to what the home has. | Home care ([06AF](#d-06af)) | Owner idea, not approved |
+| **Home care extras:** warranties and manuals linked to what the home has. | Home care ([06AF](#d-06af)) | Accepted for v1.0 on 13 December 2026 (IDEA-200, IDEA-201) |
 | **Read-aloud with quiet hours** on the watch, TV and displays. | Voice ([06BB](#d-06bb)) | Check against 06BB |
 | **Store listings:** Pebble App Store, F-Droid or IzzyOnDroid, and a shareable invite with a download link. | Release ([05C](#d-05c)) | Owner idea, not approved |
 | **iPhone app:** a smaller first app (map, chat, SOS, check-in) needing Apple's push service and a developer account. Tabled in the prototype. | Platforms ([06BE](#d-06be)) | Tabled |
@@ -6628,6 +6652,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-126 Shopping list sorted by aisle (later part) | Aisle order learned automatically from the order items are checked. | Manually set aisle or category order per store ([06AD](#d-06ad)). |
 | IDEA-162 Family walk tracker | A group walk tracker. Combining participants’ location and health histories needs separate consent before anything is posted to the Feed. | Individual location history ([06G](#d-06g)) and Health activity ([06AS](#d-06as)) stay separate. |
 | IDEA-184 Price watch | Grocery price watch from receipts, pending item matching and unit normalization across receipts. | Receipt attachments and manual transactions ([06AU](#d-06au)). |
+| IDEA-205 Odometer from the phone's trips | Estimated odometer readings between real readings from the phone's detected trips. | Measured readings stay authoritative ([06AG](#d-06ag)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher

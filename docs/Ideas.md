@@ -166,13 +166,13 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-200 | **Warranty expiry reminders** for appliances and devices. | Claims before the warranty ends. | proposed |
-| IDEA-201 | **Manuals and receipts** attached to assets, searchable. | The dishwasher manual, found. | proposed |
-| IDEA-202 | **Paint and parts notes** per room or thing (paint colour codes, filter sizes, bulb types). | Saves trips to the shop. | proposed |
-| IDEA-203 | **Vehicle documents and renewals:** registration, insurance, inspection due dates. | Common, costly to miss. | proposed |
-| IDEA-204 | **Tyre and seasonal swaps** as distance- or date-based upkeep. | Fits 06AG's meters. | proposed |
-| IDEA-205 | **Odometer from the phone's trips** as an estimate between real readings, marked as estimated. | Fewer manual entries. | proposed |
-| IDEA-206 | **Glovebox sheet** printable per vehicle: insurance, roadside number, tyre pressures. | From the roadmap's print idea, made specific. | proposed |
+| IDEA-200 | **Warranty expiry reminders** for appliances and devices. | Claims before the warranty ends. | v1.0 · [Other assets, 06AH](FamLogic-Rebuild.md#d-06ah) |
+| IDEA-201 | **Manuals and receipts** attached to assets, searchable. | The dishwasher manual, found. | v1.0 · [Maintenance, document library](FamLogic-Rebuild.md#asset-documents) |
+| IDEA-202 | **Paint and parts notes** per room or thing (paint colour codes, filter sizes, bulb types). | Saves trips to the shop. | v1.0 (already required) · [Other assets, 06AH](FamLogic-Rebuild.md#d-06ah) |
+| IDEA-203 | **Vehicle documents and renewals:** registration, insurance, inspection due dates. | Common, costly to miss. | v1.0 · [Vehicles, 06AG](FamLogic-Rebuild.md#d-06ag) |
+| IDEA-204 | **Tyre and seasonal swaps** as distance- or date-based upkeep. | Fits 06AG's meters. | v1.0 (already required) · [Vehicles, 06AG](FamLogic-Rebuild.md#d-06ag) |
+| IDEA-205 | **Odometer from the phone's trips** as an estimate between real readings, marked as estimated. | Fewer manual entries. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-206 | **Glovebox sheet** printable per vehicle: insurance, roadside number, tyre pressures. | From the roadmap's print idea, made specific. | v1.0 · [Vehicles, 06AG](FamLogic-Rebuild.md#d-06ag) |
 
 ## Tools
 
