@@ -5448,6 +5448,10 @@ Encrypt backups independently with recoverable keys. Provide automatic integrity
 
 Acceptance example: a failed upgrade follows a new calendar entry and an access revocation. A safe rollback preserves the entry or makes it available for manual recovery and does not silently reinstate the revoked permission. During a clean restore drill, measure restoration time and the age of the latest usable recovery point against the targets.
 
+<a id="backup-destinations"></a>**Backup destinations (added 13 December 2026: IDEA-340, [Q14](#ideas-review); supersedes the earlier statement that cloud and object-storage targets were proposals).** Native management of several destinations at once: local directories, mounted network storage, removable USB, S3-compatible object storage and SFTP. Each destination has its own schedule and retention. Verified backups are replicated off-site, with optional, explicitly configured immutability where the destination supports it, scheduled transfers and bandwidth controls, resumable transfers, availability and capacity monitoring and reminders to reconnect. A destination health dashboard shows backup age, storage use, verification and outstanding issues. Guided monthly restore tests and automated monthly restores into an isolated temporary instance check recoverability, subject to the server’s resources. Integrity is verified before success is claimed, and transfer, integrity verification and actual restore are reported as separate outcomes. Data is encrypted before it leaves the server, with independent offline key recovery. Destination credentials are hidden from ordinary users, Steward and external agents, and configuring destinations or restoring needs elevated Server Admin authority. No cloud or paid service is required. The recovery commitments above and in [06BD](#d-06bd) are unchanged. Example destinations and schedules are illustrations, not deployment instructions.
+
+Acceptance example: interrupt an encrypted off-site upload, resume it and verify integrity at the destination. A missing USB drive is reported separately. A completed transfer alone cannot pass verification. Restore a verified backup into isolation, record the recovery result separately from integrity checks, and show a skipped test when resources are insufficient.
+
 [Decision finder](#decisions)
 
 <a id="d-06bd"></a>
@@ -5468,6 +5472,12 @@ Acceptance example: a failed upgrade follows a new calendar entry and an access 
 **Acceptance example (QA-OPS):** simulate loss of the server and boot drive. On a clean installation, an authorized operator uses the separately protected kit and a usable backup to restore into isolation. Verify encrypted records, attachments and access rules; flag a previously revoked grant and require cutover confirmation. Reconnect a client and measure recovery against 05D. Verify a Group Admin cannot export raw backups or start a restore. This is a required drill, not a completed test.
 
 **Model health page (added 13 December 2026, IDEA-265).** An admin page showing the local model’s response latency and its score on the synthetic test set, with guidance when it is too slow. It is separate from server health.
+
+<a id="remote-access"></a>**Guided remote access (added 13 December 2026, IDEA-343).** Initial setup and Server Administration include a skippable guide comparing LAN only, Tailscale, WireGuard, an HTTPS reverse proxy, Cloudflare Tunnel, an existing private network and manual setup, with troubleshooting. It includes TrueNAS, Docker Compose and proxy examples, the tradeoffs of external traffic and metadata, configured internal and external addresses with automatic choice of an available one, QR pairing, instructions for family members, a status dashboard and diagnostics for local and remote reachability, DNS, certificates, proxy configuration, live connections, sync and notifications. Explanations are plain, with troubleshooting links and sanitized reports. No account, relay or paid service is required. FamLogic never forwards ports automatically, changes a firewall silently, bypasses a certificate, exposes admin pages unnecessarily or puts credentials in a report. Room is left for optional managed hosting without weakening independent self-hosting.
+
+**Server health tile (added 13 December 2026, IDEA-341).** A Home tile visible only to Server Admin accounts shows minimal server status. Details need elevated Server Admin mode.
+
+Acceptance example: skip remote setup and run locally. Later, an invalid external certificate is explained by the guide without bypassing validation, opening ports or disclosing credentials in a report (IDEA-343).
 
 [Decision finder](#decisions)
 
@@ -5491,6 +5501,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Show what a backup includes and excludes, last verified restore, free-space problems and service state without exposing family records.
 - [ ] Guided setup, independently protected recovery kit, elevated administration and update verification.
 - [ ] Model health page: local model latency and synthetic test-set score, with guidance when too slow, separate from server health ([06BD](#d-06bd)). (IDEA-265)
+- [ ] Backup destinations: local, network, USB, S3-compatible and SFTP, each with its schedule, retention and health, plus monthly restore tests ([backup destinations](#backup-destinations)). (IDEA-340)
+- [ ] Guided remote access in setup and administration, with diagnostics and sanitized reports ([remote access](#remote-access)). (IDEA-343)
+- [ ] Server health Home tile for Server Admins, with details behind elevation ([06BD](#d-06bd)). (IDEA-341)
+- [ ] Docker Compose and TrueNAS installation paths ([§12.11](#slices)). (IDEA-342)
+- [ ] Local, resettable demo mode with synthetic families ([§12.11](#slices)). (IDEA-344)
 - [ ] Add a feature…
 
 #### Functions
@@ -5505,14 +5520,16 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules.** Only elevated Server Admin Mode may export raw backups or restore. Separate server-managed encryption, independent backup protection and offline kit custody. No unrestricted file browser or terminal. Keep recovery secrets out of reports.
+**Rules.** Only elevated Server Admin Mode may export raw backups or restore. Separate server-managed encryption, independent backup protection and offline kit custody. No unrestricted file browser or terminal. Keep recovery secrets out of reports. Destination credentials are never shown to ordinary users, Steward or agents; a completed transfer is not a verified backup, and a verified backup is not a tested restore (IDEA-340). The remote access guide never opens ports, changes firewalls or bypasses certificate checks (IDEA-343).
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-345 update channels ([06BD](#d-06bd)): stable and optional prerelease channels with notes and compatibility checks are already required.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `core.ops` |
-| Records and storage | Recovery point, backup schedule, restore log, server settings, audit |
+| Records and storage | Recovery point, backup schedule, restore log, server settings, audit; backup destinations (type, schedule, retention, health; credentials sealed); restore test results; remote access addresses |
 | Actions | back up, restore, drill, configure, view audit (elevated) |
 | Clients | W |
 | Tiles | — |
@@ -5527,6 +5544,11 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Restore a disposable instance with a separate vault and attachments, validate permissions, then roll back. A mismatched APK is rejected and a failed update leaves the prior version usable.
 - [ ] A clean restore never silently reinstates a deleted account. An operator can inspect sanitized results without receiving raw credentials.
+- [ ] Interrupt an encrypted off-site upload, resume it and verify integrity at the destination. Report a missing USB drive separately. A completed transfer alone cannot pass verification. Restore a verified backup into isolation, record recovery results separately from integrity checks, and make a skipped test visible when resources are insufficient. (IDEA-340)
+- [ ] Skip remote setup and run locally. Later test an invalid external certificate and verify that the wizard explains the problem without bypassing validation, opening ports or disclosing credentials in a report. (IDEA-343)
+- [ ] The server health tile shows only to Server Admin accounts, and its details need elevation. (IDEA-341)
+- [ ] Demo mode resets to its baseline and sends no real notification or upload. (IDEA-344)
+- [ ] Release notes for the stable and prerelease channels are in plain language. (IDEA-345)
 
 <a id="cross-cutting"></a>
 ### Cross-cutting features
@@ -6758,11 +6780,12 @@ v1.0 imports nothing from the prototype ([05A](#d-05a), superseded 13 December 2
 <a id="ops-plan"></a>
 ### 12.11 Deployment and operations
 
-- **Install.** `docker compose up -d` with one data volume, one key mount and a vault path; first run opens a setup page that creates the first Server Admin, the first group and the recovery kit ([06B](#d-06b), AUTH-01). Works on x86-64 and ARM64; documented for plain Docker and TrueNAS.
+- **Install.** `docker compose up -d` with one data volume, one key mount and a vault path; first run opens a setup page that creates the first Server Admin, the first group and the recovery kit ([06B](#d-06b), AUTH-01). Works on x86-64 and ARM64. Docker Compose and TrueNAS are maintained installation paths (IDEA-342); one-line installers for other platforms are after v1.0 ([§14](#later-ideas)).
+- **Demo mode** (IDEA-344). A local, resettable demo built with the synthetic family generator ([§10.2](#s10)), fully isolated from real accounts, uploads and notifications. There is no public hosted demo.
 - **Configuration.** Environment variables only for deployment facts (paths, port, public URL, tile server, optional providers). Everything a family changes lives in the settings catalog, not in env vars.
 - **Health.** `/healthz` (process up), `/readyz` (DB, keys, vault writable, jobs running). The admin console shows backup age, last restore drill, disk use, job lag and failed deliveries.
 - **Upgrades.** Migrations run forward only; before a migration the server takes a recovery point. A newer schema refuses to start on an older binary. Rollback = previous image + matching recovery point ([05D](#d-05d)).
-- **Backups.** Daily recovery points of the DB (online backup), vault and blobs, encrypted with the backup key, kept per the configured schedule; optional copy to a second location the admin chooses (a mounted path; cloud targets are proposals). Restore drill from the admin console onto a fresh instance.
+- **Backups.** Daily recovery points of the DB (online backup), vault and blobs, encrypted with the backup key, kept per the configured schedule; copied to the destinations the admin configures (local directories, network storage, USB, S3-compatible storage, SFTP), each with its own schedule and retention ([backup destinations](#backup-destinations); superseded 13 December 2026 from “a mounted path; cloud targets are proposals”). Restore drill from the admin console onto a fresh instance.
 
 <a id="risk-register"></a>
 ### 12.12 Engineering risk register
@@ -6891,6 +6914,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-302 Family places in the car | Android Auto destination integration. | Navigation shortcuts in Launcher [Car mode](#car-mode). |
 | IDEA-303 One-tap family actions in the car | Projected Android Auto actions. | Departure and pickup controls in Launcher [Car mode](#car-mode). |
 | IDEA-305 Automatic trip logging (later part) | Logging trips detected by the phone alone. | Confirmed trips from Car mode ([06AI](#d-06ai)). |
+| IDEA-342 One-line installers (later part) | One-line installers for Unraid, Proxmox, Synology, Raspberry Pi and others. | Docker Compose and TrueNAS paths ([§12.11](#slices)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher

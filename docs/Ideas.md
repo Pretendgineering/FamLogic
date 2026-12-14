@@ -253,12 +253,12 @@ Taylor's idea: Android car head unit integration. These are ways it could work, 
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-340 | **Off-site backup targets:** a USB drive, another NAS, or S3-compatible storage, encrypted, with a monthly restore test. | Backups that only live on the same NAS aren't backups. | proposed |
-| IDEA-341 | **Health page and status tile** for the Server Admin: disk, backups, update available, clients out of date. | Problems seen early. | proposed |
-| IDEA-342 | **One-line installers** for TrueNAS, Unraid, Proxmox, Synology, Raspberry Pi and plain Docker. | The independent household install ([05C](FamLogic-Rebuild.md#d-05c)). | proposed |
-| IDEA-343 | **Remote access guide** (Tailscale, WireGuard, Cloudflare Tunnel) with safety notes, linked from setup. | Phones need to reach home safely. | proposed |
-| IDEA-344 | **Demo mode** with a made-up family, resettable, for trying FamLogic before setting it up. | Try before committing; also for screenshots and tests. | proposed |
-| IDEA-345 | **Update channels** (stable, beta) with release notes in plain words inside the console. | Safer updates. | proposed |
+| IDEA-340 | **Off-site backup targets:** a USB drive, another NAS, or S3-compatible storage, encrypted, with a monthly restore test. | Backups that only live on the same NAS aren't backups. | v1.0 · [Backup destinations](FamLogic-Rebuild.md#backup-destinations) |
+| IDEA-341 | **Health page and status tile** for the Server Admin: disk, backups, update available, clients out of date. | Problems seen early. | v1.0 · [Server, 06BD](FamLogic-Rebuild.md#d-06bd) |
+| IDEA-342 | **One-line installers** for TrueNAS, Unraid, Proxmox, Synology, Raspberry Pi and plain Docker. | The independent household install ([05C](FamLogic-Rebuild.md#d-05c)). | v1.0 (Compose, TrueNAS), others later · [§12.11](FamLogic-Rebuild.md#slices) · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-343 | **Remote access guide** (Tailscale, WireGuard, Cloudflare Tunnel) with safety notes, linked from setup. | Phones need to reach home safely. | v1.0 · [Guided remote access](FamLogic-Rebuild.md#remote-access) |
+| IDEA-344 | **Demo mode** with a made-up family, resettable, for trying FamLogic before setting it up. | Try before committing; also for screenshots and tests. | v1.0 · [§12.11](FamLogic-Rebuild.md#slices) |
+| IDEA-345 | **Update channels** (stable, beta) with release notes in plain words inside the console. | Safer updates. | v1.0 (already required) · [Server, 06BD](FamLogic-Rebuild.md#d-06bd) |
 
 ## Integrations
 
