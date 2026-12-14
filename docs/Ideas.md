@@ -55,18 +55,18 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-040 | **ETA sharing:** "Share my arrival time with Mum" for one trip, ending on arrival. | Live location without permanent tracking ([06F](FamLogic-Rebuild.md#d-06f)). | proposed |
-| IDEA-041 | **Arrival prediction** for the person you're picking up: "Dad is about 8 minutes away", from the ride and road speed, without a commercial routing service (self-hosted OSRM or GraphHopper optional). | The prototype shows distance only. | proposed |
-| IDEA-042 | **"I'm leaving now"** one-tap that tells chosen people and starts a temporary ETA share. | Common family message, made instant. | proposed |
-| IDEA-043 | **Battery-aware sharing:** less frequent updates when the battery is low, and a "low battery" note to people you share with. | Phones that die look like silence. | proposed |
-| IDEA-044 | **Place hours** ("School 08:00–15:30") so arrivals outside them don't alert. | Fewer pointless alerts. | proposed |
-| IDEA-045 | **Crash and fall detection** where the phone supports it, as an SOS with a cancel countdown. | Strong safety feature; must be opt-in and careful about false alarms. | proposed |
-| IDEA-046 | **SOS practice mode** that walks the family through an SOS without alerting anyone. | People should know what happens before it matters. | proposed |
-| IDEA-047 | **Emergency card** on the lock screen: allergies, medicines and emergency contacts from the profile, chosen by the person or guardian. | First responders and babysitters. | proposed |
-| IDEA-048 | **Safe-walk:** someone watches your walk home live until you arrive, then it stops. | Teenagers and night walks. | proposed |
-| IDEA-049 | **Location precision per place:** show "at School" instead of a dot while inside a place, for people with approximate access. | Useful without exposing exact position. | proposed |
-| IDEA-050 | **Offline maps** for the home area, downloaded from OpenStreetMap tiles, for poor signal. | Rural families and travel. | proposed |
-| IDEA-051 | **Weather on the map**: radar layer from a free source, where available. | Useful on trips and pickups. | proposed |
+| IDEA-040 | **ETA sharing:** "Share my arrival time with Mum" for one trip, ending on arrival. | Live location without permanent tracking ([06F](FamLogic-Rebuild.md#d-06f)). | v1.0 · [Map, journeys](FamLogic-Rebuild.md#journeys) |
+| IDEA-041 | **Arrival prediction** for the person you're picking up: "Dad is about 8 minutes away", from the ride and road speed, without a commercial routing service (self-hosted OSRM or GraphHopper optional). | The prototype shows distance only. | v1.0 · [Map, journeys](FamLogic-Rebuild.md#journeys) |
+| IDEA-042 | **"I'm leaving now"** one-tap that tells chosen people and starts a temporary ETA share. | Common family message, made instant. | v1.0 · [Map, journeys](FamLogic-Rebuild.md#journeys) |
+| IDEA-043 | **Battery-aware sharing:** less frequent updates when the battery is low, and a "low battery" note to people you share with. | Phones that die look like silence. | v1.0 · [Map](FamLogic-Rebuild.md#area-map) |
+| IDEA-044 | **Place hours** ("School 08:00–15:30") so arrivals outside them don't alert. | Fewer pointless alerts. | v1.0 (already required) · [Places](FamLogic-Rebuild.md#area-fences) |
+| IDEA-045 | **Crash and fall detection** where the phone supports it, as an SOS with a cancel countdown. | Strong safety feature; must be opt-in and careful about false alarms. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-046 | **SOS practice mode** that walks the family through an SOS without alerting anyone. | People should know what happens before it matters. | v1.0 (already required) · [Safety](FamLogic-Rebuild.md#area-safety) |
+| IDEA-047 | **Emergency card** on the lock screen: allergies, medicines and emergency contacts from the profile, chosen by the person or guardian. | First responders and babysitters. | v1.0 (already required) · [Safety](FamLogic-Rebuild.md#area-safety) |
+| IDEA-048 | **Safe-walk:** someone watches your walk home live until you arrive, then it stops. | Teenagers and night walks. | v1.0 · [Safety](FamLogic-Rebuild.md#area-safety) |
+| IDEA-049 | **Location precision per place:** show "at School" instead of a dot while inside a place, for people with approximate access. | Useful without exposing exact position. | v1.0 · [Map, privacy zones](FamLogic-Rebuild.md#privacy-zones) |
+| IDEA-050 | **Offline maps** for the home area, downloaded from OpenStreetMap tiles, for poor signal. | Rural families and travel. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-051 | **Weather on the map**: radar layer from a free source, where available. | Useful on trips and pickups. | v1.0, radar later · [Weather Alerts](FamLogic-Rebuild.md#area-weather) · [§14](FamLogic-Rebuild.md#later-ideas) |
 
 ## Chat, Feed and Bulletin Board
 

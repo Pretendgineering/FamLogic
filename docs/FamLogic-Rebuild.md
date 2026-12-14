@@ -1330,6 +1330,18 @@ Show a visible indicator while sharing is active and let the person see exactly 
 
 Acceptance example: a person shares exact location with immediate family, approximate location with extended family and nothing with a neighborhood group. A temporary share expires without enabling permanent tracking or changing another group’s settings. A managed user can see when a guardian controls sharing.
 
+<a id="journeys"></a>**Journeys and ETA sharing (added 13 December 2026: IDEA-040, IDEA-042, [Q05](#ideas-review) option C; IDEA-041).** Comprehensive journey integration is required for v1.0. One-tap departure (“I'm leaving now”) with selected recipients and destination, a manual or automatically calculated ETA, ongoing ETA updates, optional arrival alerts and significant-delay notifications. Trip shares expire on arrival, cancellation or timeout. Departure notice, ETA and temporary live location are independent permissions: ETA alone grants no position access and never turns on permanent tracking or location history. Include saved journeys, sharing with selected relevant calendar attendees, pickup proximity alerts, authorized incoming journeys on Home tiles and Family Display, Pebble saved-journey start and incoming ETA checks, optional Steward commands and opt-in departure automation on leaving a designated Place. Preserve existing audience and display permissions. For pickups, ETAs use road-based estimates where data is available, with optional self-hosted routing such as OSRM or GraphHopper, live recalculation, configurable proximity notices, a manual fallback and explicit stale or unavailable states. No routing server is mandatory, and an ETA recipient never receives the exact position.
+
+Acceptance examples: start a saved trip from Pebble and share departure and ETA with a selected recipient, but not position. A significant delay updates the recipient without exposing coordinates. An unapproved display shows nothing. Arrival, cancellation or timeout stops updates without changing standing permissions or enabling history (IDEA-040, IDEA-042). During a pickup, update the recipient’s ETA without sending coordinates. If routing fails, label the estimate stale or unavailable and allow a manual estimate (IDEA-041).
+
+**Battery-aware sharing (added 13 December 2026, IDEA-043).** Configure low and critical battery thresholds, personal conservation profiles, a minimum update frequency, charging behavior where available, active journey updates and explicit handling for safety sessions and emergencies. Indicate location freshness. Battery-saving explanations, optional low-battery alerts, battery percentage and charging status each need authorization; battery percentage is an independent permission.
+
+Acceptance example: in low-power mode, show a timestamp to a location recipient without exposing unshared battery status. Check configured safety-session behavior independently from ordinary update throttling.
+
+<a id="privacy-zones"></a>**Location Privacy Zones (added 13 December 2026: IDEA-049, revised from doesn't-fit, option C).** Named-place disclosure requires independent explicit authorization; approximate sharing never implies it. Rules per person and group choose exact, approximate, city-only, named place, custom status or hidden. Support independent private boundaries without a shared Place, schedules, temporary overrides, optional delayed arrival and departure disclosure, and separate current and historical controls. Overlaps default to the most restrictive applicable rule unless explicitly configured otherwise. Ordinary preferences resume on exit. Show active rules to the person sharing, offer recipient previews and integrate with the [Account Experience Simulator](#area-sim) using safe examples. Evaluate rules before distribution. Never disclose a hidden zone’s name or existence, or reconstruct unauthorized locations through history, routes, Timeline, notices, search or Steward. Disclosed guardian management and emergency sharing policies are preserved.
+
+Acceptance example: simulate a private boundary overlapping a named workplace. An authorized label-only recipient sees At Work without coordinates outside the private boundary, no zone identity or location inside it, and the permitted status again after exit. An approximate-only recipient never receives the workplace label. History and derived views cannot reveal the hidden segment.
+
 [Decision finder](#decisions)
 
 <a id="d-06g"></a>
@@ -1367,6 +1379,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Show everyone, person detail, last update, accuracy, sharing status, named places, nearby search, trips and optional history.
 - [ ] Differentiate stale, paused, permission denied and no fix. Avoid implying a person is currently at an old location.
 - [ ] Per-group precision and duration, disclosed guardian controls and separately authorized history.
+- [ ] Journeys: “I'm leaving now”, saved journeys, ETA sharing with chosen recipients or event attendees, pickup proximity alerts, arrival and delay notices, incoming journeys on authorized Home tiles and displays ([journeys](#journeys)). (IDEA-040, IDEA-042)
+- [ ] Road-based arrival prediction where data is available, optional self-hosted routing, manual fallback and stale or unavailable labels. (IDEA-041)
+- [ ] Battery-aware sharing with conservation profiles and freshness indicators; battery level shared only by separate permission. (IDEA-043)
+- [ ] Location Privacy Zones: per person and group exact, approximate, city-only, named place, custom status or hidden, with private boundaries and separate current and history controls ([privacy zones](#privacy-zones)). (IDEA-049)
 - [ ] Add a feature…
 
 #### Functions
@@ -1375,24 +1391,27 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Share a location with selected groups, review recipients, pause or stop. End related subscriptions and expire old snapshots.
 - [ ] Handle no positions, a single marker, distant members and a failed map provider without hiding useful text status.
 - [ ] Show who can see a position now, at which precision, and whether each viewer can see saved routes.
+- [ ] Start a journey in one tap; choose recipients, destination and whether to add temporary live location, each separately. (IDEA-040, IDEA-042)
+- [ ] Opt in to start a journey automatically on leaving a designated Place. (IDEA-040)
+- [ ] Preview what each recipient sees under the active privacy-zone rules before saving them. (IDEA-049)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** A profile does not grant location. Check the effective sharing policy, disclosed management, OS permission and viewer grants separately. Enforce precision and history limits on alerts, maps, exports and derived place names.
+**Rules.** A profile does not grant location. Check the effective sharing policy, disclosed management, OS permission and viewer grants separately. Enforce precision and history limits on alerts, maps, exports and derived place names. Departure notice, ETA and temporary live location are three separate grants; a journey ends on arrival, cancellation or timeout and never enables history. Privacy-zone rules are evaluated on the server before any position, label, notice, search result or Steward answer is produced; overlapping rules take the most restrictive unless configured otherwise. Battery percentage is its own permission.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `thereabouts` |
-| Records and storage | Live position (ephemeral, encrypted at rest), sharing settings per membership, location history (sensitive, opt-in), trips |
-| Actions | share position (audience, precision, duration), view map, view history (consented), pause sharing |
+| Records and storage | Live position (ephemeral, encrypted at rest), sharing settings per membership, location history (sensitive, opt-in), trips; journey (recipients, destination, ETA, expiry; separate grants for departure, ETA and live position); saved journey; privacy-zone rules and private boundaries (sensitive); battery-sharing settings |
+| Actions | share position (audience, precision, duration), view map, view history (consented), pause sharing; start, update, cancel or arrive a journey; save a journey; set privacy-zone rules; set battery sharing |
 | Clients | W A L; P (who's where) |
-| Tiles | `map`, `whoshome` |
-| Jobs and notifications | History retention purge (06G); stale-position greying |
+| Tiles | `map`, `whoshome`; `journeys` (incoming, authorized) |
+| Jobs and notifications | History retention purge (06G); stale-position greying; Journey ETA recalculation, delay and arrival notices, journey expiry; low-battery notice (opt-in) |
 | When switched off | Stops collection; keeps settings; history purged per retention |
 | Slice | [S19](#slices) |
 | Checks | QA-MAP |
@@ -1403,6 +1422,10 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Share in Cedar only. In Lake, direct view, Who’s home, map bounds, weather monitoring and Steward reveal neither a point nor an inferred place.
 - [ ] Give Lake city-only access and Cedar precise access. Route replay, bounding boxes and exports cannot reveal precise locations to Lake.
+- [ ] Start a saved trip from Pebble and share departure and ETA with a selected recipient, but not position. A significant delay updates the recipient without exposing coordinates. An unapproved display shows nothing. Arrival, cancellation or timeout stops updates without changing standing permissions or enabling history. (IDEA-040, IDEA-042)
+- [ ] During a pickup, update the recipient’s ETA without sending coordinates. If routing fails, label the estimate stale or unavailable and allow a manual estimate. (IDEA-041)
+- [ ] In low-power mode, show a timestamp to a location recipient without exposing unshared battery status. Check configured safety-session behavior independently from ordinary update throttling. (IDEA-043)
+- [ ] Simulate a private boundary overlapping a named workplace. An authorized label-only recipient sees At Work without coordinates outside the boundary, nothing inside it, and the permitted status again after exit. An approximate-only recipient never receives the label. History and derived views cannot reveal the hidden segment. (IDEA-049)
 
 <a id="area-fences"></a>
 #### Places, fences and reminders
@@ -1465,6 +1488,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Use separate IDs for a place, a personal reminder and a task link. Display what will break before archiving a place. Do not infer that permission to assign work authorizes tracking someone.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-044 Place hours: time-of-day and weekday conditions ([06H](#d-06h)) already support school-hour alerts; test a crossing outside the window.
+
 ##### Build contract
 
 | | |
@@ -1510,6 +1535,10 @@ Make a deliberate request for help or a routine check-in easy to send and easy t
 
 Acceptance example: in test mode, simulate a missed check-in and an expired grace period. Show the simulated escalation without sending real emergency alerts. A simulated delivery without a reply must not count as acknowledgment. If connectivity prevents sending a real alert, warn the sender and keep the manual call option available without initiating a call.
 
+**Safe Journey (added 13 December 2026, IDEA-048).** An explicitly started Safe Journey with chosen trusted recipients, a destination or a duration-only session, temporary live sharing, ETA, watcher acknowledgment, configurable check-ins, extensions, manual safe arrival, optional arrival detection, missed-arrival warnings and escalation, accessible SOS, supported Pebble and Index 01 actions, and automatic expiry. A request to watch is distinct from a watcher's acknowledgment; unacknowledged, stale and offline states are shown clearly. Never contact emergency services automatically.
+
+Acceptance example: start a duration-only session. Do not imply anyone is watching before acknowledgment. Simulate lost connectivity, expiry and missed check-in escalation with no real emergency contact. Verify temporary sharing ends.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1532,6 +1561,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Large deliberate activation, clear cancellation, recipients, send state and individual acknowledgments.
 - [ ] Distinct alert delivery and acknowledgment states, safety timers and a no-alert rehearsal mode.
 - [ ] Check-in schedules can follow Day Profiles; protected safety checks stay on through profile changes and Away mode ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007)
+- [ ] Safe Journey: a watched walk or trip with chosen recipients, check-ins, extensions, safe-arrival confirmation, escalation and automatic expiry; builds on [journeys](#journeys). (IDEA-048)
 - [ ] Add a feature…
 
 #### Functions
@@ -1540,6 +1570,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Label pending, sent, seen and resolved separately. Do not claim help is coming because someone opened a notification.
 - [ ] Keep failed sends visible with a retry and an explanation that family messaging does not contact emergency services.
 - [ ] Show exactly which contacts and temporary fields a check-in or SOS will use, then track each outcome independently.
+- [ ] Show “Waiting for someone to watch” until a recipient acknowledges; then show who is watching. Ending the session stops the temporary sharing. (IDEA-048)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -1548,13 +1579,15 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Rules and implementation notes.** Use independent initiate, receive, acknowledge and manage grants. Do not silently attach coordinates or notify every group. Resolve quiet-hours exceptions explicitly. Use test endpoints only in rehearsals.
 
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-046 SOS practice mode: the no-alert rehearsal is required ([06I](#d-06i)); test that practice never sends, queues or escalates an actual SOS. IDEA-047 Emergency card: configurable lock-screen cards are already planned where supported; test selected fields only, with no new guardian override.
+
 #### Build contract
 
 | | |
 |---|---|
 | Key | `safety` |
-| Records and storage | Check-in, check-in plan, SOS episode, ride request, nudge (sensitive for location parts) |
-| Actions | check in, start SOS, acknowledge SOS, plan check-in window, request ride, send nudge |
+| Records and storage | Check-in, check-in plan, SOS episode, ride request, nudge (sensitive for location parts); Safe Journey session (recipients, acknowledgments, check-ins, expiry) |
+| Actions | check in, start SOS, acknowledge SOS, plan check-in window, request ride, send nudge; start, extend or end a Safe Journey; acknowledge watching |
 | Clients | A L P; W view and acknowledge |
 | Tiles | `checkin`, `sos`, `nudges`, `ride` |
 | Jobs and notifications | Missed check-in alert; SOS escalation (bypasses quiet hours) |
@@ -1568,6 +1601,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Simulate a network outage on a child tablet. No false sent indicator. A retry and a second acknowledgment from one recipient create one incident and one receipt for that person.
 - [ ] In rehearsal, disconnect the phone after a watch request. Neither pending delivery nor stale location is presented as confirmed.
+- [ ] Start a duration-only Safe Journey. Do not imply anyone is watching before acknowledgment. Simulate lost connectivity, expiry and missed check-in escalation with no real emergency contact. Verify temporary sharing ends. (IDEA-048)
+- [ ] v1.0 manual SOS and safety sessions work on their own, and nothing in the app implies automatic crash or fall detection is active (IDEA-045 is after v1.0).
 
 <a id="area-chat"></a>
 ### Chat
@@ -4167,6 +4202,10 @@ Let users choose locations, alert types and explicit quiet-hour exceptions. Show
 
 Acceptance example: A stale weather source shows its last update and a warning, not an all-clear. Only an explicitly selected exception can bypass quiet hours.
 
+**Extended 13 December 2026 (IDEA-051, split).** At launch include authorized saved-Place weather summaries, relevant alerts, optional journey and Trip Planner weather summaries, and permitted links from warnings to affected locations. A warning never reveals a hidden location through its details or links ([privacy zones](#privacy-zones)). Interactive radar layers, animation and detailed overlays are after v1.0 ([§14](#later-ideas)).
+
+Acceptance example: a journey shows an enabled weather summary without radar. A weather warning never reveals a hidden location through its details or links.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4186,6 +4225,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Opt-in per account for current location, Home or specifically authorized members. Select sources, alert types, severity, quiet preferences and destination.
 - [ ] Optional tile for active alerts, issue and expiry time, source and last successful check. Separate a forecast from a warning.
 - [ ] Per-location alert subscriptions with explicit quiet-hour exceptions and freshness.
+- [ ] Weather summaries for authorized saved Places, journeys and Trip Planner trips, with links from a warning to the affected place where permitted. No radar at launch. (IDEA-051)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4222,6 +4262,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Two subscribed locations match one warning. Show one coherent alert to the subscriber. Revoke a member's location permission before the next update; no further inference about that location is possible.
 - [ ] A stale provider and a quiet device must not imply an all-clear or silently authorize a different provider.
 - [ ] Watch a place outside the United States. The tool says the place isn't covered by Weather Alerts; it never shows it as all clear.
+- [ ] A journey shows an enabled weather summary without radar. A weather warning never reveals a hidden location through its details or links. (IDEA-051)
 
 <a id="area-screentime"></a>
 #### Screen Time
@@ -4372,6 +4413,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Device-bound membership, approved panels for today, routines, meals, meetings, announcements, quiet time, photos and permitted messages.
 - [ ] Large-distance type, clear focus, remote and touch controls, dimming and privacy-aware idle behavior.
 - [ ] Timed page rotation with persistent routine and day-clock areas on TV-friendly layouts.
+- [ ] Authorized incoming journeys (who is on their way, ETA, never position) on displays whose permissions allow it ([journeys](#journeys)). (IDEA-040)
 - [ ] Add a feature…
 
 #### Functions
@@ -4930,6 +4972,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Deliver a Pebble watchapp, a separate FamLogic Face and Index 01 input workflows. Verify notifications, quick check-ins, the next action, paired status and supported health data on physical hardware.
 - [ ] Keep an extension path for future client platforms, e-ink displays and Home Assistant. Test supported Android widgets under Launcher separately.
 - [ ] A separate configurable Face, watchapp and ring workflows with minimal device permissions.
+- [ ] Pebble: start a saved journey, check incoming ETAs, and Safe Journey actions on Pebble and Index 01 ([journeys](#journeys), [06I](#d-06i)). (IDEA-040, IDEA-048)
 - [ ] Add a feature…
 
 #### Functions
@@ -6342,6 +6385,9 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 
 | Idea | Accepted for later | What v1.0 keeps or leaves room for |
 |---|---|---|
+| IDEA-045 Crash and fall detection | Prioritized after launch: opt-in automatic crash and fall detection favoring validated device capabilities, cancellation and false-alarm handling, hardware testing and clear limitations. | Deliberate SOS, check-ins, timers, delivery confirmation and escalation ([06I](#d-06i)). The app never implies automatic detection is active. |
+| IDEA-050 Offline maps | Regional map downloads, map packages, and storage and refresh management, once a permitted offline map source is available. | Permitted caching, offline authorized saved Places, timestamped last-known positions, offline indicators, configurable map providers and room for future downloads ([04D](#d-04d)). No regional download or prefetch from a provider that disallows it. |
+| IDEA-051 Weather on the map (later part) | Interactive radar layers, animation and detailed weather overlays, pending suitable sources and permissions. | Place, journey and trip weather summaries and warnings ([06AO](#d-06ao)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
