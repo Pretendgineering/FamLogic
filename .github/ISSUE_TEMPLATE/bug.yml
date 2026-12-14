@@ -1,0 +1,24 @@
+name: Bug
+description: Something built doesn't match the spec. Use made-up data only in examples.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the spec says should happen
+      description: Link the workspace or decision.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Client, edition, device or browser, commit, and the Cedar or Lake test account used.
+    validations:
+      required: true

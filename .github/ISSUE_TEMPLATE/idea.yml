@@ -1,0 +1,22 @@
+name: Idea
+description: Suggest an improvement. Ideas are collected in docs/Ideas.md for the owner to review.
+labels: ["idea"]
+body:
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      placeholder: "Chores, Calendar, Launcher…"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: One or two plain sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it would help

@@ -1,0 +1,31 @@
+name: Owner question
+description: A product decision only Taylor can make. The project manager presents these one at a time.
+labels: ["owner-question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: One question, in plain words, that makes sense on its own.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Each option and what it means for the family using FamLogic.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation and why
+  - type: input
+    id: blocks
+    attributes:
+      label: What it blocks
+      placeholder: "#21 (S07 · outbox)"
+  - type: input
+    id: spec
+    attributes:
+      label: Spec sections affected

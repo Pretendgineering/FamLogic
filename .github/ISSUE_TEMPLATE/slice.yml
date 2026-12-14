@@ -1,0 +1,44 @@
+name: Slice task
+description: One task from a build slice in spec §12.9. Opened by the project manager once the owner has approved the slice.
+labels: ["slice"]
+body:
+  - type: input
+    id: slice
+    attributes:
+      label: Slice and task
+      placeholder: "S03 · pairing codes"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What this task builds, in plain words. What it does not include.
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Spec sections and decisions
+      description: Workspaces, §12 parts and decision IDs this task implements.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Folders this task changes
+      description: Other agents avoid these while it's open.
+    validations:
+      required: true
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      placeholder: "#12, #14 (merged)"
+  - type: textarea
+    id: checks
+    attributes:
+      label: Exit checks
+      description: From §12.9 and the workspace's acceptance block.
+    validations:
+      required: true
