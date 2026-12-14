@@ -190,13 +190,13 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-240 | **Presence-aware display:** the kitchen display wakes and shows the right page when someone walks up (camera-free: a tap, a motion sensor, or the time). | Saves power, shows what matters. | proposed |
-| IDEA-241 | **Morning board:** weather, what to wear, today's events and each child's routine progress, at breakfast. | The daily family moment. | proposed |
-| IDEA-242 | **Doorbell on the TV** (camera snapshot overlay) when a doorbell rings. From the roadmap; overlays over other apps are deferred, so first inside FamLogic. | Check against 06AW and 06AY. | proposed |
-| IDEA-243 | **Display "announce":** a grown-up's phone sends a spoken announcement to a display ("Dinner's ready!"). | Intercom without shouting. | proposed |
-| IDEA-244 | **Kid's tablet bedtime wind-down:** dims and switches to a calm page 15 minutes before bedtime. | Smoother bedtimes. | proposed |
-| IDEA-245 | **Launcher: app requests:** a child asks for a new app; the parent approves from their phone. | Common parental control. | proposed |
-| IDEA-246 | **Launcher: guest mode** for visitors' children, with a few chosen apps and no family data. | Playdates. | proposed |
+| IDEA-240 | **Presence-aware display:** the kitchen display wakes and shows the right page when someone walks up (camera-free: a tap, a motion sensor, or the time). | Saves power, shows what matters. | v1.0 (tap or schedule), motion sensor later · [Family Display, 06AX](FamLogic-Rebuild.md#d-06ax) · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-241 | **Morning board:** weather, what to wear, today's events and each child's routine progress, at breakfast. | The daily family moment. | v1.0 · [Morning Board](FamLogic-Rebuild.md#morning-board) |
+| IDEA-242 | **Doorbell on the TV** (camera snapshot overlay) when a doorbell rings. From the roadmap; overlays over other apps are deferred, so first inside FamLogic. | Check against 06AW and 06AY. | v1.0 · [Cameras, event notifications](FamLogic-Rebuild.md#camera-events) |
+| IDEA-243 | **Display "announce":** a grown-up's phone sends a spoken announcement to a display ("Dinner's ready!"). | Intercom without shouting. | v1.0 · [Household announcements](FamLogic-Rebuild.md#household-announcements) |
+| IDEA-244 | **Kid's tablet bedtime wind-down:** dims and switches to a calm page 15 minutes before bedtime. | Smoother bedtimes. | v1.0 · [Launcher, 06AZ](FamLogic-Rebuild.md#d-06az) |
+| IDEA-245 | **Launcher: app requests:** a child asks for a new app; the parent approves from their phone. | Common parental control. | v1.0 · [Launcher, 06AZ](FamLogic-Rebuild.md#d-06az) |
+| IDEA-246 | **Launcher: guest mode** for visitors' children, with a few chosen apps and no family data. | Playdates. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
 | IDEA-247 | **Launcher: car mode** for aftermarket Android head units. See [In the car](#in-the-car). | | proposed |
 | IDEA-248 | **Jellyfin in the Launcher** after v1.0. Documented in [spec §14](FamLogic-Rebuild.md#fut-jellyfin). | | later |
 

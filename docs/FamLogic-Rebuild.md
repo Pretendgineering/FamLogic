@@ -3902,11 +3902,15 @@ Provide authorized on-demand household camera viewing without turning a shared s
 
 **Required for v1.0:** replace the proposed camera deferral (F1, AREA-CAM and seed D11) with on-demand viewing. Support manually configured network cameras, live viewing on authorized devices, configurable Home tiles, full-screen viewing, optional automatic snapshot refresh, connection status and offline indicators. Clearly distinguish live video from cached snapshots.
 
-**Compatibility and scope:** prioritize RTSP cameras, snapshot feeds and compatibility with feeds from self-hosted systems such as Frigate and go2rtc. Leave Home Assistant integration for later. FamLogic is a viewer, not an NVR: leave recording, retention and advanced detection to dedicated systems. No automatic recording or footage storage. Option C features are not launch requirements; any future automatic pop-ups require explicit configuration.
+**Compatibility and scope:** prioritize RTSP cameras, snapshot feeds and compatibility with feeds from self-hosted systems such as Frigate and go2rtc. Leave Home Assistant integration for later. FamLogic is a viewer, not an NVR: leave recording, retention and advanced detection to dedicated systems. No automatic recording or footage storage. Configurable camera event notifications are part of v1.0 (below); every automatic preview needs explicit configuration.
 
 **Privacy:** require explicit permission per camera and independent authorization for each shared display. Group membership grants no camera access. Never expose camera credentials to clients, Steward or external agents. Immediately stop playback and clear cached previews on revocation.
 
 **Acceptance example (QA-CAM):** approve the front door feed on the kitchen display but not on the living room display. Confirm the kitchen tile distinguishes a refreshed snapshot from live full-screen video. Revoke kitchen access during playback: video and preview disappear immediately. The living room display never shows either. Verify the viewing client receives no camera credentials.
+
+<a id="camera-events"></a>**Camera event notifications (added 13 December 2026: IDEA-242, [Q10](#ideas-review) option C; supersedes the earlier statement that event pop-ups are not launch requirements).** For v1.0, configurable camera event notifications appear inside FamLogic and Launcher-controlled screens only. FamLogic consumes doorbell, motion, person, vehicle, package and authorized custom events from compatible sources such as Frigate; it does not detect, record or permanently store footage. Per camera, event and device, choose: ignore, notification only, snapshot, temporary live preview, an explicitly configured high-priority full-screen live view, an audible announcement, or a Pebble alert with the camera name. Configure size, position, duration, schedules, quiet hours, cooldowns, manual dismissal and expansion, and automatic dismissal that restores the prior screen. Automatic previews default to off and need a permission separate from ordinary camera viewing, for each camera and destination. Screen locks, audience restrictions and immediate revocation are respected. No system-wide overlays over unrelated apps. Taylor specifically wants in-player alerts during Jellyfin media as a reason for integrated playback: [FUT-01](#fut-jellyfin) stage 2 remains the future integration point, not a link to the external Jellyfin app, and the Jellyfin milestone is unchanged.
+
+Acceptance example: a doorbell event briefly shows a snapshot over the kitchen display’s active FamLogic screen, then restores it. An otherwise camera-authorized TV without automatic preview permission never opens the image. A lock or revocation clears it immediately. When FUT-01 integrated playback arrives, test this during a film without relying on system-wide overlays.
 
 [Decision finder](#decisions)
 
@@ -3921,8 +3925,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 #### Features
 
 - [ ] Per-camera authorization, named previews, manual live view, display policy, offline indicator and short timeout.
-- [ ] Leave recording and footage retention to dedicated systems. Event-driven pop-ups are a future opt-in, not a launch dependency.
+- [ ] Leave recording and footage retention to dedicated systems. Event-driven notifications are opt-in per camera, event and device ([camera events](#camera-events)); superseded 13 December 2026 from “a future opt-in”.
 - [ ] On-demand RTSP and snapshot viewing with Frigate and go2rtc compatibility targets.
+- [ ] Camera event notifications from Frigate and similar sources inside FamLogic and Launcher screens: snapshot, temporary live preview, full-screen live view, announcement or Pebble alert, each opt-in ([camera events](#camera-events)). (IDEA-242)
 - [ ] Add a feature…
 
 #### Functions
@@ -3930,6 +3935,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Select an approved camera on an eligible client, show an unmistakable live state and close it promptly.
 - [ ] On timeout, switch, lock or revocation, discard frames and stop playback. Give an unavailable message instead of silently substituting another camera.
 - [ ] Name each feed, authorize the specific viewer or screen, and distinguish live video from an aged snapshot.
+- [ ] After an event preview is dismissed or times out, restore the screen that was showing before. (IDEA-242)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -3943,11 +3949,11 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | | |
 |---|---|
 | Key | `cameras` |
-| Records and storage | Camera source (RTSP/HLS/MJPEG URL, credentials encrypted), viewing grant |
-| Actions | add camera (admin), view on demand |
+| Records and storage | Camera source (RTSP/HLS/MJPEG URL, credentials encrypted), viewing grant; event source subscription; per camera × event × device notification rule; automatic-preview grant (separate from viewing) |
+| Actions | add camera (admin), view on demand; configure event rules (authorized), dismiss or expand a preview |
 | Clients | W A D |
 | Tiles | Camera snapshot on demand |
-| Jobs and notifications | — |
+| Jobs and notifications | Event intake from configured sources; notification and preview delivery with cooldowns and quiet hours |
 | When switched off | Sources kept, viewing off |
 | Slice | [S33](#slices) |
 | Checks | QA-CAM |
@@ -3958,6 +3964,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Revoke a viewer during a session. The live surface and cached preview disappear. A shared screen that was not approved never presents the stream.
 - [ ] Lock or switch the shared display during a session. Clear the last frame and never substitute a different camera.
+- [ ] A doorbell event briefly shows a snapshot over the kitchen display’s active FamLogic screen, then restores it. An otherwise camera-authorized TV without automatic preview permission never opens the image. A lock or revocation clears it immediately. (IDEA-242)
 
 <a id="area-tools"></a>
 ### Tools
@@ -4700,6 +4707,14 @@ Acceptance example: an ordinary private appointment can prompt a generic reminde
 
 Acceptance example: on a holiday-rental TV, show today’s itinerary and next stop from the template while hiding confirmation numbers and documents. Edit the template without affecting the source trip.
 
+<a id="morning-board"></a>**Morning Board (added 13 December 2026, IDEA-241).** An optional, editable, duplicable and schedulable Family Display template, not a fixed dashboard ([REQ-09](#s3)). It supports Universal Day Profile variations ([XC-DAYPROFILES](#xc-dayprofiles)), weather and configurable clothing suggestions, authorized events, departures, routine progress, responsibilities, meals, school information, packing lists, announcements, the persistent Daily Timeline bar and an optional spoken briefing. Display permissions and existing custom layouts are respected.
+
+<a id="household-announcements"></a>**Household announcements (added 13 December 2026, IDEA-243).** Authorized announcements by text-to-speech, intentionally recorded short voice clips, presets, optional Steward commands, schedules, approved automations, the Pebble watchapp and an explicitly configured Index 01 preset gesture. Target single displays, rooms, device groups or all authorized household displays, with optional personal and Pebble delivery. Include in-app banners and overlays, configurable voices and sounds, volume limits, quiet hours, automatic dismissal, optional acknowledgments ([announcements](#announcements)) and quick replies. Sent, received and acknowledged are shown separately. Never silently activate a microphone, listen remotely or open two-way audio automatically; a voice response needs the recipient's deliberate action.
+
+**Wake by tap or schedule (added 13 December 2026, IDEA-240, v1.0 part).** A display wakes and selects the right page on a tap or on its schedule. It never identifies the person approaching. Waking by a camera-free motion sensor is after v1.0 ([§14](#later-ideas)).
+
+Acceptance examples: customize and duplicate the breakfast template for a weekend profile; show only permitted routines and events, keep the Timeline across rotations, and leave the original layout unchanged (IDEA-241). Send a preset announcement to two approved rooms, enforce quiet hours and display a visual alternative; show receipt separately from acknowledgment; a quick reply never opens a microphone or live channel automatically (IDEA-243).
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4722,6 +4737,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Timed page rotation with persistent routine and day-clock areas on TV-friendly layouts.
 - [ ] Authorized incoming journeys (who is on their way, ETA, never position) on displays whose permissions allow it ([journeys](#journeys)). (IDEA-040)
 - [ ] Trip day pages template ([06AX](#d-06ax)). (IDEA-087)
+- [ ] Morning Board template: editable, duplicable and schedulable, with Day Profile variations, weather and clothing suggestions, the day's events, departures, routines, meals, packing and announcements ([Morning Board](#morning-board)). (IDEA-241)
+- [ ] Household announcements to chosen displays, rooms or device groups, by speech, recorded clip or preset, with quiet hours and optional acknowledgment ([announcements](#household-announcements)). (IDEA-243)
+- [ ] Wake and choose the page on a tap or on a schedule, never by recognizing who is there. (IDEA-240)
 - [ ] Add a feature…
 
 #### Functions
@@ -4730,21 +4748,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Accept an authorized message addressed to this screen without converting it into a task. A person claiming completion must be identified separately.
 - [ ] During an outage show only still-authorized offline content. Clear protected panels on notice of revocation, permission expiry or uncertainty. Fall back to a neutral screen or clock.
 - [ ] Preview what a stranger can see, hear, ask or change without borrowing the editor’s privileges.
+- [ ] Duplicate Morning Board for a weekend profile and edit the copy; the original is unchanged. (IDEA-241)
+- [ ] Send an announcement from a phone or Pebble preset; see which displays received it and who acknowledged it, separately. (IDEA-243)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** No personal space and no independent earnings. Display configuration permission is not permission to pair as a different person. Never infer the speaker from the last adult session or expose private notifications on lock screens.
+**Rules and implementation notes.** No personal space and no independent earnings. Display configuration permission is not permission to pair as a different person. Never infer the speaker from the last adult session or expose private notifications on lock screens. Templates (Morning Board, trip day pages) are ordinary editable layouts. An announcement never turns on a microphone or opens a live audio channel; quiet hours apply unless a configured exception says otherwise, and a visual alternative is always shown.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `display` |
-| Records and storage | Display device policy (panels, actions, quiet schedule), messages to display |
-| Actions | configure (Group Admin), send message, start quiet time, identify user on display (04B) |
+| Records and storage | Display device policy (panels, actions, quiet schedule), messages to display; templates (Morning Board, trip day pages); announcement (targets, content, schedule, receipts, acknowledgments); wake schedule |
+| Actions | configure (Group Admin), send message, start quiet time, identify user on display (04B); apply or duplicate a template, send an announcement, acknowledge or quick-reply |
 | Clients | D; W A configure |
 | Tiles | `display`, `quiet` |
 | Jobs and notifications | Quiet schedules |
@@ -4758,6 +4778,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] A wall display with shared create access adds a household item. It cannot request a private save or use a spoken command to assume the admin who set it up.
 - [ ] A display accepts an allowed grocery action. A protected action still needs verification and the personal session expires afterward.
+- [ ] Customize and duplicate the breakfast template for a weekend profile. Show only permitted routines and events, retain the Timeline across rotations, and leave the original layout unchanged. (IDEA-241)
+- [ ] Send a preset announcement to two approved rooms, enforce quiet hours and display a visual alternative. Show receipt separately from acknowledgment. A quick reply never opens a microphone or live channel automatically. (IDEA-243)
 
 <a id="area-media"></a>
 #### Picture frame and media
@@ -4871,6 +4893,8 @@ Make FamLogic a usable Android Home screen without trapping the user in the wron
 
 Acceptance example: yesterday’s completed checklist does not unlock games today. The reason is shown and today’s homework opens. Guardian contact and emergency controls stay available. Any required verification is applied before unlocking.
 
+**Extended 13 December 2026 (IDEA-244, IDEA-245).** A configurable **bedtime wind-down** on managed child tablets dims the screen and switches to a calm page before bedtime, through the Launcher, Day Profiles and conditional access, without abruptly interrupting an active task. **App requests:** a child asks for an app and a guardian approves or declines from their own device; approval enables an app that is already installed, and new installations stay a manual guardian step.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4890,6 +4914,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Optional timeline edge, device-appropriate controls and a protected path to management.
 - [ ] Managed personal layouts with conditional app and function availability.
 - [ ] Quick Add shortcut ([XC-QUICKADD](#xc-quickadd)); conditions can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-002, IDEA-007)
+- [ ] Bedtime wind-down on managed child tablets: dimming and a calm page before bedtime ([06AZ](#d-06az)). (IDEA-244)
+- [ ] App requests from a child, approved or declined by a guardian from their own device; approval enables an installed app only ([06AZ](#d-06az)). (IDEA-245)
+- [ ] Event and announcement overlays inside Launcher screens ([camera events](#camera-events), [announcements](#household-announcements)). (IDEA-242, IDEA-243)
 - [ ] Add a feature…
 
 #### Functions
@@ -6749,6 +6776,8 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-162 Family walk tracker | A group walk tracker. Combining participants’ location and health histories needs separate consent before anything is posted to the Feed. | Individual location history ([06G](#d-06g)) and Health activity ([06AS](#d-06as)) stay separate. |
 | IDEA-184 Price watch | Grocery price watch from receipts, pending item matching and unit normalization across receipts. | Receipt attachments and manual transactions ([06AU](#d-06au)). |
 | IDEA-205 Odometer from the phone's trips | Estimated odometer readings between real readings from the phone's detected trips. | Measured readings stay authoritative ([06AG](#d-06ag)). |
+| IDEA-240 Presence-aware display (later part) | Wake a display with a camera-free motion sensor. It never identifies the person approaching. | Wake and page choice by tap or schedule ([06AX](#d-06ax)). |
+| IDEA-246 Launcher guest mode | A guest mode for visitors' children, once isolation from other Android apps and family data can be demonstrated. | Managed profiles and conditional access ([06AZ](#d-06az)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
@@ -6760,7 +6789,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 **How it could work, in stages:**
 
 1. **Tiles that open Jellyfin.** A Server Admin connects a Jellyfin server once. Each person links their own Jellyfin user; a child is linked to a Jellyfin user whose parental ratings and libraries the guardian chose. Tiles show Continue watching, Next up, Latest and Favourites for the person (or, on a shared display, for the display's own Jellyfin user). Choosing an item opens it in the installed Jellyfin app.
-2. **A player inside the Launcher.** Playback in FamLogic's own player (Android's Media3), using Jellyfin's streaming API, so FamLogic stays on screen. Then SOS alerts, quiet-time messages, a doorbell snapshot or a "dinner's ready" announcement can show over the film, and Screen Time counts and limits it directly. Watch progress is reported back to Jellyfin, so it continues anywhere.
+2. **A player inside the Launcher.** Playback in FamLogic's own player (Android's Media3), using Jellyfin's streaming API, so FamLogic stays on screen. Then SOS alerts, quiet-time messages, a doorbell snapshot or a "dinner's ready" announcement can show over the film (in-player camera alerts are one of the owner's reasons for this stage: [Q10](#camera-events), 13 December 2026), and Screen Time counts and limits it directly. Watch progress is reported back to Jellyfin, so it continues anywhere.
 3. **Voice and remote control.** Steward can say "Play Bluey on the living room TV" or "Pause the TV", within what the asker may do and what the display allows. A family meeting vote can pick movie night.
 
 **What v1.0 must leave room for:**
