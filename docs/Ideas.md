@@ -23,20 +23,20 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-001 | **Today view:** one screen per person with what's due now, the next event, who's on their way to them and anything waiting on their answer. | Answers "what do I need to do?" without opening five modules. | proposed |
-| IDEA-002 | **Universal quick add:** one button that takes plain words ("dentist Tuesday 3pm for Sam", "milk", "Sam bins every Sunday") and files it in the right module, showing what it understood before saving. Works without Steward, with simple rules. | Fastest way to capture things; useful even with AI off. | proposed |
-| IDEA-003 | **Search everything** the person may see, across modules and groups, with results labelled by module and group. | Finding "that recipe" or "the plumber's number" quickly. | proposed |
-| IDEA-004 | **Undo bar** after any change ("Ticked Bins out · Undo"), for a few seconds. | Mis-taps on phones and TVs. | proposed |
-| IDEA-005 | **Snooze** for reminders and to-dos: later today, tonight, tomorrow, when I get home. | Reminders that arrive at the wrong moment get dismissed and forgotten. | proposed |
-| IDEA-006 | **Away mode / vacation mode** per person or group: pauses chores and routines, holds non-urgent notifications and shows "away until…" to others. | Holidays shouldn't produce a wall of missed chores. | proposed |
-| IDEA-007 | **School-day and no-school-day calendars** that routines, chores and check-in windows can follow (term dates from an outside calendar, plus manual days off). | "Weekdays" is wrong on holidays and for homeschooling. | proposed |
-| IDEA-008 | **Shared custody schedule:** which home each child is at on which days, so routines, chores, check-ins and Home tiles follow the child. | The prototype's principle "every kind of family" names shared custody. | proposed |
-| IDEA-009 | **Weekly review:** a short Sunday summary for grown-ups: the week ahead, overdue bills, upkeep coming up, chores nobody did. | A habit that keeps the household's system tidy. | proposed |
-| IDEA-010 | **Daily digest notification** instead of many small ones, at a chosen time, per person. | Fewer interruptions. | proposed |
-| IDEA-011 | **Share sheet target:** share a link, photo, address or text from any Android app into FamLogic (to a list, chat, recipe, Bulletin Board, place). | Captures things where they're found. | proposed |
-| IDEA-012 | **Home-screen widgets** on Android for the person's own phone: next event, my chores, a list, who's home. | Glanceable without opening the app. | proposed |
-| IDEA-013 | **Quick Settings tiles** on Android: check in, pause sharing, start a routine, SOS (with its safeguards). | One swipe from anywhere. | proposed |
-| IDEA-014 | **Offline banner that says what still works** ("You're offline: ticks and new items will sync"). | Trust in offline use ([04D](FamLogic-Rebuild.md#d-04d)). | proposed |
+| IDEA-001 | **Today view:** one screen per person with what's due now, the next event, who's on their way to them and anything waiting on their answer. | Answers "what do I need to do?" without opening five modules. | v1.0 · [Home, 06D](FamLogic-Rebuild.md#d-06d) |
+| IDEA-002 | **Universal quick add:** one button that takes plain words ("dentist Tuesday 3pm for Sam", "milk", "Sam bins every Sunday") and files it in the right module, showing what it understood before saving. Works without Steward, with simple rules. | Fastest way to capture things; useful even with AI off. | v1.0 · [Quick Add](FamLogic-Rebuild.md#xc-quickadd) |
+| IDEA-003 | **Search everything** the person may see, across modules and groups, with results labelled by module and group. | Finding "that recipe" or "the plumber's number" quickly. | v1.0 · [Universal Search](FamLogic-Rebuild.md#xc-search) |
+| IDEA-004 | **Undo bar** after any change ("Ticked Bins out · Undo"), for a few seconds. | Mis-taps on phones and TVs. | v1.0 · [Undo](FamLogic-Rebuild.md#xc-undo) |
+| IDEA-005 | **Snooze** for reminders and to-dos: later today, tonight, tomorrow, when I get home. | Reminders that arrive at the wrong moment get dismissed and forgotten. | v1.0 · [Snooze](FamLogic-Rebuild.md#xc-snooze) |
+| IDEA-006 | **Away mode / vacation mode** per person or group: pauses chores and routines, holds non-urgent notifications and shows "away until…" to others. | Holidays shouldn't produce a wall of missed chores. | v1.0 · [Day Profiles](FamLogic-Rebuild.md#xc-dayprofiles) |
+| IDEA-007 | **School-day and no-school-day calendars** that routines, chores and check-in windows can follow (term dates from an outside calendar, plus manual days off). | "Weekdays" is wrong on holidays and for homeschooling. | v1.0 · [Day Profiles](FamLogic-Rebuild.md#xc-dayprofiles) |
+| IDEA-008 | **Shared custody schedule:** which home each child is at on which days, so routines, chores, check-ins and Home tiles follow the child. | The prototype's principle "every kind of family" names shared custody. | v1.0 · [Day Profiles](FamLogic-Rebuild.md#xc-dayprofiles) |
+| IDEA-009 | **Weekly review:** a short Sunday summary for grown-ups: the week ahead, overdue bills, upkeep coming up, chores nobody did. | A habit that keeps the household's system tidy. | v1.0 (already required) · [Steward](FamLogic-Rebuild.md#area-steward) |
+| IDEA-010 | **Daily digest notification** instead of many small ones, at a chosen time, per person. | Fewer interruptions. | v1.0 · [03J](FamLogic-Rebuild.md#d-03j) |
+| IDEA-011 | **Share sheet target:** share a link, photo, address or text from any Android app into FamLogic (to a list, chat, recipe, Bulletin Board, place). | Captures things where they're found. | v1.0 · [Android](FamLogic-Rebuild.md#xc-android) |
+| IDEA-012 | **Home-screen widgets** on Android for the person's own phone: next event, my chores, a list, who's home. | Glanceable without opening the app. | v1.0 · [Android](FamLogic-Rebuild.md#xc-android) |
+| IDEA-013 | **Quick Settings tiles** on Android: check in, pause sharing, start a routine, SOS (with its safeguards). | One swipe from anywhere. | v1.0 · [Android](FamLogic-Rebuild.md#xc-android) |
+| IDEA-014 | **Offline banner that says what still works** ("You're offline: ticks and new items will sync"). | Trust in offline use ([04D](FamLogic-Rebuild.md#d-04d)). | v1.0 · [04D](FamLogic-Rebuild.md#d-04d) |
 
 ## Home and tiles
 

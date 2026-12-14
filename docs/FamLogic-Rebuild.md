@@ -488,6 +488,10 @@ Support individual-group and all-groups filters in the notification center, plus
 
 Acceptance example: while viewing Cedar, a member sees Lake’s unread count increase silently and receives a clearly labeled direct message alert from another group set to Important only. Tapping the alert opens the correct conversation in its own group. A muted group produces neither an alert nor a counter.
 
+**Extended 13 December 2026 (IDEA-010, [§13](#ideas-review)).** Support per-person morning, evening and custom notification digests, multiple schedules, per-group and per-module settings, and immediate, digest-only or combined delivery, with authorized links and privacy-controlled previews. Allow important-alert exemptions; never silently hold emergency, time-critical or explicitly urgent notices. Digests work without AI; Steward summaries are optional. A digest is built at send time under current permissions, so a record no longer authorized is left out.
+
+Acceptance example (IDEA-010): queue ordinary updates for an evening digest without AI. Keep urgent notices outside the digest delay and do not include a record that is no longer authorized.
+
 [Decision finder](#decisions)
 
 ### Proposed settings dictionary
@@ -516,7 +520,7 @@ Acceptance example: while viewing Cedar, a member sees Lake’s unread count inc
 | `time.dayEnd` / End of day | G · local time · midnight proposed | Admin preview next transition and effects on active routines |
 | `ui.locale` / Language and formats | M · locale, time format, units, week start · device seed | Personal choices affect presentation, not historical measurements |
 | `calendar.layers` / Calendars shown | M · ordered layer IDs · eligible layers | Owner; intersect saved selection with current permission every time |
-| `notice.rules` / Notifications | M+D · per-group mode, quiet hours, categories, preview | Member preference within OS limits. Follow 03J and explicit urgent exceptions. Limit shared disclosure under 04C |
+| `notice.rules` / Notifications | M+D · per-group mode, quiet hours, categories, preview, digest schedules and delivery (immediate, digest-only, both) | Member preference within OS limits. Follow 03J and explicit urgent exceptions. Limit shared disclosure under 04C |
 | `map.sharing` / Location sharing | M+D · audience, precision, duration, history · off | User or explicitly authorized, disclosed guardian under 06F. OS grant required; history separate |
 | `voice.input` / Dictation | M+D · source, locale, review policy · off until allowed | Local consent each required device. Never persist a hot mic |
 | `voice.output` / Read aloud | M+D · voice, tone, accent, rate · 100% | Owner or authorized configurator; manual preview. Device can silence playback |
@@ -1148,6 +1152,8 @@ Support separate saved layouts by group, device type and Launcher mode. Preserve
 
 Acceptance example: a member with the Grandparent preset chooses Productivity on a tablet and Blank on a phone. The preview omits disabled modules. After an administrator updates the template and the member reinstalls the app, the customized tablet layout and intentionally empty phone layout remain intact.
 
+**Extended 13 December 2026 (IDEA-001, [Q02](#ideas-review), option B).** A **Today** starter template is included: an optional, customizable Home template or additional Home page, not a separate module or forced landing screen. It fills ordinary rearrangeable tiles from authorized source records and respects Easy Viewing, Launcher, managed layout locks and module availability. Saved and intentionally blank layouts are preserved ([REQ-09](#s3)).
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1170,6 +1176,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Saved layouts per membership, surface and viewing mode, including named presets, page boundaries, deliberate gaps and repeated configured tiles.
 - [ ] Page-based scrolling starts as the default. Free scrolling is selectable without deleting positions. Easy Viewing gets the same customizable grid, not a mandatory map.
 - [ ] Multi-source, clearly labeled tiles and optional starter layouts.
+- [ ] **Today** as an optional starter template or additional page built from ordinary tiles, never a forced landing screen. (IDEA-001)
+- [ ] A Universal Search tile and button ([XC-SEARCH](#xc-search)) and a Quick Add entry ([XC-QUICKADD](#xc-quickadd)).
 - [ ] Add a feature…
 
 #### Functions
@@ -1178,6 +1186,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Edit a tile's target in place, resize, move, undo or explicitly Compact. Never auto-pack on load.
 - [ ] Start with a small eligible layout only if there is no saved one. A saved zero-tile layout stays empty with permitted editing controls.
 - [ ] Preview the selected template against current grants. Require a destination before writing from a combined view.
+- [ ] Preview Today, then add it as a new page or apply it to an empty Home; its tiles rearrange like any other. (IDEA-001)
 - [ ] Add a function…
 
 #### Owner notes and ideas
@@ -1206,6 +1215,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Put two different checklist tiles on separate pages, remove one, sign in elsewhere and restore. Confirm the other target and deliberate gaps survive; then save a blank layout and repeat.
 - [ ] Show two groups on one calendar tile; revoke one grant during refresh. No late response restores its entries.
+- [ ] Preview Today, add it as a second page and rearrange an unlocked tile. After reopening, the original page and the edited Today page remain intact. An intentionally blank Home stays empty unless its owner chooses a layout. (IDEA-001)
 
 <a id="area-sim"></a>
 #### Home simulator
@@ -1501,6 +1511,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Separate SOS from ordinary check-ins, expected arrival windows, Pickup, Call me and lightweight nudges.
 - [ ] Large deliberate activation, clear cancellation, recipients, send state and individual acknowledgments.
 - [ ] Distinct alert delivery and acknowledgment states, safety timers and a no-alert rehearsal mode.
+- [ ] Check-in schedules can follow Day Profiles; protected safety checks stay on through profile changes and Away mode ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007)
 - [ ] Add a feature…
 
 #### Functions
@@ -1920,6 +1931,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Day, week, month and agenda views; personal, optional work, family and external layers. Remember chosen layers by membership across devices.
 - [ ] All-day and timed events, repeats and exceptions, reminders, a single-day Routines overlay and explicit read-only feeds.
 - [ ] Layered calendars, selective invitations and controlled guest access.
+- [ ] School and other calendars drive Universal Day Profiles, including per-child school calendars and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007, IDEA-008)
 - [ ] Add a feature…
 
 #### Functions
@@ -2150,6 +2162,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] One-off task, optional due time, link, place or time reminder, assignee, notes and explicit completion.
 - [ ] No recurrence or due date by default. Default to private where enabled if no audience, assignment or destination was chosen. Otherwise preview the authorized shared destination. A tag alone never changes this.
 - [ ] Title-only creation with optional scheduling, dependencies, evidence and approval.
+- [ ] Quick Add from anywhere ([XC-QUICKADD](#xc-quickadd)), snooze shortcuts ([XC-SNOOZE](#xc-snooze)) and Undo ([XC-UNDO](#xc-undo)). (IDEA-002, IDEA-005, IDEA-004)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2316,6 +2329,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Cadence, actionable window, rotation or named assignment, optional claim, reminders, completion history, end conditions and links to assets.
 - [ ] Separate skip, missed, completed, undo and retired states. Avoid deleting a schedule to pause it.
 - [ ] Recurring work with rotation preview, exclusions, substitutes and actual-performer credit.
+- [ ] Chores follow Day Profiles and Away mode: excused days aren't missed, essentials are kept or reassigned ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2390,6 +2404,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Reusable bank, days and people, ordered steps, optional illustrations, individual progress, all-day or bounded custom times and optional links to Timelines.
 - [ ] Distinguish a reference routine from a checklist. Previous missed steps may be marked discreetly on the next run.
 - [ ] One-time alternate launches, linked time blocks, step read-aloud and optional carryover.
+- [ ] Routines follow Day Profiles, Away mode and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007, IDEA-008)
 - [ ] Add a feature…
 
 ##### Functions
@@ -3997,6 +4012,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Reusable schedules with a configurable range, nonoverlapping blocks, optional blank gaps, text or emoji, color, optional ticks and a moving current-time marker.
 - [ ] Weekly assignment per person or display, including weekday/weekend presets. Full-bar tile where legible, current-block tile when small.
 - [ ] Reusable weekly linear clocks with live markers, optional ticks and linked routines.
+- [ ] Schedules can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4067,6 +4083,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Adult-managed weekly schedule, large digital clock, red quiet/stay-in-bed state and green get-up state. Pair color with different symbols or faces.
 - [ ] Optional child-tablet tile and shared wall or counter display. Keep it independent from Timelines.
 - [ ] Home-time and optional travel schedules with separate labeled cues per child.
+- [ ] Alarms follow Day Profiles; a closure day changes only the affected person's alarm ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4209,6 +4226,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 ##### Features
 
+- [ ] Rules can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-007)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4483,6 +4501,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Separate Standard and Easy Viewing personal layouts from the shared Display surface. Both personal navbars have Apps. Offer an Apps tile and approved individual app or folder tiles.
 - [ ] Optional timeline edge, device-appropriate controls and a protected path to management.
 - [ ] Managed personal layouts with conditional app and function availability.
+- [ ] Quick Add shortcut ([XC-QUICKADD](#xc-quickadd)); conditions can follow Day Profiles ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-002, IDEA-007)
 - [ ] Add a feature…
 
 #### Functions
@@ -4641,6 +4660,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules and implementation notes.** Enforce the same authorization and read-back as regular clients. Bind actions to requester, membership and conversation, not a global service identity. Keep one person's history out of another session and prevent instruction text in imported notes from changing policy.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-009 Weekly review: use this as an example of authorized opt-in weekly summaries ([06BA](#d-06ba)); a fixed Sunday schedule is not a new launch requirement.
 
 #### Build contract
 
@@ -5022,6 +5043,236 @@ Features accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas
 
 | ID | Feature | Ideas | Linked from |
 |---|---|---|---|
+| [XC-QUICKADD](#xc-quickadd) | Universal Quick Add | IDEA-002 | [Home](#area-home) · [Single Tasks](#area-single) · [Launcher](#area-launch) · [Steward](#area-steward) |
+| [XC-SEARCH](#xc-search) | Universal Search | IDEA-003 | [Home](#area-home) · [§9.5 reference journeys](#examples) · [Steward](#area-steward) · [Maintenance](#area-maint) |
+| [XC-UNDO](#xc-undo) | Permission-aware Undo | IDEA-004 | [Tasks](#area-tasks) · [Rewards and stars](#area-rewards) · [Home](#area-home) · [04D offline](#d-04d) |
+| [XC-SNOOZE](#xc-snooze) | Snooze | IDEA-005 | [Single Tasks](#area-single) · [Places](#area-fences) · [03J notifications](#d-03j) |
+| [XC-DAYPROFILES](#xc-dayprofiles) | Universal Day Profiles, away mode and shared custody | IDEA-007, IDEA-006, IDEA-008 | [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety) |
+| [XC-ANDROID](#xc-android) | Android share target, widgets and Quick Settings | IDEA-011, IDEA-012, IDEA-013 | [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch) |
+
+<a id="xc-quickadd"></a>
+#### Universal Quick Add
+
+`XC-QUICKADD` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-002 · [Back to cross-cutting features](#cross-cutting)
+
+Capture something in plain words from anywhere and file it in the right place, with or without Steward.
+
+**Approved scope.** Provide Universal Quick Add from Home, modules, [Universal Search](#xc-search) and a configurable Launcher shortcut. Use deliberately limited non-AI rules for common dates, people, quantities and recurrence to propose an appropriate destination. Show a preview before saving; optional Steward enhancements handle complex language.
+
+##### Features
+
+- [ ] One Quick Add entry point on Home, inside modules, in Universal Search and as a configurable Launcher shortcut.
+- [ ] Non-AI rules for common dates, people, quantities and recurrence that propose a destination module, group and person.
+- [ ] Optional Steward enhancement for complex language, never required.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Type “dentist Tuesday 3pm for Sam”, see the proposed event, person, date and destination, change any of them and save.
+- [ ] Recurrence in the text proposes a Chore, following [06U](#d-06u): a repeating single task is a Chore.
+- [ ] Nothing is saved before the preview is confirmed.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** The preview is the confirmation; nothing is written without it. A proposed destination is checked against the requester's create and assign grants before the preview offers it. An unknown or ambiguous person stops the write ([AUD-02](#s10)); it never falls back to Everyone. With Steward off the rules still work. The rules are the same ones message conversion uses ([Chat](#area-chat), IDEA-060).
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [Single Tasks](#area-single) · [Launcher](#area-launch) · [Steward](#area-steward)
+
+##### Acceptance · `QA-XC-QUICKADD` · not run
+
+- [ ] With Steward disabled, preview a dentist appointment and a recurring chore from plain text. Confirm the selected person, date and destination before creating either. (IDEA-002)
+
+<a id="xc-search"></a>
+#### Universal Search
+
+`XC-SEARCH` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-003 · [Back to cross-cutting features](#cross-cutting)
+
+Find anything a person may see, across modules and groups, without AI.
+
+**Approved scope.** Comprehensive universal search is required in v1.0 ([Q03](#ideas-review), superseding the initial later recommendation). Search across authorized modules and multiple groups with configurable default scope, module, date, person and record-type filters, personal and shared records, attachment filenames and permitted document contents. Include recent and saved searches, module and group labels, direct navigation, a search button, a keyboard shortcut, a Home tile and optional Steward access. Search must work without AI. Enforce current permissions for each group on results, suggestions, previews, counts, history, saved queries, cached data and deep links.
+
+##### Features
+
+- [ ] Search across authorized modules and groups with a configurable default scope.
+- [ ] Filters by module, date, person and record type; personal and shared records; attachment filenames and permitted document contents.
+- [ ] Recent and saved searches; results labelled by module and group; direct navigation to the record.
+- [ ] Search button, keyboard shortcut, Home tile and optional Steward access. Works without AI.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Search “Toyota” and open a result straight into its own group and module.
+- [ ] Save a search; rerunning it applies current permissions, not those at saving time.
+- [ ] Start Quick Add from the search box ([XC-QUICKADD](#xc-quickadd)).
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Every result, suggestion, preview, count, history entry, saved query, cache and deep link is filtered by `policy.Decide` for its own group at the time it is shown ([§12.4](#capabilities)). Private and sensitive records are indexed only in memory, never in the on-disk full-text index ([§12.5](#data-design)). Revoking access removes matches from saved and recent searches and autocomplete. Records hidden from their subject (such as a gift list, IDEA-143) stay hidden from that subject's search. Group switch drops stale results ([ISO-01](#s10)).
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [§9.5 reference journeys](#examples) · [Steward](#area-steward) · [Maintenance](#area-maint)
+
+##### Acceptance · `QA-XC-SEARCH` · not run
+
+- [ ] Search Toyota across Cedar and Lake with different membership rights. Only authorized matches appear with source labels. After access is revoked, a repeated or saved search, autocomplete, previews, counts and old links reveal no protected record. With Steward disabled the standard search still works. (IDEA-003)
+
+<a id="xc-undo"></a>
+#### Permission-aware Undo
+
+`XC-UNDO` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-004 · [Back to cross-cutting features](#cross-cutting)
+
+Let a person take back an eligible action right after making it, without pretending irreversible effects never happened.
+
+**Approved scope.** Use a consistent application-wide Undo bar for eligible actions only, with configurable accessible duration, keyboard shortcuts where supported, and Pebble and TV interactions where practical. Allow undo for eligible checkoffs, task completions and layout changes; restore notes or recoverable deletions and revoke assignments when authorized. Use a linked reversal for credited rewards, preserving history. Revalidate permissions and current state on the server for synced reversals and do not overwrite subsequent edits. Support undo of eligible pending offline actions. Explain unavailable reversals. Respect message retraction rules, SOS cancellation or follow-up, confirmation and audit for sensitive permission changes and existing permanent deletion safeguards. Never imply irreversible effects were erased. No centralized Action History & Recovery Center is added by this decision.
+
+##### Features
+
+- [ ] One Undo bar across clients for eligible actions, with an adjustable, accessible duration.
+- [ ] Keyboard shortcut where supported; Pebble and TV remote interaction where practical.
+- [ ] Undo of pending offline actions before they sync.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Tick “Bins out”, tap Undo: the completion is withdrawn and the item is due again.
+- [ ] Undo a credited chore: a linked reversal is recorded and the original credit stays in history ([06Y](#d-06y)).
+- [ ] Where Undo isn't available, say why (for example a delivered SOS or a sent message under [06L](#d-06l)).
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Undo is a new command, checked by the server against current permissions and current state; it is never a client-side rollback. A later edit by someone else is not overwritten ([02M](#d-02m)). Rewards are reversed by a linked ledger entry, never deleted. Permanent deletion, permission changes, SOS and message retraction keep their own rules. Recovery beyond the Undo window is the recycle bin and history ([02N](#d-02n)).
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Tasks](#area-tasks) · [Rewards and stars](#area-rewards) · [Home](#area-home) · [04D offline](#d-04d)
+
+##### Acceptance · `QA-XC-UNDO` · not run
+
+- [ ] Undoing a synchronized rewarded chore preserves the original credit and creates at most one linked reversal. Undo an unsent eligible checkoff offline without replaying it on reconnect. A later edit by someone else is not overwritten. A delivered SOS does not offer Undo. (IDEA-004)
+
+<a id="xc-snooze"></a>
+#### Snooze
+
+`XC-SNOOZE` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-005 · [Back to cross-cutting features](#cross-cutting)
+
+Put a reminder off to a better moment without changing anyone else's deadline.
+
+**Approved scope.** Offer customizable personal snooze shortcuts across applicable reminders, tasks and to-dos: short intervals, evening, next morning, weekend, custom dates and times, and arrival at Home or another selected Place. Do not alter shared deadlines or interrupt safety escalations.
+
+##### Features
+
+- [ ] Personal snooze shortcuts: short intervals, evening, next morning, weekend, custom date and time.
+- [ ] Snooze until arrival at Home or another selected Place ([06H](#d-06h)).
+- [ ] Each person can customize their own shortcut list.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Snooze a reminder until home; it returns when the person arrives, or stays snoozed while location is off and says so.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Snooze changes only the snoozing person's reminder. Shared due dates, other assignees' reminders and safety escalations ([06I](#d-06i)) are unchanged. Arrival-based snooze uses the person's own place reminder and needs no sharing with anyone.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Single Tasks](#area-single) · [Places](#area-fences) · [03J notifications](#d-03j)
+
+##### Acceptance · `QA-XC-SNOOZE` · not run
+
+- [ ] Snooze until home and verify another assignee’s deadline and safety alerts are unchanged. (IDEA-005)
+
+<a id="xc-dayprofiles"></a>
+#### Universal Day Profiles, away mode and shared custody
+
+`XC-DAYPROFILES` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-007, IDEA-006, IDEA-008 · [Back to cross-cutting features](#cross-cutting)
+
+Let schedules follow the kind of day it is (school, holiday, night shift, custody day, away) instead of assuming every weekday is alike.
+
+**Approved scope.** **Day Profiles (IDEA-007, [Q04](#ideas-review), option C).** Include Universal Day Profiles in v1.0. This expands the initial school-calendar suggestion and includes external school calendar imports, different calendars per child, school days, holidays, breaks and manual exceptions. Assign customizable profiles (for example Homeschool, Work From Home, Night Shift, Vacation, Sick Day or Custody Day) to individuals or groups through calendars or recurring schedules. Temporary overrides leave the underlying schedule intact. Use profiles as conditions in Wake Up Clock, routines, chores, check-ins, Screen Time, Timeline, reminders and Launcher. Preview changes, resolve overlapping profiles and protect safety-critical rules from accidental deactivation.
+
+**Away and vacation mode (IDEA-006).** Allow individual and authorized household Away/Vacation Mode using Day Profiles, absences and notification controls. Preview and pause selected chores and routines, adjust rotations and reassign essentials, hold non-urgent reminders, prevent missed chores and broken streaks for excused periods, and resume automatically. Support early return, extensions and explicit exceptions for medication, animals, safety checks and other essential duties. Sharing absence status is opt-in only.
+
+**Shared custody (IDEA-008).** Support multi-household child schedules with alternating weeks, weekends, custom recurrences, school holidays, temporary changes, handover reminders, and household-specific routines, chores, Home layouts and packing reminders. Use existing memberships and Day Profiles. A schedule never proves location, transfers authority or discloses locations or private information to another household. Legal custody management and dispute resolution are excluded.
+
+##### Features
+
+- [ ] Profiles assigned to a person or group by calendar or recurring schedule, with temporary overrides.
+- [ ] School calendar import, separate calendars per child, school days, holidays, breaks and manual exceptions.
+- [ ] Profiles as conditions in Wake Up Clock, routines, chores, check-ins, Screen Time, Timelines, reminders and Launcher.
+- [ ] Away/Vacation Mode for a person or, when authorized, a household, with essentials kept and absence status shared only by choice.
+- [ ] Multi-household child schedules with handover reminders and household-specific routines, chores, layouts and packing reminders.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Preview what a profile change does before saving: which routines, chores, alarms and check-ins change.
+- [ ] Resolve two overlapping profiles explicitly; protected safety rules stay on.
+- [ ] Return early from Away mode; normal scheduling resumes from that day.
+- [ ] Make a one-off custody swap; the child's routine and packing list follow it.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** A profile changes which rules apply, never who may see or do something. Safety-critical rules (check-ins, medication, animal care) are protected from accidental deactivation and need an explicit exception. Excused days are not counted as missed and don't break streaks. A custody schedule never sends location or private details to the other household and never changes either household's permissions.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety)
+
+##### Acceptance · `QA-XC-DAYPROFILES` · not run
+
+- [ ] A one-day closure changes only the affected child’s morning routine and Wake Up Clock. Preview the effects, identify overlaps and preserve protected safety checks. The usual schedule resumes on the next school day without a permanent edit. (IDEA-007)
+- [ ] Preview a holiday, keep animal care assigned and safety checks active, excuse selected chores without missed penalties, share no absence status by default and restore normal scheduling on early return. (IDEA-006)
+- [ ] A one-off schedule change shows the appropriate permitted routine and packing list without transmitting location or changing either household’s permissions. (IDEA-008)
+
+<a id="xc-android"></a>
+#### Android share target, widgets and Quick Settings
+
+`XC-ANDROID` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-011, IDEA-012, IDEA-013 · [Back to cross-cutting features](#cross-cutting)
+
+Reach FamLogic from the rest of the phone: share into it, glance at it from another launcher, and start common actions from Quick Settings.
+
+**Approved scope.** **Share target (IDEA-011).** Receive Android shares including links, images and receipts, addresses, documents and selected text. Offer appropriate permitted destinations such as Recipes, Board, Chat, notes, lists, assets, Calendar, Places and Quick Add. Require destination group and audience selection and a preview before saving or sending, with file validation, authorization, optional image metadata removal, eligible offline capture and optional Steward classification.
+
+**Home-screen widgets (IDEA-012).** Ship a limited catalog of configurable FamLogic widgets for other Android launchers: Calendar, Tasks and Chores, Shopping Lists, Routines, Quick Add, Timers and Daily Timeline. Support multiple sizes, independent configuration and privacy controls. Do not reproduce the full FamLogic Home interface. Additional widgets are future candidates, not launch requirements. This is distinct from hosting widgets in FamLogic Launcher.
+
+**Quick Settings tiles (IDEA-013).** Provide Android Quick Settings shortcuts to existing actions: Quick Add, configured check-in, location sharing review, pause and resume, saved journey departure, selected shopping list, routine open and start, intentional Steward voice interaction, announcement controls, preset timer and the protected SOS interface. Require appropriate device authentication and account and device permissions, clear location changes, normal SOS safeguards and no unrestricted microphone access.
+
+##### Features
+
+- [ ] Share sheet target for links, images, receipts, addresses, documents and selected text, with a destination, group and audience preview.
+- [ ] Widget catalog for other launchers: Calendar, Tasks and Chores, Shopping Lists, Routines, Quick Add, Timers and Daily Timeline, each in several sizes with its own settings.
+- [ ] Quick Settings tiles for the listed existing actions, including a protected SOS path.
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Share a web page to Recipes; the import preview runs before anything is saved ([Recipes](#area-recipes), IDEA-120).
+- [ ] Configure a shopping widget for one list; it shows only that list under current access.
+- [ ] Tap the SOS Quick Settings tile on a locked phone; the safeguarded activation path opens.
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Applies to FamLogic Android in both editions. A share is held as a draft bound to its account and group until the preview is confirmed; on sync, access is rechecked and nothing goes to a revoked audience. Widgets render under current permission and redact on loss of access; changing a widget never rearranges FamLogic Home. A Quick Settings tile is a shortcut into an existing action and carries that action's safeguards; it never grants standing microphone or location permission.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch)
+
+##### Acceptance · `QA-XC-ANDROID` · not run
+
+- [ ] Share a photo offline; preview the permitted target and audience before committing. Recheck access on sync and do not deliver to a revoked audience. (IDEA-011)
+- [ ] Configure a shopping widget and a Timeline widget on another launcher. Ensure the selected list respects current access and widget changes do not rearrange FamLogic Home. (IDEA-012)
+- [ ] On a locked device an SOS shortcut opens the safeguarded activation path, not an automatic dispatch. A voice shortcut grants no standing microphone permission. (IDEA-013)
 
 <a id="coverage"></a>
 ### 8.4 Prove coverage
@@ -5155,6 +5406,10 @@ Show an unobtrusive offline indicator. Encrypt locally stored data, including pe
 Synchronize automatically on reconnection. Revalidate current permissions before accepting queued changes and apply 02M for deduplication, compatible merges and conflict review.
 
 Acceptance example: a child follows a morning routine and records completion offline. If still authorized, the completion syncs once despite a retry. If access was revoked before reconnection, the server rejects the change. An offline message remains visibly pending until its status is confirmed.
+
+**Extended 13 December 2026 (IDEA-014, [§13](#ideas-review)).** The offline indicator is a subtle banner with a pending count that expands to explain what still works locally, what is queued, which messages are pending, that locations are last-known with a timestamp, and that emergency delivery is unavailable or unconfirmed. An action that needs a connection says so prominently before it is attempted.
+
+Acceptance example (IDEA-014): while offline, queue a chore completion and a message. Show the pending changes; do not show the message as delivered, any position as live, or emergency delivery as confirmed.
 
 [Decision finder](#decisions)
 
@@ -5929,6 +6184,9 @@ Each slice is independently reviewable and leaves `main` releasable as a pre-rel
 | S37 · Release | M6 | Production IDs and signing, `release.yml`, 30-day trial, independent household install | everything | [05C](#d-05c) gates, REL-01, Taylor's approval |
 
 Calendar is built in M3 (S17) because routines and recurrence share its engine; the earlier M4 placement in §10.1 is superseded by this table.
+
+<a id="ideas-slices"></a>
+**Ideas accepted for v1.0 on 13 December 2026** ([§13](#ideas-review)) join the slices below. Their checks join that slice's exit checks. Items whose slice or order isn't obvious are listed as not yet placed and wait for the owner; no slice is started by this list.
 
 <a id="migration-map"></a>
 ### 12.10 Prototype data
