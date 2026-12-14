@@ -223,6 +223,7 @@ These are product requests, not findings about what has shipped. Where the exist
 - **REQ-06** — Each Bulletin Board tile has a source and notification setting; use the active theme. Child posting and editing start off, not hard-coded. Apply authorized per-member overrides and recheck group access on every source (03I, 03K, 06O).
 - **REQ-07** — Steward should be able to do what the authenticated requester may do, not what the integration technically can do. Keep a clear voice session, a desk bell rather than a notification bell, optional manual voice previews and natural pauses. A successful conversation turn is not proof of a successful write.
 - **REQ-08** — Android distribution targets FamLogic and FamLogic Launcher, each with FOSS and Google variants. Keep edition identity, existing user data and a safe path from historical TV builds. Server-hosted update checks and invitation downloads must not assume silent installation. Keep channel-specific requirements as a verification task for the release owner.
+- **REQ-09** — Convenience features complement existing capabilities, especially Home customization; they never replace or discourage them. Dashboards such as Today, Morning Board and trip day pages are optional, editable templates or pages, not fixed screens. Guided modes are optional and configurable. (Owner, ideas review of 13 December 2026, [§13](#ideas-review).)
 
 <a id="add-module"></a>
 ### First-pass contract for adding a module
@@ -5012,6 +5013,16 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Restore a disposable instance with a separate vault and attachments, validate permissions, then roll back. A mismatched APK is rejected and a failed update leaves the prior version usable.
 - [ ] A clean restore never silently reinstates a deleted account. An operator can inspect sanitized results without receiving raw credentials.
 
+<a id="cross-cutting"></a>
+### Cross-cutting features
+
+Features accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review)) that span several modules. Each is defined once here, with the same editable lists as a workspace; the affected workspaces link to it instead of repeating it. A cross-cutting feature never grants access by itself: every record it touches is checked under that record's own module, group and audience rules.
+
+**Design principle** ([REQ-09](#s3)): convenience features complement existing capabilities, especially Home customization, and never replace or discourage them. Templates and pages are optional and editable; guided modes are optional and configurable.
+
+| ID | Feature | Ideas | Linked from |
+|---|---|---|---|
+
 <a id="coverage"></a>
 ### 8.4 Prove coverage
 
@@ -6025,12 +6036,25 @@ Google's push service (Firebase) needs a developer-owned project and server cred
 
 **Recommendation: (b)** for v1.0, with passkeys considered after v1.0. **Status: Decided 13 December 2026, (b).** Setup recommends turning it on; each Server Admin can turn it on or off after reauthenticating, and recovery codes cover a lost phone.
 
+<a id="ideas-review"></a>
+### Ideas backlog review · 13 December 2026
+
+Taylor reviewed every proposed idea in [`docs/Ideas.md`](Ideas.md) on 13 December 2026 and asked for the outcomes to be written into this specification. Of the 160 ideas, 109 are new or expanded v1.0 scope, 26 were already required (linked to the existing text, no scope added), 1 duplicates another (IDEA-247, covered by IDEA-304), 6 are split between v1.0 and later, and 18 are accepted for after v1.0 ([§14](#later-ideas)). Each idea's status in `docs/Ideas.md` links to where it went. Accepting an idea adds launch scope; it does not approve starting any slice. The owner's design principle from this review is [REQ-09](#s3).
+
 <a id="after-v1"></a>
 ## 14. After v1.0
 
 Features the owner wants documented now and built after v1.0. Nothing here is part of v1.0, its release gates or its build slices. Each entry says what it is, how it could work, what v1.0 must leave room for, and what is still to decide. Deciding to build one needs the owner's go-ahead and a new decision; the questions are then added to the [decision queue](#decision-queue).
 
-Smaller ideas, not yet reviewed, are in [`docs/Ideas.md`](Ideas.md).
+The owner reviewed the ideas backlog in [`docs/Ideas.md`](Ideas.md) on 13 December 2026. The ideas accepted for after v1.0 are listed first; FUT-01 and FUT-02 follow.
+
+<a id="later-ideas"></a>
+### Ideas accepted for after v1.0
+
+Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review)) for a version after v1.0. Accepting keeps the idea; it does not set a release. Building one needs the owner's go-ahead. Split ideas list only their later part here; their v1.0 part is in the linked section. Original wording is in [`docs/Ideas.md`](Ideas.md).
+
+| Idea | Accepted for later | What v1.0 keeps or leaves room for |
+|---|---|---|
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
