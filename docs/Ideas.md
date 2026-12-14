@@ -242,12 +242,12 @@ Taylor's idea: Android car head unit integration. These are ways it could work, 
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-320 | **Privacy check-up:** a yearly prompt for each person to review who sees their location, profile and posts. | Settings drift. | proposed |
-| IDEA-321 | **"What does Sam see?"** preview for guardians: see the app as a child would. | Confidence in settings. Must not open private content. | proposed |
-| IDEA-322 | **Coming-of-age handover:** at an age the guardian sets, a child's account becomes their own, with a review of what guardians could see. | Teenagers grow up. | proposed |
-| IDEA-323 | **Grandparent-light accounts:** simplified app, Easy Viewing on by default, photos and calls first. | The less technical relatives. | proposed |
-| IDEA-324 | **Group invites by QR on the TV** ("scan to join the Smith family"). | Easy onboarding for visitors and relatives. | proposed |
-| IDEA-325 | **Data export per person** in open formats (Markdown, CSV, iCal, vCard, GPX), at any time. | Ownership of one's own data. | proposed |
+| IDEA-320 | **Privacy check-up:** a yearly prompt for each person to review who sees their location, profile and posts. | Settings drift. | v1.0 · [Location sharing, 06F](FamLogic-Rebuild.md#d-06f) |
+| IDEA-321 | **"What does Sam see?"** preview for guardians: see the app as a child would. | Confidence in settings. Must not open private content. | v1.0 · [Account Experience Simulator](FamLogic-Rebuild.md#account-simulator) |
+| IDEA-322 | **Coming-of-age handover:** at an age the guardian sets, a child's account becomes their own, with a review of what guardians could see. | Teenagers grow up. | v1.0 · [Managed Account Handover](FamLogic-Rebuild.md#account-handover) |
+| IDEA-323 | **Grandparent-light accounts:** simplified app, Easy Viewing on by default, photos and calls first. | The less technical relatives. | v1.0 · [Easy Viewing](FamLogic-Rebuild.md#easy-viewing) |
+| IDEA-324 | **Group invites by QR on the TV** ("scan to join the Smith family"). | Easy onboarding for visitors and relatives. | v1.0 · [Onboarding, 06B](FamLogic-Rebuild.md#d-06b) |
+| IDEA-325 | **Data export per person** in open formats (Markdown, CSV, iCal, vCard, GPX), at any time. | Ownership of one's own data. | v1.0 · [Export My Data](FamLogic-Rebuild.md#export-my-data) |
 
 ## Server and operations
 

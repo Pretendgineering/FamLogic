@@ -747,7 +747,7 @@ Never infer admin status, unrestricted delete, disclosure, export or tracking co
 | [Family, accounts and settings](#area-family) | — | M1 | V | V | V | V | V | V |
 | [Setup, invitations and devices](#area-devices) | Family, accounts and settings | M1 | O | O | V | V | O | O |
 | [Home dashboard](#area-home) | — | M2 | P | P | V | V | P | V |
-| [Home simulator](#area-sim) | Home dashboard | M2 | – | – | – | – | – | – |
+| [Home simulator and Account Experience Simulator](#area-sim) | Home dashboard | M2 | – | – | – | – | – | – |
 | [Map](#area-map) | — | M4 | B | P | V | V | V | – |
 | [Places, fences and reminders](#area-fences) | Map | M4 | S | P | V | V | V | – |
 | [Safety, check-ins and SOS](#area-safety) | — | M4 | S | X | X | X | X | – |
@@ -948,6 +948,8 @@ Retain group-owned and shared tasks, checklists, calendar events, financial and 
 
 Acceptance example: deleting an account removes its private budget and Personal Archive, but the household’s shared bill history remains intact, prior recipients retain sent messages, historical attribution reads “Deleted user,” and the old credentials no longer work.
 
+<a id="export-my-data"></a>**Export My Data (added 13 December 2026: IDEA-325, [Q13](#ideas-review)).** Comprehensive personal data portability in v1.0. One on-demand export covers all eligible personal data or a selection by module, group, date range and whether attachments are included. A preview shows what is included and excluded and the estimated size. The export has an offline HTML index, machine-readable structured data and open formats where practical: Markdown for notes and documents, iCalendar (.ics), vCard (.vcf), Markdown, CSV or JSON for tasks, chores and routines, CSV or JSON for finances and Health, GPX or GeoJSON for location, original photos and files, and JSON for preferences and Home layouts. Exports can be password-protected, and encryption is required when sensitive data is included; each has a manifest and checksums. Data moves between independent FamLogic servers, with selective module or record import, duplicate detection and merge, skip or replace options. Group ownership is preserved and shared-record export policies are enforced. Other people’s private information, authentication credentials, encryption keys and integration secrets are excluded. Imported permissions confer no authority on the destination. A personal export is not an administrative backup ([05D](#d-05d)).
+
 [Decision finder](#decisions)
 
 <a id="d-02t"></a>
@@ -985,6 +987,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Grouped member list with a short explanation once per preset. Compact panels for modules, personal spaces, shared actions, Home, speech, devices and admin eligibility.
 - [ ] Show effective access and why a toggle is locked; do not hide another user's private data behind an admin preview.
 - [ ] Member status, scope of suspension and a protected Personal Archive.
+- [ ] Optional yearly privacy check-up for each person, covering location, profile, posts and other shared data ([06F](#d-06f)). (IDEA-320)
+- [ ] Managed Account Handover: a guided move from a managed to an independent account, with advance notice, a review of every grant and new credentials and recovery ([handover](#account-handover)). (IDEA-322)
+- [ ] Export My Data: on-demand personal export by module, group, date range and attachments, in open formats, with encrypted archives and selective import on another server ([export](#export-my-data)). (IDEA-325)
 - [ ] Add a feature…
 
 #### Functions
@@ -992,21 +997,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Create a preset from intentionally selected settings, not another person's content, memberships or device secrets. Preview changes before applying.
 - [ ] Link a future account to a profile only after confirming identity. Preserve old references without granting automatic access to all related records.
 - [ ] Show the difference between suspending one membership, removing it and deleting the whole account before confirmation.
+- [ ] Schedule a handover review for a date; nothing changes until the handover is completed. (IDEA-322)
+- [ ] Preview an export, download an encrypted archive, and import selected modules elsewhere with duplicate handling. (IDEA-325)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Membership management is a separate admin action, never implied by viewing a directory. The simulator uses synthetic values; an admin can manage layout policy without fetching private rows. Do not derive access from a display name or apparent age.
+**Rules and implementation notes.** Membership management is a separate admin action, never implied by viewing a directory. The simulator uses synthetic values; an admin can manage layout policy without fetching private rows. Do not derive access from a display name or apparent age. A handover never changes rights by age alone. A personal export never includes other people’s private information, credentials, encryption keys or integration secrets, and imported permissions confer no authority on the destination server (IDEA-322, IDEA-325).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `core.accounts` |
-| Records and storage | Account, credential, profile link, preset link and overrides, suspension, deletion grace state, Personal Archive (encrypted) |
-| Actions | create account, edit own profile, set preset, override grants, suspend/reinstate membership, delete account (02R), restore within grace (02T) |
+| Records and storage | Account, credential, profile link, preset link and overrides, suspension, deletion grace state, Personal Archive (encrypted); handover (target, trigger, review items, state); personal export job (selection, manifest, checksums, encryption) |
+| Actions | create account, edit own profile, set preset, override grants, suspend/reinstate membership, delete account (02R), restore within grace (02T); start or schedule a handover review, complete a handover, export my data, import an export |
 | Clients | W A; L for own profile |
 | Tiles | People (`people`) for directory |
 | Jobs and notifications | Grace-period expiry → Personal Archive and purge (02S, 02T) |
@@ -1020,6 +1027,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Copy an Adult preset from an admin, rename it Helper and apply it to a new member. No admin eligibility, personal notes, consent choices or sessions are copied.
 - [ ] Remove a member from Cedar. Their private records remain encrypted and exportable, never reassigned to the household.
+- [ ] A scheduled birthday triggers review, not a permission change. After independent recovery is established and handover completes, the former guardian cannot use supervision to read previously supervised messages. The account holder keeps their history, family calendar and chosen voluntary shares and controls their own privacy. (IDEA-322)
+- [ ] After handover, preview an export of personal notes, Health and Home layouts. Unlock the encrypted archive offline, browse its HTML index and verify checksums. Selectively import onto another server, resolve a duplicate without creating extra copies, and verify that private household records, secrets and elevated privileges did not transfer. (IDEA-325)
 
 <a id="area-devices"></a>
 #### Setup, invitations and devices
@@ -1042,6 +1051,8 @@ QR setup automatically configures the server address. Temporary pairing codes ex
 Restore saved settings, layouts and preferences automatically after sign-in. Offer to sign out the same account’s other devices when replacing a device, only after successful authentication.
 
 Acceptance example: an authorized parent pairs a replacement tablet with the child’s existing account by QR code. The saved Home layout returns without creating a new account or membership. The QR code cannot be reused, and choosing to sign out the child’s other devices leaves unrelated family sessions intact.
+
+**Group invites by QR (added 13 December 2026, IDEA-324).** A group invitation can be shown as a short-lived QR code on a TV or display. It is separate from device pairing, and each join still needs an admin’s approval.
 
 [Decision finder](#decisions)
 
@@ -1076,6 +1087,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Distinct flows for a new server, joining an existing group, adding a device to an existing account and provisioning a shared screen.
 - [ ] Registered devices show owner or display, actual mode, last contact and revocation status. Distinguish a reusable member code from a one-time invitation.
 - [ ] Pairing, replacement sign-in and role-scoped device actions.
+- [ ] Group invites by short-lived QR code on a TV, separate from device pairing; every join needs admin approval ([06B](#d-06b)). (IDEA-324)
 - [ ] Add a feature…
 
 ##### Functions
@@ -1112,6 +1124,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Fail a replacement sign-in, then succeed with sign-out selected. Only the intended prior personal sessions end; another member and an independently paired display remain signed in.
 - [ ] Attempt a replacement with an expired pairing code. No old session is destroyed and no device is silently enrolled.
+- [ ] Scan a group invite QR on the living room TV: the join waits for admin approval, the code expires on time, and it cannot pair a device. (IDEA-324)
 
 <a id="area-home"></a>
 ### Home dashboard
@@ -1160,6 +1173,10 @@ Acceptance example: a member with the Grandparent preset chooses Productivity on
 
 **Extended 13 December 2026 (IDEA-021, IDEA-023, [§13](#ideas-review)).** Home supports named, independently arranged **pages**, reached by swiping or direct selection, preserving Free scrolling and existing tile positions. A person can **share** a page or a whole layout with selected people or groups, keep personal templates, duplicate across devices, and import or export a layout file, with a preview. An import adds pages without replacing existing layouts, adapts to compatible screens and optionally carries appearance settings. Sharing transfers structure, never underlying private data or permissions: private tile targets become configurable placeholders, and managed restrictions are preserved. No online gallery is required at launch.
 
+<a id="easy-viewing"></a>**Easy Viewing starter layouts (added 13 December 2026, IDEA-323).** Editable, optional starter layouts: Photos & Family, Communication Only, Daily Essentials, and Care & Support. They offer adjustable text and icons, simpler navigation, optional descriptive labels, high contrast, read-aloud, optional confirmation prompts, less clutter, configurable persistent navigation, authorized remote layout help and a return to Standard without losing customization where permitted. They show authorized content only. They are not roles or age-based restrictions: choosing one changes no permissions and gives no one else control.
+
+Acceptance example: an adult chooses Photos & Family, personalizes it, then returns to Standard. Their permissions, helpers and saved customizations are unchanged.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -1189,6 +1206,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Time-of-day pages: choose which existing personal page shows by time, weekday, Day Profile, Timeline block, routine, device or authorized location condition, in Disabled, Suggest or Automatic mode. (IDEA-022)
 - [ ] Layout sharing: send a page or whole layout to people or groups, personal templates, cross-device duplication and layout file import and export. (IDEA-023)
 - [ ] Tile badges that mark only what needs action, distinct from unread counts, shown with symbols and text, not colour alone. (IDEA-024)
+- [ ] Easy Viewing starter layouts: Photos & Family, Communication Only, Daily Essentials, Care & Support, each editable ([Easy Viewing](#easy-viewing)). (IDEA-323)
 - [ ] Add a feature…
 
 #### Functions
@@ -1236,9 +1254,10 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Switch to a school morning profile while editing a list. The list stays open. Returning Home selects the configured page in automatic mode without moving tiles. (IDEA-022)
 - [ ] Import a shared page as an additional page. Private calendar and balance tiles become configurable placeholders. Confirm no records, grants or managed locks change. (IDEA-023)
 - [ ] An overdue item and unread chat are distinguishable without color. A muted group and an ordinary populated shopping list do not generate action badges. (IDEA-024)
+- [ ] An adult chooses Photos & Family, personalizes it, then returns to Standard. Verify their permissions, helpers and saved customizations remain unchanged. (IDEA-323)
 
 <a id="area-sim"></a>
-#### Home simulator
+#### Home simulator and Account Experience Simulator
 
 `AREA-SIM` · M2 · v1.0 · approved behavior below · [Back to index](#modules) · Parent: [Home dashboard](#area-home)
 
@@ -1259,6 +1278,10 @@ Acceptance example: a guardian pins the morning routine and Wake Up Clock on a c
 
 **Extended 13 December 2026 (IDEA-020, [§13](#ideas-review)).** The tile gallery previews each supported size before placement, using the simulator's placement rules, representative sample data where appropriate, the device's dimensions and Easy Viewing settings. Cancelling a preview leaves the layout unchanged.
 
+<a id="account-simulator"></a>**Account Experience Simulator (added 13 December 2026, IDEA-321).** The Home simulator expands into an Account Experience Simulator for authorized administrators. It previews permitted navigation, visible modules, menus, controls, settings, inherited permissions, individual overrides, explanations of restrictions, Home, Easy Viewing, Launcher, Screen Time and conditional access at a chosen time and Day Profile. It compares current and proposed settings side by side, previews before applying and warns of conflicting or ineffective rules. Private records are replaced with synthetic content: this is not impersonation or a live account session. It never exposes actual private conversations, Health, notes or finances, never acts as another user and never bypasses privacy or supervision. Exceptional Server Admin access stays separate, authenticated and audited.
+
+Acceptance example: preview a school morning with an unfinished routine, compare a proposed app rule with the current settings, and explain a restriction without exposing private content or applying a change.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -1274,6 +1297,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Select membership, device type, mode, grid width, orientation, page and permitted catalog. Show the actual editable bounds and page indicator.
 - [ ] Reuse placement rules from the client. Offer safe samples for private-capable tiles and an explicit before/after view.
 - [ ] Lock indicators, draft publication, undo, restoration and an unidentified-viewer preview.
+- [ ] Account Experience Simulator: preview another account’s navigation, modules, controls, restrictions, Launcher and Screen Time at a chosen time and Day Profile, with synthetic content in place of private records ([simulator](#account-simulator)). (IDEA-321)
+- [ ] Compare current and proposed settings side by side, with warnings for conflicting or ineffective rules. (IDEA-321)
 - [ ] Add a feature…
 
 ##### Functions
@@ -1287,7 +1312,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - Add notes here…
 
-**Rules and implementation notes.** Access is an explicit management grant, not a default preset. Store bindings as opaque authorized references where possible. Revalidate the recipient's capabilities before applying. Never borrow the admin's broader module list.
+**Rules and implementation notes.** Access is an explicit management grant, not a default preset. Store bindings as opaque authorized references where possible. Revalidate the recipient's capabilities before applying. Never borrow the admin's broader module list. The Account Experience Simulator uses synthetic content for private records, never acts as the account and never applies a change without a separate confirmation (IDEA-321).
 
 ##### Build contract
 
@@ -1309,6 +1334,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Select five columns, fill the fifth, save and reopen on the intended screen. A dropdown that says five while only four columns can be used is a failure.
 - [ ] Change an unrelated personal tile after a guardian opens the editor. Publishing the draft preserves the new tile or exposes a real conflict.
+- [ ] Preview a school morning with an unfinished routine, compare a proposed app rule with the current settings, and explain a restriction without exposing private content or applying a change. (IDEA-321)
 
 <a id="area-map"></a>
 ### Map
@@ -1343,6 +1369,8 @@ Acceptance example: in low-power mode, show a timestamp to a location recipient 
 <a id="privacy-zones"></a>**Location Privacy Zones (added 13 December 2026: IDEA-049, revised from doesn't-fit, option C).** Named-place disclosure requires independent explicit authorization; approximate sharing never implies it. Rules per person and group choose exact, approximate, city-only, named place, custom status or hidden. Support independent private boundaries without a shared Place, schedules, temporary overrides, optional delayed arrival and departure disclosure, and separate current and historical controls. Overlaps default to the most restrictive applicable rule unless explicitly configured otherwise. Ordinary preferences resume on exit. Show active rules to the person sharing, offer recipient previews and integrate with the [Account Experience Simulator](#area-sim) using safe examples. Evaluate rules before distribution. Never disclose a hidden zone’s name or existence, or reconstruct unauthorized locations through history, routes, Timeline, notices, search or Steward. Disclosed guardian management and emergency sharing policies are preserved.
 
 Acceptance example: simulate a private boundary overlapping a named workplace. An authorized label-only recipient sees At Work without coordinates outside the private boundary, no zone identity or location inside it, and the permitted status again after exit. An approximate-only recipient never receives the workplace label. History and derived views cannot reveal the hidden segment.
+
+**Privacy check-up (added 13 December 2026, IDEA-320).** An optional yearly check-up prompts each person to review who sees their location, profile, posts and other shared data, using the [Account Experience Simulator](#account-simulator).
 
 [Decision finder](#decisions)
 
@@ -1386,6 +1414,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Battery-aware sharing with conservation profiles and freshness indicators; battery level shared only by separate permission. (IDEA-043)
 - [ ] Location Privacy Zones: per person and group exact, approximate, city-only, named place, custom status or hidden, with private boundaries and separate current and history controls ([privacy zones](#privacy-zones)). (IDEA-049)
 - [ ] Drive mode on the phone uses the drive state Map already detects ([XC-DRIVE](#xc-drive)). (IDEA-300)
+- [ ] Optional yearly privacy check-up: review who sees your location, profile, posts and other shared data ([06F](#d-06f)). (IDEA-320)
 - [ ] Add a feature…
 
 #### Functions
@@ -1646,6 +1675,10 @@ Disabling supervision stops access to subsequent messages. A guardian who was au
 
 Acceptance example: messages sent before, during and after supervision are A, B and C. After supervision ends, the still-authorized guardian can read only B. Once their guardian authority is revoked, they can no longer read B through supervision.
 
+<a id="account-handover"></a>**Managed Account Handover (added 13 December 2026: IDEA-322, [Q12](#ideas-review); supersedes the earlier recommendation to leave it for later).** A guided handover for coming of age, changing caregiving arrangements and adults moving to independent account management. It starts manually or from a configurable age or date that prompts a review only; rights never change by age alone. The guardian and account holder are told in advance; restrictions and proposed changes are explained; independent credentials and recovery are set up; and existing access, supervised conversations, location and history grants, Health and financial sharing, devices, integrations and guardian settings are reviewed. When the handover completes, guardian management and Chat Supervision end, guardian-specific access is revoked (including to historical supervised messages, as above), managed Launcher restrictions are removed or revised, and personal privacy and sharing controls pass to the account holder. Selected voluntary sharing can continue. Identity, records, history and family membership are preserved, and the person can later join or create another group under the ordinary rules. Exceptional Server Admin safeguards are unchanged.
+
+Acceptance example: a scheduled birthday triggers a review, not a permission change. After independent recovery is set up and the handover completes, the former guardian cannot use supervision to read previously supervised messages. The account holder keeps their history, family calendar and chosen voluntary shares and controls their own privacy.
+
 [Decision finder](#decisions)
 
 <a id="d-06j"></a>
@@ -1715,6 +1748,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Voice message transcripts: on-demand local-first transcription, optional automatic transcription for permitted conversations, labelled as generated, with timestamp navigation, permitted search and separately marked corrections ([06BB](#d-06bb)). (IDEA-064)
 - [ ] Personal and conversation pins with a pinned browser and optional expiry ([06J](#d-06j)). (IDEA-065)
 - [ ] Add sent photos to a FamLogic album ([Picture frame and media](#area-media)). (IDEA-066)
+- [ ] Chat Supervision ends at a completed Managed Account Handover, including access to past supervised messages ([handover](#account-handover)). (IDEA-322)
 - [ ] Add a feature…
 
 #### Functions
