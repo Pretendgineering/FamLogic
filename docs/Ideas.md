@@ -197,7 +197,7 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 | IDEA-244 | **Kid's tablet bedtime wind-down:** dims and switches to a calm page 15 minutes before bedtime. | Smoother bedtimes. | v1.0 · [Launcher, 06AZ](FamLogic-Rebuild.md#d-06az) |
 | IDEA-245 | **Launcher: app requests:** a child asks for a new app; the parent approves from their phone. | Common parental control. | v1.0 · [Launcher, 06AZ](FamLogic-Rebuild.md#d-06az) |
 | IDEA-246 | **Launcher: guest mode** for visitors' children, with a few chosen apps and no family data. | Playdates. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
-| IDEA-247 | **Launcher: car mode** for aftermarket Android head units. See [In the car](#in-the-car). | | proposed |
+| IDEA-247 | **Launcher: car mode** for aftermarket Android head units. See [In the car](#in-the-car). | | v1.0 (as IDEA-304) · [Launcher, Car mode](FamLogic-Rebuild.md#car-mode) |
 | IDEA-248 | **Jellyfin in the Launcher** after v1.0. Documented in [spec §14](FamLogic-Rebuild.md#fut-jellyfin). | | later |
 
 ## Steward and voice
@@ -229,12 +229,12 @@ Taylor's idea: Android car head unit integration. These are ways it could work, 
 
 | ID | Idea | How | Status |
 |---|---|---|---|
-| IDEA-300 | **Drive mode on the phone:** while driving (FamLogic already detects it) or connected to Android Auto, hold non-urgent notifications, auto-reply "Driving, I'll answer soon" in chat if chosen, and read SOS and ride requests aloud. | Phone only, no car app needed. Works with every car. | proposed |
-| IDEA-301 | **Chat in the car:** FamLogic chat messages read aloud by Android Auto, with spoken replies. | Android's standard messaging notifications. Needs Google's messaging track to open up, or the unknown-sources setting. | proposed |
-| IDEA-302 | **Family places in the car:** Home, School and other places, plus "pick up Sam", as destinations that open the car's navigation. | A point-of-interest car app. Must fit Google's category rules. | proposed |
-| IDEA-303 | **One-tap family actions in the car:** "I'm leaving", "On my way to Sam", "Arrived", shown as big buttons. | Possibly the connected-devices (IoT) category; Google may refuse it as a family app. | proposed |
-| IDEA-304 | **Launcher car mode for aftermarket Android head units:** big buttons, a family map, rides, chat read aloud, Steward by voice, and the car's music apps one tap away. | FamLogic Launcher with a new "Car" layout. No Google approval needed; the most capable option. | proposed |
-| IDEA-305 | **Automatic trip logging into Fuel & Mileage** from drives detected by the phone or the car connection. | Fewer manual entries. Pairs with IDEA-205. | proposed |
+| IDEA-300 | **Drive mode on the phone:** while driving (FamLogic already detects it) or connected to Android Auto, hold non-urgent notifications, auto-reply "Driving, I'll answer soon" in chat if chosen, and read SOS and ride requests aloud. | Phone only, no car app needed. Works with every car. | v1.0 · [XC-DRIVE](FamLogic-Rebuild.md#xc-drive) |
+| IDEA-301 | **Chat in the car:** FamLogic chat messages read aloud by Android Auto, with spoken replies. | Android's standard messaging notifications. Needs Google's messaging track to open up, or the unknown-sources setting. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-302 | **Family places in the car:** Home, School and other places, plus "pick up Sam", as destinations that open the car's navigation. | A point-of-interest car app. Must fit Google's category rules. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-303 | **One-tap family actions in the car:** "I'm leaving", "On my way to Sam", "Arrived", shown as big buttons. | Possibly the connected-devices (IoT) category; Google may refuse it as a family app. | later · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-304 | **Launcher car mode for aftermarket Android head units:** big buttons, a family map, rides, chat read aloud, Steward by voice, and the car's music apps one tap away. | FamLogic Launcher with a new "Car" layout. No Google approval needed; the most capable option. | v1.0 · [Launcher, Car mode](FamLogic-Rebuild.md#car-mode) |
+| IDEA-305 | **Automatic trip logging into Fuel & Mileage** from drives detected by the phone or the car connection. | Fewer manual entries. Pairs with IDEA-205. | v1.0 (from Car mode), phone-only later · [Fuel & Mileage, 06AI](FamLogic-Rebuild.md#d-06ai) · [§14](FamLogic-Rebuild.md#later-ideas) |
 
 **Is it useful?** The phone-only drive mode (IDEA-300) and the aftermarket head-unit mode (IDEA-304) give the most for the least risk. Ideas 301 to 303 depend on Google's rules for car apps, which FamLogic doesn't control. A reasonable path: drive mode in v1.0 or soon after, and the rest after v1.0.
 

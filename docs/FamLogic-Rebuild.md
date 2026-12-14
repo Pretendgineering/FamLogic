@@ -47,7 +47,7 @@ This specification is self-contained. The original drafts and owner worksheets a
 11. [Audit record](#audit) · [Discrepancy register](#discrepancies) · [Open owner choices](#open-choices) · [Ideas from the prototype's roadmap](#roadmap-ideas)
 12. [Build plan](#build-plan) · [Architecture](#architecture) · [Repository layout](#repo-layout) · [Technology](#tech-stack) · [Capabilities](#capabilities) · [Data and security](#data-design) · [Sync](#sync) · [Delivery](#delivery) · [CI and releases](#ci-release) · [Build slices](#slices) · [Prototype data](#migration-map) · [Operations](#ops-plan) · [Risks](#risk-register)
 13. [Owner decision queue](#decision-queue)
-14. [After v1.0](#after-v1) · [Jellyfin in the Launcher](#fut-jellyfin) · [In the car](#fut-car) · [Ideas backlog](Ideas.md)
+14. [After v1.0](#after-v1) · [Jellyfin in the Launcher](#fut-jellyfin) · [Android Auto](#fut-car) · [Ideas backlog](Ideas.md)
 
 ### Reading paths
 
@@ -96,10 +96,10 @@ These rules apply to every documentation pass on this specification, by any cont
 
 | Status | How to interpret the catalog |
 |---|---|
-| **Required** | The approved behavior in each workspace, including all seven Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
+| **Required** | The approved behavior in each workspace, including all seven Tools, Trip Planner, on-demand cameras, Immich shared albums, the daily bar, conditional Launcher controls, Launcher Car mode, phone drive mode, editable Health and Budget, Pebble, Face, Index 01, Steward, speech, HTTP and MCP. See [platforms](#d-06be) and [release tests](#d-05c). |
 | **Optional to use** | A household can skip AI, cloud services, special hardware, shared displays, location history, livestock management. That does not remove their approved workflows from v1.0. Ordinary use must work without Google services or an AI provider. |
 | **Conditional** | Qualify sensors, local wake words, background delivery, platform widgets, receipt recognition and device-wide restrictions by tested configuration. Name limitations and alternatives. Never imply enforcement, readings or delivery that cannot be established. |
-| **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays, Jellyfin in the Launcher ([FUT-01](#fut-jellyfin)), car integration ([FUT-02](#fut-car)) and possible managed hosting. No provider selection or date implied. |
+| **Deferred** | Native iOS first, then desired Windows and Linux clients; macOS under consideration. Later: Wear OS, Apple Watch, non-Pebble health providers, continuous contact sync and CardDAV, bank feeds and investment tracking, Home Assistant cameras, additional external album providers, third-party overlays, Jellyfin in the Launcher ([FUT-01](#fut-jellyfin)), Android Auto ([FUT-02](#fut-car)), the other ideas accepted for later ([§14](#later-ideas)) and possible managed hosting. No provider selection or date implied. |
 | **Retired or excluded** | No new standalone TV APK. Preserve historical releases. FamLogic does not record surveillance footage, move money, or require app-store publication. Historical names are search aids, not new products. |
 
 Audit each behavior against its actual surfaces. Record implementation status and verification independently of this scope classification. Use a single decision ID wherever one rule affects several workflows.
@@ -1385,6 +1385,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Road-based arrival prediction where data is available, optional self-hosted routing, manual fallback and stale or unavailable labels. (IDEA-041)
 - [ ] Battery-aware sharing with conservation profiles and freshness indicators; battery level shared only by separate permission. (IDEA-043)
 - [ ] Location Privacy Zones: per person and group exact, approximate, city-only, named place, custom status or hidden, with private boundaries and separate current and history controls ([privacy zones](#privacy-zones)). (IDEA-049)
+- [ ] Drive mode on the phone uses the drive state Map already detects ([XC-DRIVE](#xc-drive)). (IDEA-300)
 - [ ] Add a feature…
 
 #### Functions
@@ -1564,6 +1565,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Distinct alert delivery and acknowledgment states, safety timers and a no-alert rehearsal mode.
 - [ ] Check-in schedules can follow Day Profiles; protected safety checks stay on through profile changes and Away mode ([XC-DAYPROFILES](#xc-dayprofiles)). (IDEA-006, IDEA-007)
 - [ ] Safe Journey: a watched walk or trip with chosen recipients, check-ins, extensions, safe-arrival confirmation, escalation and automatic expiry; builds on [journeys](#journeys). (IDEA-048)
+- [ ] Urgent exceptions to drive mode let safety alerts through as the person configures ([XC-DRIVE](#xc-drive)). (IDEA-300)
 - [ ] Add a feature…
 
 #### Functions
@@ -4148,6 +4150,8 @@ Track partial and full fills, costs, mixed units, distance or hours. Calculate f
 
 Acceptance example: A partial fill alone produces no full-to-full economy figure. Once sufficient readings exist, the calculation includes intervening fills and retrying synchronization creates no duplicate Budget expense.
 
+**Trips from Car mode (added 13 December 2026, IDEA-305, v1.0 part).** Trips detected by a Car mode vehicle profile ([Car mode](#car-mode)) can be logged into Fuel & Mileage after the person confirms them. Logging trips detected by the phone alone is after v1.0 ([§14](#later-ideas)).
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -4163,6 +4167,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Vehicle picker, fill date, meter, quantity, price or total, currency, full versus partial fill, units, notes, cost trend and efficiency.
 - [ ] Optional tile bound to one authorized vehicle, with quick entry and last reliable figure.
 - [ ] Partial and full fill history with mixed-unit support and explicit expense links.
+- [ ] Log a trip detected by a Car mode vehicle profile after confirming it ([06AI](#d-06ai)). (IDEA-305)
 - [ ] Add a feature…
 
 ##### Functions
@@ -4896,6 +4901,10 @@ Acceptance example: yesterday’s completed checklist does not unlock games toda
 
 **Extended 13 December 2026 (IDEA-244, IDEA-245).** A configurable **bedtime wind-down** on managed child tablets dims the screen and switches to a calm page before bedtime, through the Launcher, Day Profiles and conditional access, without abruptly interrupting an active task. **App requests:** a child asks for an app and a guardian approves or declines from their own device; approval enables an app that is already installed, and new installations stay a manual guardian step.
 
+<a id="car-mode"></a>**Car mode (added 13 December 2026: IDEA-304, [Q11](#ideas-review); also covers IDEA-247; supersedes the earlier recommendation to leave it for later, not the rest of [FUT-02](#fut-car)).** A dedicated Car mode inside FamLogic Launcher for compatible aftermarket Android head units. Launcher modes become extensible. Car mode includes vehicle and driver profiles, automatic activation on configured devices, awareness of driving and parked states with separate interfaces, configurable driving restrictions, large customizable Home controls, navigation shortcuts to Places and calendar destinations, family pickup and ride coordination, ETA and departure sharing, media app shortcuts and playback controls, hands-free Steward, the shared voice and notification controls, optional spoken notifications, and vehicle maintenance and fuel information when parked only. It does not approve separate Android Auto apps and does not change the phone drive mode limits ([XC-DRIVE](#xc-drive)).
+
+Acceptance example: on a configured compatible head unit, boot into Car mode with the correct driver profile. Test a saved destination and ETA share. Parked-only maintenance and fuel screens are unavailable while driving. Test mode changes and reconnection without bypassing restrictions.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -4918,6 +4927,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Bedtime wind-down on managed child tablets: dimming and a calm page before bedtime ([06AZ](#d-06az)). (IDEA-244)
 - [ ] App requests from a child, approved or declined by a guardian from their own device; approval enables an installed app only ([06AZ](#d-06az)). (IDEA-245)
 - [ ] Event and announcement overlays inside Launcher screens ([camera events](#camera-events), [announcements](#household-announcements)). (IDEA-242, IDEA-243)
+- [ ] Car mode for compatible aftermarket Android head units, with driver profiles, driving and parked interfaces, navigation shortcuts, ETA sharing, pickup coordination, media controls and hands-free Steward ([Car mode](#car-mode)). (IDEA-304, IDEA-247)
 - [ ] Add a feature…
 
 #### Functions
@@ -4925,13 +4935,14 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] On personal devices, Home returns to the selected personal layout. On a shared TV, never open a private profile without verification. Honor rotation lock; after a deliberate near-quarter turn and stabilization, reorient content while respecting intended physical positions.
 - [ ] Navigate a full app list without a tiny scroll area. Keep restricted apps unavailable from folders, shortcuts and search alike.
 - [ ] Evaluate linked schedules and the correct routine occurrence on every Launcher route, including folders and search.
+- [ ] Boot a head unit into Car mode with the configured driver profile; switch between driving and parked interfaces automatically. (IDEA-304)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Ship both products in FOSS and Google editions. Do not issue a separate TV product. Apply 06AZ across launch routes and document where OS enforcement is unavailable.
+**Rules.** Ship both products in FOSS and Google editions. Do not issue a separate TV product. Apply 06AZ across launch routes and document where OS enforcement is unavailable. In Car mode, parked-only screens (maintenance, fuel) are unavailable while driving, and a mode change or reconnection never bypasses driving restrictions (IDEA-304).
 
 **Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-225 Screen Time, earn extra time: guardian-limited, duplicate-safe star redemption for extra time is already a Launcher requirement ([06AZ](#d-06az)).
 
@@ -4940,7 +4951,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | | |
 |---|---|
 | Key | `launcher` |
-| Records and storage | Launcher device mode, app list, folders, conditions |
+| Records and storage | Launcher device mode, app list, folders, conditions; Car mode: vehicle and driver profiles, configured head units, driving restrictions |
 | Actions | set mode, choose apps, set conditions |
 | Clients | L; W A configure |
 | Tiles | `apps`, `folder` |
@@ -4955,6 +4966,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Test actual Home, not just an orientation probe. Rotate in each direction, lock rotation, reopen an app and press Home. Verify correct page, mode, tile geometry and permitted Apps access.
 - [ ] End free time with a game still open. Block new launches and report the true enforcement level without claiming the app was stopped.
+- [ ] On a configured compatible head unit, boot into Car mode with the correct driver profile. Test a saved destination and ETA share. Parked-only maintenance and fuel screens are unavailable in driving mode. Test mode changes and reconnection without bypassing restrictions. (IDEA-304)
 
 <a id="area-steward"></a>
 ### Steward
@@ -5498,6 +5510,7 @@ Features accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas
 | [XC-DAYPROFILES](#xc-dayprofiles) | Universal Day Profiles, away mode and shared custody | IDEA-007, IDEA-006, IDEA-008 | [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety) |
 | [XC-ANDROID](#xc-android) | Android share target, widgets and Quick Settings | IDEA-011, IDEA-012, IDEA-013 | [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch) |
 | [XC-POLLS](#xc-polls) | Shared polls | IDEA-061 | [Chat](#area-chat) · [Bulletin Board](#area-board) · [Family Feed](#area-feed) · [Family Meetings](#area-meeting) · [Calendar](#area-cal) · [Meals](#area-meals) |
+| [XC-DRIVE](#xc-drive) | Drive mode on the phone | IDEA-300 | [Map](#area-map) · [Safety](#area-safety) · [Launcher](#area-launch) |
 
 <a id="xc-quickadd"></a>
 #### Universal Quick Add
@@ -5755,6 +5768,39 @@ One polling capability that Chat, Bulletin Board, Family Feed, Family Meetings, 
 ##### Acceptance · `QA-XC-POLLS` · not run
 
 - [ ] A participant changes an anonymous vote before closing. After it closes, an authorized participant adds the winner to Meal Planner; non-members cannot see the poll or individual votes. (IDEA-061)
+
+<a id="xc-drive"></a>
+#### Drive mode on the phone
+
+`XC-DRIVE` · v1.0 · owner ideas review, 13 December 2026 ([§13](#ideas-review)) · IDEA-300 · [Back to cross-cutting features](#cross-cutting)
+
+An optional phone-only drive mode that keeps FamLogic quiet while someone drives. It needs no Android Auto and no special hardware.
+
+**Approved scope.** FamLogic detects driving automatically, holds nonurgent FamLogic notifications, offers a passenger override, respects the person's configured urgent exceptions and summarizes the held items after the drive. Driving status is never disclosed automatically. Driving-specific auto-replies and spoken alerts are not part of v1.0. A head-unit Launcher is a separate decision ([Car mode](#car-mode)).
+
+##### Features
+
+- [ ] Optional drive mode that holds nonurgent FamLogic notifications while driving and summarizes them afterwards. (IDEA-300)
+- [ ] Passenger override and configurable urgent exceptions. (IDEA-300)
+- [ ] Add a feature…
+
+##### Functions
+
+- [ ] Turn drive mode on or off and choose which alerts still come through while driving. (IDEA-300)
+- [ ] Say “I'm a passenger” to release held notifications for this trip. (IDEA-300)
+- [ ] Add a function…
+
+##### Owner notes and ideas
+
+- Add notes here…
+
+**Rules.** Drive mode is off until the person turns it on. It never sends an auto-reply, speaks message details or broadcasts that the person is driving. Emergency alerts follow the person's configured exceptions.
+
+**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Map](#area-map) · [Safety](#area-safety) · [Launcher](#area-launch)
+
+##### Acceptance · `QA-XC-DRIVE` · not run
+
+- [ ] With drive mode enabled, hold a routine alert, apply the user’s configured emergency exceptions, and show a summary after the trip. A passenger can opt out. No auto-reply, spoken details or status broadcast occurs. (IDEA-300)
 
 <a id="coverage"></a>
 ### 8.4 Prove coverage
@@ -6807,6 +6853,10 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-240 Presence-aware display (later part) | Wake a display with a camera-free motion sensor. It never identifies the person approaching. | Wake and page choice by tap or schedule ([06AX](#d-06ax)). |
 | IDEA-246 Launcher guest mode | A guest mode for visitors' children, once isolation from other Android apps and family data can be demonstrated. | Managed profiles and conditional access ([06AZ](#d-06az)). |
 | IDEA-282 Wear OS companion | A Wear OS companion with check-in, SOS, who's home and nudges. | Deferred until Pebble, FamLogic Face and Index 01 are validated ([06AT](#d-06at)). |
+| IDEA-301 Chat in the car | Android Auto chat. | Spoken notifications in Launcher [Car mode](#car-mode). |
+| IDEA-302 Family places in the car | Android Auto destination integration. | Navigation shortcuts in Launcher [Car mode](#car-mode). |
+| IDEA-303 One-tap family actions in the car | Projected Android Auto actions. | Departure and pickup controls in Launcher [Car mode](#car-mode). |
+| IDEA-305 Automatic trip logging (later part) | Logging trips detected by the phone alone. | Confirmed trips from Car mode ([06AI](#d-06ai)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
@@ -6839,10 +6889,10 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 **Still to decide when it's picked up:** whether stage 1 alone is worth shipping; whether one Jellyfin user per display or per person on shared screens; how Screen Time treats a film that runs past the limit; whether other media servers (Plex, Emby, Kodi) are wanted.
 
 <a id="fut-car"></a>
-### FUT-02 · FamLogic in the car
+### FUT-02 · Android Auto
 
-**Status:** owner idea, 13 December 2026, being explored. Not approved for any release. The options, with what each depends on, are in [`docs/Ideas.md`, In the car](Ideas.md#in-the-car).
+**Status:** owner idea, 13 December 2026. After the ideas review the same day ([Q01, Q11](#ideas-review)), phone drive mode ([XC-DRIVE](#xc-drive)) and Launcher [Car mode](#car-mode) are part of v1.0. What stays here, for after v1.0, is Android Auto: chat (IDEA-301), destinations (IDEA-302) and projected actions (IDEA-303). Logging trips detected by the phone alone (IDEA-305) is also later. The options are in [`docs/Ideas.md`, In the car](Ideas.md#in-the-car).
 
-**What v1.0 must leave room for:** the drive state the phone already reports ([Map](#area-map)) is exposed as a signal other features can use (notification holding, auto-reply, ride sharing), and the Launcher's modes ([06AZ](#d-06az)) can gain a new one without reworking setup.
+**What v1.0 must leave room for:** the drive state the phone reports ([Map](#area-map)) is a signal other features can use (drive mode in v1.0; Android Auto later), and Car mode's destinations, pickup and spoken notifications ([Car mode](#car-mode)) are built so an Android Auto surface could reuse them.
 
-**Still to decide:** whether a phone-only drive mode belongs in v1.0; whether a Launcher car mode for aftermarket head units is wanted; whether to try Google's car app categories at all, given that they need Google's approval.
+**Still to decide:** whether to try Google's car app categories at all, given that they need Google's approval.
