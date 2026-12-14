@@ -5504,8 +5504,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Backup destinations: local, network, USB, S3-compatible and SFTP, each with its schedule, retention and health, plus monthly restore tests ([backup destinations](#backup-destinations)). (IDEA-340)
 - [ ] Guided remote access in setup and administration, with diagnostics and sanitized reports ([remote access](#remote-access)). (IDEA-343)
 - [ ] Server health Home tile for Server Admins, with details behind elevation ([06BD](#d-06bd)). (IDEA-341)
-- [ ] Docker Compose and TrueNAS installation paths ([§12.11](#slices)). (IDEA-342)
-- [ ] Local, resettable demo mode with synthetic families ([§12.11](#slices)). (IDEA-344)
+- [ ] Docker Compose and TrueNAS installation paths ([§12.11](#ops-plan)). (IDEA-342)
+- [ ] Local, resettable demo mode with synthetic families ([§12.11](#ops-plan)). (IDEA-344)
 - [ ] Add a feature…
 
 #### Functions
@@ -6914,7 +6914,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-302 Family places in the car | Android Auto destination integration. | Navigation shortcuts in Launcher [Car mode](#car-mode). |
 | IDEA-303 One-tap family actions in the car | Projected Android Auto actions. | Departure and pickup controls in Launcher [Car mode](#car-mode). |
 | IDEA-305 Automatic trip logging (later part) | Logging trips detected by the phone alone. | Confirmed trips from Car mode ([06AI](#d-06ai)). |
-| IDEA-342 One-line installers (later part) | One-line installers for Unraid, Proxmox, Synology, Raspberry Pi and others. | Docker Compose and TrueNAS paths ([§12.11](#slices)). |
+| IDEA-342 One-line installers (later part) | One-line installers for Unraid, Proxmox, Synology, Raspberry Pi and others. | Docker Compose and TrueNAS paths ([§12.11](#ops-plan)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
