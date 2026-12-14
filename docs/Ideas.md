@@ -204,13 +204,13 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-260 | **Morning briefing by voice** on a display or phone: weather, today's events, who's doing what. | Hands-free start to the day. | proposed |
-| IDEA-261 | **Steward suggestions** shown as cards, never acted on without a tap ("Bins go out tonight and nobody's assigned"). | Helpful without being pushy. | proposed |
-| IDEA-262 | **Explain why:** Steward can answer "why can't Sam see this?" from the access summary. | Permissions become understandable. | proposed |
-| IDEA-263 | **Steward memory notes** the person can read and delete ("prefers vegetarian meals"). | Useful, transparent memory. | proposed |
-| IDEA-264 | **Steward for children** with a simpler voice, picture answers and only child-safe actions. | Young children use voice best. | proposed |
-| IDEA-265 | **Model health page:** how fast the local model answers on this server, and the test-set score, with a suggestion when it's too slow. | Self-hosters need to pick models. | proposed |
-| IDEA-266 | **Voice profiles** to tell household members apart on shared displays, opt-in and never used for authorization of sensitive actions. | Shared-device identity ([04B](FamLogic-Rebuild.md#d-04b)). | proposed |
+| IDEA-260 | **Morning briefing by voice** on a display or phone: weather, today's events, who's doing what. | Hands-free start to the day. | v1.0 (already required) · [Steward, 06BA](FamLogic-Rebuild.md#d-06ba) |
+| IDEA-261 | **Steward suggestions** shown as cards, never acted on without a tap ("Bins go out tonight and nobody's assigned"). | Helpful without being pushy. | v1.0 · [Steward suggestions](FamLogic-Rebuild.md#steward-suggestions) |
+| IDEA-262 | **Explain why:** Steward can answer "why can't Sam see this?" from the access summary. | Permissions become understandable. | v1.0 (already required) · [Steward, 06BA](FamLogic-Rebuild.md#d-06ba) |
+| IDEA-263 | **Steward memory notes** the person can read and delete ("prefers vegetarian meals"). | Useful, transparent memory. | v1.0 (already required) · [Steward, 06BA](FamLogic-Rebuild.md#d-06ba) |
+| IDEA-264 | **Steward for children** with a simpler voice, picture answers and only child-safe actions. | Young children use voice best. | v1.0 · [Voice, 06BB](FamLogic-Rebuild.md#d-06bb) |
+| IDEA-265 | **Model health page:** how fast the local model answers on this server, and the test-set score, with a suggestion when it's too slow. | Self-hosters need to pick models. | v1.0 · [Server, 06BD](FamLogic-Rebuild.md#d-06bd) |
+| IDEA-266 | **Voice profiles** to tell household members apart on shared displays, opt-in and never used for authorization of sensitive actions. | Shared-device identity ([04B](FamLogic-Rebuild.md#d-04b)). | v1.0 (already required) · [Shared devices, 04B](FamLogic-Rebuild.md#d-04b) |
 
 ## Watch and wearables
 

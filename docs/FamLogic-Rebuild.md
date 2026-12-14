@@ -5017,6 +5017,10 @@ FamLogic presents an expiring approval card showing the requesting agent, exact 
 
 Acceptance example: a conversational yes to a bulk deletion leaves it pending. Denying the card or letting it expire deletes nothing. Independent approval permits only the reviewed operation.
 
+<a id="steward-suggestions"></a>**Steward suggestions (added 13 December 2026, IDEA-261).** Opt-in proactive suggestion cards with a plain explanation, a why-shown detail, permitted source links and actions, and accept, edit, dismiss, snooze and do-not-suggest-again controls, with optional feedback and preference memory the person controls. People configure categories, frequency, quiet hours and immediate or digest delivery. Cards appear in an inbox, an optional Home tile, notifications per preference, display-safe suggestions on permitted displays, optional Pebble notices and morning and evening briefings. Nothing happens without an explicit interaction: the change is previewed, access is checked again and state recorded, mandatory independent approval under 02J and this decision still applies, and the result is verified by readback, with undo where appropriate. Stale or duplicate cards expire. No artificial engagement, guilt or undue urgency, and a dismissed suggestion does not return unless something meaningful has changed. A suggestion confers no authority.
+
+Acceptance example: when someone assigns the bins, the unassigned-task card is retired; an old tap cannot override that assignment or bypass independent approval; dismissed cards do not recur unchanged.
+
 [Decision finder](#decisions)
 
 <a id="d-06ba"></a>
@@ -5062,6 +5066,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Text, dictation and optional hands-free call; scoped context, concise wiki answers, confirmations, verified receipts and bounded undo.
 - [ ] Hide the Steward entry at the top of Chat without disabling Steward elsewhere. Use a small expressive orb at upper right while in chat.
 - [ ] Cross-module plans, optional briefings, controlled memory and version-matched help.
+- [ ] Suggestion cards, opt-in, with why-shown details, accept, edit, dismiss, snooze and do-not-suggest-again, in an inbox, an optional Home tile, notifications or a digest ([suggestions](#steward-suggestions)). (IDEA-261)
 - [ ] Add a feature…
 
 #### Functions
@@ -5070,22 +5075,23 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Send a message, create a task and post to a display as different operations. Never substitute one for another.
 - [ ] Identify each provider and disclosure boundary. Follow per-module policy before any transmission. Consent cannot bypass Local processing only. No silent fallback.
 - [ ] Clarify ambiguous destinations, check each operation, verify the saved result and identify unfinished actions.
+- [ ] Accept a suggestion card: preview the change, revalidate access, apply and read back the result. (IDEA-261)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Enforce the same authorization and read-back as regular clients. Bind actions to requester, membership and conversation, not a global service identity. Keep one person's history out of another session and prevent instruction text in imported notes from changing policy.
+**Rules and implementation notes.** Enforce the same authorization and read-back as regular clients. Bind actions to requester, membership and conversation, not a global service identity. Keep one person's history out of another session and prevent instruction text in imported notes from changing policy. A suggestion card confers no authority; acting on it goes through the same checks and approvals as any other request (IDEA-261).
 
-**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-009 Weekly review: use this as an example of authorized opt-in weekly summaries ([06BA](#d-06ba)); a fixed Sunday schedule is not a new launch requirement.
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-009 Weekly review: use this as an example of authorized opt-in weekly summaries ([06BA](#d-06ba)); a fixed Sunday schedule is not a new launch requirement. IDEA-260 morning briefing by voice ([06BA](#d-06ba); use the display’s audience and speech limits, not the owner’s); IDEA-262 explain why ([06BA](#d-06ba); version-matched explanations that never reveal restricted content); IDEA-263 memory notes the person can read and delete ([06BA](#d-06ba)).
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `agents` |
-| Records and storage | Steward settings per group (model, processing policy per module), conversation (encrypted, short retention), pending confirmations |
+| Records and storage | Steward settings per group (model, processing policy per module), conversation (encrypted, short retention), pending confirmations; suggestion card (category, reason, sources, state, expiry); suggestion preferences |
 | Actions | ask, confirm, undo |
 | Clients | W A L D (display grant only); P via voice |
 | Tiles | Steward button (not a tile) |
@@ -5100,6 +5106,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Ask for an assignment to a child while a similarly named display exists. Only the confirmed task is created; an unavailable action gets a truthful failure, never an invented success.
 - [ ] During meal planning let a reminder fail after grocery creation. Retry only the failed step without another grocery entry.
+- [ ] When someone assigns the bins, retire the unassigned-task card. An old tap cannot override that assignment or bypass independent approval. Dismissed cards do not recur unchanged. (IDEA-261)
 
 <a id="area-voice"></a>
 #### Speech, dictation and read-aloud
@@ -5129,6 +5136,8 @@ Provide accessible input and speech throughout the product without making an ope
 
 **Acceptance example (QA-VOICE):** use fictional speech with a mid-sentence pause and verify one complete request. Interrupt the response without submitting Steward’s voice as a new request. Mute, disconnect and reconnect; verify capture stops and remains muted. Confirm an Easy Viewing routine step reads aloud on request without exposing a private reminder. With local-only processing unavailable, verify there is no cloud transmission.
 
+**Steward child preset (added 13 December 2026, IDEA-264).** A preset with a simpler voice, picture-supported answers and a restricted child-safe action set, always within the child’s existing permissions, with its own tests.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -5149,6 +5158,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Compact gender, accent and tone selectors, independent manual preview per settings group, rate control from 50% to at least 300% where supported, new-user default 100%.
 - [ ] Call, push and tap modes, accessibility read-aloud, local opt-in wake detection and separate speech providers.
 - [ ] Voice message transcription for Chat, local-first and on demand, labelled as generated ([Chat](#area-chat)). (IDEA-064)
+- [ ] Steward child preset: simpler voice, picture-supported answers and a child-safe action set within existing permissions ([06BB](#d-06bb)). (IDEA-264)
 - [ ] Add a feature…
 
 ##### Functions
@@ -5164,6 +5174,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - Add notes here…
 
 **Rules.** Compare phone, server and browser speech endpointing. Do not transmit unclassified speech before its processing policy is safe. Apply 04C independently to spoken output. Keep mute through reconnect.
+
+**Ideas already covered here** (owner review, [13 December 2026](#ideas-review)): IDEA-266 voice profiles on shared displays ([04B](#d-04b)): a voice match may suggest a profile; test that a voice match alone never authorizes a sensitive action.
 
 ##### Build contract
 
@@ -5185,6 +5197,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] With fictional prerecorded speech, pause mid-sentence, then finish. Confirm a single complete request, no recognition of the reply, no playback on option change and immediate recording stop on hang-up.
 - [ ] A shared speaker requests a sensitive result. Without appropriate disclosure rights, neither the answer nor private metadata is spoken.
+- [ ] With the child preset on a Cedar child’s tablet, answers use pictures and the simpler voice, and an action outside the child-safe set or the child’s permissions is refused. (IDEA-264)
+- [ ] A voice match alone never authorizes a sensitive action on a shared display. (IDEA-266)
 
 <a id="area-api"></a>
 ### AI & API access
@@ -5396,6 +5410,8 @@ Acceptance example: a failed upgrade follows a new calendar entry and an access 
 
 **Acceptance example (QA-OPS):** simulate loss of the server and boot drive. On a clean installation, an authorized operator uses the separately protected kit and a usable backup to restore into isolation. Verify encrypted records, attachments and access rules; flag a previously revoked grant and require cutover confirmation. Reconnect a client and measure recovery against 05D. Verify a Group Admin cannot export raw backups or start a restore. This is a required drill, not a completed test.
 
+**Model health page (added 13 December 2026, IDEA-265).** An admin page showing the local model’s response latency and its score on the synthetic test set, with guidance when it is too slow. It is separate from server health.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -5417,6 +5433,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Setup health, storage location, backups, restore rehearsal, diagnostics, provider configuration, update status, trusted Android downloads and edition-aware installation help.
 - [ ] Show what a backup includes and excludes, last verified restore, free-space problems and service state without exposing family records.
 - [ ] Guided setup, independently protected recovery kit, elevated administration and update verification.
+- [ ] Model health page: local model latency and synthetic test-set score, with guidance when too slow, separate from server health ([06BD](#d-06bd)). (IDEA-265)
 - [ ] Add a feature…
 
 #### Functions
