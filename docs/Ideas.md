@@ -1,6 +1,6 @@
 # FamLogic ideas backlog
 
-Ideas for improving FamLogic, gathered before the v1.0 build starts. **Nothing here is approved.** The owner accepts, changes or drops each idea. An accepted idea moves into [the specification](FamLogic-Rebuild.md): into a workspace's Features or Functions for v1.0, or into [§14 After v1.0](FamLogic-Rebuild.md#after-v1) for later. Then its line here is marked with where it went.
+Ideas for improving FamLogic, gathered before the v1.0 build starts. **An idea is not approved while its status is `proposed`.** The owner accepts, changes or drops each idea. An accepted idea moves into [the specification](FamLogic-Rebuild.md): into a workspace's Features or Functions for v1.0, or into [§14 After v1.0](FamLogic-Rebuild.md#after-v1) for later. Then its line here is marked with where it went.
 
 **How ideas are reviewed** (owner's choice, 13 December 2026): the Hermes project manager does the first pass, once it's running.
 
@@ -10,6 +10,8 @@ Ideas for improving FamLogic, gathered before the v1.0 build starts. **Nothing h
 4. Merging the pull request accepts the suggestions it lists. Ideas accepted for v1.0 or later then move into the spec through ordinary pull requests, and their lines here are marked with where they went.
 
 **Status values:** `proposed` (not reviewed) · `v1.0` (accepted into the spec) · `later` (accepted for after v1.0) · `dropped` (with a reason).
+
+**Owner review, 13 December 2026:** Taylor decided every idea from IDEA-001 to IDEA-403, and the outcomes are now in the spec ([§13 Ideas backlog review](FamLogic-Rebuild.md#ideas-review)). Each line's status links to where the idea went. `v1.0 (already required)` means the spec already covered it; a split idea names its v1.0 part and its later part. Ideas added from now on start as `proposed`.
 
 **Adding an idea:** give it the next free number in its area, one or two plain sentences, and why it would help. Agents add ideas here, never straight into the spec. Owner notes inside the spec's workspaces stay the owner's own.
 
