@@ -2029,6 +2029,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] A birthday and anniversary layer, toggled on its own, from permitted profile and contact birthdays, weddings, adoptions, pet birthdays and adoption dates, and custom significant dates, deduplicated, with advance reminders. (IDEA-084)
 - [ ] Advisory conflict hints for rides, travel time, absences, routines and pickup or work clashes, without AI ([06Q](#d-06q)). (IDEA-085)
 - [ ] When an event of a chosen category or series is created, offer the linked packing template for review ([Checklists](#area-check)). (IDEA-083)
+- [ ] Temporary dietary restrictions from event RSVPs feed meal planning ([dietary](#dietary)). (IDEA-125)
 - [ ] Add a feature…
 
 #### Functions
@@ -2461,6 +2462,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Weekly fairness view for authorized adults with a configurable effort measure; adult chores count, excused days don't; no leaderboard ([06W](#d-06w)). (IDEA-101)
 - [ ] Chore marketplace: Open chores with optional bonus stars that can grow until claimed, optional fallback to rotation and claim release ([06W](#d-06w)). (IDEA-102)
 - [ ] Seasonal chores with yearly active date ranges, optionally following Day Profiles ([06W](#d-06w)). (IDEA-111)
+- [ ] The rotation engine also rotates meal cooks for a linked meal plan ([Meals](#area-meals)). (IDEA-129)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2825,6 +2827,12 @@ Offer weekly planning, leftovers, serving counts, shared display views and a sho
 
 Acceptance example: A household plans weekly servings and leftovers, previews the shopping list and displays the menu in the kitchen without creating a nutrition log.
 
+<a id="dietary"></a>**Dietary integration (added 13 December 2026: IDEA-125, [Q07](#ideas-review) option C, superseding the initial later recommendation).** Match explicitly shared per-person tags against recipes and ingredients, filter for diners and flag potential conflicts in meal plans. Tags cover allergies, intolerances, religious and ethical restrictions, dislikes and custom categories, each as required exclusion, strong preference or ordinary preference. Support potential substitutions for review, meal variations, Shopping List product conflict flags, Pantry filters, temporary guest restrictions from event RSVPs and optional Steward help. Dietary matching works without AI. An optional Health link requires explicit authorization for selected information only. Using a restriction is separate from access to the underlying medical details. No automatic disclosure on displays. Unknown ingredients are unverified, never presumed safe. FamLogic never guarantees an allergen-free meal. AI-generated substitutions need human review.
+
+**Also added 13 December 2026:** non-AI **meal rotation suggestions** from meal history that avoid recent repeats, with optional preference tuning (IDEA-124); an optional daily **Who's home for dinner?** poll through [shared polls](#xc-polls) with a response deadline that updates the meal's serving count (IDEA-128); and a **cook** assigned to meal slots, optionally rotating through the chore rotation engine linked to the meal plan, without a second rotation editor (IDEA-129).
+
+Acceptance example (IDEA-125): an authorized planner sees a required peanut exclusion and a potential recipe conflict without seeing the underlying diagnosis. An unknown sauce remains unverified. Without Steward the planner can still check meals and filter recipes. An unapproved display reveals no private restriction.
+
 [Decision finder](#decisions)
 
 #### What the prototype does
@@ -2842,6 +2850,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Week view, configurable meal slots, recipes, servings, leftovers, shopping handoff and an optional display tile.
 - [ ] Keep a shared dinner plan distinct from a private food or nutrition log.
 - [ ] Weekly planning, leftovers and optional individual nutrition logs.
+- [ ] Per-person dietary tags matched against recipes, meal plans, shopping and pantry, with required, strong and ordinary levels ([dietary](#dietary)). (IDEA-125)
+- [ ] Meal rotation suggestions from history, avoiding recent repeats, without AI. (IDEA-124)
+- [ ] Optional daily “Who's home for dinner?” poll that sets the serving count. (IDEA-128)
+- [ ] Cook assignment on meal slots, optionally rotating with the chore rotation engine. (IDEA-129)
 - [ ] Add a feature…
 
 #### Functions
@@ -2849,20 +2861,22 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Choose a recipe or enter a simple description, change servings, move a meal and preview missing ingredients.
 - [ ] Send selected ingredients once to a chosen checklist. Do not change stock until the user records an actual purchase or consumption.
 - [ ] Carry an authorized leftover forward without asserting that anyone ate the original dinner.
+- [ ] Flag a meal that conflicts with a diner's required exclusion and offer reviewed substitutions or a variation. (IDEA-125)
+- [ ] When the dinner poll closes, update the meal's serving count from the answers. (IDEA-128)
 - [ ] Add a function…
 
 #### Owner notes and ideas
 
 - Add notes here…
 
-**Rules and implementation notes.** Keep a stable link between meal slot, recipe revision and generated checklist rows. Do not assume everyone ate a planned meal or broadcast dietary restrictions through a tile.
+**Rules and implementation notes.** Keep a stable link between meal slot, recipe revision and generated checklist rows. Do not assume everyone ate a planned meal or broadcast dietary restrictions through a tile. A planner may use a restriction without seeing the medical detail behind it. Unknown ingredients are labelled unverified. Restrictions never appear on a shared display unless that display is authorized for them.
 
 #### Build contract
 
 | | |
 |---|---|
 | Key | `meals` |
-| Records and storage | Week plan with slots, meal entries linked to recipes, wrap-up setting |
+| Records and storage | Week plan with slots, meal entries linked to recipes, wrap-up setting; dietary tags per person (sensitive when linked to Health); meal cook assignment; dinner poll |
 | Actions | plan week, assign cook, add to shopping, view |
 | Clients | W A L D; I |
 | Tiles | `meals` |
@@ -2877,6 +2891,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Move a dinner from Tuesday to Thursday and reopen its shopping preview. No duplicate ingredients are added; the old display date refreshes.
 - [ ] Plan a shared dinner. No individual health entry appears without an authorized logging action.
+- [ ] An authorized planner sees a required peanut exclusion and a potential recipe conflict without seeing the underlying diagnosis. An unknown sauce remains unverified. Without Steward the planner can still check meals and filter recipes. An unapproved display reveals no private restriction. (IDEA-125)
 
 <a id="area-recipes"></a>
 #### Recipes
@@ -2896,6 +2911,10 @@ Save the chosen recipe version with each planned meal. Offer an explicit update 
 
 Acceptance example: Editing a recipe after shopping leaves the planned ingredients unchanged until the planner explicitly updates that meal.
 
+**Extended 13 December 2026 (IDEA-120, IDEA-121, IDEA-122, [§13](#ideas-review)).** **Import from a web page** using schema.org Recipe data, with a preview and source attribution; page content is treated strictly as data, never as instructions. **Cooking Mode** is distraction-free, with adjustable large text and touch targets, optional screen-awake, step-by-step instructions with step-specific quantities, ingredient and preparation checklists, concurrent cooking timers through [Timers & Stopwatches](#area-tools), hands-free navigation and timer commands, optional read-aloud, preserved progress and authorized cross-device continuation. It works offline for locally available recipes without Steward or AI; Steward help is optional. **Scaling and conversion** by servings or a custom factor, metric and US customary units, fractions and kitchen-friendly formatting, Fahrenheit and Celsius, personal unit preferences and a confirmed shopping-list recalculation. The source and non-numeric amounts are preserved; uncertain or incompatible conversions are flagged; ingredient-specific mass and volume conversions are used only with reliable information. Cooking time and temperature are not scaled automatically.
+
+Acceptance examples: with Steward off, open a locally available recipe offline, advance by touch, and start two timers. Resume after interruption without losing the step or checkmarks; once synced, continue from another authorized device (IDEA-121). Scale a recipe and verify that numeric ingredient amounts adjust but seasoning to taste, cooking time, temperature and the saved original do not. An unsupported cups-to-grams conversion is flagged; the shopping list changes only after confirmation (IDEA-122).
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2912,6 +2931,9 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Yield, ingredient groups, quantities and units, instructions, source, notes and optional nutrition data.
 - [ ] Large step view with a deliberate way to keep a screen awake and return to the current step.
 - [ ] Pinned versions in meal plans and authorized spoken preparation steps.
+- [ ] Import a recipe from a web page's schema.org Recipe data, with preview and source attribution ([06AC](#d-06ac)). (IDEA-120)
+- [ ] Cooking Mode: large text, screen awake, one step at a time with its quantities, checklists, several timers, hands-free next and read-aloud, resumable on another device ([06AC](#d-06ac)). (IDEA-121)
+- [ ] Scaling by servings or factor and unit conversion with flagged uncertain conversions ([06AC](#d-06ac)). (IDEA-122)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2919,13 +2941,15 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Scale servings while preserving author text and nonnumeric instructions.
 - [ ] Select ingredients to add, link to meal slots and print an authorized version without navigation or private annotations.
 - [ ] Compare a newer recipe to the planned version and offer a deliberate update.
+- [ ] Share a recipe page from another app or paste its address; review the imported fields before saving ([XC-ANDROID](#xc-android)). (IDEA-120, IDEA-011)
+- [ ] Confirm before a scaled recipe changes the shopping list. (IDEA-122)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
 
 - Add notes here…
 
-**Rules.** Keep authored quantities canonical. Flag ambiguous units. Pin the scheduled recipe revision. Show meaningful changes and require an explicit update before recalculating the plan.
+**Rules.** Keep authored quantities canonical. Flag ambiguous units. Pin the scheduled recipe revision. Show meaningful changes and require an explicit update before recalculating the plan. Imported page text is data: an instruction inside a recipe page is stored as recipe text and never acted on ([§9.4](#s9)). Scaling never rewrites the saved original.
 
 ##### Build contract
 
@@ -2947,6 +2971,9 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Double servings on a recipe with a numeric amount and a seasoning marked to taste. Only the numeric amount scales; the original recipe remains unchanged.
 - [ ] Edit an ingredient after shopping. The planned version and purchased quantities stay unchanged until explicitly revised.
+- [ ] Import a page whose description contains an instruction to change a member's permissions; the text is saved as recipe content and nothing else changes. (IDEA-120)
+- [ ] With Steward off, open a locally available recipe offline, advance by touch, and start two timers. Resume after interruption without losing the step or checkmarks. Once synced, continue from another authorized device. (IDEA-121)
+- [ ] Scale a recipe and verify that numeric ingredient amounts adjust but seasoning to taste, cooking time, temperature and the saved original do not. An unsupported cups-to-grams conversion is flagged; the shopping list changes only after confirmation. (IDEA-122)
 
 <a id="area-pantry"></a>
 #### Pantry and shopping
@@ -2966,6 +2993,10 @@ Suggest shortages and combine compatible quantities. Checking off an item does n
 
 Acceptance example: Two recipes call for milk in compatible units. The list combines the quantities and flags a shortage. Checking off milk alone changes neither stock nor expenses.
 
+**Extended 13 December 2026 (IDEA-123, IDEA-126, IDEA-127, [§13](#ideas-review)).** **What can I make?** matches recipes to recorded pantry stock, using compatible quantities and dietary rules, and flags missing ingredients; it works without AI. **Store aisle order:** a manually set aisle or category order per store (as in Pebble Shopping Mode, [06AT](#d-06at)); learning the order automatically is after v1.0. **Use-by tracking** covers multiple batches, optional expiration, use-by and best-before dates, purchase and opening dates, with configurable reminders, a Use Soon filter and Home tile, optional Family Display, ingredient-based recipe filters, Meal Planner prioritization and optional Steward suggestions; deliberate consumed, discarded, donated and frozen actions; optional food-waste history and estimated cost of waste where cost data exists. Date labels are distinguished. FamLogic never certifies food safety or removes stock because a date passed.
+
+Acceptance example (IDEA-127): store two batches with distinct dates, see only the relevant batch in Use Soon, and confirm that passing the date does not decrement stock. Mark a batch discarded and estimate waste only from available cost data.
+
 [Decision finder](#decisions)
 
 ##### What the prototype does
@@ -2982,6 +3013,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Stock items, quantities, categories, storage location, optional expiry and purchase history.
 - [ ] Compact Add to pantry dropdown with highlighted selections and a separate confirmation action.
 - [ ] Shortage suggestions and a purchase review distinct from checking items off.
+- [ ] “What can I make?” from recorded stock with compatible quantities and dietary rules, flagging missing ingredients, without AI ([06AD](#d-06ad)). (IDEA-123)
+- [ ] Store lists with a manually set aisle or category order ([06AD](#d-06ad)). (IDEA-126)
+- [ ] Batches with use-by, best-before, purchase and opening dates; Use Soon filter and tile; consumed, discarded, donated and frozen actions; optional waste history ([06AD](#d-06ad)). (IDEA-127)
+- [ ] Product conflict flags from dietary tags on shopping items and pantry filters ([Meals](#area-meals)). (IDEA-125)
 - [ ] Add a feature…
 
 ##### Functions
@@ -2989,6 +3024,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Check a shopping line, select what actually came home, adjust amount and confirm.
 - [ ] Reconcile compatible units; leave a review row if a bag cannot be reliably converted to a weight. Make optional receipt or Budget linkage explicit.
 - [ ] Combine compatible quantities, flag uncertain units and require confirmation before recording receipt or stock changes.
+- [ ] Passing a date only reminds; stock changes only when someone marks the batch used, discarded, donated or frozen. (IDEA-127)
 - [ ] Add a function…
 
 ##### Owner notes and ideas
@@ -3002,10 +3038,10 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | | |
 |---|---|
 | Key | `meals.pantry` |
-| Records and storage | Stock item by category, dated adjustments, shopping list link |
+| Records and storage | Stock item by category, dated adjustments, shopping list link; stock batches with dates and dispositions; store aisle order |
 | Actions | adjust stock, scan or look up, move to shopping |
 | Clients | W A L; I |
-| Tiles | `quickadd` (shopping) |
+| Tiles | `quickadd` (shopping); `pantry.usesoon` |
 | Jobs and notifications | Low-stock suggestions |
 | When switched off | Follows Meals |
 | Slice | [S22](#slices) |
@@ -3017,6 +3053,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 - [ ] Retry a purchase after connection loss. One pantry increment appears; private pricing never reaches the shared stock list.
 - [ ] Retry a confirmed purchase from an offline client. No second stock increment or charge is created.
+- [ ] Store two batches with distinct dates, see only the relevant batch in Use Soon, and confirm that passing the date does not decrement stock. Mark a batch discarded and estimate waste only from available cost data. (IDEA-127)
 
 <a id="area-profiles"></a>
 ### Profiles
@@ -3293,6 +3330,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Opt-in walks, runs, cycling, steps, sleep, meals and macros, water, body measurements, workouts and a separately controlled cycle tracker.
 - [ ] Distinguish manually entered, imported and estimated figures. Show source and freshness; do not make clinical judgments.
 - [ ] Private manual tracking, caregiver coordination and opt-in Pebble metrics.
+- [ ] Optional, explicitly authorized link from selected Health details to dietary tags; the planner sees the restriction, not the diagnosis ([dietary](#dietary)). (IDEA-125)
 - [ ] Add a feature…
 
 #### Functions
@@ -6535,6 +6573,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-051 Weather on the map (later part) | Interactive radar layers, animation and detailed weather overlays, pending suitable sources and permissions. | Place, journey and trip weather summaries and warnings ([06AO](#d-06ao)). |
 | IDEA-063 Message translation | On-demand, local-first translation of messages, labelled as machine-generated, with no silent transmission of private conversations to external providers. | Original message text is preserved and the message model leaves room for a translation layer; interface localization is v1.0 scope (IDEA-382, [§6](#s6)). |
 | IDEA-082 Carpool rotation | Rotating carpools with families outside FamLogic. Needs a design for delegated pickup authority, trusted confirmations and changes beyond guest invitations. | Who's driving ([06Q](#d-06q)) and custody schedules ([XC-DAYPROFILES](#xc-dayprofiles)) cover coordination within one server. Guest invitation pages grant no pickup authority. |
+| IDEA-126 Shopping list sorted by aisle (later part) | Aisle order learned automatically from the order items are checked. | Manually set aisle or category order per store ([06AD](#d-06ad)). |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher

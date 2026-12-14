@@ -119,16 +119,16 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 
 | ID | Idea | Why | Status |
 |---|---|---|---|
-| IDEA-120 | **Recipe import from a web page** (schema.org Recipe data), with the page's text treated as data, never instructions. | The way most recipes arrive. | proposed |
-| IDEA-121 | **Cooking mode:** big text, screen stays on, step by step, timers per step, hands-free "next" by voice. | Kitchen tablets and displays. | proposed |
-| IDEA-122 | **Recipe scaling and unit conversion** (servings, metric and US units). | Basic, often missing. | proposed |
-| IDEA-123 | **"What can I make?"** from what's in the pantry. | Uses up food. | proposed |
-| IDEA-124 | **Meal rotation suggestions** from past weeks, avoiding repeats. | Planning fatigue. | proposed |
-| IDEA-125 | **Dietary tags per person** (from profiles: allergies, vegetarian) checked against the week's meals. | Safety and convenience. | proposed |
-| IDEA-126 | **Shopping list sorted by shop aisle**, learned from the order items are ticked. | Faster shopping. | proposed |
-| IDEA-127 | **Use-by reminders** for pantry items. | Less waste. | proposed |
-| IDEA-128 | **Who's home for dinner** quick poll each afternoon, feeding the meal's serving count. | Shift workers and teenagers. | proposed |
-| IDEA-129 | **Cook assignment** on meals, rotating like a chore. | Shares the cooking. | proposed |
+| IDEA-120 | **Recipe import from a web page** (schema.org Recipe data), with the page's text treated as data, never instructions. | The way most recipes arrive. | v1.0 · [Recipes, 06AC](FamLogic-Rebuild.md#d-06ac) |
+| IDEA-121 | **Cooking mode:** big text, screen stays on, step by step, timers per step, hands-free "next" by voice. | Kitchen tablets and displays. | v1.0 · [Recipes, 06AC](FamLogic-Rebuild.md#d-06ac) |
+| IDEA-122 | **Recipe scaling and unit conversion** (servings, metric and US units). | Basic, often missing. | v1.0 · [Recipes, 06AC](FamLogic-Rebuild.md#d-06ac) |
+| IDEA-123 | **"What can I make?"** from what's in the pantry. | Uses up food. | v1.0 · [Pantry, 06AD](FamLogic-Rebuild.md#d-06ad) |
+| IDEA-124 | **Meal rotation suggestions** from past weeks, avoiding repeats. | Planning fatigue. | v1.0 · [Meals, 06AB](FamLogic-Rebuild.md#d-06ab) |
+| IDEA-125 | **Dietary tags per person** (from profiles: allergies, vegetarian) checked against the week's meals. | Safety and convenience. | v1.0 · [Meals, dietary](FamLogic-Rebuild.md#dietary) |
+| IDEA-126 | **Shopping list sorted by shop aisle**, learned from the order items are ticked. | Faster shopping. | v1.0 (manual order), learned order later · [Pantry, 06AD](FamLogic-Rebuild.md#d-06ad) · [§14](FamLogic-Rebuild.md#later-ideas) |
+| IDEA-127 | **Use-by reminders** for pantry items. | Less waste. | v1.0 · [Pantry, 06AD](FamLogic-Rebuild.md#d-06ad) |
+| IDEA-128 | **Who's home for dinner** quick poll each afternoon, feeding the meal's serving count. | Shift workers and teenagers. | v1.0 · [Meals, 06AB](FamLogic-Rebuild.md#d-06ab) |
+| IDEA-129 | **Cook assignment** on meals, rotating like a chore. | Shares the cooking. | v1.0 · [Meals, 06AB](FamLogic-Rebuild.md#d-06ab) |
 
 ## Profiles, pets and contacts
 
