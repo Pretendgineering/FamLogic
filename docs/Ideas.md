@@ -116,6 +116,7 @@ Ideas the prototype's roadmap already held are in [spec §11.4](FamLogic-Rebuild
 | IDEA-109 | **Recurring checklist resets** on a schedule (weekly cleaning list resets every Saturday). | Reuse without effort. | v1.0 · [Checklists, 06V](FamLogic-Rebuild.md#d-06v) |
 | IDEA-110 | **Grown-up chores** shown with the same weight as children's, so the system isn't only for kids. | Fairness and buy-in. | v1.0 (already required) · [Chores](FamLogic-Rebuild.md#area-chores) |
 | IDEA-111 | **Seasonal chores** that only exist part of the year (gutters in autumn, mowing in summer). | Less noise off-season. | v1.0 · [Chores, 06W](FamLogic-Rebuild.md#d-06w) |
+| IDEA-112 | **Work-day board:** a kanban-style board (To do, Doing, Done, with columns the family can rename) for a family work day or weekend project day, such as clearing the garage or painting a room. Cards can be assigned, can link to existing tasks, chores and checklists, and move between columns by grab-and-drag, with a menu alternative. Requested by the owner on 16 December 2026. | One shared view of who is doing what on a project day, instead of a long task list. | proposed |
 
 ## Meals, recipes and pantry
 
