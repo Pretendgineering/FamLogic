@@ -195,7 +195,7 @@ Open with a one-page orientation: purpose, non-goals, core invariants, architect
 
 **Review records:**
 
-- `IDEAS-2026-12-13` · owner ideas review Q01–Q15, B01–B11, L01–L15 ([§13](#ideas-review)) · sections touched: §1 launch boundaries, §3 (REQ-09), §6, §7, §8 workspaces and tool index, cross-cutting features, coverage, §10.2, decision finder, §11.4, §12.4, §12.7, §12.8, §12.9, §12.11, §13, §14 · clients affected: all · privacy impact: new sharing, export, handover, camera preview, announcement and location rules, each stated in its workspace and enforced on the server · stored-data impact: new records listed in each affected build contract · checks and evidence: new `QA-…` lines, all not run · remaining uncertainty: items not yet placed in a slice ([§12.9](#ideas-slices)) and the proposed Timers preset letters
+- `IDEAS-2026-12-13` · owner ideas review Q01–Q15, B01–B11, L01–L15 ([§13](#ideas-review)) · sections touched: §1 launch boundaries, §3 (REQ-09), §6, §7, §8 workspaces and tool index, cross-cutting features, coverage, §10.2, decision finder, §11.4, §12.4, §12.7, §12.8, §12.9, §12.11, §13, §14 · clients affected: all · privacy impact: new sharing, export, handover, camera preview, announcement and location rules, each stated in its workspace and enforced on the server · stored-data impact: new records listed in each affected build contract · checks and evidence: new `QA-…` lines, all not run · remaining uncertainty: none open; slice placements and the Timers preset letters confirmed by the owner on 14 December 2026
 
 **How to evolve this document:** A change to a feature may be local; a change to a shared invariant needs a search for every dependent workspace. Keep the short in-app wiki separate from internal engineering guidance. Generate concise user-facing reference text from the approved rules, not from unreviewed brainstorming.
 
@@ -4095,7 +4095,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 | [Screen Time](#area-screentime) | Tools | M4 | S | – | – | – | – | – |
 | [Timers & Stopwatches](#area-timers) | Tools | M3 | B | P | P | X | P | – |
 
-Timers & Stopwatches was added by the owner's ideas review of 13 December 2026 ([Q09](#d-q09)); its row is a proposed starting point awaiting the owner. Screen Time's **S** applies only to the guardians of the child a device is set up for; being an adult in the group grants nothing on someone else's child's device ([OPEN-03](#open-03)).
+Timers & Stopwatches was added by the owner's ideas review of 13 December 2026 ([Q09](#d-q09)); the owner confirmed its row on 14 December 2026. Screen Time's **S** applies only to the guardians of the child a device is set up for; being an adult in the group grants nothing on someone else's child's device ([OPEN-03](#open-03)).
 
 <a id="area-meeting"></a>
 #### Family Meetings
@@ -4677,7 +4677,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Tiles | `timers`, `timer.<id>` |
 | Jobs and notifications | Expiry alerts to chosen people and devices; restore and catch-up after downtime |
 | When switched off | Timers and results kept; running timers pause per [06AJ](#d-06aj) |
-| Slice | not yet placed ([§12.9](#ideas-slices)) |
+| Slice | [S16](#slices) Tools shell ([§12.9](#ideas-slices)) |
 | Checks | QA-TIMERS |
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
@@ -5616,7 +5616,7 @@ Capture something in plain words from anywhere and file it in the right place, w
 
 **Rules.** The preview is the confirmation; nothing is written without it. A proposed destination is checked against the requester's create and assign grants before the preview offers it. An unknown or ambiguous person stops the write ([AUD-02](#s10)); it never falls back to Everyone. With Steward off the rules still work. The rules are the same ones message conversion uses ([Chat](#area-chat), IDEA-060).
 
-**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [Single Tasks](#area-single) · [Launcher](#area-launch) · [Steward](#area-steward)
+**Build:** slice [S11](#slices) ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [Single Tasks](#area-single) · [Launcher](#area-launch) · [Steward](#area-steward)
 
 ##### Acceptance · `QA-XC-QUICKADD` · not run
 
@@ -5652,7 +5652,7 @@ Find anything a person may see, across modules and groups, without AI.
 
 **Rules.** Every result, suggestion, preview, count, history entry, saved query, cache and deep link is filtered by `policy.Decide` for its own group at the time it is shown ([§12.4](#capabilities)). Private and sensitive records are indexed only in memory, never in the on-disk full-text index ([§12.5](#data-design)). Revoking access removes matches from saved and recent searches and autocomplete. Records hidden from their subject (such as a gift list, IDEA-143) stay hidden from that subject's search. Group switch drops stale results ([ISO-01](#s10)).
 
-**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [§9.5 reference journeys](#examples) · [Steward](#area-steward) · [Maintenance](#area-maint)
+**Build:** slice [S11](#slices) ([§12.9](#ideas-slices)) · **Linked from:** [Home](#area-home) · [§9.5 reference journeys](#examples) · [Steward](#area-steward) · [Maintenance](#area-maint)
 
 ##### Acceptance · `QA-XC-SEARCH` · not run
 
@@ -5687,7 +5687,7 @@ Let a person take back an eligible action right after making it, without pretend
 
 **Rules.** Undo is a new command, checked by the server against current permissions and current state; it is never a client-side rollback. A later edit by someone else is not overwritten ([02M](#d-02m)). Rewards are reversed by a linked ledger entry, never deleted. Permanent deletion, permission changes, SOS and message retraction keep their own rules. Recovery beyond the Undo window is the recycle bin and history ([02N](#d-02n)).
 
-**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Tasks](#area-tasks) · [Rewards and stars](#area-rewards) · [Home](#area-home) · [04D offline](#d-04d)
+**Build:** slice [S06](#slices) ([§12.9](#ideas-slices)) · **Linked from:** [Tasks](#area-tasks) · [Rewards and stars](#area-rewards) · [Home](#area-home) · [04D offline](#d-04d)
 
 ##### Acceptance · `QA-XC-UNDO` · not run
 
@@ -5720,7 +5720,7 @@ Put a reminder off to a better moment without changing anyone else's deadline.
 
 **Rules.** Snooze changes only the snoozing person's reminder. Shared due dates, other assignees' reminders and safety escalations ([06I](#d-06i)) are unchanged. Arrival-based snooze uses the person's own place reminder and needs no sharing with anyone.
 
-**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Single Tasks](#area-single) · [Places](#area-fences) · [03J notifications](#d-03j)
+**Build:** slice [S13](#slices) ([§12.9](#ideas-slices)) · **Linked from:** [Single Tasks](#area-single) · [Places](#area-fences) · [03J notifications](#d-03j)
 
 ##### Acceptance · `QA-XC-SNOOZE` · not run
 
@@ -5762,7 +5762,7 @@ Let schedules follow the kind of day it is (school, holiday, night shift, custod
 
 **Rules.** A profile changes which rules apply, never who may see or do something. Safety-critical rules (check-ins, medication, animal care) are protected from accidental deactivation and need an explicit exception. Excused days are not counted as missed and don't break streaks. A custody schedule never sends location or private details to the other household and never changes either household's permissions.
 
-**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety)
+**Build:** slice [S17](#slices) ([§12.9](#ideas-slices)) · **Linked from:** [Calendar](#area-cal) · [Chores](#area-chores) · [Routines](#area-routines) · [Wake Up Clock](#area-wake) · [Timelines](#area-time) · [Screen Time](#area-screentime) · [Launcher](#area-launch) · [Safety](#area-safety)
 
 ##### Acceptance · `QA-XC-DAYPROFILES` · not run
 
@@ -5803,7 +5803,7 @@ Reach FamLogic from the rest of the phone: share into it, glance at it from anot
 
 **Rules.** Applies to FamLogic Android in both editions. A share is held as a draft bound to its account and group until the preview is confirmed; on sync, access is rechecked and nothing goes to a revoked audience. Widgets render under current permission and redact on loss of access; changing a widget never rearranges FamLogic Home. A Quick Settings tile is a shortcut into an existing action and carries that action's safeguards; it never grants standing microphone or location permission.
 
-**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch)
+**Build:** slice [S10](#slices) ([§12.9](#ideas-slices)) · **Linked from:** [06BE platforms](#d-06be) · [Home](#area-home) · [Safety](#area-safety) · [Launcher](#area-launch)
 
 ##### Acceptance · `QA-XC-ANDROID` · not run
 
@@ -5871,7 +5871,7 @@ An optional phone-only drive mode that keeps FamLogic quiet while someone drives
 
 **Rules.** Drive mode is off until the person turns it on. It never sends an auto-reply, speaks message details or broadcasts that the person is driving. Emergency alerts follow the person's configured exceptions.
 
-**Build:** slice not yet placed ([§12.9](#ideas-slices)) · **Linked from:** [Map](#area-map) · [Safety](#area-safety) · [Launcher](#area-launch)
+**Build:** slice [S19](#slices) ([§12.9](#ideas-slices)) · **Linked from:** [Map](#area-map) · [Safety](#area-safety) · [Launcher](#area-launch)
 
 ##### Acceptance · `QA-XC-DRIVE` · not run
 
@@ -5971,7 +5971,7 @@ Work through at least two complete vertical examples: an adult assigns a child a
 | Ideas backlog | 160 reviewed 13 December 2026: 109 new v1.0 scope, 26 already required, 1 duplicate, 6 split, 18 later ([§13](#ideas-review), [§14](#later-ideas)) |
 | Workspaces with current evidence recorded | 51 of 52 (Timers & Stopwatches, added after the audit, is not yet inspected) |
 | Workspaces with a build contract (records, actions, clients, tiles, jobs, slice, checks) | 52 of 52 |
-| Build slices | 38 (S00–S37), every workspace mapped to at least one except Timers & Stopwatches, which waits for the owner ([§12.9](#ideas-slices)) |
+| Build slices | 38 (S00–S37), every workspace mapped to at least one (Timers & Stopwatches joins S16, [§12.9](#ideas-slices)) |
 | Status at `b14168c` | Observed 38 · partial 6 (Groups, Family and accounts, Pets, Contacts, Budget, Server administration) · not built 6 (Home simulator, Trip Planner, Health, Cameras, Timelines, Wake Up Clock). Cross-cutting rules not built: Personal Archive, recycle bin, version history, encryption |
 
 “Observed” means code and routes exist; it is not an end-to-end pass, and no `QA-…` check has been run. Planning history outside the repository was not available to this audit.
@@ -6850,7 +6850,7 @@ Each slice is independently reviewable and leaves `main` releasable as a pre-rel
 | S13 · Recurrence | M3 | Jobs engine, RRULE, occurrences, catch-up | S06 | TIME-01 |
 | S14 · Chores family | M3 | Chores and rotation, rewards and stars, habits, trades | S13 | QA-CHORES, QA-REWARDS, QA-HABITS, QA-TRADE |
 | S15 · Routines | M3 | Routines, conditions, picture steps, alternate launch | S13 | QA-ROUTINES, TV-01 (routine parts) |
-| S16 · Tools shell | M3 | Tools area, per-group enablement, Timelines, Wake Up Clock | S13 | QA-TOOLS, QA-TIME, QA-WAKE |
+| S16 · Tools shell | M3 | Tools area, per-group enablement, Timelines, Wake Up Clock, Timers & Stopwatches | S13 | QA-TOOLS, QA-TIME, QA-WAKE, [QA-TIMERS](#area-timers) |
 | S17 · Calendar | M3 | Layers, events, invitations, CalDAV, .ics feeds, external invitations | S13 | QA-CAL |
 | S18 · Chat | M4 | Conversations, media, supervision (02B–02D), edits and deletes, history for new participants | S07 | CHAT-01, QA-CHAT |
 | S19 · Map and places | M4 | Location sharing, history, places, fences, reminders | S07 | QA-MAP, QA-FENCES |
@@ -6876,41 +6876,41 @@ Each slice is independently reviewable and leaves `main` releasable as a pre-rel
 Calendar is built in M3 (S17) because routines and recurrence share its engine; the earlier M4 placement in §10.1 is superseded by this table.
 
 <a id="ideas-slices"></a>
-**Ideas accepted for v1.0 on 13 December 2026** ([§13](#ideas-review)) join the slices in this table. Their checks join that slice's exit checks. Items whose slice or order isn't obvious are listed as not yet placed and wait for the owner; no slice is started by this list.
+**Ideas accepted for v1.0 on 13 December 2026** ([§13](#ideas-review)) join the slices in this table; the owner confirmed the placements on 14 December 2026. Their checks join that slice's exit checks. No slice is started by this list.
 
 | Slice | Ideas added (owner review, 13 December 2026) |
 |---|---|
 | [S00](#slices) | 400 Synthetic family generator ([Synthetic generator, §10.2](#synthetic-generator)) |
 | [S04](#slices) | 324 Group invites by QR on the TV ([Onboarding, 06B](#d-06b)) |
 | [S05](#slices) | 402 Permission matrix test ([Permission testing, §12.4](#permission-testing)) |
+| [S06](#slices) | 004 Undo bar ([Undo](#xc-undo)) |
 | [S07](#slices) | 010 Daily digest notification ([03J](#d-03j)) · 362 ntfy ([§12.7](#delivery)) |
 | [S08](#slices) | 014 Offline banner that says what still works ([04D](#d-04d)) |
 | [S09](#slices) | 381 Dyslexia-friendly font option ([XC-ACCESS](#xc-access)) · 382 Several languages ([XC-LANG](#xc-lang)) · 383 Colour-blind safe palettes ([XC-ACCESS](#xc-access)) · 384 Switch access and big-target mode ([XC-ACCESS](#xc-access)) · 401 Screenshot tests ([§12.8](#ci-release)) |
-| [S10](#slices) | 001 Today view ([Home, 06D](#d-06d)) · 020 Tile gallery with live previews ([Home](#area-home)) · 021 Pages on Home ([Home](#area-home)) · 022 Time-of-day Home ([Home](#area-home)) · 023 Layout sharing ([Home](#area-home)) · 024 Tile badges ([Home](#area-home)) · 323 Grandparent-light accounts ([Easy Viewing](#easy-viewing)) |
-| [S11](#slices) | 108 Task dependencies ([Single Tasks, 06U](#d-06u)) |
+| [S10](#slices) | 001 Today view ([Home, 06D](#d-06d)) · 011 Share sheet target ([Android](#xc-android)) · 012 Home-screen widgets ([Android](#xc-android)) · 013 Quick Settings tiles ([Android](#xc-android)) · 020 Tile gallery with live previews ([Home](#area-home)) · 021 Pages on Home ([Home](#area-home)) · 022 Time-of-day Home ([Home](#area-home)) · 023 Layout sharing ([Home](#area-home)) · 024 Tile badges ([Home](#area-home)) · 321 "What does Sam see?" ([Account Experience Simulator](#account-simulator)), basic preview · 323 Grandparent-light accounts ([Easy Viewing](#easy-viewing)) |
+| [S11](#slices) | 002 Universal quick add ([Quick Add](#xc-quickadd)) · 003 Search everything ([Universal Search](#xc-search)) · 108 Task dependencies ([Single Tasks, 06U](#d-06u)) |
+| [S13](#slices) | 005 Snooze ([Snooze](#xc-snooze)) · 109 Recurring checklist resets ([Checklists, 06V](#d-06v)) |
 | [S14](#slices) | 101 Chore difficulty and fairness view ([Chores, 06W](#d-06w)) · 102 Chore marketplace ([Chores, 06W](#d-06w)) · 104 Savings goals for stars ([Rewards, 06Y](#d-06y)) · 111 Seasonal chores ([Chores, 06W](#d-06w)) |
 | [S15](#slices) | 106 Routine timer mode ([Guided routines](#guided-routines)) · 107 "Done for today" ([Routines, 06X](#d-06x)) |
-| [S16](#slices) | 223 Wake Up Clock: gentle sunrise ([Wake Up Clock, 06AN](#d-06an)) |
-| [S17](#slices) | 026 Countdown tile ([Calendar](#area-cal)) · 080 Leave-by reminders ([Calendar, 06Q](#d-06q)) · 081 Who's driving ([Calendar, 06Q](#d-06q)) · 083 Packing list from event type ([Checklists](#area-check)) · 084 Birthday and anniversary calendar ([Calendar](#area-cal)) · 085 Conflict hints ([Calendar, 06Q](#d-06q)) |
-| [S18](#slices) | 060 Turn a message into a task, event or list item ([Chat](#area-chat)) · 061 Polls in chat ([Shared polls](#xc-polls)) · 062 Scheduled messages ([Chat, 06J](#d-06j)) · 065 Pinned messages ([Chat, 06J](#d-06j)) |
-| [S19](#slices) | 040 ETA sharing ([Map, journeys](#journeys)) · 041 Arrival prediction ([Map, journeys](#journeys)) · 042 "I'm leaving now" ([Map, journeys](#journeys)) · 043 Battery-aware sharing ([Map](#area-map)) · 049 Location precision per place ([Map, privacy zones](#privacy-zones)) |
+| [S16](#slices) | 222 Timer tool ([Timers & Stopwatches](#area-timers)) · 223 Wake Up Clock: gentle sunrise ([Wake Up Clock, 06AN](#d-06an)) |
+| [S17](#slices) | 006 Away mode / vacation mode ([Day Profiles](#xc-dayprofiles)) · 007 School-day and no-school-day calendars ([Day Profiles](#xc-dayprofiles)) · 008 Shared custody schedule ([Day Profiles](#xc-dayprofiles)) · 026 Countdown tile ([Calendar](#area-cal)) · 080 Leave-by reminders ([Calendar, 06Q](#d-06q)) · 081 Who's driving ([Calendar, 06Q](#d-06q)) · 083 Packing list from event type ([Checklists](#area-check)) · 084 Birthday and anniversary calendar ([Calendar](#area-cal)) · 085 Conflict hints ([Calendar, 06Q](#d-06q)) |
+| [S18](#slices) | 060 Turn a message into a task, event or list item ([Chat](#area-chat)) · 061 Polls in chat ([Shared polls](#xc-polls)) · 062 Scheduled messages ([Chat, 06J](#d-06j)) · 065 Pinned messages ([Chat, 06J](#d-06j)) · 322 Coming-of-age handover ([Managed Account Handover](#account-handover)) |
+| [S19](#slices) | 040 ETA sharing ([Map, journeys](#journeys)) · 041 Arrival prediction ([Map, journeys](#journeys)) · 042 "I'm leaving now" ([Map, journeys](#journeys)) · 043 Battery-aware sharing ([Map](#area-map)) · 049 Location precision per place ([Map, privacy zones](#privacy-zones)) · 300 Drive mode on the phone ([XC-DRIVE](#xc-drive)) · 320 Privacy check-up ([Location sharing, 06F](#d-06f)) |
 | [S20](#slices) | 048 Safe-walk ([Safety](#area-safety)) |
 | [S21](#slices) | 025 Note tile ([Bulletin Board](#area-board)) · 067 Kudos posts ([Family Feed](#area-feed)) · 069 Board post expiry by event ([Bulletin Board, 06O](#d-06o)) · 070 Read receipts on Board notices ([Announcement & Acknowledgment](#announcements)) |
 | [S22](#slices) | 120 Recipe import from a web page ([Recipes, 06AC](#d-06ac)) · 121 Cooking mode ([Recipes, 06AC](#d-06ac)) · 122 Recipe scaling and unit conversion ([Recipes, 06AC](#d-06ac)) · 123 "What can I make?" ([Pantry, 06AD](#d-06ad)) · 124 Meal rotation suggestions ([Meals, 06AB](#d-06ab)) · 125 Dietary tags per person ([Meals, dietary](#dietary)) · 126 Shopping list sorted by shop aisle ([Pantry, 06AD](#d-06ad)) · 127 Use-by reminders ([Pantry, 06AD](#d-06ad)) · 128 Who's home for dinner ([Meals, 06AB](#d-06ab)) · 129 Cook assignment ([Meals, 06AB](#d-06ab)) |
 | [S23](#slices) | 027 Contact tile ([Contacts](#area-contacts)) · 142 Size reminders ([Profiles, 06AP](#d-06ap)) · 143 Gift ideas list ([Profiles, 06AP](#d-06ap)) |
 | [S24](#slices) | 066 Photo albums from chat ([Picture frame and media, 06AY](#d-06ay)) · 240 Presence-aware display ([Family Display, 06AX](#d-06ax)) · 241 Morning board ([Morning Board](#morning-board)) · 243 Display "announce" ([Household announcements](#household-announcements)) |
-| [S25](#slices) | 226 Screen Time: homework first ([Launcher, 06AZ](#d-06az)) · 244 Kid's tablet bedtime wind-down ([Launcher, 06AZ](#d-06az)) · 245 Launcher: app requests ([Launcher, 06AZ](#d-06az)) |
+| [S25](#slices) | 226 Screen Time: homework first ([Launcher, 06AZ](#d-06az)) · 244 Kid's tablet bedtime wind-down ([Launcher, 06AZ](#d-06az)) · 245 Launcher: app requests ([Launcher, 06AZ](#d-06az)) · 304 Launcher car mode for aftermarket Android head units ([Launcher, Car mode](#car-mode)) · 305 Automatic trip logging into Fuel & Mileage ([Fuel & Mileage, 06AI](#d-06ai)), trips from Car mode, logged once Fuel & Mileage (S27) exists · 321 "What does Sam see?" ([Account Experience Simulator](#account-simulator)), Launcher and Screen Time parts |
 | [S26](#slices) | 051 Weather on the map ([Weather Alerts](#area-weather)) · 103 Streaks and gentle goals ([Progress Tracker, 06AL](#d-06al)) · 220 Family Meetings: recurring agenda items ([Family Meetings, 06AK](#d-06ak)) · 221 Family Meetings: rotating chair ([Family Meetings, 06AK](#d-06ak)) · 224 Progress Tracker: shared family goal ([Progress Tracker, 06AL](#d-06al)) |
 | [S27](#slices) | 200 Warranty expiry reminders ([Other assets, 06AH](#d-06ah)) · 201 Manuals and receipts ([Maintenance, document library](#asset-documents)) · 203 Vehicle documents and renewals ([Vehicles, 06AG](#d-06ag)) · 206 Glovebox sheet ([Vehicles, 06AG](#d-06ag)) |
 | [S28](#slices) | 105 Allowance ([Budget, 06AU](#d-06au)) · 180 Bill reminders through Chores ([Bills, 06AV](#d-06av)) · 181 Subscription audit ([Bills, 06AV](#d-06av)) · 182 Shared expense splitting ([Budget, shared expenses](#shared-expenses)) · 183 Kids' money pots ([Budget, 06AU](#d-06au)) |
 | [S29](#slices) | 161 Illness log ([Health, 06AS](#d-06as)) · 163 Water and sleep check-ins ([Health, 06AS](#d-06as)) · 164 Appointment prep notes ([Health, 06AS](#d-06as)) |
-| [S31](#slices) | 261 Steward suggestions ([Steward suggestions](#steward-suggestions)) · 264 Steward for children ([Voice, 06BB](#d-06bb)) · 265 Model health page ([Server, 06BD](#d-06bd)) · 380 Read-everything-aloud mode ([Read-aloud modes](#read-aloud)) |
+| [S31](#slices) | 064 Voice message transcripts ([Chat](#area-chat)) · 261 Steward suggestions ([Steward suggestions](#steward-suggestions)) · 264 Steward for children ([Voice, 06BB](#d-06bb)) · 265 Model health page ([Server, 06BD](#d-06bd)) · 380 Read-everything-aloud mode ([Read-aloud modes](#read-aloud)) |
 | [S32](#slices) | 087 Trip day pages ([Family Display, 06AX](#d-06ax)) |
 | [S33](#slices) | 242 Doorbell on the TV ([Cameras, event notifications](#camera-events)) |
 | [S34](#slices) | 281 Shopping list on the watch ([Pebble Shopping Mode](#pebble-shopping)) |
-| [S35](#slices) | 340 Off-site backup targets ([Backup destinations](#backup-destinations)) · 341 Health page and status tile ([Server, 06BD](#d-06bd)) · 342 One-line installers ([§12.11](#ops-plan)) · 343 Remote access guide ([Guided remote access](#remote-access)) · 344 Demo mode ([§12.11](#ops-plan)) |
-
-**Not yet placed, waiting for the owner:** 002 Universal quick add ([Quick Add](#xc-quickadd)); 003 Search everything ([Universal Search](#xc-search)); 004 Undo bar ([Undo](#xc-undo)); 005 Snooze ([Snooze](#xc-snooze)); 006 Away mode / vacation mode ([Day Profiles](#xc-dayprofiles)); 007 School-day and no-school-day calendars ([Day Profiles](#xc-dayprofiles)); 008 Shared custody schedule ([Day Profiles](#xc-dayprofiles)); 011 Share sheet target ([Android](#xc-android)); 012 Home-screen widgets ([Android](#xc-android)); 013 Quick Settings tiles ([Android](#xc-android)); 064 Voice message transcripts ([Chat](#area-chat)), needs speech recognition from S31; it could join S18 Chat or follow S31; 109 Recurring checklist resets ([Checklists, 06V](#d-06v)); 222 Timer tool ([Timers & Stopwatches](#area-timers)), Timers & Stopwatches could join S16 (Wake Up Clock and Timelines) or S26 (Tools); the proposed tool-index preset letters also wait for the owner; 300 Drive mode on the phone ([XC-DRIVE](#xc-drive)); 304 Launcher car mode for aftermarket Android head units ([Launcher, Car mode](#car-mode)), Car mode, with the v1.0 part of IDEA-305; no Launcher slice covers head units yet; 305 Automatic trip logging into Fuel & Mileage ([Fuel & Mileage, 06AI](#d-06ai)), follows Car mode (IDEA-304); 320 Privacy check-up ([Location sharing, 06F](#d-06f)); 321 "What does Sam see?" ([Account Experience Simulator](#account-simulator)); 322 Coming-of-age handover ([Managed Account Handover](#account-handover)); 325 Data export per person ([Export My Data](#export-my-data)). Each cross-cutting feature’s build line says the same.
+| [S35](#slices) | 325 Data export per person ([Export My Data](#export-my-data)) · 340 Off-site backup targets ([Backup destinations](#backup-destinations)) · 341 Health page and status tile ([Server, 06BD](#d-06bd)) · 342 One-line installers ([§12.11](#ops-plan)) · 343 Remote access guide ([Guided remote access](#remote-access)) · 344 Demo mode ([§12.11](#ops-plan)) |
 
 
 <a id="migration-map"></a>
@@ -7031,19 +7031,19 @@ Taylor reviewed every proposed idea in [`docs/Ideas.md`](Ideas.md) on 13 Decembe
 
 | # | ID | Decision | Blocks | Status |
 |---:|---|---|---|---|
-| 11 | Q01 | Drive mode on the phone ([300](#xc-drive)) | not placed | Decided 13 Dec 2026: option B. v1.0, phone only; no auto-reply or status broadcast |
+| 11 | Q01 | Drive mode on the phone ([300](#xc-drive)) | S19 | Decided 13 Dec 2026: option B. v1.0, phone only; no auto-reply or status broadcast |
 | 12 | Q02 | Today view ([001](#d-06d)) | S10 | Decided 13 Dec 2026: option B. v1.0, as an optional editable page |
-| 13 | Q03 | Search everything ([003](#xc-search)) | not placed | Decided 13 Dec 2026: option C. v1.0 |
-| 14 | Q04 | School-day and no-school-day calendars ([007](#xc-dayprofiles)) | not placed | Decided 13 Dec 2026: option C. v1.0, as Universal Day Profiles |
+| 13 | Q03 | Search everything ([003](#xc-search)) | S11 | Decided 13 Dec 2026: option C. v1.0 |
+| 14 | Q04 | School-day and no-school-day calendars ([007](#xc-dayprofiles)) | S17 | Decided 13 Dec 2026: option C. v1.0, as Universal Day Profiles |
 | 15 | Q05 | ETA sharing and “I'm leaving now” ([040](#journeys), [042](#journeys)) | S19 | Decided 13 Dec 2026: option C. v1.0, as journeys |
 | 16 | Q06 | Routine timer mode ([106](#guided-routines)) | S15 | Decided 13 Dec 2026: option C. v1.0, as optional guided routines |
 | 17 | Q07 | Dietary tags per person ([125](#dietary)) | S22 | Decided 13 Dec 2026: option C. v1.0 |
 | 18 | Q08 | Shared expense splitting ([182](#shared-expenses)) | S28 | Decided 13 Dec 2026: option C. v1.0 |
-| 19 | Q09 | Timer tool ([222](#area-timers)) | not placed | Decided 13 Dec 2026: option C. v1.0, a new eighth tool, Timers & Stopwatches |
+| 19 | Q09 | Timer tool ([222](#area-timers)) | S16 | Decided 13 Dec 2026: option C. v1.0, a new eighth tool, Timers & Stopwatches |
 | 20 | Q10 | Doorbell on the TV ([242](#camera-events)) | S33 | Decided 13 Dec 2026: option C. v1.0, camera event notifications inside FamLogic |
-| 21 | Q11 | Launcher car mode for aftermarket head units ([304](#car-mode)) | not placed | Decided 13 Dec 2026: option C. v1.0, Car mode; Android Auto stays later |
-| 22 | Q12 | Coming-of-age handover ([322](#account-handover)) | not placed | Decided 13 Dec 2026: option C. v1.0, Managed Account Handover |
-| 23 | Q13 | Data export per person ([325](#export-my-data)) | not placed | Decided 13 Dec 2026: option C. v1.0, Export My Data |
+| 21 | Q11 | Launcher car mode for aftermarket head units ([304](#car-mode)) | S25 | Decided 13 Dec 2026: option C. v1.0, Car mode; Android Auto stays later |
+| 22 | Q12 | Coming-of-age handover ([322](#account-handover)) | S18 | Decided 13 Dec 2026: option C. v1.0, Managed Account Handover |
+| 23 | Q13 | Data export per person ([325](#export-my-data)) | S35 | Decided 13 Dec 2026: option C. v1.0, Export My Data |
 | 24 | Q14 | Off-site backup targets ([340](#backup-destinations)) | S35 | Decided 13 Dec 2026: option C. v1.0, backup destinations |
 | 25 | Q15 | Several languages ([382](#xc-lang)) | S09 | Decided 13 Dec 2026: option B. v1.0, localization-ready; English complete at launch |
 
@@ -7052,20 +7052,20 @@ Taylor reviewed every proposed idea in [`docs/Ideas.md`](Ideas.md) on 13 Decembe
 | # | ID | Ideas | Blocks | Status |
 |---:|---|---|---|---|
 | 26 | B01 | 020 Tile gallery with live previews, 021 Pages on Home, 024 Tile badges, 025 Note tile, 027 Contact tile | S10 · S21 · S23 | Decided 13 Dec 2026, approved for v1.0. v1.0: [020](#area-home), [021](#area-home), [024](#area-home), [025](#area-board), [027](#area-contacts) |
-| 27 | B02 | 005 Snooze, 014 Offline banner that says what still works, 080 Leave-by reminders, 084 Birthday and anniversary calendar, 085 Conflict hints | S08 · S17 · not placed | Decided 13 Dec 2026, approved for v1.0. v1.0: [005](#xc-snooze), [014](#d-04d), [080](#d-06q), [084](#area-cal), [085](#d-06q) |
-| 28 | B03 | 108 Task dependencies, 109 Recurring checklist resets | S11 · not placed | Decided 13 Dec 2026, approved for v1.0. v1.0: [108](#d-06u), [109](#d-06v) |
+| 27 | B02 | 005 Snooze, 014 Offline banner that says what still works, 080 Leave-by reminders, 084 Birthday and anniversary calendar, 085 Conflict hints | S08 · S13 · S17 | Decided 13 Dec 2026, approved for v1.0. v1.0: [005](#xc-snooze), [014](#d-04d), [080](#d-06q), [084](#area-cal), [085](#d-06q) |
+| 28 | B03 | 108 Task dependencies, 109 Recurring checklist resets | S11 · S13 | Decided 13 Dec 2026, approved for v1.0. v1.0: [108](#d-06u), [109](#d-06v) |
 | 29 | B04 | 121 Cooking mode, 122 Recipe scaling and unit conversion, 127 Use-by reminders | S22 | Decided 13 Dec 2026, approved for v1.0. v1.0: [121](#d-06ac), [122](#d-06ac), [127](#d-06ad) |
 | 30 | B05 | 161 Illness log, 163 Water and sleep check-ins, 164 Appointment prep notes | S29 | Decided 13 Dec 2026, approved for v1.0. v1.0: [161](#d-06as), [163](#d-06as), [164](#d-06as) |
 | 31 | B06 | 180 Bill reminders through Chores, 181 Subscription audit, 200 Warranty expiry reminders, 201 Manuals and receipts, 203 Vehicle documents and renewals | S27 · S28 | Decided 13 Dec 2026, approved for v1.0. v1.0: [180](#d-06av), [181](#d-06av), [200](#d-06ah), [201](#asset-documents), [203](#d-06ag) |
 | 32 | B07 | 224 Progress Tracker: shared family goal, 226 Screen Time: homework first, 241 Morning board, 243 Display "announce" | S24 · S25 · S26 | Decided 13 Dec 2026, approved for v1.0. v1.0: [224](#d-06al), [226](#d-06az), [241](#morning-board), [243](#household-announcements) |
 | 33 | B08 | 261 Steward suggestions, 281 Shopping list on the watch | S31 · S34 | Decided 13 Dec 2026, approved for v1.0. v1.0: [261](#steward-suggestions), [281](#pebble-shopping) |
-| 34 | B09 | 321 "What does Sam see?", 323 Grandparent-light accounts, 343 Remote access guide | S10 · S35 · not placed | Decided 13 Dec 2026, approved for v1.0. v1.0: [321](#account-simulator), [323](#easy-viewing), [343](#remote-access) |
+| 34 | B09 | 321 "What does Sam see?", 323 Grandparent-light accounts, 343 Remote access guide | S10 · S25 · S35 | Decided 13 Dec 2026, approved for v1.0. v1.0: [321](#account-simulator), [323](#easy-viewing), [343](#remote-access) |
 | 35 | B10 | 380 Read-everything-aloud mode, 381 Dyslexia-friendly font option, 383 Colour-blind safe palettes, 384 Switch access and big-target mode | S09 · S31 | Decided 13 Dec 2026, approved for v1.0. v1.0: [380](#read-aloud), [381](#xc-access), [383](#xc-access), [384](#xc-access) |
 | 36 | B11 | 400 Synthetic family generator, 402 Permission matrix test | S00 · S05 | Decided 13 Dec 2026, approved for v1.0. v1.0: [400](#synthetic-generator), [402](#permission-testing) |
-| 37 | L01 | 002 Universal quick add, 006 Away mode / vacation mode, 008 Shared custody schedule, 010 Daily digest notification | S07 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [002](#xc-quickadd), [006](#xc-dayprofiles), [008](#xc-dayprofiles), [010](#d-03j) |
-| 38 | L02 | 011 Share sheet target, 012 Home-screen widgets, 013 Quick Settings tiles, 022 Time-of-day Home, 023 Layout sharing, 026 Countdown tile | S10 · S17 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [011](#xc-android), [012](#xc-android), [013](#xc-android), [022](#area-home), [023](#area-home), [026](#area-cal) |
+| 37 | L01 | 002 Universal quick add, 006 Away mode / vacation mode, 008 Shared custody schedule, 010 Daily digest notification | S07 · S11 · S17 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [002](#xc-quickadd), [006](#xc-dayprofiles), [008](#xc-dayprofiles), [010](#d-03j) |
+| 38 | L02 | 011 Share sheet target, 012 Home-screen widgets, 013 Quick Settings tiles, 022 Time-of-day Home, 023 Layout sharing, 026 Countdown tile | S10 · S17 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [011](#xc-android), [012](#xc-android), [013](#xc-android), [022](#area-home), [023](#area-home), [026](#area-cal) |
 | 39 | L03 | 041 Arrival prediction, 043 Battery-aware sharing, 045 Crash and fall detection, 048 Safe-walk, 050 Offline maps, 051 Weather on the map | S19 · S20 · S26 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [041](#journeys), [043](#area-map), [048](#area-safety); later: [045](#later-ideas), [050](#later-ideas); split: [051](#area-weather) |
-| 40 | L04 | 060 Turn a message into a task, event or list item, 061 Polls in chat, 062 Scheduled messages, 063 Message translation, 064 Voice message transcripts, 065 Pinned messages | S18 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [060](#area-chat), [061](#xc-polls), [062](#d-06j), [064](#area-chat), [065](#d-06j); later: [063](#later-ideas) |
+| 40 | L04 | 060 Turn a message into a task, event or list item, 061 Polls in chat, 062 Scheduled messages, 063 Message translation, 064 Voice message transcripts, 065 Pinned messages | S18 · S31 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [060](#area-chat), [061](#xc-polls), [062](#d-06j), [064](#area-chat), [065](#d-06j); later: [063](#later-ideas) |
 | 41 | L05 | 066 Photo albums from chat, 067 Kudos posts, 069 Board post expiry by event | S21 · S24 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [066](#d-06ay), [067](#area-feed), [069](#d-06o) |
 | 42 | L06 | 081 Who's driving, 082 Carpool rotation, 083 Packing list from event type, 087 Trip day pages | S17 · S32 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [081](#d-06q), [083](#area-check), [087](#d-06ax); later: [082](#later-ideas) |
 | 43 | L07 | 101 Chore difficulty and fairness view, 102 Chore marketplace, 103 Streaks and gentle goals, 104 Savings goals for stars, 105 Allowance, 107 "Done for today", 111 Seasonal chores | S14 · S15 · S26 · S28 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [101](#d-06w), [102](#d-06w), [103](#d-06al), [104](#d-06y), [105](#d-06au), [107](#d-06x), [111](#d-06w) |
@@ -7073,8 +7073,8 @@ Taylor reviewed every proposed idea in [`docs/Ideas.md`](Ideas.md) on 13 Decembe
 | 45 | L09 | 142 Size reminders, 143 Gift ideas list, 162 Family walk tracker, 183 Kids' money pots, 184 Price watch | S23 · S28 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [142](#d-06ap), [143](#d-06ap), [183](#d-06au); later: [162](#later-ideas), [184](#later-ideas) |
 | 46 | L10 | 220 Family Meetings: recurring agenda items, 221 Family Meetings: rotating chair, 223 Wake Up Clock: gentle sunrise, 240 Presence-aware display, 244 Kid's tablet bedtime wind-down, 245 Launcher: app requests, 246 Launcher: guest mode | S16 · S24 · S25 · S26 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [220](#d-06ak), [221](#d-06ak), [223](#d-06an), [244](#d-06az), [245](#d-06az); split: [240](#d-06ax); later: [246](#later-ideas) |
 | 47 | L11 | 264 Steward for children, 265 Model health page, 282 Wear OS companion | S31 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [264](#d-06bb), [265](#d-06bd); later: [282](#later-ideas) |
-| 48 | L12 | 205 Odometer from the phone's trips, 206 Glovebox sheet, 301 Chat in the car, 302 Family places in the car, 303 One-tap family actions in the car, 305 Automatic trip logging into Fuel & Mileage | S27 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. later: [205](#later-ideas), [301](#later-ideas), [302](#later-ideas), [303](#later-ideas); v1.0: [206](#d-06ag); split: [305](#d-06ai) |
-| 49 | L13 | 320 Privacy check-up, 324 Group invites by QR on the TV, 341 Health page and status tile, 342 One-line installers, 344 Demo mode | S04 · S35 · not placed | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [320](#d-06f), [324](#d-06b), [341](#d-06bd), [344](#ops-plan); split: [342](#ops-plan) |
+| 48 | L12 | 205 Odometer from the phone's trips, 206 Glovebox sheet, 301 Chat in the car, 302 Family places in the car, 303 One-tap family actions in the car, 305 Automatic trip logging into Fuel & Mileage | S25 · S27 | Decided 13 Dec 2026, deferred ideas reviewed. later: [205](#later-ideas), [301](#later-ideas), [302](#later-ideas), [303](#later-ideas); v1.0: [206](#d-06ag); split: [305](#d-06ai) |
+| 49 | L13 | 320 Privacy check-up, 324 Group invites by QR on the TV, 341 Health page and status tile, 342 One-line installers, 344 Demo mode | S04 · S19 · S35 | Decided 13 Dec 2026, deferred ideas reviewed. v1.0: [320](#d-06f), [324](#d-06b), [341](#d-06bd), [344](#ops-plan); split: [342](#ops-plan) |
 | 50 | L14 | 360 Home Assistant, 361 Nextcloud, 362 ntfy, 363 Grocy, 364 Mealie or Tandoor, 365 Paperless-ngx | S07 | Decided 13 Dec 2026, deferred ideas reviewed. later: [360](#later-ideas), [361](#later-ideas), [363](#later-ideas), [364](#later-ideas), [365](#later-ideas); v1.0: [362](#delivery) |
 | 51 | L15 | 401 Screenshot tests, 403 Living docs site | S09 | Decided 13 Dec 2026, deferred ideas reviewed. split: [401](#ci-release); later: [403](#later-ideas) |
 
@@ -7083,6 +7083,8 @@ Taylor reviewed every proposed idea in [`docs/Ideas.md`](Ideas.md) on 13 Decembe
 **Already required (26):** [009](#area-steward) Weekly review, [044](#area-fences) Place hours, [046](#area-safety) SOS practice mode, [047](#area-safety) Emergency card, [068](#d-06n) "On this day", [086](#area-travel) Trip budget and shared expenses, [088](#area-travel) Travel documents, [100](#area-chores) Photo proof, [110](#area-chores) Grown-up chores, [140](#d-06ap) Care Card for a babysitter, [141](#area-health) Growth log, [144](#d-06aq) Pet feeding check, [145](#d-06aq) Vet and vaccination reminders, [146](#d-06ar) Contact cards linked to things, [160](#d-06as) Medicine schedule with "given" ticks, [202](#d-06ah) Paint and parts notes, [204](#d-06ag) Tyre and seasonal swaps, [225](#d-06az) Screen Time: earn extra time, [260](#d-06ba) Morning briefing by voice, [262](#d-06ba) Explain why, [263](#d-06ba) Steward memory notes, [266](#d-04b) Voice profiles, [280](#d-06at) Chores and routine steps on the watch, [283](#d-06at) Index 01 gestures for chores, [345](#d-06bd) Update channels, [366](#d-06bc) Webhooks out. Each is recorded as covered in its workspace, sometimes with an added check; no new scope.
 
 **Duplicate:** [247](#car-mode) Launcher: car mode is decided with IDEA-304 (Q11).
+
+**Follow-up, 14 December 2026:** the owner accepted the recommendations on the questions left open by this review: the slice placements in [§12.9](#ideas-slices), the Timers & Stopwatches preset letters in the [tool index](#tools), IDEA-342 and IDEA-344 in [§12.11](#ops-plan), the workspace name Home simulator and Account Experience Simulator, and the acceptance checks written from the approved scope.
 
 **Statements superseded by this review** (each corrected where it appears):
 
