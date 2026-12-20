@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://famlogic.invalid/contracts/records/example.schema.json",
+  "title": "Example record",
+  "description": "Placeholder showing the shape of a record-family schema. Not a real record family.",
+  "type": "object",
+  "required": ["id", "revision"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "revision": { "type": "integer", "minimum": 1 }
+  }
+}

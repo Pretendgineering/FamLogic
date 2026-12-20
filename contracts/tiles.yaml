@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=schemas/tiles.schema.json
+# The one tile catalog for every client (spec section 7). Empty until a slice adds tiles.
+version: 1
+tiles: []
