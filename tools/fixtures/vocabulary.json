@@ -1,0 +1,8 @@
+{
+  "note": "The synthetic vocabulary. Fixtures, tests and docs may use only these names, places, numbers and domains. Everyone here is made up.",
+  "groups": ["Cedar", "Lake"],
+  "names": ["Jules", "Robin", "Casey", "Sam", "Avery", "Morgan", "Quinn", "Rowan", "Dana", "Kit", "Nora", "Theo"],
+  "phonePrefixes": ["+1 555 01", "555-01", "555 01", "+15550"],
+  "emailDomains": ["example.test", "example.invalid", "example.com", "example.org", "example.net"],
+  "coordinates": [[0.0, 0.0]]
+}
