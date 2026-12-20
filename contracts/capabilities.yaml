@@ -70,13 +70,14 @@ areas:
     label: "Personal spaces"
     actions: [create_personal, manage_area]
 
-# Starting presets (spec section 4). EVERY VALUE HERE IS PROPOSED until the
-# owner approves the preset-by-module matrix. A preset never grants
-# manage_area or operate_device, and never confers Group Admin authority (03I).
+# Starting presets (spec section 4). Approved by Taylor, 20 December 2026 (see
+# docs/Decisions.md); each group can still edit its own copies (03H). A preset
+# never grants manage_area or operate_device, and never confers Group Admin
+# authority (03I).
 presets:
   - id: adult
     label: "Adult"
-    proposed: true
+    proposed: false
     grants:
       calendar: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, restore]
       board: [view, interact, create_shared, edit_own, edit_shared, delete_own, restore]
@@ -86,7 +87,7 @@ presets:
       personal_spaces: [create_personal]
   - id: teenager
     label: "Teenager"
-    proposed: true
+    proposed: false
     grants:
       calendar: [view, interact, create_personal, edit_own, delete_own, restore]
       board: [view, interact, edit_own, delete_own, restore]
@@ -96,7 +97,7 @@ presets:
       personal_spaces: [create_personal]
   - id: older_child
     label: "Older Child"
-    proposed: true
+    proposed: false
     grants:
       calendar: [view, interact, create_personal, edit_own]
       board: [view, interact]
@@ -106,7 +107,7 @@ presets:
       personal_spaces: [create_personal]
   - id: younger_child
     label: "Younger Child"
-    proposed: true
+    proposed: false
     grants:
       calendar: [view]
       board: [view]
@@ -114,7 +115,7 @@ presets:
       shopping: [view]
   - id: grandparent
     label: "Grandparent"
-    proposed: true
+    proposed: false
     grants:
       calendar: [view, interact]
       board: [view, interact]
@@ -122,6 +123,6 @@ presets:
       shopping: [view, interact]
   - id: friend
     label: "Friend"
-    proposed: true
+    proposed: false
     grants:
       calendar: [view]

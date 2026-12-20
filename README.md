@@ -7,12 +7,13 @@ A private, self-hosted hub for families and other groups: a shared calendar, tas
 ## Documentation
 
 - [`docs/FamLogic-Rebuild.md`](docs/FamLogic-Rebuild.md): the v1.0 specification. Product rules, the module and tool directory, acceptance checks and the build sequence.
+- [`docs/STATUS.md`](docs/STATUS.md) and [`docs/Decisions.md`](docs/Decisions.md): where the build stands and every owner decision with its date.
 - [`docs/Ideas.md`](docs/Ideas.md): ideas waiting for review, not yet part of the specification.
 - [`docs/Repo-Split-Plan.md`](docs/Repo-Split-Plan.md): how this repository relates to the prototype, and how releases stay separate until v1.0.
 
 ## Building
 
-The skeleton builds locally; continuous integration arrives with S00 task 5.
+Continuous integration (`.github/workflows/ci.yml`) builds and tests every pull request.
 
 ```sh
 # server (Go)
