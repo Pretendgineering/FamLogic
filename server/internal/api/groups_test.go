@@ -197,3 +197,29 @@ func TestClosingAPI(t *testing.T) {
 		t.Fatalf("restore: %d", rec.Code)
 	}
 }
+
+func TestLeaveAndRemoveAPI(t *testing.T) {
+	h, _, _, tok := groupsSetup(t)
+	var m GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups", tok["Jules"], map[string]string{"name": "Cedar", "displayName": "Jules"}).Body.Bytes(), &m)
+	base := "/v1/groups/" + m.GroupId
+	var inv Invitation
+	_ = json.Unmarshal(do(h, "POST", base+"/invitations", tok["Jules"], nil).Body.Bytes(), &inv)
+	var rm GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/invitations/accept", tok["Robin"], map[string]string{"token": inv.Token, "displayName": "Robin"}).Body.Bytes(), &rm)
+	if rec := do(h, "DELETE", base+"/members/"+m.MembershipId, tok["Robin"], nil); rec.Code != 403 {
+		t.Fatalf("member removing admin: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/membership", tok["Jules"], nil); rec.Code != 409 {
+		t.Fatalf("last admin leaving: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/members/"+m.MembershipId, tok["Jules"], nil); rec.Code != 409 {
+		t.Fatalf("remove self: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/membership", tok["Robin"], nil); rec.Code != 204 {
+		t.Fatalf("leave: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base, tok["Robin"], nil); rec.Code != 404 {
+		t.Fatalf("after leaving: %d", rec.Code)
+	}
+}
