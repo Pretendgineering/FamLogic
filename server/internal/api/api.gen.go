@@ -235,7 +235,10 @@ type SetupRequest struct {
 	DisplayName *string `json:"displayName,omitempty"`
 	GroupName   string  `json:"groupName"`
 	Password    string  `json:"password"`
-	Username    string  `json:"username"`
+
+	// SetupPassword The server's setup password, asked once during first-run setup.
+	SetupPassword string `json:"setupPassword"`
+	Username      string `json:"username"`
 }
 
 // SetupRequestDeviceKind defines model for SetupRequest.DeviceKind.
@@ -254,6 +257,9 @@ type SetupResponse struct {
 // SetupStatus defines model for SetupStatus.
 type SetupStatus struct {
 	NeedsSetup bool `json:"needsSetup"`
+
+	// SetupEnabled False when the server has no setup password, so setup is turned off until its operator sets one. Clients show that instead of the setup form.
+	SetupEnabled bool `json:"setupEnabled"`
 }
 
 // RedeemPairingCodeJSONRequestBody defines body for RedeemPairingCode for application/json ContentType.

@@ -142,20 +142,21 @@ func TestSetupOverHTTP(t *testing.T) {
 	ms, _ := migrate.Embedded()
 	migrate.Up(db, ms, dir, time.Now)
 	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
-	h := Handler(Deps{Identity: svc})
+	const setupPW = "cedar-lake-setup-2026"
+	h := Handler(Deps{Identity: svc, SetupPassword: setupPW})
 
 	var st SetupStatus
 	json.Unmarshal(do(h, "GET", "/v1/setup", "", nil).Body.Bytes(), &st)
-	if !st.NeedsSetup {
-		t.Fatal("a new server should need setup")
+	if !st.NeedsSetup || !st.SetupEnabled {
+		t.Fatal("a new server with a setup password should need setup and allow it")
 	}
-	if rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Jules", "password": "short", "groupName": "Cedar"}); rec.Code != 400 {
+	if rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Jules", "password": "short", "groupName": "Cedar", "setupPassword": setupPW}); rec.Code != 400 {
 		t.Fatalf("weak password: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Jules", "password": pw}); rec.Code != 400 {
+	if rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Jules", "password": pw, "setupPassword": setupPW}); rec.Code != 400 {
 		t.Fatalf("no group name: %d", rec.Code)
 	}
-	rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Jules", "password": pw, "groupName": "Cedar"})
+	rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Jules", "password": pw, "groupName": "Cedar", "setupPassword": setupPW})
 	var out SetupResponse
 	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &out) != nil || out.Token == "" || out.GroupId == "" || out.MembershipId == "" {
 		t.Fatalf("setup: %d %s", rec.Code, rec.Body)
@@ -163,7 +164,7 @@ func TestSetupOverHTTP(t *testing.T) {
 	if do(h, "GET", "/v1/me", out.Token, nil).Code != 200 {
 		t.Fatal("the setup session does not work")
 	}
-	if rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Robin", "password": pw, "groupName": "Lake"}); rec.Code != 409 {
+	if rec := do(h, "POST", "/v1/setup", "", map[string]string{"username": "Robin", "password": pw, "groupName": "Lake", "setupPassword": setupPW}); rec.Code != 409 {
 		t.Fatalf("second setup: %d", rec.Code)
 	}
 	json.Unmarshal(do(h, "GET", "/v1/setup", "", nil).Body.Bytes(), &st)
@@ -213,5 +214,61 @@ func TestWrongCodesGetThrottledOverHTTP(t *testing.T) {
 	}
 	if codes[401] != 10 || codes[429] != 2 {
 		t.Fatalf("responses %v", codes)
+	}
+}
+
+func TestSetupNeedsTheSetupPassword(t *testing.T) {
+	dir := t.TempDir()
+	db, _ := store.Open(filepath.Join(dir, "f.db"))
+	t.Cleanup(func() { db.Close() })
+	ms, _ := migrate.Embedded()
+	migrate.Up(db, ms, dir, time.Now)
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	const setupPW = "cedar-lake-setup-2026"
+	body := func(sp string) map[string]string {
+		return map[string]string{"username": "Jules", "password": pw, "groupName": "Cedar", "setupPassword": sp}
+	}
+
+	// No password configured: setup is off, and the status says so.
+	off := Handler(Deps{Identity: svc})
+	var st SetupStatus
+	json.Unmarshal(do(off, "GET", "/v1/setup", "", nil).Body.Bytes(), &st)
+	if st.SetupEnabled {
+		t.Fatal("setup reported enabled without a password")
+	}
+	for _, sp := range []string{"", setupPW} {
+		if rec := do(off, "POST", "/v1/setup", "", body(sp)); rec.Code != 403 {
+			t.Fatalf("setup with no configured password: %d", rec.Code)
+		}
+	}
+
+	h := Handler(Deps{Identity: svc, SetupPassword: setupPW})
+	for _, sp := range []string{"", "wrong", setupPW + " ", "CEDAR-LAKE-SETUP-2026"} {
+		rec := do(h, "POST", "/v1/setup", "", body(sp))
+		if rec.Code != 403 {
+			t.Fatalf("setup password %q: %d", sp, rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), setupPW) {
+			t.Fatal("the response shows the setup password")
+		}
+	}
+	if need, _ := svc.SetupNeeded(context.Background()); !need {
+		t.Fatal("a refused setup changed the server")
+	}
+	// Five wrong tries in a minute lock guessing out, even for the right one.
+	for i := 0; i < 5; i++ {
+		do(h, "POST", "/v1/setup", "", body("nope"))
+	}
+	if rec := do(h, "POST", "/v1/setup", "", body(setupPW)); rec.Code != 429 {
+		t.Fatalf("after many wrong tries: %d", rec.Code)
+	}
+
+	fresh := Handler(Deps{Identity: svc, SetupPassword: setupPW})
+	if rec := do(fresh, "POST", "/v1/setup", "", body(setupPW)); rec.Code != 201 {
+		t.Fatalf("right password: %d %s", rec.Code, rec.Body)
+	}
+	// Once set up, a wrong password gets the same answer as a right one.
+	if rec := do(fresh, "POST", "/v1/setup", "", body("wrong")); rec.Code != 409 {
+		t.Fatalf("finished server: %d", rec.Code)
 	}
 }
