@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Regenerates everything and fails if the committed generated output differs.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+generated=(server/internal/api/api.gen.go web/src/api/schema.gen.ts)
+
+"$root/tools/contracts/generate.sh"
+cd "$root"
+if ! git diff --exit-code -- "${generated[@]}"; then
+  echo "Generated code differs from the committed copy. Never hand-edit it: run tools/contracts/generate.sh and commit the result." >&2
+  exit 1
+fi
+if [ -n "$(git ls-files --others --exclude-standard -- "${generated[@]}")" ]; then
+  echo "Generated files are not committed." >&2
+  exit 1
+fi
+echo "generated code is up to date"

@@ -1,0 +1,6 @@
+extends:
+  - recommended
+rules:
+  # The only operation is the ping, which cannot fail in a documented way.
+  # Remove this when real resources arrive.
+  operation-4xx-response: off

@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Settings catalog",
+  "type": "object",
+  "required": ["version", "settings"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "label", "type", "scope", "default"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" },
+          "label": { "type": "string", "minLength": 1 },
+          "type": { "enum": ["boolean", "integer", "string", "enum", "list"] },
+          "allowed": { "type": "array" },
+          "default": {},
+          "scope": { "enum": ["server", "group", "membership", "device"] },
+          "readableBy": { "type": "string" },
+          "changeableBy": { "type": "string" },
+          "adminLockable": { "type": "boolean" },
+          "dependsOn": { "type": "array", "items": { "type": "string" } },
+          "storage": { "type": "string" },
+          "sync": { "type": "string" },
+          "reset": { "type": "string" }
+        }
+      }
+    }
+  }
+}

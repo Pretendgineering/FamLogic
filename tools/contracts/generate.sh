@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Lints the contracts, then regenerates Go types and the TypeScript client.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+
+(cd "$root/tools/contracts" && pnpm install --frozen-lockfile >/dev/null && pnpm run lint)
+
+(cd "$root/server" && go tool oapi-codegen \
+  -generate types -package api \
+  -o internal/api/api.gen.go ../contracts/openapi.yaml)
+
+(cd "$root/web" && pnpm install --frozen-lockfile >/dev/null && pnpm exec openapi-typescript ../contracts/openapi.yaml -o src/api/schema.gen.ts)
