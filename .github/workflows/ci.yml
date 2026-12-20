@@ -119,4 +119,6 @@ jobs:
       # Stub: S01 turns this into the suite run against a real server.
       - name: Build and start the S00 binary
         working-directory: server
+        env:
+          FAMLOGIC_DATA_DIR: ${{ runner.temp }}/famlogic-data
         run: go run ./cmd/famlogic
