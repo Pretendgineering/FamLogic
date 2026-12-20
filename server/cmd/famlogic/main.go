@@ -1,16 +1,23 @@
-// Command famlogic is the FamLogic server. Right now it reads its
-// configuration, prepares the data directory, opens the database and applies
-// migrations, then exits; the HTTP server
-// arrives with S01 task 4.
+// Command famlogic is the FamLogic server. It reads its configuration,
+// prepares the data directory, opens the database, applies migrations and
+// serves HTTP until it is asked to stop. With --check it stops after startup.
 package main
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/api"
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
@@ -18,43 +25,101 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/version"
 )
 
-func run(out, errOut io.Writer, args []string, getenv func(string) string) int {
+func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(string) string) int {
+	check := false
 	for _, a := range args {
-		if a == "--version" {
+		switch a {
+		case "--version":
 			fmt.Fprintln(out, version.String())
 			return 0
+		case "--check":
+			check = true
 		}
+	}
+	fail := func(code int, format string, a ...any) int {
+		fmt.Fprintf(errOut, "FamLogic cannot start: "+format+"\n", a...)
+		return code
 	}
 	cfg, err := config.Load(getenv)
 	if err != nil {
-		fmt.Fprintf(errOut, "FamLogic cannot start:\n%s\n", err)
-		return 2
+		return fail(2, "\n%s", err)
 	}
 	layout, err := datadir.Prepare(cfg.DataDir)
 	if err != nil {
-		fmt.Fprintf(errOut, "FamLogic cannot start: %s\n", err)
-		return 1
+		return fail(1, "%s", err)
 	}
 	db, err := store.Open(filepath.Join(layout.DB, "famlogic.db"))
 	if err != nil {
-		fmt.Fprintf(errOut, "FamLogic cannot start: %s\n", err)
-		return 1
+		return fail(1, "%s", err)
 	}
 	defer db.Close()
 	migrations, err := migrate.Embedded()
 	if err != nil {
-		fmt.Fprintf(errOut, "FamLogic cannot start: %s\n", err)
-		return 1
+		return fail(1, "%s", err)
 	}
 	schema, err := migrate.Up(db, migrations, filepath.Join(layout.DB, "recovery"), time.Now)
 	if err != nil {
-		fmt.Fprintf(errOut, "FamLogic cannot start: %s\n", err)
+		return fail(1, "%s", err)
+	}
+	fmt.Fprintf(out, "%s\ndata directory %s\ndatabase schema %d\n", version.String(), layout.Root, schema)
+	if check {
+		return 0
+	}
+
+	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Port))
+	if err != nil {
+		return fail(1, "cannot listen on port %d: %s", cfg.Port, err)
+	}
+	srv := &http.Server{
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout)}),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)
+
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(ln) }()
+	select {
+	case err := <-done:
+		return fail(1, "%s", err)
+	case <-ctx.Done():
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdown); err != nil {
+		fmt.Fprintf(errOut, "FamLogic did not stop cleanly: %s\n", err)
 		return 1
 	}
-	fmt.Fprintf(out, "%s\ndata directory %s\ndatabase schema %d\nport %d\n", version.String(), layout.Root, schema, cfg.Port)
+	if err := <-done; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return 1
+	}
+	fmt.Fprintln(out, "stopped")
 	return 0
 }
 
+// checks are the readiness checks: the database answers and the vault folder
+// is writable. Keys and jobs join with the slices that own them.
+func checks(db *sql.DB, l datadir.Layout) []api.Check {
+	return []api.Check{
+		func(ctx context.Context) string {
+			if err := db.PingContext(ctx); err != nil {
+				return "the database is not answering"
+			}
+			return ""
+		},
+		func(ctx context.Context) string {
+			f, err := os.CreateTemp(l.Vault, ".ready-*")
+			if err != nil {
+				return "the vault folder is not writable"
+			}
+			f.Close()
+			os.Remove(f.Name())
+			return ""
+		},
+	}
+}
+
 func main() {
-	os.Exit(run(os.Stdout, os.Stderr, os.Args[1:], os.Getenv))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	os.Exit(run(ctx, os.Stdout, os.Stderr, os.Args[1:], os.Getenv))
 }
