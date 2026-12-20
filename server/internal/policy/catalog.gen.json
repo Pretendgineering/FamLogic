@@ -1,0 +1,347 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "id": "view",
+      "meaning": "Read records shared with this membership",
+      "presets": "V X O P S B"
+    },
+    {
+      "id": "interact",
+      "meaning": "Reply, react, volunteer, acknowledge",
+      "presets": "X P S B"
+    },
+    {
+      "id": "complete",
+      "meaning": "Mark one's own assignment or occurrence done, with note and evidence",
+      "presets": "X P S B"
+    },
+    {
+      "id": "create_personal",
+      "meaning": "Create in one's personal space",
+      "presets": "P B"
+    },
+    {
+      "id": "create_shared",
+      "meaning": "Create in a shared destination of this group",
+      "presets": "S B"
+    },
+    {
+      "id": "edit_own",
+      "meaning": "Edit records one created",
+      "presets": "P S B"
+    },
+    {
+      "id": "edit_shared",
+      "meaning": "Edit others' shared records in this area",
+      "presets": "granted explicitly"
+    },
+    {
+      "id": "assign",
+      "meaning": "Give someone responsibility (03E)",
+      "presets": "granted explicitly"
+    },
+    {
+      "id": "share",
+      "meaning": "Change an item's audience within one's 03F level",
+      "presets": "owner, or Manage level"
+    },
+    {
+      "id": "delete_own",
+      "meaning": "Move one's own records to the recycle bin (02N)",
+      "presets": "P S B"
+    },
+    {
+      "id": "delete_shared",
+      "meaning": "Move shared records to the recycle bin (02N)",
+      "presets": "granted explicitly"
+    },
+    {
+      "id": "restore",
+      "meaning": "Restore from recycle bin or history",
+      "presets": "own records; Group Admin for shared"
+    },
+    {
+      "id": "export",
+      "meaning": "Export records one may read",
+      "presets": "granted explicitly; never implied"
+    },
+    {
+      "id": "manage_area",
+      "meaning": "Area settings, templates, categories for the group",
+      "presets": "Group Admin, or granted"
+    },
+    {
+      "id": "operate_device",
+      "meaning": "Use a device's own controls (Launcher, display)",
+      "presets": "O"
+    }
+  ],
+  "areas": [
+    {
+      "id": "calendar",
+      "label": "Calendar",
+      "actions": [
+        "view",
+        "interact",
+        "create_personal",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "assign",
+        "share",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "export",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "board",
+      "label": "Bulletin board",
+      "actions": [
+        "view",
+        "interact",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "chores",
+      "label": "Chores",
+      "actions": [
+        "view",
+        "complete",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "assign",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "shopping",
+      "label": "Shopping lists",
+      "actions": [
+        "view",
+        "interact",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "share",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "export",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "steward",
+      "label": "Steward",
+      "actions": [
+        "interact",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "personal_spaces",
+      "label": "Personal spaces",
+      "actions": [
+        "create_personal",
+        "manage_area"
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "adult",
+      "label": "Adult",
+      "proposed": true,
+      "grants": {
+        "calendar": [
+          "view",
+          "interact",
+          "create_personal",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "assign",
+          "share",
+          "delete_own",
+          "restore"
+        ],
+        "board": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
+        "chores": [
+          "view",
+          "complete",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "assign",
+          "delete_own",
+          "restore"
+        ],
+        "shopping": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "share",
+          "delete_own",
+          "restore"
+        ],
+        "steward": [
+          "interact"
+        ],
+        "personal_spaces": [
+          "create_personal"
+        ]
+      }
+    },
+    {
+      "id": "teenager",
+      "label": "Teenager",
+      "proposed": true,
+      "grants": {
+        "calendar": [
+          "view",
+          "interact",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
+        "board": [
+          "view",
+          "interact",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
+        "chores": [
+          "view",
+          "complete",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
+        "shopping": [
+          "view",
+          "interact",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
+        "steward": [
+          "interact"
+        ],
+        "personal_spaces": [
+          "create_personal"
+        ]
+      }
+    },
+    {
+      "id": "older_child",
+      "label": "Older Child",
+      "proposed": true,
+      "grants": {
+        "calendar": [
+          "view",
+          "interact",
+          "create_personal",
+          "edit_own"
+        ],
+        "board": [
+          "view",
+          "interact"
+        ],
+        "chores": [
+          "view",
+          "complete"
+        ],
+        "shopping": [
+          "view",
+          "interact"
+        ],
+        "steward": [
+          "interact"
+        ],
+        "personal_spaces": [
+          "create_personal"
+        ]
+      }
+    },
+    {
+      "id": "younger_child",
+      "label": "Younger Child",
+      "proposed": true,
+      "grants": {
+        "calendar": [
+          "view"
+        ],
+        "board": [
+          "view"
+        ],
+        "chores": [
+          "view",
+          "complete"
+        ],
+        "shopping": [
+          "view"
+        ]
+      }
+    },
+    {
+      "id": "grandparent",
+      "label": "Grandparent",
+      "proposed": true,
+      "grants": {
+        "calendar": [
+          "view",
+          "interact"
+        ],
+        "board": [
+          "view",
+          "interact"
+        ],
+        "chores": [
+          "view",
+          "complete"
+        ],
+        "shopping": [
+          "view",
+          "interact"
+        ]
+      }
+    },
+    {
+      "id": "friend",
+      "label": "Friend",
+      "proposed": true,
+      "grants": {
+        "calendar": [
+          "view"
+        ]
+      }
+    }
+  ]
+}

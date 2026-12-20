@@ -109,6 +109,36 @@ func (e NotReadyStatus) Valid() bool {
 	}
 }
 
+// Defines values for PermissionEntrySource.
+const (
+	SourceGroupAdmin   PermissionEntrySource = "group_admin"
+	SourceNotGranted   PermissionEntrySource = "not_granted"
+	SourceNotInCatalog PermissionEntrySource = "not_in_catalog"
+	SourceOverride     PermissionEntrySource = "override"
+	SourcePreset       PermissionEntrySource = "preset"
+	SourceSuspended    PermissionEntrySource = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the PermissionEntrySource enum.
+func (e PermissionEntrySource) Valid() bool {
+	switch e {
+	case SourceGroupAdmin:
+		return true
+	case SourceNotGranted:
+		return true
+	case SourceNotInCatalog:
+		return true
+	case SourceOverride:
+		return true
+	case SourcePreset:
+		return true
+	case SourceSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PingStatus.
 const (
 	PingStatusOk PingStatus = "ok"
@@ -145,6 +175,27 @@ func (e RedeemPairingCodeRequestDeviceKind) Valid() bool {
 	case PairDeviceKindTablet:
 		return true
 	case PairDeviceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetOverrideRequestState.
+const (
+	OverrideAllow   SetOverrideRequestState = "allow"
+	OverrideDeny    SetOverrideRequestState = "deny"
+	OverrideInherit SetOverrideRequestState = "inherit"
+)
+
+// Valid indicates whether the value is a known member of the SetOverrideRequestState enum.
+func (e SetOverrideRequestState) Valid() bool {
+	switch e {
+	case OverrideAllow:
+		return true
+	case OverrideDeny:
+		return true
+	case OverrideInherit:
 		return true
 	default:
 		return false
@@ -200,6 +251,11 @@ type CreateGroupRequest struct {
 type CreatePairingCodeRequest struct {
 	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
 	AccountId *string `json:"accountId,omitempty"`
+}
+
+// EffectivePermissions defines model for EffectivePermissions.
+type EffectivePermissions struct {
+	Entries []PermissionEntry `json:"entries"`
 }
 
 // Error defines model for Error.
@@ -340,6 +396,17 @@ type PairingCode struct {
 	Id        string    `json:"id"`
 }
 
+// PermissionEntry defines model for PermissionEntry.
+type PermissionEntry struct {
+	Action  string                `json:"action"`
+	Allowed bool                  `json:"allowed"`
+	Area    string                `json:"area"`
+	Source  PermissionEntrySource `json:"source"`
+}
+
+// PermissionEntrySource defines model for PermissionEntry.Source.
+type PermissionEntrySource string
+
 // Ping defines model for Ping.
 type Ping struct {
 	Status PingStatus `json:"status"`
@@ -350,6 +417,26 @@ type Ping struct {
 
 // PingStatus defines model for Ping.Status.
 type PingStatus string
+
+// PolicyCatalog defines model for PolicyCatalog.
+type PolicyCatalog struct {
+	Actions []struct {
+		Id      string `json:"id"`
+		Meaning string `json:"meaning"`
+	} `json:"actions"`
+	Areas []struct {
+		Actions []string `json:"actions"`
+		Id      string   `json:"id"`
+		Label   string   `json:"label"`
+	} `json:"areas"`
+	Presets []struct {
+		Grants   map[string][]string `json:"grants"`
+		Id       string              `json:"id"`
+		Label    string              `json:"label"`
+		Proposed bool                `json:"proposed"`
+	} `json:"presets"`
+	Version int `json:"version"`
+}
 
 // RedeemPairingCodeRequest defines model for RedeemPairingCodeRequest.
 type RedeemPairingCodeRequest struct {
@@ -365,6 +452,21 @@ type RedeemPairingCodeRequestDeviceKind string
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
 	IsGroupAdmin bool `json:"isGroupAdmin"`
+}
+
+// SetOverrideRequest defines model for SetOverrideRequest.
+type SetOverrideRequest struct {
+	Action string                  `json:"action"`
+	Area   string                  `json:"area"`
+	State  SetOverrideRequestState `json:"state"`
+}
+
+// SetOverrideRequestState defines model for SetOverrideRequest.State.
+type SetOverrideRequestState string
+
+// SetPresetRequest defines model for SetPresetRequest.
+type SetPresetRequest struct {
+	Preset string `json:"preset"`
 }
 
 // SetSuspensionRequest defines model for SetSuspensionRequest.
@@ -430,6 +532,12 @@ type CancelGroupDeletionJSONRequestBody = ConfirmRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
+
+// SetMemberOverrideJSONRequestBody defines body for SetMemberOverride for application/json ContentType.
+type SetMemberOverrideJSONRequestBody = SetOverrideRequest
+
+// SetMemberPresetJSONRequestBody defines body for SetMemberPreset for application/json ContentType.
+type SetMemberPresetJSONRequestBody = SetPresetRequest
 
 // SetMembershipSuspensionJSONRequestBody defines body for SetMembershipSuspension for application/json ContentType.
 type SetMembershipSuspensionJSONRequestBody = SetSuspensionRequest

@@ -47,3 +47,81 @@ actions:
   - id: operate_device
     meaning: "Use a device's own controls (Launcher, display)"
     presets: "O"
+
+# Areas are the places a grant applies. Each area lists the actions that make
+# sense for it. A module adds its own area when it ships (spec 12.4).
+areas:
+  - id: calendar
+    label: "Calendar"
+    actions: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, delete_shared, restore, export, manage_area]
+  - id: board
+    label: "Bulletin board"
+    actions: [view, interact, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+  - id: chores
+    label: "Chores"
+    actions: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
+  - id: shopping
+    label: "Shopping lists"
+    actions: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, delete_shared, restore, export, manage_area]
+  - id: steward
+    label: "Steward"
+    actions: [interact, manage_area]
+  - id: personal_spaces
+    label: "Personal spaces"
+    actions: [create_personal, manage_area]
+
+# Starting presets (spec section 4). EVERY VALUE HERE IS PROPOSED until the
+# owner approves the preset-by-module matrix. A preset never grants
+# manage_area or operate_device, and never confers Group Admin authority (03I).
+presets:
+  - id: adult
+    label: "Adult"
+    proposed: true
+    grants:
+      calendar: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, restore]
+      board: [view, interact, create_shared, edit_own, edit_shared, delete_own, restore]
+      chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
+      shopping: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, restore]
+      steward: [interact]
+      personal_spaces: [create_personal]
+  - id: teenager
+    label: "Teenager"
+    proposed: true
+    grants:
+      calendar: [view, interact, create_personal, edit_own, delete_own, restore]
+      board: [view, interact, edit_own, delete_own, restore]
+      chores: [view, complete, edit_own, delete_own, restore]
+      shopping: [view, interact, edit_own, delete_own, restore]
+      steward: [interact]
+      personal_spaces: [create_personal]
+  - id: older_child
+    label: "Older Child"
+    proposed: true
+    grants:
+      calendar: [view, interact, create_personal, edit_own]
+      board: [view, interact]
+      chores: [view, complete]
+      shopping: [view, interact]
+      steward: [interact]
+      personal_spaces: [create_personal]
+  - id: younger_child
+    label: "Younger Child"
+    proposed: true
+    grants:
+      calendar: [view]
+      board: [view]
+      chores: [view, complete]
+      shopping: [view]
+  - id: grandparent
+    label: "Grandparent"
+    proposed: true
+    grants:
+      calendar: [view, interact]
+      board: [view, interact]
+      chores: [view, complete]
+      shopping: [view, interact]
+  - id: friend
+    label: "Friend"
+    proposed: true
+    grants:
+      calendar: [view]
