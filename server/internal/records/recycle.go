@@ -1,0 +1,256 @@
+package records
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/journal"
+)
+
+// ErrNotConfirmed means permanent deletion was asked for without confirming.
+var ErrNotConfirmed = errors.New("confirm permanent deletion first")
+
+// Deleted is a record sitting in the recycle bin.
+type Deleted struct {
+	ID, Family, Class string
+	DeletedAt         time.Time
+	DeletedBy         string
+}
+
+// binRow loads a deleted record the actor may act on. A record they could not
+// have read when it was live stays invisible: a private record is its owner's
+// alone, so a Group Admin never sees it in the bin either (02N).
+func (s *Service) binRow(ctx context.Context, tx *sql.Tx, a Actor, id string, needDeleted bool) (member, row, error) {
+	m, err := s.member(ctx, tx, a)
+	if err != nil {
+		return m, row{}, ErrNotFound
+	}
+	r, err := s.loadRow(ctx, tx, id)
+	if err != nil || r.group != a.GroupID || (needDeleted && !r.deleted.Valid) || (!needDeleted && r.deleted.Valid) {
+		return m, r, ErrNotFound
+	}
+	if r.owner != m.id {
+		if r.class == ClassPrivate {
+			return m, r, ErrNotFound
+		}
+		if ok, err := s.canRead(ctx, tx, m, r); err != nil || !ok {
+			if err != nil {
+				return m, r, err
+			}
+			return m, r, ErrNotFound
+		}
+	}
+	return m, r, nil
+}
+
+// Delete moves a record to the recycle bin. Owners delete their own records;
+// others need the delete_shared grant and a shared (non-private) record.
+func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
+	now := s.now()
+	return s.write(ctx, a.GroupID, func(tx *sql.Tx) error {
+		m, r, err := s.binRow(ctx, tx, a, id, false)
+		if err != nil {
+			return err
+		}
+		action := "delete_shared"
+		if r.owner == m.id {
+			action = "delete_own"
+		}
+		if ok, err := s.allowed(ctx, a, r.family, action); err != nil || !ok {
+			if err != nil {
+				return err
+			}
+			return ErrNotAllowed
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE records SET deleted_at = ?, deleted_by = ? WHERE id = ?`, stamp(now), m.id, id); err != nil {
+			return err
+		}
+		_, err = journal.Append(ctx, tx, r.group, r.family+".deleted", id, now)
+		return err
+	})
+}
+
+// canRestore: people restore their own records; a Group Admin restores shared
+// records in their group, never someone's private one (02N).
+func (s *Service) canRestore(ctx context.Context, a Actor, m member, r row) (bool, error) {
+	if r.owner == m.id {
+		return s.allowed(ctx, a, r.family, "restore")
+	}
+	return m.admin && r.class != ClassPrivate, nil
+}
+
+// Restore takes a record back out of the recycle bin.
+func (s *Service) Restore(ctx context.Context, a Actor, id string) error {
+	now := s.now()
+	return s.write(ctx, a.GroupID, func(tx *sql.Tx) error {
+		m, r, err := s.binRow(ctx, tx, a, id, true)
+		if err != nil {
+			return err
+		}
+		if ok, err := s.canRestore(ctx, a, m, r); err != nil || !ok {
+			if err != nil {
+				return err
+			}
+			return ErrNotAllowed
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE records SET deleted_at = NULL, deleted_by = NULL, updated_at = ? WHERE id = ?`, stamp(now), id); err != nil {
+			return err
+		}
+		_, err = journal.Append(ctx, tx, r.group, r.family+".restored", id, now)
+		return err
+	})
+}
+
+// PermanentDelete removes a record that is already in the bin, with all its
+// versions and conflicts, after explicit confirmation. The same people who may
+// restore it may remove it.
+func (s *Service) PermanentDelete(ctx context.Context, a Actor, id string, confirmed bool) error {
+	if !confirmed {
+		return ErrNotConfirmed
+	}
+	return s.write(ctx, a.GroupID, func(tx *sql.Tx) error {
+		m, r, err := s.binRow(ctx, tx, a, id, true)
+		if err != nil {
+			return err
+		}
+		if ok, err := s.canRestore(ctx, a, m, r); err != nil || !ok {
+			if err != nil {
+				return err
+			}
+			return ErrNotAllowed
+		}
+		return purgeRecord(ctx, tx, id)
+	})
+}
+
+func purgeRecord(ctx context.Context, tx *sql.Tx, id string) error {
+	for _, q := range []string{
+		`DELETE FROM record_conflicts WHERE record_id = ?`,
+		`DELETE FROM record_changes WHERE record_id = ?`,
+		`DELETE FROM record_revisions WHERE record_id = ?`,
+		`DELETE FROM records WHERE id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RecycleBin lists the deleted records the actor could restore.
+func (s *Service) RecycleBin(ctx context.Context, a Actor) ([]Deleted, error) {
+	m, err := s.member(ctx, s.DB, a)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, family, class, owner_id, deleted_at, deleted_by FROM records
+		WHERE group_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC, id`, a.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Deleted{}
+	for rows.Next() {
+		var d Deleted
+		var owner, at string
+		if err := rows.Scan(&d.ID, &d.Family, &d.Class, &owner, &at, &d.DeletedBy); err != nil {
+			return nil, err
+		}
+		if owner != m.id && !(m.admin && d.Class != ClassPrivate) {
+			continue
+		}
+		d.DeletedAt, _ = time.Parse(time.RFC3339Nano, at)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// Version is one saved version of a record.
+type Version struct {
+	Revision  int
+	ChangedBy string
+	ChangedAt time.Time
+}
+
+// Versions lists a record's saved versions, newest first, for someone who may
+// read it.
+func (s *Service) Versions(ctx context.Context, a Actor, id string) ([]Version, error) {
+	if _, err := s.Get(ctx, a, id); err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT revision, changed_by, changed_at FROM record_revisions WHERE record_id = ? ORDER BY revision DESC`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Version
+	for rows.Next() {
+		var v Version
+		var at string
+		if err := rows.Scan(&v.Revision, &v.ChangedBy, &at); err != nil {
+			return nil, err
+		}
+		v.ChangedAt, _ = time.Parse(time.RFC3339Nano, at)
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// RestoreVersion makes an earlier version the current one, as a new revision
+// so nothing is lost. Owners restore their own records' versions; a Group
+// Admin restores shared ones.
+func (s *Service) RestoreVersion(ctx context.Context, a Actor, id string, revision int, changeID string) (Result, error) {
+	rec, err := s.Get(ctx, a, id)
+	if err != nil {
+		return Result{}, err
+	}
+	m, err := s.member(ctx, s.DB, a)
+	if err != nil {
+		return Result{}, ErrNotFound
+	}
+	if ok, err := s.canRestore(ctx, a, m, row{owner: rec.OwnerID, class: rec.Class, family: rec.Family}); err != nil || !ok {
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{}, ErrNotAllowed
+	}
+	var old map[string]any
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Result{}, err
+	}
+	var blob []byte
+	err = tx.QueryRowContext(ctx, `SELECT payload FROM record_revisions WHERE record_id = ? AND revision = ?`, id, revision).Scan(&blob)
+	tx.Rollback()
+	if errors.Is(err, sql.ErrNoRows) {
+		return Result{}, ErrNotFound
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	if old, err = s.decode(ctx, rec.GroupID, rec.Class, id, revision, blob); err != nil {
+		return Result{}, err
+	}
+	// Every field is set to its old value; fields added since are cleared.
+	patch := map[string]any{}
+	for k, v := range old {
+		patch[k] = v
+	}
+	for k := range rec.Payload {
+		if _, ok := old[k]; !ok {
+			patch[k] = nil
+		}
+	}
+	// The restore is a save against the current revision, made with the
+	// owner's or admin's own edit rights bypassed deliberately: restoring is
+	// its own grant (02N).
+	return s.saveRestored(ctx, a, id, rec.Revision, patch, changeID)
+}
+
+// saveRestored writes a restore as a new revision. The restore grant was
+// checked by the caller, so the edit grant is not asked again.
+func (s *Service) saveRestored(ctx context.Context, a Actor, id string, base int, patch map[string]any, changeID string) (Result, error) {
+	return s.update(ctx, a, id, base, patch, changeID, true)
+}
