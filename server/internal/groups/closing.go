@@ -26,10 +26,11 @@ func (s *Service) recovery() time.Duration {
 
 // adminOfAny finds the account's Group Admin membership whatever the group's
 // state, so admins can still reactivate, cancel or restore.
-func adminOfAny(ctx context.Context, q DBTX, accountID, groupID string) (string, error) {
+func adminOfAny(ctx context.Context, q DBTX, accountID, groupID string, now time.Time) (string, error) {
 	var id string
-	err := q.QueryRowContext(ctx, `SELECT id FROM memberships WHERE account_id = ? AND group_id = ? AND removed_at IS NULL AND is_group_admin = 1`,
-		accountID, groupID).Scan(&id)
+	err := q.QueryRowContext(ctx, `SELECT id FROM memberships WHERE account_id = ? AND group_id = ? AND removed_at IS NULL AND is_group_admin = 1
+		AND NOT (suspended_at IS NOT NULL AND (suspended_until IS NULL OR suspended_until > ?))`,
+		accountID, groupID, stamp(now)).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotAllowed
 	}
@@ -50,7 +51,7 @@ func (s *Service) change(ctx context.Context, accountID, groupID string, confirm
 		if _, err := tx.ExecContext(ctx, `UPDATE groups SET id = id WHERE id = ?`, groupID); err != nil {
 			return err
 		}
-		actor, err := adminOfAny(ctx, tx, accountID, groupID)
+		actor, err := adminOfAny(ctx, tx, accountID, groupID, now)
 		if err != nil {
 			return err
 		}

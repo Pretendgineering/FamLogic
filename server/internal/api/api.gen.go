@@ -224,6 +224,9 @@ type GroupMembership struct {
 	GroupName     string                       `json:"groupName"`
 	IsGroupAdmin  bool                         `json:"isGroupAdmin"`
 	MembershipId  string                       `json:"membershipId"`
+
+	// Suspended An admin has suspended my membership; I cannot use the group until it is lifted.
+	Suspended bool `json:"suspended"`
 }
 
 // GroupMembershipDeletionState Empty, waiting for a second Group Admin, or deleted and still restorable.
@@ -308,6 +311,9 @@ type Member struct {
 	DisplayName  string `json:"displayName"`
 	IsGroupAdmin bool   `json:"isGroupAdmin"`
 	MembershipId string `json:"membershipId"`
+
+	// Suspended Shown to Group Admins only.
+	Suspended bool `json:"suspended"`
 }
 
 // MemberList defines model for MemberList.
@@ -359,6 +365,16 @@ type RedeemPairingCodeRequestDeviceKind string
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
 	IsGroupAdmin bool `json:"isGroupAdmin"`
+}
+
+// SetSuspensionRequest defines model for SetSuspensionRequest.
+type SetSuspensionRequest struct {
+	Confirmed bool    `json:"confirmed"`
+	Reason    *string `json:"reason,omitempty"`
+	Suspended bool    `json:"suspended"`
+
+	// Until Optional end of the suspension.
+	Until *time.Time `json:"until,omitempty"`
 }
 
 // SetupRequest defines model for SetupRequest.
@@ -414,6 +430,9 @@ type CancelGroupDeletionJSONRequestBody = ConfirmRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
+
+// SetMembershipSuspensionJSONRequestBody defines body for SetMembershipSuspension for application/json ContentType.
+type SetMembershipSuspensionJSONRequestBody = SetSuspensionRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest

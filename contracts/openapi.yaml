@@ -954,6 +954,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/members/{membershipId}/suspension:
+    put:
+      operationId: setMembershipSuspension
+      summary: Suspend or reinstate one membership
+      description: The person stays a member with all records intact but cannot use this group until reinstated. Other groups are unaffected. A Group Admin cannot be suspended, and nobody can suspend themselves.
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: membershipId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetSuspensionRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not confirmed, or the end is not in the future.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such member, or not suspended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That member is a Group Admin or is you.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -1132,7 +1190,7 @@ components:
           description: What this group calls me.
     GroupMembership:
       type: object
-      required: [groupId, groupName, membershipId, displayName, isGroupAdmin, archived, deletionState]
+      required: [groupId, groupName, membershipId, displayName, isGroupAdmin, archived, deletionState, suspended]
       properties:
         groupId:
           type: string
@@ -1146,6 +1204,9 @@ components:
           type: boolean
         archived:
           type: boolean
+        suspended:
+          type: boolean
+          description: An admin has suspended my membership; I cannot use the group until it is lifted.
         deletionState:
           type: string
           enum: ['', requested, recovering]
@@ -1216,13 +1277,30 @@ components:
             $ref: '#/components/schemas/InvitationStatus'
     Member:
       type: object
-      required: [membershipId, displayName, isGroupAdmin]
+      required: [membershipId, displayName, isGroupAdmin, suspended]
       properties:
         membershipId:
           type: string
         displayName:
           type: string
         isGroupAdmin:
+          type: boolean
+        suspended:
+          type: boolean
+          description: Shown to Group Admins only.
+    SetSuspensionRequest:
+      type: object
+      required: [suspended, confirmed]
+      properties:
+        suspended:
+          type: boolean
+        reason:
+          type: string
+        until:
+          type: string
+          format: date-time
+          description: Optional end of the suspension.
+        confirmed:
           type: boolean
     MemberList:
       type: object

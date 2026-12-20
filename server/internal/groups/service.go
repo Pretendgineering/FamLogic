@@ -38,6 +38,8 @@ type Summary struct {
 	// DeletionState is "", "requested" (waiting for a second admin) or
 	// "recovering" (deleted, still restorable).
 	DeletionState string
+	// Suspended is true while an admin has suspended this membership.
+	Suspended bool
 }
 
 // Create makes a group for an account that holds "create groups", and makes
@@ -74,13 +76,14 @@ func (s *Service) Create(ctx context.Context, accountID, groupName, displayName 
 }
 
 const summarySQL = `SELECT g.id, g.name, m.id, m.display_name, m.is_group_admin, g.archived_at IS NOT NULL,
-	CASE WHEN g.deleted_at IS NOT NULL THEN 'recovering' WHEN g.deletion_requested_at IS NOT NULL THEN 'requested' ELSE '' END
+	CASE WHEN g.deleted_at IS NOT NULL THEN 'recovering' WHEN g.deletion_requested_at IS NOT NULL THEN 'requested' ELSE '' END,
+	(m.suspended_at IS NOT NULL AND (m.suspended_until IS NULL OR m.suspended_until > ?))
 	FROM memberships m JOIN groups g ON g.id = m.group_id
 	WHERE m.account_id = ? AND m.removed_at IS NULL`
 
 // List returns the groups an account is an active member of.
 func (s *Service) List(ctx context.Context, accountID string) ([]Summary, error) {
-	rows, err := s.DB.QueryContext(ctx, summarySQL+` ORDER BY g.created_at, g.id`, accountID)
+	rows, err := s.DB.QueryContext(ctx, summarySQL+` ORDER BY g.created_at, g.id`, stamp(s.Now()), accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +91,7 @@ func (s *Service) List(ctx context.Context, accountID string) ([]Summary, error)
 	out := []Summary{}
 	for rows.Next() {
 		var x Summary
-		if err := rows.Scan(&x.GroupID, &x.GroupName, &x.MembershipID, &x.DisplayName, &x.IsGroupAdmin, &x.Archived, &x.DeletionState); err != nil {
+		if err := rows.Scan(&x.GroupID, &x.GroupName, &x.MembershipID, &x.DisplayName, &x.IsGroupAdmin, &x.Archived, &x.DeletionState, &x.Suspended); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -101,8 +104,8 @@ func (s *Service) List(ctx context.Context, accountID string) ([]Summary, error)
 // group that doesn't exist.
 func (s *Service) Switch(ctx context.Context, accountID, groupID string) (Summary, error) {
 	var x Summary
-	err := s.DB.QueryRowContext(ctx, summarySQL+` AND g.id = ?`, accountID, groupID).
-		Scan(&x.GroupID, &x.GroupName, &x.MembershipID, &x.DisplayName, &x.IsGroupAdmin, &x.Archived, &x.DeletionState)
+	err := s.DB.QueryRowContext(ctx, summarySQL+` AND g.id = ?`, stamp(s.Now()), accountID, groupID).
+		Scan(&x.GroupID, &x.GroupName, &x.MembershipID, &x.DisplayName, &x.IsGroupAdmin, &x.Archived, &x.DeletionState, &x.Suspended)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Summary{}, ErrNotFound
 	}

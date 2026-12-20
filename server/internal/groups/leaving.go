@@ -27,8 +27,9 @@ func (s *Service) Leave(ctx context.Context, accountID, groupID string) error {
 // Remove ends another member's membership. Only an active Group Admin may; the
 // group keeps at least one Group Admin.
 func (s *Service) Remove(ctx context.Context, actorAccountID, groupID, membershipID string) error {
+	now := s.Now()
 	return s.endMembership(ctx, groupID, func(tx *sql.Tx) (string, error) {
-		actor, err := adminOfAny(ctx, tx, actorAccountID, groupID)
+		actor, err := adminOfAny(ctx, tx, actorAccountID, groupID, now)
 		if err != nil {
 			return "", err
 		}
