@@ -22,6 +22,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/version"
@@ -94,12 +95,16 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return 0
 	}
 
+	ids, err := identity.NewService(db, identity.Params{}, time.Now)
+	if err != nil {
+		return fail(1, "%s", err)
+	}
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Port))
 	if err != nil {
 		return fail(1, "cannot listen on port %d: %s", cfg.Port, err)
 	}
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout)}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)
