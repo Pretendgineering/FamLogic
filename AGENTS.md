@@ -13,7 +13,7 @@ This repository is the clean v1.0 rebuild of FamLogic. The prototype, `Pretendgi
 ## Rules that always apply
 
 **Authority**
-- Taylor, the owner, makes every product decision and is the only one who merges and releases. Never merge a pull request, push to `main`, approve your own work, or change a ruleset.
+- Taylor, the owner, makes every product decision and is the only one who releases or changes a ruleset. A builder merges its own pull request once its checks pass and it has no conflict (Taylor's choice, 20 December 2026). Never push to `main`, merge with failing checks, merge someone else's pull request, change a ruleset, or treat your own review as the owner's approval.
 - Never decide a product question yourself. If the spec doesn't answer it, stop that part and raise an owner question (see the workflow). Engineering choices marked **Proposed** in §12 may be settled with evidence, recorded in your pull request.
 - Implementation happens only within slices the owner has approved to start. The owner's go-ahead, noted on the slice's first issue, says which.
 
