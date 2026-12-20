@@ -1,31 +1,35 @@
 # How agents work on FamLogic
 
-Several agents build FamLogic at once: Claude Code and Codex write the code, a Hermes agent manages the project, and Paperclip runs and coordinates them. Taylor, the owner, decides and merges. This page is the shared way of working. The rules every agent must follow are in [`AGENTS.md`](../../AGENTS.md).
+Taylor, the owner, directs the work and merges it. For now Claude Code is the only builder, working in sessions Taylor starts. Codex or other builders can join later for feature additions, and a project manager agent can be added again if it's wanted; nothing here depends on either. This page is the shared way of working. The rules every agent must follow are in [`AGENTS.md`](../../AGENTS.md).
+
+**Owner-directed mode (current).** There is no project manager agent and no external tracker. Taylor says which slice to start, in the session or on the issue, and that is the approval. The builder does the small amount of coordination work itself (opens and labels issues, raises owner questions, keeps the shared spec tables current) and never treats its own review as the owner's approval.
 
 ## Roles
 
 | Role | Who | Does | Never does |
 |---|---|---|---|
 | **Owner** | Taylor | Makes product decisions, approves slices to start, merges pull requests, approves releases. | — |
-| **Project manager** | Hermes agent | Turns approved slices into tickets, assigns them, tracks status and dependencies, keeps the order of work, collects owner questions and presents them one at a time, does the first pass over `docs/Ideas.md` (suggests fits v1.0, later or doesn't fit for each idea, and brings only the close calls to the owner; see the process in that file), keeps spec §11, §13 and §14 up to date with the owner's answers. | Write product code, merge, decide product questions, start a slice the owner hasn't approved. |
-| **Builder** | Claude Code, Codex | Builds one ticket at a time: code, tests and the spec changes that go with them, in one pull request. | Merge, push to `main`, change another builder's open branch, edit owner-only spec sections. |
-| **Reviewer** | The other builder | Reviews each pull request against the spec and the checklist before the owner sees it: Codex reviews Claude Code's work, and Claude Code reviews Codex's. | Approve on GitHub on the owner's behalf, push to the branch under review. |
+| **Builder** | Claude Code now; Codex or others later | Builds one task at a time: code, tests and the spec changes that go with them, in one pull request. Opens and labels the issues for an approved slice, raises owner questions as issues, and records the owner's answers in the pull request that needs them. | Merge, push to `main`, change another builder's open branch, start a slice the owner hasn't approved, decide product questions, edit owner-only spec sections (propose changes in the pull request description). |
+| **Reviewer** | A second builder when there is one | Reviews each pull request against the spec and the checklist before the owner sees it. | Approve on the owner's behalf, push to the branch under review. |
+| **Project manager** | Not in use. Optional later (a Hermes agent was planned) | If added: turns approved slices into tickets, tracks status, presents owner questions one at a time, and keeps spec §11, §13 and §14 and the shared tables up to date. | Write product code, merge, decide product questions. |
+
+While there is a single builder, the pull request template's reviewer line says "none yet (single builder)". A builder may run its own review tools and report the results, but that is not a second review and not an approval. The owner reads and merges.
 
 ## Where things live
 
 - **What to build:** the spec. Slices S00–S37 and their exit checks are in [§12.9](../FamLogic-Rebuild.md#slices); each workspace's build contract and acceptance checks say what "done" means.
-- **Who is doing what, and status:** GitHub issues (mirrored in Paperclip tickets). Status is never written into repository files, because several agents editing one status table would keep colliding.
-- **Questions for the owner:** GitHub issues with the `owner-question` label, using the Owner question form. The project manager presents them to Taylor one at a time and records each answer in spec §13.
+- **Who is doing what, and status:** GitHub issues and their labels. Status is never written into repository files, because several agents editing one status table would keep colliding.
+- **Questions for the owner:** GitHub issues with the `owner-question` label, using the Owner question form. The builder asks them in the session one at a time (and opens the issue so the question isn't lost) and records each answer in spec §13 in the pull request that needed it.
 - **Ideas:** [`docs/Ideas.md`](../Ideas.md), through pull requests or the Idea form.
 
 ## The life of a task
 
-1. **Approved.** The owner approves a slice (or a milestone) to start. The project manager opens one issue per task with the Slice form: the slice ID, scope, the spec sections, dependencies and exit checks. Big slices are split into tasks of about a day's work each.
-2. **Ready.** All dependencies are merged into `main`. The project manager labels it `status:ready`.
-3. **Claimed.** The project manager assigns it to one builder (`agent:claude` or `agent:codex`) and sets `status:in-progress`. A builder doesn't take work nobody gave it.
+1. **Approved.** The owner says which slice (or milestone) to start, and the builder notes that on the first issue ("Approved by Taylor, <date>"). The builder opens one issue per task with the Slice form: the slice ID, scope, the spec sections, dependencies and exit checks. Big slices are split into tasks of about a day's work each. Issues for later slices may be drafted ahead of time, without `status:ready`, so the plan is visible; they aren't started until approved.
+2. **Ready.** All dependencies are merged into `main`, and the slice is approved. The builder labels the issue `status:ready`.
+3. **Claimed.** The builder takes it (`agent:claude` or `agent:codex`) and sets `status:in-progress`. A builder doesn't take work that isn't approved and ready.
 4. **Built.** The builder branches from the latest `main`, builds, and opens a pull request early as a draft, with `Closes #<issue>`.
-5. **Reviewed.** When checks pass, the builder marks it ready and the project manager asks the other builder to review (`status:review`). The builder fixes what the review finds.
-6. **Merged.** The owner reads the summary and merges. The project manager closes the issue, unblocks what depended on it, and reports progress.
+5. **Reviewed.** When checks pass, the builder marks it ready (`status:review`). If a second builder exists, it reviews and the builder fixes what the review finds.
+6. **Merged.** The owner reads the summary and merges. The builder closes the issue, notes what it unblocks, and says what is next.
 
 A task that hits a product question stops that part, opens an owner question linked to the task, and labels the task `status:blocked`. The rest of the task continues if it can.
 
@@ -56,9 +60,9 @@ The slice order allows several builders at once. These groups can run side by si
 
 To keep parallel work from colliding:
 
-- **Contracts first.** A task that changes the API changes `contracts/` first. If two open tasks need the same contract file, the project manager runs them one after the other.
+- **Contracts first.** A task that changes the API changes `contracts/` first. If two open tasks need the same contract file, they run one after the other.
 - **Each task owns its files.** The issue names the folders it changes (for example `server/internal/chat/`, `web/src/chat/`, the Chat workspace in the spec). Anything shared outside that list needs a note in the issue before touching it.
-- **Shared spec tables** (coverage, decision finder, glossary, contents) are changed only by the project manager, from notes in pull requests.
+- **Shared spec tables** (coverage, decision finder, glossary, contents) are changed by the builder in the pull request that needs the change, kept to the rows it touches. Two open pull requests that both need them go one after the other. Owner-only sections (Orientation, §11, §13 questions and §14) are never edited by a builder except to record an answer the owner has just given; otherwise the change is proposed in the pull request description.
 - **Generated code is never edited by hand** and is regenerated, not merged, when two branches touch it.
 
 ## Hand-offs
@@ -85,7 +89,7 @@ A task is done when:
 - the spec is updated in the same pull request, with a review record line;
 - tests use only the Cedar and Lake synthetic groups;
 - nothing publishes outside pre-releases, and app IDs end in `.dev`;
-- the other builder has reviewed it, and the owner has merged it.
+- a second builder has reviewed it, once there is one, and the owner has merged it.
 
 ## Labels
 
@@ -96,7 +100,7 @@ A task is done when:
 | `idea` | A proposed idea for `docs/Ideas.md` |
 | `bug` | Something built doesn't match the spec |
 | `spec` | A change to the spec alone |
-| `agent:claude`, `agent:codex`, `agent:hermes` | Who it's assigned to |
+| `agent:claude`, `agent:codex` | Who it's assigned to |
 | `status:ready`, `status:in-progress`, `status:review`, `status:blocked` | Where it is |
 | `milestone:M0` … `milestone:M6` | Its milestone |
 
@@ -104,9 +108,10 @@ A task is done when:
 
 Things only Taylor can set up, outside the repository:
 
-- [ ] Create the labels above (the project manager can do it with a token that allows it).
-- [ ] Give each agent its own GitHub identity or token, limited to this repository, with permission to push branches and open pull requests, and nothing more. No admin rights, no access to secrets.
-- [ ] Keep the "Protect Main" ruleset: pull request required, no force pushes, no deletion. No agent is on its bypass list.
-- [ ] In **Settings → Actions → General**, set workflow permissions to read-only by default, and require approval to run workflows from outside contributors.
+- [x] Labels above, created in the repository.
+- [x] "Protect Main" ruleset: pull request required, no force pushes, no deletion.
+- [ ] Check the ruleset's bypass list. Only the owner should be able to bypass it. Builders, including the Claude GitHub App, must not be on it.
+- [ ] In **Settings → Actions → General**, set workflow permissions to read-only by default, and require approval to run workflows from outside contributors. Builders can't change this setting.
 - [ ] Keep `FAMLOGIC_KEY*` signing secrets out of this repository until the release is approved.
-- [ ] In Paperclip, point each agent at this repository and this page, and give the project manager the right to create and label issues.
+- [ ] When a second builder (Codex) is added: give it its own GitHub identity or token, limited to this repository, with permission to push branches and open pull requests, and nothing more. No admin rights, no access to secrets.
+- [ ] Only if a project manager agent is added later: give it the right to create and label issues, and point it at this page.
