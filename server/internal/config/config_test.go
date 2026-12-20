@@ -8,11 +8,11 @@ import (
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func TestDefaults(t *testing.T) {
-	c, err := Load(env(map[string]string{EnvDataDir: "/data"}))
+	c, err := Load(env(map[string]string{EnvDataDir: "/data", EnvKeyDir: "/keys"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.DataDir != "/data" || c.Port != DefaultPort || c.PublicURL != "" {
+	if c.DataDir != "/data" || c.KeyDir != "/keys" || c.Port != DefaultPort || c.PublicURL != "" {
 		t.Fatalf("unexpected config %+v", c)
 	}
 	if DefaultPort == 8080 {
@@ -21,7 +21,7 @@ func TestDefaults(t *testing.T) {
 }
 
 func TestValidSettings(t *testing.T) {
-	c, err := Load(env(map[string]string{EnvDataDir: "/d", EnvPort: "9001", EnvPublicURL: "https://famlogic.example.test/"}))
+	c, err := Load(env(map[string]string{EnvDataDir: "/d", EnvKeyDir: "/k", EnvPort: "9001", EnvPublicURL: "https://famlogic.example.test/"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestProblemsAreAllReported(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	for _, want := range []string{EnvDataDir, "8080", EnvPublicURL} {
+	for _, want := range []string{EnvDataDir, EnvKeyDir, "8080", EnvPublicURL} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %q: %v", want, err)
 		}
@@ -44,7 +44,7 @@ func TestProblemsAreAllReported(t *testing.T) {
 
 func TestBadPorts(t *testing.T) {
 	for _, p := range []string{"0", "70000", "abc", "-1"} {
-		if _, err := Load(env(map[string]string{EnvDataDir: "/d", EnvPort: p})); err == nil {
+		if _, err := Load(env(map[string]string{EnvDataDir: "/d", EnvKeyDir: "/k", EnvPort: p})); err == nil {
 			t.Errorf("port %q accepted", p)
 		}
 	}

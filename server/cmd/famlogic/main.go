@@ -20,6 +20,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/api"
 	"github.com/pretendgineering/famlogic/server/internal/config"
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/store"
@@ -54,7 +55,14 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
-	db, err := store.Open(filepath.Join(layout.DB, "famlogic.db"))
+	dbPath := filepath.Join(layout.DB, "famlogic.db")
+	_, statErr := os.Stat(dbPath)
+	firstRun := errors.Is(statErr, os.ErrNotExist)
+	master, err := crypto.OpenMaster(cfg.KeyDir, cfg.DataDir, firstRun)
+	if err != nil {
+		return fail(1, "%s", err)
+	}
+	db, err := store.Open(dbPath)
 	if err != nil {
 		return fail(1, "%s", err)
 	}
@@ -67,7 +75,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
-	fmt.Fprintf(out, "%s\ndata directory %s\ndatabase schema %d\n", version.String(), layout.Root, schema)
+	fmt.Fprintf(out, "%s\ndata directory %s\ndatabase schema %d\nmaster key %s\n", version.String(), layout.Root, schema, master.ID())
 	if check {
 		return 0
 	}
@@ -107,7 +115,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 func probe(ctx context.Context, errOut io.Writer, getenv func(string) string) int {
 	port := config.DefaultPort
 	if cfg, err := config.Load(func(k string) string {
-		if k == config.EnvDataDir {
+		if k == config.EnvDataDir || k == config.EnvKeyDir {
 			return "unused"
 		}
 		return getenv(k)
