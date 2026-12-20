@@ -3,16 +3,29 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
+
+	"github.com/pretendgineering/famlogic/server/internal/identity"
 )
+
+// Identity is what the handlers need from the identity service.
+type Identity interface {
+	Login(ctx context.Context, username, password, deviceName, deviceKind string) (identity.Session, error)
+	Authenticate(ctx context.Context, token string) (identity.Principal, error)
+	Logout(ctx context.Context, p identity.Principal) error
+	LogoutOthers(ctx context.Context, p identity.Principal) (int, error)
+}
 
 // Check is one readiness check: it returns a plain-words problem, or "" when fine.
 type Check func(ctx context.Context) string
 
 // Deps is what the handlers need. Version is the server version.
 type Deps struct {
-	Version string
-	Checks  []Check
+	Version  string
+	Checks   []Check
+	Identity Identity
 }
 
 // Handler serves the routes defined in contracts/openapi.yaml, using the
@@ -38,7 +51,85 @@ func Handler(d Deps) http.Handler {
 	mux.HandleFunc("GET /v1/ping", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, Ping{Status: PingStatusOk, Version: d.Version})
 	})
+	if d.Identity != nil {
+		identityRoutes(mux, d.Identity)
+	}
 	return mux
+}
+
+const maxBody = 64 << 10
+
+func identityRoutes(mux *http.ServeMux, id Identity) {
+	mux.HandleFunc("POST /v1/session", func(w http.ResponseWriter, r *http.Request) {
+		var req LoginRequest
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+		if err := dec.Decode(&req); err != nil || req.Username == "" || req.Password == "" {
+			writeError(w, http.StatusBadRequest, "send a username and a password")
+			return
+		}
+		kind := "other"
+		if req.DeviceKind != nil {
+			kind = string(*req.DeviceKind)
+		}
+		name := ""
+		if req.DeviceName != nil {
+			name = *req.DeviceName
+		}
+		sess, err := id.Login(r.Context(), req.Username, req.Password, name, kind)
+		switch {
+		case errors.Is(err, identity.ErrBadCredentials):
+			writeError(w, http.StatusUnauthorized, "wrong username or password")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusOK, LoginResponse{Token: sess.Token, ExpiresAt: sess.ExpiresAt, AccountId: sess.AccountID, DeviceId: sess.DeviceID})
+		}
+	})
+	mux.HandleFunc("DELETE /v1/session", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		if err := id.Logout(r.Context(), p); err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("DELETE /v1/session/others", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		n, err := id.LogoutOthers(r.Context(), p)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		writeJSON(w, http.StatusOK, LogoutOthersResponse{Revoked: n})
+	}))
+	mux.HandleFunc("GET /v1/me", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID})
+	}))
+}
+
+// authed wraps a handler so it only runs for a valid bearer token. The
+// refusal is the same whether the token is missing, unknown, revoked or
+// expired.
+func authed(id Identity, h func(http.ResponseWriter, *http.Request, identity.Principal)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "not signed in")
+			return
+		}
+		p, err := id.Authenticate(r.Context(), strings.TrimSpace(token))
+		if err != nil {
+			status := http.StatusUnauthorized
+			if !errors.Is(err, identity.ErrNotSignedIn) {
+				status = http.StatusInternalServerError
+			}
+			writeError(w, status, "not signed in")
+			return
+		}
+		h(w, r, p)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, Error{Error: msg})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
