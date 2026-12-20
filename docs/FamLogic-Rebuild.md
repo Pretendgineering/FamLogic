@@ -7138,6 +7138,7 @@ Accepted in the owner's ideas review of 13 December 2026 ([§13](#ideas-review))
 | IDEA-365 Paperless-ngx | Paperless-ngx as the store for bills, receipts and manuals. | Documents attached to assets ([06AE](#d-06ae)). |
 | IDEA-401 Screenshot tests (later part) | Screenshot tests for every screen on every pull request. | Representative key screens across sizes and themes ([§12.8](#ci-release)). |
 | IDEA-403 Living docs site | A public documentation site. | Versioned docs in the repository. |
+| IDEA-112 Work-day board | A kanban-style board (columns such as To do, Doing and Done) for a family work day or weekend project day. The owner likes the idea and wants it fleshed out further before deciding its scope, so it is saved here, not built for v1.0. | Tasks, checklists and chores as they are ([06U](#d-06u), [06V](#d-06v), [06W](#d-06w)); grab-and-drag movement rules from the interaction defaults. |
 
 <a id="fut-jellyfin"></a>
 ### FUT-01 · Jellyfin in FamLogic Launcher
