@@ -286,6 +286,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups:
+    get:
+      operationId: listGroups
+      summary: Groups I am an active member of
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My memberships, oldest group first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createGroup
+      summary: Create a group and become its first Group Admin
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroupRequest'
+      responses:
+        '201':
+          description: The new group and my membership in it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembership'
+        '400':
+          description: A name is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: This account may not create groups.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}:
+    get:
+      operationId: switchGroup
+      summary: Load my membership and permissions in one group
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: My membership in that group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembership'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I am not an active member of it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -453,6 +542,39 @@ components:
       properties:
         revoked:
           type: integer
+    CreateGroupRequest:
+      type: object
+      required: [name, displayName]
+      properties:
+        name:
+          type: string
+        displayName:
+          type: string
+          description: What this group calls me.
+    GroupMembership:
+      type: object
+      required: [groupId, groupName, membershipId, displayName, isGroupAdmin, archived]
+      properties:
+        groupId:
+          type: string
+        groupName:
+          type: string
+        membershipId:
+          type: string
+        displayName:
+          type: string
+        isGroupAdmin:
+          type: boolean
+        archived:
+          type: boolean
+    GroupList:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMembership'
     Me:
       type: object
       required: [accountId, username, deviceId]

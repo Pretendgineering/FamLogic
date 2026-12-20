@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 )
 
@@ -23,6 +24,17 @@ type Identity interface {
 	Bootstrap(ctx context.Context, in identity.BootstrapInput) (identity.BootstrapResult, error)
 }
 
+// Groups is the group workspace's server side.
+type Groups interface {
+	Create(ctx context.Context, accountID, groupName, displayName string) (groups.Summary, error)
+	List(ctx context.Context, accountID string) ([]groups.Summary, error)
+	Switch(ctx context.Context, accountID, groupID string) (groups.Summary, error)
+}
+
+func membership(x groups.Summary) GroupMembership {
+	return GroupMembership{GroupId: x.GroupID, GroupName: x.GroupName, MembershipId: x.MembershipID, DisplayName: x.DisplayName, IsGroupAdmin: x.IsGroupAdmin, Archived: x.Archived}
+}
+
 // Check is one readiness check: it returns a plain-words problem, or "" when fine.
 type Check func(ctx context.Context) string
 
@@ -31,6 +43,7 @@ type Deps struct {
 	Version  string
 	Checks   []Check
 	Identity Identity
+	Groups   Groups
 	// SetupPassword guards first-run setup (spec 06B). Empty turns setup off:
 	// nobody who can reach the server can claim it.
 	SetupPassword string
@@ -60,14 +73,14 @@ func Handler(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, Ping{Status: PingStatusOk, Version: d.Version})
 	})
 	if d.Identity != nil {
-		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword))
+		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups)
 	}
 	return mux
 }
 
 const maxBody = 64 << 10
 
-func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard) {
+func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups) {
 	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		need, err := id.SetupNeeded(r.Context())
 		if err != nil {
@@ -226,6 +239,49 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard) {
 			writeJSON(w, http.StatusOK, LoginResponse{Token: sess.Token, ExpiresAt: sess.ExpiresAt, AccountId: sess.AccountID, DeviceId: sess.DeviceID})
 		}
 	})
+	if g := gs; g != nil {
+		mux.HandleFunc("GET /v1/groups", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			list, err := g.List(r.Context(), p.AccountID)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+				return
+			}
+			out := make([]GroupMembership, 0, len(list))
+			for _, x := range list {
+				out = append(out, membership(x))
+			}
+			writeJSON(w, http.StatusOK, GroupList{Groups: out})
+		}))
+		mux.HandleFunc("POST /v1/groups", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			var in CreateGroupRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+				writeError(w, http.StatusBadRequest, "send a group name and your display name")
+				return
+			}
+			x, err := g.Create(r.Context(), p.AccountID, in.Name, in.DisplayName)
+			switch {
+			case errors.Is(err, groups.ErrNotAllowed):
+				writeError(w, http.StatusForbidden, "this account may not create groups")
+			case err != nil && strings.Contains(err.Error(), "needs a name"):
+				writeError(w, http.StatusBadRequest, err.Error())
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				writeJSON(w, http.StatusCreated, membership(x))
+			}
+		}))
+		mux.HandleFunc("GET /v1/groups/{groupId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			x, err := g.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))
+			switch {
+			case errors.Is(err, groups.ErrNotFound):
+				writeError(w, http.StatusNotFound, "no such group")
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				writeJSON(w, http.StatusOK, membership(x))
+			}
+		}))
+	}
 	mux.HandleFunc("GET /v1/me", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID})
 	}))

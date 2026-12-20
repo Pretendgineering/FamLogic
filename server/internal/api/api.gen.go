@@ -133,6 +133,13 @@ func (e SetupRequestDeviceKind) Valid() bool {
 	}
 }
 
+// CreateGroupRequest defines model for CreateGroupRequest.
+type CreateGroupRequest struct {
+	// DisplayName What this group calls me.
+	DisplayName string `json:"displayName"`
+	Name        string `json:"name"`
+}
+
 // CreatePairingCodeRequest defines model for CreatePairingCodeRequest.
 type CreatePairingCodeRequest struct {
 	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
@@ -143,6 +150,21 @@ type CreatePairingCodeRequest struct {
 type Error struct {
 	// Error A plain-words reason.
 	Error string `json:"error"`
+}
+
+// GroupList defines model for GroupList.
+type GroupList struct {
+	Groups []GroupMembership `json:"groups"`
+}
+
+// GroupMembership defines model for GroupMembership.
+type GroupMembership struct {
+	Archived     bool   `json:"archived"`
+	DisplayName  string `json:"displayName"`
+	GroupId      string `json:"groupId"`
+	GroupName    string `json:"groupName"`
+	IsGroupAdmin bool   `json:"isGroupAdmin"`
+	MembershipId string `json:"membershipId"`
 }
 
 // Health defines model for Health.
@@ -261,6 +283,9 @@ type SetupStatus struct {
 	// SetupEnabled False when the server has no setup password, so setup is turned off until its operator sets one. Clients show that instead of the setup form.
 	SetupEnabled bool `json:"setupEnabled"`
 }
+
+// CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
+type CreateGroupJSONRequestBody = CreateGroupRequest
 
 // RedeemPairingCodeJSONRequestBody defines body for RedeemPairingCode for application/json ContentType.
 type RedeemPairingCodeJSONRequestBody = RedeemPairingCodeRequest
