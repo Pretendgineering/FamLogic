@@ -35,6 +35,8 @@ type Groups interface {
 	Preview(ctx context.Context, token string) (groups.InvitationPreview, error)
 	Accept(ctx context.Context, accountID, token, displayName string) (groups.Summary, error)
 	Members(ctx context.Context, accountID, groupID string) ([]groups.Member, error)
+	Leave(ctx context.Context, accountID, groupID string) error
+	Remove(ctx context.Context, actorAccountID, groupID, membershipID string) error
 	Archive(ctx context.Context, accountID, groupID string, confirmed bool) error
 	Reactivate(ctx context.Context, accountID, groupID string, confirmed bool) error
 	RequestDeletion(ctx context.Context, accountID, groupID string, confirmed bool) error
@@ -367,6 +369,26 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			default:
 				writeJSON(w, http.StatusOK, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin})
 			}
+		}))
+		ending := func(w http.ResponseWriter, err error) {
+			switch {
+			case errors.Is(err, groups.ErrNotAllowed):
+				writeError(w, http.StatusForbidden, "only a Group Admin can remove members")
+			case errors.Is(err, groups.ErrNotFound):
+				writeError(w, http.StatusNotFound, "no such member")
+			case errors.Is(err, groups.ErrLastGroupAdmin), errors.Is(err, groups.ErrCannotRemoveSelf):
+				writeError(w, http.StatusConflict, err.Error())
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				w.WriteHeader(http.StatusNoContent)
+			}
+		}
+		mux.HandleFunc("DELETE /v1/groups/{groupId}/membership", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			ending(w, g.Leave(r.Context(), p.AccountID, r.PathValue("groupId")))
+		}))
+		mux.HandleFunc("DELETE /v1/groups/{groupId}/members/{membershipId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			ending(w, g.Remove(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId")))
 		}))
 		closing := func(pattern string, act func(ctx context.Context, accountID, groupID string, confirmed bool) error) {
 			mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
