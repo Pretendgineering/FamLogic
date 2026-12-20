@@ -1,0 +1,211 @@
+{
+  "seed": 1,
+  "groups": [
+    {
+      "id": "grp_8707a01d",
+      "name": "Cedar"
+    },
+    {
+      "id": "grp_07df1bd4",
+      "name": "Lake"
+    }
+  ],
+  "people": [
+    {
+      "id": "per_aef8fc52",
+      "displayName": "Jules",
+      "hasLogin": true
+    },
+    {
+      "id": "per_e9f053f6",
+      "displayName": "Robin",
+      "hasLogin": true
+    },
+    {
+      "id": "per_a4f92433",
+      "displayName": "Casey",
+      "hasLogin": true
+    },
+    {
+      "id": "per_e7bfd85d",
+      "displayName": "Sam",
+      "hasLogin": true
+    },
+    {
+      "id": "per_8cc51e54",
+      "displayName": "Avery",
+      "hasLogin": true
+    },
+    {
+      "id": "per_b0e25b30",
+      "displayName": "Morgan",
+      "hasLogin": true
+    },
+    {
+      "id": "per_aeb40b82",
+      "displayName": "Quinn",
+      "hasLogin": false
+    },
+    {
+      "id": "per_0ec60c87",
+      "displayName": "Rowan",
+      "hasLogin": true
+    },
+    {
+      "id": "per_c1e18e4d",
+      "displayName": "Sam",
+      "hasLogin": true
+    },
+    {
+      "id": "per_d220894c",
+      "displayName": "Dana",
+      "hasLogin": true
+    },
+    {
+      "id": "per_69a9ad82",
+      "displayName": "Kit",
+      "hasLogin": true
+    },
+    {
+      "id": "per_17f2bc3a",
+      "displayName": "Nora",
+      "hasLogin": false
+    }
+  ],
+  "memberships": [
+    {
+      "id": "mem_26b0f2f5",
+      "group": "grp_8707a01d",
+      "person": "per_aef8fc52",
+      "role": "group_admin",
+      "elevated": true
+    },
+    {
+      "id": "mem_2ac9b0de",
+      "group": "grp_8707a01d",
+      "person": "per_e9f053f6",
+      "role": "easy_viewing"
+    },
+    {
+      "id": "mem_a811a840",
+      "group": "grp_8707a01d",
+      "person": "per_a4f92433",
+      "role": "viewer"
+    },
+    {
+      "id": "mem_8350d5f9",
+      "group": "grp_8707a01d",
+      "person": "per_e7bfd85d",
+      "role": "grandparent"
+    },
+    {
+      "id": "mem_98513baa",
+      "group": "grp_8707a01d",
+      "person": "per_8cc51e54",
+      "role": "teen"
+    },
+    {
+      "id": "mem_26bcb1f1",
+      "group": "grp_8707a01d",
+      "person": "per_b0e25b30",
+      "role": "adult"
+    },
+    {
+      "id": "mem_e19ec2d0",
+      "group": "grp_8707a01d",
+      "person": "per_aeb40b82",
+      "role": "younger_child"
+    },
+    {
+      "id": "mem_918c0748",
+      "group": "grp_8707a01d",
+      "person": "per_0ec60c87",
+      "role": "friend",
+      "revoked": true
+    },
+    {
+      "id": "mem_8485a8a3",
+      "group": "grp_07df1bd4",
+      "person": "per_aef8fc52",
+      "role": "adult"
+    },
+    {
+      "id": "mem_f9ea8966",
+      "group": "grp_07df1bd4",
+      "person": "per_c1e18e4d",
+      "role": "group_admin"
+    },
+    {
+      "id": "mem_9cef58f4",
+      "group": "grp_07df1bd4",
+      "person": "per_d220894c",
+      "role": "older_child"
+    },
+    {
+      "id": "mem_fb019e0f",
+      "group": "grp_07df1bd4",
+      "person": "per_69a9ad82",
+      "role": "friend"
+    },
+    {
+      "id": "mem_20d7513d",
+      "group": "grp_07df1bd4",
+      "person": "per_17f2bc3a",
+      "role": "no_login_profile"
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev_849b8b13",
+      "group": "grp_8707a01d",
+      "membership": "mem_26b0f2f5",
+      "kind": "phone"
+    },
+    {
+      "id": "dev_4449455f",
+      "group": "grp_8707a01d",
+      "membership": "mem_2ac9b0de",
+      "kind": "tablet"
+    },
+    {
+      "id": "dev_75de280a",
+      "group": "grp_8707a01d",
+      "membership": "mem_a811a840",
+      "kind": "phone"
+    },
+    {
+      "id": "dev_5d5692f4",
+      "group": "grp_8707a01d",
+      "membership": "mem_918c0748",
+      "kind": "phone",
+      "revoked": true
+    },
+    {
+      "id": "dev_9f6e7d5f",
+      "group": "grp_8707a01d",
+      "kind": "shared_display"
+    },
+    {
+      "id": "dev_1b31694f",
+      "group": "grp_8707a01d",
+      "kind": "scoped_integration"
+    },
+    {
+      "id": "dev_2257d016",
+      "group": "grp_07df1bd4",
+      "membership": "mem_8485a8a3",
+      "kind": "phone"
+    },
+    {
+      "id": "dev_50e54457",
+      "group": "grp_07df1bd4",
+      "membership": "mem_f9ea8966",
+      "kind": "web"
+    },
+    {
+      "id": "dev_b946c326",
+      "group": "grp_07df1bd4",
+      "kind": "shared_display"
+    }
+  ]
+}
