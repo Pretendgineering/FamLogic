@@ -44,6 +44,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether first-run setup is still needed */
+        get: operations["setupStatus"];
+        put?: never;
+        /**
+         * First-run setup
+         * @description One transaction creates the first server admin, the first group, the admin's membership and a signed-in session. It works once. Competing requests cannot each become the first owner: one succeeds and the rest get 409 with nothing created.
+         */
+        post: operations["setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/session": {
         parameters: {
             query?: never;
@@ -129,6 +150,29 @@ export interface components {
         Error: {
             /** @description A plain-words reason. */
             error: string;
+        };
+        SetupStatus: {
+            needsSetup: boolean;
+        };
+        SetupRequest: {
+            username: string;
+            /** Format: password */
+            password: string;
+            /** @description The first admin's name in the first group. Defaults to the username. */
+            displayName?: string;
+            groupName: string;
+            deviceName?: string;
+            /** @enum {string} */
+            deviceKind?: "phone" | "tablet" | "web" | "display" | "other";
+        };
+        SetupResponse: {
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+            accountId: string;
+            deviceId: string;
+            groupId: string;
+            membershipId: string;
         };
         LoginRequest: {
             username: string;
@@ -223,6 +267,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotReady"];
+                };
+            };
+        };
+    };
+    setupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+        };
+    };
+    setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Set up. The response includes a session token, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupResponse"];
+                };
+            };
+            /** @description The username, password or group name was not acceptable. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This server is already set up. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

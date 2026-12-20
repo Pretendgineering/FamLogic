@@ -79,6 +79,33 @@ func (e PingStatus) Valid() bool {
 	}
 }
 
+// Defines values for SetupRequestDeviceKind.
+const (
+	SetupDeviceKindDisplay SetupRequestDeviceKind = "display"
+	SetupDeviceKindOther   SetupRequestDeviceKind = "other"
+	SetupDeviceKindPhone   SetupRequestDeviceKind = "phone"
+	SetupDeviceKindTablet  SetupRequestDeviceKind = "tablet"
+	SetupDeviceKindWeb     SetupRequestDeviceKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the SetupRequestDeviceKind enum.
+func (e SetupRequestDeviceKind) Valid() bool {
+	switch e {
+	case SetupDeviceKindDisplay:
+		return true
+	case SetupDeviceKindOther:
+		return true
+	case SetupDeviceKindPhone:
+		return true
+	case SetupDeviceKindTablet:
+		return true
+	case SetupDeviceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Error A plain-words reason.
@@ -146,5 +173,38 @@ type Ping struct {
 // PingStatus defines model for Ping.Status.
 type PingStatus string
 
+// SetupRequest defines model for SetupRequest.
+type SetupRequest struct {
+	DeviceKind *SetupRequestDeviceKind `json:"deviceKind,omitempty"`
+	DeviceName *string                 `json:"deviceName,omitempty"`
+
+	// DisplayName The first admin's name in the first group. Defaults to the username.
+	DisplayName *string `json:"displayName,omitempty"`
+	GroupName   string  `json:"groupName"`
+	Password    string  `json:"password"`
+	Username    string  `json:"username"`
+}
+
+// SetupRequestDeviceKind defines model for SetupRequest.DeviceKind.
+type SetupRequestDeviceKind string
+
+// SetupResponse defines model for SetupResponse.
+type SetupResponse struct {
+	AccountId    string    `json:"accountId"`
+	DeviceId     string    `json:"deviceId"`
+	ExpiresAt    time.Time `json:"expiresAt"`
+	GroupId      string    `json:"groupId"`
+	MembershipId string    `json:"membershipId"`
+	Token        string    `json:"token"`
+}
+
+// SetupStatus defines model for SetupStatus.
+type SetupStatus struct {
+	NeedsSetup bool `json:"needsSetup"`
+}
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// SetupJSONRequestBody defines body for Setup for application/json ContentType.
+type SetupJSONRequestBody = SetupRequest
