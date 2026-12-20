@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Tile catalog",
+  "type": "object",
+  "required": ["version", "tiles"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "tiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" },
+          "label": { "type": "string", "minLength": 1 },
+          "module": { "type": "string" },
+          "sizes": { "type": "array", "items": { "type": "string" } },
+          "clients": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

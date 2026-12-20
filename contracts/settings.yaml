@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=schemas/settings.schema.json
+# The typed settings catalog (spec section 6). Empty until a slice adds settings.
+version: 1
+settings: []
