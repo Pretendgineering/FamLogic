@@ -15,7 +15,7 @@ This is where the build stands, kept in the repository so a new session or agent
 | S04 Groups (create, invitations, Group Admins, archive and delete, leave and remove, suspension) | Done | 58 to 63 |
 | S05 Policy (catalog and presets, preset revisions, Server Admin elevation, audience and sharing rules) | Done | 68 to 71 |
 | Optional authenticator-app (TOTP) second factor (follow-up to S05, issue 73) | Done | see the PR for issue 73 |
-| S06 Recovery | Approved by Taylor 20 December 2026, in progress (issue 18) | |
+| S06 Recovery | Approved by Taylor 20 December 2026, in progress (issue 18): task 1 records and conflicts (PR 79) done, task 2 recycle bin and versions in review, tasks 3 and 4 (retention and purge, backup and restore) not started | 79 |
 | S07 Delivery core | Not started (issue 19) | |
 | S08 to S37 | Not started | |
 
@@ -29,7 +29,7 @@ Nothing is released. The only server is the test build; no end user can install 
 
 ## What exists in the server (`server/internal`)
 
-`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, migrations 0001 to 0016; **next free number is 0017, check `main` before using it**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
+`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, migrations 0001 to 0017; **next free number is 0018, check `main` before using it**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
 
 ## Open items for the owner
 

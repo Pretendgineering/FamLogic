@@ -420,6 +420,12 @@ func sortedKeys(m map[string]any) []string {
 // changed to different values keep the newer value and the stale save's value
 // is preserved as a conflict for review (DATA-01).
 func (s *Service) Update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string) (Result, error) {
+	return s.update(ctx, a, id, baseRevision, patch, changeID, false)
+}
+
+// update is Update; skipEdit leaves out the edit grant check for a restore,
+// which is checked by its own grant (02N).
+func (s *Service) update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string, skipEdit bool) (Result, error) {
 	if changeID == "" || baseRevision < 1 {
 		return Result{}, ErrBadInput
 	}
@@ -447,7 +453,7 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, baseRevision i
 		if r.owner == m.id {
 			action = "edit_own"
 		}
-		if ok, err := s.allowed(ctx, a, r.family, action); err != nil || !ok {
+		if ok, err := s.allowed(ctx, a, r.family, action); !skipEdit && (err != nil || !ok) {
 			if err != nil {
 				return err
 			}
