@@ -10,6 +10,18 @@ A private, self-hosted hub for families and other groups: a shared calendar, tas
 - [`docs/Ideas.md`](docs/Ideas.md): ideas waiting for review, not yet part of the specification.
 - [`docs/Repo-Split-Plan.md`](docs/Repo-Split-Plan.md): how this repository relates to the prototype, and how releases stay separate until v1.0.
 
+## Building
+
+The skeleton builds locally; continuous integration arrives with S00 task 5.
+
+```sh
+# server (Go)
+cd server && go vet ./... && go test ./... && go run ./cmd/famlogic
+
+# web client (Svelte, TypeScript), using pnpm
+cd web && pnpm install && pnpm run typecheck && pnpm test && pnpm run build
+```
+
 ## Contributing
 
 FamLogic is built by several AI agents working with the owner. [`AGENTS.md`](AGENTS.md) holds the rules every agent follows, and [`docs/agents/Workflow.md`](docs/agents/Workflow.md) explains roles, tasks, branches, reviews and hand-offs.
