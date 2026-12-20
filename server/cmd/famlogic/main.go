@@ -32,6 +32,9 @@ import (
 )
 
 func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(string) string) int {
+	if code, ok := backupCommand(ctx, out, errOut, args, getenv); ok {
+		return code
+	}
 	check, healthcheck := false, false
 	for _, a := range args {
 		switch a {
