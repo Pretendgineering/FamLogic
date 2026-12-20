@@ -79,6 +79,33 @@ func (e PingStatus) Valid() bool {
 	}
 }
 
+// Defines values for RedeemPairingCodeRequestDeviceKind.
+const (
+	PairDeviceKindDisplay RedeemPairingCodeRequestDeviceKind = "display"
+	PairDeviceKindOther   RedeemPairingCodeRequestDeviceKind = "other"
+	PairDeviceKindPhone   RedeemPairingCodeRequestDeviceKind = "phone"
+	PairDeviceKindTablet  RedeemPairingCodeRequestDeviceKind = "tablet"
+	PairDeviceKindWeb     RedeemPairingCodeRequestDeviceKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the RedeemPairingCodeRequestDeviceKind enum.
+func (e RedeemPairingCodeRequestDeviceKind) Valid() bool {
+	switch e {
+	case PairDeviceKindDisplay:
+		return true
+	case PairDeviceKindOther:
+		return true
+	case PairDeviceKindPhone:
+		return true
+	case PairDeviceKindTablet:
+		return true
+	case PairDeviceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetupRequestDeviceKind.
 const (
 	SetupDeviceKindDisplay SetupRequestDeviceKind = "display"
@@ -104,6 +131,12 @@ func (e SetupRequestDeviceKind) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// CreatePairingCodeRequest defines model for CreatePairingCodeRequest.
+type CreatePairingCodeRequest struct {
+	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
+	AccountId *string `json:"accountId,omitempty"`
 }
 
 // Error defines model for Error.
@@ -162,6 +195,16 @@ type NotReady struct {
 // NotReadyStatus defines model for NotReady.Status.
 type NotReadyStatus string
 
+// PairingCode defines model for PairingCode.
+type PairingCode struct {
+	AccountId string `json:"accountId"`
+
+	// Code Eight digits, shown as "1234 5678". Shown once.
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+}
+
 // Ping defines model for Ping.
 type Ping struct {
 	Status PingStatus `json:"status"`
@@ -172,6 +215,16 @@ type Ping struct {
 
 // PingStatus defines model for Ping.Status.
 type PingStatus string
+
+// RedeemPairingCodeRequest defines model for RedeemPairingCodeRequest.
+type RedeemPairingCodeRequest struct {
+	Code       string                              `json:"code"`
+	DeviceKind *RedeemPairingCodeRequestDeviceKind `json:"deviceKind,omitempty"`
+	DeviceName *string                             `json:"deviceName,omitempty"`
+}
+
+// RedeemPairingCodeRequestDeviceKind defines model for RedeemPairingCodeRequest.DeviceKind.
+type RedeemPairingCodeRequestDeviceKind string
 
 // SetupRequest defines model for SetupRequest.
 type SetupRequest struct {
@@ -202,6 +255,12 @@ type SetupResponse struct {
 type SetupStatus struct {
 	NeedsSetup bool `json:"needsSetup"`
 }
+
+// RedeemPairingCodeJSONRequestBody defines body for RedeemPairingCode for application/json ContentType.
+type RedeemPairingCodeJSONRequestBody = RedeemPairingCodeRequest
+
+// CreatePairingCodeJSONRequestBody defines body for CreatePairingCode for application/json ContentType.
+type CreatePairingCodeJSONRequestBody = CreatePairingCodeRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

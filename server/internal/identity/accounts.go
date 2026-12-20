@@ -39,6 +39,7 @@ type Service struct {
 	Params Params
 	Now    func() time.Time
 
+	limiter   codeLimiter
 	dummyHash string // checked when the username is unknown, so timing doesn't reveal it
 }
 
