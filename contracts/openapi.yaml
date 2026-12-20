@@ -12,6 +12,40 @@ info:
 servers:
   - url: /
 paths:
+  /healthz:
+    get:
+      operationId: healthz
+      summary: Check that the process is up
+      description: Answers as long as the server process runs. It does not look at the database.
+      tags: [system]
+      security: []
+      responses:
+        '200':
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /readyz:
+    get:
+      operationId: readyz
+      summary: Check that the server can do its work
+      description: Checks the database and that the vault folder is writable. Keys and jobs join with the slices that own them.
+      tags: [system]
+      security: []
+      responses:
+        '200':
+          description: Ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Not ready; the body names what is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotReady'
   /v1/ping:
     get:
       operationId: ping
@@ -27,6 +61,26 @@ paths:
                 $ref: '#/components/schemas/Ping'
 components:
   schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+          x-enum-varnames: [HealthStatusOk]
+    NotReady:
+      type: object
+      required: [status, problems]
+      properties:
+        status:
+          type: string
+          enum: [not_ready]
+          x-enum-varnames: [NotReadyStatusNotReady]
+        problems:
+          type: array
+          items:
+            type: string
     Ping:
       type: object
       required: [status, version]

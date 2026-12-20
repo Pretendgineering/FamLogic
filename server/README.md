@@ -2,7 +2,7 @@
 
 The FamLogic server: one Go module, `github.com/pretendgineering/famlogic/server`, standard-library HTTP, no web framework. Layout follows [spec §12.2](../docs/FamLogic-Rebuild.md#repo-layout).
 
-Right now `cmd/famlogic` reads its configuration, prepares the data directory and exits; the HTTP server arrives with S01 task 4. The HTTP server, storage and the packages under `internal/` arrive with the slices that own them (S01 onward). Each folder under `internal/` has a short README saying what it will hold.
+The server reads its configuration, prepares the data directory, opens the database, applies migrations and serves `/healthz`, `/readyz` and `/v1/ping` until stopped. `--check` stops after startup; `--version` prints the version. The packages under `internal/` arrive with the slices that own them. Each folder under `internal/` has a short README saying what it will hold.
 
 ```sh
 cd server

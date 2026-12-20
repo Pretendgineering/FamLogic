@@ -116,9 +116,20 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
-      # Stub: S01 turns this into the suite run against a real server.
-      - name: Build and start the S00 binary
+      # Stub: the conformance suite proper arrives later. For now, start the
+      # real server and ask it the health questions.
+      - name: Build and start the server
         working-directory: server
         env:
           FAMLOGIC_DATA_DIR: ${{ runner.temp }}/famlogic-data
-        run: go run ./cmd/famlogic
+          FAMLOGIC_PORT: '18090'
+        run: |
+          go build -o "$RUNNER_TEMP/famlogic" ./cmd/famlogic
+          "$RUNNER_TEMP/famlogic" &
+          pid=$!
+          for i in $(seq 1 50); do curl -fs http://127.0.0.1:18090/healthz && break; sleep 0.2; done
+          curl -fs http://127.0.0.1:18090/healthz
+          curl -fs http://127.0.0.1:18090/readyz
+          curl -fs http://127.0.0.1:18090/v1/ping
+          kill -TERM $pid
+          wait $pid
