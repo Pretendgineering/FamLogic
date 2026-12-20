@@ -46,6 +46,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotReady'
+  /v1/setup:
+    get:
+      operationId: setupStatus
+      summary: Whether first-run setup is still needed
+      tags: [identity]
+      security: []
+      responses:
+        '200':
+          description: The setup state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStatus'
+    post:
+      operationId: setup
+      summary: First-run setup
+      description: >-
+        One transaction creates the first server admin, the first group, the
+        admin's membership and a signed-in session. It works once. Competing
+        requests cannot each become the first owner: one succeeds and the rest
+        get 409 with nothing created.
+      tags: [identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupRequest'
+      responses:
+        '201':
+          description: Set up. The response includes a session token, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupResponse'
+        '400':
+          description: The username, password or group name was not acceptable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: This server is already set up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/session:
     post:
       operationId: login
@@ -165,6 +213,49 @@ components:
         error:
           type: string
           description: A plain-words reason.
+    SetupStatus:
+      type: object
+      required: [needsSetup]
+      properties:
+        needsSetup:
+          type: boolean
+    SetupRequest:
+      type: object
+      required: [username, password, groupName]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+        displayName:
+          type: string
+          description: The first admin's name in the first group. Defaults to the username.
+        groupName:
+          type: string
+        deviceName:
+          type: string
+        deviceKind:
+          type: string
+          enum: [phone, tablet, web, display, other]
+          x-enum-varnames: [SetupDeviceKindPhone, SetupDeviceKindTablet, SetupDeviceKindWeb, SetupDeviceKindDisplay, SetupDeviceKindOther]
+    SetupResponse:
+      type: object
+      required: [token, expiresAt, accountId, deviceId, groupId, membershipId]
+      properties:
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        accountId:
+          type: string
+        deviceId:
+          type: string
+        groupId:
+          type: string
+        membershipId:
+          type: string
     LoginRequest:
       type: object
       required: [username, password]
