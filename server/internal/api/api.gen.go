@@ -294,6 +294,25 @@ type EffectivePermissions struct {
 	Summary []string `json:"summary"`
 }
 
+// ElevateRequest defines model for ElevateRequest.
+type ElevateRequest struct {
+	GroupId  string `json:"groupId"`
+	Password string `json:"password"`
+}
+
+// Elevation defines model for Elevation.
+type Elevation struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	GroupId   string    `json:"groupId"`
+}
+
+// ElevationStatus defines model for ElevationStatus.
+type ElevationStatus struct {
+	Elevated  bool       `json:"elevated"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	GroupId   *string    `json:"groupId,omitempty"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Error A plain-words reason.
@@ -521,6 +540,20 @@ type PresetImpactList struct {
 	Impacts []PresetImpact `json:"impacts"`
 }
 
+// PrivateAccess defines model for PrivateAccess.
+type PrivateAccess struct {
+	Actor    string    `json:"actor"`
+	At       time.Time `json:"at"`
+	GroupId  string    `json:"groupId"`
+	Reason   string    `json:"reason"`
+	RecordId string    `json:"recordId"`
+}
+
+// PrivateAccessList defines model for PrivateAccessList.
+type PrivateAccessList struct {
+	Accesses []PrivateAccess `json:"accesses"`
+}
+
 // RedeemPairingCodeRequest defines model for RedeemPairingCodeRequest.
 type RedeemPairingCodeRequest struct {
 	Code       string                              `json:"code"`
@@ -659,6 +692,9 @@ type CreatePairingCodeJSONRequestBody = CreatePairingCodeRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// ElevateSessionJSONRequestBody defines body for ElevateSession for application/json ContentType.
+type ElevateSessionJSONRequestBody = ElevateRequest
 
 // SetupJSONRequestBody defines body for Setup for application/json ContentType.
 type SetupJSONRequestBody = SetupRequest
