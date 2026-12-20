@@ -1174,6 +1174,239 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/presets:
+    get:
+      operationId: listGroupPresets
+      summary: This group's presets and what each grants
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The presets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPresetList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or not a member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createGroupPreset
+      summary: Save a copy of a preset, with optional edits, as a new custom preset
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePresetRequest'
+      responses:
+        '201':
+          description: The new preset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedPreset'
+        '400':
+          description: Bad name, unknown preset or grant, or a grant presets never carry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: A preset with that name exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/presets/{presetId}:
+    put:
+      operationId: updateGroupPreset
+      summary: Edit a preset in place
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: presetId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresetChangesRequest'
+      responses:
+        '204':
+          description: Done. Members following it inherit the change; explicit overrides are untouched.
+        '400':
+          description: Unknown preset or grant, or a grant presets never carry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/presets/{presetId}/preview:
+    post:
+      operationId: previewPresetChange
+      summary: See who an edit would affect, before applying it
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: presetId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresetChangesRequest'
+      responses:
+        '200':
+          description: Members and grants that would change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresetImpactList'
+        '400':
+          description: Unknown preset or grant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/members/{membershipId}/overrides/reset:
+    post:
+      operationId: resetMemberOverrides
+      summary: Set some or all of a member's overrides back to Inherit
+      description: Name grants to reset only those; leave the list empty to reset the member fully to their preset.
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: membershipId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetOverridesRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Unknown grant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -1568,12 +1801,113 @@ components:
           x-enum-varnames: [SourceGroupAdmin, SourceSuspended, SourceNotInCatalog, SourceOverride, SourcePreset, SourceNotGranted]
     EffectivePermissions:
       type: object
-      required: [entries]
+      required: [entries, summary]
       properties:
+        summary:
+          type: array
+          description: Plain sentences, one per area.
+          items:
+            type: string
         entries:
           type: array
           items:
             $ref: '#/components/schemas/PermissionEntry'
+    GrantRef:
+      type: object
+      required: [area, action]
+      properties:
+        area:
+          type: string
+        action:
+          type: string
+    GrantChange:
+      type: object
+      required: [area, action, allowed]
+      properties:
+        area:
+          type: string
+        action:
+          type: string
+        allowed:
+          type: boolean
+    GroupPreset:
+      type: object
+      required: [id, label, grants]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantRef'
+    GroupPresetList:
+      type: object
+      required: [presets]
+      properties:
+        presets:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupPreset'
+    CreatePresetRequest:
+      type: object
+      required: [label, copyFrom]
+      properties:
+        label:
+          type: string
+        copyFrom:
+          type: string
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantChange'
+    CreatedPreset:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    PresetChangesRequest:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantChange'
+    PresetImpact:
+      type: object
+      required: [membershipId, displayName, area, action, effect]
+      properties:
+        membershipId:
+          type: string
+        displayName:
+          type: string
+        area:
+          type: string
+        action:
+          type: string
+        effect:
+          type: string
+          enum: [gains, loses, kept_by_override]
+          x-enum-varnames: [ImpactGains, ImpactLoses, ImpactKeptByOverride]
+    PresetImpactList:
+      type: object
+      required: [impacts]
+      properties:
+        impacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PresetImpact'
+    ResetOverridesRequest:
+      type: object
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantRef'
     Me:
       type: object
       required: [accountId, username, deviceId]

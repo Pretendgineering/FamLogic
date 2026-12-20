@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -45,10 +46,28 @@ const memberSQL = `SELECT m.id, m.preset, m.is_group_admin,
 	FROM memberships m JOIN groups g ON g.id = m.group_id
 	WHERE m.group_id = ? AND m.removed_at IS NULL`
 
+// seed makes sure the group's presets exist, from inside or outside a write
+// transaction.
+func (s *Service) seed(ctx context.Context, q queryer, groupID string) error {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM group_presets WHERE group_id = ?`, groupID).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	if tx, ok := q.(*sql.Tx); ok {
+		return s.ensureSeeded(ctx, tx, groupID)
+	}
+	return s.withSeed(ctx, groupID, func(*sql.Tx) error { return nil })
+}
+
 func (s *Service) load(ctx context.Context, q queryer, where string, args ...any) (string, Member, error) {
 	var id string
 	m := Member{Overrides: map[string]string{}}
 	a := append([]any{stamp(s.Now())}, args...)
+	if gid, ok := args[0].(string); ok {
+		if err := s.seed(ctx, q, gid); err != nil {
+			return "", Member{}, err
+		}
+	}
 	err := q.QueryRowContext(ctx, memberSQL+where, a...).Scan(&id, &m.Preset, &m.IsGroupAdmin, &m.Suspended)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", Member{}, ErrNotFound
@@ -68,7 +87,12 @@ func (s *Service) load(ctx context.Context, q queryer, where string, args ...any
 		}
 		m.Overrides[Key(area, action)] = state
 	}
-	return id, m, rows.Err()
+	if err := rows.Err(); err != nil {
+		return "", Member{}, err
+	}
+	rows.Close()
+	m.Grants, err = presetGrants(ctx, q, args[0].(string), m.Preset)
+	return id, m, err
 }
 
 // Check is policy.Decide for an account in a group. A person who is not an
@@ -97,20 +121,22 @@ func (s *Service) requireAdmin(ctx context.Context, q queryer, accountID, groupI
 // SetPreset moves a membership to another preset. Overrides stay as they are
 // (03H). Only an active Group Admin may.
 func (s *Service) SetPreset(ctx context.Context, actorAccountID, groupID, membershipID, preset string) error {
-	if !s.Cat.HasPreset(preset) {
-		return ErrUnknownPreset
-	}
-	if _, err := s.requireAdmin(ctx, s.DB, actorAccountID, groupID); err != nil {
-		return err
-	}
-	res, err := s.DB.ExecContext(ctx, `UPDATE memberships SET preset = ? WHERE id = ? AND group_id = ? AND removed_at IS NULL`, preset, membershipID, groupID)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.admin(ctx, actorAccountID, groupID, func(tx *sql.Tx, _ string) error {
+		if ok, err := s.presetExists(ctx, tx, groupID, preset); err != nil || !ok {
+			if err != nil {
+				return err
+			}
+			return ErrUnknownPreset
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE memberships SET preset = ? WHERE id = ? AND group_id = ? AND removed_at IS NULL`, preset, membershipID, groupID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // SetOverride sets one member's Inherit, Allow or Deny for one grant. A Group
@@ -153,6 +179,42 @@ func (s *Service) SetOverride(ctx context.Context, actorAccountID, groupID, memb
 		return err
 	}
 	return tx.Commit()
+}
+
+// Sentences turns an effective-permissions list into plain sentences, one per
+// area, for the "What can they do?" view.
+func (c *Catalog) Sentences(entries []Entry) []string {
+	labels := map[string]string{}
+	for _, a := range c.Areas {
+		labels[a.ID] = a.Label
+	}
+	words := map[string]string{
+		"view": "see", "interact": "reply and react", "complete": "mark their own work done",
+		"create_personal": "create personal items", "create_shared": "add shared items",
+		"edit_own": "edit their own items", "edit_shared": "edit others' shared items", "assign": "give out responsibilities",
+		"share": "change who an item is shared with", "delete_own": "delete their own items", "delete_shared": "delete shared items",
+		"restore": "restore deleted items", "export": "export", "manage_area": "manage its settings", "operate_device": "operate a device",
+	}
+	byArea := map[string][]string{}
+	var order []string
+	for _, e := range entries {
+		if _, seen := byArea[e.Area]; !seen {
+			byArea[e.Area] = nil
+			order = append(order, e.Area)
+		}
+		if e.Allowed {
+			byArea[e.Area] = append(byArea[e.Area], words[e.Action])
+		}
+	}
+	var out []string
+	for _, a := range order {
+		if len(byArea[a]) == 0 {
+			out = append(out, "Cannot do anything in "+labels[a]+".")
+			continue
+		}
+		out = append(out, "In "+labels[a]+", can "+strings.Join(byArea[a], ", ")+".")
+	}
+	return out
 }
 
 // Entry is one row of the effective-permissions preview.

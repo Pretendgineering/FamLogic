@@ -25,6 +25,9 @@ type Member struct {
 	Suspended    bool
 	// Overrides maps "area/action" to Allow or Deny.
 	Overrides map[string]string
+	// Grants is the membership's preset as this group has edited it, keyed
+	// "area/action". When nil the built-in catalog preset is used.
+	Grants map[string]bool
 }
 
 // Decision is the answer and the rule behind it.
@@ -60,7 +63,11 @@ func (c *Catalog) Decide(m Member, area, action string) Decision {
 	case Deny:
 		return Decision{false, SourceOverride}
 	}
-	if c.PresetGrants(m.Preset, area, action) {
+	granted := c.PresetGrants(m.Preset, area, action)
+	if m.Grants != nil {
+		granted = m.Grants[Key(area, action)]
+	}
+	if granted {
 		return Decision{true, SourcePreset}
 	}
 	return Decision{false, SourceNone}

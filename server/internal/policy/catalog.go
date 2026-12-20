@@ -8,7 +8,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"sort"
 )
 
 //go:embed catalog.gen.json
@@ -86,13 +85,11 @@ func (c *Catalog) PresetGrants(preset, area, action string) bool {
 	return c.presets[preset][area][action]
 }
 
-// Grants lists every (area, action) pair in the catalog, in a stable order.
+// Grants lists every (area, action) pair in the catalog, in the catalog's order.
 func (c *Catalog) Grants() [][2]string {
 	var out [][2]string
 	for _, a := range c.Areas {
-		acts := append([]string(nil), a.Actions...)
-		sort.Strings(acts)
-		for _, x := range acts {
+		for _, x := range a.Actions {
 			out = append(out, [2]string{a.ID, x})
 		}
 	}
