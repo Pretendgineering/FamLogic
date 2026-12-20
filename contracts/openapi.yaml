@@ -548,6 +548,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/members:
+    get:
+      operationId: listMembers
+      summary: Active members of a group I belong to
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The members, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I am not an active member of it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/members/{membershipId}/admin:
+    put:
+      operationId: setGroupAdmin
+      summary: Appoint or remove a Group Admin
+      description: All Group Admins have equal authority. The change must be confirmed, is logged, and never leaves the group without a Group Admin.
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: membershipId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetGroupAdminRequest'
+      responses:
+        '200':
+          description: The member after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '400':
+          description: The change was not confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That would leave the group with no Group Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -803,6 +897,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InvitationStatus'
+    Member:
+      type: object
+      required: [membershipId, displayName, isGroupAdmin]
+      properties:
+        membershipId:
+          type: string
+        displayName:
+          type: string
+        isGroupAdmin:
+          type: boolean
+    MemberList:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+    SetGroupAdminRequest:
+      type: object
+      required: [isGroupAdmin, confirmed]
+      properties:
+        isGroupAdmin:
+          type: boolean
+        confirmed:
+          type: boolean
     Me:
       type: object
       required: [accountId, username, deviceId]

@@ -271,6 +271,18 @@ type Me struct {
 	Username  string `json:"username"`
 }
 
+// Member defines model for Member.
+type Member struct {
+	DisplayName  string `json:"displayName"`
+	IsGroupAdmin bool   `json:"isGroupAdmin"`
+	MembershipId string `json:"membershipId"`
+}
+
+// MemberList defines model for MemberList.
+type MemberList struct {
+	Members []Member `json:"members"`
+}
+
 // NotReady defines model for NotReady.
 type NotReady struct {
 	Problems []string       `json:"problems"`
@@ -311,6 +323,12 @@ type RedeemPairingCodeRequest struct {
 // RedeemPairingCodeRequestDeviceKind defines model for RedeemPairingCodeRequest.DeviceKind.
 type RedeemPairingCodeRequestDeviceKind string
 
+// SetGroupAdminRequest defines model for SetGroupAdminRequest.
+type SetGroupAdminRequest struct {
+	Confirmed    bool `json:"confirmed"`
+	IsGroupAdmin bool `json:"isGroupAdmin"`
+}
+
 // SetupRequest defines model for SetupRequest.
 type SetupRequest struct {
 	DeviceKind *SetupRequestDeviceKind `json:"deviceKind,omitempty"`
@@ -349,6 +367,9 @@ type SetupStatus struct {
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
+
+// SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
+type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest

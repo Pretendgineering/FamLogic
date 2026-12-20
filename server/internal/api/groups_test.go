@@ -130,3 +130,36 @@ func TestInvitationFlow(t *testing.T) {
 		t.Fatalf("list: %+v", l)
 	}
 }
+
+func TestGroupAdminAppointmentAPI(t *testing.T) {
+	h, _, _, tok := groupsSetup(t)
+	var m GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups", tok["Jules"], map[string]string{"name": "Cedar", "displayName": "Jules"}).Body.Bytes(), &m)
+	var inv Invitation
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups/"+m.GroupId+"/invitations", tok["Jules"], nil).Body.Bytes(), &inv)
+	var rm GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/invitations/accept", tok["Robin"], map[string]string{"token": inv.Token, "displayName": "Robin"}).Body.Bytes(), &rm)
+	path := "/v1/groups/" + m.GroupId + "/members/" + rm.MembershipId + "/admin"
+	if rec := do(h, "PUT", path, tok["Robin"], map[string]any{"isGroupAdmin": true, "confirmed": true}); rec.Code != 403 {
+		t.Fatalf("member appointing self: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", path, tok["Jules"], map[string]any{"isGroupAdmin": true, "confirmed": false}); rec.Code != 400 {
+		t.Fatalf("unconfirmed: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", path, tok["Jules"], map[string]any{"isGroupAdmin": true, "confirmed": true}); rec.Code != 200 {
+		t.Fatalf("appoint: %d %s", rec.Code, rec.Body)
+	}
+	jpath := "/v1/groups/" + m.GroupId + "/members/" + m.MembershipId + "/admin"
+	if rec := do(h, "PUT", jpath, tok["Robin"], map[string]any{"isGroupAdmin": false, "confirmed": true}); rec.Code != 200 {
+		t.Fatalf("founder steps down after appointing: %d %s", rec.Code, rec.Body)
+	}
+	// Robin is now the only admin and cannot step down (spec 03B acceptance example).
+	if rec := do(h, "PUT", path, tok["Robin"], map[string]any{"isGroupAdmin": false, "confirmed": true}); rec.Code != 409 {
+		t.Fatalf("last admin stepping down: %d", rec.Code)
+	}
+	var l MemberList
+	_ = json.Unmarshal(do(h, "GET", "/v1/groups/"+m.GroupId+"/members", tok["Jules"], nil).Body.Bytes(), &l)
+	if len(l.Members) != 2 {
+		t.Fatalf("members: %+v", l)
+	}
+}

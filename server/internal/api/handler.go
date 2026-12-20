@@ -34,6 +34,8 @@ type Groups interface {
 	RevokeInvitation(ctx context.Context, accountID, invitationID string) error
 	Preview(ctx context.Context, token string) (groups.InvitationPreview, error)
 	Accept(ctx context.Context, accountID, token, displayName string) (groups.Summary, error)
+	Members(ctx context.Context, accountID, groupID string) ([]groups.Member, error)
+	SetAdmin(ctx context.Context, actorAccountID, groupID, membershipID string, admin, confirmed bool) (groups.Member, error)
 }
 
 func membership(x groups.Summary) GroupMembership {
@@ -322,6 +324,43 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
 				w.WriteHeader(http.StatusNoContent)
+			}
+		}))
+		mux.HandleFunc("GET /v1/groups/{groupId}/members", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			list, err := g.Members(r.Context(), p.AccountID, r.PathValue("groupId"))
+			switch {
+			case errors.Is(err, groups.ErrNotFound):
+				writeError(w, http.StatusNotFound, "no such group")
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				out := make([]Member, 0, len(list))
+				for _, m := range list {
+					out = append(out, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin})
+				}
+				writeJSON(w, http.StatusOK, MemberList{Members: out})
+			}
+		}))
+		mux.HandleFunc("PUT /v1/groups/{groupId}/members/{membershipId}/admin", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			var in SetGroupAdminRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+				writeError(w, http.StatusBadRequest, "send isGroupAdmin and confirmed")
+				return
+			}
+			m, err := g.SetAdmin(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId"), in.IsGroupAdmin, in.Confirmed)
+			switch {
+			case errors.Is(err, groups.ErrNotConfirmed):
+				writeError(w, http.StatusBadRequest, err.Error())
+			case errors.Is(err, groups.ErrNotAllowed):
+				writeError(w, http.StatusForbidden, "only a Group Admin can change Group Admins")
+			case errors.Is(err, groups.ErrNotFound):
+				writeError(w, http.StatusNotFound, "no such member")
+			case errors.Is(err, groups.ErrLastGroupAdmin):
+				writeError(w, http.StatusConflict, err.Error())
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				writeJSON(w, http.StatusOK, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin})
 			}
 		}))
 		mux.HandleFunc("POST /v1/invitations/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
