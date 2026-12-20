@@ -283,3 +283,5 @@ func TestSealOpenPrimitiveRejectsWrongKeyAndContext(t *testing.T) {
 		t.Fatal("wrong context opened")
 	}
 }
+
+func storeOpen(path string) (*sql.DB, error) { return store.Open(path) }

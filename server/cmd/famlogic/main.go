@@ -76,6 +76,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
+	_, backupKeyMade, err := crypto.OpenBackupKey(cfg.KeyDir)
+	if err != nil {
+		return fail(1, "%s", err)
+	}
+	if backupKeyMade {
+		fmt.Fprintln(out, "a new backup key was created; export the recovery kit again so it holds it")
+	}
 	previous, err := crypto.LoadPrevious(cfg.KeyDir)
 	if err != nil {
 		return fail(1, "%s", err)
