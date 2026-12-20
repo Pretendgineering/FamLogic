@@ -62,9 +62,15 @@ func AddMembership(ctx context.Context, db DBTX, groupID, accountID, displayName
 	if admin {
 		a = 1
 	}
+	// A founder starts on Adult; anyone else on the narrowest preset (Friend)
+	// until a Group Admin chooses another, so joining never widens access.
+	preset := "friend"
+	if admin {
+		preset = "adult"
+	}
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO memberships (id, group_id, account_id, display_name, is_group_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		m.ID, groupID, accountID, displayName, a, stamp(now))
+		`INSERT INTO memberships (id, group_id, account_id, display_name, is_group_admin, preset, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, groupID, accountID, displayName, a, preset, stamp(now))
 	return m, err
 }
 

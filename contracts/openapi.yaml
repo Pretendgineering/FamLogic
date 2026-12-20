@@ -1012,6 +1012,168 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/policy/catalog:
+    get:
+      operationId: policyCatalog
+      summary: The capability catalog and starting presets
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Areas, actions and presets. Preset values marked proposed are not yet approved by the owner.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyCatalog'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/members/{membershipId}/preset:
+    put:
+      operationId: setMemberPreset
+      summary: Move a member to another preset
+      description: Overrides stay as they are.
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: membershipId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPresetRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: No such preset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/members/{membershipId}/overrides:
+    put:
+      operationId: setMemberOverride
+      summary: Set Inherit, Allow or Deny for one grant of one member
+      description: Nothing here confers or removes Group Admin authority; appointments are separate.
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: membershipId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetOverrideRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Unknown area, action or state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/members/{membershipId}/permissions:
+    get:
+      operationId: effectivePermissions
+      summary: What a member can do, and which rule says so
+      description: A member sees their own; a Group Admin sees anyone's in the group.
+      tags: [policy]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: membershipId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Every grant with its decision and rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectivePermissions'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such member, or not yours to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -1324,6 +1486,94 @@ components:
       properties:
         confirmed:
           type: boolean
+    PolicyCatalog:
+      type: object
+      required: [version, actions, areas, presets]
+      properties:
+        version:
+          type: integer
+        actions:
+          type: array
+          items:
+            type: object
+            required: [id, meaning]
+            properties:
+              id:
+                type: string
+              meaning:
+                type: string
+        areas:
+          type: array
+          items:
+            type: object
+            required: [id, label, actions]
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              actions:
+                type: array
+                items:
+                  type: string
+        presets:
+          type: array
+          items:
+            type: object
+            required: [id, label, proposed, grants]
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              proposed:
+                type: boolean
+              grants:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+    SetPresetRequest:
+      type: object
+      required: [preset]
+      properties:
+        preset:
+          type: string
+    SetOverrideRequest:
+      type: object
+      required: [area, action, state]
+      properties:
+        area:
+          type: string
+        action:
+          type: string
+        state:
+          type: string
+          enum: [inherit, allow, deny]
+          x-enum-varnames: [OverrideInherit, OverrideAllow, OverrideDeny]
+    PermissionEntry:
+      type: object
+      required: [area, action, allowed, source]
+      properties:
+        area:
+          type: string
+        action:
+          type: string
+        allowed:
+          type: boolean
+        source:
+          type: string
+          enum: [group_admin, suspended, not_in_catalog, override, preset, not_granted]
+          x-enum-varnames: [SourceGroupAdmin, SourceSuspended, SourceNotInCatalog, SourceOverride, SourcePreset, SourceNotGranted]
+    EffectivePermissions:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionEntry'
     Me:
       type: object
       required: [accountId, username, deviceId]

@@ -2,22 +2,104 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Capability catalog",
   "type": "object",
-  "required": ["version", "actions"],
+  "required": [
+    "version",
+    "actions",
+    "areas",
+    "presets"
+  ],
   "additionalProperties": false,
   "properties": {
-    "version": { "type": "integer", "minimum": 1 },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
     "actions": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "meaning", "presets"],
+        "required": [
+          "id",
+          "meaning",
+          "presets"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
-          "meaning": { "type": "string", "minLength": 1 },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z_]*$"
+          },
+          "meaning": {
+            "type": "string",
+            "minLength": 1
+          },
           "presets": {
             "type": "string",
             "description": "Typical preset letters that include the action, or how it is granted."
+          }
+        }
+      }
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "actions"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z_]*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "presets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "proposed",
+          "grants"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z_]*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proposed": {
+            "type": "boolean"
+          },
+          "grants": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }

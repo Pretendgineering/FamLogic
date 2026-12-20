@@ -35,5 +35,24 @@ for (const dir of ['records', 'events']) {
 const ids = parse(read('capabilities.yaml')).actions.map((a) => a.id);
 if (new Set(ids).size !== ids.length) fail('capabilities.yaml has a duplicate action id');
 
+// Areas and presets only use known actions and areas, and a preset never
+// grants manage_area or operate_device (03I).
+{
+  const cat = parse(read('capabilities.yaml'));
+  const actions = new Set(cat.actions.map((a) => a.id));
+  const areas = new Map(cat.areas.map((a) => [a.id, new Set(a.actions)]));
+  if (areas.size !== cat.areas.length) fail('capabilities.yaml has a duplicate area id');
+  for (const a of cat.areas) for (const x of a.actions) if (!actions.has(x)) fail(`area ${a.id}: unknown action ${x}`);
+  const presetIds = cat.presets.map((p) => p.id);
+  if (new Set(presetIds).size !== presetIds.length) fail('capabilities.yaml has a duplicate preset id');
+  for (const p of cat.presets) for (const [area, list] of Object.entries(p.grants)) {
+    if (!areas.has(area)) { fail(`preset ${p.id}: unknown area ${area}`); continue; }
+    for (const x of list) {
+      if (!areas.get(area).has(x)) fail(`preset ${p.id}: ${area} has no action ${x}`);
+      if (x === 'manage_area' || x === 'operate_device') fail(`preset ${p.id}: presets never grant ${x}`);
+    }
+  }
+}
+
 if (failed) process.exit(1);
 console.log('contracts lint passed');

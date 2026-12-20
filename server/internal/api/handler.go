@@ -10,6 +10,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
 )
 
 // Identity is what the handlers need from the identity service.
@@ -52,6 +53,14 @@ func membership(x groups.Summary) GroupMembership {
 	return GroupMembership{GroupId: x.GroupID, GroupName: x.GroupName, MembershipId: x.MembershipID, DisplayName: x.DisplayName, IsGroupAdmin: x.IsGroupAdmin, Archived: x.Archived, DeletionState: GroupMembershipDeletionState(x.DeletionState), Suspended: x.Suspended}
 }
 
+// Policy is the capability catalog and the presets and overrides on top of it.
+type Policy interface {
+	Catalog() *policy.Catalog
+	SetPreset(ctx context.Context, actorAccountID, groupID, membershipID, preset string) error
+	SetOverride(ctx context.Context, actorAccountID, groupID, membershipID, area, action, state string) error
+	Effective(ctx context.Context, requesterAccountID, groupID, membershipID string) ([]policy.Entry, error)
+}
+
 // Check is one readiness check: it returns a plain-words problem, or "" when fine.
 type Check func(ctx context.Context) string
 
@@ -61,6 +70,7 @@ type Deps struct {
 	Checks   []Check
 	Identity Identity
 	Groups   Groups
+	Policy   Policy
 	// SetupPassword guards first-run setup (spec 06B). Empty turns setup off:
 	// nobody who can reach the server can claim it.
 	SetupPassword string
@@ -91,6 +101,9 @@ func Handler(d Deps) http.Handler {
 	})
 	if d.Identity != nil {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups)
+		if d.Policy != nil {
+			policyRoutes(mux, d.Identity, d.Policy)
+		}
 	}
 	return mux
 }
@@ -529,4 +542,79 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func policyRoutes(mux *http.ServeMux, id Identity, pol Policy) {
+	mux.HandleFunc("GET /v1/policy/catalog", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		c := pol.Catalog()
+		out := PolicyCatalog{Version: c.Version}
+		out.Actions = make([]struct {
+			Id      string `json:"id"`
+			Meaning string `json:"meaning"`
+		}, 0, len(c.Actions))
+		for _, a := range c.Actions {
+			out.Actions = append(out.Actions, struct {
+				Id      string `json:"id"`
+				Meaning string `json:"meaning"`
+			}{a.ID, a.Meaning})
+		}
+		for _, a := range c.Areas {
+			out.Areas = append(out.Areas, struct {
+				Actions []string `json:"actions"`
+				Id      string   `json:"id"`
+				Label   string   `json:"label"`
+			}{a.Actions, a.ID, a.Label})
+		}
+		for _, x := range c.Presets {
+			out.Presets = append(out.Presets, struct {
+				Grants   map[string][]string `json:"grants"`
+				Id       string              `json:"id"`
+				Label    string              `json:"label"`
+				Proposed bool                `json:"proposed"`
+			}{x.Grants, x.ID, x.Label, x.Proposed})
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	fail := func(w http.ResponseWriter, err error) {
+		switch {
+		case errors.Is(err, policy.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, policy.ErrNotFound):
+			writeError(w, http.StatusNotFound, "no such member")
+		case errors.Is(err, policy.ErrUnknownGrant), errors.Is(err, policy.ErrUnknownPreset), errors.Is(err, policy.ErrBadState):
+			writeError(w, http.StatusBadRequest, err.Error())
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}
+	mux.HandleFunc("PUT /v1/groups/{groupId}/members/{membershipId}/preset", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in SetPresetRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send a preset")
+			return
+		}
+		fail(w, pol.SetPreset(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId"), in.Preset))
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/members/{membershipId}/overrides", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in SetOverrideRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send area, action and state")
+			return
+		}
+		fail(w, pol.SetOverride(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId"), in.Area, in.Action, string(in.State)))
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/members/{membershipId}/permissions", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		es, err := pol.Effective(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := make([]PermissionEntry, 0, len(es))
+		for _, e := range es {
+			out = append(out, PermissionEntry{Area: e.Area, Action: e.Action, Allowed: e.Allowed, Source: PermissionEntrySource(e.Source)})
+		}
+		writeJSON(w, http.StatusOK, EffectivePermissions{Entries: out})
+	}))
 }

@@ -2,7 +2,7 @@
 # Regenerates everything and fails if the committed generated output differs.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-generated=(server/internal/api/api.gen.go web/src/api/schema.gen.ts)
+generated=(server/internal/api/api.gen.go web/src/api/schema.gen.ts server/internal/policy/catalog.gen.json)
 
 "$root/tools/contracts/generate.sh"
 cd "$root"
