@@ -126,7 +126,7 @@ func TestInvitationFlow(t *testing.T) {
 	}
 	var l InvitationList
 	_ = json.Unmarshal(do(h, "GET", base, tok["Jules"], nil).Body.Bytes(), &l)
-	if len(l.Invitations) != 1 || l.Invitations[0].Status != InvitationStatusStatusAccepted {
+	if len(l.Invitations) != 1 || l.Invitations[0].Status != InvitationAccepted {
 		t.Fatalf("list: %+v", l)
 	}
 }

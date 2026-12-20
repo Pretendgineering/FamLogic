@@ -24,22 +24,22 @@ func (e HealthStatus) Valid() bool {
 
 // Defines values for InvitationStatusStatus.
 const (
-	Accepted InvitationStatusStatus = "accepted"
-	Expired  InvitationStatusStatus = "expired"
-	Pending  InvitationStatusStatus = "pending"
-	Revoked  InvitationStatusStatus = "revoked"
+	InvitationAccepted InvitationStatusStatus = "accepted"
+	InvitationExpired  InvitationStatusStatus = "expired"
+	InvitationPending  InvitationStatusStatus = "pending"
+	InvitationRevoked  InvitationStatusStatus = "revoked"
 )
 
 // Valid indicates whether the value is a known member of the InvitationStatusStatus enum.
 func (e InvitationStatusStatus) Valid() bool {
 	switch e {
-	case Accepted:
+	case InvitationAccepted:
 		return true
-	case Expired:
+	case InvitationExpired:
 		return true
-	case Pending:
+	case InvitationPending:
 		return true
-	case Revoked:
+	case InvitationRevoked:
 		return true
 	default:
 		return false

@@ -791,6 +791,7 @@ components:
         status:
           type: string
           enum: [pending, accepted, expired, revoked]
+          x-enum-varnames: [InvitationPending, InvitationAccepted, InvitationExpired, InvitationRevoked]
         expiresAt:
           type: string
           format: date-time
