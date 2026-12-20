@@ -1,0 +1,136 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/store"
+)
+
+const pw = "correct horse battery"
+
+func setup(t *testing.T) (http.Handler, *identity.Service) {
+	t.Helper()
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "f.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"Jules", "Robin"} {
+		if _, err := svc.CreateAccount(context.Background(), u, pw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return Handler(Deps{Version: "v", Identity: svc}), svc
+}
+
+func do(h http.Handler, method, path, token string, body any) *httptest.ResponseRecorder {
+	var r *http.Request
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = httptest.NewRequest(method, path, bytes.NewReader(b))
+	} else {
+		r = httptest.NewRequest(method, path, nil)
+	}
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	return rec
+}
+
+func login(t *testing.T, h http.Handler, user string) LoginResponse {
+	t.Helper()
+	rec := do(h, "POST", "/v1/session", "", map[string]string{"username": user, "password": pw, "deviceName": "Test device", "deviceKind": "tablet"})
+	var out LoginResponse
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &out) != nil || out.Token == "" {
+		t.Fatalf("login %s: %d %s", user, rec.Code, rec.Body)
+	}
+	return out
+}
+
+func TestLoginMeLogout(t *testing.T) {
+	h, _ := setup(t)
+	s := login(t, h, "Jules")
+	rec := do(h, "GET", "/v1/me", s.Token, nil)
+	var me Me
+	json.Unmarshal(rec.Body.Bytes(), &me)
+	if rec.Code != 200 || me.Username != "Jules" || me.AccountId != s.AccountId {
+		t.Fatalf("me: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "DELETE", "/v1/session", s.Token, nil); rec.Code != 204 {
+		t.Fatalf("logout: %d", rec.Code)
+	}
+	if rec := do(h, "GET", "/v1/me", s.Token, nil); rec.Code != 401 {
+		t.Fatalf("a signed-out token still works: %d", rec.Code)
+	}
+}
+
+func TestProtectedRoutesNeedAValidToken(t *testing.T) {
+	h, _ := setup(t)
+	for _, tc := range []struct{ method, path string }{{"GET", "/v1/me"}, {"DELETE", "/v1/session"}, {"DELETE", "/v1/session/others"}} {
+		for _, tok := range []string{"", "fls_nonsense", "garbage"} {
+			if rec := do(h, tc.method, tc.path, tok, nil); rec.Code != 401 {
+				t.Errorf("%s %s token %q: %d", tc.method, tc.path, tok, rec.Code)
+			}
+		}
+	}
+}
+
+func TestBadLoginsLookTheSame(t *testing.T) {
+	h, _ := setup(t)
+	a := do(h, "POST", "/v1/session", "", map[string]string{"username": "Jules", "password": "wrong wrong wrong"})
+	b := do(h, "POST", "/v1/session", "", map[string]string{"username": "Nobody", "password": pw})
+	if a.Code != 401 || b.Code != 401 || a.Body.String() != b.Body.String() {
+		t.Fatalf("different answers: %d %s / %d %s", a.Code, a.Body, b.Code, b.Body)
+	}
+	if rec := do(h, "POST", "/v1/session", "", map[string]string{"username": "Jules"}); rec.Code != 400 {
+		t.Fatalf("missing password: %d", rec.Code)
+	}
+	r := httptest.NewRequest("POST", "/v1/session", strings.NewReader("not json"))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if rec.Code != 400 {
+		t.Fatalf("bad json: %d", rec.Code)
+	}
+}
+
+func TestSigningOutOthersOnlyTouchesThisAccount(t *testing.T) {
+	h, _ := setup(t)
+	old := login(t, h, "Jules")
+	here := login(t, h, "Jules")
+	robin := login(t, h, "Robin")
+	rec := do(h, "DELETE", "/v1/session/others", here.Token, nil)
+	var out LogoutOthersResponse
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if rec.Code != 200 || out.Revoked != 1 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if do(h, "GET", "/v1/me", old.Token, nil).Code != 401 {
+		t.Fatal("the old device still works")
+	}
+	for name, tok := range map[string]string{"this device": here.Token, "Robin": robin.Token} {
+		if do(h, "GET", "/v1/me", tok, nil).Code != 200 {
+			t.Fatalf("%s was signed out", name)
+		}
+	}
+}

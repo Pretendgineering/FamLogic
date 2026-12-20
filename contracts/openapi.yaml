@@ -46,6 +46,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotReady'
+  /v1/session:
+    post:
+      operationId: login
+      summary: Sign in with a username and password
+      description: >-
+        Creates a device and a session. The token is shown once; the server
+        keeps only a hash of it. A wrong password and an unknown username give
+        the same answer.
+      tags: [identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: The request was not understood.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Wrong username or password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: logout
+      summary: Sign out this device
+      description: Revokes the session that made the request. Other sessions of the account stay signed in.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/session/others:
+    delete:
+      operationId: logoutOthers
+      summary: Sign out the account's other devices
+      description: Revokes every other session of the signed-in account. Other people's sessions are not touched.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Other devices signed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutOthersResponse'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/me:
+    get:
+      operationId: me
+      summary: Who is signed in on this device
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The signed-in account and device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Not signed in, or the session was revoked or has expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/ping:
     get:
       operationId: ping
@@ -60,7 +152,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Ping'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: The session token returned by sign-in.
   schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: A plain-words reason.
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+        deviceName:
+          type: string
+          description: A name for this device, such as "Kitchen tablet".
+        deviceKind:
+          type: string
+          enum: [phone, tablet, web, display, other]
+          x-enum-varnames: [DeviceKindPhone, DeviceKindTablet, DeviceKindWeb, DeviceKindDisplay, DeviceKindOther]
+    LoginResponse:
+      type: object
+      required: [token, expiresAt, accountId, deviceId]
+      properties:
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        accountId:
+          type: string
+        deviceId:
+          type: string
+    LogoutOthersResponse:
+      type: object
+      required: [revoked]
+      properties:
+        revoked:
+          type: integer
+    Me:
+      type: object
+      required: [accountId, username, deviceId]
+      properties:
+        accountId:
+          type: string
+        username:
+          type: string
+        deviceId:
+          type: string
     Health:
       type: object
       required: [status]
