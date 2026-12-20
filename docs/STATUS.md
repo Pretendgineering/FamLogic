@@ -1,0 +1,48 @@
+# Build status
+
+This is where the build stands, kept in the repository so a new session or agent can pick up with no chat history. Update it in the same pull request as any change to the facts below, and merge `main` first so two edits don't collide. Decisions with dates are in [`Decisions.md`](Decisions.md); the plan is spec [§12.9](FamLogic-Rebuild.md#slices); rules are in [`../AGENTS.md`](../AGENTS.md) and [`agents/Workflow.md`](agents/Workflow.md). If this file and GitHub disagree, GitHub issues and `main` win; fix this file.
+
+**Last updated:** 20 December 2026, after S05 and the suspension follow-up.
+
+## Where we are
+
+| Slice | State | Pull requests |
+|---|---|---|
+| S00 Foundation (skeleton, contracts and codegen, fixtures and real-data guard, Android and Pebble skeletons, CI) | Done | 20 to 25 |
+| S01 Server core (config, SQLite and migrations, journal, HTTP server, Docker image) | Done | 31 to 35 |
+| S02 Crypto (master key mount, key hierarchy, backup key and recovery kit) | Done | 44, 46, 48, 51 |
+| S03 Identity (accounts, sessions, first-run setup, pairing codes) | Done | 43, 45, 47, 49, 50, 57 |
+| S04 Groups (create, invitations, Group Admins, archive and delete, leave and remove, suspension) | Done | 58 to 63 |
+| S05 Policy (catalog and presets, preset revisions, Server Admin elevation, audience and sharing rules) | Done | 68 to 71 |
+| Optional authenticator-app (TOTP) second factor (follow-up to S05) | See the open issue | |
+| S06 Recovery | Approved by Taylor 20 December 2026, in progress (issue 18) | |
+| S07 Delivery core | Not started (issue 19) | |
+| S08 to S37 | Not started | |
+
+Nothing is released. The only server is the test build; no end user can install it yet.
+
+## What to do next
+
+1. Check that `main` is green (the `ci` workflow) and read open issues labelled `owner-question`.
+2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S07 and later are drafts waiting for that. Do not start one without it.
+3. Split the approved slice into task issues (labels `slice`, `agent:claude`, `milestone:M1`, `status:ready`), build one task per branch and pull request, merge each when all `ci` jobs pass, then update this file and `Decisions.md`.
+
+## What exists in the server (`server/internal`)
+
+`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, migrations 0001 to 0015; **next free number is 0016, check `main` before using it**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
+
+## Open items for the owner
+
+- S07 and later slices need a go-ahead before they start.
+- The preset matrix is approved but can still be edited at any time.
+- GRP-02 follow-ups that wait on other slices: moving a leaver's private records to a Personal Archive (02P), member notification on deletion, Server Admin intervention in an inaccessible group.
+- ISO-01, ADM-02, ADM-03, AUD-01 to AUD-03, GRP-01, QA-GROUPS and GRP-02 are not marked passed: they need records and clients that do not exist yet.
+
+## Working notes a new session needs
+
+- **Local checks:** server `cd server && go vet ./... && go test -race ./...`; contracts `tools/contracts/check.sh` (lint, regenerate, fail if generated code differs; needs pnpm and Node); web uses **pnpm** (npm crashes on the peer dependencies). Android and Pebble builds run in CI; the SDKs are not needed locally.
+- **Contracts first:** change `contracts/openapi.yaml` or `capabilities.yaml`, run `tools/contracts/generate.sh`, commit the generated files (`server/internal/api/api.gen.go`, `web/src/api/schema.gen.ts`, `server/internal/policy/catalog.gen.json`). Never hand-edit them.
+- **Migrations:** another branch may have taken the next number. Merge `main` and look at `server/internal/migrate/sql` right before opening a pull request. A clash stops the server starting.
+- **Every pull request:** fills the template, adds a review record line to the spec (§3 Review records), uses made-up Cedar and Lake people only, and ends commits with `Agent: Claude Code`.
+- **Merging:** `gh api -X PUT repos/<owner>/<repo>/pulls/N/merge -f merge_method=merge` once all CI jobs are green. Do not change the "Protect Main" ruleset.
+- **Proposed values:** anything marked Proposed in the spec is an engineering default Taylor has not individually approved (for example the 7-day invitation lifetime, the 15-minute elevation idle time). Say so in the pull request when you rely on one.

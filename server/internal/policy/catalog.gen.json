@@ -166,7 +166,7 @@
     {
       "id": "adult",
       "label": "Adult",
-      "proposed": true,
+      "proposed": false,
       "grants": {
         "calendar": [
           "view",
@@ -220,7 +220,7 @@
     {
       "id": "teenager",
       "label": "Teenager",
-      "proposed": true,
+      "proposed": false,
       "grants": {
         "calendar": [
           "view",
@@ -262,7 +262,7 @@
     {
       "id": "older_child",
       "label": "Older Child",
-      "proposed": true,
+      "proposed": false,
       "grants": {
         "calendar": [
           "view",
@@ -293,7 +293,7 @@
     {
       "id": "younger_child",
       "label": "Younger Child",
-      "proposed": true,
+      "proposed": false,
       "grants": {
         "calendar": [
           "view"
@@ -313,7 +313,7 @@
     {
       "id": "grandparent",
       "label": "Grandparent",
-      "proposed": true,
+      "proposed": false,
       "grants": {
         "calendar": [
           "view",
@@ -336,7 +336,7 @@
     {
       "id": "friend",
       "label": "Friend",
-      "proposed": true,
+      "proposed": false,
       "grants": {
         "calendar": [
           "view"

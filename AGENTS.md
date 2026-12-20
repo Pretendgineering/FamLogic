@@ -6,6 +6,7 @@ This repository is the clean v1.0 rebuild of FamLogic. The prototype, `Pretendgi
 
 ## Read first
 
+0. [`docs/STATUS.md`](docs/STATUS.md) (where the build stands and what to do next) and [`docs/Decisions.md`](docs/Decisions.md) (every owner decision with its date). Together with the files below they let you continue with no chat history. Keep both current in the pull request that changes them.
 1. [`docs/FamLogic-Rebuild.md`](docs/FamLogic-Rebuild.md), the master specification: the Orientation, then the decision and workspace your work touches.
 2. [`docs/agents/Workflow.md`](docs/agents/Workflow.md): roles, how work is claimed, branches, pull requests, reviews and hand-offs.
 3. The issue or ticket you were assigned. Its slice ID (S00–S37) points to [spec §12.9](docs/FamLogic-Rebuild.md#slices).
