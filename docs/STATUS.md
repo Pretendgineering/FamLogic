@@ -15,7 +15,7 @@ This is where the build stands, kept in the repository so a new session or agent
 | S04 Groups (create, invitations, Group Admins, archive and delete, leave and remove, suspension) | Done | 58 to 63 |
 | S05 Policy (catalog and presets, preset revisions, Server Admin elevation, audience and sharing rules) | Done | 68 to 71 |
 | Optional authenticator-app (TOTP) second factor (follow-up to S05, issue 73) | Done | see the PR for issue 73 |
-| S06 Recovery | Approved by Taylor 20 December 2026, in progress (issue 18): task 1 records and conflicts (PR 79) done, task 2 recycle bin and versions (PR 80) done, task 3 retention settings and purge (PR 81) done, task 4 backup and restore in review | 79 |
+| S06 Recovery (records and conflicts, recycle bin and versions, retention and purge, sealed backup and clean restore) | Done | 79 to 82 |
 | S07 Delivery core | Not started (issue 19) | |
 | S08 to S37 | Not started | |
 
