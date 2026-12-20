@@ -59,6 +59,11 @@ type Policy interface {
 	SetPreset(ctx context.Context, actorAccountID, groupID, membershipID, preset string) error
 	SetOverride(ctx context.Context, actorAccountID, groupID, membershipID, area, action, state string) error
 	Effective(ctx context.Context, requesterAccountID, groupID, membershipID string) ([]policy.Entry, error)
+	Presets(ctx context.Context, accountID, groupID string) ([]policy.GroupPreset, error)
+	CreatePreset(ctx context.Context, actorAccountID, groupID, label, copyFrom string, changes []policy.Change) (string, error)
+	UpdatePreset(ctx context.Context, actorAccountID, groupID, presetID string, changes []policy.Change) error
+	PreviewPresetChange(ctx context.Context, actorAccountID, groupID, presetID string, changes []policy.Change) ([]policy.Impact, error)
+	ResetOverrides(ctx context.Context, actorAccountID, groupID, membershipID string, only []policy.Grant) error
 }
 
 // Check is one readiness check: it returns a plain-words problem, or "" when fine.
@@ -581,7 +586,9 @@ func policyRoutes(mux *http.ServeMux, id Identity, pol Policy) {
 			writeError(w, http.StatusForbidden, err.Error())
 		case errors.Is(err, policy.ErrNotFound):
 			writeError(w, http.StatusNotFound, "no such member")
-		case errors.Is(err, policy.ErrUnknownGrant), errors.Is(err, policy.ErrUnknownPreset), errors.Is(err, policy.ErrBadState):
+		case errors.Is(err, policy.ErrNameTaken):
+			writeError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, policy.ErrUnknownGrant), errors.Is(err, policy.ErrUnknownPreset), errors.Is(err, policy.ErrBadState), errors.Is(err, policy.ErrBadPresetName), errors.Is(err, policy.ErrNeverGranted):
 			writeError(w, http.StatusBadRequest, err.Error())
 		case err != nil:
 			writeError(w, http.StatusInternalServerError, "something went wrong")
@@ -615,6 +622,83 @@ func policyRoutes(mux *http.ServeMux, id Identity, pol Policy) {
 		for _, e := range es {
 			out = append(out, PermissionEntry{Area: e.Area, Action: e.Action, Allowed: e.Allowed, Source: PermissionEntrySource(e.Source)})
 		}
-		writeJSON(w, http.StatusOK, EffectivePermissions{Entries: out})
+		writeJSON(w, http.StatusOK, EffectivePermissions{Entries: out, Summary: pol.Catalog().Sentences(es)})
+	}))
+	changes := func(in []GrantChange) []policy.Change {
+		out := make([]policy.Change, 0, len(in))
+		for _, c := range in {
+			out = append(out, policy.Change{Area: c.Area, Action: c.Action, Allowed: c.Allowed})
+		}
+		return out
+	}
+	mux.HandleFunc("GET /v1/groups/{groupId}/presets", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		list, err := pol.Presets(r.Context(), p.AccountID, r.PathValue("groupId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := make([]GroupPreset, 0, len(list))
+		for _, x := range list {
+			gs := make([]GrantRef, 0, len(x.Grants))
+			for _, g := range x.Grants {
+				gs = append(gs, GrantRef{Area: g.Area, Action: g.Action})
+			}
+			out = append(out, GroupPreset{Id: x.ID, Label: x.Label, Grants: gs})
+		}
+		writeJSON(w, http.StatusOK, GroupPresetList{Presets: out})
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/presets", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in CreatePresetRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send label and copyFrom")
+			return
+		}
+		var ch []GrantChange
+		if in.Changes != nil {
+			ch = *in.Changes
+		}
+		pid, err := pol.CreatePreset(r.Context(), p.AccountID, r.PathValue("groupId"), in.Label, in.CopyFrom, changes(ch))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, CreatedPreset{Id: pid})
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/presets/{presetId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in PresetChangesRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send changes")
+			return
+		}
+		fail(w, pol.UpdatePreset(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("presetId"), changes(in.Changes)))
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/presets/{presetId}/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in PresetChangesRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send changes")
+			return
+		}
+		imp, err := pol.PreviewPresetChange(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("presetId"), changes(in.Changes))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := make([]PresetImpact, 0, len(imp))
+		for _, x := range imp {
+			out = append(out, PresetImpact{MembershipId: x.MembershipID, DisplayName: x.DisplayName, Area: x.Area, Action: x.Action, Effect: PresetImpactEffect(x.Effect)})
+		}
+		writeJSON(w, http.StatusOK, PresetImpactList{Impacts: out})
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/members/{membershipId}/overrides/reset", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in ResetOverridesRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send grants")
+			return
+		}
+		only := make([]policy.Grant, 0, len(in.Grants))
+		for _, g := range in.Grants {
+			only = append(only, policy.Grant{Area: g.Area, Action: g.Action})
+		}
+		fail(w, pol.ResetOverrides(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId"), only))
 	}))
 }

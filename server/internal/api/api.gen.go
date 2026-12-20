@@ -154,6 +154,27 @@ func (e PingStatus) Valid() bool {
 	}
 }
 
+// Defines values for PresetImpactEffect.
+const (
+	ImpactGains          PresetImpactEffect = "gains"
+	ImpactKeptByOverride PresetImpactEffect = "kept_by_override"
+	ImpactLoses          PresetImpactEffect = "loses"
+)
+
+// Valid indicates whether the value is a known member of the PresetImpactEffect enum.
+func (e PresetImpactEffect) Valid() bool {
+	switch e {
+	case ImpactGains:
+		return true
+	case ImpactKeptByOverride:
+		return true
+	case ImpactLoses:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RedeemPairingCodeRequestDeviceKind.
 const (
 	PairDeviceKindDisplay RedeemPairingCodeRequestDeviceKind = "display"
@@ -253,15 +274,43 @@ type CreatePairingCodeRequest struct {
 	AccountId *string `json:"accountId,omitempty"`
 }
 
+// CreatePresetRequest defines model for CreatePresetRequest.
+type CreatePresetRequest struct {
+	Changes  *[]GrantChange `json:"changes,omitempty"`
+	CopyFrom string         `json:"copyFrom"`
+	Label    string         `json:"label"`
+}
+
+// CreatedPreset defines model for CreatedPreset.
+type CreatedPreset struct {
+	Id string `json:"id"`
+}
+
 // EffectivePermissions defines model for EffectivePermissions.
 type EffectivePermissions struct {
 	Entries []PermissionEntry `json:"entries"`
+
+	// Summary Plain sentences, one per area.
+	Summary []string `json:"summary"`
 }
 
 // Error defines model for Error.
 type Error struct {
 	// Error A plain-words reason.
 	Error string `json:"error"`
+}
+
+// GrantChange defines model for GrantChange.
+type GrantChange struct {
+	Action  string `json:"action"`
+	Allowed bool   `json:"allowed"`
+	Area    string `json:"area"`
+}
+
+// GrantRef defines model for GrantRef.
+type GrantRef struct {
+	Action string `json:"action"`
+	Area   string `json:"area"`
 }
 
 // GroupList defines model for GroupList.
@@ -287,6 +336,18 @@ type GroupMembership struct {
 
 // GroupMembershipDeletionState Empty, waiting for a second Group Admin, or deleted and still restorable.
 type GroupMembershipDeletionState string
+
+// GroupPreset defines model for GroupPreset.
+type GroupPreset struct {
+	Grants []GrantRef `json:"grants"`
+	Id     string     `json:"id"`
+	Label  string     `json:"label"`
+}
+
+// GroupPresetList defines model for GroupPresetList.
+type GroupPresetList struct {
+	Presets []GroupPreset `json:"presets"`
+}
 
 // Health defines model for Health.
 type Health struct {
@@ -438,6 +499,28 @@ type PolicyCatalog struct {
 	Version int `json:"version"`
 }
 
+// PresetChangesRequest defines model for PresetChangesRequest.
+type PresetChangesRequest struct {
+	Changes []GrantChange `json:"changes"`
+}
+
+// PresetImpact defines model for PresetImpact.
+type PresetImpact struct {
+	Action       string             `json:"action"`
+	Area         string             `json:"area"`
+	DisplayName  string             `json:"displayName"`
+	Effect       PresetImpactEffect `json:"effect"`
+	MembershipId string             `json:"membershipId"`
+}
+
+// PresetImpactEffect defines model for PresetImpact.Effect.
+type PresetImpactEffect string
+
+// PresetImpactList defines model for PresetImpactList.
+type PresetImpactList struct {
+	Impacts []PresetImpact `json:"impacts"`
+}
+
 // RedeemPairingCodeRequest defines model for RedeemPairingCodeRequest.
 type RedeemPairingCodeRequest struct {
 	Code       string                              `json:"code"`
@@ -447,6 +530,11 @@ type RedeemPairingCodeRequest struct {
 
 // RedeemPairingCodeRequestDeviceKind defines model for RedeemPairingCodeRequest.DeviceKind.
 type RedeemPairingCodeRequestDeviceKind string
+
+// ResetOverridesRequest defines model for ResetOverridesRequest.
+type ResetOverridesRequest struct {
+	Grants []GrantRef `json:"grants"`
+}
 
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
@@ -536,11 +624,23 @@ type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
 // SetMemberOverrideJSONRequestBody defines body for SetMemberOverride for application/json ContentType.
 type SetMemberOverrideJSONRequestBody = SetOverrideRequest
 
+// ResetMemberOverridesJSONRequestBody defines body for ResetMemberOverrides for application/json ContentType.
+type ResetMemberOverridesJSONRequestBody = ResetOverridesRequest
+
 // SetMemberPresetJSONRequestBody defines body for SetMemberPreset for application/json ContentType.
 type SetMemberPresetJSONRequestBody = SetPresetRequest
 
 // SetMembershipSuspensionJSONRequestBody defines body for SetMembershipSuspension for application/json ContentType.
 type SetMembershipSuspensionJSONRequestBody = SetSuspensionRequest
+
+// CreateGroupPresetJSONRequestBody defines body for CreateGroupPreset for application/json ContentType.
+type CreateGroupPresetJSONRequestBody = CreatePresetRequest
+
+// UpdateGroupPresetJSONRequestBody defines body for UpdateGroupPreset for application/json ContentType.
+type UpdateGroupPresetJSONRequestBody = PresetChangesRequest
+
+// PreviewPresetChangeJSONRequestBody defines body for PreviewPresetChange for application/json ContentType.
+type PreviewPresetChangeJSONRequestBody = PresetChangesRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest

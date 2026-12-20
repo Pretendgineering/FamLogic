@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
@@ -14,7 +15,8 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/store"
 )
 
-func TestPolicyAPI(t *testing.T) {
+func policyFixture(t *testing.T) (http.Handler, map[string]string, string, string, string) {
+	t.Helper()
 	dir := t.TempDir()
 	db, _ := store.Open(filepath.Join(dir, "f.db"))
 	t.Cleanup(func() { db.Close() })
@@ -42,6 +44,13 @@ func TestPolicyAPI(t *testing.T) {
 	_ = json.Unmarshal(do(h, "POST", "/v1/groups/"+m.GroupId+"/invitations", tok["Jules"], nil).Body.Bytes(), &inv)
 	var rm GroupMembership
 	_ = json.Unmarshal(do(h, "POST", "/v1/invitations/accept", tok["Robin"], map[string]string{"token": inv.Token, "displayName": "Robin"}).Body.Bytes(), &rm)
+	return h, tok, m.GroupId, rm.MembershipId, m.MembershipId
+}
+
+func TestPolicyAPI(t *testing.T) {
+	h, tok, gid, rid, jid := policyFixture(t)
+	m := GroupMembership{GroupId: gid, MembershipId: jid}
+	rm := GroupMembership{MembershipId: rid}
 	base := "/v1/groups/" + m.GroupId + "/members/" + rm.MembershipId
 
 	if rec := do(h, "GET", "/v1/policy/catalog", "", nil); rec.Code != 401 {
@@ -81,5 +90,41 @@ func TestPolicyAPI(t *testing.T) {
 	}
 	if rec := do(h, "GET", "/v1/groups/"+m.GroupId+"/members/"+m.MembershipId+"/permissions", tok["Robin"], nil); rec.Code != 404 {
 		t.Fatalf("member previewing an admin: %d", rec.Code)
+	}
+}
+
+func TestPresetRevisionAPI(t *testing.T) {
+	h, tok, gid, rid, _ := policyFixture(t)
+	base := "/v1/groups/" + gid
+	do(h, "PUT", base+"/members/"+rid+"/preset", tok["Jules"], map[string]string{"preset": "older_child"})
+	ch := map[string]any{"changes": []map[string]any{{"area": "chores", "action": "assign", "allowed": true}}}
+	if rec := do(h, "POST", base+"/presets/older_child/preview", tok["Robin"], ch); rec.Code != 403 {
+		t.Fatalf("member previewing: %d", rec.Code)
+	}
+	var imp PresetImpactList
+	rec := do(h, "POST", base+"/presets/older_child/preview", tok["Jules"], ch)
+	_ = json.Unmarshal(rec.Body.Bytes(), &imp)
+	if rec.Code != 200 || len(imp.Impacts) != 1 || imp.Impacts[0].Effect != ImpactGains {
+		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PUT", base+"/presets/older_child", tok["Jules"], ch); rec.Code != 204 {
+		t.Fatalf("apply: %d", rec.Code)
+	}
+	var cp CreatedPreset
+	rec = do(h, "POST", base+"/presets", tok["Jules"], map[string]any{"label": "Helper", "copyFrom": "younger_child"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &cp)
+	if rec.Code != 201 || cp.Id == "" {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", base+"/presets", tok["Jules"], map[string]any{"label": "helper", "copyFrom": "younger_child"}); rec.Code != 409 {
+		t.Fatalf("duplicate: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/members/"+rid+"/overrides/reset", tok["Jules"], map[string]any{"grants": []any{}}); rec.Code != 204 {
+		t.Fatalf("reset: %d", rec.Code)
+	}
+	var ep EffectivePermissions
+	_ = json.Unmarshal(do(h, "GET", base+"/members/"+rid+"/permissions", tok["Robin"], nil).Body.Bytes(), &ep)
+	if len(ep.Summary) == 0 {
+		t.Fatal("the preview should come with plain sentences")
 	}
 }
