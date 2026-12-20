@@ -1,6 +1,8 @@
 package config
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -47,5 +49,30 @@ func TestBadPorts(t *testing.T) {
 		if _, err := Load(env(map[string]string{EnvDataDir: "/d", EnvKeyDir: "/k", EnvPort: p})); err == nil {
 			t.Errorf("port %q accepted", p)
 		}
+	}
+}
+
+func TestSetupPassword(t *testing.T) {
+	base := map[string]string{EnvDataDir: "/d", EnvKeyDir: "/k"}
+	c, err := Load(env(base))
+	if err != nil || c.SetupPassword != "" {
+		t.Fatalf("unset: %+v %v", c, err)
+	}
+	base[EnvSetupPassword] = "short"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), EnvSetupPassword) {
+		t.Fatalf("short: %v", err)
+	}
+	base[EnvSetupPassword] = "cedar lake setup 2026"
+	c, err = Load(env(base))
+	if err != nil || c.SetupPassword.Reveal() != "cedar lake setup 2026" {
+		t.Fatalf("good: %v", err)
+	}
+	for _, shown := range []string{fmt.Sprint(c), fmt.Sprintf("%+v %#v", c, c), fmt.Sprint(c.SetupPassword)} {
+		if strings.Contains(shown, "cedar lake") {
+			t.Fatalf("the setup password printed: %s", shown)
+		}
+	}
+	if b, _ := json.Marshal(c); strings.Contains(string(b), "cedar lake") {
+		t.Fatal("the setup password reached JSON")
 	}
 }

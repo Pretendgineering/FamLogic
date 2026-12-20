@@ -66,7 +66,10 @@ paths:
         One transaction creates the first server admin, the first group, the
         admin's membership and a signed-in session. It works once. Competing
         requests cannot each become the first owner: one succeeds and the rest
-        get 409 with nothing created.
+        get 409 with nothing created. The request must carry the server's setup
+        password (FAMLOGIC_SETUP_PASSWORD): 403 when it is wrong or the server
+        has none (setup is then turned off), 429 after five wrong tries in a
+        minute.
       tags: [identity]
       security: []
       requestBody:
@@ -84,6 +87,18 @@ paths:
                 $ref: '#/components/schemas/SetupResponse'
         '400':
           description: The username, password or group name was not acceptable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The setup password is wrong, or the server has none and setup is turned off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many wrong setup passwords. Try again in a minute.
           content:
             application/json:
               schema:
@@ -352,19 +367,29 @@ components:
           x-enum-varnames: [PairDeviceKindPhone, PairDeviceKindTablet, PairDeviceKindWeb, PairDeviceKindDisplay, PairDeviceKindOther]
     SetupStatus:
       type: object
-      required: [needsSetup]
+      required: [needsSetup, setupEnabled]
       properties:
         needsSetup:
           type: boolean
+        setupEnabled:
+          type: boolean
+          description: >-
+            False when the server has no setup password, so setup is turned
+            off until its operator sets one. Clients show that instead of the
+            setup form.
     SetupRequest:
       type: object
-      required: [username, password, groupName]
+      required: [username, password, groupName, setupPassword]
       properties:
         username:
           type: string
         password:
           type: string
           format: password
+        setupPassword:
+          type: string
+          format: password
+          description: The server's setup password, asked once during first-run setup.
         displayName:
           type: string
           description: The first admin's name in the first group. Defaults to the username.

@@ -31,6 +31,9 @@ type Deps struct {
 	Version  string
 	Checks   []Check
 	Identity Identity
+	// SetupPassword guards first-run setup (spec 06B). Empty turns setup off:
+	// nobody who can reach the server can claim it.
+	SetupPassword string
 }
 
 // Handler serves the routes defined in contracts/openapi.yaml, using the
@@ -57,26 +60,48 @@ func Handler(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, Ping{Status: PingStatusOk, Version: d.Version})
 	})
 	if d.Identity != nil {
-		identityRoutes(mux, d.Identity)
+		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword))
 	}
 	return mux
 }
 
 const maxBody = 64 << 10
 
-func identityRoutes(mux *http.ServeMux, id Identity) {
+func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard) {
 	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		need, err := id.SetupNeeded(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}
-		writeJSON(w, http.StatusOK, SetupStatus{NeedsSetup: need})
+		writeJSON(w, http.StatusOK, SetupStatus{NeedsSetup: need, SetupEnabled: guard.enabled()})
 	})
 	mux.HandleFunc("POST /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		var req SetupRequest
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&req); err != nil {
 			writeError(w, http.StatusBadRequest, "send a username, a password and a group name")
+			return
+		}
+		// Already set up is answered first, so the password is never a way to
+		// learn anything about a finished server.
+		need, err := id.SetupNeeded(r.Context())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		if !need {
+			writeError(w, http.StatusConflict, "this server is already set up")
+			return
+		}
+		switch guard.check(req.SetupPassword) {
+		case setupOff:
+			writeError(w, http.StatusForbidden, "setup is turned off. Set FAMLOGIC_SETUP_PASSWORD on the server, restart it, and try again")
+			return
+		case setupTooMany:
+			writeError(w, http.StatusTooManyRequests, "too many wrong setup passwords. Wait a minute and try again")
+			return
+		case setupWrong:
+			writeError(w, http.StatusForbidden, "the setup password is not right")
 			return
 		}
 		in := identity.BootstrapInput{Username: req.Username, Password: req.Password, GroupName: req.GroupName}

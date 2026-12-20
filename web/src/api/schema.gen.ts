@@ -56,7 +56,7 @@ export interface paths {
         put?: never;
         /**
          * First-run setup
-         * @description One transaction creates the first server admin, the first group, the admin's membership and a signed-in session. It works once. Competing requests cannot each become the first owner: one succeeds and the rest get 409 with nothing created.
+         * @description One transaction creates the first server admin, the first group, the admin's membership and a signed-in session. It works once. Competing requests cannot each become the first owner: one succeeds and the rest get 409 with nothing created. The request must carry the server's setup password (FAMLOGIC_SETUP_PASSWORD): 403 when it is wrong or the server has none (setup is then turned off), 429 after five wrong tries in a minute.
          */
         post: operations["setup"];
         delete?: never;
@@ -228,11 +228,18 @@ export interface components {
         };
         SetupStatus: {
             needsSetup: boolean;
+            /** @description False when the server has no setup password, so setup is turned off until its operator sets one. Clients show that instead of the setup form. */
+            setupEnabled: boolean;
         };
         SetupRequest: {
             username: string;
             /** Format: password */
             password: string;
+            /**
+             * Format: password
+             * @description The server's setup password, asked once during first-run setup.
+             */
+            setupPassword: string;
             /** @description The first admin's name in the first group. Defaults to the username. */
             displayName?: string;
             groupName: string;
@@ -397,8 +404,26 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The setup password is wrong, or the server has none and setup is turned off. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description This server is already set up. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many wrong setup passwords. Try again in a minute. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

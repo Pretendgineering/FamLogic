@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // DefaultPort is the port the server listens on when none is set. It is never
@@ -17,11 +18,26 @@ const DefaultPort = 8090
 
 // Environment variable names.
 const (
-	EnvDataDir   = "FAMLOGIC_DATA_DIR"
-	EnvKeyDir    = "FAMLOGIC_KEY_DIR"
-	EnvPort      = "FAMLOGIC_PORT"
-	EnvPublicURL = "FAMLOGIC_PUBLIC_URL"
+	EnvDataDir       = "FAMLOGIC_DATA_DIR"
+	EnvKeyDir        = "FAMLOGIC_KEY_DIR"
+	EnvSetupPassword = "FAMLOGIC_SETUP_PASSWORD"
+	EnvPort          = "FAMLOGIC_PORT"
+	EnvPublicURL     = "FAMLOGIC_PUBLIC_URL"
 )
+
+// MinSetupPasswordLength is the shortest setup password accepted.
+const MinSetupPasswordLength = 12
+
+// Secret is a value that never prints: formatting, logging and JSON all show
+// "[hidden]". Use Reveal where the real value is needed.
+type Secret string
+
+func (Secret) String() string               { return "[hidden]" }
+func (Secret) GoString() string             { return "[hidden]" }
+func (Secret) MarshalJSON() ([]byte, error) { return []byte(`"[hidden]"`), nil }
+
+// Reveal returns the real value.
+func (s Secret) Reveal() string { return string(s) }
 
 // Config is the validated deployment configuration.
 type Config struct {
@@ -29,6 +45,8 @@ type Config struct {
 	KeyDir    string // the separate key mount (spec OPEN-07)
 	Port      int
 	PublicURL string // empty when not set
+	// SetupPassword guards first-run setup. Empty means setup is turned off.
+	SetupPassword Secret
 }
 
 // Load reads and validates the configuration. getenv is os.Getenv in
@@ -65,6 +83,15 @@ func Load(getenv func(string) string) (Config, error) {
 			problems = append(problems, fmt.Sprintf("%s is %q. Use a full address such as https://famlogic.example.test.", EnvPublicURL, raw))
 		} else {
 			c.PublicURL = strings.TrimRight(raw, "/")
+		}
+	}
+
+	// Taken as typed: spaces are allowed, so it is not trimmed.
+	if raw := getenv(EnvSetupPassword); raw != "" {
+		if utf8.RuneCountInString(raw) < MinSetupPasswordLength {
+			problems = append(problems, fmt.Sprintf("%s is too short. Use at least %d characters.", EnvSetupPassword, MinSetupPasswordLength))
+		} else {
+			c.SetupPassword = Secret(raw)
 		}
 	}
 

@@ -14,6 +14,10 @@ services:
       FAMLOGIC_DATA_DIR: /data
       FAMLOGIC_KEY_DIR: /keys
       FAMLOGIC_PORT: "8090"
+      # Guards first-run setup so nobody else who reaches the server can claim
+      # it. At least 12 characters. Unset means setup is turned off. Not used
+      # again once setup is done; keep it out of logs and chat.
+      FAMLOGIC_SETUP_PASSWORD: ${FAMLOGIC_SETUP_PASSWORD:-}
       # FAMLOGIC_PUBLIC_URL: https://famlogic.example.test
     volumes:
       - famlogic_v1_data:/data

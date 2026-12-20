@@ -106,12 +106,19 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
+	if need, err := ids.SetupNeeded(ctx); err == nil && need {
+		if cfg.SetupPassword == "" {
+			fmt.Fprintf(out, "first-run setup is turned off: set %s (at least %d characters) and restart to set this server up\n", config.EnvSetupPassword, config.MinSetupPasswordLength)
+		} else {
+			fmt.Fprintln(out, "first-run setup is waiting; it asks for the setup password once")
+		}
+	}
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Port))
 	if err != nil {
 		return fail(1, "cannot listen on port %d: %s", cfg.Port, err)
 	}
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

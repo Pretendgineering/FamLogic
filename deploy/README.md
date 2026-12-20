@@ -4,7 +4,7 @@ How to run the FamLogic 1.0 server in a container. It is kept apart from the pro
 
 ```sh
 cd deploy
-cp .env.example .env        # optional: change the host port
+export FAMLOGIC_SETUP_PASSWORD="choose at least 12 characters"   # asked for once at first-run setup
 docker compose up --build -d
 curl http://localhost:8090/healthz
 docker compose down          # data stays in the volume
