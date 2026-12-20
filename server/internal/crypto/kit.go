@@ -26,7 +26,7 @@ const (
 )
 
 // MinPassphraseLength is the shortest passphrase accepted, in characters.
-// Proposed (spec 12): a long phrase beats a short complex one.
+// Decided by the owner on 20 December 2026.
 const MinPassphraseLength = 12
 
 // Argon2id settings written into new kits. A kit records its own, so these can
