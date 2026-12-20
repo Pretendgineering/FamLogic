@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 )
 
@@ -183,5 +184,41 @@ func TestRefusesAnExistingServerWhoseKeyIsGone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(keys, "master.key")); err == nil {
 		t.Fatal("a new key was made for an existing server")
+	}
+}
+
+func TestRefusesAMasterKeyThatDoesNotFitTheDatabase(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "data")
+	keys := keyDir(t)
+	e := env(map[string]string{"FAMLOGIC_DATA_DIR": root, "FAMLOGIC_KEY_DIR": keys})
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), &out, &errOut, []string{"--check"}, e); code != 0 {
+		t.Fatalf("first start: %s", errOut.String())
+	}
+	// Give the database a group key, then swap in a different master key.
+	db, err := store.Open(filepath.Join(root, "db", "famlogic.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := crypto.LoadMaster(keys)
+	ring, err := crypto.NewKeyring(context.Background(), db, m, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ring.EnsureGroup(context.Background(), "g_cedar"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	os.Remove(filepath.Join(keys, "master.key"))
+	other, _ := crypto.NewKey()
+	if err := crypto.StoreMaster(keys, other); err != nil {
+		t.Fatal(err)
+	}
+	errOut.Reset()
+	if code := run(context.Background(), &out, &errOut, []string{"--check"}, e); code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	if !strings.Contains(errOut.String(), "does not fit") {
+		t.Fatalf("message %q", errOut.String())
 	}
 }
