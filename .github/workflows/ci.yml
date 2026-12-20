@@ -108,7 +108,8 @@ jobs:
       - name: Start, check health, restart, check the data survived
         run: |
           docker volume create famlogic_ci_data
-          run() { docker run -d --name famlogic_ci -p 18091:8090 -v famlogic_ci_data:/data ghcr.io/pretendgineering/famlogic-v1:ci; }
+          docker volume create famlogic_ci_keys
+          run() { docker run -d --name famlogic_ci -p 18091:8090 -v famlogic_ci_data:/data -v famlogic_ci_keys:/keys ghcr.io/pretendgineering/famlogic-v1:ci; }
           wait_up() { for i in $(seq 1 50); do curl -fs http://127.0.0.1:18091/healthz >/dev/null && return 0; sleep 0.2; done; docker logs famlogic_ci; return 1; }
           run
           wait_up
@@ -119,6 +120,8 @@ jobs:
           wait_up
           docker logs famlogic_ci | grep "database schema"
           docker run --rm -v famlogic_ci_data:/data busybox test -s /data/db/famlogic.db
+          docker run --rm -v famlogic_ci_keys:/keys busybox test -s /keys/master.key
+          docker run --rm -v famlogic_ci_data:/data busybox sh -c '! find /data -name "master.key" | grep .'
           docker stop famlogic_ci
 
   fixtures:
@@ -145,8 +148,10 @@ jobs:
         working-directory: server
         env:
           FAMLOGIC_DATA_DIR: ${{ runner.temp }}/famlogic-data
+          FAMLOGIC_KEY_DIR: ${{ runner.temp }}/famlogic-keys
           FAMLOGIC_PORT: '18090'
         run: |
+          mkdir -p "$FAMLOGIC_KEY_DIR"
           go build -o "$RUNNER_TEMP/famlogic" ./cmd/famlogic
           "$RUNNER_TEMP/famlogic" &
           pid=$!

@@ -8,7 +8,8 @@ The server reads its configuration, prepares the data directory, opens the datab
 cd server
 go vet ./...
 go test ./...
-FAMLOGIC_DATA_DIR=/tmp/famlogic-data go run ./cmd/famlogic
+mkdir -p /tmp/famlogic-keys
+FAMLOGIC_DATA_DIR=/tmp/famlogic-data FAMLOGIC_KEY_DIR=/tmp/famlogic-keys go run ./cmd/famlogic
 ```
 
-Settings come from environment variables only: `FAMLOGIC_DATA_DIR` (required), `FAMLOGIC_PORT` (default 8090; 8080 is refused), `FAMLOGIC_PUBLIC_URL` (optional).
+Settings come from environment variables only: `FAMLOGIC_DATA_DIR` (required), `FAMLOGIC_KEY_DIR` (required: a separate folder or mount, outside the data folder, that holds the master key; the server refuses to start if it is missing or overlaps the data folder), `FAMLOGIC_PORT` (default 8090; 8080 is refused), `FAMLOGIC_PUBLIC_URL` (optional).

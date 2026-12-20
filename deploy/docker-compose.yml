@@ -12,10 +12,15 @@ services:
       - "${FAMLOGIC_HOST_PORT:-8090}:8090"
     environment:
       FAMLOGIC_DATA_DIR: /data
+      FAMLOGIC_KEY_DIR: /keys
       FAMLOGIC_PORT: "8090"
       # FAMLOGIC_PUBLIC_URL: https://famlogic.example.test
     volumes:
       - famlogic_v1_data:/data
+      # Separate from the data volume, so a copy of the data or a backup
+      # alone reveals nothing. Keep it out of backups of /data.
+      - famlogic_v1_keys:/keys
 
 volumes:
   famlogic_v1_data:
+  famlogic_v1_keys:
