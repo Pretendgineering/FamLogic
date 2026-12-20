@@ -151,7 +151,7 @@ func StoreMaster(keyDir string, k Key) error {
 		return fmt.Errorf("the key mount %s is not writable: %w", keyDir, err)
 	}
 	defer os.Remove(tmp.Name())
-	body := masterKeyHeader + "\n" + base64.StdEncoding.EncodeToString(k[:]) + "\n"
+	body := masterBody(k)
 	if _, err := tmp.WriteString(body); err != nil {
 		tmp.Close()
 		return err
@@ -197,3 +197,74 @@ func OpenMaster(keyDir, dataDir string, firstRun bool) (Key, error) {
 	}
 	return CreateMaster(keyDir)
 }
+
+// PreviousKeyFile holds the old master key while a rotation is under way.
+const PreviousKeyFile = "master.key.previous"
+
+func masterBody(k Key) string {
+	return masterKeyHeader + "\n" + base64.StdEncoding.EncodeToString(k[:]) + "\n"
+}
+
+// writeFileAtomic writes body to path through a temporary file in the same
+// folder, so a crash leaves the old file or the new one, never half of one.
+func writeFileAtomic(path, body string) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".key-*")
+	if err != nil {
+		return fmt.Errorf("the key mount %s is not writable: %w", dir, err)
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(body); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+func keepPrevious(keyDir string, old Key) error {
+	return writeFileAtomic(filepath.Join(keyDir, PreviousKeyFile), masterBody(old))
+}
+
+func replaceMaster(keyDir string, k Key) error {
+	return writeFileAtomic(filepath.Join(keyDir, MasterKeyFile), masterBody(k))
+}
+
+func removePrevious(keyDir string) error {
+	err := os.Remove(filepath.Join(keyDir, PreviousKeyFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// LoadPrevious returns the old master key left by an interrupted rotation, or
+// nil when there is none.
+func LoadPrevious(keyDir string) (*Key, error) {
+	raw, err := os.ReadFile(filepath.Join(keyDir, PreviousKeyFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	k, err := parseMaster(string(raw))
+	if err != nil {
+		return nil, fmt.Errorf("the file %s is damaged (%s)", PreviousKeyFile, err)
+	}
+	return &k, nil
+}
+
+// FinishRotation removes the leftover previous key once the keyring has
+// re-wrapped everything under the current master.
+func FinishRotation(keyDir string) error { return removePrevious(keyDir) }

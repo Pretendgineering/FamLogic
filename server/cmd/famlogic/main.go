@@ -76,6 +76,20 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
+	previous, err := crypto.LoadPrevious(cfg.KeyDir)
+	if err != nil {
+		return fail(1, "%s", err)
+	}
+	// Opening the keyring proves the master key fits this database and
+	// finishes any master rotation that was interrupted.
+	if _, err := crypto.NewKeyring(ctx, db, master, previous, time.Now); err != nil {
+		return fail(1, "%s", err)
+	}
+	if previous != nil {
+		if err := crypto.FinishRotation(cfg.KeyDir); err != nil {
+			return fail(1, "%s", err)
+		}
+	}
 	fmt.Fprintf(out, "%s\ndata directory %s\ndatabase schema %d\nmaster key %s\n", version.String(), layout.Root, schema, master.ID())
 	if check {
 		return 0
