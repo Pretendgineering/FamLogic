@@ -171,3 +171,47 @@ func TestSetupOverHTTP(t *testing.T) {
 		t.Fatal("setup should be closed")
 	}
 }
+
+func TestPairingOverHTTP(t *testing.T) {
+	h, _ := setup(t)
+	s := login(t, h, "Jules")
+	rec := do(h, "POST", "/v1/pairing-codes", s.Token, nil)
+	var pc PairingCode
+	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &pc) != nil || pc.Code == "" {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	if do(h, "POST", "/v1/pairing-codes", "", nil).Code != 401 {
+		t.Fatal("creating a code needs sign-in")
+	}
+	if rec := do(h, "POST", "/v1/pairing-codes", s.Token, map[string]string{"accountId": "acc_someone_else"}); rec.Code != 403 {
+		t.Fatalf("pairing for someone else: %d", rec.Code)
+	}
+	rec = do(h, "POST", "/v1/pairing", "", map[string]string{"code": pc.Code, "deviceName": "New phone", "deviceKind": "phone"})
+	var out LoginResponse
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &out) != nil || out.AccountId != s.AccountId {
+		t.Fatalf("redeem: %d %s", rec.Code, rec.Body)
+	}
+	if do(h, "GET", "/v1/me", out.Token, nil).Code != 200 {
+		t.Fatal("the paired device is not signed in")
+	}
+	if do(h, "POST", "/v1/pairing", "", map[string]string{"code": pc.Code}).Code != 401 {
+		t.Fatal("a used code worked again")
+	}
+	if do(h, "POST", "/v1/pairing", "", map[string]string{}).Code != 400 {
+		t.Fatal("a missing code should be a bad request")
+	}
+	if rec := do(h, "DELETE", "/v1/pairing-codes/pair_nope", s.Token, nil); rec.Code != 404 {
+		t.Fatalf("revoking an unknown code: %d", rec.Code)
+	}
+}
+
+func TestWrongCodesGetThrottledOverHTTP(t *testing.T) {
+	h, _ := setup(t)
+	codes := map[int]int{}
+	for i := 0; i < 12; i++ {
+		codes[do(h, "POST", "/v1/pairing", "", map[string]string{"code": "00000000"}).Code]++
+	}
+	if codes[401] != 10 || codes[429] != 2 {
+		t.Fatalf("responses %v", codes)
+	}
+}

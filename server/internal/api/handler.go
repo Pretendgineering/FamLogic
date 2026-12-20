@@ -16,6 +16,9 @@ type Identity interface {
 	Authenticate(ctx context.Context, token string) (identity.Principal, error)
 	Logout(ctx context.Context, p identity.Principal) error
 	LogoutOthers(ctx context.Context, p identity.Principal) (int, error)
+	CreatePairingCode(ctx context.Context, creator identity.Principal, targetAccountID string) (identity.PairingCode, error)
+	RevokePairingCode(ctx context.Context, p identity.Principal, id string) error
+	RedeemPairingCode(ctx context.Context, code, deviceName, deviceKind string) (identity.Session, error)
 	SetupNeeded(ctx context.Context) (bool, error)
 	Bootstrap(ctx context.Context, in identity.BootstrapInput) (identity.BootstrapResult, error)
 }
@@ -141,6 +144,63 @@ func identityRoutes(mux *http.ServeMux, id Identity) {
 		}
 		writeJSON(w, http.StatusOK, LogoutOthersResponse{Revoked: n})
 	}))
+	mux.HandleFunc("POST /v1/pairing-codes", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var req CreatePairingCodeRequest
+		if r.ContentLength != 0 {
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&req); err != nil {
+				writeError(w, http.StatusBadRequest, "the request was not understood")
+				return
+			}
+		}
+		target := ""
+		if req.AccountId != nil {
+			target = *req.AccountId
+		}
+		pc, err := id.CreatePairingCode(r.Context(), p, target)
+		switch {
+		case errors.Is(err, identity.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you can't pair a device for that account")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusCreated, PairingCode{Id: pc.ID, Code: pc.Code, AccountId: pc.AccountID, ExpiresAt: pc.ExpiresAt})
+		}
+	}))
+	mux.HandleFunc("DELETE /v1/pairing-codes/{id}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		switch err := id.RevokePairingCode(r.Context(), p, r.PathValue("id")); {
+		case errors.Is(err, identity.ErrInvalidCode):
+			writeError(w, http.StatusNotFound, "no unused code of yours has that ID")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	mux.HandleFunc("POST /v1/pairing", func(w http.ResponseWriter, r *http.Request) {
+		var req RedeemPairingCodeRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&req); err != nil || req.Code == "" {
+			writeError(w, http.StatusBadRequest, "send the pairing code")
+			return
+		}
+		name, kind := "", "other"
+		if req.DeviceName != nil {
+			name = *req.DeviceName
+		}
+		if req.DeviceKind != nil {
+			kind = string(*req.DeviceKind)
+		}
+		sess, err := id.RedeemPairingCode(r.Context(), req.Code, name, kind)
+		switch {
+		case errors.Is(err, identity.ErrTooManyTries):
+			writeError(w, http.StatusTooManyRequests, "too many wrong codes; wait a minute and try again")
+		case errors.Is(err, identity.ErrInvalidCode):
+			writeError(w, http.StatusUnauthorized, "that code does not work")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusOK, LoginResponse{Token: sess.Token, ExpiresAt: sess.ExpiresAt, AccountId: sess.AccountID, DeviceId: sess.DeviceID})
+		}
+	})
 	mux.HandleFunc("GET /v1/me", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID})
 	}))

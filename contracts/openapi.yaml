@@ -94,6 +94,111 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/pairing-codes:
+    post:
+      operationId: createPairingCode
+      summary: Make a pairing code for a new device
+      description: >-
+        A code works once and for 15 minutes at most. By default it pairs a
+        device for the signed-in account. A group admin can pair a device for
+        an active member of the same group. The code is shown once.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePairingCodeRequest'
+      responses:
+        '201':
+          description: The code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingCode'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: You can't pair a device for that account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/pairing-codes/{id}:
+    delete:
+      operationId: revokePairingCode
+      summary: Cancel an unused pairing code
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Cancelled.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No unused code of yours has that ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/pairing:
+    post:
+      operationId: redeemPairingCode
+      summary: Sign a new device in with a pairing code
+      description: >-
+        Creates a device and a session for the code's account. It creates no
+        account and no membership. To sign out the account's other devices
+        afterwards, call DELETE /v1/session/others from the new device.
+      tags: [identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemPairingCodeRequest'
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: The request was not understood.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: That code does not work (unknown, expired, used or cancelled).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many wrong codes. Wait a minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/session:
     post:
       operationId: login
@@ -213,6 +318,38 @@ components:
         error:
           type: string
           description: A plain-words reason.
+    CreatePairingCodeRequest:
+      type: object
+      properties:
+        accountId:
+          type: string
+          description: Pair a device for this account instead of your own. Needs group-admin authority over a member.
+    PairingCode:
+      type: object
+      required: [id, code, accountId, expiresAt]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+          description: Eight digits, shown as "1234 5678". Shown once.
+        accountId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    RedeemPairingCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+        deviceName:
+          type: string
+        deviceKind:
+          type: string
+          enum: [phone, tablet, web, display, other]
+          x-enum-varnames: [PairDeviceKindPhone, PairDeviceKindTablet, PairDeviceKindWeb, PairDeviceKindDisplay, PairDeviceKindOther]
     SetupStatus:
       type: object
       required: [needsSetup]
