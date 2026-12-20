@@ -115,19 +115,7 @@ func LoadMaster(keyDir string) (Key, error) {
 	return k, nil
 }
 
-func parseMaster(s string) (Key, error) {
-	lines := strings.Fields(s)
-	if len(lines) != 2 || lines[0] != masterKeyHeader {
-		return Key{}, errors.New("unknown format")
-	}
-	b, err := base64.StdEncoding.DecodeString(lines[1])
-	if err != nil || len(b) != KeySize {
-		return Key{}, errors.New("wrong key length")
-	}
-	var k Key
-	copy(k[:], b)
-	return k, nil
-}
+func parseMaster(s string) (Key, error) { return parseKey(s, masterKeyHeader) }
 
 // CreateMaster writes a new master key to the key mount. It refuses to
 // replace one that exists, because that would orphan everything encrypted.
@@ -201,9 +189,7 @@ func OpenMaster(keyDir, dataDir string, firstRun bool) (Key, error) {
 // PreviousKeyFile holds the old master key while a rotation is under way.
 const PreviousKeyFile = "master.key.previous"
 
-func masterBody(k Key) string {
-	return masterKeyHeader + "\n" + base64.StdEncoding.EncodeToString(k[:]) + "\n"
-}
+func masterBody(k Key) string { return keyBody(masterKeyHeader, k) }
 
 // writeFileAtomic writes body to path through a temporary file in the same
 // folder, so a crash leaves the old file or the new one, never half of one.
@@ -268,3 +254,65 @@ func LoadPrevious(keyDir string) (*Key, error) {
 // FinishRotation removes the leftover previous key once the keyring has
 // re-wrapped everything under the current master.
 func FinishRotation(keyDir string) error { return removePrevious(keyDir) }
+
+// BackupKeyFile is the backup key's file in the key mount. Backups are sealed
+// with this key, which is separate from the master key and also held in the
+// recovery kit (spec 12.4, 02E).
+const BackupKeyFile = "backup.key"
+
+const backupKeyHeader = "famlogic-backup-key-v1"
+
+// OpenBackupKey loads the backup key from the key mount, creating it when it
+// is missing. Unlike the master key, a missing backup key never locks anyone
+// out of data, so it is simply made; the recovery kit must then be exported
+// again.
+func OpenBackupKey(keyDir string) (key Key, created bool, err error) {
+	path := filepath.Join(keyDir, BackupKeyFile)
+	raw, err := os.ReadFile(path)
+	if err == nil {
+		k, perr := parseKey(string(raw), backupKeyHeader)
+		if perr != nil {
+			return Key{}, false, fmt.Errorf("the backup key file %s is damaged (%s). Restore it from the recovery kit", path, perr)
+		}
+		return k, false, nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return Key{}, false, fmt.Errorf("cannot read the backup key %s: %w", path, err)
+	}
+	k, err := NewKey()
+	if err != nil {
+		return Key{}, false, err
+	}
+	if err := StoreBackupKey(keyDir, k); err != nil {
+		return Key{}, false, err
+	}
+	return k, true, nil
+}
+
+// StoreBackupKey writes the backup key to the key mount without replacing
+// one that is there.
+func StoreBackupKey(keyDir string, k Key) error {
+	path := filepath.Join(keyDir, BackupKeyFile)
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("a backup key already exists in %s and will not be replaced", keyDir)
+	}
+	return writeFileAtomic(path, keyBody(backupKeyHeader, k))
+}
+
+func keyBody(header string, k Key) string {
+	return header + "\n" + base64.StdEncoding.EncodeToString(k[:]) + "\n"
+}
+
+func parseKey(s, header string) (Key, error) {
+	f := strings.Fields(s)
+	if len(f) != 2 || f[0] != header {
+		return Key{}, errors.New("unknown format")
+	}
+	b, err := base64.StdEncoding.DecodeString(f[1])
+	if err != nil || len(b) != KeySize {
+		return Key{}, errors.New("wrong key length")
+	}
+	var k Key
+	copy(k[:], b)
+	return k, nil
+}
