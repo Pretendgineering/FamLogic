@@ -83,4 +83,3 @@ func (s *Service) keepAnAdmin(ctx context.Context, tx *sql.Tx, groupID string) e
 	}
 	return nil
 }
-
