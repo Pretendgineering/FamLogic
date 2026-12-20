@@ -1,6 +1,6 @@
 # How agents work on FamLogic
 
-Taylor, the owner, directs the work and merges it. For now Claude Code is the only builder, working in sessions Taylor starts. Codex or other builders can join later for feature additions, and a project manager agent can be added again if it's wanted; nothing here depends on either. This page is the shared way of working. The rules every agent must follow are in [`AGENTS.md`](../../AGENTS.md).
+Taylor, the owner, directs the work. The builder merges its own pull requests once checks pass. For now Claude Code is the only builder, working in sessions Taylor starts. Codex or other builders can join later for feature additions, and a project manager agent can be added again if it's wanted; nothing here depends on either. This page is the shared way of working. The rules every agent must follow are in [`AGENTS.md`](../../AGENTS.md).
 
 **Owner-directed mode (current).** There is no project manager agent and no external tracker. Taylor says which slice to start, in the session or on the issue, and that is the approval. The builder does the small amount of coordination work itself (opens and labels issues, raises owner questions, keeps the shared spec tables current) and never treats its own review as the owner's approval.
 
@@ -8,12 +8,12 @@ Taylor, the owner, directs the work and merges it. For now Claude Code is the on
 
 | Role | Who | Does | Never does |
 |---|---|---|---|
-| **Owner** | Taylor | Makes product decisions, approves slices to start, merges pull requests, approves releases. | — |
-| **Builder** | Claude Code now; Codex or others later | Builds one task at a time: code, tests and the spec changes that go with them, in one pull request. Opens and labels the issues for an approved slice, raises owner questions as issues, and records the owner's answers in the pull request that needs them. | Merge, push to `main`, change another builder's open branch, start a slice the owner hasn't approved, decide product questions, edit owner-only spec sections (propose changes in the pull request description). |
+| **Owner** | Taylor | Makes product decisions, approves slices to start, approves releases, changes rulesets and repository settings. Can read, comment on or revert any pull request. | — |
+| **Builder** | Claude Code now; Codex or others later | Builds one task at a time: code, tests and the spec changes that go with them, in one pull request. Opens and labels the issues for an approved slice, raises owner questions as issues, and records the owner's answers in the pull request that needs them. | Push to `main`, change a ruleset, change another builder's open branch, start a slice the owner hasn't approved, decide product questions, edit owner-only spec sections (propose changes in the pull request description). |
 | **Reviewer** | A second builder when there is one | Reviews each pull request against the spec and the checklist before the owner sees it. | Approve on the owner's behalf, push to the branch under review. |
 | **Project manager** | Not in use. Optional later (a Hermes agent was planned) | If added: turns approved slices into tickets, tracks status, presents owner questions one at a time, and keeps spec §11, §13 and §14 and the shared tables up to date. | Write product code, merge, decide product questions. |
 
-While there is a single builder, the pull request template's reviewer line says "none yet (single builder)". A builder may run its own review tools and report the results, but that is not a second review and not an approval. The owner reads and merges.
+While there is a single builder, the pull request template's reviewer line says "none yet (single builder)". A builder may run its own review tools and report the results, but that is not a second review and not an approval. The builder merges when checks pass.
 
 ## Where things live
 
@@ -29,7 +29,7 @@ While there is a single builder, the pull request template's reviewer line says 
 3. **Claimed.** The builder takes it (`agent:claude` or `agent:codex`) and sets `status:in-progress`. A builder doesn't take work that isn't approved and ready.
 4. **Built.** The builder branches from the latest `main`, builds, and opens a pull request early as a draft, with `Closes #<issue>`.
 5. **Reviewed.** When checks pass, the builder marks it ready (`status:review`). If a second builder exists, it reviews and the builder fixes what the review finds.
-6. **Merged.** The owner reads the summary and merges. The builder closes the issue, notes what it unblocks, and says what is next.
+6. **Merged.** Once the pull request's checks pass and it has no conflict, the builder merges it with a merge commit (never a direct push to `main`), closes the issue, notes what it unblocks, and says what is next.
 
 A task that hits a product question stops that part, opens an owner question linked to the task, and labels the task `status:blocked`. The rest of the task continues if it can.
 
@@ -89,7 +89,7 @@ A task is done when:
 - the spec is updated in the same pull request, with a review record line;
 - tests use only the Cedar and Lake synthetic groups;
 - nothing publishes outside pre-releases, and app IDs end in `.dev`;
-- a second builder has reviewed it, once there is one, and the owner has merged it.
+- a second builder has reviewed it, once there is one, and its checks pass. The builder then merges it; the pull request stays as the review trail, and Taylor can revert it.
 
 ## Labels
 
