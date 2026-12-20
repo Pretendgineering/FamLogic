@@ -29,6 +29,11 @@ type Groups interface {
 	Create(ctx context.Context, accountID, groupName, displayName string) (groups.Summary, error)
 	List(ctx context.Context, accountID string) ([]groups.Summary, error)
 	Switch(ctx context.Context, accountID, groupID string) (groups.Summary, error)
+	Invite(ctx context.Context, accountID, groupID string) (groups.Invitation, error)
+	Invitations(ctx context.Context, accountID, groupID string) ([]groups.InvitationStatus, error)
+	RevokeInvitation(ctx context.Context, accountID, invitationID string) error
+	Preview(ctx context.Context, token string) (groups.InvitationPreview, error)
+	Accept(ctx context.Context, accountID, token, displayName string) (groups.Summary, error)
 }
 
 func membership(x groups.Summary) GroupMembership {
@@ -275,6 +280,78 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			switch {
 			case errors.Is(err, groups.ErrNotFound):
 				writeError(w, http.StatusNotFound, "no such group")
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				writeJSON(w, http.StatusOK, membership(x))
+			}
+		}))
+	}
+	if g := gs; g != nil {
+		mux.HandleFunc("POST /v1/groups/{groupId}/invitations", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			inv, err := g.Invite(r.Context(), p.AccountID, r.PathValue("groupId"))
+			switch {
+			case errors.Is(err, groups.ErrNotAllowed):
+				writeError(w, http.StatusForbidden, "only a Group Admin can invite")
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				writeJSON(w, http.StatusCreated, Invitation{Id: inv.ID, Token: inv.Token, ExpiresAt: inv.ExpiresAt})
+			}
+		}))
+		mux.HandleFunc("GET /v1/groups/{groupId}/invitations", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			list, err := g.Invitations(r.Context(), p.AccountID, r.PathValue("groupId"))
+			switch {
+			case errors.Is(err, groups.ErrNotAllowed):
+				writeError(w, http.StatusForbidden, "only a Group Admin can see invitations")
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				out := make([]InvitationStatus, 0, len(list))
+				for _, x := range list {
+					out = append(out, InvitationStatus{Id: x.ID, Status: InvitationStatusStatus(x.Status), ExpiresAt: x.ExpiresAt})
+				}
+				writeJSON(w, http.StatusOK, InvitationList{Invitations: out})
+			}
+		}))
+		mux.HandleFunc("DELETE /v1/invitations/{invitationId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			switch err := g.RevokeInvitation(r.Context(), p.AccountID, r.PathValue("invitationId")); {
+			case errors.Is(err, groups.ErrNotFound):
+				writeError(w, http.StatusNotFound, "no such invitation")
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				w.WriteHeader(http.StatusNoContent)
+			}
+		}))
+		mux.HandleFunc("POST /v1/invitations/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			var in InvitationToken
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Token == "" {
+				writeError(w, http.StatusBadRequest, "send the invitation token")
+				return
+			}
+			pv, err := g.Preview(r.Context(), in.Token)
+			switch {
+			case errors.Is(err, groups.ErrInvalidInvitation):
+				writeError(w, http.StatusNotFound, "that invitation does not work")
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				writeJSON(w, http.StatusOK, InvitationPreview{GroupName: pv.GroupName, ExpiresAt: pv.ExpiresAt})
+			}
+		}))
+		mux.HandleFunc("POST /v1/invitations/accept", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			var in AcceptInvitationRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Token == "" || strings.TrimSpace(in.DisplayName) == "" {
+				writeError(w, http.StatusBadRequest, "send the invitation token and your display name")
+				return
+			}
+			x, err := g.Accept(r.Context(), p.AccountID, in.Token, in.DisplayName)
+			switch {
+			case errors.Is(err, groups.ErrInvalidInvitation):
+				writeError(w, http.StatusNotFound, "that invitation does not work")
+			case errors.Is(err, groups.ErrAlreadyMember):
+				writeError(w, http.StatusConflict, err.Error())
 			case err != nil:
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
