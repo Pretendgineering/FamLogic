@@ -1,6 +1,6 @@
 # FamLogic: instructions for every agent
 
-This file is read by every agent working here: Claude Code, Codex, the Hermes project manager, and any other. Tool-specific notes live in their own files (`CLAUDE.md`), and they add to this one, never override it.
+This file is read by every agent working here: Claude Code, Codex, and any other. Tool-specific notes live in their own files (`CLAUDE.md`), and they add to this one, never override it.
 
 This repository is the clean v1.0 rebuild of FamLogic. The prototype, `Pretendgineering/famlogic-prototype`, is reference only. Read it to learn what existed, but never copy its code or data here. Nothing is imported from it.
 
@@ -15,14 +15,14 @@ This repository is the clean v1.0 rebuild of FamLogic. The prototype, `Pretendgi
 **Authority**
 - Taylor, the owner, makes every product decision and is the only one who merges and releases. Never merge a pull request, push to `main`, approve your own work, or change a ruleset.
 - Never decide a product question yourself. If the spec doesn't answer it, stop that part and raise an owner question (see the workflow). Engineering choices marked **Proposed** in §12 may be settled with evidence, recorded in your pull request.
-- Implementation happens only within slices the owner has approved to start. The tracker says which.
+- Implementation happens only within slices the owner has approved to start. The owner's go-ahead, noted on the slice's first issue, says which.
 
 **The specification comes first**
 - Before changing behaviour, visual design, settings, permissions, storage, Steward, the API or a client, read the affected decision and the feature's workspace.
 - In the same pull request, update the affected rules, data contracts, UI states, Steward actions, schema-upgrade notes and `QA-…` checks, and add a review record line (spec §3).
 - Never mark a check passed without a dated result tied to a commit and a client.
 - Never delete or reword owner notes or unchecked owner lines.
-- Some parts of the spec belong to the owner and the project manager only: the Orientation, §11 (audit, discrepancies, open choices, roadmap ideas), §13 (decision queue) and §14 (after v1.0). Propose changes to them in your pull request description instead.
+- Some parts of the spec belong to the owner only (and a project manager agent, if one is ever added): the Orientation, §11 (audit, discrepancies, open choices, roadmap ideas), §13 (decision queue) and §14 (after v1.0). Propose changes to them in your pull request description instead.
 - New ideas go in [`docs/Ideas.md`](docs/Ideas.md), never straight into the spec.
 
 **Safety, privacy and isolation**

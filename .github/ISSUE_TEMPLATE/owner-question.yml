@@ -1,5 +1,5 @@
 name: Owner question
-description: A product decision only Taylor can make. The project manager presents these one at a time.
+description: A product decision only Taylor can make. The builder asks these one at a time.
 labels: ["owner-question"]
 body:
   - type: textarea

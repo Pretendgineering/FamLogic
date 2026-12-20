@@ -1,5 +1,5 @@
 name: Slice task
-description: One task from a build slice in spec §12.9. Opened by the project manager once the owner has approved the slice.
+description: One task from a build slice in spec §12.9. Opened by the builder once the owner has approved the slice.
 labels: ["slice"]
 body:
   - type: input
