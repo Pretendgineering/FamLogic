@@ -1,0 +1,21 @@
+# FamLogic 1.0 development stack. Separate from the prototype: its own image
+# name, its own volume, and a host port other than 8080.
+name: famlogic-v1
+
+services:
+  server:
+    build:
+      context: ../server
+    image: ghcr.io/pretendgineering/famlogic-v1:dev
+    restart: unless-stopped
+    ports:
+      - "${FAMLOGIC_HOST_PORT:-8090}:8090"
+    environment:
+      FAMLOGIC_DATA_DIR: /data
+      FAMLOGIC_PORT: "8090"
+      # FAMLOGIC_PUBLIC_URL: https://famlogic.example.test
+    volumes:
+      - famlogic_v1_data:/data
+
+volumes:
+  famlogic_v1_data:

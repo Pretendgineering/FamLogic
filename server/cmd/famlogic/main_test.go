@@ -109,6 +109,9 @@ func TestServesHealthAndStopsGracefully(t *testing.T) {
 		}
 		resp.Body.Close()
 	}
+	if c := run(context.Background(), &bytes.Buffer{}, &bytes.Buffer{}, []string{"--healthcheck"}, e); c != 0 {
+		t.Fatalf("--healthcheck against a running server: exit %d", c)
+	}
 	cancel()
 	select {
 	case c := <-code:
@@ -117,5 +120,12 @@ func TestServesHealthAndStopsGracefully(t *testing.T) {
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("server did not stop")
+	}
+}
+
+func TestHealthcheckFailsWhenNothingIsRunning(t *testing.T) {
+	e := env(map[string]string{"FAMLOGIC_PORT": fmt.Sprint(freePort(t))})
+	if c := run(context.Background(), &bytes.Buffer{}, &bytes.Buffer{}, []string{"--healthcheck"}, e); c != 1 {
+		t.Fatalf("exit %d, want 1", c)
 	}
 }
