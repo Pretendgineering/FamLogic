@@ -1,0 +1,115 @@
+package backup
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/store"
+)
+
+func fresh(t *testing.T) (*sql.DB, string) {
+	t.Helper()
+	dir := t.TempDir()
+	p := filepath.Join(dir, "famlogic.db")
+	db, err := store.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	return db, p
+}
+
+func TestBackupAndCleanRestore(t *testing.T) {
+	ctx := context.Background()
+	db, _ := fresh(t)
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	if _, err := db.Exec(`INSERT INTO accounts (id, username, username_key, password_hash, created_at) VALUES ('acc_jules','jules','jules','x',?)`, now.Format(time.RFC3339Nano)); err != nil {
+		t.Fatal(err)
+	}
+	key, _ := crypto.NewKey()
+	var buf bytes.Buffer
+	if err := Create(ctx, db, key, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(buf.Bytes(), []byte("acc_jules")) {
+		t.Fatal("the archive must be sealed")
+	}
+	dest := filepath.Join(t.TempDir(), "db", "famlogic.db")
+	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), key, dest, now); err != nil {
+		t.Fatal(err)
+	}
+	r, err := store.Open(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	var u string
+	if err := r.QueryRow(`SELECT username FROM accounts WHERE id='acc_jules'`).Scan(&u); err != nil || u != "jules" {
+		t.Fatalf("restored data: %q %v", u, err)
+	}
+	if held, _ := OutboundHeld(ctx, r); !held {
+		t.Fatal("outbound channels stay held after a restore")
+	}
+	if err := ReleaseOutbound(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if held, _ := OutboundHeld(ctx, r); held {
+		t.Fatal("release")
+	}
+	// Never over an existing database.
+	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), key, dest, now); err != ErrExists {
+		t.Fatalf("overwrite: %v", err)
+	}
+}
+
+func TestRestoreRefusesWrongKeyAndDamage(t *testing.T) {
+	ctx := context.Background()
+	db, _ := fresh(t)
+	key, _ := crypto.NewKey()
+	other, _ := crypto.NewKey()
+	var buf bytes.Buffer
+	if err := Create(ctx, db, key, &buf); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	d1 := filepath.Join(t.TempDir(), "a.db")
+	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), other, d1, now); err == nil {
+		t.Fatal("wrong key restored")
+	}
+	damaged := append([]byte(nil), buf.Bytes()...)
+	damaged[len(damaged)-5] ^= 0xff
+	d2 := filepath.Join(t.TempDir(), "b.db")
+	if err := Restore(ctx, bytes.NewReader(damaged), key, d2, now); err == nil {
+		t.Fatal("damaged archive restored")
+	}
+	truncated := buf.Bytes()[:len(buf.Bytes())-40]
+	d3 := filepath.Join(t.TempDir(), "c.db")
+	if err := Restore(ctx, bytes.NewReader(truncated), key, d3, now); err == nil {
+		t.Fatal("truncated archive restored")
+	}
+	for _, p := range []string{d1, d2, d3} {
+		if _, err := os.Stat(p); err == nil {
+			t.Fatalf("a failed restore left %s behind", p)
+		}
+	}
+}
+
+func TestCreateInDir(t *testing.T) {
+	db, _ := fresh(t)
+	key, _ := crypto.NewKey()
+	p, err := CreateInDir(context.Background(), db, key, filepath.Join(t.TempDir(), "backups"), time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
+	if err != nil || filepath.Base(p) != "famlogic-20261220T120000Z.flbk" {
+		t.Fatalf("%q %v", p, err)
+	}
+}
