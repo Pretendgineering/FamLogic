@@ -642,6 +642,238 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/archive:
+    post:
+      operationId: archiveGroup
+      summary: Archive a group
+      description: Hides it from normal use, keeps content readable and stops reminders.
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The change was not confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is not in a state that allows that, or a second Group Admin must approve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/reactivate:
+    post:
+      operationId: reactivateGroup
+      summary: Reactivate an archived group
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The change was not confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is not in a state that allows that, or a second Group Admin must approve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/deletion:
+    post:
+      operationId: requestGroupDeletion
+      summary: Start deleting a group
+      description: A group with one Group Admin is deleted at once and recoverable for the recovery period. With several, a second Group Admin must approve first.
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The change was not confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is not in a state that allows that, or a second Group Admin must approve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/deletion/approve:
+    post:
+      operationId: approveGroupDeletion
+      summary: Approve a requested deletion as a second Group Admin
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The change was not confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is not in a state that allows that, or a second Group Admin must approve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/deletion/cancel:
+    post:
+      operationId: cancelGroupDeletion
+      summary: Withdraw a deletion request, or restore a deleted group inside its recovery period
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The change was not confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is not in a state that allows that, or a second Group Admin must approve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -820,7 +1052,7 @@ components:
           description: What this group calls me.
     GroupMembership:
       type: object
-      required: [groupId, groupName, membershipId, displayName, isGroupAdmin, archived]
+      required: [groupId, groupName, membershipId, displayName, isGroupAdmin, archived, deletionState]
       properties:
         groupId:
           type: string
@@ -834,6 +1066,11 @@ components:
           type: boolean
         archived:
           type: boolean
+        deletionState:
+          type: string
+          enum: ['', requested, recovering]
+          x-enum-varnames: [DeletionNone, DeletionRequested, DeletionRecovering]
+          description: Empty, waiting for a second Group Admin, or deleted and still restorable.
     GroupList:
       type: object
       required: [groups]
@@ -921,6 +1158,12 @@ components:
       properties:
         isGroupAdmin:
           type: boolean
+        confirmed:
+          type: boolean
+    ConfirmRequest:
+      type: object
+      required: [confirmed]
+      properties:
         confirmed:
           type: boolean
     Me:

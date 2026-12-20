@@ -53,7 +53,7 @@ func tokenHash(token string) string {
 func (s *Service) adminMembership(ctx context.Context, q DBTX, accountID, groupID string) (string, error) {
 	var id string
 	err := q.QueryRowContext(ctx, `SELECT m.id FROM memberships m JOIN groups g ON g.id = m.group_id
-		WHERE m.account_id = ? AND m.group_id = ? AND m.removed_at IS NULL AND m.is_group_admin = 1 AND g.archived_at IS NULL`,
+		WHERE m.account_id = ? AND m.group_id = ? AND m.removed_at IS NULL AND m.is_group_admin = 1 AND g.archived_at IS NULL AND g.deleted_at IS NULL AND g.deletion_requested_at IS NULL`,
 		accountID, groupID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotAllowed
@@ -83,7 +83,7 @@ func (s *Service) Invite(ctx context.Context, accountID, groupID string) (Invita
 func (s *Service) Preview(ctx context.Context, token string) (InvitationPreview, error) {
 	var name, exp string
 	err := s.DB.QueryRowContext(ctx, `SELECT g.name, i.expires_at FROM invitations i JOIN groups g ON g.id = i.group_id
-		WHERE i.token_hash = ? AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ? AND g.archived_at IS NULL`,
+		WHERE i.token_hash = ? AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ? AND g.archived_at IS NULL AND g.deleted_at IS NULL`,
 		tokenHash(strings.TrimSpace(token)), stamp(s.Now())).Scan(&name, &exp)
 	if errors.Is(err, sql.ErrNoRows) {
 		return InvitationPreview{}, ErrInvalidInvitation
@@ -108,7 +108,7 @@ func (s *Service) Accept(ctx context.Context, accountID, token, displayName stri
 		var invID, groupID string
 		err := tx.QueryRowContext(ctx, `UPDATE invitations SET accepted_at = ?, accepted_account_id = ?
 			WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
-			  AND group_id IN (SELECT id FROM groups WHERE archived_at IS NULL)
+			  AND group_id IN (SELECT id FROM groups WHERE archived_at IS NULL AND deleted_at IS NULL)
 			RETURNING id, group_id`, stamp(now), accountID, tokenHash(strings.TrimSpace(token)), stamp(now)).Scan(&invID, &groupID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrInvalidInvitation
@@ -136,7 +136,7 @@ func (s *Service) Accept(ctx context.Context, accountID, token, displayName stri
 			}
 		}
 		return tx.QueryRowContext(ctx, summarySQL+` AND g.id = ?`, accountID, groupID).
-			Scan(&out.GroupID, &out.GroupName, &out.MembershipID, &out.DisplayName, &out.IsGroupAdmin, &out.Archived)
+			Scan(&out.GroupID, &out.GroupName, &out.MembershipID, &out.DisplayName, &out.IsGroupAdmin, &out.Archived, &out.DeletionState)
 	})
 	return out, err
 }

@@ -163,3 +163,37 @@ func TestGroupAdminAppointmentAPI(t *testing.T) {
 		t.Fatalf("members: %+v", l)
 	}
 }
+
+func TestClosingAPI(t *testing.T) {
+	h, _, _, tok := groupsSetup(t)
+	var m GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups", tok["Jules"], map[string]string{"name": "Cedar", "displayName": "Jules"}).Body.Bytes(), &m)
+	base := "/v1/groups/" + m.GroupId
+	yes := map[string]bool{"confirmed": true}
+	if rec := do(h, "POST", base+"/archive", tok["Jules"], map[string]bool{"confirmed": false}); rec.Code != 400 {
+		t.Fatalf("unconfirmed: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/archive", tok["Robin"], yes); rec.Code != 403 {
+		t.Fatalf("outsider: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/archive", tok["Jules"], yes); rec.Code != 204 {
+		t.Fatalf("archive: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/archive", tok["Jules"], yes); rec.Code != 409 {
+		t.Fatalf("archive twice: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/reactivate", tok["Jules"], yes); rec.Code != 204 {
+		t.Fatalf("reactivate: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/deletion", tok["Jules"], yes); rec.Code != 204 {
+		t.Fatalf("delete: %d", rec.Code)
+	}
+	var got GroupMembership
+	_ = json.Unmarshal(do(h, "GET", base, tok["Jules"], nil).Body.Bytes(), &got)
+	if got.DeletionState != DeletionRecovering {
+		t.Fatalf("state: %q", got.DeletionState)
+	}
+	if rec := do(h, "POST", base+"/deletion/cancel", tok["Jules"], yes); rec.Code != 204 {
+		t.Fatalf("restore: %d", rec.Code)
+	}
+}
