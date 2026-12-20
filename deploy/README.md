@@ -1,3 +1,13 @@
 # deploy
 
-Will hold `docker-compose.yml`, TrueNAS notes and an example env file (S01). The image is `ghcr.io/pretendgineering/famlogic-v1`; use a host port other than 8080 and separate volumes.
+How to run the FamLogic 1.0 server in a container. It is kept apart from the prototype: image `ghcr.io/pretendgineering/famlogic-v1` (never `famlogic:latest`), its own volume `famlogic_v1_data`, and a host port other than 8080.
+
+```sh
+cd deploy
+cp .env.example .env        # optional: change the host port
+docker compose up --build -d
+curl http://localhost:8090/healthz
+docker compose down          # data stays in the volume
+```
+
+The image is built from `server/Dockerfile` (static binary on a distroless base, runs as a non-root user). Its health check runs `famlogic --healthcheck`. Nothing is pushed anywhere from here; publishing images belongs to a later, owner-approved slice. TrueNAS notes come later.

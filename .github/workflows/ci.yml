@@ -98,6 +98,29 @@ jobs:
       - run: pebble build
         working-directory: pebble/face
 
+  image:
+    name: server image builds, starts and restarts with its data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Built locally only; nothing is pushed anywhere.
+      - run: docker build -t ghcr.io/pretendgineering/famlogic-v1:ci server
+      - name: Start, check health, restart, check the data survived
+        run: |
+          docker volume create famlogic_ci_data
+          run() { docker run -d --name famlogic_ci -p 18091:8090 -v famlogic_ci_data:/data ghcr.io/pretendgineering/famlogic-v1:ci; }
+          wait_up() { for i in $(seq 1 50); do curl -fs http://127.0.0.1:18091/healthz >/dev/null && return 0; sleep 0.2; done; docker logs famlogic_ci; return 1; }
+          run
+          wait_up
+          curl -fs http://127.0.0.1:18091/readyz
+          docker stop famlogic_ci
+          docker rm famlogic_ci
+          run
+          wait_up
+          docker logs famlogic_ci | grep "database schema"
+          docker run --rm -v famlogic_ci_data:/data busybox test -s /data/db/famlogic.db
+          docker stop famlogic_ci
+
   fixtures:
     name: fixtures and real-data guard
     runs-on: ubuntu-latest

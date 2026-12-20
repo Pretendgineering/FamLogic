@@ -1,6 +1,7 @@
 // Command famlogic is the FamLogic server. It reads its configuration,
 // prepares the data directory, opens the database, applies migrations and
-// serves HTTP until it is asked to stop. With --check it stops after startup.
+// serves HTTP until it is asked to stop. With --check it stops after startup; with --healthcheck it asks a running
+// server on this machine whether it is up.
 package main
 
 import (
@@ -26,15 +27,20 @@ import (
 )
 
 func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(string) string) int {
-	check := false
+	check, healthcheck := false, false
 	for _, a := range args {
 		switch a {
+		case "--healthcheck":
+			healthcheck = true
 		case "--version":
 			fmt.Fprintln(out, version.String())
 			return 0
 		case "--check":
 			check = true
 		}
+	}
+	if healthcheck {
+		return probe(ctx, errOut, getenv)
 	}
 	fail := func(code int, format string, a ...any) int {
 		fmt.Fprintf(errOut, "FamLogic cannot start: "+format+"\n", a...)
@@ -93,6 +99,34 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return 1
 	}
 	fmt.Fprintln(out, "stopped")
+	return 0
+}
+
+// probe asks the running server on this machine whether it is up. The image
+// uses it as its container health check, because the image has no curl.
+func probe(ctx context.Context, errOut io.Writer, getenv func(string) string) int {
+	port := config.DefaultPort
+	if cfg, err := config.Load(func(k string) string {
+		if k == config.EnvDataDir {
+			return "unused"
+		}
+		return getenv(k)
+	}); err == nil {
+		port = cfg.Port
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/healthz", port), nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		fmt.Fprintf(errOut, "not healthy: %s\n", err)
+		return 1
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintf(errOut, "not healthy: status %d\n", resp.StatusCode)
+		return 1
+	}
 	return 0
 }
 
