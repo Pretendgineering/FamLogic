@@ -85,7 +85,7 @@ func (s *Service) event(ctx context.Context, db execer, p Principal, group, even
 // Elevate switches on Server Admin Mode for this session after the password
 // is entered again. It is tied to one group, to this session and device, and
 // is refused from displays, agents and Steward.
-func (s *Service) Elevate(ctx context.Context, p Principal, password, groupID string) (Elevation, error) {
+func (s *Service) Elevate(ctx context.Context, p Principal, password, groupID, code string) (Elevation, error) {
 	now := s.Now().UTC()
 	if elevLimit.blocked(p.SessionID, now) {
 		return Elevation{}, ErrTooManyElevates
@@ -111,6 +111,16 @@ func (s *Service) Elevate(ctx context.Context, p Principal, password, groupID st
 			elevLimit.fail(p.SessionID, now)
 			s.event(ctx, s.DB, p, groupID, "refused")
 			return Elevation{}, ErrWrongPassword
+		}
+		return Elevation{}, err
+	}
+	// Optional authenticator-app step: only for admins who turned it on.
+	if err := s.checkSecondFactor(ctx, p.AccountID, code); err != nil {
+		if errors.Is(err, ErrBadCode) || errors.Is(err, ErrNeedCode) {
+			if errors.Is(err, ErrBadCode) {
+				elevLimit.fail(p.SessionID, now)
+			}
+			s.event(ctx, s.DB, p, groupID, "refused")
 		}
 		return Elevation{}, err
 	}

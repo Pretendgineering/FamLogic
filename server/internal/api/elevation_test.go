@@ -75,3 +75,51 @@ func TestElevationAPI(t *testing.T) {
 	}
 	var _ http.Handler = h
 }
+
+type apiSealer struct{}
+
+func (apiSealer) Seal(_ context.Context, _, _ string, p, aad []byte) ([]byte, error) {
+	return append(append([]byte{}, aad...), p...), nil
+}
+func (apiSealer) Open(_ context.Context, _, _ string, sealed, aad []byte) ([]byte, error) {
+	return sealed[len(aad):], nil
+}
+
+func TestTotpAPIIsOptional(t *testing.T) {
+	dir := t.TempDir()
+	db, _ := store.Open(filepath.Join(dir, "f.db"))
+	t.Cleanup(func() { db.Close() })
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	svc.Sealer = apiSealer{}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: groups.NewService(db, nil)})
+	boot, err := svc.Bootstrap(context.Background(), identity.BootstrapInput{Username: "Jules", Password: pw, GroupName: "Cedar", DeviceName: "Laptop", DeviceKind: "web"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok := boot.Session.Token
+	var st TotpStatus
+	_ = json.Unmarshal(do(h, "GET", "/v1/me/totp", tok, nil).Body.Bytes(), &st)
+	if st.Enabled || !st.Available {
+		t.Fatalf("starts off and available: %+v", st)
+	}
+	if rec := do(h, "POST", "/v1/me/totp/begin", tok, map[string]string{"password": "nope nope nope"}); rec.Code != 401 {
+		t.Fatalf("begin needs the password: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/v1/me/totp/begin", tok, map[string]string{"password": pw}); rec.Code != 200 {
+		t.Fatalf("begin: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", "/v1/me/totp/confirm", tok, map[string]string{"code": "000000"}); rec.Code != 400 {
+		t.Fatalf("wrong code: %d", rec.Code)
+	}
+	// Elevation still works without a code while it is not confirmed.
+	if rec := do(h, "POST", "/v1/session/elevate", tok, map[string]string{"password": pw, "groupId": boot.Group.ID}); rec.Code != 200 {
+		t.Fatalf("elevate with an unconfirmed setup: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/v1/me/totp/disable", tok, map[string]string{"password": pw}); rec.Code != 204 {
+		t.Fatalf("disable: %d", rec.Code)
+	}
+}

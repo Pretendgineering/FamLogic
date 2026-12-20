@@ -38,6 +38,8 @@ type Service struct {
 	DB     *sql.DB
 	Params Params
 	Now    func() time.Time
+	// Sealer protects authenticator-app secrets. Nil turns that option off.
+	Sealer Sealer
 
 	limiter   codeLimiter
 	dummyHash string // checked when the username is unknown, so timing doesn't reveal it

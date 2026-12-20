@@ -296,8 +296,10 @@ type EffectivePermissions struct {
 
 // ElevateRequest defines model for ElevateRequest.
 type ElevateRequest struct {
-	GroupId  string `json:"groupId"`
-	Password string `json:"password"`
+	// Code Authenticator-app or recovery code. Needed only if this account turned the authenticator app on.
+	Code     *string `json:"code,omitempty"`
+	GroupId  string  `json:"groupId"`
+	Password string  `json:"password"`
 }
 
 // Elevation defines model for Elevation.
@@ -476,6 +478,11 @@ type PairingCode struct {
 	Id        string    `json:"id"`
 }
 
+// PasswordRequest defines model for PasswordRequest.
+type PasswordRequest struct {
+	Password string `json:"password"`
+}
+
 // PermissionEntry defines model for PermissionEntry.
 type PermissionEntry struct {
 	Action  string                `json:"action"`
@@ -552,6 +559,11 @@ type PrivateAccess struct {
 // PrivateAccessList defines model for PrivateAccessList.
 type PrivateAccessList struct {
 	Accesses []PrivateAccess `json:"accesses"`
+}
+
+// RecoveryCodes defines model for RecoveryCodes.
+type RecoveryCodes struct {
+	Codes []string `json:"codes"`
 }
 
 // RedeemPairingCodeRequest defines model for RedeemPairingCodeRequest.
@@ -636,6 +648,23 @@ type SetupStatus struct {
 	SetupEnabled bool `json:"setupEnabled"`
 }
 
+// TotpCodeRequest defines model for TotpCodeRequest.
+type TotpCodeRequest struct {
+	Code string `json:"code"`
+}
+
+// TotpSetup defines model for TotpSetup.
+type TotpSetup struct {
+	Secret string `json:"secret"`
+	Url    string `json:"url"`
+}
+
+// TotpStatus defines model for TotpStatus.
+type TotpStatus struct {
+	Available bool `json:"available"`
+	Enabled   bool `json:"enabled"`
+}
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -683,6 +712,15 @@ type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
 
 // PreviewInvitationJSONRequestBody defines body for PreviewInvitation for application/json ContentType.
 type PreviewInvitationJSONRequestBody = InvitationToken
+
+// TotpBeginJSONRequestBody defines body for TotpBegin for application/json ContentType.
+type TotpBeginJSONRequestBody = PasswordRequest
+
+// TotpConfirmJSONRequestBody defines body for TotpConfirm for application/json ContentType.
+type TotpConfirmJSONRequestBody = TotpCodeRequest
+
+// TotpDisableJSONRequestBody defines body for TotpDisable for application/json ContentType.
+type TotpDisableJSONRequestBody = PasswordRequest
 
 // RedeemPairingCodeJSONRequestBody defines body for RedeemPairingCode for application/json ContentType.
 type RedeemPairingCodeJSONRequestBody = RedeemPairingCodeRequest
