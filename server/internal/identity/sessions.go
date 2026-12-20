@@ -131,6 +131,9 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 
 // Logout revokes one session and its device.
 func (s *Service) Logout(ctx context.Context, p Principal) error {
+	if err := s.EndElevation(ctx, p); err != nil {
+		return err
+	}
 	return revokeSessions(ctx, s.DB, s.Now(), `s.id = ?`, p.SessionID)
 }
 

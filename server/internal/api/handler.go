@@ -22,6 +22,11 @@ type Identity interface {
 	CreatePairingCode(ctx context.Context, creator identity.Principal, targetAccountID string) (identity.PairingCode, error)
 	RevokePairingCode(ctx context.Context, p identity.Principal, id string) error
 	RedeemPairingCode(ctx context.Context, code, deviceName, deviceKind string) (identity.Session, error)
+	Elevate(ctx context.Context, p identity.Principal, password, groupID string) (identity.Elevation, error)
+	Elevated(ctx context.Context, p identity.Principal) (identity.Elevation, bool, error)
+	EndElevation(ctx context.Context, p identity.Principal) error
+	OnGroupSwitch(ctx context.Context, p identity.Principal, newGroupID string) error
+	PrivateAccessLog(ctx context.Context, subjectAccountID string) ([]identity.PrivateAccess, error)
 	SetupNeeded(ctx context.Context) (bool, error)
 	Bootstrap(ctx context.Context, in identity.BootstrapInput) (identity.BootstrapResult, error)
 }
@@ -312,6 +317,8 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 				writeError(w, http.StatusNotFound, "no such group")
 			case err == nil && x.Suspended:
 				writeError(w, http.StatusForbidden, groups.ErrSuspended.Error())
+			case err == nil && id.OnGroupSwitch(r.Context(), p, x.GroupID) != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
 			case err != nil:
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
@@ -510,6 +517,57 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			}
 		}))
 	}
+	mux.HandleFunc("POST /v1/session/elevate", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in ElevateRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Password == "" || in.GroupId == "" {
+			writeError(w, http.StatusBadRequest, "send your password and the group")
+			return
+		}
+		e, err := id.Elevate(r.Context(), p, in.Password, in.GroupId)
+		switch {
+		case errors.Is(err, identity.ErrWrongPassword):
+			writeError(w, http.StatusUnauthorized, err.Error())
+		case errors.Is(err, identity.ErrTooManyElevates):
+			writeError(w, http.StatusTooManyRequests, err.Error())
+		case errors.Is(err, identity.ErrNotServerAdmin), errors.Is(err, identity.ErrBadDevice):
+			writeError(w, http.StatusForbidden, err.Error())
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusOK, Elevation{GroupId: e.GroupID, ExpiresAt: e.ExpiresAt})
+		}
+	}))
+	mux.HandleFunc("DELETE /v1/session/elevate", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		if err := id.EndElevation(r.Context(), p); err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("GET /v1/session/elevation", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		e, ok, err := id.Elevated(r.Context(), p)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		if !ok {
+			writeJSON(w, http.StatusOK, ElevationStatus{Elevated: false})
+			return
+		}
+		writeJSON(w, http.StatusOK, ElevationStatus{Elevated: true, GroupId: &e.GroupID, ExpiresAt: &e.ExpiresAt})
+	}))
+	mux.HandleFunc("GET /v1/me/private-access", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		list, err := id.PrivateAccessLog(r.Context(), p.AccountID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		out := make([]PrivateAccess, 0, len(list))
+		for _, x := range list {
+			out = append(out, PrivateAccess{Actor: x.Actor, GroupId: x.GroupID, RecordId: x.RecordID, Reason: x.Reason, At: x.At})
+		}
+		writeJSON(w, http.StatusOK, PrivateAccessList{Accesses: out})
+	}))
 	mux.HandleFunc("GET /v1/me", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID})
 	}))

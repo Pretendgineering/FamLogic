@@ -1407,6 +1407,107 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/session/elevate:
+    post:
+      operationId: elevateSession
+      summary: Turn on Server Admin Mode for this session
+      description: Needs the password again. Lasts 15 idle minutes (proposed), ends on sign-out, group switch or device change, and is refused from displays, agent keys and Steward.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ElevateRequest'
+      responses:
+        '200':
+          description: Elevated for that group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Elevation'
+        '400':
+          description: A password and group are needed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in, or the password is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not a Server Admin, or this device cannot elevate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many wrong passwords.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: endElevation
+      summary: Turn off Server Admin Mode
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Off.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/session/elevation:
+    get:
+      operationId: elevationStatus
+      summary: Whether this session is elevated
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The current state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ElevationStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/me/private-access:
+    get:
+      operationId: myPrivateAccessLog
+      summary: Times a Server Admin opened my private records
+      description: Wording and placement are proposed (spec 12.4).
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivateAccessList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -1908,6 +2009,57 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GrantRef'
+    ElevateRequest:
+      type: object
+      required: [password, groupId]
+      properties:
+        password:
+          type: string
+        groupId:
+          type: string
+    Elevation:
+      type: object
+      required: [groupId, expiresAt]
+      properties:
+        groupId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    ElevationStatus:
+      type: object
+      required: [elevated]
+      properties:
+        elevated:
+          type: boolean
+        groupId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PrivateAccess:
+      type: object
+      required: [actor, groupId, recordId, reason, at]
+      properties:
+        actor:
+          type: string
+        groupId:
+          type: string
+        recordId:
+          type: string
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
+    PrivateAccessList:
+      type: object
+      required: [accesses]
+      properties:
+        accesses:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrivateAccess'
     Me:
       type: object
       required: [accountId, username, deviceId]
