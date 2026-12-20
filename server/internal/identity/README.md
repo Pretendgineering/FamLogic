@@ -1,5 +1,3 @@
 # identity
 
-Accounts, passwords, devices, pairing, sessions and elevation.
-
-Not built yet; arrives with a later slice. See [spec §12.2](../../../docs/FamLogic-Rebuild.md#repo-layout).
+Accounts, passwords (Argon2id), devices, pairing, sessions and elevation. Built across S03; right now it holds accounts and password hashing. Spec: [§06B](../../../docs/FamLogic-Rebuild.md#repo-layout), AUTH-01.
