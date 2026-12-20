@@ -223,3 +223,42 @@ func TestLeaveAndRemoveAPI(t *testing.T) {
 		t.Fatalf("after leaving: %d", rec.Code)
 	}
 }
+
+func TestSuspensionAPI(t *testing.T) {
+	h, _, _, tok := groupsSetup(t)
+	var m GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups", tok["Jules"], map[string]string{"name": "Cedar", "displayName": "Jules"}).Body.Bytes(), &m)
+	base := "/v1/groups/" + m.GroupId
+	var inv Invitation
+	_ = json.Unmarshal(do(h, "POST", base+"/invitations", tok["Jules"], nil).Body.Bytes(), &inv)
+	var rm GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/invitations/accept", tok["Robin"], map[string]string{"token": inv.Token, "displayName": "Robin"}).Body.Bytes(), &rm)
+	path := base + "/members/" + rm.MembershipId + "/suspension"
+	on := map[string]any{"suspended": true, "reason": "grounded", "confirmed": true}
+	if rec := do(h, "PUT", path, tok["Robin"], on); rec.Code != 403 {
+		t.Fatalf("member suspending: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/members/"+m.MembershipId+"/suspension", tok["Jules"], on); rec.Code != 409 {
+		t.Fatalf("suspending an admin: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", path, tok["Jules"], on); rec.Code != 204 {
+		t.Fatalf("suspend: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", base, tok["Robin"], nil); rec.Code != 403 {
+		t.Fatalf("suspended switch: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base+"/members", tok["Robin"], nil); rec.Code != 403 {
+		t.Fatalf("suspended members: %d", rec.Code)
+	}
+	var l GroupList
+	_ = json.Unmarshal(do(h, "GET", "/v1/groups", tok["Robin"], nil).Body.Bytes(), &l)
+	if len(l.Groups) != 1 || !l.Groups[0].Suspended {
+		t.Fatalf("list should show the suspension: %+v", l)
+	}
+	if rec := do(h, "PUT", path, tok["Jules"], map[string]any{"suspended": false, "confirmed": true}); rec.Code != 204 {
+		t.Fatalf("reinstate: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base, tok["Robin"], nil); rec.Code != 200 {
+		t.Fatalf("after reinstating: %d", rec.Code)
+	}
+}

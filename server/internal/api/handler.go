@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -36,6 +37,8 @@ type Groups interface {
 	Accept(ctx context.Context, accountID, token, displayName string) (groups.Summary, error)
 	Members(ctx context.Context, accountID, groupID string) ([]groups.Member, error)
 	Leave(ctx context.Context, accountID, groupID string) error
+	Suspend(ctx context.Context, actorAccountID, groupID, membershipID, reason string, until *time.Time, confirmed bool) error
+	Reinstate(ctx context.Context, actorAccountID, groupID, membershipID string, confirmed bool) error
 	Remove(ctx context.Context, actorAccountID, groupID, membershipID string) error
 	Archive(ctx context.Context, accountID, groupID string, confirmed bool) error
 	Reactivate(ctx context.Context, accountID, groupID string, confirmed bool) error
@@ -46,7 +49,7 @@ type Groups interface {
 }
 
 func membership(x groups.Summary) GroupMembership {
-	return GroupMembership{GroupId: x.GroupID, GroupName: x.GroupName, MembershipId: x.MembershipID, DisplayName: x.DisplayName, IsGroupAdmin: x.IsGroupAdmin, Archived: x.Archived, DeletionState: GroupMembershipDeletionState(x.DeletionState)}
+	return GroupMembership{GroupId: x.GroupID, GroupName: x.GroupName, MembershipId: x.MembershipID, DisplayName: x.DisplayName, IsGroupAdmin: x.IsGroupAdmin, Archived: x.Archived, DeletionState: GroupMembershipDeletionState(x.DeletionState), Suspended: x.Suspended}
 }
 
 // Check is one readiness check: it returns a plain-words problem, or "" when fine.
@@ -289,6 +292,8 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			switch {
 			case errors.Is(err, groups.ErrNotFound):
 				writeError(w, http.StatusNotFound, "no such group")
+			case err == nil && x.Suspended:
+				writeError(w, http.StatusForbidden, groups.ErrSuspended.Error())
 			case err != nil:
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
@@ -338,12 +343,14 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			switch {
 			case errors.Is(err, groups.ErrNotFound):
 				writeError(w, http.StatusNotFound, "no such group")
+			case errors.Is(err, groups.ErrSuspended):
+				writeError(w, http.StatusForbidden, err.Error())
 			case err != nil:
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
 				out := make([]Member, 0, len(list))
 				for _, m := range list {
-					out = append(out, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin})
+					out = append(out, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin, Suspended: m.Suspended})
 				}
 				writeJSON(w, http.StatusOK, MemberList{Members: out})
 			}
@@ -367,7 +374,7 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			case err != nil:
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
-				writeJSON(w, http.StatusOK, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin})
+				writeJSON(w, http.StatusOK, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin, Suspended: m.Suspended})
 			}
 		}))
 		ending := func(w http.ResponseWriter, err error) {
@@ -389,6 +396,40 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 		}))
 		mux.HandleFunc("DELETE /v1/groups/{groupId}/members/{membershipId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			ending(w, g.Remove(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId")))
+		}))
+		mux.HandleFunc("PUT /v1/groups/{groupId}/members/{membershipId}/suspension", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			var in SetSuspensionRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+				writeError(w, http.StatusBadRequest, "send suspended and confirmed")
+				return
+			}
+			gid, mid := r.PathValue("groupId"), r.PathValue("membershipId")
+			var err error
+			if in.Suspended {
+				reason := ""
+				if in.Reason != nil {
+					reason = *in.Reason
+				}
+				err = g.Suspend(r.Context(), p.AccountID, gid, mid, reason, in.Until, in.Confirmed)
+			} else {
+				err = g.Reinstate(r.Context(), p.AccountID, gid, mid, in.Confirmed)
+			}
+			switch {
+			case errors.Is(err, groups.ErrNotConfirmed):
+				writeError(w, http.StatusBadRequest, err.Error())
+			case errors.Is(err, groups.ErrNotAllowed):
+				writeError(w, http.StatusForbidden, "only a Group Admin can suspend members")
+			case errors.Is(err, groups.ErrNotFound):
+				writeError(w, http.StatusNotFound, "no such member")
+			case errors.Is(err, groups.ErrWrongState):
+				writeError(w, http.StatusConflict, "a Group Admin or yourself cannot be suspended")
+			case err != nil && strings.Contains(err.Error(), "in the future"):
+				writeError(w, http.StatusBadRequest, err.Error())
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				w.WriteHeader(http.StatusNoContent)
+			}
 		}))
 		closing := func(pattern string, act func(ctx context.Context, accountID, groupID string, confirmed bool) error) {
 			mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {

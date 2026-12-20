@@ -17,16 +17,22 @@ type Member struct {
 	MembershipID string
 	DisplayName  string
 	IsGroupAdmin bool
+	Suspended    bool
 }
 
 // Members lists a group's active members. Only an active member may ask; a
 // non-member gets ErrNotFound, as for a group that doesn't exist.
 func (s *Service) Members(ctx context.Context, accountID, groupID string) ([]Member, error) {
-	if _, err := s.Switch(ctx, accountID, groupID); err != nil {
+	me, err := s.Switch(ctx, accountID, groupID)
+	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, display_name, is_group_admin FROM memberships
-		WHERE group_id = ? AND removed_at IS NULL ORDER BY created_at, id`, groupID)
+	if me.Suspended {
+		return nil, ErrSuspended
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, display_name, is_group_admin,
+		(suspended_at IS NOT NULL AND (suspended_until IS NULL OR suspended_until > ?))
+		FROM memberships WHERE group_id = ? AND removed_at IS NULL ORDER BY created_at, id`, stamp(s.Now()), groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -34,8 +40,11 @@ func (s *Service) Members(ctx context.Context, accountID, groupID string) ([]Mem
 	out := []Member{}
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.MembershipID, &m.DisplayName, &m.IsGroupAdmin); err != nil {
+		if err := rows.Scan(&m.MembershipID, &m.DisplayName, &m.IsGroupAdmin, &m.Suspended); err != nil {
 			return nil, err
+		}
+		if !me.IsGroupAdmin {
+			m.Suspended = false // only Group Admins see who is suspended
 		}
 		out = append(out, m)
 	}

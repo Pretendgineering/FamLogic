@@ -53,8 +53,9 @@ func tokenHash(token string) string {
 func (s *Service) adminMembership(ctx context.Context, q DBTX, accountID, groupID string) (string, error) {
 	var id string
 	err := q.QueryRowContext(ctx, `SELECT m.id FROM memberships m JOIN groups g ON g.id = m.group_id
-		WHERE m.account_id = ? AND m.group_id = ? AND m.removed_at IS NULL AND m.is_group_admin = 1 AND g.archived_at IS NULL AND g.deleted_at IS NULL AND g.deletion_requested_at IS NULL`,
-		accountID, groupID).Scan(&id)
+		WHERE m.account_id = ? AND m.group_id = ? AND m.removed_at IS NULL AND m.is_group_admin = 1 AND g.archived_at IS NULL AND g.deleted_at IS NULL AND g.deletion_requested_at IS NULL
+		AND NOT (m.suspended_at IS NOT NULL AND (m.suspended_until IS NULL OR m.suspended_until > ?))`,
+		accountID, groupID, stamp(s.Now())).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotAllowed
 	}
@@ -135,8 +136,8 @@ func (s *Service) Accept(ctx context.Context, accountID, token, displayName stri
 				return err
 			}
 		}
-		return tx.QueryRowContext(ctx, summarySQL+` AND g.id = ?`, accountID, groupID).
-			Scan(&out.GroupID, &out.GroupName, &out.MembershipID, &out.DisplayName, &out.IsGroupAdmin, &out.Archived, &out.DeletionState)
+		return tx.QueryRowContext(ctx, summarySQL+` AND g.id = ?`, stamp(now), accountID, groupID).
+			Scan(&out.GroupID, &out.GroupName, &out.MembershipID, &out.DisplayName, &out.IsGroupAdmin, &out.Archived, &out.DeletionState, &out.Suspended)
 	})
 	return out, err
 }

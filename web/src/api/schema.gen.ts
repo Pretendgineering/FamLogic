@@ -435,6 +435,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/members/{membershipId}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Suspend or reinstate one membership
+         * @description The person stays a member with all records intact but cannot use this group until reinstated. Other groups are unaffected. A Group Admin cannot be suspended, and nobody can suspend themselves.
+         */
+        put: operations["setMembershipSuspension"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -556,6 +576,8 @@ export interface components {
             displayName: string;
             isGroupAdmin: boolean;
             archived: boolean;
+            /** @description An admin has suspended my membership; I cannot use the group until it is lifted. */
+            suspended: boolean;
             /**
              * @description Empty, waiting for a second Group Admin, or deleted and still restorable.
              * @enum {string}
@@ -597,6 +619,18 @@ export interface components {
             membershipId: string;
             displayName: string;
             isGroupAdmin: boolean;
+            /** @description Shown to Group Admins only. */
+            suspended: boolean;
+        };
+        SetSuspensionRequest: {
+            suspended: boolean;
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description Optional end of the suspension.
+             */
+            until?: string;
+            confirmed: boolean;
         };
         MemberList: {
             members: components["schemas"]["Member"][];
@@ -1850,6 +1884,76 @@ export interface operations {
                 };
             };
             /** @description That would leave the group with no Group Admin, or it is my own membership (use leave). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMembershipSuspension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not confirmed, or the end is not in the future. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a Group Admin may. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such member, or not suspended. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That member is a Group Admin or is you. */
             409: {
                 headers: {
                     [name: string]: unknown;
