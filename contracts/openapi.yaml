@@ -375,6 +375,179 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/invitations:
+    get:
+      operationId: listInvitations
+      summary: Invitations for a group, with their status
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invitations, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin of an active group may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createInvitation
+      summary: Make a one-time invitation to a group
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: The invitation. The token is shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin of an active group may.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/invitations/{invitationId}:
+    delete:
+      operationId: revokeInvitation
+      summary: Cancel a pending invitation
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Revoked.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/invitations/preview:
+    post:
+      operationId: previewInvitation
+      summary: See which group an invitation joins, before accepting
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationToken'
+      responses:
+        '200':
+          description: The group and expiry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreview'
+        '400':
+          description: No token sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The invitation does not work.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/invitations/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Join the group an invitation is for
+      tags: [groups]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+      responses:
+        '200':
+          description: My membership in the group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembership'
+        '400':
+          description: Missing token or display name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The invitation does not work.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Already in that group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me:
     get:
       operationId: me
@@ -575,6 +748,60 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GroupMembership'
+    InvitationToken:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    AcceptInvitationRequest:
+      type: object
+      required: [token, displayName]
+      properties:
+        token:
+          type: string
+        displayName:
+          type: string
+    Invitation:
+      type: object
+      required: [id, token, expiresAt]
+      properties:
+        id:
+          type: string
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    InvitationPreview:
+      type: object
+      required: [groupName, expiresAt]
+      properties:
+        groupName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    InvitationStatus:
+      type: object
+      required: [id, status, expiresAt]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [pending, accepted, expired, revoked]
+        expiresAt:
+          type: string
+          format: date-time
+    InvitationList:
+      type: object
+      required: [invitations]
+      properties:
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationStatus'
     Me:
       type: object
       required: [accountId, username, deviceId]

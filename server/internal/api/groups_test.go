@@ -94,3 +94,39 @@ func TestCreateGroupsPermission(t *testing.T) {
 		t.Fatalf("blank name: %d", rec.Code)
 	}
 }
+
+func TestInvitationFlow(t *testing.T) {
+	h, _, _, tok := groupsSetup(t)
+	var m GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups", tok["Jules"], map[string]string{"name": "Cedar", "displayName": "Jules"}).Body.Bytes(), &m)
+	base := "/v1/groups/" + m.GroupId + "/invitations"
+	if rec := do(h, "POST", base, tok["Robin"], nil); rec.Code != 403 {
+		t.Fatalf("non-admin invite: %d", rec.Code)
+	}
+	rec := do(h, "POST", base, tok["Jules"], nil)
+	if rec.Code != 201 {
+		t.Fatalf("invite: %d %s", rec.Code, rec.Body)
+	}
+	var inv Invitation
+	_ = json.Unmarshal(rec.Body.Bytes(), &inv)
+	if rec := do(h, "POST", "/v1/invitations/preview", "", map[string]string{"token": inv.Token}); rec.Code != 401 {
+		t.Fatalf("preview signed out: %d", rec.Code)
+	}
+	var pv InvitationPreview
+	rec = do(h, "POST", "/v1/invitations/preview", tok["Robin"], map[string]string{"token": inv.Token})
+	_ = json.Unmarshal(rec.Body.Bytes(), &pv)
+	if rec.Code != 200 || pv.GroupName != "Cedar" {
+		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", "/v1/invitations/accept", tok["Robin"], map[string]string{"token": inv.Token, "displayName": "Robin"}); rec.Code != 200 {
+		t.Fatalf("accept: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", "/v1/invitations/accept", tok["Robin"], map[string]string{"token": inv.Token, "displayName": "Robin"}); rec.Code != 404 {
+		t.Fatalf("reuse: %d", rec.Code)
+	}
+	var l InvitationList
+	_ = json.Unmarshal(do(h, "GET", base, tok["Jules"], nil).Body.Bytes(), &l)
+	if len(l.Invitations) != 1 || l.Invitations[0].Status != InvitationStatusStatusAccepted {
+		t.Fatalf("list: %+v", l)
+	}
+}

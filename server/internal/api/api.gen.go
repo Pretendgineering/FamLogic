@@ -22,6 +22,30 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for InvitationStatusStatus.
+const (
+	Accepted InvitationStatusStatus = "accepted"
+	Expired  InvitationStatusStatus = "expired"
+	Pending  InvitationStatusStatus = "pending"
+	Revoked  InvitationStatusStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the InvitationStatusStatus enum.
+func (e InvitationStatusStatus) Valid() bool {
+	switch e {
+	case Accepted:
+		return true
+	case Expired:
+		return true
+	case Pending:
+		return true
+	case Revoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginRequestDeviceKind.
 const (
 	DeviceKindDisplay LoginRequestDeviceKind = "display"
@@ -133,6 +157,12 @@ func (e SetupRequestDeviceKind) Valid() bool {
 	}
 }
 
+// AcceptInvitationRequest defines model for AcceptInvitationRequest.
+type AcceptInvitationRequest struct {
+	DisplayName string `json:"displayName"`
+	Token       string `json:"token"`
+}
+
 // CreateGroupRequest defines model for CreateGroupRequest.
 type CreateGroupRequest struct {
 	// DisplayName What this group calls me.
@@ -174,6 +204,39 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// Invitation defines model for Invitation.
+type Invitation struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Token     string    `json:"token"`
+}
+
+// InvitationList defines model for InvitationList.
+type InvitationList struct {
+	Invitations []InvitationStatus `json:"invitations"`
+}
+
+// InvitationPreview defines model for InvitationPreview.
+type InvitationPreview struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	GroupName string    `json:"groupName"`
+}
+
+// InvitationStatus defines model for InvitationStatus.
+type InvitationStatus struct {
+	ExpiresAt time.Time              `json:"expiresAt"`
+	Id        string                 `json:"id"`
+	Status    InvitationStatusStatus `json:"status"`
+}
+
+// InvitationStatusStatus defines model for InvitationStatus.Status.
+type InvitationStatusStatus string
+
+// InvitationToken defines model for InvitationToken.
+type InvitationToken struct {
+	Token string `json:"token"`
+}
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
@@ -286,6 +349,12 @@ type SetupStatus struct {
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
+
+// AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
+type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
+
+// PreviewInvitationJSONRequestBody defines body for PreviewInvitation for application/json ContentType.
+type PreviewInvitationJSONRequestBody = InvitationToken
 
 // RedeemPairingCodeJSONRequestBody defines body for RedeemPairingCode for application/json ContentType.
 type RedeemPairingCodeJSONRequestBody = RedeemPairingCodeRequest
