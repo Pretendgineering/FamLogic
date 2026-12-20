@@ -1,0 +1,18 @@
+{
+  "name": "famlogic-app",
+  "author": "FamLogic",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "FamLogic",
+    "uuid": "68f7e922-be21-4e2a-8d36-34756e8850e6",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["aplite", "basalt", "chalk", "diorite", "emery", "flint", "gabbro"],
+    "watchapp": { "watchface": false },
+    "messageKeys": [],
+    "resources": { "media": [] }
+  }
+}
