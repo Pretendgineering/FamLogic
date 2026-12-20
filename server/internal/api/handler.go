@@ -35,11 +35,16 @@ type Groups interface {
 	Preview(ctx context.Context, token string) (groups.InvitationPreview, error)
 	Accept(ctx context.Context, accountID, token, displayName string) (groups.Summary, error)
 	Members(ctx context.Context, accountID, groupID string) ([]groups.Member, error)
+	Archive(ctx context.Context, accountID, groupID string, confirmed bool) error
+	Reactivate(ctx context.Context, accountID, groupID string, confirmed bool) error
+	RequestDeletion(ctx context.Context, accountID, groupID string, confirmed bool) error
+	ApproveDeletion(ctx context.Context, accountID, groupID string, confirmed bool) error
+	CancelDeletion(ctx context.Context, accountID, groupID string, confirmed bool) error
 	SetAdmin(ctx context.Context, actorAccountID, groupID, membershipID string, admin, confirmed bool) (groups.Member, error)
 }
 
 func membership(x groups.Summary) GroupMembership {
-	return GroupMembership{GroupId: x.GroupID, GroupName: x.GroupName, MembershipId: x.MembershipID, DisplayName: x.DisplayName, IsGroupAdmin: x.IsGroupAdmin, Archived: x.Archived}
+	return GroupMembership{GroupId: x.GroupID, GroupName: x.GroupName, MembershipId: x.MembershipID, DisplayName: x.DisplayName, IsGroupAdmin: x.IsGroupAdmin, Archived: x.Archived, DeletionState: GroupMembershipDeletionState(x.DeletionState)}
 }
 
 // Check is one readiness check: it returns a plain-words problem, or "" when fine.
@@ -363,6 +368,32 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 				writeJSON(w, http.StatusOK, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin})
 			}
 		}))
+		closing := func(pattern string, act func(ctx context.Context, accountID, groupID string, confirmed bool) error) {
+			mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+				var in ConfirmRequest
+				if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+					writeError(w, http.StatusBadRequest, "send confirmed")
+					return
+				}
+				switch err := act(r.Context(), p.AccountID, r.PathValue("groupId"), in.Confirmed); {
+				case errors.Is(err, groups.ErrNotConfirmed):
+					writeError(w, http.StatusBadRequest, err.Error())
+				case errors.Is(err, groups.ErrNotAllowed):
+					writeError(w, http.StatusForbidden, "only a Group Admin can do that")
+				case errors.Is(err, groups.ErrWrongState), errors.Is(err, groups.ErrNeedsSecondAdmin):
+					writeError(w, http.StatusConflict, err.Error())
+				case err != nil:
+					writeError(w, http.StatusInternalServerError, "something went wrong")
+				default:
+					w.WriteHeader(http.StatusNoContent)
+				}
+			}))
+		}
+		closing("POST /v1/groups/{groupId}/archive", g.Archive)
+		closing("POST /v1/groups/{groupId}/reactivate", g.Reactivate)
+		closing("POST /v1/groups/{groupId}/deletion", g.RequestDeletion)
+		closing("POST /v1/groups/{groupId}/deletion/approve", g.ApproveDeletion)
+		closing("POST /v1/groups/{groupId}/deletion/cancel", g.CancelDeletion)
 		mux.HandleFunc("POST /v1/invitations/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			var in InvitationToken
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Token == "" {

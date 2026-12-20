@@ -7,6 +7,27 @@ import (
 	"time"
 )
 
+// Defines values for GroupMembershipDeletionState.
+const (
+	DeletionNone       GroupMembershipDeletionState = ""
+	DeletionRecovering GroupMembershipDeletionState = "recovering"
+	DeletionRequested  GroupMembershipDeletionState = "requested"
+)
+
+// Valid indicates whether the value is a known member of the GroupMembershipDeletionState enum.
+func (e GroupMembershipDeletionState) Valid() bool {
+	switch e {
+	case DeletionNone:
+		return true
+	case DeletionRecovering:
+		return true
+	case DeletionRequested:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusOk HealthStatus = "ok"
@@ -163,6 +184,11 @@ type AcceptInvitationRequest struct {
 	Token       string `json:"token"`
 }
 
+// ConfirmRequest defines model for ConfirmRequest.
+type ConfirmRequest struct {
+	Confirmed bool `json:"confirmed"`
+}
+
 // CreateGroupRequest defines model for CreateGroupRequest.
 type CreateGroupRequest struct {
 	// DisplayName What this group calls me.
@@ -189,13 +215,19 @@ type GroupList struct {
 
 // GroupMembership defines model for GroupMembership.
 type GroupMembership struct {
-	Archived     bool   `json:"archived"`
-	DisplayName  string `json:"displayName"`
-	GroupId      string `json:"groupId"`
-	GroupName    string `json:"groupName"`
-	IsGroupAdmin bool   `json:"isGroupAdmin"`
-	MembershipId string `json:"membershipId"`
+	Archived bool `json:"archived"`
+
+	// DeletionState Empty, waiting for a second Group Admin, or deleted and still restorable.
+	DeletionState GroupMembershipDeletionState `json:"deletionState"`
+	DisplayName   string                       `json:"displayName"`
+	GroupId       string                       `json:"groupId"`
+	GroupName     string                       `json:"groupName"`
+	IsGroupAdmin  bool                         `json:"isGroupAdmin"`
+	MembershipId  string                       `json:"membershipId"`
 }
+
+// GroupMembershipDeletionState Empty, waiting for a second Group Admin, or deleted and still restorable.
+type GroupMembershipDeletionState string
 
 // Health defines model for Health.
 type Health struct {
@@ -368,8 +400,23 @@ type SetupStatus struct {
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
+// ArchiveGroupJSONRequestBody defines body for ArchiveGroup for application/json ContentType.
+type ArchiveGroupJSONRequestBody = ConfirmRequest
+
+// RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
+type RequestGroupDeletionJSONRequestBody = ConfirmRequest
+
+// ApproveGroupDeletionJSONRequestBody defines body for ApproveGroupDeletion for application/json ContentType.
+type ApproveGroupDeletionJSONRequestBody = ConfirmRequest
+
+// CancelGroupDeletionJSONRequestBody defines body for CancelGroupDeletion for application/json ContentType.
+type CancelGroupDeletionJSONRequestBody = ConfirmRequest
+
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
+
+// ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
+type ReactivateGroupJSONRequestBody = ConfirmRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest

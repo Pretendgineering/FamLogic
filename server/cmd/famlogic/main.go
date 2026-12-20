@@ -118,8 +118,10 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "cannot listen on port %d: %s", cfg.Port, err)
 	}
+	groupSvc := groups.NewService(db, time.Now)
+	go purgeLoop(ctx, groupSvc, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groups.NewService(db, time.Now), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)
@@ -198,4 +200,21 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	os.Exit(run(ctx, os.Stdout, os.Stderr, os.Args[1:], os.Getenv))
+}
+
+// purgeLoop removes groups whose deletion recovery period has passed (06A).
+// It runs once at start and then hourly, and stops with the server.
+func purgeLoop(ctx context.Context, g *groups.Service, errOut io.Writer) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if _, err := g.PurgeExpired(ctx); err != nil && ctx.Err() == nil {
+			fmt.Fprintf(errOut, "group purge: %s\n", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
