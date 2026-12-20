@@ -16,6 +16,8 @@ type Identity interface {
 	Authenticate(ctx context.Context, token string) (identity.Principal, error)
 	Logout(ctx context.Context, p identity.Principal) error
 	LogoutOthers(ctx context.Context, p identity.Principal) (int, error)
+	SetupNeeded(ctx context.Context) (bool, error)
+	Bootstrap(ctx context.Context, in identity.BootstrapInput) (identity.BootstrapResult, error)
 }
 
 // Check is one readiness check: it returns a plain-words problem, or "" when fine.
@@ -60,6 +62,45 @@ func Handler(d Deps) http.Handler {
 const maxBody = 64 << 10
 
 func identityRoutes(mux *http.ServeMux, id Identity) {
+	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
+		need, err := id.SetupNeeded(r.Context())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		writeJSON(w, http.StatusOK, SetupStatus{NeedsSetup: need})
+	})
+	mux.HandleFunc("POST /v1/setup", func(w http.ResponseWriter, r *http.Request) {
+		var req SetupRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "send a username, a password and a group name")
+			return
+		}
+		in := identity.BootstrapInput{Username: req.Username, Password: req.Password, GroupName: req.GroupName}
+		if req.DisplayName != nil {
+			in.DisplayName = *req.DisplayName
+		}
+		if req.DeviceName != nil {
+			in.DeviceName = *req.DeviceName
+		}
+		if req.DeviceKind != nil {
+			in.DeviceKind = string(*req.DeviceKind)
+		}
+		res, err := id.Bootstrap(r.Context(), in)
+		switch {
+		case errors.Is(err, identity.ErrAlreadySetUp):
+			writeError(w, http.StatusConflict, "this server is already set up")
+		case errors.Is(err, identity.ErrInvalidUsername), errors.Is(err, identity.ErrWeakPassword), errors.Is(err, identity.ErrInvalidSetup):
+			writeError(w, http.StatusBadRequest, err.Error())
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusCreated, SetupResponse{
+				Token: res.Session.Token, ExpiresAt: res.Session.ExpiresAt, AccountId: res.Account.ID,
+				DeviceId: res.Session.DeviceID, GroupId: res.Group.ID, MembershipId: res.Membership.ID,
+			})
+		}
+	})
 	mux.HandleFunc("POST /v1/session", func(w http.ResponseWriter, r *http.Request) {
 		var req LoginRequest
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
