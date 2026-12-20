@@ -26,6 +26,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/retention"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/version"
 )
@@ -127,7 +128,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "%s", err)
 	}
 	policySvc := policy.NewService(db, cat, time.Now)
-	go purgeLoop(ctx, groupSvc, errOut)
+	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
 		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -210,14 +211,18 @@ func main() {
 	os.Exit(run(ctx, os.Stdout, os.Stderr, os.Args[1:], os.Getenv))
 }
 
-// purgeLoop removes groups whose deletion recovery period has passed (06A).
+// purgeLoop removes groups whose deletion recovery period has passed (06A) and
+// applies the retention settings (02N).
 // It runs once at start and then hourly, and stops with the server.
-func purgeLoop(ctx context.Context, g *groups.Service, errOut io.Writer) {
+func purgeLoop(ctx context.Context, g *groups.Service, r *retention.Service, errOut io.Writer) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
 		if _, err := g.PurgeExpired(ctx); err != nil && ctx.Err() == nil {
 			fmt.Fprintf(errOut, "group purge: %s\n", err)
+		}
+		if _, err := r.Purge(ctx); err != nil && ctx.Err() == nil {
+			fmt.Fprintf(errOut, "retention purge: %s\n", err)
 		}
 		select {
 		case <-ctx.Done():
