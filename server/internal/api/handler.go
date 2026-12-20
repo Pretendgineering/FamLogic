@@ -22,7 +22,12 @@ type Identity interface {
 	CreatePairingCode(ctx context.Context, creator identity.Principal, targetAccountID string) (identity.PairingCode, error)
 	RevokePairingCode(ctx context.Context, p identity.Principal, id string) error
 	RedeemPairingCode(ctx context.Context, code, deviceName, deviceKind string) (identity.Session, error)
-	Elevate(ctx context.Context, p identity.Principal, password, groupID string) (identity.Elevation, error)
+	Elevate(ctx context.Context, p identity.Principal, password, groupID, code string) (identity.Elevation, error)
+	TOTPEnabled(ctx context.Context, accountID string) (bool, error)
+	TOTPAvailable() bool
+	TOTPBegin(ctx context.Context, p identity.Principal, password string) (identity.TOTPSetup, error)
+	TOTPConfirm(ctx context.Context, p identity.Principal, code string) ([]string, error)
+	TOTPDisable(ctx context.Context, p identity.Principal, password string) error
 	Elevated(ctx context.Context, p identity.Principal) (identity.Elevation, bool, error)
 	EndElevation(ctx context.Context, p identity.Principal) error
 	OnGroupSwitch(ctx context.Context, p identity.Principal, newGroupID string) error
@@ -523,9 +528,13 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			writeError(w, http.StatusBadRequest, "send your password and the group")
 			return
 		}
-		e, err := id.Elevate(r.Context(), p, in.Password, in.GroupId)
+		code := ""
+		if in.Code != nil {
+			code = *in.Code
+		}
+		e, err := id.Elevate(r.Context(), p, in.Password, in.GroupId, code)
 		switch {
-		case errors.Is(err, identity.ErrWrongPassword):
+		case errors.Is(err, identity.ErrWrongPassword), errors.Is(err, identity.ErrNeedCode), errors.Is(err, identity.ErrBadCode):
 			writeError(w, http.StatusUnauthorized, err.Error())
 		case errors.Is(err, identity.ErrTooManyElevates):
 			writeError(w, http.StatusTooManyRequests, err.Error())
@@ -567,6 +576,66 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			out = append(out, PrivateAccess{Actor: x.Actor, GroupId: x.GroupID, RecordId: x.RecordID, Reason: x.Reason, At: x.At})
 		}
 		writeJSON(w, http.StatusOK, PrivateAccessList{Accesses: out})
+	}))
+	mux.HandleFunc("GET /v1/me/totp", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		on, err := id.TOTPEnabled(r.Context(), p.AccountID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		writeJSON(w, http.StatusOK, TotpStatus{Enabled: on, Available: id.TOTPAvailable()})
+	}))
+	totpFail := func(w http.ResponseWriter, err error) {
+		switch {
+		case errors.Is(err, identity.ErrWrongPassword):
+			writeError(w, http.StatusUnauthorized, err.Error())
+		case errors.Is(err, identity.ErrTOTPUnavailable):
+			writeError(w, http.StatusServiceUnavailable, err.Error())
+		case errors.Is(err, identity.ErrBadCode):
+			writeError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, identity.ErrTOTPNotStarted), errors.Is(err, identity.ErrTOTPAlreadyOn):
+			writeError(w, http.StatusConflict, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	mux.HandleFunc("POST /v1/me/totp/begin", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in PasswordRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send your password")
+			return
+		}
+		setup, err := id.TOTPBegin(r.Context(), p, in.Password)
+		if err != nil {
+			totpFail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, TotpSetup{Secret: setup.Secret, Url: setup.URL})
+	}))
+	mux.HandleFunc("POST /v1/me/totp/confirm", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in TotpCodeRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send the code")
+			return
+		}
+		codes, err := id.TOTPConfirm(r.Context(), p, in.Code)
+		if err != nil {
+			totpFail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, RecoveryCodes{Codes: codes})
+	}))
+	mux.HandleFunc("POST /v1/me/totp/disable", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in PasswordRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send your password")
+			return
+		}
+		if err := id.TOTPDisable(r.Context(), p, in.Password); err != nil {
+			totpFail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("GET /v1/me", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID})

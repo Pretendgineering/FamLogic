@@ -91,7 +91,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	// Opening the keyring proves the master key fits this database and
 	// finishes any master rotation that was interrupted.
-	if _, err := crypto.NewKeyring(ctx, db, master, previous, time.Now); err != nil {
+	keyring, err := crypto.NewKeyring(ctx, db, master, previous, time.Now)
+	if err != nil {
 		return fail(1, "%s", err)
 	}
 	if previous != nil {
@@ -108,6 +109,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
+	ids.Sealer = keyring
 	if need, err := ids.SetupNeeded(ctx); err == nil && need {
 		if cfg.SetupPassword == "" {
 			fmt.Fprintf(out, "first-run setup is turned off: set %s (at least %d characters) and restart to set this server up\n", config.EnvSetupPassword, config.MinSetupPasswordLength)

@@ -39,16 +39,16 @@ func newAdminFx(t *testing.T) *adminFx {
 func TestElevateNeedsServerAdminAndPassword(t *testing.T) {
 	f := newAdminFx(t)
 	ctx := context.Background()
-	if _, err := f.s.Elevate(ctx, f.kid, goodPassword, f.group); !errors.Is(err, ErrNotServerAdmin) {
+	if _, err := f.s.Elevate(ctx, f.kid, goodPassword, f.group, ""); !errors.Is(err, ErrNotServerAdmin) {
 		t.Fatalf("a non-admin elevating: %v", err)
 	}
-	if _, err := f.s.Elevate(ctx, f.admin, "wrong password here", f.group); !errors.Is(err, ErrWrongPassword) {
+	if _, err := f.s.Elevate(ctx, f.admin, "wrong password here", f.group, ""); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("wrong password: %v", err)
 	}
 	if _, ok, _ := f.s.Elevated(ctx, f.admin); ok {
 		t.Fatal("must not be elevated yet")
 	}
-	e, err := f.s.Elevate(ctx, f.admin, goodPassword, f.group)
+	e, err := f.s.Elevate(ctx, f.admin, goodPassword, f.group, "")
 	if err != nil || e.GroupID != f.group {
 		t.Fatalf("elevate: %+v %v", e, err)
 	}
@@ -66,7 +66,7 @@ func TestElevationRefusedFromDisplayAgentAndSteward(t *testing.T) {
 			t.Fatal(err)
 		}
 		p, _ := f.s.Authenticate(ctx, sess.Token)
-		if _, err := f.s.Elevate(ctx, p, goodPassword, f.group); !errors.Is(err, ErrBadDevice) {
+		if _, err := f.s.Elevate(ctx, p, goodPassword, f.group, ""); !errors.Is(err, ErrBadDevice) {
 			t.Fatalf("%s elevating: %v", kind, err)
 		}
 	}
@@ -75,7 +75,7 @@ func TestElevationRefusedFromDisplayAgentAndSteward(t *testing.T) {
 func TestElevationExpiresWhenIdleAndEndsOnLogout(t *testing.T) {
 	f := newAdminFx(t)
 	ctx := context.Background()
-	f.s.Elevate(ctx, f.admin, goodPassword, f.group)
+	f.s.Elevate(ctx, f.admin, goodPassword, f.group, "")
 	*f.now = f.now.Add(14 * time.Minute)
 	if _, ok, _ := f.s.Elevated(ctx, f.admin); !ok {
 		t.Fatal("still inside 15 minutes")
@@ -87,7 +87,7 @@ func TestElevationExpiresWhenIdleAndEndsOnLogout(t *testing.T) {
 	if err := f.s.AuditPrivateAccess(ctx, f.admin, f.group, "t_1", f.kid.AccountID, "checking"); !errors.Is(err, ErrNotElevated) {
 		t.Fatalf("expired elevation must refuse: %v", err)
 	}
-	f.s.Elevate(ctx, f.admin, goodPassword, f.group)
+	f.s.Elevate(ctx, f.admin, goodPassword, f.group, "")
 	f.s.Logout(ctx, f.admin)
 	if _, ok, _ := f.s.Elevated(ctx, f.admin); ok {
 		t.Fatal("sign-out ends elevation")
@@ -102,7 +102,7 @@ func TestAuditedAccessRenewsAndIsDisclosed(t *testing.T) {
 	if err := f.s.AuditPrivateAccess(ctx, f.admin, f.group, "t_1", f.kid.AccountID, "x"); !errors.Is(err, ErrNotElevated) {
 		t.Fatalf("access before elevating: %v", err)
 	}
-	f.s.Elevate(ctx, f.admin, goodPassword, f.group)
+	f.s.Elevate(ctx, f.admin, goodPassword, f.group, "")
 	if err := f.s.AuditPrivateAccess(ctx, f.admin, f.group, "t_1", f.kid.AccountID, "  "); !errors.Is(err, ErrNeedReason) {
 		t.Fatalf("no reason: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestAuditedAccessRenewsAndIsDisclosed(t *testing.T) {
 func TestGroupSwitchEndsElevation(t *testing.T) {
 	f := newAdminFx(t)
 	ctx := context.Background()
-	f.s.Elevate(ctx, f.admin, goodPassword, f.group)
+	f.s.Elevate(ctx, f.admin, goodPassword, f.group, "")
 	if err := f.s.OnGroupSwitch(ctx, f.admin, f.group); err != nil {
 		t.Fatal(err)
 	}
@@ -147,13 +147,13 @@ func TestWrongPasswordsAreThrottled(t *testing.T) {
 	ctx := context.Background()
 	elevLimit = elevationLimiter{}
 	for i := 0; i < 5; i++ {
-		f.s.Elevate(ctx, f.admin, "wrong password here", f.group)
+		f.s.Elevate(ctx, f.admin, "wrong password here", f.group, "")
 	}
-	if _, err := f.s.Elevate(ctx, f.admin, goodPassword, f.group); !errors.Is(err, ErrTooManyElevates) {
+	if _, err := f.s.Elevate(ctx, f.admin, goodPassword, f.group, ""); !errors.Is(err, ErrTooManyElevates) {
 		t.Fatalf("after five failures: %v", err)
 	}
 	*f.now = f.now.Add(11 * time.Minute)
-	if _, err := f.s.Elevate(ctx, f.admin, goodPassword, f.group); err != nil {
+	if _, err := f.s.Elevate(ctx, f.admin, goodPassword, f.group, ""); err != nil {
 		t.Fatalf("after the window: %v", err)
 	}
 }
