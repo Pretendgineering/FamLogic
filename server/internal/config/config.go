@@ -18,6 +18,7 @@ const DefaultPort = 8090
 // Environment variable names.
 const (
 	EnvDataDir   = "FAMLOGIC_DATA_DIR"
+	EnvKeyDir    = "FAMLOGIC_KEY_DIR"
 	EnvPort      = "FAMLOGIC_PORT"
 	EnvPublicURL = "FAMLOGIC_PUBLIC_URL"
 )
@@ -25,6 +26,7 @@ const (
 // Config is the validated deployment configuration.
 type Config struct {
 	DataDir   string
+	KeyDir    string // the separate key mount (spec OPEN-07)
 	Port      int
 	PublicURL string // empty when not set
 }
@@ -38,6 +40,11 @@ func Load(getenv func(string) string) (Config, error) {
 	c.DataDir = strings.TrimSpace(getenv(EnvDataDir))
 	if c.DataDir == "" {
 		problems = append(problems, EnvDataDir+" is not set. Set it to the folder where FamLogic keeps its data.")
+	}
+
+	c.KeyDir = strings.TrimSpace(getenv(EnvKeyDir))
+	if c.KeyDir == "" {
+		problems = append(problems, EnvKeyDir+" is not set. Set it to a folder on a separate mount, outside the data folder, that holds the master key.")
 	}
 
 	if raw := strings.TrimSpace(getenv(EnvPort)); raw != "" {
