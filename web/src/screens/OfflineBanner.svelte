@@ -3,7 +3,7 @@
   let open = $state(false);
 </script>
 
-<aside class="banner" role="status">
+<div class="banner" role="status">
   <button type="button" class="head" aria-expanded={open} onclick={() => (open = !open)}>
     <span>Offline</span>
     <span class="count">{pending === 0 ? 'nothing waiting' : `${pending} waiting to send`}</span>
@@ -17,7 +17,7 @@
       <li>Emergency alerts cannot be confirmed as delivered while you are offline.</li>
     </ul>
   {/if}
-</aside>
+</div>
 
 <style>
   .banner {
