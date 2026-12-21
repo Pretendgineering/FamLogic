@@ -21,30 +21,35 @@
 
 <style>
   .banner {
-    background: #efe7cf;
-    border: 1px solid #d8c88f;
-    border-radius: 0.7rem;
-    margin: 0 0 1rem;
-    color: var(--ink);
+    background: var(--c-surface-2);
+    border: 2px solid var(--c-secondary);
+    border-radius: var(--r-field);
+    margin: 0 0 var(--s4);
+    color: var(--c-text);
   }
   .head {
     all: unset;
     box-sizing: border-box;
     width: 100%;
+    min-height: var(--control-min);
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.6rem 0.9rem;
+    gap: var(--s4);
+    padding: 0 var(--s4);
     cursor: pointer;
     font-weight: 600;
   }
+  .head:focus-visible {
+    outline: 3px solid var(--c-accent);
+  }
   .count {
     font-weight: 400;
-    color: var(--quiet);
+    color: var(--c-muted);
   }
   ul {
     margin: 0;
-    padding: 0 1rem 0.8rem 2rem;
-    font-size: 0.9rem;
+    padding: 0 var(--s4) var(--s3) var(--s5);
+    font-size: var(--font-hint);
   }
 </style>
