@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Built locally only; nothing is pushed anywhere.
-      - run: docker build -t ghcr.io/pretendgineering/famlogic-v1:ci server
+      - run: docker build -f server/Dockerfile -t ghcr.io/pretendgineering/famlogic-v1:ci .
       - name: Start, check health, restart, check the data survived
         run: |
           docker volume create famlogic_ci_data
@@ -114,6 +114,8 @@ jobs:
           run
           wait_up
           curl -fs http://127.0.0.1:18091/readyz
+          curl -fs http://127.0.0.1:18091/ | grep -q '<div id="app">'
+          curl -fs http://127.0.0.1:18091/groups/anything | grep -q '<div id="app">'
           docker stop famlogic_ci
           docker rm famlogic_ci
           run

@@ -1,0 +1,9 @@
+.git
+**/node_modules
+android
+pebble
+docs
+conformance
+tools
+web/dist
+**/*.db

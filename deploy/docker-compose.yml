@@ -5,7 +5,8 @@ name: famlogic-v1
 services:
   server:
     build:
-      context: ../server
+      context: ..
+      dockerfile: server/Dockerfile
     image: ghcr.io/pretendgineering/famlogic-v1:dev
     restart: unless-stopped
     ports:
