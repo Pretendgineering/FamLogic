@@ -20,6 +20,8 @@ var (
 	ErrNone = errors.New("no saved layout")
 	// ErrConflict means the layout changed since the version the caller read.
 	ErrConflict = errors.New("the layout changed")
+	// ErrLocked means a Group Admin manages this Home and the member may not change it.
+	ErrLocked = errors.New("this Home is managed")
 	// ErrInvalid wraps the reason a layout was refused.
 	ErrInvalid = errors.New("invalid layout")
 )
@@ -40,6 +42,8 @@ type Layout struct {
 	Columns  int    `json:"columns"`
 	PageRows int    `json:"pageRows"`
 	Items    []Item `json:"items"`
+	// Managed is true while a Group Admin has locked this Home.
+	Managed bool `json:"managed"`
 }
 
 // Key names one layout of one member.
@@ -134,13 +138,40 @@ func (s *Service) Get(ctx context.Context, k Key) (Layout, error) {
 	if l.Items == nil {
 		l.Items = []Item{}
 	}
-	return l, nil
+	l.Managed, err = s.Locked(ctx, k)
+	return l, err
+}
+
+// Locked reports whether a Group Admin manages this Home.
+func (s *Service) Locked(ctx context.Context, k Key) (bool, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM home_locks WHERE membership_id = ? AND surface = ? AND mode = ?`,
+		k.MembershipID, k.Surface, k.Mode).Scan(&n)
+	return n > 0, err
 }
 
 // Save stores a layout if baseVersion is the current version (0 for the first
 // save) and returns it with its new version. savedBy is the membership that
 // made the change, which may differ from the owner once Home is managed.
 func (s *Service) Save(ctx context.Context, k Key, savedBy string, baseVersion int64, in Layout) (Layout, error) {
+	locked, err := s.Locked(ctx, k)
+	if err != nil {
+		return Layout{}, err
+	}
+	if locked {
+		return Layout{}, ErrLocked
+	}
+	return s.save(ctx, k, savedBy, baseVersion, in, nil)
+}
+
+// SaveManaged is a Group Admin saving someone else's Home. lock says whether it
+// stays locked for the member afterwards.
+func (s *Service) SaveManaged(ctx context.Context, k Key, adminMembershipID string, baseVersion int64, in Layout, lock bool) (Layout, error) {
+	return s.save(ctx, k, adminMembershipID, baseVersion, in, &lock)
+}
+
+func (s *Service) save(ctx context.Context, k Key, savedBy string, baseVersion int64, in Layout, lock *bool) (Layout, error) {
 	if err := s.Validate(in); err != nil {
 		return Layout{}, err
 	}
@@ -182,9 +213,25 @@ func (s *Service) Save(ctx context.Context, k Key, savedBy string, baseVersion i
 		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), at, savedBy); err != nil {
 		return Layout{}, err
 	}
+	if lock != nil {
+		if *lock {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO home_locks (membership_id, surface, mode, locked_by, locked_at) VALUES (?, ?, ?, ?, ?)
+				 ON CONFLICT (membership_id, surface, mode) DO UPDATE SET locked_by = excluded.locked_by, locked_at = excluded.locked_at`,
+				k.MembershipID, k.Surface, k.Mode, savedBy, at); err != nil {
+				return Layout{}, err
+			}
+		} else if _, err := tx.ExecContext(ctx,
+			`DELETE FROM home_locks WHERE membership_id = ? AND surface = ? AND mode = ?`, k.MembershipID, k.Surface, k.Mode); err != nil {
+			return Layout{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return Layout{}, err
 	}
 	in.Version = next
+	if lock != nil {
+		in.Managed = *lock
+	}
 	return in, nil
 }

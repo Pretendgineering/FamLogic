@@ -14,6 +14,7 @@ export type UnreadCounts = components['schemas']['UnreadCounts'];
 export type ChangeList = components['schemas']['ChangeList'];
 export type HomeLayout = components['schemas']['HomeLayout'];
 export type HomeItem = components['schemas']['HomeItem'];
+export type HomeStarters = components['schemas']['HomeStarters'];
 
 export class ApiError extends Error {
   constructor(
@@ -75,6 +76,7 @@ export class Api {
       throw e;
     }
   }
+  homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
   putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[] }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
   logout = () => this.call<void>('DELETE', '/v1/session');

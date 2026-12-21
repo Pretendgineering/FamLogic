@@ -15,6 +15,8 @@ import (
 type Home interface {
 	Get(ctx context.Context, k homelayout.Key) (homelayout.Layout, error)
 	Save(ctx context.Context, k homelayout.Key, savedBy string, baseVersion int64, in homelayout.Layout) (homelayout.Layout, error)
+	SaveManaged(ctx context.Context, k homelayout.Key, adminMembershipID string, baseVersion int64, in homelayout.Layout, lock bool) (homelayout.Layout, error)
+	Starters(ctx context.Context, membershipID string) (string, []homelayout.Starter, error)
 }
 
 func homeLayout(l homelayout.Layout) HomeLayout {
@@ -22,7 +24,7 @@ func homeLayout(l homelayout.Layout) HomeLayout {
 	for _, i := range l.Items {
 		items = append(items, HomeItem{Id: i.ID, Tile: i.Tile, W: i.W, H: i.H, Col: i.Col, Row: i.Row})
 	}
-	return HomeLayout{Version: l.Version, Columns: l.Columns, PageRows: l.PageRows, Items: items}
+	return HomeLayout{Version: l.Version, Columns: l.Columns, PageRows: l.PageRows, Items: items, Managed: l.Managed}
 }
 
 func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
@@ -89,10 +91,130 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 		}
 		saved, err := h.Save(r.Context(), k, sum.MembershipID, in.BaseVersion, l)
 		switch {
+		case errors.Is(err, homelayout.ErrLocked):
+			writeError(w, http.StatusForbidden, "a group admin manages your Home and has locked it")
 		case errors.Is(err, homelayout.ErrInvalid):
 			writeError(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, homelayout.ErrConflict):
 			writeError(w, http.StatusConflict, "your layout changed somewhere else; reload it")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusOK, homeLayout(saved))
+		}
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/home/starters", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		sum, err := gs.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))
+		if errors.Is(err, groups.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "no such group")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		if sum.Suspended || sum.DeletionState != "" {
+			writeError(w, http.StatusForbidden, "you cannot use this group right now")
+			return
+		}
+		suggested, list, err := h.Starters(r.Context(), sum.MembershipID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		out := HomeStarters{Suggested: suggested, Templates: make([]HomeStarter, 0, len(list))}
+		for _, t := range list {
+			tl := make([]HomeStarterTile, 0, len(t.Tiles))
+			for _, x := range t.Tiles {
+				tl = append(tl, HomeStarterTile{Tile: x.Tile, Size: x.Size})
+			}
+			out.Templates = append(out.Templates, HomeStarter{Id: t.ID, Label: t.Label, Tiles: tl})
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+
+	// A Group Admin manages another member's Home. The target must be an active
+	// member of the same group, and the caller must be a Group Admin of it.
+	managed := func(w http.ResponseWriter, r *http.Request, p identity.Principal) (homelayout.Key, groups.Summary, bool) {
+		sum, err := gs.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))
+		if errors.Is(err, groups.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "no such group")
+			return homelayout.Key{}, sum, false
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return homelayout.Key{}, sum, false
+		}
+		if !sum.IsGroupAdmin || sum.Suspended || sum.DeletionState != "" {
+			writeError(w, http.StatusForbidden, "only a group admin can manage someone else's Home")
+			return homelayout.Key{}, sum, false
+		}
+		members, err := gs.Members(r.Context(), p.AccountID, r.PathValue("groupId"))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return homelayout.Key{}, sum, false
+		}
+		found := false
+		for _, m := range members {
+			if m.MembershipID == r.PathValue("membershipId") {
+				found = true
+			}
+		}
+		if !found {
+			writeError(w, http.StatusNotFound, "no such member")
+			return homelayout.Key{}, sum, false
+		}
+		q := r.URL.Query()
+		surface, mode := q.Get("surface"), q.Get("mode")
+		if surface != "phone" && surface != "tablet" && surface != "desktop" {
+			writeError(w, http.StatusBadRequest, "surface must be phone, tablet or desktop")
+			return homelayout.Key{}, sum, false
+		}
+		if mode != "standard" && mode != "easy" {
+			writeError(w, http.StatusBadRequest, "mode must be standard or easy")
+			return homelayout.Key{}, sum, false
+		}
+		return homelayout.Key{MembershipID: r.PathValue("membershipId"), Surface: surface, Mode: mode}, sum, true
+	}
+	mux.HandleFunc("GET /v1/groups/{groupId}/members/{membershipId}/home", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		k, _, ok := managed(w, r, p)
+		if !ok {
+			return
+		}
+		l, err := h.Get(r.Context(), k)
+		switch {
+		case errors.Is(err, homelayout.ErrNone):
+			writeError(w, http.StatusNotFound, "no saved layout")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusOK, homeLayout(l))
+		}
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/members/{membershipId}/home", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		k, sum, ok := managed(w, r, p)
+		if !ok {
+			return
+		}
+		if sum.Archived {
+			writeError(w, http.StatusConflict, "this group is archived and read-only")
+			return
+		}
+		var in SaveMemberHomeRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send baseVersion, columns, pageRows, items and locked")
+			return
+		}
+		l := homelayout.Layout{Columns: in.Columns, PageRows: in.PageRows}
+		for _, i := range in.Items {
+			l.Items = append(l.Items, homelayout.Item{ID: i.Id, Tile: i.Tile, W: i.W, H: i.H, Col: i.Col, Row: i.Row})
+		}
+		saved, err := h.SaveManaged(r.Context(), k, sum.MembershipID, in.BaseVersion, l, in.Locked)
+		switch {
+		case errors.Is(err, homelayout.ErrInvalid):
+			writeError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, homelayout.ErrConflict):
+			writeError(w, http.StatusConflict, "that Home changed somewhere else; reload it")
 		case err != nil:
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 		default:

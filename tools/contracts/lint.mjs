@@ -20,6 +20,7 @@ for (const [file, schema] of [
   ['capabilities.yaml', 'schemas/capabilities.schema.json'],
   ['settings.yaml', 'schemas/settings.schema.json'],
   ['tiles.yaml', 'schemas/tiles.schema.json'],
+  ['home-templates.yaml', 'schemas/home-templates.schema.json'],
 ]) {
   const validate = ajv.compile(JSON.parse(read(schema)));
   if (!validate(parse(read(file)))) fail(`${file}: ${ajv.errorsText(validate.errors)}`);
@@ -29,6 +30,17 @@ for (const dir of ['records', 'events']) {
   for (const f of readdirSync(path.join(root, dir)).filter((n) => n.endsWith('.json'))) {
     try { new Ajv({ strict: true }).compile(JSON.parse(read(`${dir}/${f}`))); }
     catch (e) { fail(`${dir}/${f}: ${e.message}`); }
+  }
+}
+// Home templates: unique ids, and every suggestion names a real template and a real preset.
+{
+  const t = parse(read('home-templates.yaml'));
+  const tids = t.templates.map((x) => x.id);
+  if (new Set(tids).size !== tids.length) fail('home-templates.yaml has a duplicate template id');
+  const presets = new Set(parse(read('capabilities.yaml')).presets.map((p) => p.id));
+  for (const [preset, tpl] of Object.entries(t.suggest)) {
+    if (!presets.has(preset)) fail(`home-templates.yaml suggests for unknown preset ${preset}`);
+    if (!tids.includes(tpl)) fail(`home-templates.yaml suggests unknown template ${tpl}`);
   }
 }
 // Capability ids are unique.

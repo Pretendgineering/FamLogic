@@ -410,10 +410,32 @@ type HomeItem struct {
 
 // HomeLayout defines model for HomeLayout.
 type HomeLayout struct {
-	Columns  int        `json:"columns"`
-	Items    []HomeItem `json:"items"`
-	PageRows int        `json:"pageRows"`
-	Version  int64      `json:"version"`
+	Columns int        `json:"columns"`
+	Items   []HomeItem `json:"items"`
+
+	// Managed True while a Group Admin has locked this Home. A locked Home cannot be changed by its owner.
+	Managed  bool  `json:"managed"`
+	PageRows int   `json:"pageRows"`
+	Version  int64 `json:"version"`
+}
+
+// HomeStarter defines model for HomeStarter.
+type HomeStarter struct {
+	Id    string            `json:"id"`
+	Label string            `json:"label"`
+	Tiles []HomeStarterTile `json:"tiles"`
+}
+
+// HomeStarterTile defines model for HomeStarterTile.
+type HomeStarterTile struct {
+	Size string `json:"size"`
+	Tile string `json:"tile"`
+}
+
+// HomeStarters defines model for HomeStarters.
+type HomeStarters struct {
+	Suggested string        `json:"suggested"`
+	Templates []HomeStarter `json:"templates"`
 }
 
 // Invitation defines model for Invitation.
@@ -639,6 +661,15 @@ type SaveHomeRequest struct {
 	PageRows    int        `json:"pageRows"`
 }
 
+// SaveMemberHomeRequest defines model for SaveMemberHomeRequest.
+type SaveMemberHomeRequest struct {
+	BaseVersion int64      `json:"baseVersion"`
+	Columns     int        `json:"columns"`
+	Items       []HomeItem `json:"items"`
+	Locked      bool       `json:"locked"`
+	PageRows    int        `json:"pageRows"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -747,6 +778,18 @@ type PutHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// GetMemberHomeParams defines parameters for GetMemberHome.
+type GetMemberHomeParams struct {
+	Surface string `form:"surface" json:"surface"`
+	Mode    string `form:"mode" json:"mode"`
+}
+
+// PutMemberHomeParams defines parameters for PutMemberHome.
+type PutMemberHomeParams struct {
+	Surface string `form:"surface" json:"surface"`
+	Mode    string `form:"mode" json:"mode"`
+}
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -767,6 +810,9 @@ type PutHomeJSONRequestBody = SaveHomeRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
+
+// PutMemberHomeJSONRequestBody defines body for PutMemberHome for application/json ContentType.
+type PutMemberHomeJSONRequestBody = SaveMemberHomeRequest
 
 // SetMemberOverrideJSONRequestBody defines body for SetMemberOverride for application/json ContentType.
 type SetMemberOverrideJSONRequestBody = SetOverrideRequest

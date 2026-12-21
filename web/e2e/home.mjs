@@ -38,10 +38,11 @@ function problem(l) {
   return null;
 }
 
-async function start(hasTouch = false) {
+async function start(hasTouch = false, seeded = true) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 1800 }, hasTouch, isMobile: hasTouch });
   const page = await ctx.newPage();
-  const state = { layout: null, version: 0, puts: [] };
+  const state = { layout: null, version: 0, puts: [], managed: false };
+  if (seeded) { state.layout = { columns: 4, pageRows: 6, items: [{ id: 'clock-1', tile: 'clock', w: 2, h: 1, col: 0, row: 0 }, { id: 'group-1', tile: 'group.summary', w: 2, h: 1, col: 2, row: 0 }] }; state.version = 1; }
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const u = new URL(route.request().url());
@@ -51,6 +52,10 @@ async function start(hasTouch = false) {
     if (u.pathname === '/v1/unread') return json({ counts: {} });
     if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
+    if (u.pathname === '/v1/groups/g1/home/starters') return json({ suggested: 'family-overview', templates: [
+      { id: 'family-overview', label: 'Family overview', tiles: [{ tile: 'group.summary', size: '2x1' }, { tile: 'clock', size: '2x1' }] },
+      { id: 'minimal', label: 'Minimal', tiles: [{ tile: 'clock', size: '2x1' }] },
+      { id: 'blank', label: 'Blank', tiles: [] }] });
     if (u.pathname === '/v1/groups/g1/home') {
       if (route.request().method() === 'PUT') {
         const body = route.request().postDataJSON();
@@ -58,10 +63,10 @@ async function start(hasTouch = false) {
         if (body.baseVersion !== state.version) return json({ error: 'changed' }, 409);
         state.version += 1;
         state.layout = body;
-        return json({ version: state.version, columns: body.columns, pageRows: body.pageRows, items: body.items });
+        return json({ version: state.version, columns: body.columns, pageRows: body.pageRows, items: body.items, managed: false });
       }
       if (!state.layout) return json({ error: 'no saved layout' }, 404);
-      return json({ version: state.version, columns: state.layout.columns, pageRows: state.layout.pageRows, items: state.layout.items });
+      return json({ version: state.version, columns: state.layout.columns, pageRows: state.layout.pageRows, items: state.layout.items, managed: state.managed });
     }
     return route.abort();
   });
@@ -147,6 +152,37 @@ const placed = (state, tile) => state.layout?.items.find((i) => i.tile === tile)
   await settle(page);
   check(placed(state, 'clock')?.row === 2, `touch hold-drag put the clock on row ${placed(state, 'clock')?.row}, expected 2`);
   check(!problem(state.layout), `touch drag saved an invalid layout: ${problem(state.layout)}`);
+  await ctx.close();
+}
+
+// --- starter picker, Blank kept empty, managed Home -----------------------------
+{
+  const { ctx, page, state } = await start(false, false);
+  check(await page.locator('text=Start from').count() === 1, 'first run did not offer a starter');
+  check(await page.locator('.starter select').inputValue() === 'family-overview', 'the suggested starter was not preselected');
+  check(await page.locator('button:has-text("Arrange")').count() === 0, 'Arrange was offered while choosing a starter');
+  await page.locator('.starter select').selectOption('blank');
+  check(await page.locator('.tile').count() === 0, 'the Blank preview still showed tiles');
+  check(state.puts.length === 0, 'previewing a starter saved something');
+  await page.click('button:has-text("Use this layout")');
+  await settle(page);
+  check(state.puts.length === 1 && state.layout?.items.length === 0, 'Blank was not saved as an empty layout');
+  // Reload: an intentionally empty Home is kept, not replaced by the default or the picker.
+  await page.reload();
+  await page.waitForSelector('section[aria-label=Home]');
+  await page.waitForSelector('text=empty on purpose');
+  check(await page.locator('text=Start from').count() === 0, 'the picker came back after Blank was saved');
+  await ctx.close();
+}
+{
+  const { ctx, page, state } = await start();
+  state.layout = { columns: 4, pageRows: 6, items: [{ id: 'clock-1', tile: 'clock', w: 2, h: 1, col: 0, row: 0 }] };
+  state.version = 3;
+  state.managed = true;
+  await page.reload();
+  await page.waitForSelector('text=Managed by a group admin');
+  check(await page.locator('button:has-text("Arrange")').count() === 0, 'a managed Home offered Arrange');
+  check(await page.locator('text=Start from').count() === 0, 'a managed Home offered a starter');
   await ctx.close();
 }
 

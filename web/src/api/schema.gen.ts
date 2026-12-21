@@ -262,6 +262,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/home/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The starter layouts I can choose from
+         * @description Starter templates are starting points, never role restrictions: any of
+         *     them can be chosen, including Blank. Tiles for modules that are off,
+         *     unauthorised or not built are already left out. `suggested` is the one
+         *     that fits my role preset.
+         */
+        get: operations["homeStarters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/members/{membershipId}/home": {
+        parameters: {
+            query: {
+                surface: "phone" | "tablet" | "desktop";
+                mode: "standard" | "easy";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A member's saved Home, as a Group Admin
+         * @description Only a Group Admin of this group may ask. 404 also covers a member who has no saved layout yet.
+         */
+        get: operations["getMemberHome"];
+        /**
+         * Save a member's Home, as a Group Admin, optionally locking it
+         * @description Saves the whole layout for that member, checked like their own saves.
+         *     `locked` keeps the member from changing it until a Group Admin unlocks
+         *     it. A member whose Home is locked sees it marked as managed.
+         */
+        put: operations["putMemberHome"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/open": {
         parameters: {
             query?: never;
@@ -1035,9 +1090,32 @@ export interface components {
         HomeLayout: {
             /** Format: int64 */
             version: number;
+            /** @description True while a Group Admin has locked this Home. A locked Home cannot be changed by its owner. */
+            managed: boolean;
             columns: number;
             pageRows: number;
             items: components["schemas"]["HomeItem"][];
+        };
+        SaveMemberHomeRequest: {
+            /** Format: int64 */
+            baseVersion: number;
+            columns: number;
+            pageRows: number;
+            locked: boolean;
+            items: components["schemas"]["HomeItem"][];
+        };
+        HomeStarterTile: {
+            tile: string;
+            size: string;
+        };
+        HomeStarter: {
+            id: string;
+            label: string;
+            tiles: components["schemas"]["HomeStarterTile"][];
+        };
+        HomeStarters: {
+            suggested: string;
+            templates: components["schemas"]["HomeStarter"][];
         };
         SaveHomeRequest: {
             /** Format: int64 */
@@ -1896,6 +1974,64 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description My membership here is suspended, the group is being deleted, or a Group Admin manages this Home and has locked it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The layout changed since baseVersion, or the group is archived. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    homeStarters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeStarters"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description My membership here is suspended or the group is being deleted. */
             403: {
                 headers: {
@@ -1906,6 +2042,125 @@ export interface operations {
                 };
             };
             /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMemberHome: {
+        parameters: {
+            query: {
+                surface: "phone" | "tablet" | "desktop";
+                mode: "standard" | "easy";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeLayout"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I am not a Group Admin of this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or member, or no layout saved yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putMemberHome: {
+        parameters: {
+            query: {
+                surface: "phone" | "tablet" | "desktop";
+                mode: "standard" | "easy";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMemberHomeRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeLayout"];
+                };
+            };
+            /** @description The layout is not valid, with the reason. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I am not a Group Admin of this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or member. */
             404: {
                 headers: {
                     [name: string]: unknown;
