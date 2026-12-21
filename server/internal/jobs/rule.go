@@ -494,3 +494,18 @@ func (r *Rule) periodAnchor(dt civil, k int) civil {
 	}
 	return civil{y: dt.y + n, mo: 1, d: 1}
 }
+
+// EndedBefore returns a copy of the rule that stops before the occurrence at
+// l, for splitting a series: "this and following" ends the old series just
+// before the first changed occurrence. COUNT is dropped for an UNTIL, which
+// keeps the earlier occurrences exactly as they were.
+func (r *Rule) EndedBefore(l Local) *Rule {
+	cp := *r
+	cp.Count = 0
+	prev := l.Plus(-time.Second)
+	if l.dateOnly {
+		prev = l.Plus(-24 * time.Hour)
+	}
+	cp.Until = &Until{c: prev.c, dateOnly: l.dateOnly}
+	return &cp
+}

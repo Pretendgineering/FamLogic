@@ -1125,6 +1125,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/tasks/{taskId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tick or untick one checklist item
+         * @description Anyone who may complete the task may tick it. The item records who ticked it and when.
+         */
+        put: operations["setTaskItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/uncheck-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear every tick so a list can be used again
+         * @description This is an edit, so it needs the edit grant.
+         */
+        post: operations["uncheckAllTaskItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview or apply a change of kind
+         * @description The kind follows what a task holds (a repeat and items). This shows what converting would do. When something would be removed nothing changes until confirmed is true. Identity, owner, assignments, sharing, history and links stay.
+         */
+        post: operations["convertTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        /** Saved versions of a task, newest first */
+        get: operations["listTaskVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/versions/{revision}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an earlier version back
+         * @description Restores the contents as a new revision. Completion state and history stay, so a restore never erases a completion or awards it twice. Owners restore their own tasks and a Group Admin restores shared ones.
+         */
+        post: operations["restoreTaskVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}/restore": {
         parameters: {
             query?: never;
@@ -1536,6 +1650,10 @@ export interface components {
             id: string;
             text: string;
             done: boolean;
+            /** @description Membership id of who checked it. Empty while unchecked. */
+            by?: string;
+            /** @description When it was checked. */
+            at?: string;
         };
         TaskItemInput: {
             /** @description Leave out for a new item. */
@@ -1553,7 +1671,7 @@ export interface components {
             /** @description Membership id. */
             by: string;
             /** @enum {string} */
-            action: "created" | "completed" | "reopened" | "assigned" | "overridden";
+            action: "created" | "completed" | "reopened" | "assigned" | "overridden" | "converted" | "restored";
             /** @description The reason, for an override. */
             note?: string;
         };
@@ -1636,6 +1754,47 @@ export interface components {
             baseRevision: number;
             changeId: string;
             assignees: string[];
+        };
+        SetTaskItemRequest: {
+            baseRevision: number;
+            changeId: string;
+            done: boolean;
+        };
+        ConvertTaskRequest: {
+            baseRevision: number;
+            changeId: string;
+            /** @enum {string} */
+            to: "single" | "checklist" | "chore" | "routine";
+            repeat?: components["schemas"]["TaskRepeat"];
+            addItems?: string[];
+            /** @description Required when the plan removes something. */
+            confirmed?: boolean;
+            /** @description Only show the plan. */
+            preview?: boolean;
+        };
+        ConvertPlan: {
+            from: string;
+            to: string;
+            changes: string[];
+            loses: string[];
+            needsConfirmation: boolean;
+        };
+        ConvertTaskResult: {
+            applied: boolean;
+            plan: components["schemas"]["ConvertPlan"];
+            task?: components["schemas"]["Task"];
+        };
+        TaskVersion: {
+            revision: number;
+            changedBy: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        TaskVersionList: {
+            versions: components["schemas"]["TaskVersion"][];
+        };
+        RestoreTaskVersionRequest: {
+            changeId: string;
         };
     };
     responses: never;
@@ -4844,6 +5003,346 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetPrerequisitesRequest"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or task, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is archived, or the change could not be merged. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTaskItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTaskItemRequest"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or task, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is archived, or the change could not be merged. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uncheckAllTaskItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or task, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is archived, or the change could not be merged. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    convertTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description The plan, and the task when it was applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertTaskResult"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or task, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is archived, or the change could not be merged. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTaskVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskVersionList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or task, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    restoreTaskVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreTaskVersionRequest"];
             };
         };
         responses: {

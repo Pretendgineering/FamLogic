@@ -30,6 +30,18 @@ tiles:
     empty: You are not in a usable group yet
     denied: You no longer have access to this group
     easy: true
+  - id: tasks.mine
+    label: My tasks
+    module: tasks
+    sizes: [2x1, 2x2, 4x2]
+    minimum: 2x1
+    essential:
+      2x1: How many tasks are open for you and the first one
+      2x2: Up to four open tasks for you
+      4x2: Up to four open tasks for you, with due times
+    empty: Nothing to do right now
+    denied: You cannot see tasks in this group
+    easy: true
   - id: note
     label: Note
     sizes: [2x1, 2x2, 4x2]

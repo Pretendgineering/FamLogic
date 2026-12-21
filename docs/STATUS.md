@@ -19,10 +19,11 @@ This is where the build stands, kept in the repository so a new session or agent
 | S07 Delivery core (settings catalog, outbox, modes and quiet hours, SSE, Web Push) | Done | 89 to 92, 93 |
 | S08 Client base | Approved by Taylor 21 December 2026, in progress (issue 95): task 1 serving the web app from the server image (PR 102) done; task 2 web sign-in and first-run setup (PR 103) done; task 3 web groups and switcher (PR 104) done; task 4 change feed and live hints (PR 105) done; task 5 offline outbox (PR 106) done; task 6 Android sign-in and group switch logic (this PR, screens wait for S09); task 5 offline outbox (issue 100) in review; task 6 (issue 101: Android) not started | |
 | S09 Design system | Approved by Taylor 21 December 2026, in progress (issue 108): task 1 design tokens (PR 114) done; task 2 web components (PR 115) done; task 3 web shell on the design system (PR 116) done; task 4 Android tokens done with task 1; task 5 accessibility checks (this PR) | Taylor's review of the proposed token values; S10 needs a go-ahead |
-| S11 Tasks core | Approved by Taylor 21 December 2026, in progress (issue 134): task 1 tasks area, record and server service (PR 143) done; task 2 tasks API (PR 144); task 3 prerequisites (this PR) | S11 tasks 4 to 6 |
+| S11 Tasks core | Approved by Taylor 21 December 2026, built (issue 134): task 1 tasks area, record and server service (PR 143) done; task 2 tasks API (PR 144); task 3 prerequisites (PR 146); task 4 checklists and conversion (PR 148); task 5 web Tasks screen (PR 150); task 6 Home tile and checks (this PR); S11 built for the web | S12, S13 follow-ups, Android screens |
 | S10 Home | Approved by Taylor 21 December 2026, built (issue 119): task 1 tile catalog (PR 126) done; task 2 grid engine (PR 127) done; task 3 saved layouts on the server (PR 128) done; task 4 web Home (PR 129) done; task 5 starter templates and managed Home (PR 130) done; task 6 simulator and UI-02 checks (this PR) | S11 needs Taylor's go-ahead |
-| S13 Recurrence | Approved by Taylor 21 December 2026, in progress (issue 133): task 1 RRULE engine in named time zones (PR 142) done; task 2 job table, leases, catch-up and the scheduler loop (this PR); task 3 TIME-01 simulations | |
-| S11, S12, S14 to S37 | S11 is being built by another session; the rest are not started | |
+| S13 Recurrence | Approved by Taylor 21 December 2026, in progress (issue 133): task 1 RRULE engine in named time zones (PR 142) done; task 2 job table, leases, catch-up and the scheduler loop (PR 145) done; task 3 TIME-01 simulations through the engine (this PR). Nothing uses the engine yet: chores (S14), routines (S15), tools (S16) and calendar (S17) register handlers | |
+| S17 Calendar | Approved by Taylor 21 December 2026 (issue 151; the go-ahead came through the project coordinator from Taylor's build-order message): task 1 calendars, events, exceptions and splits on the server (this PR); next: API and contract, layer preferences, invitations, reminders, feeds, screens | |
+| S11, S12, S14 to S16, S18 to S37 | S11 is being built by another session; the rest are not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.
 
@@ -38,7 +39,7 @@ Partly. The container serves the web app, and in a browser you can already do fi
 
 ## What exists in the server (`server/internal`)
 
-`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, migrations 0001 to 0026; **next free number is 0027, check `main` before using it**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `jobs` (S13: RRULE engine, durable job table, leases, catch-up), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
+`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, migrations 0001 to 0026; **next free number is 0027, check `main` before using it**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `calendar` (S17: calendars, events, occurrences), `jobs` (S13: RRULE engine, durable job table, leases, catch-up), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
 
 ## Priorities and order (Taylor, 21 December 2026)
 

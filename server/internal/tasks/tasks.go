@@ -51,6 +51,9 @@ type Item struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
 	Done bool   `json:"done"`
+	// By and At say who checked it and when; empty while unchecked.
+	By string `json:"by,omitempty"`
+	At string `json:"at,omitempty"`
 }
 
 // Entry is one line of a task's history.
@@ -312,3 +315,5 @@ func (s *Service) Get(ctx context.Context, a Actor, id string) (Task, error) {
 	}
 	return fromRecord(r), nil
 }
+
+func newItemID(s *Service) string { return ids.New("ti", s.now()) }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -172,4 +173,43 @@ func TestTasksAPI(t *testing.T) {
 	if rec.Code != 200 || string(over.Status) != "done" || over.History[len(over.History)-1].Note == nil {
 		t.Fatalf("override: %d %s", rec.Code, rec.Body.String())
 	}
+	// Checklist ticks, conversion preview and confirmation, and restore from history.
+	var groc Task
+	rec = do(h, "POST", base, rt.Token, map[string]any{"title": "Groceries", "items": []string{"Milk", "Eggs"}, "audience": map[string]any{"kind": "everyone"}, "changeId": "k1"})
+	read(rec.Body.Bytes(), &groc)
+	rec = do(h, "PUT", base+"/"+groc.Id+"/items/"+groc.Items[0].Id, ct.Token, map[string]any{"baseRevision": groc.Revision, "changeId": "k2", "done": true})
+	var ticked Task
+	read(rec.Body.Bytes(), &ticked)
+	if rec.Code != 200 || !ticked.Items[0].Done || ticked.Items[0].By == nil || *ticked.Items[0].By != mem["Casey"] {
+		t.Fatalf("tick: %d %s", rec.Code, rec.Body.String())
+	}
+	var res ConvertTaskResult
+	rec = do(h, "POST", base+"/"+groc.Id+"/convert", rt.Token, map[string]any{"baseRevision": ticked.Revision, "changeId": "k3", "to": "single"})
+	read(rec.Body.Bytes(), &res)
+	if rec.Code != 200 || res.Applied || !res.Plan.NeedsConfirmation || len(res.Plan.Loses) != 1 {
+		t.Fatalf("unconfirmed conversion should only show the plan: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", base+"/"+groc.Id+"/convert", rt.Token, map[string]any{"baseRevision": ticked.Revision, "changeId": "k4", "to": "single", "confirmed": true})
+	res = ConvertTaskResult{}
+	read(rec.Body.Bytes(), &res)
+	if rec.Code != 200 || !res.Applied || res.Task == nil || string(res.Task.Kind) != "single" || len(res.Task.Items) != 0 {
+		t.Fatalf("confirmed conversion: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/"+groc.Id+"/convert", rt.Token, map[string]any{"baseRevision": res.Task.Revision, "changeId": "k5", "to": "chore"}); rec.Code != 400 {
+		t.Fatalf("a chore with no repeat: %d", rec.Code)
+	}
+	var vl TaskVersionList
+	rec = do(h, "GET", base+"/"+groc.Id+"/versions", rt.Token, nil)
+	read(rec.Body.Bytes(), &vl)
+	if rec.Code != 200 || len(vl.Versions) < 3 {
+		t.Fatalf("versions: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", base+"/"+groc.Id+"/versions/"+itoa(groc.Revision)+"/restore", rt.Token, map[string]any{"changeId": "k6"})
+	var back Task
+	read(rec.Body.Bytes(), &back)
+	if rec.Code != 200 || string(back.Kind) != "checklist" || len(back.Items) != 2 {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body.String())
+	}
 }
+
+func itoa(n int) string { return strconv.Itoa(n) }

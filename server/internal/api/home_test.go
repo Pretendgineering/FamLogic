@@ -190,7 +190,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	}
 	for _, tpl := range st.Templates {
 		for _, x := range tpl.Tiles {
-			if x.Tile != "clock" && x.Tile != "group.summary" {
+			if x.Tile != "clock" && x.Tile != "group.summary" && x.Tile != "tasks.mine" {
 				t.Fatalf("template %s kept %s, which is not built", tpl.Id, x.Tile)
 			}
 		}

@@ -7,10 +7,10 @@ version: 1
 templates:
   - id: family-overview
     label: Family overview
-    tiles: [group.summary 2x1, calendar 2x2, weather 2x1, tasks 2x2, map 2x2, meals 2x1, bulletin 2x2]
+    tiles: [group.summary 2x1, calendar 2x2, weather 2x1, tasks.mine 2x2, map 2x2, meals 2x1, bulletin 2x2]
   - id: productivity
     label: Productivity
-    tiles: [group.summary 2x1, tasks 2x2, checklists 2x2, calendar 2x2, routines 2x2, reminders 2x1]
+    tiles: [group.summary 2x1, tasks.mine 2x2, checklists 2x2, calendar 2x2, routines 2x2, reminders 2x1]
   - id: household
     label: Household management
     tiles: [group.summary 2x1, meals 2x1, shopping 2x2, budget 2x1, maintenance 2x1, calendar 2x2]

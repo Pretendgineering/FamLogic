@@ -12,13 +12,14 @@
   import Clock from './tiles/Clock.svelte';
   import GroupSummary from './tiles/GroupSummary.svelte';
   import Empty from './tiles/Empty.svelte';
+  import TasksMine from './tiles/TasksMine.svelte';
 
-  let { api, group, unread }: { api: Api; group: GroupMembership; unread: number } = $props();
+  let { api, group, unread, refresh = 0 }: { api: Api; group: GroupMembership; unread: number; refresh?: number } = $props();
 
   type CatalogTile = { id: string; label: string; sizes: string[]; empty: string };
   const catalog = catalogFile.tiles as CatalogTile[];
   // Tiles whose own settings are not built yet stay out of the add list.
-  const addable = catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary');
+  const addable = catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary' || t.id === 'tasks.mine');
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -372,6 +373,8 @@
               <Clock w={item.w} h={item.h} />
             {:else if item.tile === 'group.summary'}
               <GroupSummary w={item.w} h={item.h} groupName={group.groupName} displayName={group.displayName} {unread} />
+            {:else if item.tile === 'tasks.mine'}
+              <TasksMine {api} groupId={group.groupId} membershipId={group.membershipId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
             {:else}
               <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
             {/if}

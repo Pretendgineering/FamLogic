@@ -32,7 +32,7 @@ func fromRecord(r records.Record) Task {
 		for _, x := range l {
 			if m, ok := x.(map[string]any); ok {
 				d, _ := m["done"].(bool)
-				t.Items = append(t.Items, Item{ID: str(m, "id"), Text: str(m, "text"), Done: d})
+				t.Items = append(t.Items, Item{ID: str(m, "id"), Text: str(m, "text"), Done: d, By: str(m, "by"), At: str(m, "at")})
 			}
 		}
 	}
