@@ -12,7 +12,7 @@
   import TaskEditor from './TaskEditor.svelte';
   import { kindTab, showTime, tabs } from './kinds';
 
-  let { api, group, refresh }: { api: Api; group: GroupMembership; refresh: number } = $props();
+  let { api, group, refresh, onchanged }: { api: Api; group: GroupMembership; refresh: number; onchanged?: () => void } = $props();
 
   let tab = $state<TaskTab>('tasks');
   let all = $state<Task[]>([]);
@@ -67,6 +67,7 @@
       quick = '';
       firstItem = '';
       await load();
+      onchanged?.();
     } catch (err) {
       error = err instanceof ApiError ? err.message : 'Could not add that.';
     } finally {
@@ -81,6 +82,7 @@
       if (t.status === 'done') await api.reopenTask(group.groupId, t.id, t.revision, newChangeId());
       else await api.completeTask(group.groupId, t.id, t.revision, newChangeId());
       await load();
+      onchanged?.();
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not change that.';
       await load();
@@ -91,6 +93,7 @@
     try {
       await api.setTaskItem(group.groupId, t.id, itemId, t.revision, newChangeId(), done);
       await load();
+      onchanged?.();
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not change that.';
       await load();
@@ -101,6 +104,7 @@
     try {
       await api.deleteTask(group.groupId, t.id);
       await load();
+      onchanged?.();
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not delete that.';
     }
@@ -193,14 +197,14 @@
     task={editing === 'new' ? null : editing}
     {members}
     others={all}
-    onsaved={() => { editing = null; void load(); }}
+    onsaved={() => { editing = null; void load().then(() => onchanged?.()); }}
     onconvert={(t) => { editing = null; converting = t; }}
     ondelete={(t) => void remove(t)}
     onclose={() => (editing = null)}
   />
 {/if}
 {#if converting}
-  <ConvertDialog {api} groupId={group.groupId} task={converting} ondone={() => { converting = null; void load(); }} onclose={() => (converting = null)} />
+  <ConvertDialog {api} groupId={group.groupId} task={converting} ondone={() => { converting = null; void load().then(() => onchanged?.()); }} onclose={() => (converting = null)} />
 {/if}
 
 <style>

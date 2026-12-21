@@ -7,6 +7,7 @@ object TileCatalog {
     val tiles: List<TileInfo> = listOf(
         TileInfo("clock", "Clock", "Shows the time on this device"),
         TileInfo("group.summary", "This group", "You are not in a usable group yet"),
+        TileInfo("tasks.mine", "My tasks", "Nothing to do right now"),
         TileInfo("note", "Note", "Tap to write a note")
     )
 

@@ -8,7 +8,7 @@
         "group.summary 2x1",
         "calendar 2x2",
         "weather 2x1",
-        "tasks 2x2",
+        "tasks.mine 2x2",
         "map 2x2",
         "meals 2x1",
         "bulletin 2x2"
@@ -19,7 +19,7 @@
       "label": "Productivity",
       "tiles": [
         "group.summary 2x1",
-        "tasks 2x2",
+        "tasks.mine 2x2",
         "checklists 2x2",
         "calendar 2x2",
         "routines 2x2",
