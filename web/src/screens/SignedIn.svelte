@@ -12,6 +12,7 @@
   import Banner from '../ui/Banner.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import Home from '../home/Home.svelte';
+  import Simulator from '../home/Simulator.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -24,6 +25,7 @@
   let newName = $state('');
   let newDisplay = $state('');
   let busy = $state(false);
+  let managing = $state(false);
   let liveState = $state<LiveState>('connecting');
   let changesSeen = $state(0);
   let browserOnline = $state(navigator.onLine);
@@ -145,6 +147,10 @@
 
 {#if !loading && active}
   <Home {api} group={active} unread={unread[active.groupId] ?? 0} />
+  {#if active.isGroupAdmin}
+    <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
+    {#if managing}<Simulator {api} group={active} />{/if}
+  {/if}
 {/if}
 
 {#if !loading && groups.length > 0}

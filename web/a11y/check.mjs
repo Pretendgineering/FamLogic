@@ -37,6 +37,7 @@ const screens = {
   'setup-off': { status: { needsSetup: true, setupEnabled: false }, wait: 'text=Setup is turned off' },
   groups: { signedIn: true, wait: 'text=Your groups' },
   'home-arrange': { signedIn: true, wait: 'text=Your groups', click: 'button:has-text("Arrange")' },
+  'home-manage': { signedIn: true, wait: 'text=Your groups', click: 'button:has-text("Manage member Homes")', after: '.sim .frame' },
 };
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -61,12 +62,14 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
     if (u === '/v1/unread') return json(route, { counts: { g1: 3 } });
     if (u.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.endsWith('/changes')) return json(route, { changes: [], next: 0 });
+    if (u === '/v1/groups/g1/members') return json(route, { members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm3', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
+    if (u.startsWith('/v1/groups/g1/members/') && u.endsWith('/home')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no saved layout"}' });
     if (u === '/v1/groups/g1/home') return route.request().method() === 'GET' ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no saved layout"}' }) : json(route, { version: 1, columns: 4, pageRows: 6, items: [] });
     return route.abort();
   });
   await page.goto(base);
   await page.waitForSelector(s.wait);
-  if (s.click) { await page.click(s.click); await page.waitForSelector('text=Compact'); }
+  if (s.click) { await page.click(s.click); await page.waitForSelector(s.after ?? 'text=Compact'); }
   if (selftest) await page.addStyleTag({ content: 'button,select,input{min-height:30px!important} main{min-width:700px}' });
   return { ctx, page };
 }
@@ -87,7 +90,7 @@ for (const scheme of ['light', 'dark'])
       for (const width of [390, 1100]) jobs.push([name, themeList[0], scheme, mode, width]);
 for (const theme of themeList.slice(1))
   for (const scheme of ['light', 'dark'])
-    for (const name of ['login', 'groups', 'home-arrange'])
+    for (const name of ['login', 'groups', 'home-arrange', 'home-manage'])
       for (const mode of ['standard', 'easy']) jobs.push([name, theme, scheme, mode, 390]);
 
 for (const [name, theme, scheme, mode, width] of jobs) {
