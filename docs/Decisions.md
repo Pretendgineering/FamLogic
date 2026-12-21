@@ -16,4 +16,6 @@ Every decision Taylor (the owner) has made while the rebuild is underway, newest
 | 2026-12-20 | The authenticator-app second factor is wanted as an optional layer members turn on. It is never a requirement. | OPEN-10 (b), the TOTP follow-up |
 | 2026-12-20 | The repository is the source of truth for the build plan, progress and decisions, so any new session or agent can continue without chat history. | `docs/STATUS.md`, this file, `AGENTS.md` |
 | 2026-12-20 | Leave the "Protect Main" ruleset as it is. (Optional later: add the `ci` jobs as required checks.) | GitHub settings |
+| 2026-12-21 | S07 (delivery core) is approved and was built (issue 19). Urgent notices such as an SOS always get through: they alert even when a group is Muted, Silent or temporarily muted, and are never held by quiet hours. The quiet-hours time zone should default to the member's home location; until a home location exists the default is UTC. | Spec 03J, S07 (PRs 89 to 93), the urgent-through-mute PR |
+| 2026-12-21 | S08 (client base) is approved to start. Taylor wants screenshots where relevant and a note in each update on how close the build is to a version he can test. | Issue for S08, `docs/STATUS.md` |
 | earlier | The Kanban board for family work days is tabled until after v1.0. | `docs/Ideas.md` |
