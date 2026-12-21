@@ -88,6 +88,8 @@ type Deps struct {
 	Policy   Policy
 	// Live gives the event stream the heads of a person's groups. Nil leaves the stream off.
 	Live Live
+	// Unread serves the group switcher's counters. Nil leaves them off.
+	Unread Unread
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
 	Web http.Handler
 	// Push serves Web Push registration. Nil leaves it off.
@@ -124,6 +126,9 @@ func Handler(d Deps) http.Handler {
 	})
 	if d.Identity != nil {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups)
+		if d.Unread != nil && d.Groups != nil {
+			unreadRoutes(mux, d.Identity, d.Groups, d.Unread)
+		}
 		if d.Policy != nil {
 			policyRoutes(mux, d.Identity, d.Policy)
 		}

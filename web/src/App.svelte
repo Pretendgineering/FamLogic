@@ -93,7 +93,7 @@
   {:else if view.kind === 'login'}
     <Login {api} {device} onDone={signedIn} />
   {:else}
-    <SignedIn me={view.me} onSignOut={signOut} />
+    <SignedIn {api} me={view.me} onSignOut={signOut} />
   {/if}
 </main>
 
