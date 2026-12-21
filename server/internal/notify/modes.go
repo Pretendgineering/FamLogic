@@ -36,9 +36,9 @@ type Prefs struct {
 // Decide applies 03J. A temporary mute that is still running counts as muted,
 // and one that has ended is ignored. Important-only mode alerts for important
 // and urgent notices and counts the rest. Quiet hours turn an alert into a
-// count, except for urgent notices, which are never silently held. Muted
-// always wins, urgent or not, because muting is the member's own explicit
-// choice (proposed; Taylor to confirm).
+// count. Urgent notices, such as an SOS, are never held: they alert through
+// Silent, Muted, a temporary mute, Important only and quiet hours (Taylor,
+// 21 December 2026).
 func Decide(p Prefs, priority string, now time.Time) (Outcome, error) {
 	mode := p.Mode
 	if mode == "" {
@@ -55,9 +55,13 @@ func Decide(p Prefs, priority string, now time.Time) (Outcome, error) {
 	}
 	switch mode {
 	case "muted":
-		return Nothing, nil
+		if priority != Urgent {
+			return Nothing, nil
+		}
 	case "silent":
-		return CountOnly, nil
+		if priority != Urgent {
+			return CountOnly, nil
+		}
 	case "important":
 		if priority == Normal {
 			return CountOnly, nil

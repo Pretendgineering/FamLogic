@@ -21,7 +21,9 @@ func TestDecideModes(t *testing.T) {
 		{"important only alerts urgent", Prefs{Mode: "important"}, Urgent, Alert},
 		{"silent counts", Prefs{Mode: "silent"}, Important, CountOnly},
 		{"muted does nothing", Prefs{Mode: "muted"}, Normal, Nothing},
-		{"muted wins over urgent", Prefs{Mode: "muted"}, Urgent, Nothing},
+		{"urgent breaks through a mute", Prefs{Mode: "muted"}, Urgent, Alert},
+		{"urgent breaks through silent", Prefs{Mode: "silent"}, Urgent, Alert},
+		{"important does not break through a mute", Prefs{Mode: "muted"}, Important, Nothing},
 	}
 	for _, c := range cases {
 		got, err := Decide(c.p, c.priority, noon)
@@ -35,6 +37,9 @@ func TestTemporaryMute(t *testing.T) {
 	p := Prefs{Mode: "all", MuteUntil: noon.Add(time.Hour).Format(time.RFC3339)}
 	if got, _ := Decide(p, Important, noon); got != Nothing {
 		t.Fatalf("running mute: %v", got)
+	}
+	if got, _ := Decide(p, Urgent, noon); got != Alert {
+		t.Fatalf("urgent during a temporary mute: %v", got)
 	}
 	if got, _ := Decide(p, Important, noon.Add(2*time.Hour)); got != Alert {
 		t.Fatalf("ended mute: %v", got)
