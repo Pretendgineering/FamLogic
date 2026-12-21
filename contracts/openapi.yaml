@@ -2941,6 +2941,651 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/calendars:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendars
+      summary: Calendars I may see
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The calendars, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createCalendar
+      summary: Create a calendar
+      description: A calendar is private unless an audience is named. Its colour is a name from a fixed palette.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCalendarRequest'
+      responses:
+        '201':
+          description: The new calendar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Calendar'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendars/{calendarId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendar
+      summary: One calendar
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The calendar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Calendar'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editCalendar
+      summary: Rename or recolour a calendar
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditCalendarRequest'
+      responses:
+        '200':
+          description: The calendar after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Calendar'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteCalendar
+      summary: Move a calendar to the recycle bin
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. Its events stay where they are.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/occurrences:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarOccurrences
+      summary: What shows in a window
+      description: Hiding a layer is a display choice kept with the layer settings; this list always holds everything I may see.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Start of the window, inclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          description: End of the window, exclusive. At most 400 days after from.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Events I may see, with repeats expanded and single-date edits applied, earliest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarOccurrences'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/layers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendarLayers
+      summary: Which calendar layers I have hidden
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My hidden layers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarLayers'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setCalendarLayers
+      summary: Choose which calendar layers are hidden
+      description: Kept per membership so the choice follows me to every device. It changes what is drawn, never who may see an event.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarLayers'
+      responses:
+        '200':
+          description: My hidden layers after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarLayers'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: createCalendarEvent
+      summary: Create an event
+      description: The calendar is chosen on purpose. Without an audience the event follows its calendar; with one it is shared as named, which may be wider than the calendar.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCalendarEventRequest'
+      responses:
+        '201':
+          description: The new event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEvent'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendarEvent
+      summary: One event
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEvent'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editCalendarEvent
+      summary: Change an event
+      description: Scope series changes the whole event, occurrence changes or cancels one date, and following splits the series at one date. Name only what changes.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditCalendarEventRequest'
+      responses:
+        '200':
+          description: The event after the change. For scope following it also names the new series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEventEdit'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteCalendarEvent
+      summary: Move an event and all its repeats to the recycle bin
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. It can be restored.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/impact:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: previewCalendarEventEdit
+      summary: Preview a series change
+      description: Lists single-date edits that would no longer match a date of the series.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditCalendarEventRequest'
+      responses:
+        '200':
+          description: What the change would drop. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarImpact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/restore:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: restoreCalendarEvent
+      summary: Bring a deleted event back
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Restored.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the item changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -4030,3 +4675,288 @@ components:
       properties:
         changeId:
           type: string
+    CalendarAudience:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [private, everyone, selected, select_all]
+        ids:
+          type: array
+          items:
+            type: string
+          description: Membership ids, for selected and select_all.
+    Calendar:
+      type: object
+      required: [id, revision, name, color, icon, description, source, readOnly, owner, private, audience]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        color:
+          type: string
+          enum: [red, orange, yellow, green, teal, blue, indigo, purple, pink, brown, gray]
+        icon:
+          type: string
+        description:
+          type: string
+        source:
+          type: string
+          description: The module that generates a read-only calendar; empty for one people made.
+        readOnly:
+          type: boolean
+        owner:
+          type: string
+        private:
+          type: boolean
+        audience:
+          $ref: '#/components/schemas/CalendarAudience'
+    CalendarList:
+      type: object
+      required: [calendars]
+      properties:
+        calendars:
+          type: array
+          items:
+            $ref: '#/components/schemas/Calendar'
+    CreateCalendarRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+        color:
+          type: string
+          enum: [red, orange, yellow, green, teal, blue, indigo, purple, pink, brown, gray]
+        icon:
+          type: string
+        description:
+          type: string
+        audience:
+          $ref: '#/components/schemas/CalendarAudience'
+        changeId:
+          type: string
+    EditCalendarRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+          enum: [red, orange, yellow, green, teal, blue, indigo, purple, pink, brown, gray]
+        icon:
+          type: string
+        description:
+          type: string
+    CalendarOverride:
+      type: object
+      required: [cancelled]
+      properties:
+        cancelled:
+          type: boolean
+        title:
+          type: string
+        notes:
+          type: string
+        location:
+          type: string
+        start:
+          type: string
+        end:
+          type: string
+    CalendarEvent:
+      type: object
+      required: [id, revision, uid, calendarId, title, notes, location, start, end, zone, allDay, rule, exDates, rDates, overrides, splitFrom, owner, private, audience]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        uid:
+          type: string
+        calendarId:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        location:
+          type: string
+        start:
+          type: string
+          description: Wall-clock time in zone, or a date for an all-day event.
+        end:
+          type: string
+          description: For all-day, the day after the last day. May be empty.
+        zone:
+          type: string
+        allDay:
+          type: boolean
+        rule:
+          type: string
+          description: An RFC 5545 rule, or empty.
+        exDates:
+          type: array
+          items:
+            type: string
+        rDates:
+          type: array
+          items:
+            type: string
+        overrides:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CalendarOverride'
+          description: Single-date edits, keyed by the occurrence's wall-clock start.
+        splitFrom:
+          type: string
+        owner:
+          type: string
+        private:
+          type: boolean
+        audience:
+          $ref: '#/components/schemas/CalendarAudience'
+    CreateCalendarEventRequest:
+      type: object
+      required: [calendarId, title, start, zone, changeId]
+      properties:
+        calendarId:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        location:
+          type: string
+        start:
+          type: string
+        end:
+          type: string
+        zone:
+          type: string
+        rule:
+          type: string
+        exDates:
+          type: array
+          items:
+            type: string
+        rDates:
+          type: array
+          items:
+            type: string
+        audience:
+          $ref: '#/components/schemas/CalendarAudience'
+        changeId:
+          type: string
+    EditCalendarEventRequest:
+      type: object
+      required: [scope, baseRevision, changeId]
+      properties:
+        scope:
+          type: string
+          enum: [series, occurrence, following]
+        occurrenceKey:
+          type: string
+          description: Required for occurrence and following.
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        cancel:
+          type: boolean
+          description: With scope occurrence, cancel that date.
+        reset:
+          type: boolean
+          description: With scope occurrence, undo an earlier edit or cancellation of that date.
+        calendarId:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        location:
+          type: string
+        start:
+          type: string
+        end:
+          type: string
+        zone:
+          type: string
+        rule:
+          type: string
+          description: An empty string stops the event repeating.
+    CalendarEventEdit:
+      type: object
+      required: [event]
+      properties:
+        event:
+          $ref: '#/components/schemas/CalendarEvent'
+        newEvent:
+          $ref: '#/components/schemas/CalendarEvent'
+    CalendarImpact:
+      type: object
+      required: [dropped]
+      properties:
+        dropped:
+          type: array
+          items:
+            type: string
+          description: Occurrence keys whose single-date edit would be lost.
+    CalendarOccurrence:
+      type: object
+      required: [eventId, calendarId, occurrenceKey, title, notes, location, zone, start, end, allDay, recurring, moved]
+      properties:
+        eventId:
+          type: string
+        calendarId:
+          type: string
+        occurrenceKey:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        location:
+          type: string
+        zone:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        recurring:
+          type: boolean
+        moved:
+          type: boolean
+    CalendarOccurrences:
+      type: object
+      required: [occurrences]
+      properties:
+        occurrences:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarOccurrence'
+    CalendarLayers:
+      type: object
+      required: [hidden]
+      properties:
+        hidden:
+          type: array
+          items:
+            type: string
+          description: Calendar ids I have switched off.
