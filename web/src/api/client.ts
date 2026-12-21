@@ -18,6 +18,7 @@ export type Member = components['schemas']['Member'];
 export type Task = components['schemas']['Task'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
+export type CalendarShareRule = components['schemas']['CalendarShareRule'];
 export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
@@ -93,6 +94,9 @@ export class Api {
   createCalendar = (groupId: string, body: components['schemas']['CreateCalendarRequest']) => this.call<Calendar>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars`, body);
   calendarOccurrences = (groupId: string, from: string, to: string) =>
     this.call<{ occurrences: CalendarOccurrence[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/occurrences?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+  calendarSharing = (groupId: string, calendarId: string) => this.call<{ rules: CalendarShareRule[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`);
+  setCalendarSharing = (groupId: string, calendarId: string, rules: CalendarShareRule[], changeId: string) =>
+    this.call<Calendar>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`, { rules, changeId });
   calendarLayers = (groupId: string) => this.call<{ hidden: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`);
   setCalendarLayers = (groupId: string, hidden: string[]) => this.call<{ hidden: string[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`, { hidden });
   calendarEvent = (groupId: string, eventId: string) => this.call<CalendarEvent>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);

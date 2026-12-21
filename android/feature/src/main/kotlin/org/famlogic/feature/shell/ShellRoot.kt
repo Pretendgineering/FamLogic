@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.famlogic.core.api.models.GroupMembership
+import org.famlogic.core.home.HomeState
 import org.famlogic.core.home.Surface
 import org.famlogic.core.session.GroupRules
 import org.famlogic.core.session.Screen
@@ -57,13 +58,14 @@ import org.famlogic.feature.home.HomeView
 @Composable
 fun ShellRoot(model: ShellModel, systemDark: Boolean = isSystemInDarkTheme()) {
     val state by model.state.collectAsState()
+    val home by model.homeState.collectAsState()
     FamTheme(state.prefs, systemDark) {
-        ShellContent(state, model, systemDark)
+        ShellContent(state, home, model, systemDark)
     }
 }
 
 @Composable
-fun ShellContent(state: ShellState, model: ShellModel, systemDark: Boolean) {
+fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDark: Boolean) {
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     val widthDp = LocalConfiguration.current.screenWidthDp
     val surface = Surface.forWidthDp(widthDp)
@@ -91,14 +93,14 @@ fun ShellContent(state: ShellState, model: ShellModel, systemDark: Boolean) {
                 Screen.SetupOff -> SetupOffScreen(model::start, model::changeServer)
                 Screen.Setup -> SetupScreen(state.busy, state.error, model::setup)
                 Screen.SignIn -> SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
-                is Screen.Main -> MainScreen(state, model, surface)
+                is Screen.Main -> MainScreen(state, home, model, surface)
             }
         }
     }
 }
 
 @Composable
-private fun MainScreen(state: ShellState, model: ShellModel, surface: Surface) {
+private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, surface: Surface) {
     val me = (state.screen as Screen.Main).me
     val active = state.active
     val mode = state.prefs.mode
@@ -112,7 +114,7 @@ private fun MainScreen(state: ShellState, model: ShellModel, surface: Surface) {
             else -> FamText("You are not in a usable group yet. Create one below, or ask a group admin for an invitation.", color = Fam.colors.muted)
         }
     }
-    if (active != null) HomeView(state.home, active, state.unread[active.groupId] ?: 0)
+    if (active != null) HomeView(home, model.home, active, state.unread[active.groupId] ?: 0)
 
     if (state.groups.isNotEmpty()) {
         FamText("Your groups", color = Fam.colors.muted)

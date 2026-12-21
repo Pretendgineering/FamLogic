@@ -3214,6 +3214,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendars/{calendarId}/sharing:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendarSharing
+      summary: Who a calendar is shared with, and at what level
+      description: Only the owner and people who may change sharing can read this.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The sharing rules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarShareList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setCalendarSharing
+      summary: Replace a calendar's sharing
+      description: The most specific rule wins and group permissions still apply on top (spec 03F, 03G). Events that follow the calendar follow its sharing; an event shared on its own keeps its own audience. Repeating the same changeId changes nothing.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarSharing'
+      responses:
+        '200':
+          description: The calendar after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Calendar'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/layers:
     parameters:
       - name: groupId
@@ -5462,7 +5550,7 @@ components:
           description: Membership ids, for selected and select_all.
     Calendar:
       type: object
-      required: [id, revision, name, color, icon, description, source, readOnly, owner, private, audience]
+      required: [id, revision, name, color, icon, description, source, readOnly, owner, private, audience, can]
       properties:
         id:
           type: string
@@ -5488,6 +5576,11 @@ components:
           type: boolean
         audience:
           $ref: '#/components/schemas/CalendarAudience'
+        can:
+          type: array
+          items:
+            type: string
+          description: What I may do with this calendar under its sharing (view, add_items, check_off, edit_items, remove_items, rename, change_sharing, delete_list). The server enforces each one; clients use this to show or hide controls.
     CalendarList:
       type: object
       required: [calendars]
@@ -5724,6 +5817,44 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarOccurrence'
+    CalendarShareRule:
+      type: object
+      required: [member]
+      properties:
+        member:
+          type: string
+          description: A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule.
+        level:
+          type: string
+          enum: [view, contribute, edit, manage]
+          description: Cumulative tiers (spec 03F). Omit when custom or noAccess is set.
+        custom:
+          type: array
+          items:
+            type: string
+            enum: [view, add_items, check_off, edit_items, remove_items, rename, change_sharing, delete_list]
+          description: Replaces the level with these actions. Must include view.
+        noAccess:
+          type: boolean
+          description: Blocks this person outright, even when everyone else has access.
+    CalendarShareList:
+      type: object
+      required: [rules]
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarShareRule'
+    CalendarSharing:
+      type: object
+      required: [rules, changeId]
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarShareRule'
+        changeId:
+          type: string
     CalendarLayers:
       type: object
       required: [hidden]

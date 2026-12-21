@@ -32,6 +32,8 @@ type CalendarService interface {
 	EditSeries(ctx context.Context, a records.Actor, id string, base int, p calendar.Patch, changeID string) (calendar.Event, error)
 	PreviewSeries(ctx context.Context, a records.Actor, id string, p calendar.Patch) (calendar.Impact, error)
 	EditFuture(ctx context.Context, a records.Actor, id string, base int, key string, p calendar.Patch, changeID string) (calendar.Event, calendar.Event, error)
+	Sharing(ctx context.Context, a records.Actor, calendarID string) ([]records.ShareRule, error)
+	SetSharing(ctx context.Context, a records.Actor, calendarID string, rules []records.ShareRule, changeID string) error
 	HiddenLayers(ctx context.Context, a records.Actor) ([]string, error)
 	SetHiddenLayers(ctx context.Context, a records.Actor, hidden []string) error
 }
@@ -47,7 +49,52 @@ func apiAudience(a policy.Audience) CalendarAudience {
 
 func apiCalendar(c calendar.Calendar) Calendar {
 	return Calendar{Id: c.ID, Revision: c.Revision, Name: c.Name, Color: CalendarColor(c.Color), Icon: c.Icon, Description: c.Description, Source: c.Source,
-		ReadOnly: c.ReadOnly, Owner: c.Owner, Private: c.Private, Audience: apiAudience(c.Audience)}
+		ReadOnly: c.ReadOnly, Owner: c.Owner, Private: c.Private, Audience: apiAudience(c.Audience), Can: nonNil(c.Can)}
+}
+
+func apiShareRules(in []records.ShareRule) []CalendarShareRule {
+	out := make([]CalendarShareRule, 0, len(in))
+	for _, r := range in {
+		o := CalendarShareRule{Member: r.MemberID}
+		if r.NoAccess {
+			t := true
+			o.NoAccess = &t
+		}
+		if r.Level != "" {
+			l := CalendarShareRuleLevel(r.Level)
+			o.Level = &l
+		}
+		if r.Custom != nil {
+			c := make([]CalendarShareRuleCustom, 0, len(r.Custom))
+			for _, a := range r.Custom {
+				c = append(c, CalendarShareRuleCustom(a))
+			}
+			o.Custom = &c
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+func recordShareRules(in []CalendarShareRule) []records.ShareRule {
+	out := make([]records.ShareRule, 0, len(in))
+	for _, r := range in {
+		o := records.ShareRule{MemberID: r.Member}
+		if r.NoAccess != nil {
+			o.NoAccess = *r.NoAccess
+		}
+		if r.Level != nil {
+			o.Level = string(*r.Level)
+		}
+		if r.Custom != nil {
+			o.Custom = []string{}
+			for _, a := range *r.Custom {
+				o.Custom = append(o.Custom, string(a))
+			}
+		}
+		out = append(out, o)
+	}
+	return out
 }
 
 func apiEvent(e calendar.Event) CalendarEvent {
@@ -214,6 +261,31 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 				Location: i.Location, Zone: i.Zone, Start: i.Start, End: i.End, AllDay: i.AllDay, Recurring: i.Recurring, Moved: i.Moved})
 		}
 		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+g+"/calendars/{calendarId}/sharing", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		rules, err := cs.Sharing(r.Context(), a, r.PathValue("calendarId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, CalendarShareList{Rules: apiShareRules(rules)})
+	})
+	route("PUT "+g+"/calendars/{calendarId}/sharing", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CalendarSharing
+		if !decode(w, r, &in) {
+			return
+		}
+		id := r.PathValue("calendarId")
+		if err := cs.SetSharing(r.Context(), a, id, recordShareRules(in.Rules), in.ChangeId); err != nil {
+			fail(w, err)
+			return
+		}
+		c, err := cs.GetCalendar(r.Context(), a, id)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCalendar(c))
 	})
 	route("GET "+g+"/calendar/layers", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		h, err := cs.HiddenLayers(r.Context(), a)

@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.famlogic.core.api.models.GroupMembership
 import org.famlogic.core.api.models.Me
 import org.famlogic.core.home.HomeGrid
+import org.famlogic.core.home.HomeState
 import org.famlogic.core.home.Surface
 import org.famlogic.core.ui.UiMode
 import org.famlogic.core.ui.UiPrefs
@@ -30,6 +31,8 @@ class ShellModelTest {
         override suspend fun openGroup(groupId: String) { opened += groupId }
         override suspend fun createGroup(name: String, displayName: String) = GroupMembership("new", name, "mn", displayName, true, false, false, GroupMembership.DeletionState.DeletionNone)
         override suspend fun home(groupId: String, surface: Surface, mode: UiMode): SavedHome? { homeError?.let { throw it }; return saved }
+        override suspend fun saveHome(groupId: String, surface: Surface, mode: UiMode, baseVersion: Long, grid: HomeGrid) = baseVersion + 1
+        override suspend fun starters(groupId: String): StarterOffer? = null
     }
 
     private fun model(b: Backend, settings: InMemoryDeviceSettings = InMemoryDeviceSettings("https://x.example")) =
@@ -76,11 +79,12 @@ class ShellModelTest {
         val m = model(b)
         m.start()
         m.loadHome(Surface.Phone, UiMode.Standard)
-        val start = m.state.value.home as HomeState.Ready
+        val start = m.homeState.value as HomeState.Ready
         assertTrue(!start.saved && start.grid.items.size == 2)
         b.saved = SavedHome(1, false, HomeGrid(4, 6, emptyList()))
+        m.home.reset()
         m.loadHome(Surface.Phone, UiMode.Standard)
-        val blank = m.state.value.home as HomeState.Ready
+        val blank = m.homeState.value as HomeState.Ready
         assertTrue(blank.saved && blank.grid.items.isEmpty())
     }
 
