@@ -1,27 +1,48 @@
 package org.famlogic.app
 
+import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.lifecycleScope
+import androidx.activity.viewModels
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import org.famlogic.core.session.ApiBackend
 import org.famlogic.core.session.ShellModel
 import org.famlogic.feature.shell.ShellRoot
 
+/**
+ * Holds the app's behaviour across screen rotation and other recreations of the activity, so a turn of the phone
+ * never loses what is on screen or leaves the app waiting on a start that never happens.
+ */
+class ShellViewModel(app: Application) : AndroidViewModel(app) {
+    val model: ShellModel = run {
+        val sessions = KeystoreSessionStore(app)
+        ShellModel(
+            SharedPrefsSettings(app),
+            { url -> ApiBackend(url, sessions, deviceName = android.os.Build.MODEL ?: "Android device") },
+            viewModelScope,
+        )
+    }
+
+    init { model.start() }
+
+    override fun onCleared() = model.home.flushNow()
+}
+
 class MainActivity : ComponentActivity() {
-    private lateinit var model: ShellModel
+    private val vm: ShellViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val sessions = KeystoreSessionStore(applicationContext)
-        model = ShellModel(
-            SharedPrefsSettings(applicationContext),
-            { url -> ApiBackend(url, sessions, deviceName = android.os.Build.MODEL ?: "Android device") },
-            lifecycleScope,
-        )
-        if (savedInstanceState == null) model.start()
-        setContent { ShellRoot(model) }
+        setContent { ShellRoot(vm.model) }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Anything not yet saved is sent when the app goes out of view.
+        vm.model.home.flushNow()
     }
 }
