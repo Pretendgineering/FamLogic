@@ -8,3 +8,5 @@ Application IDs end in `.dev` and there is no release signing, until the owner a
 cd android
 gradle testFossDebugUnitTest testGoogleDebugUnitTest :core:testDebugUnitTest :feature:testDebugUnitTest
 ```
+
+Screens are Jetpack Compose. The design system is `core/…/ui` (built from the generated tokens in `core/…/design`, the same values the web uses), the screens are in `feature`, and the app (`app`) only holds the activity and the places a device keeps things. Screens are drawn on the JVM with Robolectric, so the tests and screenshots need no emulator: `gradle :feature:testDebugUnitTest` writes a picture of each screen to `feature/build/screenshots`. Needs `ANDROID_HOME` pointing at an SDK with platform 35.

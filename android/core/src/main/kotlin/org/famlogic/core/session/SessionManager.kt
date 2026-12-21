@@ -7,6 +7,7 @@ import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.LoginRequest
 import org.famlogic.core.api.models.Me
+import org.famlogic.core.api.models.SetupRequest
 
 /** The sign-in that is kept on this device. The token is the credential: never log it. */
 data class StoredSession(val token: String, val deviceId: String, val accountId: String)
@@ -82,6 +83,29 @@ class SessionManager(
             return identity.me()
         } catch (e: ClientException) {
             throw SignInFailed(if (e.statusCode == 429) "Too many tries. Wait a minute and try again." else "That username or password is not right.")
+        } catch (e: IOException) {
+            throw SignInFailed(UNREACHABLE)
+        }
+    }
+
+    /** First-run setup: the first account and the family's first group. The server's own words are shown if it refuses. */
+    suspend fun setup(setupPassword: String, username: String, password: String, groupName: String): Me {
+        try {
+            val r = identity.setup(
+                SetupRequest(
+                    username = username.trim(),
+                    password = password,
+                    setupPassword = setupPassword,
+                    groupName = groupName.trim(),
+                    deviceName = deviceName,
+                    deviceKind = SetupRequest.DeviceKind.SetupDeviceKindPhone,
+                ),
+            )
+            store.save(StoredSession(r.token, r.deviceId, r.accountId))
+            useToken(r.token)
+            return identity.me()
+        } catch (e: ClientException) {
+            throw SignInFailed(ApiProblem.message(e))
         } catch (e: IOException) {
             throw SignInFailed(UNREACHABLE)
         }
