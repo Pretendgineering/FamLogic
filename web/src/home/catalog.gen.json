@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "tiles": [
+    {
+      "id": "clock",
+      "label": "Clock",
+      "sizes": [
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "1x1",
+      "essential": {
+        "1x1": "The time",
+        "2x1": "The time and the date",
+        "2x2": "The time, the date and the day of the week"
+      },
+      "empty": "Shows the time on this device",
+      "denied": "Clock needs no permission",
+      "easy": true,
+      "settings": [
+        {
+          "key": "hour24",
+          "label": "24-hour time",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "group.summary",
+      "label": "This group",
+      "module": "groups",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The group name and who you are in it",
+        "2x2": "The group name, who you are in it and unread messages"
+      },
+      "empty": "You are not in a usable group yet",
+      "denied": "You no longer have access to this group",
+      "easy": true
+    },
+    {
+      "id": "note",
+      "label": "Note",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The first line of the note",
+        "2x2": "The note, up to the tile's height",
+        "4x2": "The whole note, wrapped"
+      },
+      "empty": "Tap to write a note",
+      "denied": "This note is private",
+      "easy": false,
+      "settings": [
+        {
+          "key": "text",
+          "label": "Note text",
+          "type": "string",
+          "default": ""
+        }
+      ]
+    }
+  ]
+}
