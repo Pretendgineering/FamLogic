@@ -1,0 +1,59 @@
+// A thin client over the generated types in schema.gen.ts. Every call returns
+// the typed body, or throws an ApiError whose message is safe to show.
+import type { components } from './schema.gen';
+
+export type SetupStatus = components['schemas']['SetupStatus'];
+export type SetupRequest = components['schemas']['SetupRequest'];
+export type SetupResponse = components['schemas']['SetupResponse'];
+export type LoginRequest = components['schemas']['LoginRequest'];
+export type LoginResponse = components['schemas']['LoginResponse'];
+export type Me = components['schemas']['Me'];
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+export type Fetch = typeof fetch;
+
+export class Api {
+  constructor(
+    private readonly fetcher: Fetch = (...a) => fetch(...a),
+    private readonly token: () => string | null = () => null,
+  ) {}
+
+  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const t = this.token();
+    if (t) headers['Authorization'] = `Bearer ${t}`;
+    let res: Response;
+    try {
+      res = await this.fetcher(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch {
+      throw new ApiError('Cannot reach the server. Check the connection and try again.', 0);
+    }
+    if (res.status === 204) return undefined as T;
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch {
+      /* no body */
+    }
+    if (!res.ok) {
+      const msg = (data as { error?: string } | null)?.error;
+      throw new ApiError(msg ?? 'Something went wrong.', res.status);
+    }
+    return data as T;
+  }
+
+  setupStatus = () => this.call<SetupStatus>('GET', '/v1/setup');
+  setup = (r: SetupRequest) => this.call<SetupResponse>('POST', '/v1/setup', r);
+  login = (r: LoginRequest) => this.call<LoginResponse>('POST', '/v1/session', r);
+  me = () => this.call<Me>('GET', '/v1/me');
+  logout = () => this.call<void>('DELETE', '/v1/session');
+}
