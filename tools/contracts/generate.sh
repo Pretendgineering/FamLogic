@@ -18,8 +18,8 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 # Design tokens become CSS variables for the web and constants for Android.
 (cd "$root/tools/contracts" && node tokens.mjs ../../contracts/design/tokens.yaml ../../web/src/styles/tokens.gen.css ../../android/core/src/main/kotlin/org/famlogic/core/design/Tokens.kt ../../web/src/ui/themes.gen.ts && pnpm test >/dev/null)
 
-# The tile catalog is embedded by the server and imported by the web client.
-(cd "$root/tools/contracts" && node catalog.mjs ../../contracts/tiles.yaml ../../server/internal/tiles/catalog.gen.json && node catalog.mjs ../../contracts/tiles.yaml ../../web/src/home/catalog.gen.json)
+# The tile catalog is embedded by the server and imported by the web and Android clients.
+(cd "$root/tools/contracts" && node catalog.mjs ../../contracts/tiles.yaml ../../server/internal/tiles/catalog.gen.json && node catalog.mjs ../../contracts/tiles.yaml ../../web/src/home/catalog.gen.json && node tiles-kt.mjs ../../contracts/tiles.yaml ../../android/core/src/main/kotlin/org/famlogic/core/home/TileCatalog.kt)
 
 # Home starter templates are embedded by the server, which filters them to the tiles that exist.
 (cd "$root/tools/contracts" && node catalog.mjs ../../contracts/home-templates.yaml ../../server/internal/homelayout/templates.gen.json)

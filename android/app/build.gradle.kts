@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -14,7 +15,10 @@ android {
         versionName = "1.0.0-alpha.0"
     }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
 
     // Two editions of each product. Every application ID ends in .dev until the
     // owner approves the v1.0 release (AGENTS.md); there is no release signing.
@@ -42,6 +46,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":feature"))
+    implementation("androidx.activity:activity-compose:1.10.1")
     testImplementation("junit:junit:4.13.2")
 }
 

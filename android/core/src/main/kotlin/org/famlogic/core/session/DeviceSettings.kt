@@ -1,0 +1,19 @@
+package org.famlogic.core.session
+
+import org.famlogic.core.ui.PrefsStore
+import org.famlogic.core.ui.UiPrefs
+
+/** What this device remembers about how FamLogic is set up here. None of it is a credential. */
+interface DeviceSettings : PrefsStore {
+    var serverUrl: String?
+    var activeGroupId: String?
+}
+
+class InMemoryDeviceSettings(
+    override var serverUrl: String? = null,
+    override var activeGroupId: String? = null,
+    private var prefs: UiPrefs = UiPrefs(),
+) : DeviceSettings {
+    override fun load() = prefs
+    override fun save(prefs: UiPrefs) { this.prefs = prefs }
+}

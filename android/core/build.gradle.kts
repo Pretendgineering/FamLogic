@@ -2,12 +2,14 @@ plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
     id("org.openapi.generator")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "org.famlogic.core"
     compileSdk = 35
     defaultConfig { minSdk = 26 }
+    buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -47,6 +49,10 @@ dependencies {
     api("com.squareup.moshi:moshi-kotlin:1.15.2")
     api("com.squareup.moshi:moshi-adapters:1.15.2")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    // The design system (core/ui) is Compose, so every screen on Android shares one look.
+    api(platform("androidx.compose:compose-bom:2025.09.01"))
+    api("androidx.compose.foundation:foundation")
+    api("androidx.compose.ui:ui")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

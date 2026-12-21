@@ -1,0 +1,75 @@
+package org.famlogic.feature.shell
+
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import org.famlogic.core.api.models.GroupMembership
+import org.famlogic.core.api.models.Me
+import org.famlogic.core.home.HomeGrid
+import org.famlogic.core.home.Surface
+import org.famlogic.core.home.TileItem
+import org.famlogic.core.session.SavedHome
+import org.famlogic.core.session.ShellBackend
+import org.famlogic.core.session.StartState
+import org.famlogic.core.ui.UiMode
+
+/** Made-up people only: the Cedar group. */
+val cedarMe = Me(accountId = "acct-1", username = "mira", deviceId = "dev-1")
+
+fun group(
+    id: String,
+    name: String,
+    display: String = "Mira",
+    admin: Boolean = false,
+    suspended: Boolean = false,
+    archived: Boolean = false,
+    deletion: GroupMembership.DeletionState = GroupMembership.DeletionState.DeletionNone,
+) = GroupMembership(id, name, "m-$id", display, admin, archived, suspended, deletion)
+
+val cedarGroups = listOf(
+    group("g1", "Cedar family", admin = true),
+    group("g2", "Cedar cousins"),
+    group("g3", "Cedar book club", suspended = true),
+    group("g4", "Cedar old house", archived = true),
+)
+
+/** A time that never changes, so screenshots are the same every run. */
+val fixedNow: () -> ZonedDateTime = { ZonedDateTime.of(2026, 12, 21, 18, 5, 0, 0, ZoneId.of("UTC")) }
+
+/** A server that says what the test tells it to. */
+class FakeBackend(
+    var start: StartState = StartState.NeedsSignIn,
+    var groups: List<GroupMembership> = cedarGroups,
+    var unread: Map<String, Int> = mapOf("g2" to 3),
+    var saved: SavedHome? = null,
+) : ShellBackend {
+    val opened = mutableListOf<String>()
+    val signIns = mutableListOf<Pair<String, String>>()
+    var signInError: Exception? = null
+
+    override suspend fun start() = start
+    override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) = cedarMe
+    override suspend fun signIn(username: String, password: String): Me {
+        signIns += username to password
+        signInError?.let { throw it }
+        return cedarMe
+    }
+    override suspend fun signOut() {}
+    override suspend fun groups() = groups
+    override suspend fun unread() = unread
+    override suspend fun openGroup(groupId: String) { opened += groupId }
+    override suspend fun createGroup(name: String, displayName: String) = group("g9", name, displayName, admin = true)
+    override suspend fun home(groupId: String, surface: Surface, mode: UiMode) = saved
+}
+
+fun twoPageHome(surface: Surface = Surface.Phone) = SavedHome(
+    version = 3, managed = false,
+    grid = HomeGrid(
+        surface.columns, surface.pageRows,
+        listOf(
+            TileItem("a", "clock", 2, 2, 0, 0),
+            TileItem("b", "group.summary", 2, 2, 2, 0),
+            TileItem("c", "note", 4, 2, 0, 2),
+            TileItem("d", "clock", 1, 1, 0, 6),
+        ),
+    ),
+)

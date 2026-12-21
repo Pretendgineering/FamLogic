@@ -71,7 +71,7 @@ jobs:
       - run: pnpm run e2e
 
   android:
-    name: android unit tests (app and launcher, foss and google)
+    name: android unit tests and screenshots (app and launcher, foss and google)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +87,18 @@ jobs:
       - name: Unit tests for all four product by edition variants, and the libraries
         working-directory: android
         run: gradle --no-daemon testFossDebugUnitTest testGoogleDebugUnitTest :core:testDebugUnitTest :feature:testDebugUnitTest
+      - name: Debug build of the app (foss edition), a test build for the owner to try
+        working-directory: android
+        run: gradle --no-daemon assembleFossDebug
+      # Pictures of every screen in the looks people can choose, drawn on the JVM, for people to look at. Not published anywhere.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-screenshots
+          path: android/feature/build/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: famlogic-foss-debug-apk
+          path: android/app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
   pebble:
     name: pebble watchapp and face build
