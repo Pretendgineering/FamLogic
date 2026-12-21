@@ -7,6 +7,54 @@ import (
 	"time"
 )
 
+// Defines values for CreateTaskRequestPriority.
+const (
+	CreateTaskRequestPriorityHigh   CreateTaskRequestPriority = "high"
+	CreateTaskRequestPriorityLow    CreateTaskRequestPriority = "low"
+	CreateTaskRequestPriorityNormal CreateTaskRequestPriority = "normal"
+	CreateTaskRequestPriorityUrgent CreateTaskRequestPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the CreateTaskRequestPriority enum.
+func (e CreateTaskRequestPriority) Valid() bool {
+	switch e {
+	case CreateTaskRequestPriorityHigh:
+		return true
+	case CreateTaskRequestPriorityLow:
+		return true
+	case CreateTaskRequestPriorityNormal:
+		return true
+	case CreateTaskRequestPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditTaskRequestPriority.
+const (
+	EditTaskRequestPriorityHigh   EditTaskRequestPriority = "high"
+	EditTaskRequestPriorityLow    EditTaskRequestPriority = "low"
+	EditTaskRequestPriorityNormal EditTaskRequestPriority = "normal"
+	EditTaskRequestPriorityUrgent EditTaskRequestPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the EditTaskRequestPriority enum.
+func (e EditTaskRequestPriority) Valid() bool {
+	switch e {
+	case EditTaskRequestPriorityHigh:
+		return true
+	case EditTaskRequestPriorityLow:
+		return true
+	case EditTaskRequestPriorityNormal:
+		return true
+	case EditTaskRequestPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GroupMembershipDeletionState.
 const (
 	DeletionNone       GroupMembershipDeletionState = ""
@@ -250,10 +298,155 @@ func (e SetupRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for TaskKind.
+const (
+	Checklist TaskKind = "checklist"
+	Chore     TaskKind = "chore"
+	Routine   TaskKind = "routine"
+	Single    TaskKind = "single"
+)
+
+// Valid indicates whether the value is a known member of the TaskKind enum.
+func (e TaskKind) Valid() bool {
+	switch e {
+	case Checklist:
+		return true
+	case Chore:
+		return true
+	case Routine:
+		return true
+	case Single:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskPriority.
+const (
+	TaskPriorityHigh   TaskPriority = "high"
+	TaskPriorityLow    TaskPriority = "low"
+	TaskPriorityNormal TaskPriority = "normal"
+	TaskPriorityUrgent TaskPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the TaskPriority enum.
+func (e TaskPriority) Valid() bool {
+	switch e {
+	case TaskPriorityHigh:
+		return true
+	case TaskPriorityLow:
+		return true
+	case TaskPriorityNormal:
+		return true
+	case TaskPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskStatus.
+const (
+	Done TaskStatus = "done"
+	Open TaskStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the TaskStatus enum.
+func (e TaskStatus) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Open:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskAudienceKind.
+const (
+	Everyone  TaskAudienceKind = "everyone"
+	Private   TaskAudienceKind = "private"
+	SelectAll TaskAudienceKind = "select_all"
+	Selected  TaskAudienceKind = "selected"
+)
+
+// Valid indicates whether the value is a known member of the TaskAudienceKind enum.
+func (e TaskAudienceKind) Valid() bool {
+	switch e {
+	case Everyone:
+		return true
+	case Private:
+		return true
+	case SelectAll:
+		return true
+	case Selected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskEntryAction.
+const (
+	Assigned  TaskEntryAction = "assigned"
+	Completed TaskEntryAction = "completed"
+	Created   TaskEntryAction = "created"
+	Reopened  TaskEntryAction = "reopened"
+)
+
+// Valid indicates whether the value is a known member of the TaskEntryAction enum.
+func (e TaskEntryAction) Valid() bool {
+	switch e {
+	case Assigned:
+		return true
+	case Completed:
+		return true
+	case Created:
+		return true
+	case Reopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListTasksParamsTab.
+const (
+	Checklists ListTasksParamsTab = "checklists"
+	Chores     ListTasksParamsTab = "chores"
+	Routines   ListTasksParamsTab = "routines"
+	Tasks      ListTasksParamsTab = "tasks"
+)
+
+// Valid indicates whether the value is a known member of the ListTasksParamsTab enum.
+func (e ListTasksParamsTab) Valid() bool {
+	switch e {
+	case Checklists:
+		return true
+	case Chores:
+		return true
+	case Routines:
+		return true
+	case Tasks:
+		return true
+	default:
+		return false
+	}
+}
+
 // AcceptInvitationRequest defines model for AcceptInvitationRequest.
 type AcceptInvitationRequest struct {
 	DisplayName string `json:"displayName"`
 	Token       string `json:"token"`
+}
+
+// AssignTaskRequest defines model for AssignTaskRequest.
+type AssignTaskRequest struct {
+	Assignees    []string `json:"assignees"`
+	BaseRevision int      `json:"baseRevision"`
+	ChangeId     string   `json:"changeId"`
 }
 
 // Change defines model for Change.
@@ -297,10 +490,46 @@ type CreatePresetRequest struct {
 	Label    string         `json:"label"`
 }
 
+// CreateTaskRequest defines model for CreateTaskRequest.
+type CreateTaskRequest struct {
+	Assignees *[]string                  `json:"assignees,omitempty"`
+	Audience  *TaskAudience              `json:"audience,omitempty"`
+	ChangeId  string                     `json:"changeId"`
+	Due       *string                    `json:"due,omitempty"`
+	Items     *[]string                  `json:"items,omitempty"`
+	Notes     *string                    `json:"notes,omitempty"`
+	Priority  *CreateTaskRequestPriority `json:"priority,omitempty"`
+	Repeat    *TaskRepeat                `json:"repeat,omitempty"`
+	Start     *string                    `json:"start,omitempty"`
+	Title     string                     `json:"title"`
+}
+
+// CreateTaskRequestPriority defines model for CreateTaskRequest.Priority.
+type CreateTaskRequestPriority string
+
 // CreatedPreset defines model for CreatedPreset.
 type CreatedPreset struct {
 	Id string `json:"id"`
 }
+
+// EditTaskRequest defines model for EditTaskRequest.
+type EditTaskRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+
+	// ClearRepeat Take the repeat off. Cannot be sent together with repeat.
+	ClearRepeat *bool                    `json:"clearRepeat,omitempty"`
+	Due         *string                  `json:"due,omitempty"`
+	Items       *[]TaskItemInput         `json:"items,omitempty"`
+	Notes       *string                  `json:"notes,omitempty"`
+	Priority    *EditTaskRequestPriority `json:"priority,omitempty"`
+	Repeat      *TaskRepeat              `json:"repeat,omitempty"`
+	Start       *string                  `json:"start,omitempty"`
+	Title       *string                  `json:"title,omitempty"`
+}
+
+// EditTaskRequestPriority defines model for EditTaskRequest.Priority.
+type EditTaskRequestPriority string
 
 // EffectivePermissions defines model for EffectivePermissions.
 type EffectivePermissions struct {
@@ -737,6 +966,95 @@ type SetupStatus struct {
 	SetupEnabled bool `json:"setupEnabled"`
 }
 
+// Task defines model for Task.
+type Task struct {
+	Assignees   []string     `json:"assignees"`
+	Audience    TaskAudience `json:"audience"`
+	CompletedAt string       `json:"completedAt"`
+	CompletedBy string       `json:"completedBy"`
+	Due         string       `json:"due"`
+	History     []TaskEntry  `json:"history"`
+	Id          string       `json:"id"`
+	Items       []TaskItem   `json:"items"`
+
+	// Kind Worked out from the repeat and the items, never set directly.
+	Kind          TaskKind     `json:"kind"`
+	Notes         string       `json:"notes"`
+	Owner         string       `json:"owner"`
+	Prerequisites []string     `json:"prerequisites"`
+	Priority      TaskPriority `json:"priority"`
+	Private       bool         `json:"private"`
+	Repeat        *TaskRepeat  `json:"repeat,omitempty"`
+	Revision      int          `json:"revision"`
+	Start         string       `json:"start"`
+	Status        TaskStatus   `json:"status"`
+	Title         string       `json:"title"`
+}
+
+// TaskKind Worked out from the repeat and the items, never set directly.
+type TaskKind string
+
+// TaskPriority defines model for Task.Priority.
+type TaskPriority string
+
+// TaskStatus defines model for Task.Status.
+type TaskStatus string
+
+// TaskAudience defines model for TaskAudience.
+type TaskAudience struct {
+	// Ids Membership ids, for selected and select_all.
+	Ids  *[]string        `json:"ids,omitempty"`
+	Kind TaskAudienceKind `json:"kind"`
+}
+
+// TaskAudienceKind defines model for TaskAudience.Kind.
+type TaskAudienceKind string
+
+// TaskChangeRequest defines model for TaskChangeRequest.
+type TaskChangeRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+}
+
+// TaskEntry defines model for TaskEntry.
+type TaskEntry struct {
+	Action TaskEntryAction `json:"action"`
+	At     time.Time       `json:"at"`
+
+	// By Membership id.
+	By string `json:"by"`
+}
+
+// TaskEntryAction defines model for TaskEntry.Action.
+type TaskEntryAction string
+
+// TaskItem defines model for TaskItem.
+type TaskItem struct {
+	Done bool   `json:"done"`
+	Id   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// TaskItemInput defines model for TaskItemInput.
+type TaskItemInput struct {
+	Done bool `json:"done"`
+
+	// Id Leave out for a new item.
+	Id   *string `json:"id,omitempty"`
+	Text string  `json:"text"`
+}
+
+// TaskList defines model for TaskList.
+type TaskList struct {
+	Tasks []Task `json:"tasks"`
+}
+
+// TaskRepeat defines model for TaskRepeat.
+type TaskRepeat struct {
+	// Rule The repeat rule as the person set it. The jobs engine (S13) runs it.
+	Rule string `json:"rule"`
+}
+
 // TotpCodeRequest defines model for TotpCodeRequest.
 type TotpCodeRequest struct {
 	Code string `json:"code"`
@@ -790,6 +1108,14 @@ type PutMemberHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// ListTasksParams defines parameters for ListTasks.
+type ListTasksParams struct {
+	Tab ListTasksParamsTab `form:"tab" json:"tab"`
+}
+
+// ListTasksParamsTab defines parameters for ListTasks.
+type ListTasksParamsTab string
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -837,6 +1163,21 @@ type PreviewPresetChangeJSONRequestBody = PresetChangesRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest
+
+// CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
+type CreateTaskJSONRequestBody = CreateTaskRequest
+
+// EditTaskJSONRequestBody defines body for EditTask for application/json ContentType.
+type EditTaskJSONRequestBody = EditTaskRequest
+
+// AssignTaskJSONRequestBody defines body for AssignTask for application/json ContentType.
+type AssignTaskJSONRequestBody = AssignTaskRequest
+
+// CompleteTaskJSONRequestBody defines body for CompleteTask for application/json ContentType.
+type CompleteTaskJSONRequestBody = TaskChangeRequest
+
+// ReopenTaskJSONRequestBody defines body for ReopenTask for application/json ContentType.
+type ReopenTaskJSONRequestBody = TaskChangeRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest

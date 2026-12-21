@@ -92,6 +92,8 @@ type Deps struct {
 	Changes Changes
 	// Home serves saved Home layouts. Nil leaves them off.
 	Home Home
+	// Tasks serves tasks. Nil leaves them off.
+	Tasks TaskService
 	// Unread serves the group switcher's counters. Nil leaves them off.
 	Unread Unread
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
@@ -135,6 +137,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Home != nil && d.Groups != nil {
 			homeRoutes(mux, d.Identity, d.Groups, d.Home)
+		}
+		if d.Tasks != nil && d.Groups != nil {
+			taskRoutes(mux, d.Identity, d.Groups, d.Tasks)
 		}
 		if d.Unread != nil && d.Groups != nil {
 			unreadRoutes(mux, d.Identity, d.Groups, d.Unread)

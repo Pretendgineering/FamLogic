@@ -1,0 +1,142 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
+)
+
+func TestTasksAPI(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	robin, _ := svc.CreateAccount(ctx, "Robin", pw)
+	casey, _ := svc.CreateAccount(ctx, "Casey", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := policy.Load()
+	ps := policy.NewService(db, cat, time.Now)
+	mem := map[string]string{}
+	for _, who := range []struct{ id, name, preset string }{{robin.ID, "Robin", "adult"}, {casey.ID, "Casey", "younger_child"}} {
+		inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+		m, err := gs.Accept(ctx, who.id, inv.Token, who.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mem[who.name] = m.MembershipID
+		if err := ps.SetPreset(ctx, jules.ID, cedar.GroupID, m.MembershipID, who.preset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	master, _ := crypto.NewKey()
+	kr, err := crypto.NewKeyring(ctx, db, master, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allow := func(ctx context.Context, acc, grp, area, action string) (bool, error) {
+		d, err := ps.Check(ctx, acc, grp, area, action)
+		return d.Allowed, err
+	}
+	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Tasks: &tasks.Service{DB: db, Records: rs, Allow: allow}})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
+	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
+	base := "/v1/groups/" + cedar.GroupID + "/tasks"
+	var tk Task
+	read := func(b []byte, v any) { _ = json.Unmarshal(b, v) }
+
+	if rec := do(h, "GET", base+"?tab=tasks", "", nil); rec.Code != 401 {
+		t.Fatalf("no sign-in: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base+"?tab=bogus", rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("bad tab: %d", rec.Code)
+	}
+	// Title-only create is private; nobody else sees it.
+	rec := do(h, "POST", base, rt.Token, map[string]any{"title": "Buy batteries", "changeId": "a1"})
+	read(rec.Body.Bytes(), &tk)
+	if rec.Code != 201 || !tk.Private || string(tk.Kind) != "single" || string(tk.Status) != "open" {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	var list TaskList
+	rec = do(h, "GET", base+"?tab=tasks", jt.Token, nil)
+	read(rec.Body.Bytes(), &list)
+	if rec.Code != 200 || len(list.Tasks) != 0 {
+		t.Fatalf("a private task leaked: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", base+"/"+tk.Id, jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("private get by someone else: %d", rec.Code)
+	}
+	// A stranger sees no such group.
+	stranger, _ := svc.CreateAccount(ctx, "Sam", pw)
+	_ = stranger
+	st, _ := svc.Login(ctx, "Sam", pw, "phone", "web")
+	if rec := do(h, "GET", base+"?tab=tasks", st.Token, nil); rec.Code != 404 {
+		t.Fatalf("non-member: %d", rec.Code)
+	}
+	// Assign to a child who can complete but not create.
+	rec = do(h, "POST", base, rt.Token, map[string]any{"title": "Feed the cat", "assignees": []string{mem["Casey"]}, "changeId": "a2"})
+	var cat1 Task
+	read(rec.Body.Bytes(), &cat1)
+	if rec.Code != 201 || cat1.Private {
+		t.Fatalf("assigned create: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base, ct.Token, map[string]any{"title": "Mine", "changeId": "a3"}); rec.Code != 403 {
+		t.Fatalf("a child created a task: %d", rec.Code)
+	}
+	rec = do(h, "POST", base+"/"+cat1.Id+"/complete", ct.Token, map[string]any{"baseRevision": cat1.Revision, "changeId": "a4"})
+	var done Task
+	read(rec.Body.Bytes(), &done)
+	if rec.Code != 200 || string(done.Status) != "done" || done.CompletedBy != mem["Casey"] {
+		t.Fatalf("complete: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PATCH", base+"/"+cat1.Id, ct.Token, map[string]any{"baseRevision": done.Revision, "changeId": "a5", "title": "x"}); rec.Code != 403 {
+		t.Fatalf("assignee edited: %d", rec.Code)
+	}
+	// Edit, structure changes the kind, and both repeat fields together are refused.
+	rec = do(h, "PATCH", base+"/"+tk.Id, rt.Token, map[string]any{"baseRevision": tk.Revision, "changeId": "a6", "items": []map[string]any{{"text": "AA", "done": false}}})
+	var edited Task
+	read(rec.Body.Bytes(), &edited)
+	if rec.Code != 200 || string(edited.Kind) != "checklist" || edited.Items[0].Id == "" {
+		t.Fatalf("edit: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PATCH", base+"/"+tk.Id, rt.Token, map[string]any{"baseRevision": edited.Revision, "changeId": "a7", "repeat": map[string]any{"rule": "FREQ=DAILY"}, "clearRepeat": true}); rec.Code != 400 {
+		t.Fatalf("both repeat fields: %d", rec.Code)
+	}
+	rec = do(h, "GET", base+"?tab=checklists", rt.Token, nil)
+	read(rec.Body.Bytes(), &list)
+	if len(list.Tasks) != 1 {
+		t.Fatalf("checklist tab: %s", rec.Body.String())
+	}
+	// Delete and restore.
+	if rec := do(h, "DELETE", base+"/"+tk.Id, rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("delete: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base+"/"+tk.Id, rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("deleted task still readable: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/"+tk.Id+"/restore", rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("restore: %d", rec.Code)
+	}
+}
