@@ -3,7 +3,7 @@ import fixtureFile from '../../../contracts/fixtures/home-grid.json';
 import { add, compact, invalid, lastUsedColumn, move, remove, type Item, type Layout, type Policy, type SizesOf } from './grid';
 
 type Case = {
-  name: string; columns: number; pageRows: number; policy: Policy;
+  title: string; columns: number; pageRows: number; policy: Policy;
   sizes?: Record<string, string[]>;
   items: Item[];
   op: { kind: 'move'; id: string; col: number; row: number } | { kind: 'compact' };
@@ -14,7 +14,7 @@ const byId = (items: Item[]) => [...items].sort((a, b) => a.id.localeCompare(b.i
 
 describe('shared grid fixtures', () => {
   for (const c of fixtures.cases) {
-    it(c.name, () => {
+    it(c.title, () => {
       const layout: Layout = { columns: c.columns, pageRows: c.pageRows, items: c.items };
       const sizesOf: SizesOf = (tile) => (c.sizes?.[tile] ?? []).map((s) => { const [w, h] = s.split('x').map(Number); return { w, h }; });
       const r = c.op.kind === 'compact' ? compact(layout) : move(layout, c.op.id, c.op.col, c.op.row, c.policy, sizesOf);

@@ -2,14 +2,14 @@
   "about": "Shared Home grid cases. Every client's layout engine must give exactly these results (spec: Grid rules, design trial D10). Cedar and Lake test group only; tiles are catalog ids.",
   "cases": [
     {
-      "name": "open drop moves a tile into free space",
+      "title": "open drop moves a tile into free space",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0}],
       "op": {"kind":"move","id":"a","col":2,"row":0},
       "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":2,"h":2,"col":2,"row":0}]}
     },
     {
-      "name": "aligned collision swaps equal tiles",
+      "title": "aligned collision swaps equal tiles",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [
         {"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0},
@@ -22,7 +22,7 @@
       ]}
     },
     {
-      "name": "staggered collision pushes the neighbour past the page boundary",
+      "title": "staggered collision pushes the neighbour past the page boundary",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [
         {"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0},
@@ -35,7 +35,7 @@
       ]}
     },
     {
-      "name": "gaps the person left are kept",
+      "title": "gaps the person left are kept",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [
         {"id":"a","tile":"clock","w":1,"h":1,"col":0,"row":0},
@@ -48,28 +48,28 @@
       ]}
     },
     {
-      "name": "the last column of a five column grid is usable",
+      "title": "the last column of a five column grid is usable",
       "columns": 5, "pageRows": 4, "policy": "push",
       "items": [{"id":"a","tile":"clock","w":1,"h":2,"col":0,"row":0}],
       "op": {"kind":"move","id":"a","col":4,"row":0},
       "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":1,"h":2,"col":4,"row":0}]}
     },
     {
-      "name": "a tile dropped past the right edge is kept inside",
+      "title": "a tile dropped past the right edge is kept inside",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0}],
       "op": {"kind":"move","id":"a","col":4,"row":0},
       "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":2,"h":2,"col":2,"row":0}]}
     },
     {
-      "name": "a tile dropped across a page boundary snaps to the end of its page",
+      "title": "a tile dropped across a page boundary snaps to the end of its page",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0}],
       "op": {"kind":"move","id":"a","col":0,"row":3},
       "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":2}]}
     },
     {
-      "name": "shrink policy shrinks a neighbour within its minimum instead of pushing",
+      "title": "shrink policy shrinks a neighbour within its minimum instead of pushing",
       "columns": 4, "pageRows": 4, "policy": "shrink",
       "sizes": {"note": ["2x2", "2x1"], "clock": ["1x1"]},
       "items": [
@@ -83,7 +83,7 @@
       ]}
     },
     {
-      "name": "shrink policy falls back to a push when nothing can shrink",
+      "title": "shrink policy falls back to a push when nothing can shrink",
       "columns": 4, "pageRows": 4, "policy": "shrink",
       "sizes": {"note": ["2x2"], "clock": ["1x1"]},
       "items": [
@@ -97,7 +97,7 @@
       ]}
     },
     {
-      "name": "compact packs each page upward and nothing crosses pages",
+      "title": "compact packs each page upward and nothing crosses pages",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [
         {"id":"x","tile":"clock","w":2,"h":1,"col":0,"row":1},
@@ -112,7 +112,7 @@
       ]}
     },
     {
-      "name": "moving an unknown tile is refused and changes nothing",
+      "title": "moving an unknown tile is refused and changes nothing",
       "columns": 4, "pageRows": 4, "policy": "push",
       "items": [{"id":"a","tile":"clock","w":1,"h":1,"col":0,"row":0}],
       "op": {"kind":"move","id":"nope","col":1,"row":1},
