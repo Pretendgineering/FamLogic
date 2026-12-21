@@ -1,10 +1,14 @@
 <script lang="ts">
-  import { applyPrefs, readPrefs, savePrefs, type Prefs } from '../ui/mode';
+  import { applyPrefs, readPrefs, savePrefs, themeIds, type Prefs } from '../ui/mode';
+  import { themeLabels } from '../ui/themes.gen';
   let prefs = $state<Prefs>(readPrefs(localStorage));
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  const apply = () => applyPrefs(document.documentElement, prefs, dark.matches);
   function change() {
     savePrefs(localStorage, prefs);
-    applyPrefs(document.documentElement, prefs);
+    apply();
   }
+  dark.addEventListener('change', () => prefs.scheme === 'system' && apply());
 </script>
 
 <div class="appearance">
@@ -18,9 +22,15 @@
   <label>
     Theme
     <select bind:value={prefs.theme} onchange={change}>
+      {#each themeIds as id (id)}<option value={id}>{themeLabels[id]}</option>{/each}
+    </select>
+  </label>
+  <label>
+    Colors
+    <select bind:value={prefs.scheme} onchange={change}>
+      <option value="system">Match device</option>
       <option value="light">Light</option>
       <option value="dark">Dark</option>
-      <option value="harbor">Harbor</option>
     </select>
   </label>
 </div>
