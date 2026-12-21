@@ -1,0 +1,83 @@
+# Design tokens (spec: Visual contract). The generator turns this file into
+# web/src/styles/tokens.gen.css and android/core/.../design/Tokens.kt.
+# Never edit those two files by hand.
+# Values the spec marks "proposed" stay proposed until Taylor approves them.
+status: proposed
+themes:
+  light:   # default
+    bg: "#f6f4ef"
+    surface: "#ffffff"
+    surface-2: "#efece4"
+    text: "#1f2430"
+    muted: "#555e6c"
+    line: "#cfc9ba"
+    accent: "#2d6a4f"
+    on-accent: "#ffffff"
+    accent-soft: "#dcebe3"
+    secondary: "#8a5a00"
+    danger: "#a4262c"
+    on-danger: "#ffffff"
+    sos: "#7a0f4d"
+    on-sos: "#ffffff"
+  dark:
+    bg: "#14171d"
+    surface: "#1e232c"
+    surface-2: "#272d38"
+    text: "#eef0f4"
+    muted: "#aab2c0"
+    line: "#3b4350"
+    accent: "#7fcaa6"
+    on-accent: "#0b1f16"
+    accent-soft: "#223a2f"
+    secondary: "#e8b04a"
+    danger: "#ff8a8f"
+    on-danger: "#2b0709"
+    sos: "#ff9ad0"
+    on-sos: "#2d0a1e"
+  harbor:  # a non-default theme, to prove nothing is hard-wired to one palette
+    bg: "#eef3f8"
+    surface: "#ffffff"
+    surface-2: "#e1e9f2"
+    text: "#14263a"
+    muted: "#4a5c70"
+    line: "#bccadb"
+    accent: "#1f5f99"
+    on-accent: "#ffffff"
+    accent-soft: "#d5e5f5"
+    secondary: "#7a4b00"
+    danger: "#a4262c"
+    on-danger: "#ffffff"
+    sos: "#7a0f4d"
+    on-sos: "#ffffff"
+# Pairs that must meet 4.5:1 (text) in every theme.
+text-pairs:
+  - [text, bg]
+  - [text, surface]
+  - [text, surface-2]
+  - [muted, bg]
+  - [muted, surface]
+  - [on-accent, accent]
+  - [accent, surface]
+  - [secondary, surface]
+  - [danger, surface]
+  - [on-danger, danger]
+  - [on-sos, sos]
+  - [text, accent-soft]
+# Standard and Easy Viewing share the same names; sizes differ.
+modes:
+  standard:
+    control-min: 48
+    font-title: 28
+    font-card: 20
+    font-body: 16
+    font-hint: 14
+  easy:
+    control-min: 56
+    font-title: 34
+    font-card: 26
+    font-body: 20
+    font-hint: 18
+space: { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24 }
+radius: { badge: 8, field: 12, card: 18, tile: 22, button: 999 }
+motion: { feedback-ms: 120, panel-ms: 200 }
+breakpoints: { medium: 600, wide: 960 }
