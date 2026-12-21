@@ -561,6 +561,18 @@ type PrivateAccessList struct {
 	Accesses []PrivateAccess `json:"accesses"`
 }
 
+// PushKey defines model for PushKey.
+type PushKey struct {
+	PublicKey string `json:"publicKey"`
+}
+
+// PushSubscription defines model for PushSubscription.
+type PushSubscription struct {
+	Auth     string `json:"auth"`
+	Endpoint string `json:"endpoint"`
+	P256dh   string `json:"p256dh"`
+}
+
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
 	Codes []string `json:"codes"`
@@ -727,6 +739,9 @@ type RedeemPairingCodeJSONRequestBody = RedeemPairingCodeRequest
 
 // CreatePairingCodeJSONRequestBody defines body for CreatePairingCode for application/json ContentType.
 type CreatePairingCodeJSONRequestBody = CreatePairingCodeRequest
+
+// PushSubscribeJSONRequestBody defines body for PushSubscribe for application/json ContentType.
+type PushSubscribeJSONRequestBody = PushSubscription
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
