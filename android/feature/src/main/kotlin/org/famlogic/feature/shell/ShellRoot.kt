@@ -1,0 +1,171 @@
+package org.famlogic.feature.shell
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import org.famlogic.core.api.models.GroupMembership
+import org.famlogic.core.home.Surface
+import org.famlogic.core.session.GroupRules
+import org.famlogic.core.session.Screen
+import org.famlogic.core.session.ShellModel
+import org.famlogic.core.session.ShellState
+import org.famlogic.core.ui.ButtonKind
+import org.famlogic.core.ui.Fam
+import org.famlogic.core.ui.FamBadge
+import org.famlogic.core.ui.FamButton
+import org.famlogic.core.ui.FamCard
+import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamText
+import org.famlogic.core.ui.FamTextStyle
+import org.famlogic.core.ui.FamTheme
+import org.famlogic.core.ui.BannerKind
+import org.famlogic.core.ui.FamBanner
+import org.famlogic.feature.home.HomeView
+
+/** The whole app: the look chosen on this device, a header, and whichever screen the model says. */
+@Composable
+fun ShellRoot(model: ShellModel, systemDark: Boolean = isSystemInDarkTheme()) {
+    val state by model.state.collectAsState()
+    FamTheme(state.prefs, systemDark) {
+        ShellContent(state, model, systemDark)
+    }
+}
+
+@Composable
+fun ShellContent(state: ShellState, model: ShellModel, systemDark: Boolean) {
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    val surface = Surface.forWidthDp(widthDp)
+    Box(
+        Modifier.fillMaxSize().background(Fam.colors.bg).windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(Fam.space(4)),
+            verticalArrangement = Arrangement.spacedBy(Fam.space(4)),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                FamText("FamLogic", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
+                FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
+            }
+            if (showAppearance) AppearanceCard(state.prefs, systemDark, model::setPrefs)
+            when (val s = state.screen) {
+                Screen.Loading -> FamSkeleton(lines = 3)
+                Screen.NeedsServer -> ServerScreen(state.serverUrl.orEmpty(), state.error, model::connect)
+                is Screen.Unreachable -> UnreachableScreen(s.message, model::start, model::changeServer)
+                Screen.SetupOff -> SetupOffScreen(model::start, model::changeServer)
+                Screen.Setup -> SetupScreen(state.busy, state.error, model::setup)
+                Screen.SignIn -> SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
+                is Screen.Main -> MainScreen(state, model, surface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainScreen(state: ShellState, model: ShellModel, surface: Surface) {
+    val me = (state.screen as Screen.Main).me
+    val active = state.active
+    val mode = state.prefs.mode
+    // Load Home again when the group, the kind of screen or the viewing mode changes.
+    LaunchedEffect(state.activeGroupId, surface, mode) { if (state.activeGroupId != null) model.loadHome(surface, mode) }
+
+    FamCard(title = "Hello, ${me.username}") {
+        when {
+            state.groupsLoading && state.groups.isEmpty() -> FamSkeleton(lines = 2)
+            active != null -> FamText("Viewing ${active.groupName}", weight = androidx.compose.ui.text.font.FontWeight.Bold)
+            else -> FamText("You are not in a usable group yet. Create one below, or ask a group admin for an invitation.", color = Fam.colors.muted)
+        }
+    }
+    if (active != null) HomeView(state.home, active, state.unread[active.groupId] ?: 0)
+
+    if (state.groups.isNotEmpty()) {
+        FamText("Your groups", color = Fam.colors.muted)
+        Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
+            for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
+        }
+    }
+    if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
+    if (state.creatingGroup) NewGroupCard(state, model, me.username) else {
+        Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(3))) {
+            FamButton("New group", onClick = { model.showCreateGroup(true) })
+            FamButton("Sign out", onClick = model::signOut, kind = ButtonKind.Secondary)
+        }
+    }
+}
+
+@Composable
+private fun GroupRow(g: GroupMembership, isActive: Boolean, unread: Int, onClick: () -> Unit) {
+    val c = Fam.colors
+    val usable = GroupRules.usable(g)
+    val why = GroupRules.whyUnavailable(g)
+    val shape = RoundedCornerShape(Fam.radius("tile"))
+    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(if (isActive) c.accentSoft else c.surface, shape)
+                .border(2.dp, if (isActive) c.accent else c.line, shape)
+                .clickable(enabled = usable, onClick = onClick, interactionSource = remember { MutableInteractionSource() }, indication = null)
+                .padding(horizontal = Fam.space(4), vertical = Fam.space(3)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Fam.space(3)),
+        ) {
+            Column(Modifier.weight(1f)) {
+                FamText((if (isActive) "\u2713  " else "") + g.groupName, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (usable) c.text else c.muted)
+                FamText((if (g.isGroupAdmin) "Group admin" else "Member") + " as ${g.displayName}", style = FamTextStyle.Hint, color = c.muted)
+            }
+            if (unread > 0) FamBadge(unread)
+        }
+        if (why != null) FamText(why, style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.padding(horizontal = Fam.space(1)))
+    }
+}
+
+@Composable
+private fun NewGroupCard(state: ShellState, model: ShellModel, username: String) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var display by rememberSaveable { mutableStateOf("") }
+    FamCard(title = "New group") {
+        FamField("Group name", name, { name = it })
+        FamField("Your name in this group", display, { display = it }, placeholder = username)
+        Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(3))) {
+            FamButton("Create group", onClick = { model.createGroup(name, display) }, busy = state.busy)
+            FamButton("Cancel", onClick = { model.showCreateGroup(false) }, kind = ButtonKind.Secondary)
+        }
+    }
+}

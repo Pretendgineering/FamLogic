@@ -28,7 +28,7 @@ Nothing is released. The only server is the test build; no end user can install 
 
 ## Can it be tried yet?
 
-Partly. The container serves the web app, and in a browser you can already do first-run setup and sign in and out (S08 task 2). You can also see your groups, create one and switch between them (S08 task 3). There is still nothing to do inside a group. To try it then: `FAMLOGIC_SETUP_PASSWORD=<12 or more characters> docker compose -f deploy/docker-compose.yml up --build`, then open `http://localhost:8090`. There is nothing for a family to use day to day (no calendar, tasks or messages) until the module slices from S11 on; S08 to S10 give the app shell, design system and Home. Taylor asked for screenshots where relevant and a short "how close are we" note in each update.
+Partly. The container serves the web app, and in a browser you can already do first-run setup and sign in and out (S08 task 2). You can also see your groups, create one and switch between them (S08 task 3). There is still nothing to do inside a group. The Android app now has the same screens (server address, setup, sign in, groups, Appearance, Home display); the `android` CI job uploads a debug APK (`famlogic-foss-debug-apk`) and the screenshots as run artifacts, and it has not yet been run on a real phone. To try it then: `FAMLOGIC_SETUP_PASSWORD=<12 or more characters> docker compose -f deploy/docker-compose.yml up --build`, then open `http://localhost:8090`. There is nothing for a family to use day to day (no calendar, tasks or messages) until the module slices from S11 on; S08 to S10 give the app shell, design system and Home. Taylor asked for screenshots where relevant and a short "how close are we" note in each update.
 
 ## What to do next
 
@@ -55,7 +55,7 @@ Partly. The container serves the web app, and in a browser you can already do fi
 
 ## Working notes a new session needs
 
-- **Local checks:** server `cd server && go vet ./... && go test -race ./...`; contracts `tools/contracts/check.sh` (lint, regenerate, fail if generated code differs; needs pnpm and Node); web uses **pnpm** (npm crashes on the peer dependencies). Android and Pebble builds run in CI; the SDKs are not needed locally.
+- **Local checks:** server `cd server && go vet ./... && go test -race ./...`; contracts `tools/contracts/check.sh` (lint, regenerate, fail if generated code differs; needs pnpm and Node); web uses **pnpm** (npm crashes on the peer dependencies). Android and Pebble builds run in CI. To build Android locally install the Android SDK (platform 35, build-tools 35.0.0) and set `ANDROID_HOME`; `cd android && gradle :feature:testDebugUnitTest` then draws every screen on the JVM and writes pictures to `android/feature/build/screenshots` (no emulator needed).
 - **Contracts first:** change `contracts/openapi.yaml` or `capabilities.yaml`, run `tools/contracts/generate.sh`, commit the generated files (`server/internal/api/api.gen.go`, `web/src/api/schema.gen.ts`, `server/internal/policy/catalog.gen.json`). Never hand-edit them.
 - **Migrations:** another branch may have taken the next number. Merge `main` and look at `server/internal/migrate/sql` right before opening a pull request. A clash stops the server starting.
 - **Every pull request:** fills the template, adds a review record line to the spec (§3 Review records), uses made-up Cedar and Lake people only, and ends commits with `Agent: Claude Code`.

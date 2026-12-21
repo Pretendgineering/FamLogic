@@ -44,6 +44,8 @@ kt += '    /** Sizes in dp or sp, by mode name then token name. */\n    val mode
 kt += Object.entries(t.modes).map(([n, v]) =>
   `        "${n}" to mapOf(${Object.entries(v).map(([k, x]) => `"${k}" to ${x}`).join(', ')})`).join(',\n');
 kt += '\n    )\n\n';
+kt += '    /** Spacing steps in dp, keyed 1 to 5. */\n    val space: Map<Int, Int> = mapOf(' + Object.entries(t.space).map(([k, v]) => `${k} to ${v}`).join(', ') + ')\n\n';
+kt += '    /** Corner radii in dp. */\n    val radius: Map<String, Int> = mapOf(' + Object.entries(t.radius).map(([k, v]) => `"${k}" to ${v}`).join(', ') + ')\n\n';
 kt += `    const val MEDIUM_BREAKPOINT = ${t.breakpoints.medium}\n    const val WIDE_BREAKPOINT = ${t.breakpoints.wide}\n`;
 kt += `    const val FEEDBACK_MS = ${t.motion['feedback-ms']}\n    const val PANEL_MS = ${t.motion['panel-ms']}\n}\n`;
 

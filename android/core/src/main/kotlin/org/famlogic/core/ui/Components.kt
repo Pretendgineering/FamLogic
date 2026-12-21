@@ -1,0 +1,280 @@
+package org.famlogic.core.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
+
+enum class ButtonKind { Primary, Secondary, Danger }
+
+/**
+ * A dashed edge marks something that cannot be used right now, so the state never rests on colour or fading alone.
+ */
+private fun Modifier.edge(width: Float, color: Color, radius: Float, dashed: Boolean) = drawBehind {
+    val w = width.dp.toPx()
+    val inset = w / 2
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - w, size.height - w),
+        cornerRadius = CornerRadius((radius.dp.toPx() - inset).coerceAtLeast(0f)),
+        style = Stroke(width = w, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(w * 3, w * 2)) else null),
+    )
+}
+
+/** The same button as the web client: rounded all the way, at least the viewing mode's control size. */
+@Composable
+fun FamButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: ButtonKind = ButtonKind.Primary,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+) {
+    val c = Fam.colors
+    val shape = RoundedCornerShape(Fam.radius("button"))
+    val (bg, fg, edge) = when (kind) {
+        ButtonKind.Primary -> Triple(c.accent, c.onAccent, c.accent)
+        ButtonKind.Secondary -> Triple(Color.Transparent, c.accent, c.accent)
+        ButtonKind.Danger -> Triple(c.danger, c.onDanger, c.danger)
+    }
+    val live = enabled && !busy
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = Fam.sizes.controlMin, minHeight = Fam.sizes.controlMin)
+            .alpha(if (live) 1f else 0.55f)
+            .background(bg, shape)
+            .edge(2f, edge, 999f, dashed = !live)
+            .semantics {
+                role = Role.Button
+                if (busy) stateDescription = "Working"
+                if (!live) disabled()
+            }
+            .clickable(enabled = live, onClick = onClick, role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null)
+            .padding(horizontal = Fam.space(5)),
+        contentAlignment = Alignment.Center,
+    ) {
+        FamText(if (busy) "$label…" else label, style = FamTextStyle.Body, color = fg, weight = FontWeight.SemiBold)
+    }
+}
+
+/** A labelled text box with the label above it and a plain error below. */
+@Composable
+fun FamField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    password: Boolean = false,
+    error: String = "",
+    keyboardType: KeyboardType = KeyboardType.Text,
+    placeholder: String = "",
+) {
+    val c = Fam.colors
+    val s = Fam.sizes
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        FamText(label, weight = FontWeight.SemiBold)
+        val shape = RoundedCornerShape(Fam.radius("field"))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = c.text, fontSize = s.fontBody, fontFamily = Fam.sans),
+            cursorBrush = SolidColor(c.accent),
+            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = label
+                    if (error.isNotEmpty()) error(error)
+                },
+            decorationBox = { inner ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = s.controlMin)
+                        .background(c.surface, shape)
+                        .edge(2f, if (error.isEmpty()) c.line else c.danger, 12f, dashed = error.isNotEmpty())
+                        .padding(horizontal = Fam.space(3)),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty() && placeholder.isNotEmpty()) FamText(placeholder, color = c.muted)
+                    inner()
+                }
+            },
+        )
+        if (error.isNotEmpty()) FamText(error, style = FamTextStyle.Hint, color = c.danger, weight = FontWeight.SemiBold)
+    }
+}
+
+/** A card: the surface every group of related content sits on. */
+@Composable
+fun FamCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable () -> Unit) {
+    val c = Fam.colors
+    val shape = RoundedCornerShape(Fam.radius("card"))
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(1.dp, shape, clip = false)
+            .background(c.surface, shape)
+            .border(BorderStroke(1.dp, c.line), shape)
+            .padding(Fam.space(5)),
+        verticalArrangement = Arrangement.spacedBy(Fam.space(3)),
+    ) {
+        if (title != null) FamText(title, style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+        content()
+    }
+}
+
+enum class BannerKind { Info, Warn, Error, Success }
+
+private fun BannerKind.iconPaths(): List<String> = when (this) {
+    BannerKind.Info -> listOf("M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0Z", "M12 11v6m0-9v1")
+    BannerKind.Warn -> listOf("M12 3 2 21h20L12 3Zm0 6v5m0 3v1")
+    BannerKind.Error -> listOf("M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5Zm1 6 6 6m0-6-6 6")
+    BannerKind.Success -> listOf("M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0Z", "m8 12 3 3 5-6")
+}
+
+/** Each kind has its own icon shape (the same ones as the web), so a state never rests on colour alone. */
+@Composable
+fun FamBanner(kind: BannerKind, text: String, modifier: Modifier = Modifier) {
+    val c = Fam.colors
+    val shape = RoundedCornerShape(Fam.radius("field"))
+    val edge = when (kind) {
+        BannerKind.Info -> c.line
+        BannerKind.Warn -> c.secondary
+        BannerKind.Error -> c.danger
+        BannerKind.Success -> c.accent
+    }
+    val paths = remember(kind) { kind.iconPaths().map { PathParser().parsePathString(it).toPath() } }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(c.surface2, shape)
+            .border(BorderStroke(2.dp, edge), shape)
+            .padding(horizontal = Fam.space(4), vertical = Fam.space(3))
+            .semantics { liveRegion = if (kind == BannerKind.Error) LiveRegionMode.Assertive else LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(Fam.space(3)),
+    ) {
+        val iconSize = with(androidx.compose.ui.platform.LocalDensity.current) { (Fam.sizes.fontBody.toDp() * 1.5f) }
+        val text0 = c.text
+        Canvas(Modifier.size(iconSize)) {
+            val scale = size.width / 24f
+            withTransform({ scale(scale, scale, pivot = Offset.Zero) }) {
+                for (p in paths) drawPath(p, text0, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        FamText(text, modifier = Modifier.weight(1f))
+    }
+}
+
+/** One option in a short list of choices (a View, a Theme), shown as selected with a tick and an accent edge. */
+@Composable
+fun FamChoice(
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val c = Fam.colors
+    val shape = RoundedCornerShape(Fam.radius("tile"))
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = Fam.sizes.controlMin)
+            .background(if (selected) c.accentSoft else c.surface, shape)
+            .edge(2f, if (selected) c.accent else c.line, 22f, dashed = false)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onSelect, interactionSource = remember { MutableInteractionSource() }, indication = null)
+            .padding(horizontal = Fam.space(4), vertical = Fam.space(3)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Fam.space(3)),
+    ) {
+        if (leading != null) leading()
+        Column(Modifier.weight(1f)) {
+            FamText((if (selected) "\u2713  " else "") + label, weight = FontWeight.Bold)
+            if (hint != null) FamText(hint, style = FamTextStyle.Hint, color = c.muted)
+        }
+    }
+}
+
+/** A rounded count, as on the groups list. */
+@Composable
+fun FamBadge(count: Int, modifier: Modifier = Modifier) {
+    val c = Fam.colors
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 24.dp)
+            .background(c.accent, RoundedCornerShape(Fam.radius("button")))
+            .padding(horizontal = Fam.space(2))
+            .semantics { contentDescription = "$count unread" },
+        contentAlignment = Alignment.Center,
+    ) { FamText(count.toString(), color = c.onAccent, weight = FontWeight.Bold) }
+}
+
+/** A still placeholder while something loads. No shimmer: nothing moves. */
+@Composable
+fun FamSkeleton(lines: Int = 3, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading" }, verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        repeat(lines) { i ->
+            Box(
+                Modifier
+                    .fillMaxWidth(if (i == lines - 1) 0.6f else 1f)
+                    .defaultMinSize(minHeight = Fam.space(4))
+                    .background(Fam.colors.surface2, RoundedCornerShape(Fam.radius("badge"))),
+            )
+        }
+    }
+}

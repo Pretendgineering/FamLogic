@@ -436,6 +436,12 @@ object Tokens {
         "easy" to mapOf("control-min" to 56, "font-title" to 34, "font-card" to 26, "font-body" to 20, "font-hint" to 18)
     )
 
+    /** Spacing steps in dp, keyed 1 to 5. */
+    val space: Map<Int, Int> = mapOf(1 to 4, 2 to 8, 3 to 12, 4 to 16, 5 to 24)
+
+    /** Corner radii in dp. */
+    val radius: Map<String, Int> = mapOf("badge" to 8, "field" to 12, "card" to 18, "tile" to 22, "button" to 999)
+
     const val MEDIUM_BREAKPOINT = 600
     const val WIDE_BREAKPOINT = 960
     const val FEEDBACK_MS = 120
