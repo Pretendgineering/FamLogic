@@ -37,3 +37,20 @@ test('controls meet the proposed minimums', () => {
   assert.ok(t.modes.standard['control-min'] >= 48);
   assert.ok(t.modes.easy['control-min'] >= 56);
 });
+
+// Event colours mark things; they never carry text, so the bar is 3:1 (WCAG 1.4.11) against
+// the page and card of every theme in the scheme they are drawn in.
+test('the event colours are the calendar palette', () =>
+  assert.deepEqual(Object.keys(t['event-colors']), ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray']));
+for (const [name, c] of Object.entries(t['event-colors'])) {
+  for (const scheme of ['light', 'dark']) {
+    for (const [id, theme] of Object.entries(t.themes)) {
+      for (const surface of ['bg', 'surface']) {
+        test(`event colour ${name}/${scheme} on ${id} ${surface} is at least 3:1`, () => {
+          const r = ratio(c[scheme], theme[scheme][surface]);
+          assert.ok(r >= 3, `${name} ${scheme} on ${id} ${surface} is ${r.toFixed(2)}`);
+        });
+      }
+    }
+  }
+}

@@ -1,0 +1,295 @@
+<script lang="ts">
+  // Add an event, or change one. For a repeating event the person first says how
+  // much to change: this date, this and the ones after it, or all of them.
+  import { untrack } from 'svelte';
+  import { Api, ApiError, type Calendar, type CalendarEvent, type CalendarOccurrence } from '../api/client';
+  import { newChangeId } from '../lib/ids';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import { localZone } from './dates';
+  import { fromInput, plusHour, repeatIdOf, repeats, ruleOf, toInput } from './rules';
+
+  let { api, groupId, calendars, occurrence, day, onsaved, onclose }: {
+    api: Api;
+    groupId: string;
+    calendars: Calendar[];
+    occurrence: CalendarOccurrence | null;
+    day: string;
+    onsaved: () => void;
+    onclose: () => void;
+  } = $props();
+
+  const init = untrack(() => occurrence);
+  const writable = $derived(calendars.filter((c) => !c.readOnly));
+  let loaded = $state<CalendarEvent | null>(null);
+  let loadError = $state('');
+  let title = $state(init?.title ?? '');
+  let notes = $state(init?.notes ?? '');
+  let location = $state(init?.location ?? '');
+  let calendarId = $state(untrack(() => init?.calendarId ?? (writable.length === 1 ? writable[0].id : '')));
+  let allDay = $state(init?.allDay ?? false);
+  let start = $state('');
+  let end = $state('');
+  let repeat = $state('none');
+  let customRule = $state('');
+  let share = $state<'follow' | 'me' | 'everyone'>('follow');
+  let scope = $state<'occurrence' | 'following' | 'series'>('occurrence');
+  let busy = $state(false);
+  let error = $state('');
+  let warn = $state('');
+  let confirmDelete = $state(false);
+  const zone = $derived(loaded?.zone ?? localZone());
+  const recurring = $derived(!!loaded && (loaded.rule !== '' || loaded.rDates.length > 0));
+  const key = init?.occurrenceKey ?? '';
+
+  // Fill the form: from the stored event when editing, or sensible defaults when adding.
+  $effect(() => {
+    if (init) {
+      untrack(async () => {
+        try {
+          const e = await api.calendarEvent(groupId, init.eventId);
+          loaded = e;
+          allDay = e.allDay;
+          repeat = repeatIdOf(e.rule);
+          customRule = e.rule;
+          scope = e.rule || e.rDates.length ? 'occurrence' : 'series';
+          fillTimes(e);
+        } catch (err) {
+          loadError = err instanceof ApiError ? err.message : 'Could not open that event.';
+        }
+      });
+    } else {
+      const now = new Date();
+      const hh = String((now.getHours() + 1) % 24).padStart(2, '0');
+      start = `${day}T${hh}:00`;
+      end = plusHour(start, false);
+    }
+  });
+  // The form shows the chosen date's own times: the occurrence's wall time for a single
+  // date, or the series' first time for the whole series.
+  function fillTimes(e: CalendarEvent) {
+    const wallStart = scope === 'series' || !key ? e.start : key;
+    start = toInput(wallStart, e.allDay);
+    const dur = e.end ? wallDiff(e.start, e.end, e.allDay) : e.allDay ? 1 : 0;
+    end = e.end || !e.allDay ? shift(wallStart, dur, e.allDay) : '';
+    if (init && scope === 'occurrence' && init.moved) {
+      start = toInput(wall(init.start, e.zone), e.allDay);
+      end = toInput(wall(init.end, e.zone), e.allDay);
+    }
+  }
+  function wall(iso: string, z: string): string {
+    const p = new Intl.DateTimeFormat('sv-SE', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(iso));
+    return p.replace(' ', 'T');
+  }
+  const ms = (w: string) => Date.parse(w.length === 10 ? `${w}T00:00:00Z` : `${w}Z`);
+  function wallDiff(a: string, b: string, ad: boolean): number {
+    return ad ? Math.round((ms(b) - ms(a)) / 86400000) : Math.round((ms(b) - ms(a)) / 60000);
+  }
+  function shift(w: string, n: number, ad: boolean): string {
+    const d = new Date(ms(w));
+    if (ad) d.setUTCDate(d.getUTCDate() + n);
+    else d.setUTCMinutes(d.getUTCMinutes() + n);
+    return ad ? d.toISOString().slice(0, 10) : d.toISOString().slice(0, 16);
+  }
+  $effect(() => {
+    scope;
+    if (loaded) untrack(() => fillTimes(loaded!));
+  });
+  // An all-day end is the day after the last day; the form asks for the last day.
+  const endOut = $derived.by(() => {
+    if (!end) return '';
+    if (!allDay) return fromInput(end, false);
+    return shift(end, 1, true);
+  });
+  const endIn = (e: string) => (allDay && e ? shift(e, -1, true) : e);
+
+  function patchBody(scopeName: 'series' | 'occurrence' | 'following') {
+    const body: Record<string, unknown> = { scope: scopeName, baseRevision: loaded!.revision, changeId: newChangeId(), title: title.trim(), notes, location, start: fromInput(start, allDay), end: endOut };
+    if (scopeName !== 'occurrence') {
+      body.rule = ruleOf(repeat, customRule);
+      body.calendarId = calendarId;
+    }
+    if (scopeName !== 'series') body.occurrenceKey = key;
+    return body;
+  }
+
+  async function save(confirmedDrop = false) {
+    error = '';
+    if (!title.trim()) return void (error = 'Give it a title.');
+    if (!calendarId && !loaded) return void (error = 'Choose a calendar for it.');
+    if (!start) return void (error = 'Choose when it starts.');
+    busy = true;
+    try {
+      if (!loaded) {
+        await api.createCalendarEvent(groupId, {
+          calendarId,
+          title: title.trim(),
+          notes,
+          location,
+          start: fromInput(start, allDay),
+          end: endOut,
+          zone,
+          rule: ruleOf(repeat, customRule) || undefined,
+          audience: share === 'follow' ? undefined : { kind: share === 'me' ? 'private' : 'everyone' },
+          changeId: newChangeId(),
+        });
+      } else {
+        const body = patchBody(recurring ? scope : 'series') as Parameters<Api['editCalendarEvent']>[2];
+        if (recurring && scope === 'series' && !confirmedDrop) {
+          const im = await api.previewCalendarEventEdit(groupId, loaded.id, body);
+          if (im.dropped.length > 0) {
+            warn = `${im.dropped.length} date${im.dropped.length === 1 ? '' : 's'} you changed or cancelled one by one will go back to the series. Save again to go ahead.`;
+            busy = false;
+            return;
+          }
+        }
+        await api.editCalendarEvent(groupId, loaded.id, body);
+      }
+      onsaved();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not save that.';
+    } finally {
+      busy = false;
+    }
+  }
+  async function cancelDate() {
+    busy = true;
+    try {
+      await api.editCalendarEvent(groupId, loaded!.id, { scope: 'occurrence', occurrenceKey: key, cancel: true, baseRevision: loaded!.revision, changeId: newChangeId() });
+      onsaved();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not cancel that date.';
+    } finally {
+      busy = false;
+    }
+  }
+  async function remove() {
+    if (!confirmDelete) return void (confirmDelete = true);
+    busy = true;
+    try {
+      await api.deleteCalendarEvent(groupId, loaded!.id);
+      onsaved();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not delete that.';
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<Dialog open={true} title={init ? 'Change event' : 'Add event'} {onclose}>
+  {#snippet children()}
+    {#if loadError}<Banner kind="error">{loadError}</Banner>{/if}
+    <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
+      {#if recurring}
+        <fieldset>
+          <legend>This event repeats. Change</legend>
+          <label><input type="radio" bind:group={scope} value="occurrence" /> This date only</label>
+          <label><input type="radio" bind:group={scope} value="following" /> This and the ones after it</label>
+          <label><input type="radio" bind:group={scope} value="series" /> All of them</label>
+        </fieldset>
+      {/if}
+      <label class="f">Title<input bind:value={title} required maxlength="200" /></label>
+      {#if !loaded}
+        <label class="f">Calendar
+          <select bind:value={calendarId} required>
+            {#if writable.length !== 1}<option value="">Choose a calendar</option>{/if}
+            {#each writable as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select>
+        </label>
+      {:else if scope !== 'occurrence'}
+        <label class="f">Calendar
+          <select bind:value={calendarId}>
+            {#each writable as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <label class="check"><input type="checkbox" bind:checked={allDay} disabled={!!loaded} /> All day</label>
+      <div class="two">
+        <label class="f">{allDay ? 'First day' : 'Starts'}<input type={allDay ? 'date' : 'datetime-local'} bind:value={start} required /></label>
+        <label class="f">{allDay ? 'Last day' : 'Ends'}<input type={allDay ? 'date' : 'datetime-local'} value={allDay ? endIn(end) : end} oninput={(e) => (end = allDay ? shift(e.currentTarget.value, 0, true) : e.currentTarget.value)} /></label>
+      </div>
+      {#if !allDay}<p class="hint">Times are in {zone}.</p>{/if}
+      {#if !recurring || scope !== 'occurrence'}
+        <label class="f">Repeat
+          <select bind:value={repeat}>
+            {#each repeats as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
+            {#if repeat === 'custom'}<option value="custom">A custom repeat ({customRule})</option>{/if}
+          </select>
+        </label>
+      {/if}
+      <label class="f">Place<input bind:value={location} maxlength="300" /></label>
+      <label class="f">Notes<textarea bind:value={notes} rows="3"></textarea></label>
+      {#if !loaded}
+        <label class="f">Share with
+          <select bind:value={share}>
+            <option value="follow">Whoever sees the calendar</option>
+            <option value="me">Just me</option>
+            <option value="everyone">Everyone in the group</option>
+          </select>
+        </label>
+      {/if}
+      {#if warn}<Banner kind="warn">{warn}</Banner>{/if}
+      {#if error}<Banner kind="error">{error}</Banner>{/if}
+    </form>
+  {/snippet}
+  {#snippet actions()}
+    <Button {busy} onclick={() => save(warn !== '')}>{warn ? 'Save anyway' : init ? 'Save' : 'Add event'}</Button>
+    {#if loaded && recurring && key}<Button variant="secondary" {busy} onclick={cancelDate}>Cancel this date</Button>{/if}
+    {#if loaded}<Button variant="danger" {busy} onclick={remove}>{confirmDelete ? 'Delete all dates. Sure?' : recurring ? 'Delete all' : 'Delete'}</Button>{/if}
+    <Button variant="secondary" onclick={onclose}>Close</Button>
+  {/snippet}
+</Dialog>
+
+<style>
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+  }
+  .f {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+  }
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font: inherit;
+    min-height: var(--control-min);
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-field);
+    background: var(--c-surface);
+    color: var(--c-text);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--c-accent);
+  }
+  .two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--s3);
+  }
+  fieldset {
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-field);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+  fieldset label,
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--control-min);
+  }
+  .hint {
+    margin: 0;
+    color: var(--c-muted);
+    font-size: var(--font-hint);
+  }
+</style>

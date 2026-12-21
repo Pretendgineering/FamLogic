@@ -430,6 +430,21 @@ text-pairs:
   - [text, accent-soft]
   - [muted, accent-soft]
   - [accent, bg]
+# Calendar and event colours (proposed). A calendar stores one of these names, never a value,
+# so every client draws the same colour from here. They mark events (a dot or a bar), never
+# carry text, so each must reach 3:1 against every theme's page and card colour.
+event-colors:
+  red:    { light: "#c62828", dark: "#f08080" }
+  orange: { light: "#b34700", dark: "#f4a261" }
+  yellow: { light: "#806400", dark: "#e8c547" }
+  green:  { light: "#2e7d32", dark: "#74d17f" }
+  teal:   { light: "#00796b", dark: "#4fd1c0" }
+  blue:   { light: "#1565c0", dark: "#6cb0f5" }
+  indigo: { light: "#3f51b5", dark: "#a3abf7" }
+  purple: { light: "#7b1fa2", dark: "#d092f2" }
+  pink:   { light: "#c2185b", dark: "#f58ab4" }
+  brown:  { light: "#6d4c41", dark: "#cfa994" }
+  gray:   { light: "#5f6368", dark: "#b8bcc2" }
 # Standard and Easy Viewing share the same names; sizes differ.
 modes:
   standard:

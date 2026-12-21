@@ -430,6 +430,21 @@ object Tokens {
         )
     )
 
+    /** Event colours as 0xAARRGGBB, by colour name, then scheme (light or dark). */
+    val eventColors: Map<String, Map<String, Long>> = mapOf(
+        "red" to mapOf("light" to 0xFFC62828L, "dark" to 0xFFF08080L),
+        "orange" to mapOf("light" to 0xFFB34700L, "dark" to 0xFFF4A261L),
+        "yellow" to mapOf("light" to 0xFF806400L, "dark" to 0xFFE8C547L),
+        "green" to mapOf("light" to 0xFF2E7D32L, "dark" to 0xFF74D17FL),
+        "teal" to mapOf("light" to 0xFF00796BL, "dark" to 0xFF4FD1C0L),
+        "blue" to mapOf("light" to 0xFF1565C0L, "dark" to 0xFF6CB0F5L),
+        "indigo" to mapOf("light" to 0xFF3F51B5L, "dark" to 0xFFA3ABF7L),
+        "purple" to mapOf("light" to 0xFF7B1FA2L, "dark" to 0xFFD092F2L),
+        "pink" to mapOf("light" to 0xFFC2185BL, "dark" to 0xFFF58AB4L),
+        "brown" to mapOf("light" to 0xFF6D4C41L, "dark" to 0xFFCFA994L),
+        "gray" to mapOf("light" to 0xFF5F6368L, "dark" to 0xFFB8BCC2L)
+    )
+
     /** Sizes in dp or sp, by mode name then token name. */
     val modes: Map<String, Map<String, Int>> = mapOf(
         "standard" to mapOf("control-min" to 48, "font-title" to 28, "font-card" to 20, "font-body" to 16, "font-hint" to 14),
