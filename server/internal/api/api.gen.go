@@ -78,10 +78,13 @@ func (e CalendarAudienceKind) Valid() bool {
 
 // Defines values for ChoreEntryAction.
 const (
+	ChoreEntryActionClaimed    ChoreEntryAction = "claimed"
 	ChoreEntryActionCompleted  ChoreEntryAction = "completed"
 	ChoreEntryActionCreated    ChoreEntryAction = "created"
+	ChoreEntryActionFallback   ChoreEntryAction = "fallback"
 	ChoreEntryActionMissed     ChoreEntryAction = "missed"
 	ChoreEntryActionReassigned ChoreEntryAction = "reassigned"
+	ChoreEntryActionReleased   ChoreEntryAction = "released"
 	ChoreEntryActionSkipped    ChoreEntryAction = "skipped"
 	ChoreEntryActionUndone     ChoreEntryAction = "undone"
 )
@@ -89,17 +92,41 @@ const (
 // Valid indicates whether the value is a known member of the ChoreEntryAction enum.
 func (e ChoreEntryAction) Valid() bool {
 	switch e {
+	case ChoreEntryActionClaimed:
+		return true
 	case ChoreEntryActionCompleted:
 		return true
 	case ChoreEntryActionCreated:
+		return true
+	case ChoreEntryActionFallback:
 		return true
 	case ChoreEntryActionMissed:
 		return true
 	case ChoreEntryActionReassigned:
 		return true
+	case ChoreEntryActionReleased:
+		return true
 	case ChoreEntryActionSkipped:
 		return true
 	case ChoreEntryActionUndone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChoreOccurrenceAssignedVia.
+const (
+	ChoreOccurrenceAssignedViaClaim    ChoreOccurrenceAssignedVia = "claim"
+	ChoreOccurrenceAssignedViaFallback ChoreOccurrenceAssignedVia = "fallback"
+)
+
+// Valid indicates whether the value is a known member of the ChoreOccurrenceAssignedVia enum.
+func (e ChoreOccurrenceAssignedVia) Valid() bool {
+	switch e {
+	case ChoreOccurrenceAssignedViaClaim:
+		return true
+	case ChoreOccurrenceAssignedViaFallback:
 		return true
 	default:
 		return false
@@ -968,9 +995,20 @@ type ChoreAbsenceList struct {
 	Absences []ChoreAbsence `json:"absences"`
 }
 
+// ChoreBonus Optional extra stars on an open chore. It starts at base, grows by step every everyMinutes after the start up to max, and is locked in by a claim. Paying it out needs an adult's approval.
+type ChoreBonus struct {
+	Base         *int `json:"base,omitempty"`
+	EveryMinutes *int `json:"everyMinutes,omitempty"`
+	Max          *int `json:"max,omitempty"`
+	Step         *int `json:"step,omitempty"`
+}
+
 // ChoreCompletion defines model for ChoreCompletion.
 type ChoreCompletion struct {
-	At         string   `json:"at"`
+	At string `json:"at"`
+
+	// BonusStars The bonus this completion earned, not yet paid.
+	BonusStars *int     `json:"bonusStars,omitempty"`
 	Id         string   `json:"id"`
 	Note       *string  `json:"note,omitempty"`
 	OnBehalf   bool     `json:"onBehalf"`
@@ -991,7 +1029,11 @@ type ChoreEntryAction string
 
 // ChoreOccurrence defines model for ChoreOccurrence.
 type ChoreOccurrence struct {
-	Assignee   *string               `json:"assignee,omitempty"`
+	AssignedVia *ChoreOccurrenceAssignedVia `json:"assignedVia,omitempty"`
+	Assignee    *string                     `json:"assignee,omitempty"`
+
+	// Bonus The bonus on offer now, or locked in by a claim, or earned.
+	Bonus      *int                  `json:"bonus,omitempty"`
 	ChoreId    string                `json:"choreId"`
 	Completion *ChoreCompletion      `json:"completion,omitempty"`
 	DueAt      string                `json:"dueAt"`
@@ -1006,6 +1048,9 @@ type ChoreOccurrence struct {
 	SubstituteFor *string `json:"substituteFor,omitempty"`
 	Title         string  `json:"title"`
 }
+
+// ChoreOccurrenceAssignedVia defines model for ChoreOccurrence.AssignedVia.
+type ChoreOccurrenceAssignedVia string
 
 // ChoreOccurrenceStatus defines model for ChoreOccurrence.Status.
 type ChoreOccurrenceStatus string
@@ -1034,9 +1079,15 @@ type ChorePreviewEntrySource string
 // ChoreSettings defines model for ChoreSettings.
 type ChoreSettings struct {
 	// Advance Whether the turn passes when an occurrence is made (default) or when the person whose turn it was has done it.
-	Advance         *ChoreSettingsAdvance `json:"advance,omitempty"`
-	ChoreId         *string               `json:"choreId,omitempty"`
-	DueAfterMinutes *int                  `json:"dueAfterMinutes,omitempty"`
+	Advance *ChoreSettingsAdvance `json:"advance,omitempty"`
+
+	// Bonus Optional extra stars on an open chore. It starts at base, grows by step every everyMinutes after the start up to max, and is locked in by a claim. Paying it out needs an adult's approval.
+	Bonus           *ChoreBonus `json:"bonus,omitempty"`
+	ChoreId         *string     `json:"choreId,omitempty"`
+	DueAfterMinutes *int        `json:"dueAfterMinutes,omitempty"`
+
+	// FallbackAfterMinutes Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never.
+	FallbackAfterMinutes *int `json:"fallbackAfterMinutes,omitempty"`
 
 	// Members Who may do it. Fixed takes exactly one; individual makes one copy for each.
 	Members            []string          `json:"members"`

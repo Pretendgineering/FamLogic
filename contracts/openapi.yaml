@@ -4241,6 +4241,124 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: claimChoreOccurrence
+      summary: Claim an open chore
+      description: First come, first served, decided by one compare-and-set on the server. Claiming what is already mine returns it; someone else holding it gives 409. The bonus is locked at what it is now.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The occurrence after the claim.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '409':
+          description: Someone already has it, or it is no longer open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '425':
+          description: It does not open until later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/release:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: releaseChoreOccurrence
+      summary: Give up a claimed or fallen-back chore
+      description: The person holding it, or someone with the assign grant. Releasing what nobody holds does nothing. The bonus lock goes, so it grows again for the next person.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The occurrence after the release.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '409':
+          description: It is no longer open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -5665,6 +5783,28 @@ components:
         skipUnavailable:
           type: boolean
           description: Pass over a member who is away on the occurrence's date. Default true.
+        bonus:
+          $ref: '#/components/schemas/ChoreBonus'
+        fallbackAfterMinutes:
+          type: integer
+          minimum: 0
+          description: Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never.
+    ChoreBonus:
+      type: object
+      description: Optional extra stars on an open chore. It starts at base, grows by step every everyMinutes after the start up to max, and is locked in by a claim. Paying it out needs an adult's approval.
+      properties:
+        base:
+          type: integer
+          minimum: 0
+        step:
+          type: integer
+          minimum: 0
+        everyMinutes:
+          type: integer
+          minimum: 0
+        max:
+          type: integer
+          minimum: 0
     ChoreCompletion:
       type: object
       required: [id, performers, recordedBy, onBehalf, at]
@@ -5683,6 +5823,9 @@ components:
           type: string
         at:
           type: string
+        bonusStars:
+          type: integer
+          description: The bonus this completion earned, not yet paid.
     ChoreEntry:
       type: object
       required: [at, by, action]
@@ -5693,7 +5836,7 @@ components:
           type: string
         action:
           type: string
-          enum: [created, completed, undone, skipped, missed, reassigned]
+          enum: [created, completed, undone, skipped, missed, reassigned, claimed, released, fallback]
         note:
           type: string
     ChoreOccurrence:
@@ -5713,6 +5856,12 @@ components:
         substituteFor:
           type: string
           description: Whose turn it was, when someone else is doing it this time.
+        bonus:
+          type: integer
+          description: The bonus on offer now, or locked in by a claim, or earned.
+        assignedVia:
+          type: string
+          enum: [claim, fallback]
         status:
           type: string
           enum: [open, completed, skipped, missed]

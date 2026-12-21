@@ -1667,6 +1667,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim an open chore
+         * @description First come, first served, decided by one compare-and-set on the server. Claiming what is already mine returns it; someone else holding it gives 409. The bonus is locked at what it is now.
+         */
+        post: operations["claimChoreOccurrence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chores/occurrences/{occurrenceId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give up a claimed or fallen-back chore
+         * @description The person holding it, or someone with the assign grant. Releasing what nobody holds does nothing. The bonus lock goes, so it grows again for the next person.
+         */
+        post: operations["releaseChoreOccurrence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2374,6 +2420,16 @@ export interface components {
             advance?: "schedule" | "completion";
             /** @description Pass over a member who is away on the occurrence's date. Default true. */
             skipUnavailable?: boolean;
+            bonus?: components["schemas"]["ChoreBonus"];
+            /** @description Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never. */
+            fallbackAfterMinutes?: number;
+        };
+        /** @description Optional extra stars on an open chore. It starts at base, grows by step every everyMinutes after the start up to max, and is locked in by a claim. Paying it out needs an adult's approval. */
+        ChoreBonus: {
+            base?: number;
+            step?: number;
+            everyMinutes?: number;
+            max?: number;
         };
         ChoreCompletion: {
             id: string;
@@ -2382,12 +2438,14 @@ export interface components {
             onBehalf: boolean;
             note?: string;
             at: string;
+            /** @description The bonus this completion earned, not yet paid. */
+            bonusStars?: number;
         };
         ChoreEntry: {
             at: string;
             by: string;
             /** @enum {string} */
-            action: "created" | "completed" | "undone" | "skipped" | "missed" | "reassigned";
+            action: "created" | "completed" | "undone" | "skipped" | "missed" | "reassigned" | "claimed" | "released" | "fallback";
             note?: string;
         };
         ChoreOccurrence: {
@@ -2398,6 +2456,10 @@ export interface components {
             assignee?: string;
             /** @description Whose turn it was, when someone else is doing it this time. */
             substituteFor?: string;
+            /** @description The bonus on offer now, or locked in by a claim, or earned. */
+            bonus?: number;
+            /** @enum {string} */
+            assignedVia?: "claim" | "fallback";
             /** @enum {string} */
             status: "open" | "completed" | "skipped" | "missed";
             startsAt: string;
@@ -7766,6 +7828,151 @@ export interface operations {
             };
             /** @description No such group or chore, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    claimChoreOccurrence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The occurrence after the claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoreOccurrence"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or occurrence, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone already has it, or it is no longer open. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It does not open until later. */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    releaseChoreOccurrence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The occurrence after the release. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoreOccurrence"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or occurrence, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It is no longer open. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
