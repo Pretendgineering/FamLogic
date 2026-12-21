@@ -118,3 +118,19 @@ func LoadZone(name string) (*time.Location, error) {
 	}
 	return loc, nil
 }
+
+// Plus adds a wall-clock duration to l, reading both ends as calendar time
+// (so a day is a day even across a daylight-saving change).
+func (l Local) Plus(d time.Duration) Local {
+	return Local{c: fromT(l.c.t().Add(d)), dateOnly: l.dateOnly}
+}
+
+// Minus is the wall-clock difference l - o, ignoring any zone.
+func (l Local) Minus(o Local) time.Duration { return l.c.t().Sub(o.c.t()) }
+
+// Before reports whether l is earlier on the wall clock than o.
+func (l Local) Before(o Local) bool { return l.c.before(o.c) }
+
+// In returns the instant l names in zone, by the same gap and overlap rules
+// as the schedules.
+func (l Local) In(zone *time.Location) time.Time { return resolve(l.c, zone).UTC() }
