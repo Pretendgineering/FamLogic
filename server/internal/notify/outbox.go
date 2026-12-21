@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
+	"github.com/pretendgineering/famlogic/server/internal/settings"
 )
 
 // Priorities.
@@ -45,9 +46,10 @@ type Item struct {
 
 // Service is the outbox.
 type Service struct {
-	DB    *sql.DB
-	Allow Allow
-	Now   func() time.Time
+	DB       *sql.DB
+	Allow    Allow
+	Settings *settings.Service // when set, Notify applies each member's modes
+	Now      func() time.Time
 }
 
 func (s *Service) now() time.Time {

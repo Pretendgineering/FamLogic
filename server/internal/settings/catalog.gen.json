@@ -78,6 +78,21 @@
       "reset": "07:00"
     },
     {
+      "key": "notice.timezone",
+      "label": "Time zone for quiet hours",
+      "type": "string",
+      "default": "UTC",
+      "scope": "membership",
+      "readableBy": "self",
+      "changeableBy": "self",
+      "dependsOn": [
+        "notice.quiet.enabled"
+      ],
+      "storage": "server",
+      "sync": "eligible clients",
+      "reset": "UTC"
+    },
+    {
       "key": "notice.preview",
       "label": "What a notification shows",
       "type": "enum",

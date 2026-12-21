@@ -9,6 +9,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 )
 
@@ -178,5 +179,48 @@ func TestExpiryAndBadInput(t *testing.T) {
 	}
 	if _, err := f.s.Enqueue(ctx, Notice{}); err != ErrBadInput {
 		t.Fatalf("empty: %v", err)
+	}
+}
+
+func TestNotifyAppliesGroupModesAndCounters(t *testing.T) {
+	f, ctx := newFx(t)
+	cat, _ := settings.Load()
+	st := &settings.Service{DB: f.s.DB, Cat: cat, Now: f.s.Now}
+	f.s.Settings = st
+	// All activity: alert on both devices.
+	if out, n, err := f.s.Notify(ctx, notice(f)); err != nil || out != Alert || n != 2 {
+		t.Fatalf("all: %v %d %v", out, n, err)
+	}
+	// Silent: a counter and no rows.
+	if err := st.Set(ctx, "notice.mode", f.group, f.robin, "acc_robin", "silent"); err != nil {
+		t.Fatal(err)
+	}
+	if out, n, _ := f.s.Notify(ctx, notice(f)); out != CountOnly || n != 0 {
+		t.Fatalf("silent: %v %d", out, n)
+	}
+	if u, _ := f.s.Unread(ctx, "acc_robin"); u[f.group] != 1 {
+		t.Fatalf("unread: %v", u)
+	}
+	// Muted: no counter either.
+	if err := st.Set(ctx, "notice.mode", f.group, f.robin, "acc_robin", "muted"); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, _ := f.s.Notify(ctx, notice(f)); out != Nothing {
+		t.Fatalf("muted: %v", out)
+	}
+	if u, _ := f.s.Unread(ctx, "acc_robin"); u[f.group] != 1 {
+		t.Fatalf("a muted group keeps no new count: %v", u)
+	}
+	if err := f.s.MarkOpened(ctx, f.group, "acc_robin"); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := f.s.Unread(ctx, "acc_robin"); len(u) != 0 {
+		t.Fatalf("opened: %v", u)
+	}
+	// Someone who is not a member gets nothing.
+	nm := notice(f)
+	nm.AccountID = "acc_stranger"
+	if out, n, err := f.s.Notify(ctx, nm); err != nil || out != Nothing || n != 0 {
+		t.Fatalf("stranger: %v %d %v", out, n, err)
 	}
 }
