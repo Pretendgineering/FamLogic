@@ -1,4 +1,73 @@
 # yaml-language-server: $schema=schemas/settings.schema.json
-# The typed settings catalog (spec section 6). Empty until a slice adds settings.
+# The typed settings catalog (spec section 6). Scope S server, G group, M membership, D device.
+# A setting with default null is "not set" until someone chooses a value; false, 0 and an
+# empty list are real values and never mean "not set".
 version: 1
-settings: []
+settings:
+  - key: notice.mode
+    label: Notifications from this group
+    type: enum
+    allowed: [all, important, silent, muted]
+    default: all
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    adminLockable: false
+    storage: server
+    sync: eligible clients
+    reset: back to All activity (03J)
+  - key: notice.mute_until
+    label: Muted until
+    type: string
+    default: null
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    dependsOn: [notice.mode]
+    storage: server
+    sync: eligible clients
+    reset: ends the temporary mute (03J)
+  - key: notice.quiet.enabled
+    label: Use quiet hours for this group
+    type: boolean
+    default: false
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    storage: server
+    sync: eligible clients
+    reset: off (03J)
+  - key: notice.quiet.start
+    label: Quiet hours start (local time, HH:MM)
+    type: string
+    default: "22:00"
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    dependsOn: [notice.quiet.enabled]
+    storage: server
+    sync: eligible clients
+    reset: 22:00
+  - key: notice.quiet.end
+    label: Quiet hours end (local time, HH:MM)
+    type: string
+    default: "07:00"
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    dependsOn: [notice.quiet.enabled]
+    storage: server
+    sync: eligible clients
+    reset: 07:00
+  - key: notice.preview
+    label: What a notification shows
+    type: enum
+    allowed: [full, sender, hidden]
+    default: full
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    adminLockable: true
+    storage: server
+    sync: eligible clients
+    reset: full (03J, 04C)
