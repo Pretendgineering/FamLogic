@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.famlogic.core.api.models.GroupMembership
 import org.famlogic.core.api.models.Me
-import org.famlogic.core.home.HomeGrid
+import org.famlogic.core.home.HomeEditor
+import org.famlogic.core.home.HomeState
 import org.famlogic.core.home.Surface
 import org.famlogic.core.ui.UiMode
 import org.famlogic.core.ui.UiPrefs
@@ -24,14 +25,6 @@ sealed interface Screen {
     data class Main(val me: Me) : Screen
 }
 
-/** The Home of the group in view. */
-sealed interface HomeState {
-    data object Loading : HomeState
-    /** [saved] is false while this is only the starting Home, not one the person saved. */
-    data class Ready(val grid: HomeGrid, val managed: Boolean, val saved: Boolean) : HomeState
-    data class Failed(val message: String) : HomeState
-}
-
 data class ShellState(
     val screen: Screen = Screen.Loading,
     val prefs: UiPrefs = UiPrefs(),
@@ -44,7 +37,6 @@ data class ShellState(
     val activeGroupId: String? = null,
     val groupsLoading: Boolean = false,
     val creatingGroup: Boolean = false,
-    val home: HomeState = HomeState.Loading,
 ) {
     val active: GroupMembership? get() = groups.firstOrNull { it.groupId == activeGroupId }
 }
@@ -57,11 +49,16 @@ class ShellModel(
     private val settings: DeviceSettings,
     private val backendFor: (String) -> ShellBackend,
     private val scope: CoroutineScope,
+    homeSaveDelayMs: Long = 500,
 ) {
     private val _state = MutableStateFlow(ShellState(prefs = settings.load(), serverUrl = settings.serverUrl))
     val state: StateFlow<ShellState> = _state
 
     private var backend: ShellBackend? = settings.serverUrl?.let(backendFor)
+
+    /** Home of the group in view, with arranging and saving. */
+    val home = HomeEditor({ backend }, scope, homeSaveDelayMs, onSignedOut = { signedOutElsewhere() })
+    val homeState: StateFlow<HomeState> get() = home.state
 
     fun start() {
         val b = backend
@@ -120,7 +117,8 @@ class ShellModel(
         val g = _state.value.groups.firstOrNull { it.groupId == groupId } ?: return
         if (!GroupRules.usable(g)) return
         settings.activeGroupId = groupId
-        _state.update { it.copy(activeGroupId = groupId, unread = it.unread + (groupId to 0), home = HomeState.Loading) }
+        home.reset()
+        _state.update { it.copy(activeGroupId = groupId, unread = it.unread + (groupId to 0)) }
         val b = backend ?: return
         // Opening a group clears its count. If this fails the count simply clears next time.
         scope.launch { runCatching { b.openGroup(groupId) } }
@@ -149,21 +147,8 @@ class ShellModel(
 
     /** Load the Home for the group in view on this kind of screen and in this viewing mode. */
     fun loadHome(surface: Surface, mode: UiMode) {
-        val b = backend ?: return
         val g = _state.value.active ?: return
-        _state.update { it.copy(home = HomeState.Loading) }
-        scope.launch {
-            val next = try {
-                val saved = b.home(g.groupId, surface, mode)
-                if (saved != null) HomeState.Ready(saved.grid, saved.managed, saved = true)
-                else HomeState.Ready(HomeGrid.starting(surface), managed = false, saved = false)
-            } catch (e: ShellProblem) {
-                if (e.signedOut) { signedOutElsewhere(); return@launch }
-                HomeState.Failed(e.message ?: "Could not load your Home.")
-            }
-            // Ignore an answer for a group or screen the person has already left.
-            if (_state.value.activeGroupId == g.groupId) _state.update { it.copy(home = next) }
-        }
+        home.load(g.groupId, surface, mode)
     }
 
     fun refresh() {
@@ -212,8 +197,11 @@ class ShellModel(
         }
     }
 
-    private fun signedOutElsewhere() = _state.update {
+    private fun signedOutElsewhere() {
+        home.reset()
+        _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
+        }
     }
 
     private fun problem(e: ShellProblem) = _state.update { it.copy(busy = false, groupsLoading = false, error = e.message ?: "Something went wrong.") }

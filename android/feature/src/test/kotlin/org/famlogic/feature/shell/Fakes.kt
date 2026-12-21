@@ -10,6 +10,7 @@ import org.famlogic.core.home.TileItem
 import org.famlogic.core.session.SavedHome
 import org.famlogic.core.session.ShellBackend
 import org.famlogic.core.session.StartState
+import org.famlogic.core.session.StarterOffer
 import org.famlogic.core.ui.UiMode
 
 /** Made-up people only: the Cedar group. */
@@ -41,7 +42,9 @@ class FakeBackend(
     var groups: List<GroupMembership> = cedarGroups,
     var unread: Map<String, Int> = mapOf("g2" to 3),
     var saved: SavedHome? = null,
+    var offer: StarterOffer? = null,
 ) : ShellBackend {
+    val saves = mutableListOf<HomeGrid>()
     val opened = mutableListOf<String>()
     val signIns = mutableListOf<Pair<String, String>>()
     var signInError: Exception? = null
@@ -59,6 +62,8 @@ class FakeBackend(
     override suspend fun openGroup(groupId: String) { opened += groupId }
     override suspend fun createGroup(name: String, displayName: String) = group("g9", name, displayName, admin = true)
     override suspend fun home(groupId: String, surface: Surface, mode: UiMode) = saved
+    override suspend fun saveHome(groupId: String, surface: Surface, mode: UiMode, baseVersion: Long, grid: HomeGrid): Long { saves += grid; return baseVersion + 1 }
+    override suspend fun starters(groupId: String) = offer
 }
 
 fun twoPageHome(surface: Surface = Surface.Phone) = SavedHome(

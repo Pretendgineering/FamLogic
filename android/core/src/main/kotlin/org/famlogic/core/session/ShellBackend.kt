@@ -9,6 +9,8 @@ import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.CreateGroupRequest
 import org.famlogic.core.api.models.GroupMembership
+import org.famlogic.core.api.models.HomeItem
+import org.famlogic.core.api.models.SaveHomeRequest
 import org.famlogic.core.api.models.Me
 import org.famlogic.core.home.HomeGrid
 import org.famlogic.core.home.Surface
@@ -28,7 +30,17 @@ interface ShellBackend {
 
     /** The saved Home for this person, or null when none is saved (a blank saved Home is an empty grid, not null). */
     suspend fun home(groupId: String, surface: Surface, mode: UiMode): SavedHome?
+
+    /** Save the Home. Throws [ShellProblem] with `conflict` when it changed somewhere else, `offline` when the server cannot be reached. */
+    suspend fun saveHome(groupId: String, surface: Surface, mode: UiMode, baseVersion: Long, grid: HomeGrid): Long
+
+    /** Starter templates for a person with no saved Home, or null when none are offered. */
+    suspend fun starters(groupId: String): StarterOffer?
 }
+
+data class StarterTile(val tile: String, val size: String)
+data class Starter(val id: String, val label: String, val tiles: List<StarterTile>)
+data class StarterOffer(val suggested: String, val templates: List<Starter>)
 
 data class SavedHome(val version: Long, val managed: Boolean, val grid: HomeGrid)
 
@@ -69,6 +81,29 @@ class ApiBackend(
         throw ShellProblem(UNREACHABLE)
     }
 
+    override suspend fun saveHome(groupId: String, surface: Surface, mode: UiMode, baseVersion: Long, grid: HomeGrid): Long = try {
+        homeApi.putHome(
+            groupId,
+            HomeApi.SurfacePutHome.entries.first { it.value == surface.id },
+            HomeApi.ModePutHome.entries.first { it.value == mode.id },
+            SaveHomeRequest(baseVersion, grid.columns, grid.pageRows, grid.items.map { HomeItem(it.id, it.tile, it.w, it.h, it.col, it.row) }),
+        ).version
+    } catch (e: ClientException) {
+        throw when (e.statusCode) {
+            409 -> ShellProblem(ApiProblem.message(e), conflict = true)
+            401 -> ShellProblem("You were signed out. Sign in again.", signedOut = true)
+            else -> ShellProblem(ApiProblem.message(e))
+        }
+    } catch (e: IOException) {
+        throw ShellProblem(UNREACHABLE, offline = true)
+    }
+
+    override suspend fun starters(groupId: String): StarterOffer? = try {
+        homeApi.homeStarters(groupId).let { r -> StarterOffer(r.suggested, r.templates.map { t -> Starter(t.id, t.label, t.tiles.map { StarterTile(it.tile, it.propertySize) }) }) }
+    } catch (e: Exception) {
+        null
+    }
+
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
     } catch (e: ClientException) {
@@ -83,4 +118,4 @@ class ApiBackend(
 }
 
 /** Something the screens can show a person, in plain words. */
-class ShellProblem(message: String, val signedOut: Boolean = false) : Exception(message)
+class ShellProblem(message: String, val signedOut: Boolean = false, val conflict: Boolean = false, val offline: Boolean = false) : Exception(message)
