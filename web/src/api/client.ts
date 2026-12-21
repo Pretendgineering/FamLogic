@@ -17,6 +17,13 @@ export type HomeItem = components['schemas']['HomeItem'];
 export type Member = components['schemas']['Member'];
 export type Task = components['schemas']['Task'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
+export type Calendar = components['schemas']['Calendar'];
+export type CalendarColor = Calendar['color'];
+export type CalendarEvent = components['schemas']['CalendarEvent'];
+export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
+export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
+export type CreateCalendarEventRequest = components['schemas']['CreateCalendarEventRequest'];
+export type EditCalendarEventRequest = components['schemas']['EditCalendarEventRequest'];
 export type HomeStarters = components['schemas']['HomeStarters'];
 
 export class ApiError extends Error {
@@ -82,6 +89,17 @@ export class Api {
   homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
   putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[] }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
+  calendars = (groupId: string) => this.call<{ calendars: Calendar[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars`);
+  createCalendar = (groupId: string, body: components['schemas']['CreateCalendarRequest']) => this.call<Calendar>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars`, body);
+  calendarOccurrences = (groupId: string, from: string, to: string) =>
+    this.call<{ occurrences: CalendarOccurrence[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/occurrences?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+  calendarLayers = (groupId: string) => this.call<{ hidden: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`);
+  setCalendarLayers = (groupId: string, hidden: string[]) => this.call<{ hidden: string[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`, { hidden });
+  calendarEvent = (groupId: string, eventId: string) => this.call<CalendarEvent>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);
+  createCalendarEvent = (groupId: string, body: CreateCalendarEventRequest) => this.call<CalendarEvent>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events`, body);
+  editCalendarEvent = (groupId: string, eventId: string, body: EditCalendarEventRequest) => this.call<CalendarEventEdit>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`, body);
+  previewCalendarEventEdit = (groupId: string, eventId: string, body: EditCalendarEventRequest) => this.call<{ dropped: string[] }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/impact`, body);
+  deleteCalendarEvent = (groupId: string, eventId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
