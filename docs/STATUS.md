@@ -44,6 +44,7 @@ Partly. The container serves the web app, and in a browser you can already do fi
 
 ## Priorities and order (Taylor, 21 December 2026)
 
+- Roles are only preset combinations of settings; everything is configurable. The master specification is meant to answer most questions: read it first and ask Taylor only when it does not.
 - Strong, stable foundations first; go carefully, and prefer getting it right over getting it fast.
 - Design and behaviour stay consistent across web, Android, TV and Pebble: use the shared tokens, components and contracts, and never restyle one client on its own.
 - Rough order: S11 tasks, then S13 recurrence and S17 calendar with the features beside them (S14 chores, S15 routines, S16 tools), then the Android screens (a slice still to be proposed). Chat (S18), Budget (S28) and Health (S29) are lower priority. If the foundations call for another order, change it and record why in `Decisions.md`.

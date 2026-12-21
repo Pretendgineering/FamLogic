@@ -152,4 +152,69 @@ func TestChoresAPI(t *testing.T) {
 	if rec := do(h, "DELETE", g+"/tasks/"+tk.Id+"/chore", rt.Token, nil); rec.Code != 204 {
 		t.Fatalf("retire: %d", rec.Code)
 	}
+
+	// Rotation: settings round-trip, the preview, substitutes and absences.
+	var rt2 Task
+	rec = do(h, "POST", g+"/tasks", jt.Token, map[string]any{"title": "Dishes", "changeId": "k2", "audience": map[string]any{"kind": "everyone"}, "repeat": map[string]any{"rule": "FREQ=DAILY"}})
+	read(rec.Body.Bytes(), &rt2)
+	rot := map[string]any{"mode": "rotating", "members": []string{mem["Robin"], mem["Casey"]}, "zone": "UTC", "start": "2026-12-21T09:00:00", "rule": "FREQ=DAILY",
+		"weights": map[string]int{mem["Robin"]: 2}, "advance": "completion"}
+	rec = do(h, "PUT", g+"/tasks/"+rt2.Id+"/chore", jt.Token, rot)
+	var rs2 ChoreSettings
+	read(rec.Body.Bytes(), &rs2)
+	if rec.Code != 200 || rs2.Weights == nil || (*rs2.Weights)[mem["Robin"]] != 2 || *rs2.Advance != "completion" || !*rs2.SkipUnavailable {
+		t.Fatalf("rotating settings: %d %s", rec.Code, rec.Body.String())
+	}
+	rot["weights"] = map[string]int{mem["Robin"]: 99}
+	if rec := do(h, "PUT", g+"/tasks/"+rt2.Id+"/chore", jt.Token, rot); rec.Code != 400 {
+		t.Fatalf("a huge weight: %d", rec.Code)
+	}
+	var pv ChorePreview
+	rec = do(h, "GET", g+"/tasks/"+rt2.Id+"/chore/preview?count=3", rt.Token, nil)
+	read(rec.Body.Bytes(), &pv)
+	if rec.Code != 200 || len(pv.Entries) != 3 || pv.Entries[0].Assignee == nil || *pv.Entries[0].Assignee != mem["Robin"] {
+		t.Fatalf("preview: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/tasks/"+rt2.Id+"/chore/preview?count=0", rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("preview count 0: %d", rec.Code)
+	}
+	key := pv.Entries[1].Key
+	sub := map[string]any{"occurrenceKey": key, "member": mem["Casey"]}
+	if rec := do(h, "PUT", g+"/tasks/"+rt2.Id+"/chore/substitute", ct.Token, sub); rec.Code != 403 {
+		t.Fatalf("a child set a substitute: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", g+"/tasks/"+rt2.Id+"/chore/substitute", rt.Token, sub); rec.Code != 204 {
+		t.Fatalf("substitute: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "GET", g+"/tasks/"+rt2.Id+"/chore/preview?count=3", rt.Token, nil)
+	read(rec.Body.Bytes(), &pv)
+	if string(pv.Entries[1].Source) != "substitute" {
+		t.Fatalf("the preview ignores the substitute: %s", rec.Body.String())
+	}
+	ab := map[string]any{"memberId": mem["Casey"], "from": "2026-12-24", "until": "2026-12-26", "reason": "trip"}
+	if rec := do(h, "POST", g+"/chores/absences", ct.Token, ab); rec.Code != 403 {
+		t.Fatalf("a child recorded an absence: %d", rec.Code)
+	}
+	var made ChoreAbsence
+	rec = do(h, "POST", g+"/chores/absences", rt.Token, ab)
+	read(rec.Body.Bytes(), &made)
+	if rec.Code != 201 || made.Id == "" {
+		t.Fatalf("absence: %d %s", rec.Code, rec.Body.String())
+	}
+	ab["until"] = "2026-12-01"
+	if rec := do(h, "POST", g+"/chores/absences", rt.Token, ab); rec.Code != 400 {
+		t.Fatalf("backwards dates: %d", rec.Code)
+	}
+	var al ChoreAbsenceList
+	rec = do(h, "GET", g+"/chores/absences", ct.Token, nil)
+	read(rec.Body.Bytes(), &al)
+	if rec.Code != 200 || len(al.Absences) != 1 {
+		t.Fatalf("list absences: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", g+"/chores/absences/"+made.Id, rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("remove absence: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/chores/absences/"+made.Id, rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("remove twice: %d", rec.Code)
+	}
 }

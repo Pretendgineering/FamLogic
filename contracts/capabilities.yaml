@@ -60,7 +60,7 @@ areas:
   - id: chores
     label: "Chores"
     actions: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
-  # The tasks area and its preset values are proposed (S11); Taylor approves them.
+  # The tasks area and its preset values were approved by Taylor on 21 December 2026.
   - id: tasks
     label: "Tasks"
     actions: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
