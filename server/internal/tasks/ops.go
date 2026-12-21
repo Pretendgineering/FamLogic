@@ -277,6 +277,12 @@ func (s *Service) Assign(ctx context.Context, a Actor, id string, base int, assi
 }
 
 // canSee checks every assignee is a current member who can already read t.
+// CheckVisible says whether every listed membership is in the group and can see
+// the task, so that someone it is handed to is never someone who cannot open it.
+func (s *Service) CheckVisible(ctx context.Context, group string, t Task, me string, list []string) error {
+	return s.canSee(ctx, group, t, me, list)
+}
+
 func (s *Service) canSee(ctx context.Context, group string, t Task, me string, list []string) error {
 	for _, x := range list {
 		var n int
