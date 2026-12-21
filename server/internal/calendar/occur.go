@@ -235,6 +235,9 @@ func (s *Service) EditOccurrence(ctx context.Context, a Actor, id string, base i
 	if err != nil {
 		return Event{}, err
 	}
+	if err := s.eventCan(ctx, a, ev, "edit_items"); err != nil {
+		return Event{}, err
+	}
 	if !ev.isOccurrence(key) {
 		return Event{}, fmt.Errorf("%w: %s is not one of this event's dates", ErrBad, key)
 	}
@@ -268,6 +271,13 @@ func (s *Service) EditOccurrence(ctx context.Context, a Actor, id string, base i
 // CancelOccurrence removes one occurrence from the calendar and keeps a record
 // that it was cancelled.
 func (s *Service) CancelOccurrence(ctx context.Context, a Actor, id string, base int, key, changeID string) (Event, error) {
+	ev, err := s.GetEvent(ctx, a, id)
+	if err != nil {
+		return Event{}, err
+	}
+	if err := s.eventCan(ctx, a, ev, "remove_items"); err != nil {
+		return Event{}, err
+	}
 	return s.EditOccurrence(ctx, a, id, base, key, Override{Cancelled: true}, changeID)
 }
 
@@ -275,6 +285,9 @@ func (s *Service) CancelOccurrence(ctx context.Context, a Actor, id string, base
 func (s *Service) ResetOccurrence(ctx context.Context, a Actor, id string, base int, key, changeID string) (Event, error) {
 	ev, err := s.GetEvent(ctx, a, id)
 	if err != nil {
+		return Event{}, err
+	}
+	if err := s.eventCan(ctx, a, ev, "edit_items"); err != nil {
 		return Event{}, err
 	}
 	delete(ev.Overrides, key)
@@ -363,6 +376,9 @@ func (s *Service) EditSeries(ctx context.Context, a Actor, id string, base int, 
 	if err != nil {
 		return Event{}, err
 	}
+	if err := s.eventCan(ctx, a, ev, "edit_items"); err != nil {
+		return Event{}, err
+	}
 	n, err := ev.merged(p)
 	if err != nil {
 		return Event{}, err
@@ -370,6 +386,9 @@ func (s *Service) EditSeries(ctx context.Context, a Actor, id string, base int, 
 	if n.CalendarID != ev.CalendarID {
 		if _, err := s.GetCalendar(ctx, a, n.CalendarID); err != nil {
 			return Event{}, fmt.Errorf("%w: choose a calendar for it", ErrBad)
+		}
+		if err := s.calendarCan(ctx, a, n.CalendarID, "add_items"); err != nil {
+			return Event{}, err
 		}
 	}
 	kept := map[string]Override{}
@@ -384,6 +403,12 @@ func (s *Service) EditSeries(ctx context.Context, a Actor, id string, base int, 
 	if err != nil {
 		return Event{}, err
 	}
+	if n.CalendarID != ev.CalendarID && ev.Follows {
+		// An event that follows its calendar follows the one it moved to.
+		if err := s.Records.AlignAudience(ctx, a.GroupID, n.CalendarID, []string{id}); err != nil {
+			return Event{}, err
+		}
+	}
 	return eventOf(res.Record), nil
 }
 
@@ -395,6 +420,9 @@ func (s *Service) EditSeries(ctx context.Context, a Actor, id string, base int, 
 func (s *Service) EditFuture(ctx context.Context, a Actor, id string, base int, key string, p Patch, changeID string) (Event, Event, error) {
 	ev, err := s.GetEvent(ctx, a, id)
 	if err != nil {
+		return Event{}, Event{}, err
+	}
+	if err := s.eventCan(ctx, a, ev, "edit_items"); err != nil {
 		return Event{}, Event{}, err
 	}
 	if strings.TrimSpace(ev.Rule) == "" {
@@ -437,8 +465,14 @@ func (s *Service) EditFuture(ctx context.Context, a Actor, id string, base int, 
 	if err != nil {
 		return Event{}, Event{}, err
 	}
-	if _, err := s.GetCalendar(ctx, a, n.CalendarID); err != nil {
+	cal, err := s.GetCalendar(ctx, a, n.CalendarID)
+	if err != nil {
 		return Event{}, Event{}, fmt.Errorf("%w: choose a calendar for it", ErrBad)
+	}
+	if n.CalendarID != ev.CalendarID {
+		if err := s.calendarCan(ctx, a, n.CalendarID, "add_items"); err != nil {
+			return Event{}, Event{}, err
+		}
 	}
 	moveOv, keepOv := map[string]Override{}, map[string]Override{}
 	for ok, v := range ev.Overrides {
@@ -466,10 +500,18 @@ func (s *Service) EditFuture(ctx context.Context, a Actor, id string, base int, 
 	if ev.Private {
 		class = records.ClassPrivate
 	}
+	if ev.Follows {
+		me, err := s.membership(ctx, a)
+		if err != nil {
+			return Event{}, Event{}, err
+		}
+		class, aud = records.FollowAudience(cal.Owner, calClass(cal), cal.Audience, me)
+	}
 	payload := eventPayload(EventInput{CalendarID: n.CalendarID, Title: n.Title, Notes: n.Notes, Location: n.Location, Start: n.Start, End: n.End, Zone: n.Zone,
 		Rule: n.Rule, ExDates: n.ExDates, RDates: n.RDates}, ev.AllDay, ev.UID[:strings.IndexByte(ev.UID+"@", '@')]+"-"+shortHash(changeID)+"@famlogic")
 	payload["overrides"] = overridesAny(moveOv)
 	payload["split_from"] = ev.ID
+	payload["follows"] = ev.Follows
 	created, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, Payload: payload, ChangeID: changeID + ":split"})
 	if err != nil {
 		return Event{}, Event{}, err
