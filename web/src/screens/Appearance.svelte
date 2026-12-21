@@ -7,6 +7,7 @@
   function change() {
     savePrefs(localStorage, prefs);
     apply();
+    window.dispatchEvent(new Event('famlogic:prefs'));
   }
   dark.addEventListener('change', () => prefs.scheme === 'system' && apply());
 </script>

@@ -67,6 +67,8 @@ jobs:
       # UI-01 and accessibility checks in the runner's installed Chrome, then proof that they can fail.
       - run: pnpm run a11y
       - run: pnpm run a11y -- --selftest
+      # Arranging Home by mouse, touch, keyboard, undo, compact and conflict, against an in-memory API.
+      - run: pnpm run e2e
 
   android:
     name: android unit tests (app and launcher, foss and google)
