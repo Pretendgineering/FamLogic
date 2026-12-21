@@ -21,6 +21,8 @@ wait_for() {
     sleep 1
   done
   echo "Never saw: $text" >&2
+  echo "On screen: $(grep -o 'text="[^"]*"' "$out/ui.xml" | tr '\n' ' ')" >&2
+  adb logcat -d -t 60 -s AndroidRuntime:E System.err:W famlogic:V | tail -30 >&2 || true
   adb exec-out screencap -p > "$out/failed-waiting-for.png"
   adb logcat -d -t 200 > "$out/logcat.txt"
   return 1
@@ -31,13 +33,14 @@ centre() {
   python3 - "$out/ui.xml" "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
-for n in root.iter('node'):
-    if sys.argv[2] == (n.get('text') or '') or sys.argv[2] == (n.get('content-desc') or ''):
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        break
-else:
-    sys.exit(1)
+# A text box is found by its description (a label above it has the same words as plain text).
+for attr in ('content-desc', 'text'):
+    for n in root.iter('node'):
+        if sys.argv[2] == (n.get(attr) or ''):
+            x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.exit(0)
+sys.exit(1)
 PY
 }
 
