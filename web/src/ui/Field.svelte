@@ -26,13 +26,18 @@
 <style>
   .field {
     display: grid;
+    min-width: 0;
     gap: var(--s1);
   }
   label {
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
   input {
     font: inherit;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     min-height: var(--control-min);
     padding: 0 var(--s3);
     border: 2px solid var(--c-line);

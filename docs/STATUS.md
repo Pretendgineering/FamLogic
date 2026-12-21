@@ -18,7 +18,7 @@ This is where the build stands, kept in the repository so a new session or agent
 | S06 Recovery (records and conflicts, recycle bin and versions, retention and purge, sealed backup and clean restore) | Done | 79 to 82 |
 | S07 Delivery core (settings catalog, outbox, modes and quiet hours, SSE, Web Push) | Done | 89 to 92, 93 |
 | S08 Client base | Approved by Taylor 21 December 2026, in progress (issue 95): task 1 serving the web app from the server image (PR 102) done; task 2 web sign-in and first-run setup (PR 103) done; task 3 web groups and switcher (PR 104) done; task 4 change feed and live hints (PR 105) done; task 5 offline outbox (PR 106) done; task 6 Android sign-in and group switch logic (this PR, screens wait for S09); task 5 offline outbox (issue 100) in review; task 6 (issue 101: Android) not started | |
-| S09 Design system | Approved by Taylor 21 December 2026, in progress (issue 108): task 1 design tokens (PR 114) done; task 2 web components (PR 115) done; task 3 web shell on the design system (this PR) | S09 tasks 4 and 5 |
+| S09 Design system | Approved by Taylor 21 December 2026, in progress (issue 108): task 1 design tokens (PR 114) done; task 2 web components (PR 115) done; task 3 web shell on the design system (PR 116) done; task 4 Android tokens done with task 1; task 5 accessibility checks (this PR) | Taylor's review of the proposed token values; S10 needs a go-ahead |
 | S10 to S37 | Not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.

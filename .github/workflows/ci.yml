@@ -64,6 +64,9 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm test
       - run: pnpm run build
+      # UI-01 and accessibility checks in the runner's installed Chrome, then proof that they can fail.
+      - run: pnpm run a11y
+      - run: pnpm run a11y -- --selftest
 
   android:
     name: android unit tests (app and launcher, foss and google)

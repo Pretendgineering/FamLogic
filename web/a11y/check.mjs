@@ -1,0 +1,136 @@
+// UI-01 and accessibility checks, run against the built web app in a real
+// browser. Every screen is opened in Standard and Easy Viewing, in three themes,
+// at a narrow and a wide width. The server is mocked so the screens are stable.
+//
+//   node a11y/check.mjs            all checks must pass
+//   node a11y/check.mjs --selftest the checks must FAIL on a deliberately broken page
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist');
+const axeSource = readFileSync(path.join(here, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
+const selftest = process.argv.includes('--selftest');
+
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const server = createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
+  if (!existsSync(f) || f === dist + path.sep || !path.extname(f)) f = path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+const groups = {
+  groups: [
+    { groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, archived: false, suspended: false, deletionState: '' },
+    { groupId: 'g2', groupName: 'Lake cabin', membershipId: 'm2', displayName: 'Robin', isGroupAdmin: false, archived: false, suspended: true, deletionState: '' },
+  ],
+};
+const screens = {
+  setup: { status: { needsSetup: true, setupEnabled: true }, wait: 'text=Set up this server' },
+  login: { status: { needsSetup: false, setupEnabled: true }, wait: 'text=Sign in' },
+  'setup-off': { status: { needsSetup: true, setupEnabled: false }, wait: 'text=Setup is turned off' },
+  groups: { signedIn: true, wait: 'text=Your groups' },
+};
+const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
+const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
+const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
+const failures = [];
+const fail = (where, msg) => failures.push(`${where}: ${msg}`);
+
+async function open(name, theme, mode, width, extra = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, ...extra });
+  const page = await ctx.newPage();
+  const s = screens[name];
+  await page.addInitScript(([t, m, signedIn]) => {
+    localStorage.setItem('famlogic.ui', JSON.stringify({ theme: t, mode: m }));
+    if (signedIn) localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' }));
+  }, [theme, mode, !!s.signedIn]);
+  await page.route('**/v1/**', (route) => {
+    const u = new URL(route.request().url()).pathname;
+    if (u === '/v1/setup') return json(route, s.status ?? { needsSetup: false, setupEnabled: true });
+    if (u === '/v1/me') return json(route, { accountId: 'a', username: 'robin', deviceId: 'd' });
+    if (u === '/v1/groups') return json(route, groups);
+    if (u === '/v1/unread') return json(route, { counts: { g1: 3 } });
+    if (u.endsWith('/open')) return route.fulfill({ status: 204 });
+    if (u.endsWith('/changes')) return json(route, { changes: [], next: 0 });
+    return route.abort();
+  });
+  await page.goto(base);
+  await page.waitForSelector(s.wait);
+  if (selftest) await page.addStyleTag({ content: 'button,select,input{min-height:30px!important} main{min-width:700px}' });
+  return { ctx, page };
+}
+
+const interactive = 'button, select, input, [role=tab], a[href]';
+
+for (const name of Object.keys(screens))
+  for (const theme of ['light', 'dark', 'harbor'])
+    for (const mode of ['standard', 'easy'])
+      for (const width of [390, 1100]) {
+        const where = `${name}/${theme}/${mode}/${width}`;
+        const { ctx, page } = await open(name, theme, mode, width);
+        const min = mode === 'easy' ? 56 : 48;
+
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (overflow > 0) fail(where, `page is ${overflow}px wider than the screen`);
+
+        const small = await page.$$eval(interactive, (els, min) =>
+          els.filter((e) => e.getBoundingClientRect().width > 0 && !e.disabled || (e.getBoundingClientRect().width > 0 && e.disabled))
+            .filter((e) => e.getBoundingClientRect().height < min - 0.5)
+            .map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20)}" is ${Math.round(e.getBoundingClientRect().height)}px high`), min);
+        for (const m of small) fail(where, `${m}, below ${min}`);
+
+        await page.evaluate(axeSource.replace(/^\/\*[\s\S]*?\*\//, ''));
+        const axe = await page.evaluate(() => axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'best-practice'] }));
+        for (const v of axe.violations) fail(where, `${v.id}: ${v.help} (${v.nodes.length} element${v.nodes.length === 1 ? '' : 's'})`);
+
+        const enabled = await page.$$eval(interactive, (els) => els.filter((e) => !e.disabled && e.getBoundingClientRect().width > 0).length);
+        const reached = new Set();
+        for (let i = 0; i < enabled + 1; i++) {
+          await page.keyboard.press('Tab');
+          reached.add(await page.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? Array.from(document.querySelectorAll('*')).indexOf(a) : -1; }));
+        }
+        reached.delete(-1);
+        if (reached.size < enabled) fail(where, `keyboard reaches ${reached.size} of ${enabled} controls`);
+        await ctx.close();
+      }
+
+// Large text: the page must still fit and no control may be cut off.
+for (const name of ['setup', 'groups']) {
+  const { ctx, page } = await open(name, 'light', 'standard', 390);
+  await page.addStyleTag({ content: 'html{font-size:32px!important}' });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (overflow > 0) fail(`${name}/large-text`, `page is ${overflow}px wider than the screen`);
+  await ctx.close();
+}
+
+// Reduced motion: no transitions on controls.
+{
+  const { ctx, page } = await open('login', 'light', 'standard', 390, { reducedMotion: 'reduce' });
+  const d = await page.$eval('button', (b) => getComputedStyle(b).transitionDuration);
+  if (!/^0(\.0+)?m?s(, ?0(\.0+)?m?s)*$/.test(d)) fail('login/reduced-motion', `button transition is ${d}`);
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+
+if (selftest) {
+  if (failures.length === 0) {
+    console.error('selftest: the broken page passed, so the checks cannot catch real problems');
+    process.exit(1);
+  }
+  console.log(`selftest ok: the broken page failed ${failures.length} checks, e.g. ${failures[0]}`);
+} else if (failures.length) {
+  console.error(`${failures.length} accessibility problems:\n` + failures.join('\n'));
+  process.exit(1);
+} else {
+  console.log('accessibility checks passed on 4 screens x 3 themes x 2 views x 2 widths, plus large text and reduced motion');
+}
