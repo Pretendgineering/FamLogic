@@ -2112,6 +2112,466 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Ping'
+  /v1/groups/{groupId}/tasks:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTasks
+      summary: Tasks I may see, for one tab
+      description: Tabs are tasks, checklists, chores and routines. Open tasks come first. A private task is only ever its owner's.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tab
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [tasks, checklists, chores, routines]
+      responses:
+        '200':
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createTask
+      summary: Create a task
+      description: Only a title is needed. With nobody assigned and no audience the task is private. Assigning needs the assign grant and never falls back to private.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: The new task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getTask
+      summary: One task
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editTask
+      summary: Change a task
+      description: Name only what changes. A stale baseRevision is merged with newer changes and any clash is kept for review.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditTaskRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteTask
+      summary: Move a task to the recycle bin
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. It can be restored.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/complete:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: completeTask
+      summary: Complete a task
+      description: Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once and a stale baseRevision is merged by the record store.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskChangeRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/reopen:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: reopenTask
+      summary: Reopen a task
+      description: Makes a done task open again; history keeps the earlier completion A task is a record, so a repeated changeId is applied once and a stale baseRevision is merged by the record store.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskChangeRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/assignees:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: assignTask
+      summary: Set who a task is for
+      description: Needs the assign grant. People must already be able to see the task; assigning never widens who sees it.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignTaskRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/restore:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: restoreTask
+      summary: Bring a deleted task back
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Restored.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2870,3 +3330,198 @@ components:
         version:
           type: string
           description: The server version.
+    TaskItem:
+      type: object
+      required: [id, text, done]
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        done:
+          type: boolean
+    TaskItemInput:
+      type: object
+      required: [text, done]
+      properties:
+        id:
+          type: string
+          description: Leave out for a new item.
+        text:
+          type: string
+        done:
+          type: boolean
+    TaskRepeat:
+      type: object
+      required: [rule]
+      properties:
+        rule:
+          type: string
+          description: The repeat rule as the person set it. The jobs engine (S13) runs it.
+    TaskEntry:
+      type: object
+      required: [at, by, action]
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+          description: Membership id.
+        action:
+          type: string
+          enum: [created, completed, reopened, assigned]
+    TaskAudience:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [private, everyone, selected, select_all]
+        ids:
+          type: array
+          items:
+            type: string
+          description: Membership ids, for selected and select_all.
+    Task:
+      type: object
+      required: [id, revision, kind, title, notes, priority, status, start, due, assignees, items, prerequisites, owner, private, audience, completedAt, completedBy, history]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        kind:
+          type: string
+          enum: [single, checklist, chore, routine]
+          description: Worked out from the repeat and the items, never set directly.
+        title:
+          type: string
+        notes:
+          type: string
+        priority:
+          type: string
+          enum: [low, normal, high, urgent]
+        status:
+          type: string
+          enum: [open, done]
+        start:
+          type: string
+        due:
+          type: string
+        assignees:
+          type: array
+          items:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskItem'
+        repeat:
+          $ref: '#/components/schemas/TaskRepeat'
+        prerequisites:
+          type: array
+          items:
+            type: string
+        owner:
+          type: string
+        private:
+          type: boolean
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        completedAt:
+          type: string
+        completedBy:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskEntry'
+    TaskList:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+    CreateTaskRequest:
+      type: object
+      required: [title, changeId]
+      properties:
+        title:
+          type: string
+        notes:
+          type: string
+        priority:
+          type: string
+          enum: [low, normal, high, urgent]
+        start:
+          type: string
+        due:
+          type: string
+        assignees:
+          type: array
+          items:
+            type: string
+        items:
+          type: array
+          items:
+            type: string
+        repeat:
+          $ref: '#/components/schemas/TaskRepeat'
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        changeId:
+          type: string
+    EditTaskRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        priority:
+          type: string
+          enum: [low, normal, high, urgent]
+        start:
+          type: string
+        due:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskItemInput'
+        repeat:
+          $ref: '#/components/schemas/TaskRepeat'
+        clearRepeat:
+          type: boolean
+          description: Take the repeat off. Cannot be sent together with repeat.
+    TaskChangeRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+    AssignTaskRequest:
+      type: object
+      required: [baseRevision, changeId, assignees]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        assignees:
+          type: array
+          items:
+            type: string

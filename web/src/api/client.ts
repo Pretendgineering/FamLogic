@@ -15,6 +15,8 @@ export type ChangeList = components['schemas']['ChangeList'];
 export type HomeLayout = components['schemas']['HomeLayout'];
 export type HomeItem = components['schemas']['HomeItem'];
 export type Member = components['schemas']['Member'];
+export type Task = components['schemas']['Task'];
+export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type HomeStarters = components['schemas']['HomeStarters'];
 
 export class ApiError extends Error {
@@ -91,5 +93,13 @@ export class Api {
   }
   putMemberHome = (groupId: string, membershipId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; locked: boolean }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/home?surface=${surface}&mode=${mode}`, body);
+  tasks = (groupId: string, tab: TaskTab) => this.call<{ tasks: Task[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks?tab=${tab}`);
+  createTask = (groupId: string, body: components['schemas']['CreateTaskRequest']) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks`, body);
+  editTask = (groupId: string, taskId: string, body: components['schemas']['EditTaskRequest']) => this.call<Task>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`, body);
+  completeTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/complete`, { baseRevision, changeId });
+  reopenTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/reopen`, { baseRevision, changeId });
+  assignTask = (groupId: string, taskId: string, baseRevision: number, changeId: string, assignees: string[]) => this.call<Task>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/assignees`, { baseRevision, changeId, assignees });
+  deleteTask = (groupId: string, taskId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`);
+  restoreTask = (groupId: string, taskId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/restore`);
   logout = () => this.call<void>('DELETE', '/v1/session');
 }
