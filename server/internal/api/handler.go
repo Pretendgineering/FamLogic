@@ -88,6 +88,8 @@ type Deps struct {
 	Policy   Policy
 	// Live gives the event stream the heads of a person's groups. Nil leaves the stream off.
 	Live Live
+	// Push serves Web Push registration. Nil leaves it off.
+	Push Push
 	// StreamTick is how often the event stream looks for changes and re-checks the device. Zero means one second.
 	StreamTick time.Duration
 	// SetupPassword guards first-run setup (spec 06B). Empty turns setup off:
@@ -122,6 +124,9 @@ func Handler(d Deps) http.Handler {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups)
 		if d.Policy != nil {
 			policyRoutes(mux, d.Identity, d.Policy)
+		}
+		if d.Push != nil {
+			pushRoutes(mux, d.Identity, d.Push)
 		}
 		if d.Live != nil {
 			eventRoutes(mux, d.Identity, d.Live, d.StreamTick)

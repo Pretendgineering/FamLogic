@@ -26,8 +26,11 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/push"
 	"github.com/pretendgineering/famlogic/server/internal/retention"
+	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/version"
 )
@@ -132,9 +135,19 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "%s", err)
 	}
 	policySvc := policy.NewService(db, cat, time.Now)
+	pushSvc := &push.Service{DB: db, Seal: keyring}
+	settingsCat, err := settings.Load()
+	if err != nil {
+		return fail(1, "%s", err)
+	}
+	outbox := &notify.Service{DB: db, Settings: &settings.Service{DB: db, Cat: settingsCat}, Allow: func(ctx context.Context, account, group, area, action string) (bool, error) {
+		d, err := policySvc.Check(ctx, account, group, area, action)
+		return d.Allowed, err
+	}}
+	go push.Loop(ctx, outbox, pushSvc, 5*time.Second, func(err error) { fmt.Fprintf(errOut, "web push: %s\n", err) })
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)
