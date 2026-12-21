@@ -14,6 +14,7 @@
   import Home from '../home/Home.svelte';
   import Simulator from '../home/Simulator.svelte';
   import Tasks from '../tasks/Tasks.svelte';
+  import Calendar from '../calendar/Calendar.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -135,7 +136,7 @@
     <Skeleton lines={3} />
   {:else if active}
     <p class="current">Viewing <strong>{active.groupName}</strong></p>
-    <p class="quiet">Calendar, tasks and the rest of this group arrive in later updates.</p>
+    <p class="quiet">Chat, budget and the rest of this group arrive in later updates.</p>
     {#if !offline}
     <p class="status" aria-live="polite">
       Live updates: {liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting'}
@@ -149,6 +150,7 @@
 
 {#if !loading && active}
   <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} />
+  {#key active.groupId}<Calendar {api} group={active} refresh={changesSeen} />{/key}
   {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
   {#if active.isGroupAdmin}
     <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>

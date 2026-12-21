@@ -1,0 +1,362 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// CalendarService is the calendar service the routes use.
+type CalendarService interface {
+	CreateCalendar(ctx context.Context, a records.Actor, in calendar.CalendarInput) (calendar.Calendar, error)
+	GetCalendar(ctx context.Context, a records.Actor, id string) (calendar.Calendar, error)
+	ListCalendars(ctx context.Context, a records.Actor) ([]calendar.Calendar, error)
+	EditCalendar(ctx context.Context, a records.Actor, id string, base int, name, color, icon, description *string, changeID string) (calendar.Calendar, error)
+	DeleteCalendar(ctx context.Context, a records.Actor, id string) error
+	CreateEvent(ctx context.Context, a records.Actor, in calendar.EventInput) (calendar.Event, error)
+	GetEvent(ctx context.Context, a records.Actor, id string) (calendar.Event, error)
+	DeleteEvent(ctx context.Context, a records.Actor, id string) error
+	RestoreEvent(ctx context.Context, a records.Actor, id string) error
+	Occurrences(ctx context.Context, a records.Actor, from, to time.Time) ([]calendar.Instance, error)
+	EditOccurrence(ctx context.Context, a records.Actor, id string, base int, key string, o calendar.Override, changeID string) (calendar.Event, error)
+	CancelOccurrence(ctx context.Context, a records.Actor, id string, base int, key, changeID string) (calendar.Event, error)
+	ResetOccurrence(ctx context.Context, a records.Actor, id string, base int, key, changeID string) (calendar.Event, error)
+	EditSeries(ctx context.Context, a records.Actor, id string, base int, p calendar.Patch, changeID string) (calendar.Event, error)
+	PreviewSeries(ctx context.Context, a records.Actor, id string, p calendar.Patch) (calendar.Impact, error)
+	EditFuture(ctx context.Context, a records.Actor, id string, base int, key string, p calendar.Patch, changeID string) (calendar.Event, calendar.Event, error)
+	HiddenLayers(ctx context.Context, a records.Actor) ([]string, error)
+	SetHiddenLayers(ctx context.Context, a records.Actor, hidden []string) error
+}
+
+func apiAudience(a policy.Audience) CalendarAudience {
+	out := CalendarAudience{Kind: CalendarAudienceKind(a.Kind)}
+	if len(a.IDs) > 0 {
+		ids := a.IDs
+		out.Ids = &ids
+	}
+	return out
+}
+
+func apiCalendar(c calendar.Calendar) Calendar {
+	return Calendar{Id: c.ID, Revision: c.Revision, Name: c.Name, Color: CalendarColor(c.Color), Icon: c.Icon, Description: c.Description, Source: c.Source,
+		ReadOnly: c.ReadOnly, Owner: c.Owner, Private: c.Private, Audience: apiAudience(c.Audience)}
+}
+
+func apiEvent(e calendar.Event) CalendarEvent {
+	ov := map[string]CalendarOverride{}
+	for k, o := range e.Overrides {
+		co := CalendarOverride{Cancelled: o.Cancelled}
+		for dst, src := range map[**string]string{&co.Title: o.Title, &co.Notes: o.Notes, &co.Location: o.Location, &co.Start: o.Start, &co.End: o.End} {
+			if src != "" {
+				v := src
+				*dst = &v
+			}
+		}
+		ov[k] = co
+	}
+	return CalendarEvent{Id: e.ID, Revision: e.Revision, Uid: e.UID, CalendarId: e.CalendarID, Title: e.Title, Notes: e.Notes, Location: e.Location, Start: e.Start, End: e.End,
+		Zone: e.Zone, AllDay: e.AllDay, Rule: e.Rule, ExDates: nonNil(e.ExDates), RDates: nonNil(e.RDates), Overrides: ov, SplitFrom: e.SplitFrom, Owner: e.Owner,
+		Private: e.Private, Audience: apiAudience(e.Audience)}
+}
+
+func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarService) {
+	resolve := func(w http.ResponseWriter, r *http.Request, p identity.Principal, write bool) (records.Actor, bool) {
+		sum, err := gs.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))
+		if errors.Is(err, groups.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "no such group")
+			return records.Actor{}, false
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return records.Actor{}, false
+		}
+		if sum.Suspended || sum.DeletionState != "" {
+			writeError(w, http.StatusForbidden, "you cannot use this group right now")
+			return records.Actor{}, false
+		}
+		if write && sum.Archived {
+			writeError(w, http.StatusConflict, "this group is archived and read-only")
+			return records.Actor{}, false
+		}
+		return records.Actor{AccountID: p.AccountID, GroupID: sum.GroupID}, true
+	}
+	fail := func(w http.ResponseWriter, err error) {
+		var res *policy.ResolutionError
+		switch {
+		case errors.Is(err, calendar.ErrNotFound):
+			writeError(w, http.StatusNotFound, "no such calendar or event")
+		case errors.Is(err, calendar.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.As(err, &res), errors.Is(err, calendar.ErrBad), errors.Is(err, records.ErrBadInput), errors.Is(err, records.ErrReserved):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return false
+		}
+		return true
+	}
+	audience := func(in *CalendarAudience) *policy.Audience {
+		if in == nil {
+			return nil
+		}
+		a := policy.Audience{Kind: string(in.Kind)}
+		if in.Ids != nil {
+			a.IDs = *in.Ids
+		}
+		return &a
+	}
+	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, write)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
+	const g = "/v1/groups/{groupId}"
+
+	route("GET "+g+"/calendars", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.ListCalendars(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarList{Calendars: make([]Calendar, 0, len(list))}
+		for _, c := range list {
+			out.Calendars = append(out.Calendars, apiCalendar(c))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+g+"/calendars", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CreateCalendarRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := calendar.CalendarInput{Name: in.Name, Audience: audience(in.Audience), ChangeID: in.ChangeId}
+		if in.Color != nil {
+			c.Color = string(*in.Color)
+		}
+		if in.Icon != nil {
+			c.Icon = *in.Icon
+		}
+		if in.Description != nil {
+			c.Description = *in.Description
+		}
+		out, err := cs.CreateCalendar(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiCalendar(out))
+	})
+	route("GET "+g+"/calendars/{calendarId}", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		c, err := cs.GetCalendar(r.Context(), a, r.PathValue("calendarId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCalendar(c))
+	})
+	route("PATCH "+g+"/calendars/{calendarId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in EditCalendarRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		var color *string
+		if in.Color != nil {
+			c := string(*in.Color)
+			color = &c
+		}
+		c, err := cs.EditCalendar(r.Context(), a, r.PathValue("calendarId"), in.BaseRevision, in.Name, color, in.Icon, in.Description, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCalendar(c))
+	})
+	route("DELETE "+g+"/calendars/{calendarId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.DeleteCalendar(r.Context(), a, r.PathValue("calendarId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	route("GET "+g+"/calendar/occurrences", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		from, err1 := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
+		to, err2 := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
+		if err1 != nil || err2 != nil {
+			writeError(w, http.StatusBadRequest, "from and to must look like 2026-12-25T00:00:00Z")
+			return
+		}
+		list, err := cs.Occurrences(r.Context(), a, from, to)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarOccurrences{Occurrences: make([]CalendarOccurrence, 0, len(list))}
+		for _, i := range list {
+			out.Occurrences = append(out.Occurrences, CalendarOccurrence{EventId: i.EventID, CalendarId: i.CalendarID, OccurrenceKey: i.OccurrenceKey, Title: i.Title, Notes: i.Notes,
+				Location: i.Location, Zone: i.Zone, Start: i.Start, End: i.End, AllDay: i.AllDay, Recurring: i.Recurring, Moved: i.Moved})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+g+"/calendar/layers", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		h, err := cs.HiddenLayers(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, CalendarLayers{Hidden: nonNil(h)})
+	})
+	route("PUT "+g+"/calendar/layers", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CalendarLayers
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.SetHiddenLayers(r.Context(), a, in.Hidden); err != nil {
+			fail(w, err)
+			return
+		}
+		h, err := cs.HiddenLayers(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, CalendarLayers{Hidden: nonNil(h)})
+	})
+
+	route("POST "+g+"/events", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CreateCalendarEventRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		e := calendar.EventInput{CalendarID: in.CalendarId, Title: in.Title, Start: in.Start, Zone: in.Zone, Audience: audience(in.Audience), ChangeID: in.ChangeId}
+		for dst, src := range map[*string]*string{&e.Notes: in.Notes, &e.Location: in.Location, &e.End: in.End, &e.Rule: in.Rule} {
+			if src != nil {
+				*dst = *src
+			}
+		}
+		if in.ExDates != nil {
+			e.ExDates = *in.ExDates
+		}
+		if in.RDates != nil {
+			e.RDates = *in.RDates
+		}
+		out, err := cs.CreateEvent(r.Context(), a, e)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiEvent(out))
+	})
+	route("GET "+g+"/events/{eventId}", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		e, err := cs.GetEvent(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiEvent(e))
+	})
+	patchOf := func(in EditCalendarEventRequest) calendar.Patch {
+		return calendar.Patch{CalendarID: in.CalendarId, Title: in.Title, Notes: in.Notes, Location: in.Location, Start: in.Start, End: in.End, Zone: in.Zone, Rule: in.Rule}
+	}
+	route("PATCH "+g+"/events/{eventId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in EditCalendarEventRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		eid, ctx := r.PathValue("eventId"), r.Context()
+		key := ""
+		if in.OccurrenceKey != nil {
+			key = *in.OccurrenceKey
+		}
+		var ev, nw calendar.Event
+		var err error
+		switch in.Scope {
+		case Series:
+			ev, err = cs.EditSeries(ctx, a, eid, in.BaseRevision, patchOf(in), in.ChangeId)
+		case Following:
+			if key == "" {
+				writeError(w, http.StatusBadRequest, "name the occurrence to split from")
+				return
+			}
+			ev, nw, err = cs.EditFuture(ctx, a, eid, in.BaseRevision, key, patchOf(in), in.ChangeId)
+		case Occurrence:
+			if key == "" {
+				writeError(w, http.StatusBadRequest, "name the occurrence to change")
+				return
+			}
+			switch {
+			case in.Cancel != nil && *in.Cancel && in.Reset != nil && *in.Reset:
+				writeError(w, http.StatusBadRequest, "send cancel or reset, not both")
+				return
+			case in.Cancel != nil && *in.Cancel:
+				ev, err = cs.CancelOccurrence(ctx, a, eid, in.BaseRevision, key, in.ChangeId)
+			case in.Reset != nil && *in.Reset:
+				ev, err = cs.ResetOccurrence(ctx, a, eid, in.BaseRevision, key, in.ChangeId)
+			default:
+				o := calendar.Override{}
+				for dst, src := range map[*string]*string{&o.Title: in.Title, &o.Notes: in.Notes, &o.Location: in.Location, &o.Start: in.Start, &o.End: in.End} {
+					if src != nil {
+						*dst = *src
+					}
+				}
+				ev, err = cs.EditOccurrence(ctx, a, eid, in.BaseRevision, key, o, in.ChangeId)
+			}
+		default:
+			writeError(w, http.StatusBadRequest, "scope is series, occurrence or following")
+			return
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarEventEdit{Event: apiEvent(ev)}
+		if nw.ID != "" {
+			n := apiEvent(nw)
+			out.NewEvent = &n
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("DELETE "+g+"/events/{eventId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.DeleteEvent(r.Context(), a, r.PathValue("eventId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+g+"/events/{eventId}/restore", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.RestoreEvent(r.Context(), a, r.PathValue("eventId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+g+"/events/{eventId}/impact", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in EditCalendarEventRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		im, err := cs.PreviewSeries(r.Context(), a, r.PathValue("eventId"), patchOf(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, CalendarImpact{Dropped: nonNil(im.Dropped)})
+	})
+}
