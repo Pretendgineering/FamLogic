@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HomeStarters } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import catalogFile from './catalog.gen.json';
   import { add, compact, move, remove, type Item, type Layout } from './grid';
   import { defaultLayout } from './defaults';
+  import { placeStarter } from './starters';
   import { cellAt, describeMove, gridFor, keyStep, pageCount, surfaceFor, type Surface } from './geometry';
   import Clock from './tiles/Clock.svelte';
   import GroupSummary from './tiles/GroupSummary.svelte';
@@ -27,6 +28,11 @@
   let layout = $state<Layout>({ columns: 4, pageRows: 6, items: [] });
   let version = 0;
   let loading = $state(true);
+  let managed = $state(false);
+  let hasSaved = $state(true);
+  let starters = $state<HomeStarters | null>(null);
+  let choice = $state('');
+  let choosing = $state(false);
   let arranging = $state(false);
   let undoStack = $state<Layout[]>([]);
   let notice = $state<{ kind: 'info' | 'error'; text: string } | null>(null);
@@ -47,9 +53,17 @@
       if (saved) {
         layout = { columns: saved.columns, pageRows: saved.pageRows, items: saved.items.map((i) => ({ ...i })) };
         version = saved.version;
+        managed = saved.managed;
+        hasSaved = true;
+        choosing = false;
       } else {
         layout = defaultLayout(g.columns, g.pageRows);
         version = 0;
+        managed = false;
+        hasSaved = false;
+        starters = await api.homeStarters(group.groupId).catch(() => null);
+        choice = starters?.suggested ?? '';
+        choosing = !!starters;
       }
     } catch (e) {
       layout = defaultLayout(g.columns, g.pageRows);
@@ -118,6 +132,15 @@
     if (said) announce = said;
     scheduleSave();
   }
+  function useStarter() {
+    const chosen = starterLayout;
+    if (!chosen) return;
+    choosing = false;
+    hasSaved = true;
+    const said = `${starters?.templates.find((x) => x.id === choice)?.label ?? 'Starter'} layout chosen.`;
+    commit(chosen, said);
+    undoStack = [];
+  }
   function undo() {
     const prev = undoStack[undoStack.length - 1];
     if (!prev) return;
@@ -143,7 +166,11 @@
   let ghost = $state<{ x: number; y: number; w: number; h: number; label: string } | null>(null);
   let preview = $state<Layout | null>(null);
   let lastCell = '';
-  const shown = $derived(preview ?? layout);
+  const starterLayout = $derived.by(() => {
+    const t = starters?.templates.find((x) => x.id === choice);
+    return choosing && t ? placeStarter(layout.columns, layout.pageRows, t.tiles) : null;
+  });
+  const shown = $derived(preview ?? starterLayout ?? layout);
 
   function begin(e: PointerEvent, item: Item) {
     if (!arranging || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
@@ -269,7 +296,11 @@
 <section class="home" aria-label="Home">
   <div class="bar">
     <h2>Home</h2>
-    {#if arranging}
+    {#if managed}
+      <span class="quiet">Managed by a group admin</span>
+    {:else if choosing}
+      <!-- the starter picker below has the actions -->
+    {:else if arranging}
       <Button variant="secondary" onclick={doCompact}>Compact</Button>
       {#if undoStack.length > 0}<Button variant="secondary" onclick={undo}>Undo</Button>{/if}
       <Button onclick={() => { arranging = false; if (dirty) void save(); }}>Done</Button>
@@ -279,6 +310,17 @@
   </div>
 
   {#if notice}<Banner kind={notice.kind}>{notice.text}</Banner>{/if}
+
+  {#if choosing && starters}
+    <div class="starter">
+      <label>Start from
+        <select bind:value={choice}>{#each starters.templates as t (t.id)}<option value={t.id}>{t.label}</option>{/each}</select>
+      </label>
+      <Button onclick={useStarter}>Use this layout</Button>
+      <Button variant="secondary" onclick={() => (choosing = false)}>Not now</Button>
+    </div>
+    <p class="quiet hint">This is a preview. Any starter can be changed afterwards, and Blank keeps your Home empty.</p>
+  {/if}
 
   {#if arranging}
     <div class="adder">
@@ -294,7 +336,7 @@
 
   {#if loading}
     <Skeleton lines={4} />
-  {:else if shown.items.length === 0 && !arranging}
+  {:else if shown.items.length === 0 && !arranging && !choosing}
     <p class="quiet empty-home">Your Home is empty on purpose. Choose Arrange to add tiles.</p>
   {:else}
     <div
@@ -359,6 +401,21 @@
   .bar h2 {
     margin: 0 auto 0 0;
     font-size: var(--font-card);
+  }
+  .starter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--s3);
+    margin-bottom: var(--s2);
+  }
+  .starter label {
+    display: grid;
+    gap: var(--s1);
+  }
+  .hint {
+    margin: 0 0 var(--s3);
+    font-size: var(--font-hint);
   }
   .adder {
     display: flex;

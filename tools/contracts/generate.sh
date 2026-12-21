@@ -20,3 +20,6 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 
 # The tile catalog is embedded by the server and imported by the web client.
 (cd "$root/tools/contracts" && node catalog.mjs ../../contracts/tiles.yaml ../../server/internal/tiles/catalog.gen.json && node catalog.mjs ../../contracts/tiles.yaml ../../web/src/home/catalog.gen.json)
+
+# Home starter templates are embedded by the server, which filters them to the tiles that exist.
+(cd "$root/tools/contracts" && node catalog.mjs ../../contracts/home-templates.yaml ../../server/internal/homelayout/templates.gen.json)

@@ -145,3 +145,115 @@ func TestHomeRefusesInvalidLayouts(t *testing.T) {
 		t.Errorf("a layout using the last column was refused: %v", err)
 	}
 }
+
+func TestHomeStartersAndManagedHome(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	ctx := context.Background()
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	robin, _ := svc.CreateAccount(ctx, "Robin", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	lake, _ := gs.Create(ctx, jules.ID, "Lake", "Jules")
+	inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+	rm, err := gs.Accept(ctx, robin.ID, inv.Token, "Robin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, _ := tiles.Load()
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Home: &homelayout.Service{DB: db, Tiles: cat}})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
+
+	// Starters: the suggestion follows the role preset, templates keep only tiles that exist,
+	// and anyone may see every template (they are starting points, not restrictions).
+	var st HomeStarters
+	rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", jt.Token, nil)
+	json.Unmarshal(rec.Body.Bytes(), &st)
+	if rec.Code != 200 || st.Suggested != "family-overview" || len(st.Templates) != 9 {
+		t.Fatalf("adult starters: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", rt.Token, nil)
+	st = HomeStarters{}
+	json.Unmarshal(rec.Body.Bytes(), &st)
+	if st.Suggested != "minimal" {
+		t.Fatalf("friend should be suggested Minimal, got %q", st.Suggested)
+	}
+	for _, tpl := range st.Templates {
+		for _, x := range tpl.Tiles {
+			if x.Tile != "clock" && x.Tile != "group.summary" {
+				t.Fatalf("template %s kept %s, which is not built", tpl.Id, x.Tile)
+			}
+		}
+		if tpl.Id == "blank" && len(tpl.Tiles) != 0 {
+			t.Fatal("Blank must have no tiles")
+		}
+	}
+	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", "", nil); rec.Code != 401 {
+		t.Fatalf("starters without sign-in: %d", rec.Code)
+	}
+
+	// Managing someone else's Home.
+	url := func(g, m, surface string) string {
+		return "/v1/groups/" + g + "/members/" + m + "/home?surface=" + surface + "&mode=standard"
+	}
+	body := func(base int, locked bool) map[string]any {
+		return map[string]any{"baseVersion": base, "locked": locked, "columns": 4, "pageRows": 4, "items": []map[string]any{
+			{"id": "c1", "tile": "clock", "w": 2, "h": 1, "col": 0, "row": 0},
+		}}
+	}
+	if rec := do(h, "PUT", url(cedar.GroupID, jules.ID, "phone"), rt.Token, body(0, true)); rec.Code != 403 {
+		t.Fatalf("a non-admin managing someone: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", url(cedar.GroupID, rm.MembershipID, "phone"), jt.Token, body(0, true)); rec.Code != 200 {
+		t.Fatalf("admin save: %d %s", rec.Code, rec.Body.String())
+	}
+	// A membership from another group is not a member here.
+	if rec := do(h, "PUT", url(lake.GroupID, rm.MembershipID, "phone"), jt.Token, body(0, true)); rec.Code != 404 {
+		t.Fatalf("member of another group: %d", rec.Code)
+	}
+	// Robin sees it as managed and cannot change it.
+	rec = do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home?surface=phone&mode=standard", rt.Token, nil)
+	var got HomeLayout
+	json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != 200 || !got.Managed || len(got.Items) != 1 {
+		t.Fatalf("managed read: %d %s", rec.Code, rec.Body.String())
+	}
+	own := map[string]any{"baseVersion": got.Version, "columns": 4, "pageRows": 4, "items": []map[string]any{}}
+	if rec := do(h, "PUT", "/v1/groups/"+cedar.GroupID+"/home?surface=phone&mode=standard", rt.Token, own); rec.Code != 403 {
+		t.Fatalf("locked member save: %d", rec.Code)
+	}
+	// Locks are per surface: the tablet Home is still Robin's own.
+	if rec := do(h, "PUT", "/v1/groups/"+cedar.GroupID+"/home?surface=tablet&mode=standard", rt.Token, map[string]any{"baseVersion": 0, "columns": 6, "pageRows": 5, "items": []map[string]any{}}); rec.Code != 200 {
+		t.Fatalf("unlocked surface: %d %s", rec.Code, rec.Body.String())
+	}
+	// The admin can read it back, then unlock it.
+	if rec := do(h, "GET", url(cedar.GroupID, rm.MembershipID, "phone"), jt.Token, nil); rec.Code != 200 {
+		t.Fatalf("admin read: %d", rec.Code)
+	}
+	if rec := do(h, "GET", url(cedar.GroupID, rm.MembershipID, "phone"), rt.Token, nil); rec.Code != 403 {
+		t.Fatalf("member reading as admin: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", url(cedar.GroupID, rm.MembershipID, "phone"), jt.Token, body(int(got.Version), false)); rec.Code != 200 {
+		t.Fatalf("unlock: %d %s", rec.Code, rec.Body.String())
+	}
+	own["baseVersion"] = got.Version + 1
+	if rec := do(h, "PUT", "/v1/groups/"+cedar.GroupID+"/home?surface=phone&mode=standard", rt.Token, own); rec.Code != 200 {
+		t.Fatalf("after unlock: %d %s", rec.Code, rec.Body.String())
+	}
+	// Every save left a history row naming who made it.
+	var n int
+	db.QueryRow(`SELECT COUNT(*) FROM home_layout_history WHERE membership_id = ? AND saved_by = ?`, rm.MembershipID, cedar.MembershipID).Scan(&n)
+	if n != 2 {
+		t.Fatalf("expected two admin saves in the history, found %d", n)
+	}
+}
