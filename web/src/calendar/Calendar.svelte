@@ -12,6 +12,7 @@
   import Field from '../ui/Field.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import CalendarSharing from './CalendarSharing.svelte';
   import EventEditor from './EventEditor.svelte';
   import { addDays, byDay, dayLabel, localFirstDay, localMidnight, monthGrid, monthLabel, moveAnchor, range, timeLabel, todayKey, weekDays, type View } from './dates';
 
@@ -36,10 +37,13 @@
   let error = $state('');
   let editing = $state<{ occurrence: CalendarOccurrence | null; day: string } | null>(null);
   let addingCalendar = $state(false);
+  let sharing = $state<Calendar | null>(null);
+  let calShared = $state(false);
   let calName = $state('');
   let calColor = $state<CalendarColor>('blue');
   let busy = $state(false);
 
+  const addable = $derived(calendars.some((c) => !c.readOnly && c.can.includes('add_items')));
   const colorOf = $derived(new Map(calendars.map((c) => [c.id, c.color])));
   const visible = $derived(occurrences.filter((o) => !hidden.includes(o.calendarId)));
   const days = $derived(byDay(visible));
@@ -109,8 +113,14 @@
     if (!calName.trim()) return;
     busy = true;
     try {
-      await api.createCalendar(group.groupId, { name: calName.trim(), color: calColor, changeId: newChangeId() });
+      await api.createCalendar(group.groupId, {
+        name: calName.trim(),
+        color: calColor,
+        ...(calShared ? { audience: { kind: 'everyone' as const } } : {}),
+        changeId: newChangeId(),
+      });
       calName = '';
+      calShared = false;
       addingCalendar = false;
       await load();
     } catch (err) {
@@ -150,12 +160,13 @@
             <span class="dot" style:background={`var(--ev-${c.color})`} aria-hidden="true"></span>
             {c.name}{#if c.private}<span class="quiet"> (only me)</span>{/if}
           </label>
+          {#if c.can.includes('change_sharing') && !c.readOnly}<button class="link" type="button" onclick={() => (sharing = c)} aria-label={`Sharing for ${c.name}`}>Sharing</button>{/if}
         </li>
       {/each}
     </ul>
   {/if}
   <div class="row">
-    {#if calendars.length > 0}<Button onclick={() => (editing = { occurrence: null, day: view === 'month' || view === 'agenda' ? todayKey() : anchor })}>Add event</Button>{/if}
+    {#if addable}<Button onclick={() => (editing = { occurrence: null, day: view === 'month' || view === 'agenda' ? todayKey() : anchor })}>Add event</Button>{/if}
     <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
   </div>
   {#if addingCalendar}
@@ -171,7 +182,8 @@
           </label>
         {/each}
       </fieldset>
-      <p class="quiet">A new calendar is private to you. Share an event from it, or change who sees it later.</p>
+      <label class="check"><input type="checkbox" bind:checked={calShared} /> Share with everyone in the group</label>
+      <p class="quiet">{calShared ? 'Everyone can see it and add events. Change this per person under Sharing.' : 'Only you can see it. Share one event from it, or the whole calendar under Sharing.'}</p>
       <Button type="submit" {busy}>Create calendar</Button>
     </form>
   {/if}
@@ -232,6 +244,10 @@
   {/if}
 </Card>
 
+{#if sharing}
+  <CalendarSharing {api} groupId={group.groupId} calendar={sharing} onsaved={() => { sharing = null; void load(); }} onclose={() => (sharing = null)} />
+{/if}
+
 {#if editing}
   <EventEditor {api} groupId={group.groupId} {calendars} occurrence={editing.occurrence} day={editing.day} onsaved={saved_} onclose={() => (editing = null)} />
 {/if}
@@ -290,6 +306,28 @@
   .dot.big {
     width: 1.75rem;
     height: 1.75rem;
+  }
+  .layers li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .link {
+    background: none;
+    border: 0;
+    padding: 0 var(--s1);
+    min-height: var(--control-min);
+    color: var(--c-accent);
+    font: inherit;
+    font-size: var(--font-hint);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--control-min);
   }
   .quiet {
     color: var(--c-muted);

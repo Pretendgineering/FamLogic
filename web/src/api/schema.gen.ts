@@ -1326,6 +1326,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/calendars/{calendarId}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who a calendar is shared with, and at what level
+         * @description Only the owner and people who may change sharing can read this.
+         */
+        get: operations["getCalendarSharing"];
+        /**
+         * Replace a calendar's sharing
+         * @description The most specific rule wins and group permissions still apply on top (spec 03F, 03G). Events that follow the calendar follow its sharing; an event shared on its own keeps its own audience. Repeating the same changeId changes nothing.
+         */
+        put: operations["setCalendarSharing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/calendar/layers": {
         parameters: {
             query?: never;
@@ -2224,6 +2251,8 @@ export interface components {
             owner: string;
             private: boolean;
             audience: components["schemas"]["CalendarAudience"];
+            /** @description What I may do with this calendar under its sharing (view, add_items, check_off, edit_items, remove_items, rename, change_sharing, delete_list). The server enforces each one; clients use this to show or hide controls. */
+            can: string[];
         };
         CalendarList: {
             calendars: components["schemas"]["Calendar"][];
@@ -2342,6 +2371,26 @@ export interface components {
         };
         CalendarOccurrences: {
             occurrences: components["schemas"]["CalendarOccurrence"][];
+        };
+        CalendarShareRule: {
+            /** @description A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule. */
+            member: string;
+            /**
+             * @description Cumulative tiers (spec 03F). Omit when custom or noAccess is set.
+             * @enum {string}
+             */
+            level?: "view" | "contribute" | "edit" | "manage";
+            /** @description Replaces the level with these actions. Must include view. */
+            custom?: ("view" | "add_items" | "check_off" | "edit_items" | "remove_items" | "rename" | "change_sharing" | "delete_list")[];
+            /** @description Blocks this person outright, even when everyone else has access. */
+            noAccess?: boolean;
+        };
+        CalendarShareList: {
+            rules: components["schemas"]["CalendarShareRule"][];
+        };
+        CalendarSharing: {
+            rules: components["schemas"]["CalendarShareRule"][];
+            changeId: string;
         };
         CalendarLayers: {
             /** @description Calendar ids I have switched off. */
@@ -6435,6 +6484,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarOccurrences"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCalendarSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sharing rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarShareList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setCalendarSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarSharing"];
+            };
+        };
+        responses: {
+            /** @description The calendar after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calendar"];
                 };
             };
             /** @description Not valid. */

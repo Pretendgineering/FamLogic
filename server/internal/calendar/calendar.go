@@ -78,6 +78,10 @@ type Calendar struct {
 	Owner    string
 	Private  bool
 	Audience policy.Audience
+	// Can lists what the reader may do with this calendar under its sharing
+	// rules (03F): view, add_items, check_off, edit_items, remove_items,
+	// rename, change_sharing, delete_list. The server enforces each one.
+	Can []string
 }
 
 // CalendarInput is a new calendar. Personal calendars are private by default:
@@ -135,7 +139,12 @@ func (s *Service) CreateCalendar(ctx context.Context, a Actor, in CalendarInput)
 	if err != nil {
 		return Calendar{}, err
 	}
-	return calendarOf(res.Record), nil
+	if rules := defaultRules(aud, res.Record.OwnerID); len(rules) > 0 {
+		if err := s.Records.SetShares(ctx, a, res.Record.ID, rules, in.ChangeID+":share"); err != nil {
+			return Calendar{}, err
+		}
+	}
+	return s.GetCalendar(ctx, a, res.Record.ID)
 }
 
 // classFor maps an optional audience to a record class: nothing or private
@@ -174,11 +183,13 @@ func (s *Service) EditCalendar(ctx context.Context, a Actor, id string, base int
 	if err := in.check(); err != nil {
 		return Calendar{}, err
 	}
-	res, err := s.Records.Update(ctx, a, id, base, patch, changeID)
-	if err != nil {
+	if err := s.calendarCan(ctx, a, id, "rename"); err != nil {
 		return Calendar{}, err
 	}
-	return calendarOf(res.Record), nil
+	if _, err := s.Records.Update(ctx, a, id, base, patch, changeID); err != nil {
+		return Calendar{}, err
+	}
+	return s.GetCalendar(ctx, a, id)
 }
 
 func or(p *string, def string) string {
@@ -197,7 +208,11 @@ func (s *Service) GetCalendar(ctx context.Context, a Actor, id string) (Calendar
 	if r.Family != Family || str(r.Payload, "kind") != kindCalendar {
 		return Calendar{}, ErrNotFound
 	}
-	return calendarOf(r), nil
+	c := calendarOf(r)
+	if err := s.fillCan(ctx, a, &c); err != nil {
+		return Calendar{}, err
+	}
+	return c, nil
 }
 
 // ListCalendars returns the calendars the actor may read, oldest first.
@@ -209,7 +224,11 @@ func (s *Service) ListCalendars(ctx context.Context, a Actor) ([]Calendar, error
 	var out []Calendar
 	for i := len(recs) - 1; i >= 0; i-- {
 		if str(recs[i].Payload, "kind") == kindCalendar {
-			out = append(out, calendarOf(recs[i]))
+			c := calendarOf(recs[i])
+			if err := s.fillCan(ctx, a, &c); err != nil {
+				return nil, err
+			}
+			out = append(out, c)
 		}
 	}
 	return out, nil
@@ -219,6 +238,9 @@ func (s *Service) ListCalendars(ctx context.Context, a Actor) ([]Calendar, error
 // they are and keep their own audience; they show with no calendar name.
 func (s *Service) DeleteCalendar(ctx context.Context, a Actor, id string) error {
 	if _, err := s.GetCalendar(ctx, a, id); err != nil {
+		return err
+	}
+	if err := s.calendarCan(ctx, a, id, "delete_list"); err != nil {
 		return err
 	}
 	return s.Records.Delete(ctx, a, id)
@@ -272,6 +294,9 @@ type Event struct {
 	Owner     string
 	Private   bool
 	Audience  policy.Audience
+	// Follows is true while the event has no audience of its own and so
+	// goes wherever its calendar's sharing goes.
+	Follows bool
 }
 
 // EventInput is a new event. CalendarID is required: where an event belongs is
@@ -354,16 +379,20 @@ func (s *Service) CreateEvent(ctx context.Context, a Actor, in EventInput) (Even
 	if cal.ReadOnly {
 		return Event{}, fmt.Errorf("%w: this calendar is generated and cannot take events", ErrBad)
 	}
-	aud := in.Audience
-	if aud == nil {
-		if cal.Private {
-			aud = nil
-		} else {
-			c := cal.Audience
-			aud = &c
-		}
+	if err := s.calendarCan(ctx, a, in.CalendarID, "add_items"); err != nil {
+		return Event{}, err
 	}
-	class, audience := classFor(aud)
+	var class string
+	var audience policy.Audience
+	if in.Audience == nil {
+		me, err := s.membership(ctx, a)
+		if err != nil {
+			return Event{}, err
+		}
+		class, audience = records.FollowAudience(cal.Owner, calClass(cal), cal.Audience, me)
+	} else {
+		class, audience = classFor(in.Audience)
+	}
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: audience, ChangeID: in.ChangeID,
 		Payload: eventPayload(in, allDay, ids.New("uid", s.now())+"@famlogic")})
 	if err != nil {
@@ -375,7 +404,7 @@ func (s *Service) CreateEvent(ctx context.Context, a Actor, in EventInput) (Even
 func eventPayload(in EventInput, allDay bool, uid string) map[string]any {
 	return map[string]any{"kind": kindEvent, "uid": uid, "calendar": in.CalendarID, "title": strings.TrimSpace(in.Title), "notes": in.Notes, "location": in.Location,
 		"start": in.Start, "end": in.End, "zone": in.Zone, "allday": allDay, "rule": strings.TrimSpace(in.Rule),
-		"exdates": strList(in.ExDates), "rdates": strList(in.RDates), "overrides": map[string]any{}}
+		"exdates": strList(in.ExDates), "rdates": strList(in.RDates), "overrides": map[string]any{}, "follows": in.Audience == nil}
 }
 
 func strList(in []string) []any {
@@ -400,7 +429,11 @@ func (s *Service) GetEvent(ctx context.Context, a Actor, id string) (Event, erro
 
 // DeleteEvent moves an event, with all its repeats, to the recycle bin.
 func (s *Service) DeleteEvent(ctx context.Context, a Actor, id string) error {
-	if _, err := s.GetEvent(ctx, a, id); err != nil {
+	ev, err := s.GetEvent(ctx, a, id)
+	if err != nil {
+		return err
+	}
+	if err := s.eventCan(ctx, a, ev, "remove_items"); err != nil {
 		return err
 	}
 	return s.Records.Delete(ctx, a, id)
@@ -408,7 +441,14 @@ func (s *Service) DeleteEvent(ctx context.Context, a Actor, id string) error {
 
 // RestoreEvent brings a deleted event back.
 func (s *Service) RestoreEvent(ctx context.Context, a Actor, id string) error {
-	return s.Records.Restore(ctx, a, id)
+	if err := s.Records.Restore(ctx, a, id); err != nil {
+		return err
+	}
+	// Its calendar's sharing may have changed while it was in the bin.
+	if ev, err := s.GetEvent(ctx, a, id); err == nil && ev.Follows && ev.CalendarID != "" {
+		_ = s.Records.AlignAudience(ctx, a.GroupID, ev.CalendarID, []string{id})
+	}
+	return nil
 }
 
 func eventOf(r records.Record) Event {
@@ -417,6 +457,7 @@ func eventOf(r records.Record) Event {
 		Start: str(p, "start"), End: str(p, "end"), Zone: str(p, "zone"), Rule: str(p, "rule"), ExDates: strs(p, "exdates"), RDates: strs(p, "rdates"),
 		SplitFrom: str(p, "split_from"), Owner: r.OwnerID, Private: r.Class == records.ClassPrivate, Audience: r.Audience, Overrides: map[string]Override{}}
 	e.AllDay, _ = p["allday"].(bool)
+	e.Follows, _ = p["follows"].(bool)
 	if e.Private {
 		e.Audience = policy.Audience{Kind: policy.AudiencePrivate}
 	}

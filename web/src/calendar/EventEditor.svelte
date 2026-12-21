@@ -21,7 +21,7 @@
   } = $props();
 
   const init = untrack(() => occurrence);
-  const writable = $derived(calendars.filter((c) => !c.readOnly));
+  const writable = $derived(calendars.filter((c) => !c.readOnly && (c.can.includes('add_items') || c.id === init?.calendarId)));
   let loaded = $state<CalendarEvent | null>(null);
   let loadError = $state('');
   let title = $state(init?.title ?? '');

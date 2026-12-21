@@ -76,6 +76,66 @@ func (e CalendarAudienceKind) Valid() bool {
 	}
 }
 
+// Defines values for CalendarShareRuleCustom.
+const (
+	CalendarShareRuleCustomAddItems      CalendarShareRuleCustom = "add_items"
+	CalendarShareRuleCustomChangeSharing CalendarShareRuleCustom = "change_sharing"
+	CalendarShareRuleCustomCheckOff      CalendarShareRuleCustom = "check_off"
+	CalendarShareRuleCustomDeleteList    CalendarShareRuleCustom = "delete_list"
+	CalendarShareRuleCustomEditItems     CalendarShareRuleCustom = "edit_items"
+	CalendarShareRuleCustomRemoveItems   CalendarShareRuleCustom = "remove_items"
+	CalendarShareRuleCustomRename        CalendarShareRuleCustom = "rename"
+	CalendarShareRuleCustomView          CalendarShareRuleCustom = "view"
+)
+
+// Valid indicates whether the value is a known member of the CalendarShareRuleCustom enum.
+func (e CalendarShareRuleCustom) Valid() bool {
+	switch e {
+	case CalendarShareRuleCustomAddItems:
+		return true
+	case CalendarShareRuleCustomChangeSharing:
+		return true
+	case CalendarShareRuleCustomCheckOff:
+		return true
+	case CalendarShareRuleCustomDeleteList:
+		return true
+	case CalendarShareRuleCustomEditItems:
+		return true
+	case CalendarShareRuleCustomRemoveItems:
+		return true
+	case CalendarShareRuleCustomRename:
+		return true
+	case CalendarShareRuleCustomView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarShareRuleLevel.
+const (
+	CalendarShareRuleLevelContribute CalendarShareRuleLevel = "contribute"
+	CalendarShareRuleLevelEdit       CalendarShareRuleLevel = "edit"
+	CalendarShareRuleLevelManage     CalendarShareRuleLevel = "manage"
+	CalendarShareRuleLevelView       CalendarShareRuleLevel = "view"
+)
+
+// Valid indicates whether the value is a known member of the CalendarShareRuleLevel enum.
+func (e CalendarShareRuleLevel) Valid() bool {
+	switch e {
+	case CalendarShareRuleLevelContribute:
+		return true
+	case CalendarShareRuleLevelEdit:
+		return true
+	case CalendarShareRuleLevelManage:
+		return true
+	case CalendarShareRuleLevelView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoreEntryAction.
 const (
 	ChoreEntryActionCompleted  ChoreEntryAction = "completed"
@@ -822,16 +882,19 @@ type AssignTaskRequest struct {
 
 // Calendar defines model for Calendar.
 type Calendar struct {
-	Audience    CalendarAudience `json:"audience"`
-	Color       CalendarColor    `json:"color"`
-	Description string           `json:"description"`
-	Icon        string           `json:"icon"`
-	Id          string           `json:"id"`
-	Name        string           `json:"name"`
-	Owner       string           `json:"owner"`
-	Private     bool             `json:"private"`
-	ReadOnly    bool             `json:"readOnly"`
-	Revision    int              `json:"revision"`
+	Audience CalendarAudience `json:"audience"`
+
+	// Can What I may do with this calendar under its sharing (view, add_items, check_off, edit_items, remove_items, rename, change_sharing, delete_list). The server enforces each one; clients use this to show or hide controls.
+	Can         []string      `json:"can"`
+	Color       CalendarColor `json:"color"`
+	Description string        `json:"description"`
+	Icon        string        `json:"icon"`
+	Id          string        `json:"id"`
+	Name        string        `json:"name"`
+	Owner       string        `json:"owner"`
+	Private     bool          `json:"private"`
+	ReadOnly    bool          `json:"readOnly"`
+	Revision    int           `json:"revision"`
 
 	// Source The module that generates a read-only calendar; empty for one people made.
 	Source string `json:"source"`
@@ -933,6 +996,38 @@ type CalendarOverride struct {
 	Notes     *string `json:"notes,omitempty"`
 	Start     *string `json:"start,omitempty"`
 	Title     *string `json:"title,omitempty"`
+}
+
+// CalendarShareList defines model for CalendarShareList.
+type CalendarShareList struct {
+	Rules []CalendarShareRule `json:"rules"`
+}
+
+// CalendarShareRule defines model for CalendarShareRule.
+type CalendarShareRule struct {
+	// Custom Replaces the level with these actions. Must include view.
+	Custom *[]CalendarShareRuleCustom `json:"custom,omitempty"`
+
+	// Level Cumulative tiers (spec 03F). Omit when custom or noAccess is set.
+	Level *CalendarShareRuleLevel `json:"level,omitempty"`
+
+	// Member A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule.
+	Member string `json:"member"`
+
+	// NoAccess Blocks this person outright, even when everyone else has access.
+	NoAccess *bool `json:"noAccess,omitempty"`
+}
+
+// CalendarShareRuleCustom defines model for CalendarShareRule.Custom.
+type CalendarShareRuleCustom string
+
+// CalendarShareRuleLevel Cumulative tiers (spec 03F). Omit when custom or noAccess is set.
+type CalendarShareRuleLevel string
+
+// CalendarSharing defines model for CalendarSharing.
+type CalendarSharing struct {
+	ChangeId string              `json:"changeId"`
+	Rules    []CalendarShareRule `json:"rules"`
 }
 
 // Change defines model for Change.
@@ -1941,6 +2036,9 @@ type CreateCalendarJSONRequestBody = CreateCalendarRequest
 
 // EditCalendarJSONRequestBody defines body for EditCalendar for application/json ContentType.
 type EditCalendarJSONRequestBody = EditCalendarRequest
+
+// SetCalendarSharingJSONRequestBody defines body for SetCalendarSharing for application/json ContentType.
+type SetCalendarSharingJSONRequestBody = CalendarSharing
 
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
