@@ -1,0 +1,122 @@
+{
+  "about": "Shared Home grid cases. Every client's layout engine must give exactly these results (spec: Grid rules, design trial D10). Cedar and Lake test group only; tiles are catalog ids.",
+  "cases": [
+    {
+      "name": "open drop moves a tile into free space",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0}],
+      "op": {"kind":"move","id":"a","col":2,"row":0},
+      "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":2,"h":2,"col":2,"row":0}]}
+    },
+    {
+      "name": "aligned collision swaps equal tiles",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [
+        {"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0},
+        {"id":"b","tile":"note","w":2,"h":2,"col":2,"row":0}
+      ],
+      "op": {"kind":"move","id":"a","col":2,"row":0},
+      "expect": {"mode":"swap","items":[
+        {"id":"a","tile":"clock","w":2,"h":2,"col":2,"row":0},
+        {"id":"b","tile":"note","w":2,"h":2,"col":0,"row":0}
+      ]}
+    },
+    {
+      "name": "staggered collision pushes the neighbour past the page boundary",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [
+        {"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0},
+        {"id":"b","tile":"note","w":2,"h":2,"col":2,"row":2}
+      ],
+      "op": {"kind":"move","id":"a","col":1,"row":1},
+      "expect": {"mode":"push","items":[
+        {"id":"a","tile":"clock","w":2,"h":2,"col":1,"row":1},
+        {"id":"b","tile":"note","w":2,"h":2,"col":2,"row":4}
+      ]}
+    },
+    {
+      "name": "gaps the person left are kept",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [
+        {"id":"a","tile":"clock","w":1,"h":1,"col":0,"row":0},
+        {"id":"b","tile":"clock","w":1,"h":1,"col":3,"row":3}
+      ],
+      "op": {"kind":"move","id":"a","col":1,"row":0},
+      "expect": {"mode":"open","items":[
+        {"id":"a","tile":"clock","w":1,"h":1,"col":1,"row":0},
+        {"id":"b","tile":"clock","w":1,"h":1,"col":3,"row":3}
+      ]}
+    },
+    {
+      "name": "the last column of a five column grid is usable",
+      "columns": 5, "pageRows": 4, "policy": "push",
+      "items": [{"id":"a","tile":"clock","w":1,"h":2,"col":0,"row":0}],
+      "op": {"kind":"move","id":"a","col":4,"row":0},
+      "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":1,"h":2,"col":4,"row":0}]}
+    },
+    {
+      "name": "a tile dropped past the right edge is kept inside",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0}],
+      "op": {"kind":"move","id":"a","col":4,"row":0},
+      "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":2,"h":2,"col":2,"row":0}]}
+    },
+    {
+      "name": "a tile dropped across a page boundary snaps to the end of its page",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":0}],
+      "op": {"kind":"move","id":"a","col":0,"row":3},
+      "expect": {"mode":"open","items":[{"id":"a","tile":"clock","w":2,"h":2,"col":0,"row":2}]}
+    },
+    {
+      "name": "shrink policy shrinks a neighbour within its minimum instead of pushing",
+      "columns": 4, "pageRows": 4, "policy": "shrink",
+      "sizes": {"note": ["2x2", "2x1"], "clock": ["1x1"]},
+      "items": [
+        {"id":"a","tile":"clock","w":1,"h":1,"col":3,"row":3},
+        {"id":"b","tile":"note","w":2,"h":2,"col":0,"row":0}
+      ],
+      "op": {"kind":"move","id":"a","col":1,"row":1},
+      "expect": {"mode":"shrink","items":[
+        {"id":"a","tile":"clock","w":1,"h":1,"col":1,"row":1},
+        {"id":"b","tile":"note","w":2,"h":1,"col":0,"row":0}
+      ]}
+    },
+    {
+      "name": "shrink policy falls back to a push when nothing can shrink",
+      "columns": 4, "pageRows": 4, "policy": "shrink",
+      "sizes": {"note": ["2x2"], "clock": ["1x1"]},
+      "items": [
+        {"id":"a","tile":"clock","w":1,"h":1,"col":3,"row":3},
+        {"id":"b","tile":"note","w":2,"h":2,"col":0,"row":0}
+      ],
+      "op": {"kind":"move","id":"a","col":1,"row":1},
+      "expect": {"mode":"push","items":[
+        {"id":"a","tile":"clock","w":1,"h":1,"col":1,"row":1},
+        {"id":"b","tile":"note","w":2,"h":2,"col":0,"row":2}
+      ]}
+    },
+    {
+      "name": "compact packs each page upward and nothing crosses pages",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [
+        {"id":"x","tile":"clock","w":2,"h":1,"col":0,"row":1},
+        {"id":"y","tile":"clock","w":2,"h":1,"col":2,"row":2},
+        {"id":"z","tile":"clock","w":1,"h":1,"col":0,"row":5}
+      ],
+      "op": {"kind":"compact"},
+      "expect": {"mode":"open","items":[
+        {"id":"x","tile":"clock","w":2,"h":1,"col":0,"row":0},
+        {"id":"y","tile":"clock","w":2,"h":1,"col":2,"row":0},
+        {"id":"z","tile":"clock","w":1,"h":1,"col":0,"row":4}
+      ]}
+    },
+    {
+      "name": "moving an unknown tile is refused and changes nothing",
+      "columns": 4, "pageRows": 4, "policy": "push",
+      "items": [{"id":"a","tile":"clock","w":1,"h":1,"col":0,"row":0}],
+      "op": {"kind":"move","id":"nope","col":1,"row":1},
+      "expect": {"mode":"refused","items":[{"id":"a","tile":"clock","w":1,"h":1,"col":0,"row":0}]}
+    }
+  ]
+}
