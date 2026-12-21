@@ -202,6 +202,13 @@ func (s *Service) Versions(ctx context.Context, a Actor, id string) ([]Version, 
 // so nothing is lost. Owners restore their own records' versions; a Group
 // Admin restores shared ones.
 func (s *Service) RestoreVersion(ctx context.Context, a Actor, id string, revision int, changeID string) (Result, error) {
+	return s.RestoreVersionKeeping(ctx, a, id, revision, changeID, nil, nil)
+}
+
+// RestoreVersionKeeping is RestoreVersion for a module whose record carries a
+// running history that an old version must not erase, such as completions. The
+// fields named in keep stay as they are now, and extra is written on top.
+func (s *Service) RestoreVersionKeeping(ctx context.Context, a Actor, id string, revision int, changeID string, keep []string, extra map[string]any) (Result, error) {
 	rec, err := s.Get(ctx, a, id)
 	if err != nil {
 		return Result{}, err
@@ -234,14 +241,23 @@ func (s *Service) RestoreVersion(ctx context.Context, a Actor, id string, revisi
 		return Result{}, err
 	}
 	// Every field is set to its old value; fields added since are cleared.
+	kept := map[string]bool{}
+	for _, k := range keep {
+		kept[k] = true
+	}
 	patch := map[string]any{}
 	for k, v := range old {
-		patch[k] = v
+		if !kept[k] {
+			patch[k] = v
+		}
 	}
 	for k := range rec.Payload {
-		if _, ok := old[k]; !ok {
+		if _, ok := old[k]; !ok && !kept[k] {
 			patch[k] = nil
 		}
+	}
+	for k, v := range extra {
+		patch[k] = v
 	}
 	// The restore is a save against the current revision, made with the
 	// owner's or admin's own edit rights bypassed deliberately: restoring is

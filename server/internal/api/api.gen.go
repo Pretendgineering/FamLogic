@@ -7,6 +7,30 @@ import (
 	"time"
 )
 
+// Defines values for ConvertTaskRequestTo.
+const (
+	ConvertTaskRequestToChecklist ConvertTaskRequestTo = "checklist"
+	ConvertTaskRequestToChore     ConvertTaskRequestTo = "chore"
+	ConvertTaskRequestToRoutine   ConvertTaskRequestTo = "routine"
+	ConvertTaskRequestToSingle    ConvertTaskRequestTo = "single"
+)
+
+// Valid indicates whether the value is a known member of the ConvertTaskRequestTo enum.
+func (e ConvertTaskRequestTo) Valid() bool {
+	switch e {
+	case ConvertTaskRequestToChecklist:
+		return true
+	case ConvertTaskRequestToChore:
+		return true
+	case ConvertTaskRequestToRoutine:
+		return true
+	case ConvertTaskRequestToSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateTaskRequestPriority.
 const (
 	CreateTaskRequestPriorityHigh   CreateTaskRequestPriority = "high"
@@ -300,22 +324,22 @@ func (e SetupRequestDeviceKind) Valid() bool {
 
 // Defines values for TaskKind.
 const (
-	Checklist TaskKind = "checklist"
-	Chore     TaskKind = "chore"
-	Routine   TaskKind = "routine"
-	Single    TaskKind = "single"
+	TaskKindChecklist TaskKind = "checklist"
+	TaskKindChore     TaskKind = "chore"
+	TaskKindRoutine   TaskKind = "routine"
+	TaskKindSingle    TaskKind = "single"
 )
 
 // Valid indicates whether the value is a known member of the TaskKind enum.
 func (e TaskKind) Valid() bool {
 	switch e {
-	case Checklist:
+	case TaskKindChecklist:
 		return true
-	case Chore:
+	case TaskKindChore:
 		return true
-	case Routine:
+	case TaskKindRoutine:
 		return true
-	case Single:
+	case TaskKindSingle:
 		return true
 	default:
 		return false
@@ -392,9 +416,11 @@ func (e TaskAudienceKind) Valid() bool {
 const (
 	Assigned   TaskEntryAction = "assigned"
 	Completed  TaskEntryAction = "completed"
+	Converted  TaskEntryAction = "converted"
 	Created    TaskEntryAction = "created"
 	Overridden TaskEntryAction = "overridden"
 	Reopened   TaskEntryAction = "reopened"
+	Restored   TaskEntryAction = "restored"
 )
 
 // Valid indicates whether the value is a known member of the TaskEntryAction enum.
@@ -404,11 +430,15 @@ func (e TaskEntryAction) Valid() bool {
 		return true
 	case Completed:
 		return true
+	case Converted:
+		return true
 	case Created:
 		return true
 	case Overridden:
 		return true
 	case Reopened:
+		return true
+	case Restored:
 		return true
 	default:
 		return false
@@ -471,6 +501,40 @@ type ChangeList struct {
 // ConfirmRequest defines model for ConfirmRequest.
 type ConfirmRequest struct {
 	Confirmed bool `json:"confirmed"`
+}
+
+// ConvertPlan defines model for ConvertPlan.
+type ConvertPlan struct {
+	Changes           []string `json:"changes"`
+	From              string   `json:"from"`
+	Loses             []string `json:"loses"`
+	NeedsConfirmation bool     `json:"needsConfirmation"`
+	To                string   `json:"to"`
+}
+
+// ConvertTaskRequest defines model for ConvertTaskRequest.
+type ConvertTaskRequest struct {
+	AddItems     *[]string `json:"addItems,omitempty"`
+	BaseRevision int       `json:"baseRevision"`
+	ChangeId     string    `json:"changeId"`
+
+	// Confirmed Required when the plan removes something.
+	Confirmed *bool `json:"confirmed,omitempty"`
+
+	// Preview Only show the plan.
+	Preview *bool                `json:"preview,omitempty"`
+	Repeat  *TaskRepeat          `json:"repeat,omitempty"`
+	To      ConvertTaskRequestTo `json:"to"`
+}
+
+// ConvertTaskRequestTo defines model for ConvertTaskRequest.To.
+type ConvertTaskRequestTo string
+
+// ConvertTaskResult defines model for ConvertTaskResult.
+type ConvertTaskResult struct {
+	Applied bool        `json:"applied"`
+	Plan    ConvertPlan `json:"plan"`
+	Task    *Task       `json:"task,omitempty"`
 }
 
 // CreateGroupRequest defines model for CreateGroupRequest.
@@ -885,6 +949,11 @@ type ResetOverridesRequest struct {
 	Grants []GrantRef `json:"grants"`
 }
 
+// RestoreTaskVersionRequest defines model for RestoreTaskVersionRequest.
+type RestoreTaskVersionRequest struct {
+	ChangeId string `json:"changeId"`
+}
+
 // SaveHomeRequest defines model for SaveHomeRequest.
 type SaveHomeRequest struct {
 	BaseVersion int64      `json:"baseVersion"`
@@ -938,6 +1007,13 @@ type SetSuspensionRequest struct {
 
 	// Until Optional end of the suspension.
 	Until *time.Time `json:"until,omitempty"`
+}
+
+// SetTaskItemRequest defines model for SetTaskItemRequest.
+type SetTaskItemRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+	Done         bool   `json:"done"`
 }
 
 // SetupRequest defines model for SetupRequest.
@@ -1047,9 +1123,14 @@ type TaskEntryAction string
 
 // TaskItem defines model for TaskItem.
 type TaskItem struct {
-	Done bool   `json:"done"`
-	Id   string `json:"id"`
-	Text string `json:"text"`
+	// At When it was checked.
+	At *string `json:"at,omitempty"`
+
+	// By Membership id of who checked it. Empty while unchecked.
+	By   *string `json:"by,omitempty"`
+	Done bool    `json:"done"`
+	Id   string  `json:"id"`
+	Text string  `json:"text"`
 }
 
 // TaskItemInput defines model for TaskItemInput.
@@ -1070,6 +1151,18 @@ type TaskList struct {
 type TaskRepeat struct {
 	// Rule The repeat rule as the person set it. The jobs engine (S13) runs it.
 	Rule string `json:"rule"`
+}
+
+// TaskVersion defines model for TaskVersion.
+type TaskVersion struct {
+	ChangedAt time.Time `json:"changedAt"`
+	ChangedBy string    `json:"changedBy"`
+	Revision  int       `json:"revision"`
+}
+
+// TaskVersionList defines model for TaskVersionList.
+type TaskVersionList struct {
+	Versions []TaskVersion `json:"versions"`
 }
 
 // TaskWaiting defines model for TaskWaiting.
@@ -1211,11 +1304,23 @@ type AssignTaskJSONRequestBody = AssignTaskRequest
 // CompleteTaskJSONRequestBody defines body for CompleteTask for application/json ContentType.
 type CompleteTaskJSONRequestBody = TaskChangeRequest
 
+// ConvertTaskJSONRequestBody defines body for ConvertTask for application/json ContentType.
+type ConvertTaskJSONRequestBody = ConvertTaskRequest
+
+// SetTaskItemJSONRequestBody defines body for SetTaskItem for application/json ContentType.
+type SetTaskItemJSONRequestBody = SetTaskItemRequest
+
 // SetTaskPrerequisitesJSONRequestBody defines body for SetTaskPrerequisites for application/json ContentType.
 type SetTaskPrerequisitesJSONRequestBody = SetPrerequisitesRequest
 
 // ReopenTaskJSONRequestBody defines body for ReopenTask for application/json ContentType.
 type ReopenTaskJSONRequestBody = TaskChangeRequest
+
+// UncheckAllTaskItemsJSONRequestBody defines body for UncheckAllTaskItems for application/json ContentType.
+type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
+
+// RestoreTaskVersionJSONRequestBody defines body for RestoreTaskVersion for application/json ContentType.
+type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
