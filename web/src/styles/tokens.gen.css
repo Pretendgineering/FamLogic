@@ -1,0 +1,84 @@
+/* Generated from contracts/design/tokens.yaml. Do not edit. */
+:root, [data-theme="light"] {
+  --c-bg: #f6f4ef;
+  --c-surface: #ffffff;
+  --c-surface-2: #efece4;
+  --c-text: #1f2430;
+  --c-muted: #555e6c;
+  --c-line: #cfc9ba;
+  --c-accent: #2d6a4f;
+  --c-on-accent: #ffffff;
+  --c-accent-soft: #dcebe3;
+  --c-secondary: #8a5a00;
+  --c-danger: #a4262c;
+  --c-on-danger: #ffffff;
+  --c-sos: #7a0f4d;
+  --c-on-sos: #ffffff;
+}
+[data-theme="dark"] {
+  --c-bg: #14171d;
+  --c-surface: #1e232c;
+  --c-surface-2: #272d38;
+  --c-text: #eef0f4;
+  --c-muted: #aab2c0;
+  --c-line: #3b4350;
+  --c-accent: #7fcaa6;
+  --c-on-accent: #0b1f16;
+  --c-accent-soft: #223a2f;
+  --c-secondary: #e8b04a;
+  --c-danger: #ff8a8f;
+  --c-on-danger: #2b0709;
+  --c-sos: #ff9ad0;
+  --c-on-sos: #2d0a1e;
+}
+[data-theme="harbor"] {
+  --c-bg: #eef3f8;
+  --c-surface: #ffffff;
+  --c-surface-2: #e1e9f2;
+  --c-text: #14263a;
+  --c-muted: #4a5c70;
+  --c-line: #bccadb;
+  --c-accent: #1f5f99;
+  --c-on-accent: #ffffff;
+  --c-accent-soft: #d5e5f5;
+  --c-secondary: #7a4b00;
+  --c-danger: #a4262c;
+  --c-on-danger: #ffffff;
+  --c-sos: #7a0f4d;
+  --c-on-sos: #ffffff;
+}
+:root, [data-mode="standard"] {
+  --control-min: 48px;
+  --font-title: 28px;
+  --font-card: 20px;
+  --font-body: 16px;
+  --font-hint: 14px;
+}
+[data-mode="easy"] {
+  --control-min: 56px;
+  --font-title: 34px;
+  --font-card: 26px;
+  --font-body: 20px;
+  --font-hint: 18px;
+}
+:root {
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+}
+:root {
+  --r-badge: 8px;
+  --r-field: 12px;
+  --r-card: 18px;
+  --r-tile: 22px;
+  --r-button: 999px;
+}
+:root {
+  --feedback-ms: 120ms;
+  --panel-ms: 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --feedback-ms: 0ms; --panel-ms: 0ms; }
+}
