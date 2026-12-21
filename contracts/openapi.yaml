@@ -416,6 +416,114 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/home:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: surface
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [phone, tablet, desktop]
+      - name: mode
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [standard, easy]
+    get:
+      operationId: getHome
+      summary: My saved Home layout for one surface and viewing mode
+      description: |
+        Layouts belong to my membership in this group, per surface and viewing
+        mode. A layout that was saved empty comes back with no items, which is
+        different from no layout at all (404): an intentionally blank Home is kept.
+      tags: [home]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The saved layout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeLayout'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: My membership here is suspended or the group is being deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or no layout saved yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: putHome
+      summary: Save my Home layout
+      description: |
+        Saves the whole layout. `baseVersion` is the version I last read, or 0
+        for the first save. If someone else saved in between, the server answers
+        409 and I reload and review. Every tile and size is checked against the
+        tile catalog, and tiles may not overlap, leave the grid or cross a page.
+      tags: [home]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveHomeRequest'
+      responses:
+        '200':
+          description: Saved. The new version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeLayout'
+        '400':
+          description: The layout is not valid, with the reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: My membership here is suspended or the group is being deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The layout changed since baseVersion, or the group is archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/open:
     post:
       operationId: openGroup
@@ -2019,6 +2127,63 @@ components:
           enum: ['', requested, recovering]
           x-enum-varnames: [DeletionNone, DeletionRequested, DeletionRecovering]
           description: Empty, waiting for a second Group Admin, or deleted and still restorable.
+    HomeItem:
+      type: object
+      required: [id, tile, w, h, col, row]
+      properties:
+        id:
+          type: string
+          description: The tile instance, stable across moves. The same tile may appear more than once.
+        tile:
+          type: string
+          description: A tile id from the tile catalog.
+        w:
+          type: integer
+          minimum: 1
+        h:
+          type: integer
+          minimum: 1
+        col:
+          type: integer
+          minimum: 0
+        row:
+          type: integer
+          minimum: 0
+    HomeLayout:
+      type: object
+      required: [version, columns, pageRows, items]
+      properties:
+        version:
+          type: integer
+          format: int64
+        columns:
+          type: integer
+          minimum: 2
+          maximum: 8
+        pageRows:
+          type: integer
+          minimum: 2
+          maximum: 12
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeItem'
+    SaveHomeRequest:
+      type: object
+      required: [baseVersion, columns, pageRows, items]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        columns:
+          type: integer
+        pageRows:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeItem'
     ChangeList:
       type: object
       required: [next, changes]

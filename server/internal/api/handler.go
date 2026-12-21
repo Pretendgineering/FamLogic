@@ -90,6 +90,8 @@ type Deps struct {
 	Live Live
 	// Changes serves the change feed. Nil leaves it off.
 	Changes Changes
+	// Home serves saved Home layouts. Nil leaves them off.
+	Home Home
 	// Unread serves the group switcher's counters. Nil leaves them off.
 	Unread Unread
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
@@ -130,6 +132,9 @@ func Handler(d Deps) http.Handler {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups)
 		if d.Changes != nil {
 			changeRoutes(mux, d.Identity, d.Changes)
+		}
+		if d.Home != nil && d.Groups != nil {
+			homeRoutes(mux, d.Identity, d.Groups, d.Home)
 		}
 		if d.Unread != nil && d.Groups != nil {
 			unreadRoutes(mux, d.Identity, d.Groups, d.Unread)

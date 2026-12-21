@@ -394,6 +394,28 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HomeItem defines model for HomeItem.
+type HomeItem struct {
+	Col int `json:"col"`
+	H   int `json:"h"`
+
+	// Id The tile instance, stable across moves. The same tile may appear more than once.
+	Id  string `json:"id"`
+	Row int    `json:"row"`
+
+	// Tile A tile id from the tile catalog.
+	Tile string `json:"tile"`
+	W    int    `json:"w"`
+}
+
+// HomeLayout defines model for HomeLayout.
+type HomeLayout struct {
+	Columns  int        `json:"columns"`
+	Items    []HomeItem `json:"items"`
+	PageRows int        `json:"pageRows"`
+	Version  int64      `json:"version"`
+}
+
 // Invitation defines model for Invitation.
 type Invitation struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -609,6 +631,14 @@ type ResetOverridesRequest struct {
 	Grants []GrantRef `json:"grants"`
 }
 
+// SaveHomeRequest defines model for SaveHomeRequest.
+type SaveHomeRequest struct {
+	BaseVersion int64      `json:"baseVersion"`
+	Columns     int        `json:"columns"`
+	Items       []HomeItem `json:"items"`
+	PageRows    int        `json:"pageRows"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -705,6 +735,18 @@ type GroupChangesParams struct {
 	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetHomeParams defines parameters for GetHome.
+type GetHomeParams struct {
+	Surface string `form:"surface" json:"surface"`
+	Mode    string `form:"mode" json:"mode"`
+}
+
+// PutHomeParams defines parameters for PutHome.
+type PutHomeParams struct {
+	Surface string `form:"surface" json:"surface"`
+	Mode    string `form:"mode" json:"mode"`
+}
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -719,6 +761,9 @@ type ApproveGroupDeletionJSONRequestBody = ConfirmRequest
 
 // CancelGroupDeletionJSONRequestBody defines body for CancelGroupDeletion for application/json ContentType.
 type CancelGroupDeletionJSONRequestBody = ConfirmRequest
+
+// PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
+type PutHomeJSONRequestBody = SaveHomeRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
