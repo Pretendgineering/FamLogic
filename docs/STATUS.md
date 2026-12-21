@@ -17,7 +17,7 @@ This is where the build stands, kept in the repository so a new session or agent
 | Optional authenticator-app (TOTP) second factor (follow-up to S05, issue 73) | Done | see the PR for issue 73 |
 | S06 Recovery (records and conflicts, recycle bin and versions, retention and purge, sealed backup and clean restore) | Done | 79 to 82 |
 | S07 Delivery core (settings catalog, outbox, modes and quiet hours, SSE, Web Push) | Done | 89 to 92, 93 |
-| S08 Client base | Approved by Taylor 21 December 2026, in progress (issue 95): task 1 serving the web app from the server image (PR 102) done; task 2 web sign-in and first-run setup (PR 103) done; task 3 web groups and switcher (PR 104) done; task 4 change feed and live hints (issue 99) in review; tasks 5 and 6 (issues 100, 101: offline outbox, Android) not started | |
+| S08 Client base | Approved by Taylor 21 December 2026, in progress (issue 95): task 1 serving the web app from the server image (PR 102) done; task 2 web sign-in and first-run setup (PR 103) done; task 3 web groups and switcher (PR 104) done; task 4 change feed and live hints (PR 105) done; task 5 offline outbox (issue 100) in review; task 6 (issue 101: Android) not started | |
 | S09 to S37 | Not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.

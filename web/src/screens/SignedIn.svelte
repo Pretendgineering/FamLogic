@@ -4,6 +4,8 @@
   import { chooseActive, loadActive, saveActive, usable, whyUnavailable } from '../lib/groups';
   import { Feed } from '../lib/feed';
   import { Live, type LiveState } from '../lib/live';
+  import { browserStorage, Outbox, sealedStorage } from '../lib/outbox';
+  import OfflineBanner from './OfflineBanner.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -18,6 +20,10 @@
   let busy = $state(false);
   let liveState = $state<LiveState>('connecting');
   let changesSeen = $state(0);
+  let browserOnline = $state(navigator.onLine);
+  let pending = $state(0);
+  let outbox: Outbox | null = null;
+  const offline = $derived(!browserOnline || liveState === 'offline');
 
   let feed: Feed | null = null;
   let live: Live | null = null;
@@ -81,14 +87,38 @@
     }
   }
 
+  async function countPending() {
+    try {
+      if (!outbox) {
+        const { storage, key } = await browserStorage('famlogic-outbox');
+        outbox = new Outbox(sealedStorage(storage, key));
+      }
+      pending = await outbox.pendingCount();
+    } catch {
+      /* the outbox is unavailable in this browser; the count stays at zero */
+    }
+  }
+
+  const goOnline = () => (browserOnline = true);
+  const goOffline = () => (browserOnline = false);
+
   onMount(() => {
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    void countPending();
     void refresh().then(() => {
       startLive();
       if (activeId) void feed?.catchUp(activeId).catch(() => {});
     });
   });
-  onDestroy(() => live?.stop());
+  onDestroy(() => {
+    live?.stop();
+    window.removeEventListener('online', goOnline);
+    window.removeEventListener('offline', goOffline);
+  });
 </script>
+
+{#if offline}<OfflineBanner {pending} />{/if}
 
 <section class="card">
   <h2>Hello, {me.username}</h2>
@@ -97,10 +127,12 @@
   {:else if active}
     <p class="current">Viewing <strong>{active.groupName}</strong></p>
     <p class="quiet">Calendar, tasks and the rest of this group arrive in later updates.</p>
+    {#if !offline}
     <p class="status" aria-live="polite">
       Live updates: {liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting'}
       {#if changesSeen > 0} · {changesSeen} {changesSeen === 1 ? 'change' : 'changes'} seen{/if}
     </p>
+    {/if}
   {:else}
     <p class="quiet">You are not in a usable group yet. Create one below, or ask a group admin for an invitation.</p>
   {/if}
