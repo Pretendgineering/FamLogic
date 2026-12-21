@@ -25,12 +25,16 @@ type TaskService interface {
 	Assign(ctx context.Context, a records.Actor, id string, base int, assignees []string, changeID string) (tasks.Task, error)
 	Delete(ctx context.Context, a records.Actor, id string) error
 	Restore(ctx context.Context, a records.Actor, id string) error
+	Waiting(ctx context.Context, a records.Actor, t tasks.Task) (tasks.Waiting, error)
+	WaitingAll(ctx context.Context, a records.Actor, list []tasks.Task) (map[string]tasks.Waiting, error)
+	SetPrerequisites(ctx context.Context, a records.Actor, id string, base int, prereqs []string, changeID string) (tasks.Task, error)
+	CompleteOverride(ctx context.Context, a records.Actor, id string, base int, changeID, reason string) (tasks.Task, error)
 }
 
-func apiTask(t tasks.Task) Task {
+func apiTask(t tasks.Task, w tasks.Waiting) Task {
 	out := Task{Id: t.ID, Revision: t.Revision, Kind: TaskKind(t.Kind), Title: t.Title, Notes: t.Notes, Priority: TaskPriority(t.Priority),
 		Status: TaskStatus(t.Status), Start: t.Start, Due: t.Due, Assignees: nonNil(t.Assignees), Prerequisites: nonNil(t.Prerequisites), Owner: t.Owner,
-		Private: t.Private, CompletedAt: t.CompletedAt, CompletedBy: t.CompletedBy, Items: make([]TaskItem, 0, len(t.Items)), History: make([]TaskEntry, 0, len(t.History))}
+		Waiting: apiWaiting(w), Private: t.Private, CompletedAt: t.CompletedAt, CompletedBy: t.CompletedBy, Items: make([]TaskItem, 0, len(t.Items)), History: make([]TaskEntry, 0, len(t.History))}
 	aud := TaskAudience{Kind: TaskAudienceKind(t.Audience.Kind)}
 	if len(t.Audience.IDs) > 0 {
 		ids := t.Audience.IDs
@@ -42,10 +46,29 @@ func apiTask(t tasks.Task) Task {
 	}
 	for _, e := range t.History {
 		at, _ := time.Parse(time.RFC3339, e.At)
-		out.History = append(out.History, TaskEntry{At: at, By: e.By, Action: TaskEntryAction(e.Action)})
+		te := TaskEntry{At: at, By: e.By, Action: TaskEntryAction(e.Action)}
+		if e.Note != "" {
+			n := e.Note
+			te.Note = &n
+		}
+		out.History = append(out.History, te)
 	}
 	if t.Recurrence != nil {
 		out.Repeat = &TaskRepeat{Rule: t.Recurrence.Rule}
+	}
+	return out
+}
+
+func apiWaiting(w tasks.Waiting) TaskWaiting {
+	out := TaskWaiting{Blocked: w.Blocked, Hidden: w.Hidden, Blockers: []struct {
+		Id    string `json:"id"`
+		Title string `json:"title"`
+	}{}}
+	for _, b := range w.Visible {
+		out.Blockers = append(out.Blockers, struct {
+			Id    string `json:"id"`
+			Title string `json:"title"`
+		}{Id: b.ID, Title: b.Title})
 	}
 	return out
 }
@@ -83,6 +106,8 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 	fail := func(w http.ResponseWriter, err error) {
 		var res *policy.ResolutionError
 		switch {
+		case errors.Is(err, tasks.ErrBlocked):
+			writeError(w, http.StatusConflict, "this task is waiting on others")
 		case errors.Is(err, tasks.ErrNotFound):
 			writeError(w, http.StatusNotFound, "no such task")
 		case errors.Is(err, tasks.ErrNotAllowed):
@@ -92,6 +117,14 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 		default:
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 		}
+	}
+	reply := func(w http.ResponseWriter, r *http.Request, a records.Actor, t tasks.Task) {
+		wt, err := ts.Waiting(r.Context(), a, t)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiTask(t, wt))
 	}
 	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
@@ -110,9 +143,18 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			fail(w, err)
 			return
 		}
+		wait, err := ts.WaitingAll(r.Context(), a, list)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		ready := r.URL.Query().Get("ready") == "true"
 		out := TaskList{Tasks: make([]Task, 0, len(list))}
 		for _, t := range list {
-			out.Tasks = append(out.Tasks, apiTask(t))
+			if ready && (t.Status != tasks.StatusOpen || wait[t.ID].Blocked) {
+				continue
+			}
+			out.Tasks = append(out.Tasks, apiTask(t, wait[t.ID]))
 		}
 		writeJSON(w, http.StatusOK, out)
 	}))
@@ -159,7 +201,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			fail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, apiTask(t))
+		writeJSON(w, http.StatusCreated, apiTask(t, tasks.Waiting{}))
 	}))
 	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
@@ -171,7 +213,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			fail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, apiTask(t))
+		reply(w, r, a, t)
 	}))
 	mux.HandleFunc("PATCH /v1/groups/{groupId}/tasks/{taskId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)
@@ -215,8 +257,30 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			fail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, apiTask(t))
+		reply(w, r, a, t)
 	}))
+	complete := authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in TaskChangeRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		var t tasks.Task
+		var err error
+		if in.OverrideReason != nil {
+			t, err = ts.CompleteOverride(r.Context(), a, r.PathValue("taskId"), in.BaseRevision, in.ChangeId, *in.OverrideReason)
+		} else {
+			t, err = ts.Complete(r.Context(), a, r.PathValue("taskId"), in.BaseRevision, in.ChangeId)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, r, a, t)
+	})
 	change := func(do func(ctx context.Context, a records.Actor, id string, base int, changeID string) (tasks.Task, error)) http.HandlerFunc {
 		return authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			a, ok := resolve(w, r, p, true)
@@ -232,10 +296,10 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 				fail(w, err)
 				return
 			}
-			writeJSON(w, http.StatusOK, apiTask(t))
+			reply(w, r, a, t)
 		})
 	}
-	mux.HandleFunc("POST /v1/groups/{groupId}/tasks/{taskId}/complete", change(ts.Complete))
+	mux.HandleFunc("POST /v1/groups/{groupId}/tasks/{taskId}/complete", complete)
 	mux.HandleFunc("POST /v1/groups/{groupId}/tasks/{taskId}/reopen", change(ts.Reopen))
 	mux.HandleFunc("PUT /v1/groups/{groupId}/tasks/{taskId}/assignees", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)
@@ -251,7 +315,23 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			fail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, apiTask(t))
+		reply(w, r, a, t)
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/tasks/{taskId}/prerequisites", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SetPrerequisitesRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		t, err := ts.SetPrerequisites(r.Context(), a, r.PathValue("taskId"), in.BaseRevision, in.Prerequisites, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, r, a, t)
 	}))
 	mux.HandleFunc("DELETE /v1/groups/{groupId}/tasks/{taskId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)

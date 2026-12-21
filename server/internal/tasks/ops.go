@@ -149,15 +149,35 @@ func (s *Service) mayComplete(ctx context.Context, a Actor, t Task, me string) (
 // Complete marks a task done. Doing so needs only the complete grant and being
 // an assignee; it never gives the right to create or edit tasks (QA-SINGLE).
 func (s *Service) Complete(ctx context.Context, a Actor, id string, base int, changeID string) (Task, error) {
-	return s.setStatus(ctx, a, id, base, changeID, StatusDone, "completed")
+	return s.complete(ctx, a, id, base, changeID, "")
+}
+
+// complete refuses a task that is waiting on others unless an override reason
+// came with it (see CompleteOverride).
+func (s *Service) complete(ctx context.Context, a Actor, id string, base int, changeID, override string) (Task, error) {
+	t, err := s.Get(ctx, a, id)
+	if err != nil {
+		return Task{}, err
+	}
+	w, err := s.Waiting(ctx, a, t)
+	if err != nil {
+		return Task{}, err
+	}
+	if w.Blocked && t.Status != StatusDone && override == "" {
+		return Task{}, ErrBlocked
+	}
+	if w.Blocked && override != "" {
+		return s.setStatus(ctx, a, id, base, changeID, StatusDone, "overridden", override)
+	}
+	return s.setStatus(ctx, a, id, base, changeID, StatusDone, "completed", "")
 }
 
 // Reopen makes a done task open again. History keeps the earlier completion.
 func (s *Service) Reopen(ctx context.Context, a Actor, id string, base int, changeID string) (Task, error) {
-	return s.setStatus(ctx, a, id, base, changeID, StatusOpen, "reopened")
+	return s.setStatus(ctx, a, id, base, changeID, StatusOpen, "reopened", "")
 }
 
-func (s *Service) setStatus(ctx context.Context, a Actor, id string, base int, changeID, status, action string) (Task, error) {
+func (s *Service) setStatus(ctx context.Context, a Actor, id string, base int, changeID, status, action, note string) (Task, error) {
 	me, err := s.membership(ctx, a)
 	if err != nil {
 		return Task{}, err
@@ -176,9 +196,13 @@ func (s *Service) setStatus(ctx context.Context, a Actor, id string, base int, c
 	}
 	hist := make([]any, 0, len(t.History)+1)
 	for _, e := range t.History {
-		hist = append(hist, map[string]any{"at": e.At, "by": e.By, "action": e.Action})
+		hist = append(hist, historyAny(e))
 	}
-	hist = append(hist, entry(s.now(), me, action))
+	e := entry(s.now(), me, action)
+	if note != "" {
+		e["note"] = note
+	}
+	hist = append(hist, e)
 	patch := map[string]any{"status": status, "history": hist}
 	if status == StatusDone {
 		patch["completed_at"] = s.now().UTC().Format("2006-01-02T15:04:05Z07:00")
@@ -221,7 +245,7 @@ func (s *Service) Assign(ctx context.Context, a Actor, id string, base int, assi
 	}
 	hist := make([]any, 0, len(t.History)+1)
 	for _, e := range t.History {
-		hist = append(hist, map[string]any{"at": e.At, "by": e.By, "action": e.Action})
+		hist = append(hist, historyAny(e))
 	}
 	hist = append(hist, entry(s.now(), me, "assigned"))
 	res, err := s.Records.UpdateGranted(ctx, a, id, base, map[string]any{"assignees": toAny(list), "history": hist}, changeID, "assign")

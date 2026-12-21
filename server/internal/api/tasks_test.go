@@ -139,4 +139,37 @@ func TestTasksAPI(t *testing.T) {
 	if rec := do(h, "POST", base+"/"+tk.Id+"/restore", rt.Token, nil); rec.Code != 204 {
 		t.Fatalf("restore: %d", rec.Code)
 	}
+	// Prerequisites: a blocked task cannot be completed, only overridden with a reason.
+	var first, second Task
+	rec = do(h, "POST", base, rt.Token, map[string]any{"title": "First", "audience": map[string]any{"kind": "everyone"}, "changeId": "p1"})
+	read(rec.Body.Bytes(), &first)
+	rec = do(h, "POST", base, rt.Token, map[string]any{"title": "Second", "assignees": []string{mem["Casey"]}, "audience": map[string]any{"kind": "everyone"}, "changeId": "p2"})
+	read(rec.Body.Bytes(), &second)
+	rec = do(h, "PUT", base+"/"+second.Id+"/prerequisites", rt.Token, map[string]any{"baseRevision": second.Revision, "changeId": "p3", "prerequisites": []string{first.Id}})
+	read(rec.Body.Bytes(), &second)
+	if rec.Code != 200 || !second.Waiting.Blocked || len(second.Waiting.Blockers) != 1 || second.Waiting.Blockers[0].Title != "First" {
+		t.Fatalf("set prerequisites: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", base+"/"+first.Id+"/prerequisites", rt.Token, map[string]any{"baseRevision": first.Revision, "changeId": "p4", "prerequisites": []string{second.Id}}); rec.Code != 400 {
+		t.Fatalf("a loop was accepted: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/"+second.Id+"/complete", ct.Token, map[string]any{"baseRevision": second.Revision, "changeId": "p5"}); rec.Code != 409 {
+		t.Fatalf("blocked task completed: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/"+second.Id+"/complete", ct.Token, map[string]any{"baseRevision": second.Revision, "changeId": "p6", "overrideReason": "ok"}); rec.Code != 403 {
+		t.Fatalf("a child overrode: %d", rec.Code)
+	}
+	rec = do(h, "GET", base+"?tab=tasks&ready=true", ct.Token, nil)
+	read(rec.Body.Bytes(), &list)
+	for _, x := range list.Tasks {
+		if x.Id == second.Id {
+			t.Fatalf("a blocked task showed as ready: %s", rec.Body.String())
+		}
+	}
+	rec = do(h, "POST", base+"/"+second.Id+"/complete", rt.Token, map[string]any{"baseRevision": second.Revision, "changeId": "p7", "overrideReason": "Donated"})
+	var over Task
+	read(rec.Body.Bytes(), &over)
+	if rec.Code != 200 || string(over.Status) != "done" || over.History[len(over.History)-1].Note == nil {
+		t.Fatalf("override: %d %s", rec.Code, rec.Body.String())
+	}
 }

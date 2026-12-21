@@ -1102,6 +1102,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/tasks/{taskId}/prerequisites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set what a task waits on
+         * @description Each prerequisite must be a task I can see. A task cannot wait on itself, and a loop is refused even when it passes through tasks I cannot see.
+         */
+        put: operations["setTaskPrerequisites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}/restore": {
         parameters: {
             query?: never;
@@ -1498,6 +1521,17 @@ export interface components {
             /** @description The server version. */
             version: string;
         };
+        TaskWaiting: {
+            /** @description True while any prerequisite is still open. */
+            blocked: boolean;
+            /** @description Only the open prerequisites I may see. */
+            blockers: {
+                id: string;
+                title: string;
+            }[];
+            /** @description How many open prerequisites I may not see. They are counted and never named. */
+            hidden: number;
+        };
         TaskItem: {
             id: string;
             text: string;
@@ -1519,7 +1553,9 @@ export interface components {
             /** @description Membership id. */
             by: string;
             /** @enum {string} */
-            action: "created" | "completed" | "reopened" | "assigned";
+            action: "created" | "completed" | "reopened" | "assigned" | "overridden";
+            /** @description The reason, for an override. */
+            note?: string;
         };
         TaskAudience: {
             /** @enum {string} */
@@ -1547,6 +1583,7 @@ export interface components {
             items: components["schemas"]["TaskItem"][];
             repeat?: components["schemas"]["TaskRepeat"];
             prerequisites: string[];
+            waiting: components["schemas"]["TaskWaiting"];
             owner: string;
             private: boolean;
             audience: components["schemas"]["TaskAudience"];
@@ -1587,6 +1624,13 @@ export interface components {
         TaskChangeRequest: {
             baseRevision: number;
             changeId: string;
+            /** @description Completes a task that is still waiting on others. Needs authority to edit shared tasks, is recorded in the history, and never completes a prerequisite. */
+            overrideReason?: string;
+        };
+        SetPrerequisitesRequest: {
+            baseRevision: number;
+            changeId: string;
+            prerequisites: string[];
         };
         AssignTaskRequest: {
             baseRevision: number;
@@ -4263,6 +4307,8 @@ export interface operations {
         parameters: {
             query: {
                 tab: "tasks" | "checklists" | "chores" | "routines";
+                /** @description When true, only open tasks that are not waiting on others. */
+                ready?: boolean;
             };
             header?: never;
             path: {
@@ -4775,6 +4821,78 @@ export interface operations {
                 };
             };
             /** @description The group is archived, or the task changed in a way that could not be merged. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTaskPrerequisites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPrerequisitesRequest"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or task, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is archived, or the change could not be merged. */
             409: {
                 headers: {
                     [name: string]: unknown;
