@@ -305,3 +305,31 @@ func TestEditCalendarKeepsColoursToThePalette(t *testing.T) {
 		t.Fatalf("someone else edited a private calendar: %v", err)
 	}
 }
+
+func TestHiddenLayersFollowTheMemberAndNeverChangeAccess(t *testing.T) {
+	f, ctx := newFx(t)
+	fam := f.cal(t, f.jules, "Family", &policy.Audience{Kind: policy.AudienceEveryone}, "c1")
+	mine := f.cal(t, f.robin, "Robin", nil, "c2")
+	if err := f.c.SetHiddenLayers(ctx, f.robin, []string{fam.ID, mine.ID}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := f.c.HiddenLayers(ctx, f.robin)
+	if len(got) != 2 {
+		t.Fatalf("%v", got)
+	}
+	if other, _ := f.c.HiddenLayers(ctx, f.jules); len(other) != 0 {
+		t.Fatalf("one member's choice reached another: %v", other)
+	}
+	if cals, _ := f.c.ListCalendars(ctx, f.robin); len(cals) != 2 {
+		t.Fatal("hiding a layer must not remove access to it")
+	}
+	if err := f.c.SetHiddenLayers(ctx, f.jules, []string{mine.ID}); !errors.Is(err, ErrBad) {
+		t.Fatalf("hiding someone else's private calendar must be refused: %v", err)
+	}
+	if err := f.c.SetHiddenLayers(ctx, f.robin, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.c.HiddenLayers(ctx, f.robin); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+}
