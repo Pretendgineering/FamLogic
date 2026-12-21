@@ -28,8 +28,7 @@ const Area = tasks.Family
 // JobKind names the occurrence handler registered with the jobs engine.
 const JobKind = "chores.occur"
 
-// Assignment modes (06W). Rotating and random need the rotation engine and are
-// refused until it exists, rather than accepted and then ignored.
+// Assignment modes (06W).
 const (
 	ModeFixed         = "fixed"
 	ModeIndividual    = "individual"
@@ -74,6 +73,13 @@ type Settings struct {
 	DueAfterMin    int      `json:"dueAfterMinutes"`
 	Retired        bool     `json:"retired"`
 	UpdatedAt      string   `json:"updatedAt"`
+	// Weights say how many turns each member takes per cycle (default 1).
+	Weights map[string]int `json:"weights,omitempty"`
+	// Advance is "schedule" (the turn passes when an occurrence is made) or
+	// "completion" (it passes when the person whose turn it was has done it).
+	Advance string `json:"advance"`
+	// SkipUnavailable passes over a member who is away on the occurrence's date.
+	SkipUnavailable bool `json:"skipUnavailable"`
 }
 
 // Completion is one counted (or undone) completion.
@@ -97,17 +103,19 @@ type Entry struct {
 
 // Occurrence is one scheduled time of a chore.
 type Occurrence struct {
-	ID         string      `json:"id"`
-	ChoreID    string      `json:"choreId"`
-	Title      string      `json:"title"`
-	Key        string      `json:"key"`
-	Assignee   string      `json:"assignee,omitempty"`
-	Status     string      `json:"status"`
-	StartsAt   string      `json:"startsAt"`
-	DueAt      string      `json:"dueAt"`
-	OpensAt    string      `json:"opensAt"`
-	Completion *Completion `json:"completion,omitempty"`
-	History    []Entry     `json:"history,omitempty"`
+	ID       string `json:"id"`
+	ChoreID  string `json:"choreId"`
+	Title    string `json:"title"`
+	Key      string `json:"key"`
+	Assignee string `json:"assignee,omitempty"`
+	// SubstituteFor names whose turn it was when someone else is doing it this time.
+	SubstituteFor string      `json:"substituteFor,omitempty"`
+	Status        string      `json:"status"`
+	StartsAt      string      `json:"startsAt"`
+	DueAt         string      `json:"dueAt"`
+	OpensAt       string      `json:"opensAt"`
+	Completion    *Completion `json:"completion,omitempty"`
+	History       []Entry     `json:"history,omitempty"`
 }
 
 // Service runs chores.
@@ -154,7 +162,9 @@ func (in Settings) check() error {
 	switch in.Mode {
 	case ModeFixed, ModeIndividual, ModeShared, ModeCollaborative, ModeOpen:
 	case ModeRotating, ModeRandom:
-		return fmt.Errorf("%w: rotating and random assignment are still being built", ErrBad)
+		if len(in.Members) == 0 {
+			return fmt.Errorf("%w: choose who is in the rotation", ErrBad)
+		}
 	default:
 		return fmt.Errorf("%w: pick fixed, individual, shared, collaborative or open", ErrBad)
 	}
@@ -170,6 +180,14 @@ func (in Settings) check() error {
 	}
 	if in.Mode == ModeIndividual && len(in.Members) == 0 {
 		return fmt.Errorf("%w: choose who does their own copy", ErrBad)
+	}
+	if in.Advance != "schedule" && in.Advance != "completion" {
+		return fmt.Errorf("%w: the turn passes by schedule or by completion", ErrBad)
+	}
+	for m, w := range in.Weights {
+		if !seen[m] || w < 1 || w > 10 {
+			return fmt.Errorf("%w: a weight is 1 to 10 and belongs to someone on the chore", ErrBad)
+		}
 	}
 	if strings.TrimSpace(in.Rule) == "" || strings.TrimSpace(in.Start) == "" {
 		return fmt.Errorf("%w: a chore needs a start and a repeat rule", ErrBad)
@@ -196,6 +214,9 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 	}
 	if in.Zone == "" {
 		in.Zone = "UTC"
+	}
+	if in.Advance == "" {
+		in.Advance = "schedule"
 	}
 	if err := in.check(); err != nil {
 		return Settings{}, err
@@ -227,12 +248,18 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 		}
 	}
 	members, _ := json.Marshal(nonNil(in.Members))
+	weights, _ := json.Marshal(nonNilW(in.Weights))
+	skip := 0
+	if in.SkipUnavailable {
+		skip = 1
+	}
 	now := ts(s.now())
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (chore_id) DO UPDATE SET mode = excluded.mode, members = excluded.members, zone = excluded.zone, start = excluded.start,
-		  rule = excluded.rule, opens_before_min = excluded.opens_before_min, due_after_min = excluded.due_after_min, retired_at = NULL, updated_at = excluded.updated_at`,
-		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, me, now, now)
+		  rule = excluded.rule, opens_before_min = excluded.opens_before_min, due_after_min = excluded.due_after_min, weights = excluded.weights,
+		  advance = excluded.advance, skip_unavailable = excluded.skip_unavailable, retired_at = NULL, updated_at = excluded.updated_at`,
+		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, me, now, now)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -242,6 +269,13 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 		return Settings{}, fmt.Errorf("%w: %v", ErrBad, err)
 	}
 	return s.Settings(ctx, a, taskID)
+}
+
+func nonNilW(in map[string]int) map[string]int {
+	if in == nil {
+		return map[string]int{}
+	}
+	return in
 }
 
 func nonNil(in []string) []string {
@@ -265,10 +299,11 @@ type queryer interface {
 
 func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings, error) {
 	var in Settings
-	var members string
+	var members, weights string
 	var retired sql.NullString
-	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at FROM chore_settings WHERE chore_id = ?`, taskID).
-		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt)
+	var skip int
+	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable FROM chore_settings WHERE chore_id = ?`, taskID).
+		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, ErrNotFound
 	}
@@ -277,6 +312,8 @@ func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings,
 	}
 	_ = json.Unmarshal([]byte(members), &in.Members)
 	in.Members = nonNil(in.Members)
+	_ = json.Unmarshal([]byte(weights), &in.Weights)
+	in.SkipUnavailable = skip == 1
 	in.Retired = retired.Valid
 	return in, nil
 }
@@ -325,6 +362,13 @@ func (s *Service) handle(ctx context.Context, r jobs.Run) error {
 	if err := s.DB.QueryRowContext(ctx, `SELECT deleted_at FROM records WHERE id = ?`, p.ChoreID).Scan(&gone); err != nil || gone.Valid {
 		return nil // deleted or missing: no new work for a chore in the bin
 	}
+	due := r.Start.Add(time.Duration(set.DueAfterMin) * time.Minute)
+	if set.Mode == ModeRotating || set.Mode == ModeRandom {
+		if err := s.handleRotating(ctx, set, r, due); err != nil {
+			return err
+		}
+		return s.Sweep(ctx)
+	}
 	var who []string
 	switch set.Mode {
 	case ModeFixed:
@@ -334,11 +378,17 @@ func (s *Service) handle(ctx context.Context, r jobs.Run) error {
 	default:
 		who = []string{""}
 	}
-	due := r.Start.Add(time.Duration(set.DueAfterMin) * time.Minute)
 	for _, w := range who {
 		id := ids.New("co", s.now())
-		res, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO chore_occurrences (id, chore_id, group_id, occurrence_key, assignee, starts_at, due_at, status, status_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)`, id, set.ChoreID, r.GroupID, r.OccurrenceKey, w, ts(r.Start), ts(due), ts(s.now()))
+		rot := ""
+		if set.Mode == ModeFixed {
+			var sub string
+			if err := s.DB.QueryRowContext(ctx, `SELECT member_id FROM chore_substitutes WHERE chore_id = ? AND occurrence_key = ?`, set.ChoreID, r.OccurrenceKey).Scan(&sub); err == nil {
+				rot, w = w, sub
+			}
+		}
+		res, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO chore_occurrences (id, chore_id, group_id, occurrence_key, assignee, starts_at, due_at, status, status_at, rot_member)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`, id, set.ChoreID, r.GroupID, r.OccurrenceKey, w, ts(r.Start), ts(due), ts(s.now()), rot)
 		if err != nil {
 			return err
 		}

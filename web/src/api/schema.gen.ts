@@ -1605,6 +1605,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/tasks/{taskId}/chore/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who gets the next occurrences
+         * @description Nothing changes. When the turn passes on completion it assumes each is done in turn.
+         */
+        get: operations["previewChore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/chore/substitute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hand one occurrence to someone else, this time only
+         * @description Needs the assign grant. Rotating, random and fixed chores only. The rotation is untouched and the substitute gets the credit. An empty member takes it back. Works before the occurrence exists, and while it is open.
+         */
+        put: operations["setChoreSubstitute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chores/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Who is away */
+        get: operations["listChoreAbsences"];
+        put?: never;
+        /**
+         * Record that a member is away
+         * @description Needs the assign grant. Rotation passes over them on those dates, on chores that skip unavailable members.
+         */
+        post: operations["addChoreAbsence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chores/absences/{absenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take an absence back */
+        delete: operations["removeChoreAbsence"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2323,6 +2412,17 @@ export interface components {
             dueAfterMinutes?: number;
             readonly retired?: boolean;
             readonly updatedAt?: string;
+            /** @description Turns per cycle for each member (1 to 10, default 1). Only people on the chore. */
+            weights?: {
+                [key: string]: number;
+            };
+            /**
+             * @description Whether the turn passes when an occurrence is made (default) or when the person whose turn it was has done it.
+             * @enum {string}
+             */
+            advance?: "schedule" | "completion";
+            /** @description Pass over a member who is away on the occurrence's date. Default true. */
+            skipUnavailable?: boolean;
         };
         ChoreCompletion: {
             id: string;
@@ -2336,7 +2436,7 @@ export interface components {
             at: string;
             by: string;
             /** @enum {string} */
-            action: "created" | "completed" | "undone" | "skipped" | "missed";
+            action: "created" | "completed" | "undone" | "skipped" | "missed" | "reassigned";
             note?: string;
         };
         ChoreOccurrence: {
@@ -2345,6 +2445,8 @@ export interface components {
             title: string;
             key: string;
             assignee?: string;
+            /** @description Whose turn it was, when someone else is doing it this time. */
+            substituteFor?: string;
             /** @enum {string} */
             status: "open" | "completed" | "skipped" | "missed";
             startsAt: string;
@@ -2363,6 +2465,38 @@ export interface components {
             note?: string;
         };
         SkipChoreRequest: {
+            reason?: string;
+        };
+        ChorePreviewEntry: {
+            key: string;
+            startsAt: string;
+            assignee?: string;
+            /** @enum {string} */
+            source: "rotation" | "random" | "substitute" | "fixed" | "nobody";
+        };
+        ChorePreview: {
+            entries: components["schemas"]["ChorePreviewEntry"][];
+        };
+        ChoreSubstituteRequest: {
+            occurrenceKey: string;
+            member: string;
+        };
+        ChoreAbsence: {
+            id: string;
+            memberId: string;
+            /** @description First day away, such as 2026-12-24. */
+            from: string;
+            /** @description Last day away, inclusive. */
+            until: string;
+            reason?: string;
+        };
+        ChoreAbsenceList: {
+            absences: components["schemas"]["ChoreAbsence"][];
+        };
+        AddChoreAbsenceRequest: {
+            memberId: string;
+            from: string;
+            until: string;
             reason?: string;
         };
     };
@@ -7495,6 +7629,305 @@ export interface operations {
             };
             /** @description It is no longer open. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewChore: {
+        parameters: {
+            query?: {
+                count?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upcoming occurrences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChorePreview"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or chore, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setChoreSubstitute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoreSubstituteRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or chore, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listChoreAbsences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The absences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoreAbsenceList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or chore, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addChoreAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddChoreAbsenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoreAbsence"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or chore, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeChoreAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or chore, or I may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

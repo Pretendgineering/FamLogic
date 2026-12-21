@@ -138,11 +138,12 @@ func (e CalendarShareRuleLevel) Valid() bool {
 
 // Defines values for ChoreEntryAction.
 const (
-	ChoreEntryActionCompleted ChoreEntryAction = "completed"
-	ChoreEntryActionCreated   ChoreEntryAction = "created"
-	ChoreEntryActionMissed    ChoreEntryAction = "missed"
-	ChoreEntryActionSkipped   ChoreEntryAction = "skipped"
-	ChoreEntryActionUndone    ChoreEntryAction = "undone"
+	ChoreEntryActionCompleted  ChoreEntryAction = "completed"
+	ChoreEntryActionCreated    ChoreEntryAction = "created"
+	ChoreEntryActionMissed     ChoreEntryAction = "missed"
+	ChoreEntryActionReassigned ChoreEntryAction = "reassigned"
+	ChoreEntryActionSkipped    ChoreEntryAction = "skipped"
+	ChoreEntryActionUndone     ChoreEntryAction = "undone"
 )
 
 // Valid indicates whether the value is a known member of the ChoreEntryAction enum.
@@ -153,6 +154,8 @@ func (e ChoreEntryAction) Valid() bool {
 	case ChoreEntryActionCreated:
 		return true
 	case ChoreEntryActionMissed:
+		return true
+	case ChoreEntryActionReassigned:
 		return true
 	case ChoreEntryActionSkipped:
 		return true
@@ -181,6 +184,51 @@ func (e ChoreOccurrenceStatus) Valid() bool {
 	case ChoreOccurrenceStatusOpen:
 		return true
 	case ChoreOccurrenceStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChorePreviewEntrySource.
+const (
+	ChorePreviewEntrySourceFixed      ChorePreviewEntrySource = "fixed"
+	ChorePreviewEntrySourceNobody     ChorePreviewEntrySource = "nobody"
+	ChorePreviewEntrySourceRandom     ChorePreviewEntrySource = "random"
+	ChorePreviewEntrySourceRotation   ChorePreviewEntrySource = "rotation"
+	ChorePreviewEntrySourceSubstitute ChorePreviewEntrySource = "substitute"
+)
+
+// Valid indicates whether the value is a known member of the ChorePreviewEntrySource enum.
+func (e ChorePreviewEntrySource) Valid() bool {
+	switch e {
+	case ChorePreviewEntrySourceFixed:
+		return true
+	case ChorePreviewEntrySourceNobody:
+		return true
+	case ChorePreviewEntrySourceRandom:
+		return true
+	case ChorePreviewEntrySourceRotation:
+		return true
+	case ChorePreviewEntrySourceSubstitute:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChoreSettingsAdvance.
+const (
+	Completion ChoreSettingsAdvance = "completion"
+	Schedule   ChoreSettingsAdvance = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the ChoreSettingsAdvance enum.
+func (e ChoreSettingsAdvance) Valid() bool {
+	switch e {
+	case Completion:
+		return true
+	case Schedule:
 		return true
 	default:
 		return false
@@ -817,6 +865,14 @@ type AcceptInvitationRequest struct {
 	Token       string `json:"token"`
 }
 
+// AddChoreAbsenceRequest defines model for AddChoreAbsenceRequest.
+type AddChoreAbsenceRequest struct {
+	From     string  `json:"from"`
+	MemberId string  `json:"memberId"`
+	Reason   *string `json:"reason,omitempty"`
+	Until    string  `json:"until"`
+}
+
 // AssignTaskRequest defines model for AssignTaskRequest.
 type AssignTaskRequest struct {
 	Assignees    []string `json:"assignees"`
@@ -990,6 +1046,23 @@ type ChangeList struct {
 	Next    int64    `json:"next"`
 }
 
+// ChoreAbsence defines model for ChoreAbsence.
+type ChoreAbsence struct {
+	// From First day away, such as 2026-12-24.
+	From     string  `json:"from"`
+	Id       string  `json:"id"`
+	MemberId string  `json:"memberId"`
+	Reason   *string `json:"reason,omitempty"`
+
+	// Until Last day away, inclusive.
+	Until string `json:"until"`
+}
+
+// ChoreAbsenceList defines model for ChoreAbsenceList.
+type ChoreAbsenceList struct {
+	Absences []ChoreAbsence `json:"absences"`
+}
+
 // ChoreCompletion defines model for ChoreCompletion.
 type ChoreCompletion struct {
 	At         string   `json:"at"`
@@ -1023,7 +1096,10 @@ type ChoreOccurrence struct {
 	OpensAt    string                `json:"opensAt"`
 	StartsAt   string                `json:"startsAt"`
 	Status     ChoreOccurrenceStatus `json:"status"`
-	Title      string                `json:"title"`
+
+	// SubstituteFor Whose turn it was, when someone else is doing it this time.
+	SubstituteFor *string `json:"substituteFor,omitempty"`
+	Title         string  `json:"title"`
 }
 
 // ChoreOccurrenceStatus defines model for ChoreOccurrence.Status.
@@ -1034,10 +1110,28 @@ type ChoreOccurrenceList struct {
 	Occurrences []ChoreOccurrence `json:"occurrences"`
 }
 
+// ChorePreview defines model for ChorePreview.
+type ChorePreview struct {
+	Entries []ChorePreviewEntry `json:"entries"`
+}
+
+// ChorePreviewEntry defines model for ChorePreviewEntry.
+type ChorePreviewEntry struct {
+	Assignee *string                 `json:"assignee,omitempty"`
+	Key      string                  `json:"key"`
+	Source   ChorePreviewEntrySource `json:"source"`
+	StartsAt string                  `json:"startsAt"`
+}
+
+// ChorePreviewEntrySource defines model for ChorePreviewEntry.Source.
+type ChorePreviewEntrySource string
+
 // ChoreSettings defines model for ChoreSettings.
 type ChoreSettings struct {
-	ChoreId         *string `json:"choreId,omitempty"`
-	DueAfterMinutes *int    `json:"dueAfterMinutes,omitempty"`
+	// Advance Whether the turn passes when an occurrence is made (default) or when the person whose turn it was has done it.
+	Advance         *ChoreSettingsAdvance `json:"advance,omitempty"`
+	ChoreId         *string               `json:"choreId,omitempty"`
+	DueAfterMinutes *int                  `json:"dueAfterMinutes,omitempty"`
 
 	// Members Who may do it. Fixed takes exactly one; individual makes one copy for each.
 	Members            []string          `json:"members"`
@@ -1048,16 +1142,31 @@ type ChoreSettings struct {
 	// Rule RFC 5545 repeat rule.
 	Rule string `json:"rule"`
 
+	// SkipUnavailable Pass over a member who is away on the occurrence's date. Default true.
+	SkipUnavailable *bool `json:"skipUnavailable,omitempty"`
+
 	// Start Wall-clock start of the first occurrence in the zone, such as 2026-12-20T09:00:00.
 	Start     string  `json:"start"`
 	UpdatedAt *string `json:"updatedAt,omitempty"`
+
+	// Weights Turns per cycle for each member (1 to 10, default 1). Only people on the chore.
+	Weights *map[string]int `json:"weights,omitempty"`
 
 	// Zone IANA time zone the schedule is written in.
 	Zone string `json:"zone"`
 }
 
+// ChoreSettingsAdvance Whether the turn passes when an occurrence is made (default) or when the person whose turn it was has done it.
+type ChoreSettingsAdvance string
+
 // ChoreSettingsMode defines model for ChoreSettings.Mode.
 type ChoreSettingsMode string
+
+// ChoreSubstituteRequest defines model for ChoreSubstituteRequest.
+type ChoreSubstituteRequest struct {
+	Member        string `json:"member"`
+	OccurrenceKey string `json:"occurrenceKey"`
+}
 
 // CompleteChoreRequest defines model for CompleteChoreRequest.
 type CompleteChoreRequest struct {
@@ -1908,6 +2017,11 @@ type ListTasksParams struct {
 // ListTasksParamsTab defines parameters for ListTasks.
 type ListTasksParamsTab string
 
+// PreviewChoreParams defines parameters for PreviewChore.
+type PreviewChoreParams struct {
+	Count *int `form:"count,omitempty" json:"count,omitempty"`
+}
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -1925,6 +2039,9 @@ type EditCalendarJSONRequestBody = EditCalendarRequest
 
 // SetCalendarSharingJSONRequestBody defines body for SetCalendarSharing for application/json ContentType.
 type SetCalendarSharingJSONRequestBody = CalendarSharing
+
+// AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
+type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
 
 // CompleteChoreOccurrenceJSONRequestBody defines body for CompleteChoreOccurrence for application/json ContentType.
 type CompleteChoreOccurrenceJSONRequestBody = CompleteChoreRequest
@@ -1994,6 +2111,9 @@ type AssignTaskJSONRequestBody = AssignTaskRequest
 
 // ConfigureChoreJSONRequestBody defines body for ConfigureChore for application/json ContentType.
 type ConfigureChoreJSONRequestBody = ChoreSettings
+
+// SetChoreSubstituteJSONRequestBody defines body for SetChoreSubstitute for application/json ContentType.
+type SetChoreSubstituteJSONRequestBody = ChoreSubstituteRequest
 
 // CompleteTaskJSONRequestBody defines body for CompleteTask for application/json ContentType.
 type CompleteTaskJSONRequestBody = TaskChangeRequest

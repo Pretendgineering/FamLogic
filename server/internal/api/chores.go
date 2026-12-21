@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -22,6 +23,11 @@ type ChoreService interface {
 	Complete(ctx context.Context, a records.Actor, id string, in chores.CompleteInput) (chores.Occurrence, error)
 	Undo(ctx context.Context, a records.Actor, id string) (chores.Occurrence, error)
 	Skip(ctx context.Context, a records.Actor, id, reason string) (chores.Occurrence, error)
+	Preview(ctx context.Context, a records.Actor, taskID string, count int) ([]chores.PreviewEntry, error)
+	Substitute(ctx context.Context, a records.Actor, taskID, key, member string) error
+	AddAbsence(ctx context.Context, a records.Actor, member, from, until, reason string) (chores.Absence, error)
+	RemoveAbsence(ctx context.Context, a records.Actor, id string) error
+	Absences(ctx context.Context, a records.Actor) ([]chores.Absence, error)
 }
 
 func optional(s string) *string {
@@ -32,13 +38,19 @@ func optional(s string) *string {
 }
 
 func apiChoreSettings(s chores.Settings) ChoreSettings {
-	open, due, retired := s.OpensBeforeMin, s.DueAfterMin, s.Retired
-	return ChoreSettings{ChoreId: &s.ChoreID, Mode: ChoreSettingsMode(s.Mode), Members: nonNil(s.Members), Zone: s.Zone, Start: s.Start, Rule: s.Rule,
-		OpensBeforeMinutes: &open, DueAfterMinutes: &due, Retired: &retired, UpdatedAt: &s.UpdatedAt}
+	open, due, retired, skip := s.OpensBeforeMin, s.DueAfterMin, s.Retired, s.SkipUnavailable
+	adv := ChoreSettingsAdvance(s.Advance)
+	out := ChoreSettings{ChoreId: &s.ChoreID, Mode: ChoreSettingsMode(s.Mode), Members: nonNil(s.Members), Zone: s.Zone, Start: s.Start, Rule: s.Rule,
+		OpensBeforeMinutes: &open, DueAfterMinutes: &due, Retired: &retired, UpdatedAt: &s.UpdatedAt, Advance: &adv, SkipUnavailable: &skip}
+	if len(s.Weights) > 0 {
+		w := s.Weights
+		out.Weights = &w
+	}
+	return out
 }
 
 func apiOccurrence(o chores.Occurrence) ChoreOccurrence {
-	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), Status: ChoreOccurrenceStatus(o.Status),
+	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), SubstituteFor: optional(o.SubstituteFor), Status: ChoreOccurrenceStatus(o.Status),
 		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt}
 	if o.Completion != nil {
 		c := o.Completion
@@ -115,6 +127,13 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 		if in.DueAfterMinutes != nil {
 			set.DueAfterMin = *in.DueAfterMinutes
 		}
+		if in.Weights != nil {
+			set.Weights = *in.Weights
+		}
+		if in.Advance != nil {
+			set.Advance = string(*in.Advance)
+		}
+		set.SkipUnavailable = in.SkipUnavailable == nil || *in.SkipUnavailable
 		s, err := cs.Configure(r.Context(), a, r.PathValue("taskId"), set)
 		if err != nil {
 			fail(w, err)
@@ -199,5 +218,92 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 		}
 		o, err := cs.Skip(r.Context(), a, r.PathValue("occurrenceId"), reason)
 		reply(w, o, err)
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}/chore/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		count := 7
+		if v := r.URL.Query().Get("count"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "count is a number from 1 to 60")
+				return
+			}
+			count = n
+		}
+		list, err := cs.Preview(r.Context(), a, r.PathValue("taskId"), count)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChorePreview{Entries: make([]ChorePreviewEntry, 0, len(list))}
+		for _, e := range list {
+			out.Entries = append(out.Entries, ChorePreviewEntry{Key: e.Key, StartsAt: e.StartsAt, Assignee: optional(e.Assignee), Source: ChorePreviewEntrySource(e.Source)})
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/tasks/{taskId}/chore/substitute", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in ChoreSubstituteRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.Substitute(r.Context(), a, r.PathValue("taskId"), in.OccurrenceKey, in.Member); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/chores/absences", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := cs.Absences(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChoreAbsenceList{Absences: make([]ChoreAbsence, 0, len(list))}
+		for _, x := range list {
+			out.Absences = append(out.Absences, ChoreAbsence{Id: x.ID, MemberId: x.MemberID, From: x.From, Until: x.Until, Reason: optional(x.Reason)})
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/absences", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in AddChoreAbsenceRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		reason := ""
+		if in.Reason != nil {
+			reason = *in.Reason
+		}
+		x, err := cs.AddAbsence(r.Context(), a, in.MemberId, in.From, in.Until, reason)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, ChoreAbsence{Id: x.ID, MemberId: x.MemberID, From: x.From, Until: x.Until, Reason: optional(x.Reason)})
+	}))
+	mux.HandleFunc("DELETE /v1/groups/{groupId}/chores/absences/{absenceId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := cs.RemoveAbsence(r.Context(), a, r.PathValue("absenceId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 }

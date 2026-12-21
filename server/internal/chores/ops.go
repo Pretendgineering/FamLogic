@@ -24,13 +24,15 @@ type CompleteInput struct {
 
 type occRow struct {
 	Occurrence
-	set Settings
+	set                 Settings
+	rotMember           string
+	rotBefore, rotAfter int
 }
 
 func (s *Service) loadOcc(ctx context.Context, q queryer, id string) (occRow, error) {
 	var o occRow
-	err := q.QueryRowContext(ctx, `SELECT id, chore_id, occurrence_key, assignee, status, starts_at, due_at FROM chore_occurrences WHERE id = ?`, id).
-		Scan(&o.ID, &o.ChoreID, &o.Key, &o.Assignee, &o.Status, &o.StartsAt, &o.DueAt)
+	err := q.QueryRowContext(ctx, `SELECT id, chore_id, occurrence_key, assignee, status, starts_at, due_at, rot_member, rot_before, rot_after FROM chore_occurrences WHERE id = ?`, id).
+		Scan(&o.ID, &o.ChoreID, &o.Key, &o.Assignee, &o.Status, &o.StartsAt, &o.DueAt, &o.rotMember, &o.rotBefore, &o.rotAfter)
 	if errors.Is(err, sql.ErrNoRows) {
 		return o, ErrNotFound
 	}
@@ -40,6 +42,9 @@ func (s *Service) loadOcc(ctx context.Context, q queryer, id string) (occRow, er
 	o.set, err = s.load(ctx, q, o.ChoreID)
 	if err != nil {
 		return o, err
+	}
+	if o.rotMember != "" && o.rotMember != o.Assignee {
+		o.SubstituteFor = o.rotMember
 	}
 	st, _ := time.Parse(time.RFC3339, o.StartsAt)
 	o.OpensAt = ts(st.Add(-time.Duration(o.set.OpensBeforeMin) * time.Minute))
@@ -159,7 +164,7 @@ func (s *Service) Complete(ctx context.Context, a Actor, occID string, in Comple
 		}
 	}
 	for _, p := range perf {
-		if !s.eligible(o.set, p) {
+		if !s.eligible(o.set, p) && p != o.Assignee {
 			return Occurrence{}, fmt.Errorf("%w: that person is not on this chore", ErrNotAllowed)
 		}
 		var n int
@@ -215,6 +220,11 @@ func (s *Service) Complete(ctx context.Context, a Actor, occID string, in Comple
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE chore_occurrences SET status = 'completed', status_at = ? WHERE id = ?`, ts(now), occID); err != nil {
 		return Occurrence{}, err
+	}
+	if cur.set.Mode == ModeRotating && cur.set.Advance == "completion" && cur.rotMember != "" && contains(perf, cur.rotMember) {
+		if _, err := tx.ExecContext(ctx, `UPDATE chore_settings SET rotation_pos = MAX(rotation_pos, ?) WHERE chore_id = ?`, cur.rotAfter, cur.ChoreID); err != nil {
+			return Occurrence{}, err
+		}
 	}
 	note := in.Note
 	if onBehalf {
@@ -302,6 +312,15 @@ func (s *Service) Undo(ctx context.Context, a Actor, occID string) (Occurrence, 
 			return Occurrence{}, err
 		} else if !ok {
 			return Occurrence{}, ErrNotAllowed
+		}
+	}
+	cur, err := s.loadOcc(ctx, tx, occID)
+	if err != nil {
+		return Occurrence{}, err
+	}
+	if cur.set.Mode == ModeRotating && cur.set.Advance == "completion" && cur.rotMember != "" && contains(perf, cur.rotMember) {
+		if _, err := tx.ExecContext(ctx, `UPDATE chore_settings SET rotation_pos = ? WHERE chore_id = ? AND rotation_pos = ?`, cur.rotBefore, cur.ChoreID, cur.rotAfter); err != nil {
+			return Occurrence{}, err
 		}
 	}
 	now := ts(s.now())
@@ -435,7 +454,7 @@ func (s *Service) List(ctx context.Context, a Actor, tab string, mine bool) ([]O
 	if err := s.Sweep(ctx); err != nil {
 		return nil, err
 	}
-	q := `SELECT o.id, o.chore_id, o.occurrence_key, o.assignee, o.status, o.starts_at, o.due_at, s.members
+	q := `SELECT o.id, o.chore_id, o.occurrence_key, o.assignee, o.status, o.starts_at, o.due_at, s.members, o.rot_member
 		FROM chore_occurrences o JOIN chore_settings s ON s.chore_id = o.chore_id WHERE o.group_id = ? `
 	if tab == "open" {
 		q += `AND o.status = 'open' ORDER BY o.due_at, o.id LIMIT 500`
@@ -448,17 +467,21 @@ func (s *Service) List(ctx context.Context, a Actor, tab string, mine bool) ([]O
 	}
 	type cand struct {
 		o       Occurrence
+		rot     string
 		members []string
 	}
 	var cands []cand
 	for rows.Next() {
 		var c cand
 		var mj string
-		if err := rows.Scan(&c.o.ID, &c.o.ChoreID, &c.o.Key, &c.o.Assignee, &c.o.Status, &c.o.StartsAt, &c.o.DueAt, &mj); err != nil {
+		if err := rows.Scan(&c.o.ID, &c.o.ChoreID, &c.o.Key, &c.o.Assignee, &c.o.Status, &c.o.StartsAt, &c.o.DueAt, &mj, &c.rot); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(mj), &c.members)
+		if c.rot != "" && c.rot != c.o.Assignee {
+			c.o.SubstituteFor = c.rot
+		}
 		cands = append(cands, c)
 	}
 	rows.Close()
