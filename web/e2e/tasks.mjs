@@ -46,7 +46,7 @@ async function start() {
     if (u.pathname === '/v1/unread') return json({ counts: {} });
     if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-    if (u.pathname === '/v1/groups/g1/home') return json({ error: 'no saved layout' }, 404);
+    if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, managed: false, items: [{ id: 'tm', tile: 'tasks.mine', w: 2, h: 2, col: 0, row: 0 }] });
     if (u.pathname === '/v1/groups/g1/home/starters') return route.abort();
     if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
     const m = u.pathname.match(/^\/v1\/groups\/g1\/tasks(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/);
@@ -95,6 +95,11 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   check(tabs.map((t) => t.trim()).join() === 'Tasks,Checklists,Chores,Routines', `tabs were ${tabs}`);
   check(await tasksIn(page).locator('[role=tab][aria-selected=true]').innerText().then((s) => s.trim()) === 'Tasks', 'did not start on Tasks');
 
+  // The My tasks tile on Home lists my open, ready tasks and leaves out a blocked one.
+  await page.waitForSelector('.tile-tasks li');
+  const tile = await page.locator('.tile-tasks').innerText();
+  check(tile.includes('Buy paint') && !tile.includes('Paint the fence'), `the tile showed: ${tile}`);
+
   // Title-only quick add with Enter.
   await tasksIn(page).locator('input').first().fill('Buy batteries');
   await page.keyboard.press('Enter');
@@ -109,6 +114,7 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   // Complete a task.
   await card(page, 'Buy paint').locator('.box').click();
   await page.waitForSelector('.card.done');
+  await page.waitForFunction(() => !document.querySelector('.tile-tasks')?.innerText.includes('Buy paint'));
   check(db.find((t) => t.title === 'Buy paint').status === 'done', 'completing did not reach the server');
 
   // Checklists: quick add needs a first item; ticking shows who.

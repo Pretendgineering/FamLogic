@@ -14,9 +14,9 @@
 
   type CatalogTile = { id: string; label: string; sizes: string[]; empty: string };
   const catalog = catalogFile.tiles as CatalogTile[];
-  const addable = catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary');
+  const addable = catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary' || t.id === 'tasks.mine');
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
-  const sample: Record<string, string> = { clock: '9:41', 'group.summary': 'Sample group summary' };
+  const sample: Record<string, string> = { clock: '9:41', 'group.summary': 'Sample group summary', 'tasks.mine': 'Sample open tasks' };
 
   let members = $state<Member[]>([]);
   let who = $state('');
