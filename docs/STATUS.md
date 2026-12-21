@@ -17,14 +17,19 @@ This is where the build stands, kept in the repository so a new session or agent
 | Optional authenticator-app (TOTP) second factor (follow-up to S05, issue 73) | Done | see the PR for issue 73 |
 | S06 Recovery (records and conflicts, recycle bin and versions, retention and purge, sealed backup and clean restore) | Done | 79 to 82 |
 | S07 Delivery core (settings catalog, outbox, modes and quiet hours, SSE, Web Push) | Done | 89 to 92, 93 |
-| S08 to S37 | Not started | |
+| S08 Client base | Approved by Taylor 21 December 2026, in progress (issue 95): task 1 serving the web app from the server image (issue 96) in review; tasks 2 to 6 (issues 97 to 101: sign-in, groups, change feed, offline outbox, Android) not started | |
+| S09 to S37 | Not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.
+
+## Can it be tried yet?
+
+Not yet in any useful way. The server runs and answers its API, and from S08 task 1 the container also serves the web app, but the web app is still a one-line placeholder page. The first thing a person can do in a browser (first-run setup, sign in, see and switch groups) arrives with S08 tasks 2 and 3. To try it then: `FAMLOGIC_SETUP_PASSWORD=<12 or more characters> docker compose -f deploy/docker-compose.yml up --build`, then open `http://localhost:8090`. There is nothing for a family to use day to day (no calendar, tasks or messages) until the module slices from S11 on; S08 to S10 give the app shell, design system and Home. Taylor asked for screenshots where relevant and a short "how close are we" note in each update.
 
 ## What to do next
 
 1. Check that `main` is green (the `ci` workflow) and read open issues labelled `owner-question`.
-2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S08 and later are drafts waiting for that. Do not start one without it.
+2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S09 and later are drafts waiting for that. Do not start one without it.
 3. Split the approved slice into task issues (labels `slice`, `agent:claude`, `milestone:M1`, `status:ready`), build one task per branch and pull request, merge each when all `ci` jobs pass, then update this file and `Decisions.md`.
 
 ## What exists in the server (`server/internal`)
@@ -33,7 +38,7 @@ Nothing is released. The only server is the test build; no end user can install 
 
 ## Open items for the owner
 
-- S08 and later slices need a go-ahead before they start.
+- S09 and later slices need a go-ahead before they start.
 - The preset matrix is approved but can still be edited at any time.
 - GRP-02 follow-ups that wait on other slices: moving a leaver's private records to a Personal Archive (02P), member notification on deletion, Server Admin intervention in an inaccessible group.
 - ISO-01, ADM-02, ADM-03, AUD-01 to AUD-03, GRP-01, QA-GROUPS and GRP-02 are not marked passed: they need records and clients that do not exist yet.

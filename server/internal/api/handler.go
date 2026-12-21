@@ -88,6 +88,8 @@ type Deps struct {
 	Policy   Policy
 	// Live gives the event stream the heads of a person's groups. Nil leaves the stream off.
 	Live Live
+	// Web serves the web app on every path no API route claims. Nil leaves it off.
+	Web http.Handler
 	// Push serves Web Push registration. Nil leaves it off.
 	Push Push
 	// StreamTick is how often the event stream looks for changes and re-checks the device. Zero means one second.
@@ -131,6 +133,9 @@ func Handler(d Deps) http.Handler {
 		if d.Live != nil {
 			eventRoutes(mux, d.Identity, d.Live, d.StreamTick)
 		}
+	}
+	if d.Web != nil {
+		mux.Handle("GET /", d.Web)
 	}
 	return mux
 }

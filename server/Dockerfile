@@ -1,10 +1,21 @@
 # The FamLogic server image: ghcr.io/pretendgineering/famlogic-v1 (never famlogic:latest).
+# Build from the repository root: docker build -f server/Dockerfile .
 ARG GO_VERSION=1.26
+FROM node:22 AS web
+# The same pnpm major the web CI job uses.
+RUN corepack enable && corepack prepare pnpm@10 --activate
+WORKDIR /web
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
+
 FROM golang:${GO_VERSION} AS build
 WORKDIR /src
-COPY go.mod go.sum ./
+COPY server/go.mod server/go.sum ./
 RUN go mod download
-COPY . .
+COPY server/ .
+COPY --from=web /web/dist/ internal/webui/dist/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/famlogic ./cmd/famlogic \
  && mkdir /out/data /out/keys
 

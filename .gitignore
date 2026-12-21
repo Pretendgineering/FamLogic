@@ -31,6 +31,10 @@ captures/
 # Node and web
 node_modules/
 dist/
+# The server embeds a placeholder page; the image build replaces it with the web build.
+!/server/internal/webui/dist/
+/server/internal/webui/dist/*
+!/server/internal/webui/dist/index.html
 .cache/
 
 # Pebble
