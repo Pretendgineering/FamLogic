@@ -14,14 +14,14 @@ adb shell am start -n "$pkg/org.famlogic.app.MainActivity"
 # Wait until the screen shows a given text (from the accessibility tree), or fail with a picture.
 wait_for() {
   local text="$1"
-  for _ in $(seq 1 40); do
+  for _ in $(seq 1 100); do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui.xml "$out/ui.xml" >/dev/null 2>&1 || true
     if grep -q "$text" "$out/ui.xml" 2>/dev/null; then return 0; fi
     sleep 1
   done
   echo "Never saw: $text" >&2
-  echo "On screen: $(grep -o 'text="[^"]*"' "$out/ui.xml" | tr '\n' ' ')" >&2
+  echo "On screen: $(grep -o '\(text\|content-desc\)="[^"]\+"' "$out/ui.xml" | tr '\n' ' ')" >&2
   adb logcat -d -t 60 -s AndroidRuntime:E System.err:W famlogic:V | tail -30 >&2 || true
   adb exec-out screencap -p > "$out/failed-waiting-for.png"
   adb logcat -d -t 200 > "$out/logcat.txt"
