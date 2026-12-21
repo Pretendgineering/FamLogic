@@ -1,5 +1,9 @@
 <script lang="ts">
   import { Api, ApiError, type LoginResponse } from '../api/client';
+  import Card from '../ui/Card.svelte';
+  import Field from '../ui/Field.svelte';
+  import Button from '../ui/Button.svelte';
+  import Banner from '../ui/Banner.svelte';
 
   let { api, device, onDone }: { api: Api; device: string; onDone: (r: LoginResponse) => void | Promise<void> } = $props();
   let username = $state('');
@@ -21,38 +25,18 @@
   }
 </script>
 
-<form class="card" onsubmit={submit}>
-  <h2>Sign in</h2>
-  <label>
-    Username
-    <input bind:value={username} autocomplete="username" required />
-  </label>
-  <label>
-    Password
-    <input type="password" bind:value={password} autocomplete="current-password" required />
-  </label>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <button type="submit" disabled={busy}>Sign in</button>
-</form>
+<Card title="Sign in">
+  <form onsubmit={submit}>
+    <Field label="Username" bind:value={username} autocomplete="username" required />
+    <Field label="Password" type="password" bind:value={password} autocomplete="current-password" required />
+    {#if error}<Banner kind="error">{error}</Banner>{/if}
+    <Button type="submit" busy={busy}>Sign in</Button>
+  </form>
+</Card>
 
 <style>
   form {
     display: grid;
-    gap: 0.9rem;
-  }
-  label {
-    display: grid;
-    gap: 0.3rem;
-    font-weight: 600;
-  }
-  input {
-    font: inherit;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-  }
-  .error {
-    color: var(--danger);
-    margin: 0;
+    gap: var(--s4);
   }
 </style>

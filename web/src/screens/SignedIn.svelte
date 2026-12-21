@@ -6,6 +6,11 @@
   import { Live, type LiveState } from '../lib/live';
   import { browserStorage, Outbox, sealedStorage } from '../lib/outbox';
   import OfflineBanner from './OfflineBanner.svelte';
+  import Card from '../ui/Card.svelte';
+  import Field from '../ui/Field.svelte';
+  import Button from '../ui/Button.svelte';
+  import Banner from '../ui/Banner.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -120,10 +125,9 @@
 
 {#if offline}<OfflineBanner {pending} />{/if}
 
-<section class="card">
-  <h2>Hello, {me.username}</h2>
+<Card title="Hello, {me.username}">
   {#if loading}
-    <p class="quiet" role="status">Loading your groups</p>
+    <Skeleton lines={3} />
   {:else if active}
     <p class="current">Viewing <strong>{active.groupName}</strong></p>
     <p class="quiet">Calendar, tasks and the rest of this group arrive in later updates.</p>
@@ -136,7 +140,7 @@
   {:else}
     <p class="quiet">You are not in a usable group yet. Create one below, or ask a group admin for an invitation.</p>
   {/if}
-</section>
+</Card>
 
 {#if !loading && groups.length > 0}
   <h3>Your groups</h3>
@@ -158,84 +162,83 @@
   </ul>
 {/if}
 
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if error}<Banner kind="error">{error}</Banner>{/if}
 
 {#if !loading}
   {#if creating}
-    <form class="card" onsubmit={create}>
-      <h2>New group</h2>
-      <label>
-        Group name
-        <input bind:value={newName} placeholder="Lake cabin" required />
-      </label>
-      <label>
-        Your name in this group
-        <input bind:value={newDisplay} placeholder={me.username} />
-      </label>
-      <div class="row">
-        <button type="submit" disabled={busy}>Create group</button>
-        <button type="button" class="plain" onclick={() => (creating = false)}>Cancel</button>
-      </div>
-    </form>
+    <Card title="New group">
+      <form onsubmit={create}>
+        <Field label="Group name" bind:value={newName} required />
+        <Field label="Your name in this group" bind:value={newDisplay} />
+        <div class="row">
+          <Button type="submit" busy={busy}>Create group</Button>
+          <Button variant="secondary" onclick={() => (creating = false)}>Cancel</Button>
+        </div>
+      </form>
+    </Card>
   {:else}
     <div class="row">
-      <button type="button" onclick={() => (creating = true)}>New group</button>
-      <button type="button" class="plain" onclick={onSignOut}>Sign out</button>
+      <Button onclick={() => (creating = true)}>New group</Button>
+      <Button variant="secondary" onclick={onSignOut}>Sign out</Button>
     </div>
   {/if}
 {/if}
 
 <style>
-  .quiet {
-    color: var(--quiet);
-  }
   .status {
-    margin: 0.5rem 0 0;
-    font-size: 0.85rem;
-    color: var(--quiet);
+    margin: var(--s2) 0 0;
+    font-size: var(--font-hint);
+    color: var(--c-muted);
   }
   .current {
-    margin: 0 0 0.25rem;
+    margin: 0 0 var(--s1);
   }
   h3 {
-    margin: 1.5rem 0 0.6rem;
-    font-size: 1rem;
-    color: var(--quiet);
+    margin: var(--s5) 0 var(--s3);
+    font-size: var(--font-body);
+    color: var(--c-muted);
   }
   .groups {
     list-style: none;
-    margin: 0 0 1.25rem;
+    margin: 0 0 var(--s5);
     padding: 0;
     display: grid;
-    gap: 0.6rem;
+    gap: var(--s3);
   }
   .group {
+    font: inherit;
     width: 100%;
+    min-height: var(--control-min);
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 0.1rem 0.75rem;
+    gap: var(--s1) var(--s3);
     text-align: left;
-    background: var(--card);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 0.8rem;
-    padding: 0.85rem 1rem;
+    background: var(--c-surface);
+    color: var(--c-text);
+    border: 2px solid var(--c-line);
+    border-radius: var(--r-tile);
+    padding: var(--s3) var(--s4);
+    cursor: pointer;
   }
   li.active .group {
-    border-color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent);
+    border-color: var(--c-accent);
+    background: var(--c-accent-soft);
+  }
+  li.active .name::before {
+    content: '\2713  ';
   }
   .group:disabled {
     opacity: 0.6;
     cursor: default;
+    border-style: dashed;
   }
   .name {
     font-weight: 700;
   }
   .meta {
     grid-column: 1;
-    color: var(--quiet);
-    font-size: 0.9rem;
+    color: var(--c-muted);
+    font-size: var(--font-hint);
   }
   .badge {
     grid-row: 1 / span 2;
@@ -243,43 +246,24 @@
     align-self: center;
     min-width: 1.5rem;
     text-align: center;
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-radius: 1rem;
-    padding: 0.1rem 0.5rem;
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    border-radius: var(--r-button);
+    padding: 0 var(--s2);
     font-weight: 700;
   }
   .why {
-    margin: 0.3rem 0.2rem 0;
-    color: var(--quiet);
-    font-size: 0.9rem;
-  }
-  .error {
-    color: var(--danger);
+    margin: var(--s1) var(--s1) 0;
+    color: var(--c-muted);
+    font-size: var(--font-hint);
   }
   .row {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--s3);
     flex-wrap: wrap;
   }
   form {
     display: grid;
-    gap: 0.9rem;
-  }
-  label {
-    display: grid;
-    gap: 0.3rem;
-    font-weight: 600;
-  }
-  input {
-    font: inherit;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-  }
-  .plain {
-    background: transparent;
-    color: var(--ink);
-    border-color: var(--line);
+    gap: var(--s4);
   }
 </style>
