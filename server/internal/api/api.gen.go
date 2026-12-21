@@ -7,6 +7,75 @@ import (
 	"time"
 )
 
+// Defines values for CalendarColor.
+const (
+	CalendarColorBlue   CalendarColor = "blue"
+	CalendarColorBrown  CalendarColor = "brown"
+	CalendarColorGray   CalendarColor = "gray"
+	CalendarColorGreen  CalendarColor = "green"
+	CalendarColorIndigo CalendarColor = "indigo"
+	CalendarColorOrange CalendarColor = "orange"
+	CalendarColorPink   CalendarColor = "pink"
+	CalendarColorPurple CalendarColor = "purple"
+	CalendarColorRed    CalendarColor = "red"
+	CalendarColorTeal   CalendarColor = "teal"
+	CalendarColorYellow CalendarColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the CalendarColor enum.
+func (e CalendarColor) Valid() bool {
+	switch e {
+	case CalendarColorBlue:
+		return true
+	case CalendarColorBrown:
+		return true
+	case CalendarColorGray:
+		return true
+	case CalendarColorGreen:
+		return true
+	case CalendarColorIndigo:
+		return true
+	case CalendarColorOrange:
+		return true
+	case CalendarColorPink:
+		return true
+	case CalendarColorPurple:
+		return true
+	case CalendarColorRed:
+		return true
+	case CalendarColorTeal:
+		return true
+	case CalendarColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarAudienceKind.
+const (
+	CalendarAudienceKindEveryone  CalendarAudienceKind = "everyone"
+	CalendarAudienceKindPrivate   CalendarAudienceKind = "private"
+	CalendarAudienceKindSelectAll CalendarAudienceKind = "select_all"
+	CalendarAudienceKindSelected  CalendarAudienceKind = "selected"
+)
+
+// Valid indicates whether the value is a known member of the CalendarAudienceKind enum.
+func (e CalendarAudienceKind) Valid() bool {
+	switch e {
+	case CalendarAudienceKindEveryone:
+		return true
+	case CalendarAudienceKindPrivate:
+		return true
+	case CalendarAudienceKindSelectAll:
+		return true
+	case CalendarAudienceKindSelected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConvertTaskRequestTo.
 const (
 	ConvertTaskRequestToChecklist ConvertTaskRequestTo = "checklist"
@@ -31,6 +100,51 @@ func (e ConvertTaskRequestTo) Valid() bool {
 	}
 }
 
+// Defines values for CreateCalendarRequestColor.
+const (
+	CreateCalendarRequestColorBlue   CreateCalendarRequestColor = "blue"
+	CreateCalendarRequestColorBrown  CreateCalendarRequestColor = "brown"
+	CreateCalendarRequestColorGray   CreateCalendarRequestColor = "gray"
+	CreateCalendarRequestColorGreen  CreateCalendarRequestColor = "green"
+	CreateCalendarRequestColorIndigo CreateCalendarRequestColor = "indigo"
+	CreateCalendarRequestColorOrange CreateCalendarRequestColor = "orange"
+	CreateCalendarRequestColorPink   CreateCalendarRequestColor = "pink"
+	CreateCalendarRequestColorPurple CreateCalendarRequestColor = "purple"
+	CreateCalendarRequestColorRed    CreateCalendarRequestColor = "red"
+	CreateCalendarRequestColorTeal   CreateCalendarRequestColor = "teal"
+	CreateCalendarRequestColorYellow CreateCalendarRequestColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the CreateCalendarRequestColor enum.
+func (e CreateCalendarRequestColor) Valid() bool {
+	switch e {
+	case CreateCalendarRequestColorBlue:
+		return true
+	case CreateCalendarRequestColorBrown:
+		return true
+	case CreateCalendarRequestColorGray:
+		return true
+	case CreateCalendarRequestColorGreen:
+		return true
+	case CreateCalendarRequestColorIndigo:
+		return true
+	case CreateCalendarRequestColorOrange:
+		return true
+	case CreateCalendarRequestColorPink:
+		return true
+	case CreateCalendarRequestColorPurple:
+		return true
+	case CreateCalendarRequestColorRed:
+		return true
+	case CreateCalendarRequestColorTeal:
+		return true
+	case CreateCalendarRequestColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateTaskRequestPriority.
 const (
 	CreateTaskRequestPriorityHigh   CreateTaskRequestPriority = "high"
@@ -49,6 +163,72 @@ func (e CreateTaskRequestPriority) Valid() bool {
 	case CreateTaskRequestPriorityNormal:
 		return true
 	case CreateTaskRequestPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditCalendarEventRequestScope.
+const (
+	Following  EditCalendarEventRequestScope = "following"
+	Occurrence EditCalendarEventRequestScope = "occurrence"
+	Series     EditCalendarEventRequestScope = "series"
+)
+
+// Valid indicates whether the value is a known member of the EditCalendarEventRequestScope enum.
+func (e EditCalendarEventRequestScope) Valid() bool {
+	switch e {
+	case Following:
+		return true
+	case Occurrence:
+		return true
+	case Series:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditCalendarRequestColor.
+const (
+	EditCalendarRequestColorBlue   EditCalendarRequestColor = "blue"
+	EditCalendarRequestColorBrown  EditCalendarRequestColor = "brown"
+	EditCalendarRequestColorGray   EditCalendarRequestColor = "gray"
+	EditCalendarRequestColorGreen  EditCalendarRequestColor = "green"
+	EditCalendarRequestColorIndigo EditCalendarRequestColor = "indigo"
+	EditCalendarRequestColorOrange EditCalendarRequestColor = "orange"
+	EditCalendarRequestColorPink   EditCalendarRequestColor = "pink"
+	EditCalendarRequestColorPurple EditCalendarRequestColor = "purple"
+	EditCalendarRequestColorRed    EditCalendarRequestColor = "red"
+	EditCalendarRequestColorTeal   EditCalendarRequestColor = "teal"
+	EditCalendarRequestColorYellow EditCalendarRequestColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the EditCalendarRequestColor enum.
+func (e EditCalendarRequestColor) Valid() bool {
+	switch e {
+	case EditCalendarRequestColorBlue:
+		return true
+	case EditCalendarRequestColorBrown:
+		return true
+	case EditCalendarRequestColorGray:
+		return true
+	case EditCalendarRequestColorGreen:
+		return true
+	case EditCalendarRequestColorIndigo:
+		return true
+	case EditCalendarRequestColorOrange:
+		return true
+	case EditCalendarRequestColorPink:
+		return true
+	case EditCalendarRequestColorPurple:
+		return true
+	case EditCalendarRequestColorRed:
+		return true
+	case EditCalendarRequestColorTeal:
+		return true
+	case EditCalendarRequestColorYellow:
 		return true
 	default:
 		return false
@@ -390,22 +570,22 @@ func (e TaskStatus) Valid() bool {
 
 // Defines values for TaskAudienceKind.
 const (
-	Everyone  TaskAudienceKind = "everyone"
-	Private   TaskAudienceKind = "private"
-	SelectAll TaskAudienceKind = "select_all"
-	Selected  TaskAudienceKind = "selected"
+	TaskAudienceKindEveryone  TaskAudienceKind = "everyone"
+	TaskAudienceKindPrivate   TaskAudienceKind = "private"
+	TaskAudienceKindSelectAll TaskAudienceKind = "select_all"
+	TaskAudienceKindSelected  TaskAudienceKind = "selected"
 )
 
 // Valid indicates whether the value is a known member of the TaskAudienceKind enum.
 func (e TaskAudienceKind) Valid() bool {
 	switch e {
-	case Everyone:
+	case TaskAudienceKindEveryone:
 		return true
-	case Private:
+	case TaskAudienceKindPrivate:
 		return true
-	case SelectAll:
+	case TaskAudienceKindSelectAll:
 		return true
-	case Selected:
+	case TaskAudienceKindSelected:
 		return true
 	default:
 		return false
@@ -482,6 +662,121 @@ type AssignTaskRequest struct {
 	ChangeId     string   `json:"changeId"`
 }
 
+// Calendar defines model for Calendar.
+type Calendar struct {
+	Audience    CalendarAudience `json:"audience"`
+	Color       CalendarColor    `json:"color"`
+	Description string           `json:"description"`
+	Icon        string           `json:"icon"`
+	Id          string           `json:"id"`
+	Name        string           `json:"name"`
+	Owner       string           `json:"owner"`
+	Private     bool             `json:"private"`
+	ReadOnly    bool             `json:"readOnly"`
+	Revision    int              `json:"revision"`
+
+	// Source The module that generates a read-only calendar; empty for one people made.
+	Source string `json:"source"`
+}
+
+// CalendarColor defines model for Calendar.Color.
+type CalendarColor string
+
+// CalendarAudience defines model for CalendarAudience.
+type CalendarAudience struct {
+	// Ids Membership ids, for selected and select_all.
+	Ids  *[]string            `json:"ids,omitempty"`
+	Kind CalendarAudienceKind `json:"kind"`
+}
+
+// CalendarAudienceKind defines model for CalendarAudience.Kind.
+type CalendarAudienceKind string
+
+// CalendarEvent defines model for CalendarEvent.
+type CalendarEvent struct {
+	AllDay     bool             `json:"allDay"`
+	Audience   CalendarAudience `json:"audience"`
+	CalendarId string           `json:"calendarId"`
+
+	// End For all-day, the day after the last day. May be empty.
+	End      string   `json:"end"`
+	ExDates  []string `json:"exDates"`
+	Id       string   `json:"id"`
+	Location string   `json:"location"`
+	Notes    string   `json:"notes"`
+
+	// Overrides Single-date edits, keyed by the occurrence's wall-clock start.
+	Overrides map[string]CalendarOverride `json:"overrides"`
+	Owner     string                      `json:"owner"`
+	Private   bool                        `json:"private"`
+	RDates    []string                    `json:"rDates"`
+	Revision  int                         `json:"revision"`
+
+	// Rule An RFC 5545 rule, or empty.
+	Rule      string `json:"rule"`
+	SplitFrom string `json:"splitFrom"`
+
+	// Start Wall-clock time in zone, or a date for an all-day event.
+	Start string `json:"start"`
+	Title string `json:"title"`
+	Uid   string `json:"uid"`
+	Zone  string `json:"zone"`
+}
+
+// CalendarEventEdit defines model for CalendarEventEdit.
+type CalendarEventEdit struct {
+	Event    CalendarEvent  `json:"event"`
+	NewEvent *CalendarEvent `json:"newEvent,omitempty"`
+}
+
+// CalendarImpact defines model for CalendarImpact.
+type CalendarImpact struct {
+	// Dropped Occurrence keys whose single-date edit would be lost.
+	Dropped []string `json:"dropped"`
+}
+
+// CalendarLayers defines model for CalendarLayers.
+type CalendarLayers struct {
+	// Hidden Calendar ids I have switched off.
+	Hidden []string `json:"hidden"`
+}
+
+// CalendarList defines model for CalendarList.
+type CalendarList struct {
+	Calendars []Calendar `json:"calendars"`
+}
+
+// CalendarOccurrence defines model for CalendarOccurrence.
+type CalendarOccurrence struct {
+	AllDay        bool      `json:"allDay"`
+	CalendarId    string    `json:"calendarId"`
+	End           time.Time `json:"end"`
+	EventId       string    `json:"eventId"`
+	Location      string    `json:"location"`
+	Moved         bool      `json:"moved"`
+	Notes         string    `json:"notes"`
+	OccurrenceKey string    `json:"occurrenceKey"`
+	Recurring     bool      `json:"recurring"`
+	Start         time.Time `json:"start"`
+	Title         string    `json:"title"`
+	Zone          string    `json:"zone"`
+}
+
+// CalendarOccurrences defines model for CalendarOccurrences.
+type CalendarOccurrences struct {
+	Occurrences []CalendarOccurrence `json:"occurrences"`
+}
+
+// CalendarOverride defines model for CalendarOverride.
+type CalendarOverride struct {
+	Cancelled bool    `json:"cancelled"`
+	End       *string `json:"end,omitempty"`
+	Location  *string `json:"location,omitempty"`
+	Notes     *string `json:"notes,omitempty"`
+	Start     *string `json:"start,omitempty"`
+	Title     *string `json:"title,omitempty"`
+}
+
 // Change defines model for Change.
 type Change struct {
 	At time.Time `json:"at"`
@@ -537,6 +832,35 @@ type ConvertTaskResult struct {
 	Task    *Task       `json:"task,omitempty"`
 }
 
+// CreateCalendarEventRequest defines model for CreateCalendarEventRequest.
+type CreateCalendarEventRequest struct {
+	Audience   *CalendarAudience `json:"audience,omitempty"`
+	CalendarId string            `json:"calendarId"`
+	ChangeId   string            `json:"changeId"`
+	End        *string           `json:"end,omitempty"`
+	ExDates    *[]string         `json:"exDates,omitempty"`
+	Location   *string           `json:"location,omitempty"`
+	Notes      *string           `json:"notes,omitempty"`
+	RDates     *[]string         `json:"rDates,omitempty"`
+	Rule       *string           `json:"rule,omitempty"`
+	Start      string            `json:"start"`
+	Title      string            `json:"title"`
+	Zone       string            `json:"zone"`
+}
+
+// CreateCalendarRequest defines model for CreateCalendarRequest.
+type CreateCalendarRequest struct {
+	Audience    *CalendarAudience           `json:"audience,omitempty"`
+	ChangeId    string                      `json:"changeId"`
+	Color       *CreateCalendarRequestColor `json:"color,omitempty"`
+	Description *string                     `json:"description,omitempty"`
+	Icon        *string                     `json:"icon,omitempty"`
+	Name        string                      `json:"name"`
+}
+
+// CreateCalendarRequestColor defines model for CreateCalendarRequest.Color.
+type CreateCalendarRequestColor string
+
 // CreateGroupRequest defines model for CreateGroupRequest.
 type CreateGroupRequest struct {
 	// DisplayName What this group calls me.
@@ -578,6 +902,48 @@ type CreateTaskRequestPriority string
 type CreatedPreset struct {
 	Id string `json:"id"`
 }
+
+// EditCalendarEventRequest defines model for EditCalendarEventRequest.
+type EditCalendarEventRequest struct {
+	BaseRevision int     `json:"baseRevision"`
+	CalendarId   *string `json:"calendarId,omitempty"`
+
+	// Cancel With scope occurrence, cancel that date.
+	Cancel   *bool   `json:"cancel,omitempty"`
+	ChangeId string  `json:"changeId"`
+	End      *string `json:"end,omitempty"`
+	Location *string `json:"location,omitempty"`
+	Notes    *string `json:"notes,omitempty"`
+
+	// OccurrenceKey Required for occurrence and following.
+	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
+
+	// Reset With scope occurrence, undo an earlier edit or cancellation of that date.
+	Reset *bool `json:"reset,omitempty"`
+
+	// Rule An empty string stops the event repeating.
+	Rule  *string                       `json:"rule,omitempty"`
+	Scope EditCalendarEventRequestScope `json:"scope"`
+	Start *string                       `json:"start,omitempty"`
+	Title *string                       `json:"title,omitempty"`
+	Zone  *string                       `json:"zone,omitempty"`
+}
+
+// EditCalendarEventRequestScope defines model for EditCalendarEventRequest.Scope.
+type EditCalendarEventRequestScope string
+
+// EditCalendarRequest defines model for EditCalendarRequest.
+type EditCalendarRequest struct {
+	BaseRevision int                       `json:"baseRevision"`
+	ChangeId     string                    `json:"changeId"`
+	Color        *EditCalendarRequestColor `json:"color,omitempty"`
+	Description  *string                   `json:"description,omitempty"`
+	Icon         *string                   `json:"icon,omitempty"`
+	Name         *string                   `json:"name,omitempty"`
+}
+
+// EditCalendarRequestColor defines model for EditCalendarRequest.Color.
+type EditCalendarRequestColor string
 
 // EditTaskRequest defines model for EditTaskRequest.
 type EditTaskRequest struct {
@@ -1203,6 +1569,15 @@ type UnreadCounts struct {
 	Counts map[string]int `json:"counts"`
 }
 
+// ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
+type ListCalendarOccurrencesParams struct {
+	// From Start of the window, inclusive.
+	From time.Time `form:"from" json:"from"`
+
+	// To End of the window, exclusive. At most 400 days after from.
+	To time.Time `form:"to" json:"to"`
+}
+
 // GroupChangesParams defines parameters for GroupChanges.
 type GroupChangesParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
@@ -1250,6 +1625,15 @@ type CreateGroupJSONRequestBody = CreateGroupRequest
 // ArchiveGroupJSONRequestBody defines body for ArchiveGroup for application/json ContentType.
 type ArchiveGroupJSONRequestBody = ConfirmRequest
 
+// SetCalendarLayersJSONRequestBody defines body for SetCalendarLayers for application/json ContentType.
+type SetCalendarLayersJSONRequestBody = CalendarLayers
+
+// CreateCalendarJSONRequestBody defines body for CreateCalendar for application/json ContentType.
+type CreateCalendarJSONRequestBody = CreateCalendarRequest
+
+// EditCalendarJSONRequestBody defines body for EditCalendar for application/json ContentType.
+type EditCalendarJSONRequestBody = EditCalendarRequest
+
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest
 
@@ -1258,6 +1642,15 @@ type ApproveGroupDeletionJSONRequestBody = ConfirmRequest
 
 // CancelGroupDeletionJSONRequestBody defines body for CancelGroupDeletion for application/json ContentType.
 type CancelGroupDeletionJSONRequestBody = ConfirmRequest
+
+// CreateCalendarEventJSONRequestBody defines body for CreateCalendarEvent for application/json ContentType.
+type CreateCalendarEventJSONRequestBody = CreateCalendarEventRequest
+
+// EditCalendarEventJSONRequestBody defines body for EditCalendarEvent for application/json ContentType.
+type EditCalendarEventJSONRequestBody = EditCalendarEventRequest
+
+// PreviewCalendarEventEditJSONRequestBody defines body for PreviewCalendarEventEdit for application/json ContentType.
+type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest

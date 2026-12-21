@@ -94,6 +94,8 @@ type Deps struct {
 	Home Home
 	// Tasks serves tasks. Nil leaves them off.
 	Tasks TaskService
+	// Calendar serves calendars and events. Nil leaves them off.
+	Calendar CalendarService
 	// Unread serves the group switcher's counters. Nil leaves them off.
 	Unread Unread
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
@@ -140,6 +142,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks)
+		}
+		if d.Calendar != nil && d.Groups != nil {
+			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar)
 		}
 		if d.Unread != nil && d.Groups != nil {
 			unreadRoutes(mux, d.Identity, d.Groups, d.Unread)

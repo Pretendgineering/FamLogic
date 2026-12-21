@@ -9,6 +9,7 @@ package calendar
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"regexp"
@@ -47,6 +48,7 @@ var iconRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
 // Service stores and reads calendars and events.
 type Service struct {
+	DB      *sql.DB
 	Records *records.Service
 	Now     func() time.Time
 }
