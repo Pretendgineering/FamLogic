@@ -1,0 +1,190 @@
+// Package homelayout stores each member's Home layout per surface and viewing
+// mode (spec 06D, 06E). A layout is checked against the tile catalog on every
+// save, so a client cannot store a tile or size the catalog does not offer, or a
+// grid that overlaps itself.
+package homelayout
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/tiles"
+)
+
+var (
+	// ErrNone means no layout was ever saved, which is not the same as an empty one.
+	ErrNone = errors.New("no saved layout")
+	// ErrConflict means the layout changed since the version the caller read.
+	ErrConflict = errors.New("the layout changed")
+	// ErrInvalid wraps the reason a layout was refused.
+	ErrInvalid = errors.New("invalid layout")
+)
+
+// Item is one placed tile instance.
+type Item struct {
+	ID   string `json:"id"`
+	Tile string `json:"tile"`
+	W    int    `json:"w"`
+	H    int    `json:"h"`
+	Col  int    `json:"col"`
+	Row  int    `json:"row"`
+}
+
+// Layout is one saved Home.
+type Layout struct {
+	Version  int64  `json:"version"`
+	Columns  int    `json:"columns"`
+	PageRows int    `json:"pageRows"`
+	Items    []Item `json:"items"`
+}
+
+// Key names one layout of one member.
+type Key struct {
+	MembershipID string
+	Surface      string
+	Mode         string
+}
+
+// Service reads and saves layouts.
+type Service struct {
+	DB    *sql.DB
+	Tiles *tiles.Catalog
+	Now   func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func invalid(format string, a ...any) error {
+	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
+}
+
+// Validate checks a layout against the grid rules and the tile catalog.
+func (s *Service) Validate(l Layout) error {
+	if l.Columns < 2 || l.Columns > 8 {
+		return invalid("columns must be from 2 to 8")
+	}
+	if l.PageRows < 2 || l.PageRows > 12 {
+		return invalid("pageRows must be from 2 to 12")
+	}
+	if len(l.Items) > 200 {
+		return invalid("a layout holds at most 200 tiles")
+	}
+	seen := map[string]bool{}
+	for _, it := range l.Items {
+		if it.ID == "" || len(it.ID) > 64 {
+			return invalid("every tile needs an id of up to 64 characters")
+		}
+		if seen[it.ID] {
+			return invalid("tile id %q is used twice", it.ID)
+		}
+		seen[it.ID] = true
+		t, ok := s.Tiles.Get(it.Tile)
+		if !ok {
+			return invalid("%q is not a tile in the catalog", it.Tile)
+		}
+		if !t.Offers(fmt.Sprintf("%dx%d", it.W, it.H)) {
+			return invalid("%s does not come in %dx%d", it.Tile, it.W, it.H)
+		}
+		if it.Col < 0 || it.Col+it.W > l.Columns {
+			return invalid("%s leaves the grid sideways", it.ID)
+		}
+		if it.Row < 0 {
+			return invalid("%s is above the grid", it.ID)
+		}
+		if it.H > l.PageRows || it.Row/l.PageRows != (it.Row+it.H-1)/l.PageRows {
+			return invalid("%s crosses a page boundary", it.ID)
+		}
+	}
+	for a := range l.Items {
+		for b := a + 1; b < len(l.Items); b++ {
+			x, y := l.Items[a], l.Items[b]
+			if x.Col < y.Col+y.W && y.Col < x.Col+x.W && x.Row < y.Row+y.H && y.Row < x.Row+x.H {
+				return invalid("%s overlaps %s", x.ID, y.ID)
+			}
+		}
+	}
+	return nil
+}
+
+// Get returns the saved layout, or ErrNone.
+func (s *Service) Get(ctx context.Context, k Key) (Layout, error) {
+	var l Layout
+	var items string
+	err := s.DB.QueryRowContext(ctx,
+		`SELECT version, columns, page_rows, items FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
+		k.MembershipID, k.Surface, k.Mode).Scan(&l.Version, &l.Columns, &l.PageRows, &items)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Layout{}, ErrNone
+	}
+	if err != nil {
+		return Layout{}, err
+	}
+	if err := json.Unmarshal([]byte(items), &l.Items); err != nil {
+		return Layout{}, err
+	}
+	if l.Items == nil {
+		l.Items = []Item{}
+	}
+	return l, nil
+}
+
+// Save stores a layout if baseVersion is the current version (0 for the first
+// save) and returns it with its new version. savedBy is the membership that
+// made the change, which may differ from the owner once Home is managed.
+func (s *Service) Save(ctx context.Context, k Key, savedBy string, baseVersion int64, in Layout) (Layout, error) {
+	if err := s.Validate(in); err != nil {
+		return Layout{}, err
+	}
+	if in.Items == nil {
+		in.Items = []Item{}
+	}
+	raw, err := json.Marshal(in.Items)
+	if err != nil {
+		return Layout{}, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Layout{}, err
+	}
+	defer tx.Rollback()
+	var cur int64
+	err = tx.QueryRowContext(ctx,
+		`SELECT version FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
+		k.MembershipID, k.Surface, k.Mode).Scan(&cur)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Layout{}, err
+	}
+	if cur != baseVersion {
+		return Layout{}, ErrConflict
+	}
+	next := cur + 1
+	at := s.now().Format(time.RFC3339Nano)
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO home_layouts (membership_id, surface, mode, version, columns, page_rows, items, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT (membership_id, surface, mode) DO UPDATE SET version = excluded.version, columns = excluded.columns,
+		   page_rows = excluded.page_rows, items = excluded.items, updated_at = excluded.updated_at`,
+		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), at); err != nil {
+		return Layout{}, err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO home_layout_history (membership_id, surface, mode, version, columns, page_rows, items, saved_at, saved_by)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), at, savedBy); err != nil {
+		return Layout{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Layout{}, err
+	}
+	in.Version = next
+	return in, nil
+}

@@ -228,6 +228,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/home": {
+        parameters: {
+            query: {
+                surface: "phone" | "tablet" | "desktop";
+                mode: "standard" | "easy";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My saved Home layout for one surface and viewing mode
+         * @description Layouts belong to my membership in this group, per surface and viewing
+         *     mode. A layout that was saved empty comes back with no items, which is
+         *     different from no layout at all (404): an intentionally blank Home is kept.
+         */
+        get: operations["getHome"];
+        /**
+         * Save my Home layout
+         * @description Saves the whole layout. `baseVersion` is the version I last read, or 0
+         *     for the first save. If someone else saved in between, the server answers
+         *     409 and I reload and review. Every tile and size is checked against the
+         *     tile catalog, and tiles may not overlap, leave the grid or cross a page.
+         */
+        put: operations["putHome"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/open": {
         parameters: {
             query?: never;
@@ -988,6 +1022,30 @@ export interface components {
              */
             deletionState: "" | "requested" | "recovering";
         };
+        HomeItem: {
+            /** @description The tile instance, stable across moves. The same tile may appear more than once. */
+            id: string;
+            /** @description A tile id from the tile catalog. */
+            tile: string;
+            w: number;
+            h: number;
+            col: number;
+            row: number;
+        };
+        HomeLayout: {
+            /** Format: int64 */
+            version: number;
+            columns: number;
+            pageRows: number;
+            items: components["schemas"]["HomeItem"][];
+        };
+        SaveHomeRequest: {
+            /** Format: int64 */
+            baseVersion: number;
+            columns: number;
+            pageRows: number;
+            items: components["schemas"]["HomeItem"][];
+        };
         ChangeList: {
             /** Format: int64 */
             next: number;
@@ -1732,6 +1790,132 @@ export interface operations {
             };
             /** @description No such group, or I am not an active member. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHome: {
+        parameters: {
+            query: {
+                surface: "phone" | "tablet" | "desktop";
+                mode: "standard" | "easy";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeLayout"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description My membership here is suspended or the group is being deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or no layout saved yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putHome: {
+        parameters: {
+            query: {
+                surface: "phone" | "tablet" | "desktop";
+                mode: "standard" | "easy";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveHomeRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. The new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeLayout"];
+                };
+            };
+            /** @description The layout is not valid, with the reason. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description My membership here is suspended or the group is being deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The layout changed since baseVersion, or the group is archived. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
