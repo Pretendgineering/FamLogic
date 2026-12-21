@@ -8,7 +8,7 @@
   import { add, compact, move, remove, type Item, type Layout } from './grid';
   import { defaultLayout } from './defaults';
   import { placeStarter } from './starters';
-  import { cellAt, describeMove, gridFor, keyStep, pageCount, surfaceFor, type Surface } from './geometry';
+  import { cellAt, describeMove, gridFor, keyStep, pageCount, placement, surfaceFor, type Surface } from './geometry';
   import Clock from './tiles/Clock.svelte';
   import GroupSummary from './tiles/GroupSummary.svelte';
   import Empty from './tiles/Empty.svelte';
@@ -356,8 +356,8 @@
           role={arranging ? 'group' : undefined}
           tabindex={arranging ? 0 : undefined}
           aria-label={arranging ? `${label(item.tile)}, column ${item.col + 1}, row ${(item.row % shown.pageRows) + 1}, page ${Math.floor(item.row / shown.pageRows) + 1}. Hold Alt and press an arrow key to move it.` : undefined}
-          style:grid-column="{item.col + 1} / span {item.w}"
-          style:grid-row="{item.row + 1} / span {item.h}"
+          style:grid-column={placement(item).column}
+          style:grid-row={placement(item).row}
           onpointerdown={(e) => begin(e, item)}
           onpointermove={moving}
           onpointerup={ended}

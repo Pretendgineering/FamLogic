@@ -41,7 +41,7 @@ function problem(l) {
 async function start(hasTouch = false, seeded = true) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 1800 }, hasTouch, isMobile: hasTouch });
   const page = await ctx.newPage();
-  const state = { layout: null, version: 0, puts: [], managed: false };
+  const state = { layout: null, version: 0, puts: [], memberPuts: [], managed: false };
   if (seeded) { state.layout = { columns: 4, pageRows: 6, items: [{ id: 'clock-1', tile: 'clock', w: 2, h: 1, col: 0, row: 0 }, { id: 'group-1', tile: 'group.summary', w: 2, h: 1, col: 2, row: 0 }] }; state.version = 1; }
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
@@ -56,6 +56,15 @@ async function start(hasTouch = false, seeded = true) {
       { id: 'family-overview', label: 'Family overview', tiles: [{ tile: 'group.summary', size: '2x1' }, { tile: 'clock', size: '2x1' }] },
       { id: 'minimal', label: 'Minimal', tiles: [{ tile: 'clock', size: '2x1' }] },
       { id: 'blank', label: 'Blank', tiles: [] }] });
+    if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
+    if (u.pathname === '/v1/groups/g1/members/m2/home') {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON();
+        state.memberPuts.push({ surface: u.searchParams.get('surface'), mode: u.searchParams.get('mode'), body });
+        return json({ version: 1, columns: body.columns, pageRows: body.pageRows, items: body.items, managed: body.locked });
+      }
+      return json({ error: 'no saved layout' }, 404);
+    }
     if (u.pathname === '/v1/groups/g1/home') {
       if (route.request().method() === 'PUT') {
         const body = route.request().postDataJSON();
@@ -183,6 +192,30 @@ const placed = (state, tile) => state.layout?.items.find((i) => i.tile === tile)
   await page.waitForSelector('text=Managed by a group admin');
   check(await page.locator('button:has-text("Arrange")').count() === 0, 'a managed Home offered Arrange');
   check(await page.locator('text=Start from').count() === 0, 'a managed Home offered a starter');
+  await ctx.close();
+}
+
+// --- Group Admin simulator -----------------------------------------------------
+{
+  const { ctx, page, state } = await start();
+  await page.click('button:has-text("Manage member Homes")');
+  await page.waitForSelector('section[aria-label="Manage a member\'s Home"] .frame');
+  await page.locator('section[aria-label="Manage a member\'s Home"] select').first().selectOption('m2');
+  await page.locator('section[aria-label="Manage a member\'s Home"] select').nth(1).selectOption('tablet');
+  await page.waitForSelector('.frame[data-surface=tablet]');
+  check(await page.locator('text=has not arranged this Home yet').count() === 1, 'the simulator did not say the member had no saved Home');
+  // The drawn grid lines are the saved coordinates.
+  const drawn = await page.$$eval('.sim .tile', (els) => els.map((e) => ({ col: +e.dataset.col, w: +e.dataset.w, line: e.style.gridColumn })));
+  check(drawn.length > 0 && drawn.every((d) => d.line === `${d.col + 1} / span ${d.w}`), 'the simulator drew tiles away from their saved columns');
+  await page.click('.sim button:has-text("Add tile")');
+  await page.check('.sim .lock input');
+  await page.click('button:has-text("Save this Home")');
+  await settle(page);
+  const put = state.memberPuts[0];
+  check(state.memberPuts.length === 1 && put.surface === 'tablet' && put.mode === 'standard', 'the simulator saved for the wrong screen');
+  check(put.body.columns === 6 && put.body.locked === true, 'the simulator did not save six tablet columns with the lock');
+  check(await page.locator('text=Saved and locked').count() === 1, 'the simulator did not confirm the lock');
+  check(state.puts.length === 0, 'managing a member changed the admin own Home');
   await ctx.close();
 }
 

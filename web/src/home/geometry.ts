@@ -49,3 +49,8 @@ export function keyStep(key: string): { dc: number; dr: number } | null {
 export function describeMove(label: string, item: Pick<Item, 'col' | 'row'>, pageRows: number): string {
   return `${label} moved to column ${item.col + 1}, row ${(item.row % pageRows) + 1}, page ${Math.floor(item.row / pageRows) + 1}.`;
 }
+
+/** The CSS grid lines a tile occupies. Home and the simulator both use this, so their coordinates match. */
+export function placement(item: Pick<Item, 'col' | 'row' | 'w' | 'h'>): { column: string; row: string } {
+  return { column: `${item.col + 1} / span ${item.w}`, row: `${item.row + 1} / span ${item.h}` };
+}
