@@ -2,7 +2,8 @@
 # Build from the repository root: docker build -f server/Dockerfile .
 ARG GO_VERSION=1.26
 FROM node:22 AS web
-RUN corepack enable
+# The same pnpm major the web CI job uses.
+RUN corepack enable && corepack prepare pnpm@10 --activate
 WORKDIR /web
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
