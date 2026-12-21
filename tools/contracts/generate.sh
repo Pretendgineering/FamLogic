@@ -13,3 +13,4 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 
 # The server embeds the capability catalog as JSON (generated, never edited).
 (cd "$root/tools/contracts" && node catalog.mjs ../../contracts/capabilities.yaml ../../server/internal/policy/catalog.gen.json)
+(cd "$root/tools/contracts" && node catalog.mjs ../../contracts/settings.yaml ../../server/internal/settings/catalog.gen.json)
