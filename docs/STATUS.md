@@ -2,7 +2,7 @@
 
 This is where the build stands, kept in the repository so a new session or agent can pick up with no chat history. Update it in the same pull request as any change to the facts below, and merge `main` first so two edits don't collide. Decisions with dates are in [`Decisions.md`](Decisions.md); the plan is spec [§12.9](FamLogic-Rebuild.md#slices); rules are in [`../AGENTS.md`](../AGENTS.md) and [`agents/Workflow.md`](agents/Workflow.md). If this file and GitHub disagree, GitHub issues and `main` win; fix this file.
 
-**Last updated:** 20 December 2026, after S05 and the suspension follow-up.
+**Last updated:** 21 December 2026, during S13.
 
 ## Where we are
 
@@ -20,7 +20,8 @@ This is where the build stands, kept in the repository so a new session or agent
 | S08 Client base | Approved by Taylor 21 December 2026, in progress (issue 95): task 1 serving the web app from the server image (PR 102) done; task 2 web sign-in and first-run setup (PR 103) done; task 3 web groups and switcher (PR 104) done; task 4 change feed and live hints (PR 105) done; task 5 offline outbox (PR 106) done; task 6 Android sign-in and group switch logic (this PR, screens wait for S09); task 5 offline outbox (issue 100) in review; task 6 (issue 101: Android) not started | |
 | S09 Design system | Approved by Taylor 21 December 2026, in progress (issue 108): task 1 design tokens (PR 114) done; task 2 web components (PR 115) done; task 3 web shell on the design system (PR 116) done; task 4 Android tokens done with task 1; task 5 accessibility checks (this PR) | Taylor's review of the proposed token values; S10 needs a go-ahead |
 | S10 Home | Approved by Taylor 21 December 2026, built (issue 119): task 1 tile catalog (PR 126) done; task 2 grid engine (PR 127) done; task 3 saved layouts on the server (PR 128) done; task 4 web Home (PR 129) done; task 5 starter templates and managed Home (PR 130) done; task 6 simulator and UI-02 checks (this PR) | S11 needs Taylor's go-ahead |
-| S11 to S37 | Not started | |
+| S13 Recurrence | Approved by Taylor 21 December 2026, in progress (issue 133): task 1 RRULE engine in named time zones (this PR); task 2 job table, leases and catch-up; task 3 TIME-01 simulations | |
+| S11, S12, S14 to S37 | S11 is being built by another session; the rest are not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.
 
