@@ -19,12 +19,14 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/api"
+	"github.com/pretendgineering/famlogic/server/internal/backup"
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/jobs"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
@@ -159,6 +161,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return d.Allowed, err
 	}}
 	go push.Loop(ctx, outbox, pushSvc, 5*time.Second, func(err error) { fmt.Fprintf(errOut, "web push: %s\n", err) })
+	// The jobs engine runs recurring work (S13). Modules register their handlers
+	// and add sources; nothing is registered yet. After a restore it stays paused
+	// with the outbound channels until a Server Admin has reviewed the data.
+	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
+	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
 		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
