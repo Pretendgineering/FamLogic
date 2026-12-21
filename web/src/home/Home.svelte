@@ -1,0 +1,457 @@
+<script lang="ts">
+  import { onDestroy, onMount } from 'svelte';
+  import { Api, ApiError, type GroupMembership } from '../api/client';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
+  import catalogFile from './catalog.gen.json';
+  import { add, compact, move, remove, type Item, type Layout } from './grid';
+  import { defaultLayout } from './defaults';
+  import { cellAt, describeMove, gridFor, keyStep, pageCount, surfaceFor, type Surface } from './geometry';
+  import Clock from './tiles/Clock.svelte';
+  import GroupSummary from './tiles/GroupSummary.svelte';
+  import Empty from './tiles/Empty.svelte';
+
+  let { api, group, unread }: { api: Api; group: GroupMembership; unread: number } = $props();
+
+  type CatalogTile = { id: string; label: string; sizes: string[]; empty: string };
+  const catalog = catalogFile.tiles as CatalogTile[];
+  // Tiles whose own settings are not built yet stay out of the add list.
+  const addable = catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary');
+  const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
+
+  const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
+  let surface = $state<Surface>(surfaceFor(window.innerWidth));
+  let viewMode = $state<'standard' | 'easy'>(mode());
+
+  let layout = $state<Layout>({ columns: 4, pageRows: 6, items: [] });
+  let version = 0;
+  let loading = $state(true);
+  let arranging = $state(false);
+  let undoStack = $state<Layout[]>([]);
+  let notice = $state<{ kind: 'info' | 'error'; text: string } | null>(null);
+  let announce = $state('');
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let dirty = false;
+
+  const total = $derived(pageCount(layout, arranging));
+  let gridEl: HTMLDivElement | undefined = $state();
+  let cellH = $state(112);
+
+  async function load() {
+    loading = true;
+    notice = null;
+    const g = gridFor(surface);
+    try {
+      const saved = await api.getHome(group.groupId, surface, viewMode);
+      if (saved) {
+        layout = { columns: saved.columns, pageRows: saved.pageRows, items: saved.items.map((i) => ({ ...i })) };
+        version = saved.version;
+      } else {
+        layout = defaultLayout(g.columns, g.pageRows);
+        version = 0;
+      }
+    } catch (e) {
+      layout = defaultLayout(g.columns, g.pageRows);
+      version = 0;
+      notice = { kind: 'error', text: e instanceof ApiError ? e.message : 'Could not load your Home.' };
+    }
+    undoStack = [];
+    loading = false;
+  }
+
+  $effect(() => {
+    void group.groupId;
+    void surface;
+    void viewMode;
+    void load();
+  });
+
+  function measure() {
+    if (!gridEl) return;
+    const w = gridEl.getBoundingClientRect().width;
+    cellH = Math.max(112, Math.min(136, Math.round(w / layout.columns)));
+  }
+  $effect(() => {
+    void layout.columns;
+    void gridEl;
+    measure();
+  });
+
+  // ---- saving -------------------------------------------------------------
+  function scheduleSave() {
+    dirty = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void save(), 500);
+  }
+  async function save() {
+    if (!dirty) return;
+    dirty = false;
+    try {
+      const r = await api.putHome(group.groupId, surface, viewMode, {
+        baseVersion: version,
+        columns: layout.columns,
+        pageRows: layout.pageRows,
+        items: layout.items,
+      });
+      version = r.version;
+      if (notice?.kind === 'error') notice = null;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        await load();
+        notice = { kind: 'error', text: 'Your Home was changed somewhere else, so it was reloaded. Your last change was not kept.' };
+      } else if (e instanceof ApiError && e.status === 0) {
+        dirty = true;
+        notice = { kind: 'info', text: 'You are offline. Your change is on this screen only until the connection returns.' };
+      } else {
+        const text = e instanceof ApiError ? e.message : 'Could not save your Home.';
+        await load();
+        notice = { kind: 'error', text };
+      }
+    }
+  }
+  const retry = () => dirty && void save();
+
+  function commit(next: Layout, said?: string) {
+    undoStack = [...undoStack, layout];
+    layout = next;
+    if (said) announce = said;
+    scheduleSave();
+  }
+  function undo() {
+    const prev = undoStack[undoStack.length - 1];
+    if (!prev) return;
+    undoStack = undoStack.slice(0, -1);
+    layout = prev;
+    announce = 'Undone.';
+    scheduleSave();
+  }
+
+  // ---- arranging: press, hold and drag ------------------------------------
+  type Drag = {
+    id: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    grab: { dx: number; dy: number };
+    size: { w: number; h: number };
+    active: boolean;
+    touch: boolean;
+    timer?: ReturnType<typeof setTimeout>;
+  };
+  let drag = $state<Drag | null>(null);
+  let ghost = $state<{ x: number; y: number; w: number; h: number; label: string } | null>(null);
+  let preview = $state<Layout | null>(null);
+  let lastCell = '';
+  const shown = $derived(preview ?? layout);
+
+  function begin(e: PointerEvent, item: Item) {
+    if (!arranging || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    drag = {
+      id: item.id,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      grab: { dx: e.clientX - r.left, dy: e.clientY - r.top },
+      size: { w: r.width, h: r.height },
+      active: false,
+      touch: e.pointerType === 'touch',
+    };
+    // On touch a short hold starts the drag, so a quick swipe still scrolls.
+    if (drag.touch) drag.timer = setTimeout(() => activate(el), 350);
+  }
+  function activate(el: HTMLElement) {
+    if (!drag || drag.active) return;
+    drag.active = true;
+    try { el.setPointerCapture(drag.pointerId); } catch { /* the pointer already ended */ }
+    window.addEventListener('touchmove', stopScroll, { passive: false });
+    ghost = { x: drag.startX - drag.grab.dx, y: drag.startY - drag.grab.dy, ...drag.size, label: label(layout.items.find((i) => i.id === drag!.id)?.tile ?? '') };
+  }
+  const stopScroll = (e: TouchEvent) => e.preventDefault();
+  function moving(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      const far = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > (drag.touch ? 10 : 4);
+      if (!far) return;
+      if (drag.touch) { cancelDrag(); return; } // it was a scroll, not a drag
+      activate(e.currentTarget as HTMLElement);
+    }
+    if (!drag?.active || !gridEl) return;
+    ghost = ghost && { ...ghost, x: e.clientX - drag.grab.dx, y: e.clientY - drag.grab.dy };
+    const box = gridEl.getBoundingClientRect();
+    const item = layout.items.find((i) => i.id === drag!.id)!;
+    const c = cellAt({ left: box.left, top: box.top, width: box.width, cellH }, layout.columns, { x: e.clientX, y: e.clientY }, drag.grab, item);
+    const key = `${c.col},${c.row}`;
+    if (key !== lastCell) {
+      lastCell = key;
+      preview = move(layout, drag.id, c.col, c.row).layout;
+    }
+  }
+  function ended(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const wasActive = drag.active;
+    const id = drag.id;
+    const result = preview;
+    cancelDrag();
+    if (wasActive && result) {
+      const moved = result.items.find((i) => i.id === id)!;
+      commit(result, describeMove(label(moved.tile), moved, result.pageRows));
+    }
+  }
+  function cancelDrag() {
+    if (drag?.timer) clearTimeout(drag.timer);
+    window.removeEventListener('touchmove', stopScroll);
+    drag = null;
+    ghost = null;
+    preview = null;
+    lastCell = '';
+  }
+
+  // ---- arranging: keyboard and screen reader ------------------------------
+  function key(e: KeyboardEvent, item: Item) {
+    if (!arranging) return;
+    const step = e.altKey ? keyStep(e.key) : null;
+    if (step) {
+      e.preventDefault();
+      const r = move(layout, item.id, item.col + step.dc, item.row + step.dr);
+      if (r.mode === 'unchanged') return;
+      const moved = r.layout.items.find((i) => i.id === item.id)!;
+      commit(r.layout, describeMove(label(item.tile), moved, r.layout.pageRows));
+    }
+  }
+  function removeTile(item: Item) {
+    commit(remove(layout, item.id).layout, `${label(item.tile)} removed.`);
+  }
+  function doCompact() {
+    const r = compact(layout);
+    if (r.mode === 'unchanged') { announce = 'Already packed.'; return; }
+    commit(r.layout, 'Tiles packed upward.');
+  }
+
+  let addTile = $state('clock');
+  let addSize = $state('2x1');
+  const addSizes = $derived(catalog.find((t) => t.id === addTile)?.sizes ?? []);
+  $effect(() => {
+    if (!addSizes.includes(addSize)) addSize = addSizes[0] ?? '1x1';
+  });
+  function addIt() {
+    const [w, h] = addSize.split('x').map(Number);
+    const n = layout.items.filter((i) => i.tile === addTile).length + 1;
+    const r = add(layout, { id: `${addTile}-${Date.now().toString(36)}${n}`, tile: addTile, w, h });
+    if (r.mode === 'refused') { notice = { kind: 'error', text: 'There is no room for that tile.' }; return; }
+    commit(r.layout, `${label(addTile)} added.`);
+  }
+
+  function onPrefs() {
+    viewMode = mode();
+  }
+  function onResize() {
+    surface = surfaceFor(window.innerWidth);
+    measure();
+  }
+  onMount(() => {
+    window.addEventListener('famlogic:prefs', onPrefs);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('online', retry);
+  });
+  onDestroy(() => {
+    clearTimeout(saveTimer);
+    if (dirty) void save();
+    cancelDrag();
+    window.removeEventListener('famlogic:prefs', onPrefs);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('online', retry);
+  });
+</script>
+
+<section class="home" aria-label="Home">
+  <div class="bar">
+    <h2>Home</h2>
+    {#if arranging}
+      <Button variant="secondary" onclick={doCompact}>Compact</Button>
+      {#if undoStack.length > 0}<Button variant="secondary" onclick={undo}>Undo</Button>{/if}
+      <Button onclick={() => { arranging = false; if (dirty) void save(); }}>Done</Button>
+    {:else}
+      <Button variant="secondary" onclick={() => (arranging = true)}>Arrange</Button>
+    {/if}
+  </div>
+
+  {#if notice}<Banner kind={notice.kind}>{notice.text}</Banner>{/if}
+
+  {#if arranging}
+    <div class="adder">
+      <label>Tile
+        <select bind:value={addTile}>{#each addable as t (t.id)}<option value={t.id}>{t.label}</option>{/each}</select>
+      </label>
+      <label>Size
+        <select bind:value={addSize}>{#each addSizes as s (s)}<option value={s}>{s.replace('x', ' by ')}</option>{/each}</select>
+      </label>
+      <Button variant="secondary" onclick={addIt}>Add tile</Button>
+    </div>
+  {/if}
+
+  {#if loading}
+    <Skeleton lines={4} />
+  {:else if shown.items.length === 0 && !arranging}
+    <p class="quiet empty-home">Your Home is empty on purpose. Choose Arrange to add tiles.</p>
+  {:else}
+    <div
+      class={['grid', arranging && 'arranging']}
+      bind:this={gridEl}
+      style:grid-template-columns="repeat({shown.columns}, minmax(0, 1fr))"
+      style:grid-template-rows="repeat({total * shown.pageRows}, {cellH}px)"
+    >
+      {#each Array(total - 1) as _, p (p)}
+        <div class="pagebreak" style:top="{(p + 1) * shown.pageRows * cellH}px" aria-hidden="true"><span>Page {p + 2}</span></div>
+      {/each}
+      {#each shown.items as item (item.id)}
+        <!-- A focusable group: in Arrange mode a tile takes focus so Alt plus an arrow key can move it. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div
+          class={['tile', drag?.active && drag.id === item.id && 'dragging']}
+          role={arranging ? 'group' : undefined}
+          tabindex={arranging ? 0 : undefined}
+          aria-label={arranging ? `${label(item.tile)}, column ${item.col + 1}, row ${(item.row % shown.pageRows) + 1}, page ${Math.floor(item.row / shown.pageRows) + 1}. Hold Alt and press an arrow key to move it.` : undefined}
+          style:grid-column="{item.col + 1} / span {item.w}"
+          style:grid-row="{item.row + 1} / span {item.h}"
+          onpointerdown={(e) => begin(e, item)}
+          onpointermove={moving}
+          onpointerup={ended}
+          onpointercancel={ended}
+          onkeydown={(e) => key(e, item)}
+        >
+          <div class="face">
+            {#if arranging}
+              <div class="label">{label(item.tile)}</div>
+              <Button variant="secondary" onclick={() => removeTile(item)}>Remove<span class="sr"> {label(item.tile)}</span></Button>
+            {:else if item.tile === 'clock'}
+              <Clock w={item.w} h={item.h} />
+            {:else if item.tile === 'group.summary'}
+              <GroupSummary w={item.w} h={item.h} groupName={group.groupName} displayName={group.displayName} {unread} />
+            {:else}
+              <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
+            {/if}
+          </div>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
+  {#if ghost}
+    <div class="ghost" style:left="{ghost.x}px" style:top="{ghost.y}px" style:width="{ghost.w}px" style:height="{ghost.h}px" aria-hidden="true">{ghost.label}</div>
+  {/if}
+  <p class="sr" aria-live="polite">{announce}</p>
+</section>
+
+<style>
+  .home {
+    margin: var(--s4) 0;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+    margin-bottom: var(--s3);
+  }
+  .bar h2 {
+    margin: 0 auto 0 0;
+    font-size: var(--font-card);
+  }
+  .adder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--s3);
+    margin-bottom: var(--s3);
+    font-size: var(--font-hint);
+  }
+  .adder label {
+    display: grid;
+    gap: var(--s1);
+  }
+  select {
+    font: inherit;
+    min-height: var(--control-min);
+    border: 2px solid var(--c-line);
+    border-radius: var(--r-field);
+    background: var(--c-surface);
+    color: var(--c-text);
+    padding: 0 var(--s2);
+  }
+  .grid {
+    position: relative;
+    display: grid;
+  }
+  .tile {
+    box-sizing: border-box;
+    padding: var(--s1);
+    min-width: 0;
+    touch-action: pan-y;
+  }
+  .face {
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-tile);
+    padding: var(--s3);
+  }
+  .arranging .face {
+    border-style: dashed;
+    border-width: 2px;
+    cursor: grab;
+    display: grid;
+    align-content: space-between;
+    gap: var(--s2);
+  }
+  .label {
+    font-weight: 700;
+  }
+  .dragging .face {
+    opacity: 0.35;
+  }
+  .pagebreak {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 2px dotted var(--c-line);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .pagebreak span {
+    position: absolute;
+    right: 0;
+    top: 0;
+    background: var(--c-bg);
+    padding: 0 var(--s2);
+    color: var(--c-muted);
+    font-size: var(--font-hint);
+  }
+  .ghost {
+    position: fixed;
+    z-index: 10;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    background: var(--c-accent-soft);
+    border: 2px solid var(--c-accent);
+    border-radius: var(--r-tile);
+    font-weight: 700;
+    pointer-events: none;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+  }
+  .empty-home {
+    padding: var(--s4) 0;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+</style>

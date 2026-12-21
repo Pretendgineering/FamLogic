@@ -12,6 +12,8 @@ export type GroupMembership = components['schemas']['GroupMembership'];
 export type GroupList = components['schemas']['GroupList'];
 export type UnreadCounts = components['schemas']['UnreadCounts'];
 export type ChangeList = components['schemas']['ChangeList'];
+export type HomeLayout = components['schemas']['HomeLayout'];
+export type HomeItem = components['schemas']['HomeItem'];
 
 export class ApiError extends Error {
   constructor(
@@ -64,5 +66,16 @@ export class Api {
   unread = () => this.call<UnreadCounts>('GET', '/v1/unread');
   openGroup = (groupId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/open`);
   groupChanges = (groupId: string, after: number) => this.call<ChangeList>('GET', `/v1/groups/${encodeURIComponent(groupId)}/changes?after=${after}`);
+  /** My saved Home for one surface and mode, or null when none was ever saved. */
+  async getHome(groupId: string, surface: string, mode: string): Promise<HomeLayout | null> {
+    try {
+      return await this.call<HomeLayout>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  }
+  putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[] }) =>
+    this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

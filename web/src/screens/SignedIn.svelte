@@ -11,6 +11,7 @@
   import Button from '../ui/Button.svelte';
   import Banner from '../ui/Banner.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import Home from '../home/Home.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -141,6 +142,10 @@
     <p class="quiet">You are not in a usable group yet. Create one below, or ask a group admin for an invitation.</p>
   {/if}
 </Card>
+
+{#if !loading && active}
+  <Home {api} group={active} unread={unread[active.groupId] ?? 0} />
+{/if}
 
 {#if !loading && groups.length > 0}
   <h3>Your groups</h3>
