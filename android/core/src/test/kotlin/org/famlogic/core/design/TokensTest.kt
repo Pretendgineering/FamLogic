@@ -1,14 +1,24 @@
 package org.famlogic.core.design
 
-import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class TokensTest {
     @Test
-    fun everyThemeHasTheSameTokens() {
-        val names = Tokens.themes.getValue("light").keys
-        for ((theme, tokens) in Tokens.themes) assertEquals(theme, names, tokens.keys)
+    fun twelveThemesWithTheDesignatedOneLast() {
+        assertEquals(12, Tokens.themeNames.size)
+        assertEquals("hannah", Tokens.themeNames.last().first)
+        assertEquals(Tokens.themeNames.map { it.first }.toSet(), Tokens.themes.keys)
+    }
+
+    @Test
+    fun everySchemeHasTheSameTokens() {
+        val names = Tokens.themes.getValue("dracula").getValue("light").keys
+        for ((theme, schemes) in Tokens.themes) {
+            assertEquals(setOf("light", "dark"), schemes.keys)
+            for ((scheme, tokens) in schemes) assertEquals("$theme/$scheme", names, tokens.keys)
+        }
     }
 
     @Test

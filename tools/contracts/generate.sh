@@ -16,4 +16,4 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 (cd "$root/tools/contracts" && node catalog.mjs ../../contracts/settings.yaml ../../server/internal/settings/catalog.gen.json)
 
 # Design tokens become CSS variables for the web and constants for Android.
-(cd "$root/tools/contracts" && node tokens.mjs ../../contracts/design/tokens.yaml ../../web/src/styles/tokens.gen.css ../../android/core/src/main/kotlin/org/famlogic/core/design/Tokens.kt && pnpm test >/dev/null)
+(cd "$root/tools/contracts" && node tokens.mjs ../../contracts/design/tokens.yaml ../../web/src/styles/tokens.gen.css ../../android/core/src/main/kotlin/org/famlogic/core/design/Tokens.kt ../../web/src/ui/themes.gen.ts && pnpm test >/dev/null)

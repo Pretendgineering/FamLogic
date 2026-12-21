@@ -44,14 +44,14 @@ const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 const failures = [];
 const fail = (where, msg) => failures.push(`${where}: ${msg}`);
 
-async function open(name, theme, mode, width, extra = {}) {
+async function open(name, theme, scheme, mode, width, extra = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, ...extra });
   const page = await ctx.newPage();
   const s = screens[name];
-  await page.addInitScript(([t, m, signedIn]) => {
-    localStorage.setItem('famlogic.ui', JSON.stringify({ theme: t, mode: m }));
+  await page.addInitScript(([t, sc, m, signedIn]) => {
+    localStorage.setItem('famlogic.ui', JSON.stringify({ theme: t, scheme: sc, mode: m }));
     if (signedIn) localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' }));
-  }, [theme, mode, !!s.signedIn]);
+  }, [theme, scheme, mode, !!s.signedIn]);
   await page.route('**/v1/**', (route) => {
     const u = new URL(route.request().url()).pathname;
     if (u === '/v1/setup') return json(route, s.status ?? { needsSetup: false, setupEnabled: true });
@@ -70,41 +70,55 @@ async function open(name, theme, mode, width, extra = {}) {
 
 const interactive = 'button, select, input, [role=tab], a[href]';
 
-for (const name of Object.keys(screens))
-  for (const theme of ['light', 'dark', 'harbor'])
+// The twelve themes, read from the generated labels so the list cannot drift.
+const themeList = [...readFileSync(path.join(here, '..', 'src', 'ui', 'themes.gen.ts'), 'utf8')
+  .split('export const childThemeLabels')[0].matchAll(/^  (\w+): "/gm)].map((m) => m[1]);
+if (themeList.length !== 12) fail('themes', `expected 12 themes, found ${themeList.length}`);
+
+// Every screen, view and width for the default theme; every theme and scheme on the
+// two screens that carry the most colour, in both views, at the narrow width.
+const jobs = [];
+for (const scheme of ['light', 'dark'])
+  for (const name of Object.keys(screens))
     for (const mode of ['standard', 'easy'])
-      for (const width of [390, 1100]) {
-        const where = `${name}/${theme}/${mode}/${width}`;
-        const { ctx, page } = await open(name, theme, mode, width);
-        const min = mode === 'easy' ? 56 : 48;
+      for (const width of [390, 1100]) jobs.push([name, themeList[0], scheme, mode, width]);
+for (const theme of themeList.slice(1))
+  for (const scheme of ['light', 'dark'])
+    for (const name of ['login', 'groups'])
+      for (const mode of ['standard', 'easy']) jobs.push([name, theme, scheme, mode, 390]);
 
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-        if (overflow > 0) fail(where, `page is ${overflow}px wider than the screen`);
+for (const [name, theme, scheme, mode, width] of jobs) {
+  const where = `${name}/${theme}/${scheme}/${mode}/${width}`;
+  const { ctx, page } = await open(name, theme, scheme, mode, width);
+  const min = mode === 'easy' ? 56 : 48;
 
-        const small = await page.$$eval(interactive, (els, min) =>
-          els.filter((e) => e.getBoundingClientRect().width > 0 && !e.disabled || (e.getBoundingClientRect().width > 0 && e.disabled))
-            .filter((e) => e.getBoundingClientRect().height < min - 0.5)
-            .map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20)}" is ${Math.round(e.getBoundingClientRect().height)}px high`), min);
-        for (const m of small) fail(where, `${m}, below ${min}`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (overflow > 0) fail(where, `page is ${overflow}px wider than the screen`);
 
-        await page.evaluate(axeSource.replace(/^\/\*[\s\S]*?\*\//, ''));
-        const axe = await page.evaluate(() => axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'best-practice'] }));
-        for (const v of axe.violations) fail(where, `${v.id}: ${v.help} (${v.nodes.length} element${v.nodes.length === 1 ? '' : 's'})`);
+  const small = await page.$$eval(interactive, (els, min) =>
+    els.filter((e) => e.getBoundingClientRect().width > 0 && !e.disabled || (e.getBoundingClientRect().width > 0 && e.disabled))
+      .filter((e) => e.getBoundingClientRect().height < min - 0.5)
+      .map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20)}" is ${Math.round(e.getBoundingClientRect().height)}px high`), min);
+  for (const m of small) fail(where, `${m}, below ${min}`);
 
-        const enabled = await page.$$eval(interactive, (els) => els.filter((e) => !e.disabled && e.getBoundingClientRect().width > 0).length);
-        const reached = new Set();
-        for (let i = 0; i < enabled + 1; i++) {
-          await page.keyboard.press('Tab');
-          reached.add(await page.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? Array.from(document.querySelectorAll('*')).indexOf(a) : -1; }));
-        }
-        reached.delete(-1);
-        if (reached.size < enabled) fail(where, `keyboard reaches ${reached.size} of ${enabled} controls`);
-        await ctx.close();
-      }
+  await page.evaluate(axeSource.replace(/^\/\*[\s\S]*?\*\//, ''));
+  const axe = await page.evaluate(() => axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'best-practice'] }));
+  for (const v of axe.violations) fail(where, `${v.id}: ${v.help} (${v.nodes.length} element${v.nodes.length === 1 ? "" : "s"}, first: ${v.nodes[0].target.join(" ")}; ${v.nodes[0].any[0]?.message ?? ""})`);
+
+  const enabled = await page.$$eval(interactive, (els) => els.filter((e) => !e.disabled && e.getBoundingClientRect().width > 0).length);
+  const reached = new Set();
+  for (let i = 0; i < enabled + 1; i++) {
+    await page.keyboard.press('Tab');
+    reached.add(await page.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? Array.from(document.querySelectorAll('*')).indexOf(a) : -1; }));
+  }
+  reached.delete(-1);
+  if (reached.size < enabled) fail(where, `keyboard reaches ${reached.size} of ${enabled} controls`);
+  await ctx.close();
+}
 
 // Large text: the page must still fit and no control may be cut off.
 for (const name of ['setup', 'groups']) {
-  const { ctx, page } = await open(name, 'light', 'standard', 390);
+  const { ctx, page } = await open(name, 'dracula', 'light', 'standard', 390);
   await page.addStyleTag({ content: 'html{font-size:32px!important}' });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 0) fail(`${name}/large-text`, `page is ${overflow}px wider than the screen`);
@@ -113,7 +127,7 @@ for (const name of ['setup', 'groups']) {
 
 // Reduced motion: no transitions on controls.
 {
-  const { ctx, page } = await open('login', 'light', 'standard', 390, { reducedMotion: 'reduce' });
+  const { ctx, page } = await open('login', 'dracula', 'light', 'standard', 390, { reducedMotion: 'reduce' });
   const d = await page.$eval('button', (b) => getComputedStyle(b).transitionDuration);
   if (!/^0(\.0+)?m?s(, ?0(\.0+)?m?s)*$/.test(d)) fail('login/reduced-motion', `button transition is ${d}`);
   await ctx.close();
@@ -132,5 +146,5 @@ if (selftest) {
   console.error(`${failures.length} accessibility problems:\n` + failures.join('\n'));
   process.exit(1);
 } else {
-  console.log('accessibility checks passed on 4 screens x 3 themes x 2 views x 2 widths, plus large text and reduced motion');
+  console.log(`accessibility checks passed: ${jobs.length} screen views across 12 themes, light and dark, plus large text and reduced motion`);
 }

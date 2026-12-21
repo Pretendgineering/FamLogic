@@ -3,17 +3,21 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 
-const [src, cssOut, ktOut] = process.argv.slice(2);
+const [src, cssOut, ktOut, tsOut] = process.argv.slice(2);
 const t = parse(readFileSync(src, 'utf8'));
 const camel = (s) => s.replace(/-(\w)/g, (_, c) => c.toUpperCase());
 
 let css = '/* Generated from contracts/design/tokens.yaml. Do not edit. */\n';
 const block = (sel, obj, fmt) =>
   `${sel} {\n${Object.entries(obj).map(([k, v]) => `  ${fmt(k, v)}`).join('\n')}\n}\n`;
-const colours = (theme) => block(theme.sel, theme.vals, (k, v) => `--c-${k}: ${v};`);
-css += colours({ sel: ':root, [data-theme="light"]', vals: t.themes.light });
-for (const name of Object.keys(t.themes).filter((n) => n !== 'light'))
-  css += colours({ sel: `[data-theme="${name}"]`, vals: t.themes[name] });
+const first = Object.keys(t.themes)[0];
+const colours = (sel, vals) => block(sel, vals, (k, v) => `--c-${k}: ${v};`);
+for (const [id, th] of Object.entries(t.themes))
+  for (const scheme of ['light', 'dark'])
+    css += colours(
+      (id === first && scheme === 'light' ? ':root, ' : '') + `[data-theme="${id}"][data-scheme="${scheme}"]`,
+      th[scheme]);
+css += ':root { color-scheme: light; }\n[data-scheme="dark"] { color-scheme: dark; }\n';
 const sizes = (m) => block(
   m === 'standard' ? ':root, [data-mode="standard"]' : `[data-mode="${m}"]`,
   t.modes[m], (k, v) => `--${k}: ${v}px;`);
@@ -28,9 +32,13 @@ css += '@media (prefers-reduced-motion: reduce) {\n  :root { --feedback-ms: 0ms;
 const argb = (hex) => '0xFF' + hex.slice(1).toUpperCase();
 let kt = '// Generated from contracts/design/tokens.yaml. Do not edit.\npackage org.famlogic.core.design\n\n';
 kt += 'object Tokens {\n';
-kt += '    /** Colours as 0xAARRGGBB, by theme name then token name. */\n    val themes: Map<String, Map<String, Long>> = mapOf(\n';
-kt += Object.entries(t.themes).map(([n, v]) =>
-  `        "${n}" to mapOf(\n${Object.entries(v).map(([k, c]) => `            "${k}" to ${argb(c)}L`).join(',\n')}\n        )`).join(',\n');
+kt += '    /** Theme ids in display order, with the adult and the child name. */\n    val themeNames: List<Triple<String, String, String>> = listOf(\n';
+kt += Object.entries(t.themes).map(([id, th]) => `        Triple("${id}", "${th.name.replace(/"/g, '\\"')}", "${th['child-name']}")`).join(',\n');
+kt += '\n    )\n\n';
+kt += '    /** Colours as 0xAARRGGBB, by theme id, then scheme, then token name. */\n    val themes: Map<String, Map<String, Map<String, Long>>> = mapOf(\n';
+kt += Object.entries(t.themes).map(([id, th]) =>
+  `        "${id}" to mapOf(\n` + ['light', 'dark'].map((sc) =>
+    `            "${sc}" to mapOf(\n${Object.entries(th[sc]).map(([k, c]) => `                "${k}" to ${argb(c)}L`).join(',\n')}\n            )`).join(',\n') + '\n        )').join(',\n');
 kt += '\n    )\n\n';
 kt += '    /** Sizes in dp or sp, by mode name then token name. */\n    val modes: Map<String, Map<String, Int>> = mapOf(\n';
 kt += Object.entries(t.modes).map(([n, v]) =>
@@ -39,7 +47,10 @@ kt += '\n    )\n\n';
 kt += `    const val MEDIUM_BREAKPOINT = ${t.breakpoints.medium}\n    const val WIDE_BREAKPOINT = ${t.breakpoints.wide}\n`;
 kt += `    const val FEEDBACK_MS = ${t.motion['feedback-ms']}\n    const val PANEL_MS = ${t.motion['panel-ms']}\n}\n`;
 
-for (const [f, s] of [[cssOut, css], [ktOut, kt]]) {
+let ts = '// Generated from contracts/design/tokens.yaml. Do not edit.\n';
+ts += 'export const themeLabels: Record<string, string> = {\n' + Object.entries(t.themes).map(([id, th]) => `  ${id}: ${JSON.stringify(th.name)},`).join('\n') + '\n};\n';
+ts += 'export const childThemeLabels: Record<string, string> = {\n' + Object.entries(t.themes).map(([id, th]) => `  ${id}: ${JSON.stringify(th['child-name'])},`).join('\n') + '\n};\n';
+for (const [f, s] of [[cssOut, css], [ktOut, kt], [tsOut, ts]]) {
   mkdirSync(path.dirname(f), { recursive: true });
   writeFileSync(f, s);
 }

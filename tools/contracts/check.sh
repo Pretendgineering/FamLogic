@@ -2,7 +2,7 @@
 # Regenerates everything and fails if the committed generated output differs.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-generated=(server/internal/api/api.gen.go web/src/api/schema.gen.ts server/internal/policy/catalog.gen.json server/internal/settings/catalog.gen.json web/src/styles/tokens.gen.css android/core/src/main/kotlin/org/famlogic/core/design/Tokens.kt)
+generated=(server/internal/api/api.gen.go web/src/api/schema.gen.ts server/internal/policy/catalog.gen.json server/internal/settings/catalog.gen.json web/src/styles/tokens.gen.css web/src/ui/themes.gen.ts android/core/src/main/kotlin/org/famlogic/core/design/Tokens.kt)
 
 "$root/tools/contracts/generate.sh"
 cd "$root"
