@@ -3998,6 +3998,249 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/chore/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: previewChore
+      summary: Who gets the next occurrences
+      description: Nothing changes. When the turn passes on completion it assumes each is done in turn.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: count
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 60
+            default: 7
+      responses:
+        '200':
+          description: The upcoming occurrences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChorePreview'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or chore, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/chore/substitute:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChoreSubstitute
+      summary: Hand one occurrence to someone else, this time only
+      description: Needs the assign grant. Rotating, random and fixed chores only. The rotation is untouched and the substitute gets the credit. An empty member takes it back. Works before the occurrence exists, and while it is open.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChoreSubstituteRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or chore, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/absences:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChoreAbsences
+      summary: Who is away
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The absences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreAbsenceList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or chore, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addChoreAbsence
+      summary: Record that a member is away
+      description: Needs the assign grant. Rotation passes over them on those dates, on chores that skip unavailable members.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddChoreAbsenceRequest'
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreAbsence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or chore, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/absences/{absenceId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: absenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeChoreAbsence
+      summary: Take an absence back
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or chore, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -5408,6 +5651,20 @@ components:
         updatedAt:
           type: string
           readOnly: true
+        weights:
+          type: object
+          description: Turns per cycle for each member (1 to 10, default 1). Only people on the chore.
+          additionalProperties:
+            type: integer
+            minimum: 1
+            maximum: 10
+        advance:
+          type: string
+          enum: [schedule, completion]
+          description: Whether the turn passes when an occurrence is made (default) or when the person whose turn it was has done it.
+        skipUnavailable:
+          type: boolean
+          description: Pass over a member who is away on the occurrence's date. Default true.
     ChoreCompletion:
       type: object
       required: [id, performers, recordedBy, onBehalf, at]
@@ -5436,7 +5693,7 @@ components:
           type: string
         action:
           type: string
-          enum: [created, completed, undone, skipped, missed]
+          enum: [created, completed, undone, skipped, missed, reassigned]
         note:
           type: string
     ChoreOccurrence:
@@ -5453,6 +5710,9 @@ components:
           type: string
         assignee:
           type: string
+        substituteFor:
+          type: string
+          description: Whose turn it was, when someone else is doing it this time.
         status:
           type: string
           enum: [open, completed, skipped, missed]
@@ -5492,5 +5752,70 @@ components:
     SkipChoreRequest:
       type: object
       properties:
+        reason:
+          type: string
+    ChorePreviewEntry:
+      type: object
+      required: [key, startsAt, source]
+      properties:
+        key:
+          type: string
+        startsAt:
+          type: string
+        assignee:
+          type: string
+        source:
+          type: string
+          enum: [rotation, random, substitute, fixed, nobody]
+    ChorePreview:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChorePreviewEntry'
+    ChoreSubstituteRequest:
+      type: object
+      required: [occurrenceKey, member]
+      properties:
+        occurrenceKey:
+          type: string
+        member:
+          type: string
+    ChoreAbsence:
+      type: object
+      required: [id, memberId, from, until]
+      properties:
+        id:
+          type: string
+        memberId:
+          type: string
+        from:
+          type: string
+          description: First day away, such as 2026-12-24.
+        until:
+          type: string
+          description: Last day away, inclusive.
+        reason:
+          type: string
+    ChoreAbsenceList:
+      type: object
+      required: [absences]
+      properties:
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoreAbsence'
+    AddChoreAbsenceRequest:
+      type: object
+      required: [memberId, from, until]
+      properties:
+        memberId:
+          type: string
+        from:
+          type: string
+        until:
+          type: string
         reason:
           type: string

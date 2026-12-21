@@ -72,16 +72,12 @@ func TestConfigureMakesAChoreAndOccurrences(t *testing.T) {
 	}
 }
 
-func TestOnlyAdultsConfigureAndRotationIsRefused(t *testing.T) {
+func TestOnlyAdultsConfigure(t *testing.T) {
 	f, ctx := newFx(t)
 	task, _ := f.t.Create(ctx, f.jules, tasks.CreateInput{Title: "Bins", Recurrence: &tasks.Recurrence{Rule: "FREQ=WEEKLY"}, ChangeID: "c1", Audience: &everyone})
 	in := Settings{Mode: ModeShared, Zone: "UTC", Start: "2026-12-20T09:00:00", Rule: "FREQ=WEEKLY"}
 	if _, err := f.c.Configure(ctx, f.casey, task.ID, in); !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("a child configured a chore: %v", err)
-	}
-	in.Mode = ModeRotating
-	if _, err := f.c.Configure(ctx, f.jules, task.ID, in); !errors.Is(err, ErrBad) {
-		t.Fatalf("rotating was accepted: %v", err)
 	}
 }
 
