@@ -8,7 +8,8 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import org.famlogic.core.home.Surface
-import org.famlogic.core.session.HomeState
+import org.famlogic.core.home.HomeEditor
+import org.famlogic.core.home.HomeState
 import org.famlogic.core.session.InMemoryDeviceSettings
 import org.famlogic.core.session.Screen
 import org.famlogic.core.session.ShellModel
@@ -49,12 +50,12 @@ class ScreenshotsTest {
 
     private fun model() = ShellModel(InMemoryDeviceSettings(), { FakeBackend() }, CoroutineScope(Dispatchers.Unconfined))
 
-    private fun shot(name: String, qualifiers: String, state: ShellState, dark: Boolean = false) {
+    private fun shot(name: String, qualifiers: String, state: ShellState, dark: Boolean = false, home: HomeState = defaultHome()) {
         RuntimeEnvironment.setQualifiers(qualifiers)
         val m = model()
         rule.setContent {
             CompositionLocalProvider(LocalNow provides fixedNow) {
-                FamTheme(state.prefs, systemDark = dark) { ShellContent(state, m, dark) }
+                FamTheme(state.prefs, systemDark = dark) { ShellContent(state, home, m, dark) }
             }
         }
         rule.waitForIdle()
@@ -62,10 +63,11 @@ class ScreenshotsTest {
         rule.onRoot().captureRoboImage(File(out, "$name.png").path)
     }
 
-    private fun main(prefs: UiPrefs = UiPrefs(), home: HomeState = HomeState.Loading, surface: Surface = Surface.Phone) = ShellState(
+    private fun defaultHome(surface: Surface = Surface.Phone): HomeState = HomeState.Ready(twoPageHome(surface).grid, managed = false, saved = true)
+
+    private fun main(prefs: UiPrefs = UiPrefs()) = ShellState(
         screen = Screen.Main(cedarMe), prefs = prefs, groups = cedarGroups, unread = mapOf("g2" to 3), activeGroupId = "g1",
         serverUrl = "https://family.example.com",
-        home = if (home == HomeState.Loading) HomeState.Ready(twoPageHome(surface).grid, managed = false, saved = true) else home,
     )
 
     @Test fun server() = shot("server-standard-phone", phone, ShellState(screen = Screen.NeedsServer))
@@ -99,24 +101,24 @@ class ScreenshotsTest {
 
     @Test fun groupsContrast() = shot("home-groups-contrast-phone", phoneTall, main(UiPrefs(theme = "contrast")))
 
-    @Test fun groupsTablet() = shot("home-groups-standard-tablet", "w768dp-h1500dp-xhdpi", main(surface = Surface.Tablet))
+    @Test fun groupsTablet() = shot("home-groups-standard-tablet", "w768dp-h1500dp-xhdpi", main(), home = defaultHome(Surface.Tablet))
 
-    @Test fun groupsWide() = shot("home-groups-standard-wide", wide, main(surface = Surface.Desktop))
+    @Test fun groupsWide() = shot("home-groups-standard-wide", wide, main(), home = defaultHome(Surface.Desktop))
 
-    @Test fun homeLoading() = shot("home-loading-phone", phoneTall, main().copy(home = HomeState.Loading))
+    @Test fun homeLoading() = shot("home-loading-phone", phoneTall, main(), home = HomeState.Loading)
 
     @Test fun homeEmpty() = shot(
         "home-empty-phone", phoneTall,
-        main().copy(home = HomeState.Ready(org.famlogic.core.home.HomeGrid(4, 6, emptyList()), managed = false, saved = true)),
+        main(), home = HomeState.Ready(org.famlogic.core.home.HomeGrid(4, 6, emptyList()), managed = false, saved = true),
     )
 
     @Test fun homeManaged() = shot(
-        "home-managed-phone", phoneTall, main().copy(home = HomeState.Ready(twoPageHome().grid, managed = true, saved = true)),
+        "home-managed-phone", phoneTall, main(), home = HomeState.Ready(twoPageHome().grid, managed = true, saved = true),
     )
 
     @Test fun newGroup() = shot("new-group-phone", phoneTall, main().copy(creatingGroup = true))
 
-    @Test fun noGroups() = shot("no-groups-phone", phoneTall, main().copy(groups = emptyList(), activeGroupId = null, home = HomeState.Loading))
+    @Test fun noGroups() = shot("no-groups-phone", phoneTall, main().copy(groups = emptyList(), activeGroupId = null), home = HomeState.Loading)
 
     private fun appearance(name: String, prefs: UiPrefs, dark: Boolean = false) {
         RuntimeEnvironment.setQualifiers("w390dp-h2400dp-xxhdpi")

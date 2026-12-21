@@ -10,3 +10,5 @@ gradle testFossDebugUnitTest testGoogleDebugUnitTest :core:testDebugUnitTest :fe
 ```
 
 Screens are Jetpack Compose. The design system is `core/…/ui` (built from the generated tokens in `core/…/design`, the same values the web uses), the screens are in `feature`, and the app (`app`) only holds the activity and the places a device keeps things. Screens are drawn on the JVM with Robolectric, so the tests and screenshots need no emulator: `gradle :feature:testDebugUnitTest` writes a picture of each screen to `feature/build/screenshots`. Needs `ANDROID_HOME` pointing at an SDK with platform 35.
+
+`ServerRoundTripTest` runs the real client code against a real server when `FAMLOGIC_E2E_URL` and `FAMLOGIC_E2E_SETUP_PASSWORD` are set (CI starts one from the same commit: build `server/cmd/famlogic`, set `FAMLOGIC_DATA_DIR`, `FAMLOGIC_KEY_DIR`, `FAMLOGIC_PORT` and the setup password); otherwise it is skipped. `scripts/emulator-smoke.sh` is what the CI emulator job runs.
