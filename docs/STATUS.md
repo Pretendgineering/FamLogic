@@ -19,7 +19,8 @@ This is where the build stands, kept in the repository so a new session or agent
 | S07 Delivery core (settings catalog, outbox, modes and quiet hours, SSE, Web Push) | Done | 89 to 92, 93 |
 | S08 Client base | Approved by Taylor 21 December 2026, in progress (issue 95): task 1 serving the web app from the server image (PR 102) done; task 2 web sign-in and first-run setup (PR 103) done; task 3 web groups and switcher (PR 104) done; task 4 change feed and live hints (PR 105) done; task 5 offline outbox (PR 106) done; task 6 Android sign-in and group switch logic (this PR, screens wait for S09); task 5 offline outbox (issue 100) in review; task 6 (issue 101: Android) not started | |
 | S09 Design system | Approved by Taylor 21 December 2026, in progress (issue 108): task 1 design tokens (PR 114) done; task 2 web components (PR 115) done; task 3 web shell on the design system (PR 116) done; task 4 Android tokens done with task 1; task 5 accessibility checks (this PR) | Taylor's review of the proposed token values; S10 needs a go-ahead |
-| S10 to S37 | Not started | |
+| S10 Home | Approved by Taylor 21 December 2026, in progress (issue 119): task 1 tile catalog (this PR) | S10 tasks 2 to 6 |
+| S11 to S37 | Not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.
 
@@ -30,7 +31,7 @@ Partly. The container serves the web app, and in a browser you can already do fi
 ## What to do next
 
 1. Check that `main` is green (the `ci` workflow) and read open issues labelled `owner-question`.
-2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S10 and later are drafts waiting for that. Do not start one without it.
+2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S11 and later are drafts waiting for that. Do not start one without it.
 3. Split the approved slice into task issues (labels `slice`, `agent:claude`, `milestone:M1`, `status:ready`), build one task per branch and pull request, merge each when all `ci` jobs pass, then update this file and `Decisions.md`.
 
 ## What exists in the server (`server/internal`)
@@ -39,7 +40,7 @@ Partly. The container serves the web app, and in a browser you can already do fi
 
 ## Open items for the owner
 
-- S10 and later slices need a go-ahead before they start.
+- S11 and later slices need a go-ahead before they start.
 - The preset matrix is approved but can still be edited at any time.
 - GRP-02 follow-ups that wait on other slices: moving a leaver's private records to a Personal Archive (02P), member notification on deletion, Server Admin intervention in an inaccessible group.
 - ISO-01, ADM-02, ADM-03, AUD-01 to AUD-03, GRP-01, QA-GROUPS and GRP-02 are not marked passed: they need records and clients that do not exist yet.
