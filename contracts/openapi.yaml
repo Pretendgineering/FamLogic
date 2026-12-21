@@ -364,6 +364,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/changes:
+    get:
+      operationId: groupChanges
+      summary: What changed in this group since a sequence
+      description: |
+        The change feed. It lists changes to records I may read now, as the kind
+        of change and the record id, never contents; I fetch the record itself,
+        where permissions apply again. `next` is where to ask from next time and
+        moves past changes I cannot see, so nothing about them is revealed.
+        A client follows the live stream's hints and then calls this.
+      tags: [delivery]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: The changes, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I am not an active member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/open:
     post:
       operationId: openGroup
@@ -1967,6 +2019,32 @@ components:
           enum: ['', requested, recovering]
           x-enum-varnames: [DeletionNone, DeletionRequested, DeletionRecovering]
           description: Empty, waiting for a second Group Admin, or deleted and still restorable.
+    ChangeList:
+      type: object
+      required: [next, changes]
+      properties:
+        next:
+          type: integer
+          format: int64
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Change'
+    Change:
+      type: object
+      required: [seq, kind, recordId, at]
+      properties:
+        seq:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          description: For example `chores.created`, `chores.updated`, `chores.deleted`, `chores.restored`.
+        recordId:
+          type: string
+        at:
+          type: string
+          format: date-time
     UnreadCounts:
       type: object
       required: [counts]

@@ -99,3 +99,39 @@ func TestRestorePreviousVersion(t *testing.T) {
 		t.Fatalf("restore version: %+v %v", out, err)
 	}
 }
+
+func TestChangeFeedShowsOnlyWhatTheReaderMaySee(t *testing.T) {
+	f, ctx := newFx(t)
+	shared, _ := f.s.Create(ctx, f.jules, CreateInput{Family: "chores", Class: ClassShared, Audience: everyone(), Payload: map[string]any{"title": "Trash"}, ChangeID: "f1"})
+	private, _ := f.s.Create(ctx, f.robin, CreateInput{Family: "calendar", Class: ClassPrivate, Payload: map[string]any{"title": "Gift list"}, ChangeID: "f2"})
+	if _, err := f.s.Update(ctx, f.jules, shared.Record.ID, 1, map[string]any{"title": "Trash and recycling"}, "f3"); err != nil {
+		t.Fatal(err)
+	}
+	// Jules (a Group Admin) sees the shared record's two changes, and nothing of Robin's private one.
+	ch, next, err := f.s.Changes(ctx, f.jules, 0, 50)
+	if err != nil || len(ch) != 2 || ch[0].Kind != "chores.created" || ch[1].Kind != "chores.updated" {
+		t.Fatalf("jules: %+v %v", ch, err)
+	}
+	for _, c := range ch {
+		if c.RecordID == private.Record.ID {
+			t.Fatal("a private record leaked into someone else's feed")
+		}
+	}
+	// The cursor moves past the entry Jules cannot see, so asking again from it returns nothing.
+	if again, _, _ := f.s.Changes(ctx, f.jules, next, 50); len(again) != 0 {
+		t.Fatalf("after the cursor: %+v", again)
+	}
+	// Robin sees the shared changes and their own private one.
+	rc, _, _ := f.s.Changes(ctx, f.robin, 0, 50)
+	if len(rc) != 3 {
+		t.Fatalf("robin: %+v", rc)
+	}
+	// Reading after a given sequence returns only later changes.
+	if part, _, _ := f.s.Changes(ctx, f.jules, ch[0].Seq, 50); len(part) != 1 || part[0].Kind != "chores.updated" {
+		t.Fatalf("partial: %+v", part)
+	}
+	// Someone who is not a member is refused.
+	if _, _, err := f.s.Changes(ctx, Actor{"acc_stranger", f.group}, 0, 10); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("stranger: %v", err)
+	}
+}
