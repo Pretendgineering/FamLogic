@@ -252,5 +252,5 @@ func (s *Service) RestoreVersion(ctx context.Context, a Actor, id string, revisi
 // saveRestored writes a restore as a new revision. The restore grant was
 // checked by the caller, so the edit grant is not asked again.
 func (s *Service) saveRestored(ctx context.Context, a Actor, id string, base int, patch map[string]any, changeID string) (Result, error) {
-	return s.update(ctx, a, id, base, patch, changeID, true)
+	return s.update(ctx, a, id, base, patch, changeID, "-")
 }
