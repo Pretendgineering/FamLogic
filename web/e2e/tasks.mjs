@@ -1,0 +1,159 @@
+// Browser checks for the Tasks screen: four tabs in order, title-only quick add,
+// completing, a blocked task that cannot be completed, ticking checklist items,
+// the convert preview that changes nothing until confirmed, and delete. The API
+// is mocked in memory, so no server is needed.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
+  if (!existsSync(f) || !path.extname(f)) f = path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+const failures = [];
+const check = (ok, msg) => { if (!ok) failures.push(msg); };
+const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
+const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
+
+const kindOf = (t) => (t.repeat && t.items.length ? 'routine' : t.repeat ? 'chore' : t.items.length ? 'checklist' : 'single');
+let n = 0;
+const mk = (o) => ({ id: `t${++n}`, revision: 1, title: '', notes: '', priority: 'normal', status: 'open', start: '', due: '', assignees: [], items: [], prerequisites: [], owner: 'm1', private: true,
+  audience: { kind: 'private' }, completedAt: '', completedBy: '', history: [], waiting: { blocked: false, blockers: [], hidden: 0 }, ...o });
+
+async function start() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 1600 } });
+  const page = await ctx.newPage();
+  const db = [mk({ title: 'Buy paint' }), mk({ title: 'Paint the fence', prerequisites: ['t1'], waiting: { blocked: true, blockers: [{ id: 't1', title: 'Buy paint' }], hidden: 0 } })];
+  const calls = [];
+  await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
+  await page.route('**/v1/**', (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    const body = req.method() === 'GET' || req.method() === 'DELETE' ? {} : req.postDataJSON?.() ?? {};
+    if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+    if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, archived: false, suspended: false, deletionState: '' }] });
+    if (u.pathname === '/v1/unread') return json({ counts: {} });
+    if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
+    if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
+    if (u.pathname === '/v1/groups/g1/home') return json({ error: 'no saved layout' }, 404);
+    if (u.pathname === '/v1/groups/g1/home/starters') return route.abort();
+    if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
+    const m = u.pathname.match(/^\/v1\/groups\/g1\/tasks(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/);
+    if (!m) return route.abort();
+    const [, id, sub, itemId] = m;
+    const t = db.find((x) => x.id === id);
+    calls.push(`${req.method()} ${u.pathname.replace('/v1/groups/g1/tasks', '')}`);
+    if (!id && req.method() === 'GET') {
+      const tab = u.searchParams.get('tab');
+      const want = { tasks: 'single', checklists: 'checklist', chores: 'chore', routines: 'routine' }[tab];
+      return json({ tasks: db.filter((x) => kindOf(x) === want).map((x) => ({ ...x, kind: kindOf(x) })) });
+    }
+    if (!id && req.method() === 'POST') {
+      const x = mk({ title: body.title, items: (body.items ?? []).map((text, i) => ({ id: `i${n}-${i}`, text, done: false })) });
+      db.unshift(x);
+      return json({ ...x, kind: kindOf(x) }, 201);
+    }
+    if (!t) return json({ error: 'no such task' }, 404);
+    const out = () => json({ ...t, kind: kindOf(t) });
+    if (sub === 'complete') { t.status = 'done'; t.revision++; return out(); }
+    if (sub === 'reopen') { t.status = 'open'; t.revision++; return out(); }
+    if (sub === 'items') { const it = t.items.find((i) => i.id === itemId); it.done = body.done; if (body.done) it.by = 'm2'; t.revision++; return out(); }
+    if (sub === 'convert') {
+      const loses = t.items.length && body.to === 'single' ? ['2 items will be removed.'] : [];
+      const plan = { from: kindOf(t), to: body.to, changes: ['Who it is for, who can see it, its notes, due date, history and links stay as they are.'], loses, needsConfirmation: loses.length > 0 };
+      if (body.preview || (plan.needsConfirmation && !body.confirmed)) return json({ applied: false, plan });
+      if (body.to === 'single') t.items = [];
+      t.revision++;
+      return json({ applied: true, plan, task: { ...t, kind: kindOf(t) } });
+    }
+    if (req.method() === 'DELETE') { db.splice(db.indexOf(t), 1); return route.fulfill({ status: 204 }); }
+    if (req.method() === 'PATCH') { Object.assign(t, { title: body.title ?? t.title }); t.revision++; return out(); }
+    return route.abort();
+  });
+  await page.goto(base);
+  await page.waitForSelector('section[aria-label=Tasks]');
+  await page.waitForSelector('.card');
+  return { ctx, page, db, calls };
+}
+const tasksIn = (page) => page.locator('section[aria-label=Tasks]');
+const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.locator('.title', { hasText: new RegExp(`^${title}$`) }) });
+
+{
+  const { ctx, page, db } = await start();
+  const tabs = await tasksIn(page).locator('[role=tab]').allInnerTexts();
+  check(tabs.map((t) => t.trim()).join() === 'Tasks,Checklists,Chores,Routines', `tabs were ${tabs}`);
+  check(await tasksIn(page).locator('[role=tab][aria-selected=true]').innerText().then((s) => s.trim()) === 'Tasks', 'did not start on Tasks');
+
+  // Title-only quick add with Enter.
+  await tasksIn(page).locator('input').first().fill('Buy batteries');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('text=Buy batteries');
+  check(db[0].title === 'Buy batteries' && db[0].items.length === 0, 'quick add did not create a plain task');
+
+  // A blocked task cannot be completed and says why.
+  const blocked = card(page, 'Paint the fence');
+  check(await blocked.locator('.box').isDisabled(), 'a blocked task could be completed');
+  check((await blocked.innerText()).includes('Waiting on Buy paint'), 'a blocked task did not say what it waits on');
+
+  // Complete a task.
+  await card(page, 'Buy paint').locator('.box').click();
+  await page.waitForSelector('.card.done');
+  check(db.find((t) => t.title === 'Buy paint').status === 'done', 'completing did not reach the server');
+
+  // Checklists: quick add needs a first item; ticking shows who.
+  await tasksIn(page).locator('[role=tab]', { hasText: 'Checklists' }).click();
+  await tasksIn(page).locator('input').nth(0).fill('Groceries');
+  check(await tasksIn(page).locator('button[type=submit]').isDisabled(), 'a checklist could be added with no item');
+  await tasksIn(page).locator('input').nth(1).fill('Milk');
+  await tasksIn(page).locator('button[type=submit]').click();
+  await page.waitForSelector('text=Groceries');
+  await tasksIn(page).locator('.items input[type=checkbox]').first().check();
+  await page.waitForSelector('.by');
+  check((await tasksIn(page).locator('.by').first().innerText()).includes('Casey'), 'a tick did not say who made it');
+
+  // Convert: the preview changes nothing; confirming applies it.
+  await card(page, 'Groceries').locator('.more').click();
+  await page.click('button:has-text("Convert to")');
+  await page.selectOption('dialog select', 'single');
+  await page.click('button:has-text("Show what would change")');
+  await page.waitForSelector('text=What would be removed');
+  const convertBtn = page.getByRole('button', { name: 'Convert', exact: true });
+  check(await convertBtn.isDisabled(), 'convert was possible before confirming what is removed');
+  check(db.find((t) => t.title === 'Groceries').items.length === 1, 'the preview changed the task');
+  await page.check('dialog input[type=checkbox]');
+  await convertBtn.click();
+  await page.waitForSelector('dialog', { state: 'detached' });
+  check(db.find((t) => t.title === 'Groceries').items.length === 0, 'a confirmed conversion did not apply');
+
+  // Chores and routines tabs: no quick add, and an honest note.
+  await tasksIn(page).locator('[role=tab]', { hasText: 'Chores' }).click();
+  check(await tasksIn(page).locator('.quick input').first().isDisabled(), 'quick add was open on Chores');
+  check((await tasksIn(page).innerText()).includes('still being built'), 'Chores did not say repeats are still being built');
+
+  // Delete from the editor.
+  await tasksIn(page).locator('[role=tab]', { hasText: 'Tasks' }).click();
+  await card(page, 'Buy batteries').locator('.more').click();
+  await page.click('dialog button:has-text("Delete")');
+  await page.waitForFunction(() => !document.body.innerText.includes('Buy batteries'));
+  check(!db.some((t) => t.title === 'Buy batteries'), 'delete did not reach the server');
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+if (failures.length) {
+  console.error(`${failures.length} Tasks problems:\n` + failures.join('\n'));
+  process.exit(1);
+}
+console.log('Tasks checks passed: tabs in order, quick add, complete, blocked reason, tick attribution, convert preview and confirm, chores note, delete');

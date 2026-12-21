@@ -37,6 +37,8 @@ const screens = {
   'setup-off': { status: { needsSetup: true, setupEnabled: false }, wait: 'text=Setup is turned off' },
   groups: { signedIn: true, wait: 'text=Your groups' },
   'home-arrange': { signedIn: true, wait: 'text=Your groups', click: 'button:has-text("Arrange")' },
+  tasks: { signedIn: true, wait: 'text=Your groups', after: '.tasks .card' },
+  'task-editor': { signedIn: true, wait: 'text=Your groups', click: '.tasks button:has-text("More options")', after: 'dialog[open]' },
   'home-manage': { signedIn: true, wait: 'text=Your groups', click: 'button:has-text("Manage member Homes")', after: '.sim .frame' },
 };
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -62,6 +64,15 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
     if (u === '/v1/unread') return json(route, { counts: { g1: 3 } });
     if (u.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.endsWith('/changes')) return json(route, { changes: [], next: 0 });
+    if (u === '/v1/groups/g1/tasks' && route.request().method() === 'GET') {
+      const t = (id, title, o = {}) => ({ id, revision: 1, kind: 'single', title, notes: '', priority: 'normal', status: 'open', start: '', due: '', assignees: [], items: [], prerequisites: [], waiting: { blocked: false, blockers: [], hidden: 0 }, owner: 'm1', private: true, audience: { kind: 'private' }, completedAt: '', completedBy: '', history: [], ...o });
+      const tab = new URL(route.request().url()).searchParams.get('tab');
+      return json(route, { tasks: tab === 'tasks' ? [
+        t('t1', 'Buy batteries', { due: '2026-12-25T09:00:00Z', priority: 'high', assignees: ['m1'] }),
+        t('t2', 'Paint the fence', { waiting: { blocked: true, blockers: [{ id: 't1', title: 'Buy batteries' }], hidden: 1 } }),
+        t('t3', 'Water the plants', { status: 'done' }),
+      ] : tab === 'checklists' ? [t('t4', 'Groceries', { kind: 'checklist', items: [{ id: 'i1', text: 'Milk', done: true, by: 'm1', at: '2026-12-21T10:00:00Z' }, { id: 'i2', text: 'Eggs', done: false }] })] : [] });
+    }
     if (u === '/v1/groups/g1/members') return json(route, { members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm3', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
     if (u.startsWith('/v1/groups/g1/members/') && u.endsWith('/home')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no saved layout"}' });
     if (u === '/v1/groups/g1/home') return route.request().method() === 'GET' ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no saved layout"}' }) : json(route, { version: 1, columns: 4, pageRows: 6, items: [] });
@@ -69,6 +80,7 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
   });
   await page.goto(base);
   await page.waitForSelector(s.wait);
+  if (s.after && !s.click) await page.waitForSelector(s.after);
   if (s.click) { await page.click(s.click); await page.waitForSelector(s.after ?? 'text=Compact'); }
   if (selftest) await page.addStyleTag({ content: 'button,select,input{min-height:30px!important} main{min-width:700px}' });
   return { ctx, page };
@@ -111,7 +123,9 @@ for (const [name, theme, scheme, mode, width] of jobs) {
   const axe = await page.evaluate(() => axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'best-practice'] }));
   for (const v of axe.violations) fail(where, `${v.id}: ${v.help} (${v.nodes.length} element${v.nodes.length === 1 ? "" : "s"}, first: ${v.nodes[0].target.join(" ")}; ${v.nodes[0].any[0]?.message ?? ""})`);
 
-  const enabled = await page.$$eval(interactive, (els) => els.filter((e) => !e.disabled && e.getBoundingClientRect().width > 0).length);
+  // An open sheet traps focus, so only its controls count while it is open.
+  // Tabs share one Tab stop and move with the arrow keys, so only the selected tab counts here.
+  const enabled = await page.$$eval(interactive, (els) => { const open = document.querySelector('dialog[open]'); return els.filter((e) => (!open || open.contains(e)) && !e.disabled && e.getAttribute('tabindex') !== '-1' && e.getBoundingClientRect().width > 0).length; });
   const reached = new Set();
   for (let i = 0; i < enabled + 1; i++) {
     await page.keyboard.press('Tab');

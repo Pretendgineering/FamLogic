@@ -13,6 +13,7 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import Home from '../home/Home.svelte';
   import Simulator from '../home/Simulator.svelte';
+  import Tasks from '../tasks/Tasks.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -147,6 +148,7 @@
 
 {#if !loading && active}
   <Home {api} group={active} unread={unread[active.groupId] ?? 0} />
+  {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} />{/key}
   {#if active.isGroupAdmin}
     <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
     {#if managing}<Simulator {api} group={active} />{/if}

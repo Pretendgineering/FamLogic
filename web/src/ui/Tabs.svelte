@@ -1,6 +1,6 @@
 <script lang="ts">
   let { tabs, selected = $bindable(''), onselect }: {
-    tabs: { id: string; label: string }[];
+    tabs: { id: string; label: string; icon?: string }[];
     selected?: string;
     onselect?: (id: string) => void;
   } = $props();
@@ -23,7 +23,10 @@
       aria-selected={selected === t.id}
       tabindex={selected === t.id ? 0 : -1}
       onclick={() => { selected = t.id; onselect?.(t.id); }}
-      onkeydown={(e) => key(e, i)}>{t.label}</button>
+      onkeydown={(e) => key(e, i)}>
+      {#if t.icon}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>{/if}
+      {t.label}
+    </button>
   {/each}
 </div>
 
@@ -42,6 +45,17 @@
     background: transparent;
     color: var(--c-muted);
     cursor: pointer;
+  }
+  svg {
+    width: 1.25em;
+    height: 1.25em;
+    vertical-align: -0.2em;
+    margin-right: var(--s1);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   button[aria-selected='true'] {
     color: var(--c-text);
