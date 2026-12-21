@@ -204,6 +204,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What changed in this group since a sequence
+         * @description The change feed. It lists changes to records I may read now, as the kind
+         *     of change and the record id, never contents; I fetch the record itself,
+         *     where permissions apply again. `next` is where to ask from next time and
+         *     moves past changes I cannot see, so nothing about them is revealed.
+         *     A client follows the live stream's hints and then calls this.
+         */
+        get: operations["groupChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/open": {
         parameters: {
             query?: never;
@@ -964,6 +988,20 @@ export interface components {
              */
             deletionState: "" | "requested" | "recovering";
         };
+        ChangeList: {
+            /** Format: int64 */
+            next: number;
+            changes: components["schemas"]["Change"][];
+        };
+        Change: {
+            /** Format: int64 */
+            seq: number;
+            /** @description For example `chores.created`, `chores.updated`, `chores.deleted`, `chores.restored`. */
+            kind: string;
+            recordId: string;
+            /** Format: date-time */
+            at: string;
+        };
         UnreadCounts: {
             /** @description Unread count by group id. */
             counts: {
@@ -1651,6 +1689,49 @@ export interface operations {
             };
             /** @description Not signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    groupChanges: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I am not an active member. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

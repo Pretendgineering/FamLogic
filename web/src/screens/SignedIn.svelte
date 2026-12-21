@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { Api, ApiError, type GroupMembership, type Me } from '../api/client';
   import { chooseActive, loadActive, saveActive, usable, whyUnavailable } from '../lib/groups';
+  import { Feed } from '../lib/feed';
+  import { Live, type LiveState } from '../lib/live';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -14,8 +16,27 @@
   let newName = $state('');
   let newDisplay = $state('');
   let busy = $state(false);
+  let liveState = $state<LiveState>('connecting');
+  let changesSeen = $state(0);
+
+  let feed: Feed | null = null;
+  let live: Live | null = null;
 
   const active = $derived(groups.find((g) => g.groupId === activeId) ?? null);
+
+  function startLive() {
+    feed = new Feed(api, localStorage, (_g, c) => (changesSeen += c.length));
+    live = new Live(
+      () => localStorage.getItem('famlogic.session') && JSON.parse(localStorage.getItem('famlogic.session')!).token,
+      (h) => {
+        // Something moved in a group: catch up the one in view, and refresh the counters.
+        if (h.group === activeId) void feed?.catchUp(h.group).catch(() => {});
+        void api.unread().then((u) => (unread = { ...u.counts, ...(activeId ? { [activeId]: 0 } : {}) })).catch(() => {});
+      },
+      (s) => (liveState = s),
+    );
+    live.start();
+  }
 
   async function refresh() {
     try {
@@ -60,7 +81,13 @@
     }
   }
 
-  onMount(refresh);
+  onMount(() => {
+    void refresh().then(() => {
+      startLive();
+      if (activeId) void feed?.catchUp(activeId).catch(() => {});
+    });
+  });
+  onDestroy(() => live?.stop());
 </script>
 
 <section class="card">
@@ -70,6 +97,10 @@
   {:else if active}
     <p class="current">Viewing <strong>{active.groupName}</strong></p>
     <p class="quiet">Calendar, tasks and the rest of this group arrive in later updates.</p>
+    <p class="status" aria-live="polite">
+      Live updates: {liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting'}
+      {#if changesSeen > 0} · {changesSeen} {changesSeen === 1 ? 'change' : 'changes'} seen{/if}
+    </p>
   {:else}
     <p class="quiet">You are not in a usable group yet. Create one below, or ask a group admin for an invitation.</p>
   {/if}
@@ -124,6 +155,11 @@
 
 <style>
   .quiet {
+    color: var(--quiet);
+  }
+  .status {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
     color: var(--quiet);
   }
   .current {

@@ -11,6 +11,7 @@ export type Me = components['schemas']['Me'];
 export type GroupMembership = components['schemas']['GroupMembership'];
 export type GroupList = components['schemas']['GroupList'];
 export type UnreadCounts = components['schemas']['UnreadCounts'];
+export type ChangeList = components['schemas']['ChangeList'];
 
 export class ApiError extends Error {
   constructor(
@@ -62,5 +63,6 @@ export class Api {
   createGroup = (name: string, displayName: string) => this.call<GroupMembership>('POST', '/v1/groups', { name, displayName });
   unread = () => this.call<UnreadCounts>('GET', '/v1/unread');
   openGroup = (groupId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/open`);
+  groupChanges = (groupId: string, after: number) => this.call<ChangeList>('GET', `/v1/groups/${encodeURIComponent(groupId)}/changes?after=${after}`);
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

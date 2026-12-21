@@ -256,6 +256,22 @@ type AcceptInvitationRequest struct {
 	Token       string `json:"token"`
 }
 
+// Change defines model for Change.
+type Change struct {
+	At time.Time `json:"at"`
+
+	// Kind For example `chores.created`, `chores.updated`, `chores.deleted`, `chores.restored`.
+	Kind     string `json:"kind"`
+	RecordId string `json:"recordId"`
+	Seq      int64  `json:"seq"`
+}
+
+// ChangeList defines model for ChangeList.
+type ChangeList struct {
+	Changes []Change `json:"changes"`
+	Next    int64    `json:"next"`
+}
+
 // ConfirmRequest defines model for ConfirmRequest.
 type ConfirmRequest struct {
 	Confirmed bool `json:"confirmed"`
@@ -681,6 +697,12 @@ type TotpStatus struct {
 type UnreadCounts struct {
 	// Counts Unread count by group id.
 	Counts map[string]int `json:"counts"`
+}
+
+// GroupChangesParams defines parameters for GroupChanges.
+type GroupChangesParams struct {
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
