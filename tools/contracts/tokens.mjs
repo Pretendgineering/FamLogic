@@ -17,6 +17,8 @@ for (const [id, th] of Object.entries(t.themes))
     css += colours(
       (id === first && scheme === 'light' ? ':root, ' : '') + `[data-theme="${id}"][data-scheme="${scheme}"]`,
       th[scheme]);
+css += block(':root, [data-scheme="light"]', Object.fromEntries(Object.entries(t['event-colors']).map(([k, v]) => [k, v.light])), (k, v) => `--ev-${k}: ${v};`);
+css += block('[data-scheme="dark"]', Object.fromEntries(Object.entries(t['event-colors']).map(([k, v]) => [k, v.dark])), (k, v) => `--ev-${k}: ${v};`);
 css += ':root { color-scheme: light; }\n[data-scheme="dark"] { color-scheme: dark; }\n';
 const sizes = (m) => block(
   m === 'standard' ? ':root, [data-mode="standard"]' : `[data-mode="${m}"]`,
@@ -39,6 +41,9 @@ kt += '    /** Colours as 0xAARRGGBB, by theme id, then scheme, then token name.
 kt += Object.entries(t.themes).map(([id, th]) =>
   `        "${id}" to mapOf(\n` + ['light', 'dark'].map((sc) =>
     `            "${sc}" to mapOf(\n${Object.entries(th[sc]).map(([k, c]) => `                "${k}" to ${argb(c)}L`).join(',\n')}\n            )`).join(',\n') + '\n        )').join(',\n');
+kt += '\n    )\n\n';
+kt += '    /** Event colours as 0xAARRGGBB, by colour name, then scheme (light or dark). */\n    val eventColors: Map<String, Map<String, Long>> = mapOf(\n';
+kt += Object.entries(t['event-colors']).map(([n, v]) => `        "${n}" to mapOf("light" to ${argb(v.light)}L, "dark" to ${argb(v.dark)}L)`).join(',\n');
 kt += '\n    )\n\n';
 kt += '    /** Sizes in dp or sp, by mode name then token name. */\n    val modes: Map<String, Map<String, Int>> = mapOf(\n';
 kt += Object.entries(t.modes).map(([n, v]) =>
