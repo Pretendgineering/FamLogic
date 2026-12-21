@@ -702,3 +702,37 @@ func (s *Service) List(ctx context.Context, a Actor, family string) ([]Record, e
 	}
 	return out, nil
 }
+
+// ListUnfiltered returns every live record of a family in a group, whoever may
+// read it. It exists for the server's own integrity checks, such as finding a
+// dependency loop that passes through work one person cannot see. Never return
+// its results to a client without filtering them for that client.
+func (s *Service) ListUnfiltered(ctx context.Context, group, family string) ([]Record, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM records WHERE group_id = ? AND family = ? AND deleted_at IS NULL`, group, family)
+	if err != nil {
+		return nil, err
+	}
+	var idList []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		idList = append(idList, id)
+	}
+	rows.Close()
+	var out []Record
+	for _, id := range idList {
+		r, err := s.loadRow(ctx, s.DB, id)
+		if err != nil {
+			return nil, err
+		}
+		rec, err := s.toRecord(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, nil
+}

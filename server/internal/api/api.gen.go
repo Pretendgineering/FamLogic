@@ -390,10 +390,11 @@ func (e TaskAudienceKind) Valid() bool {
 
 // Defines values for TaskEntryAction.
 const (
-	Assigned  TaskEntryAction = "assigned"
-	Completed TaskEntryAction = "completed"
-	Created   TaskEntryAction = "created"
-	Reopened  TaskEntryAction = "reopened"
+	Assigned   TaskEntryAction = "assigned"
+	Completed  TaskEntryAction = "completed"
+	Created    TaskEntryAction = "created"
+	Overridden TaskEntryAction = "overridden"
+	Reopened   TaskEntryAction = "reopened"
 )
 
 // Valid indicates whether the value is a known member of the TaskEntryAction enum.
@@ -404,6 +405,8 @@ func (e TaskEntryAction) Valid() bool {
 	case Completed:
 		return true
 	case Created:
+		return true
+	case Overridden:
 		return true
 	case Reopened:
 		return true
@@ -915,6 +918,13 @@ type SetOverrideRequest struct {
 // SetOverrideRequestState defines model for SetOverrideRequest.State.
 type SetOverrideRequestState string
 
+// SetPrerequisitesRequest defines model for SetPrerequisitesRequest.
+type SetPrerequisitesRequest struct {
+	BaseRevision  int      `json:"baseRevision"`
+	ChangeId      string   `json:"changeId"`
+	Prerequisites []string `json:"prerequisites"`
+}
+
 // SetPresetRequest defines model for SetPresetRequest.
 type SetPresetRequest struct {
 	Preset string `json:"preset"`
@@ -989,6 +999,7 @@ type Task struct {
 	Start         string       `json:"start"`
 	Status        TaskStatus   `json:"status"`
 	Title         string       `json:"title"`
+	Waiting       TaskWaiting  `json:"waiting"`
 }
 
 // TaskKind Worked out from the repeat and the items, never set directly.
@@ -1014,6 +1025,9 @@ type TaskAudienceKind string
 type TaskChangeRequest struct {
 	BaseRevision int    `json:"baseRevision"`
 	ChangeId     string `json:"changeId"`
+
+	// OverrideReason Completes a task that is still waiting on others. Needs authority to edit shared tasks, is recorded in the history, and never completes a prerequisite.
+	OverrideReason *string `json:"overrideReason,omitempty"`
 }
 
 // TaskEntry defines model for TaskEntry.
@@ -1023,6 +1037,9 @@ type TaskEntry struct {
 
 	// By Membership id.
 	By string `json:"by"`
+
+	// Note The reason, for an override.
+	Note *string `json:"note,omitempty"`
 }
 
 // TaskEntryAction defines model for TaskEntry.Action.
@@ -1053,6 +1070,21 @@ type TaskList struct {
 type TaskRepeat struct {
 	// Rule The repeat rule as the person set it. The jobs engine (S13) runs it.
 	Rule string `json:"rule"`
+}
+
+// TaskWaiting defines model for TaskWaiting.
+type TaskWaiting struct {
+	// Blocked True while any prerequisite is still open.
+	Blocked bool `json:"blocked"`
+
+	// Blockers Only the open prerequisites I may see.
+	Blockers []struct {
+		Id    string `json:"id"`
+		Title string `json:"title"`
+	} `json:"blockers"`
+
+	// Hidden How many open prerequisites I may not see. They are counted and never named.
+	Hidden int `json:"hidden"`
 }
 
 // TotpCodeRequest defines model for TotpCodeRequest.
@@ -1111,6 +1143,9 @@ type PutMemberHomeParams struct {
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	Tab ListTasksParamsTab `form:"tab" json:"tab"`
+
+	// Ready When true, only open tasks that are not waiting on others.
+	Ready *bool `form:"ready,omitempty" json:"ready,omitempty"`
 }
 
 // ListTasksParamsTab defines parameters for ListTasks.
@@ -1175,6 +1210,9 @@ type AssignTaskJSONRequestBody = AssignTaskRequest
 
 // CompleteTaskJSONRequestBody defines body for CompleteTask for application/json ContentType.
 type CompleteTaskJSONRequestBody = TaskChangeRequest
+
+// SetTaskPrerequisitesJSONRequestBody defines body for SetTaskPrerequisites for application/json ContentType.
+type SetTaskPrerequisitesJSONRequestBody = SetPrerequisitesRequest
 
 // ReopenTaskJSONRequestBody defines body for ReopenTask for application/json ContentType.
 type ReopenTaskJSONRequestBody = TaskChangeRequest

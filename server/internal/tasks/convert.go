@@ -42,10 +42,18 @@ func fromRecord(r records.Record) Task {
 	if l, ok := p["history"].([]any); ok {
 		for _, x := range l {
 			if m, ok := x.(map[string]any); ok {
-				t.History = append(t.History, Entry{At: str(m, "at"), By: str(m, "by"), Action: str(m, "action")})
+				t.History = append(t.History, Entry{At: str(m, "at"), By: str(m, "by"), Action: str(m, "action"), Note: str(m, "note")})
 			}
 		}
 	}
 	t.Kind = KindOf(t.Recurrence != nil, len(t.Items))
 	return t
+}
+
+func historyAny(e Entry) map[string]any {
+	m := map[string]any{"at": e.At, "by": e.By, "action": e.Action}
+	if e.Note != "" {
+		m["note"] = e.Note
+	}
+	return m
 }

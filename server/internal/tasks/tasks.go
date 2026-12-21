@@ -58,6 +58,7 @@ type Entry struct {
 	At     string `json:"at"`
 	By     string `json:"by"` // membership id
 	Action string `json:"action"`
+	Note   string `json:"note,omitempty"`
 }
 
 // Recurrence is stored as the person set it; S13 interprets the rule.

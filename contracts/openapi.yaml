@@ -2133,6 +2133,12 @@ paths:
           schema:
             type: string
             enum: [tasks, checklists, chores, routines]
+        - name: ready
+          in: query
+          required: false
+          description: When true, only open tasks that are not waiting on others.
+          schema:
+            type: boolean
       responses:
         '200':
           description: The tasks.
@@ -2522,6 +2528,68 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/prerequisites:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setTaskPrerequisites
+      summary: Set what a task waits on
+      description: Each prerequisite must be a task I can see. A task cannot wait on itself, and a loop is refused even when it passes through tasks I cannot see.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPrerequisitesRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the change could not be merged.
           content:
             application/json:
               schema:
@@ -3330,6 +3398,27 @@ components:
         version:
           type: string
           description: The server version.
+    TaskWaiting:
+      type: object
+      required: [blocked, blockers, hidden]
+      properties:
+        blocked:
+          type: boolean
+          description: True while any prerequisite is still open.
+        blockers:
+          type: array
+          description: Only the open prerequisites I may see.
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+        hidden:
+          type: integer
+          description: How many open prerequisites I may not see. They are counted and never named.
     TaskItem:
       type: object
       required: [id, text, done]
@@ -3370,7 +3459,10 @@ components:
           description: Membership id.
         action:
           type: string
-          enum: [created, completed, reopened, assigned]
+          enum: [created, completed, reopened, assigned, overridden]
+        note:
+          type: string
+          description: The reason, for an override.
     TaskAudience:
       type: object
       required: [kind]
@@ -3385,7 +3477,7 @@ components:
           description: Membership ids, for selected and select_all.
     Task:
       type: object
-      required: [id, revision, kind, title, notes, priority, status, start, due, assignees, items, prerequisites, owner, private, audience, completedAt, completedBy, history]
+      required: [id, revision, kind, title, notes, priority, status, start, due, assignees, items, prerequisites, waiting, owner, private, audience, completedAt, completedBy, history]
       properties:
         id:
           type: string
@@ -3423,6 +3515,8 @@ components:
           type: array
           items:
             type: string
+        waiting:
+          $ref: '#/components/schemas/TaskWaiting'
         owner:
           type: string
         private:
@@ -3512,6 +3606,22 @@ components:
           minimum: 1
         changeId:
           type: string
+        overrideReason:
+          type: string
+          description: Completes a task that is still waiting on others. Needs authority to edit shared tasks, is recorded in the history, and never completes a prerequisite.
+    SetPrerequisitesRequest:
+      type: object
+      required: [baseRevision, changeId, prerequisites]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        prerequisites:
+          type: array
+          items:
+            type: string
     AssignTaskRequest:
       type: object
       required: [baseRevision, changeId, assignees]
