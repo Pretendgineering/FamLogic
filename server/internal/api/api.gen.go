@@ -677,6 +677,12 @@ type TotpStatus struct {
 	Enabled   bool `json:"enabled"`
 }
 
+// UnreadCounts defines model for UnreadCounts.
+type UnreadCounts struct {
+	// Counts Unread count by group id.
+	Counts map[string]int `json:"counts"`
+}
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 

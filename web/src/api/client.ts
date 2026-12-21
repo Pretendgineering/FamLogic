@@ -8,6 +8,9 @@ export type SetupResponse = components['schemas']['SetupResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
 export type Me = components['schemas']['Me'];
+export type GroupMembership = components['schemas']['GroupMembership'];
+export type GroupList = components['schemas']['GroupList'];
+export type UnreadCounts = components['schemas']['UnreadCounts'];
 
 export class ApiError extends Error {
   constructor(
@@ -55,5 +58,9 @@ export class Api {
   setup = (r: SetupRequest) => this.call<SetupResponse>('POST', '/v1/setup', r);
   login = (r: LoginRequest) => this.call<LoginResponse>('POST', '/v1/session', r);
   me = () => this.call<Me>('GET', '/v1/me');
+  groups = () => this.call<GroupList>('GET', '/v1/groups');
+  createGroup = (name: string, displayName: string) => this.call<GroupMembership>('POST', '/v1/groups', { name, displayName });
+  unread = () => this.call<UnreadCounts>('GET', '/v1/unread');
+  openGroup = (groupId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/open`);
   logout = () => this.call<void>('DELETE', '/v1/session');
 }
