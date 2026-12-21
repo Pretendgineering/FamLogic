@@ -24,7 +24,7 @@ Nothing is released. The only server is the test build; no end user can install 
 ## What to do next
 
 1. Check that `main` is green (the `ci` workflow) and read open issues labelled `owner-question`.
-2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S07 and later are drafts waiting for that. Do not start one without it.
+2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S08 and later are drafts waiting for that. Do not start one without it.
 3. Split the approved slice into task issues (labels `slice`, `agent:claude`, `milestone:M1`, `status:ready`), build one task per branch and pull request, merge each when all `ci` jobs pass, then update this file and `Decisions.md`.
 
 ## What exists in the server (`server/internal`)
@@ -33,7 +33,7 @@ Nothing is released. The only server is the test build; no end user can install 
 
 ## Open items for the owner
 
-- S07 and later slices need a go-ahead before they start.
+- S08 and later slices need a go-ahead before they start.
 - The preset matrix is approved but can still be edited at any time.
 - GRP-02 follow-ups that wait on other slices: moving a leaver's private records to a Personal Archive (02P), member notification on deletion, Server Admin intervention in an inaccessible group.
 - ISO-01, ADM-02, ADM-03, AUD-01 to AUD-03, GRP-01, QA-GROUPS and GRP-02 are not marked passed: they need records and clients that do not exist yet.
