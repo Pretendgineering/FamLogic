@@ -129,6 +129,23 @@
       ]
     },
     {
+      "id": "tasks",
+      "label": "Tasks",
+      "actions": [
+        "view",
+        "complete",
+        "create_personal",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "assign",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "shopping",
       "label": "Shopping lists",
       "actions": [
@@ -189,6 +206,17 @@
           "delete_own",
           "restore"
         ],
+        "tasks": [
+          "view",
+          "complete",
+          "create_personal",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "assign",
+          "delete_own",
+          "restore"
+        ],
         "chores": [
           "view",
           "complete",
@@ -237,6 +265,14 @@
           "delete_own",
           "restore"
         ],
+        "tasks": [
+          "view",
+          "complete",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "chores": [
           "view",
           "complete",
@@ -274,6 +310,10 @@
           "view",
           "interact"
         ],
+        "tasks": [
+          "view",
+          "complete"
+        ],
         "chores": [
           "view",
           "complete"
@@ -301,6 +341,10 @@
         "board": [
           "view"
         ],
+        "tasks": [
+          "view",
+          "complete"
+        ],
         "chores": [
           "view",
           "complete"
@@ -322,6 +366,14 @@
         "board": [
           "view",
           "interact"
+        ],
+        "tasks": [
+          "view",
+          "complete",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
         ],
         "chores": [
           "view",

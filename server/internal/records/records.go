@@ -420,12 +420,24 @@ func sortedKeys(m map[string]any) []string {
 // changed to different values keep the newer value and the stale save's value
 // is preserved as a conflict for review (DATA-01).
 func (s *Service) Update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string) (Result, error) {
-	return s.update(ctx, a, id, baseRevision, patch, changeID, false)
+	return s.update(ctx, a, id, baseRevision, patch, changeID, "")
 }
 
-// update is Update; skipEdit leaves out the edit grant check for a restore,
-// which is checked by its own grant (02N).
-func (s *Service) update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string, skipEdit bool) (Result, error) {
+// UpdateGranted is Update for a change that a narrower grant than editing
+// allows, such as completing an assigned task. The caller names the action and
+// must limit the patch to what that action may change; the grant is checked
+// here and an edit grant is not required.
+func (s *Service) UpdateGranted(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID, action string) (Result, error) {
+	if action == "" {
+		return Result{}, ErrBadInput
+	}
+	return s.update(ctx, a, id, baseRevision, patch, changeID, action)
+}
+
+// update is Update. A grant names the action to check instead of the edit
+// grant: a restore checks its own grant (02N) and a completion checks complete.
+// The special value "-" skips the check for callers that already made it.
+func (s *Service) update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string, grant string) (Result, error) {
 	if changeID == "" || baseRevision < 1 {
 		return Result{}, ErrBadInput
 	}
@@ -453,11 +465,16 @@ func (s *Service) update(ctx context.Context, a Actor, id string, baseRevision i
 		if r.owner == m.id {
 			action = "edit_own"
 		}
-		if ok, err := s.allowed(ctx, a, r.family, action); !skipEdit && (err != nil || !ok) {
-			if err != nil {
-				return err
+		if grant != "" {
+			action = grant
+		}
+		if grant != "-" {
+			if ok, err := s.allowed(ctx, a, r.family, action); err != nil || !ok {
+				if err != nil {
+					return err
+				}
+				return ErrNotAllowed
 			}
-			return ErrNotAllowed
 		}
 		if _, ok, err := s.replay(ctx, tx, changeID); err != nil {
 			return err
@@ -639,4 +656,49 @@ func (s *Service) ResolveConflict(ctx context.Context, a Actor, conflictID strin
 	}
 	_, err = s.DB.ExecContext(ctx, `UPDATE record_conflicts SET resolved_at = ?, resolved_by = ? WHERE id = ? AND resolved_at IS NULL`, stamp(now), m.id, conflictID)
 	return err
+}
+
+// List returns the live records of one family that the actor may read, newest
+// first. A record they may not read is left out, never reported.
+func (s *Service) List(ctx context.Context, a Actor, family string) ([]Record, error) {
+	m, err := s.member(ctx, s.DB, a)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	viewAll, err := s.allowed(ctx, a, family, "view")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM records WHERE group_id = ? AND family = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC`, a.GroupID, family)
+	if err != nil {
+		return nil, err
+	}
+	var idList []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		idList = append(idList, id)
+	}
+	rows.Close()
+	var out []Record
+	for _, id := range idList {
+		r, err := s.loadRow(ctx, s.DB, id)
+		if err != nil {
+			return nil, err
+		}
+		if ok, err := s.canRead(ctx, s.DB, m, r); err != nil {
+			return nil, err
+		} else if !ok || (!viewAll && r.owner != m.id) {
+			continue
+		}
+		rec, err := s.toRecord(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, nil
 }

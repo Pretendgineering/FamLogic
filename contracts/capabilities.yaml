@@ -60,6 +60,10 @@ areas:
   - id: chores
     label: "Chores"
     actions: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
+  # The tasks area and its preset values are proposed (S11); Taylor approves them.
+  - id: tasks
+    label: "Tasks"
+    actions: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
   - id: shopping
     label: "Shopping lists"
     actions: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, delete_shared, restore, export, manage_area]
@@ -81,6 +85,7 @@ presets:
     grants:
       calendar: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, restore]
       board: [view, interact, create_shared, edit_own, edit_shared, delete_own, restore]
+      tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       shopping: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, restore]
       steward: [interact]
@@ -91,6 +96,7 @@ presets:
     grants:
       calendar: [view, interact, create_personal, edit_own, delete_own, restore]
       board: [view, interact, edit_own, delete_own, restore]
+      tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       chores: [view, complete, edit_own, delete_own, restore]
       shopping: [view, interact, edit_own, delete_own, restore]
       steward: [interact]
@@ -101,6 +107,7 @@ presets:
     grants:
       calendar: [view, interact, create_personal, edit_own]
       board: [view, interact]
+      tasks: [view, complete]
       chores: [view, complete]
       shopping: [view, interact]
       steward: [interact]
@@ -111,6 +118,7 @@ presets:
     grants:
       calendar: [view]
       board: [view]
+      tasks: [view, complete]
       chores: [view, complete]
       shopping: [view]
   - id: grandparent
@@ -119,6 +127,7 @@ presets:
     grants:
       calendar: [view, interact]
       board: [view, interact]
+      tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       chores: [view, complete]
       shopping: [view, interact]
   - id: friend
