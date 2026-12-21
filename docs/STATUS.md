@@ -16,7 +16,7 @@ This is where the build stands, kept in the repository so a new session or agent
 | S05 Policy (catalog and presets, preset revisions, Server Admin elevation, audience and sharing rules) | Done | 68 to 71 |
 | Optional authenticator-app (TOTP) second factor (follow-up to S05, issue 73) | Done | see the PR for issue 73 |
 | S06 Recovery (records and conflicts, recycle bin and versions, retention and purge, sealed backup and clean restore) | Done | 79 to 82 |
-| S07 Delivery core | Approved by Taylor 21 December 2026, in progress (issue 19): task 1 settings catalog (PR 89) done; task 2 devices and outbox (PR 90) done; task 3 modes and quiet hours (issue 86) in review; tasks 4 and 5 (issues 87, 88: SSE, Web Push) not started | |
+| S07 Delivery core | Approved by Taylor 21 December 2026, in progress (issue 19): task 1 settings catalog (PR 89) done; task 2 devices and outbox (PR 90) done; task 3 modes and quiet hours (PR 91) done; task 4 SSE live hints (issue 87) in review; task 5 (issue 88: Web Push) not started | |
 | S08 to S37 | Not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.

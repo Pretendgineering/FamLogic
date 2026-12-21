@@ -736,6 +736,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One live stream of change hints for this device
+         * @description A server-sent-events stream. Each `hint` event carries only the group
+         *     and the latest journal sequence, as `{"group": "grp_...", "seq": 12}`,
+         *     never record contents. A client that sees a newer sequence asks for the
+         *     changes through the normal API, where permissions apply. The stream
+         *     ends when the session or device is revoked.
+         */
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -3140,6 +3164,35 @@ export interface operations {
                 content?: never;
             };
             /** @description Not signed in, or the password is wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event stream. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Not signed in, or the session was revoked or has expired. */
             401: {
                 headers: {
                     [name: string]: unknown;
