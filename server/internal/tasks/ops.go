@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
@@ -88,6 +89,18 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Edi
 		patch["due"] = *in.Due
 	}
 	if in.Items != nil {
+		me, err := s.membership(ctx, a)
+		if err != nil {
+			return Task{}, err
+		}
+		cur, err := s.Get(ctx, a, id)
+		if err != nil {
+			return Task{}, err
+		}
+		before := map[string]Item{}
+		for _, it := range cur.Items {
+			before[it.ID] = it
+		}
 		if len(*in.Items) > 200 {
 			return Task{}, fmt.Errorf("%w: a checklist holds up to 200 items", ErrBad)
 		}
@@ -105,7 +118,15 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Edi
 				return Task{}, fmt.Errorf("%w: an item id is used twice", ErrBad)
 			}
 			seen[id] = true
-			l = append(l, map[string]any{"id": id, "text": strings.TrimSpace(it.Text), "done": it.Done})
+			m := map[string]any{"id": id, "text": strings.TrimSpace(it.Text), "done": it.Done}
+			if it.Done {
+				if old, ok := before[id]; ok && old.Done && old.By != "" {
+					m["by"], m["at"] = old.By, old.At
+				} else {
+					m["by"], m["at"] = me, s.now().UTC().Format(time.RFC3339)
+				}
+			}
+			l = append(l, m)
 		}
 		patch["items"] = orEmpty(l)
 	}

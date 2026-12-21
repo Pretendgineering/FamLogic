@@ -2594,6 +2594,307 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/items/{itemId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setTaskItem
+      summary: Tick or untick one checklist item
+      description: Anyone who may complete the task may tick it. The item records who ticked it and when.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTaskItemRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the change could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/uncheck-all:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: uncheckAllTaskItems
+      summary: Clear every tick so a list can be used again
+      description: This is an edit, so it needs the edit grant.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskChangeRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the change could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/convert:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: convertTask
+      summary: Preview or apply a change of kind
+      description: The kind follows what a task holds (a repeat and items). This shows what converting would do. When something would be removed nothing changes until confirmed is true. Identity, owner, assignments, sharing, history and links stay.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertTaskRequest'
+      responses:
+        '200':
+          description: The plan, and the task when it was applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvertTaskResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the change could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/versions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTaskVersions
+      summary: Saved versions of a task, newest first
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskVersionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/versions/{revision}/restore:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      operationId: restoreTaskVersion
+      summary: Put an earlier version back
+      description: Restores the contents as a new revision. Completion state and history stay, so a restore never erases a completion or awards it twice. Owners restore their own tasks and a Group Admin restores shared ones.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreTaskVersionRequest'
+      responses:
+        '200':
+          description: The task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or task, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the change could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks/{taskId}/restore:
     parameters:
       - name: groupId
@@ -3429,6 +3730,12 @@ components:
           type: string
         done:
           type: boolean
+        by:
+          type: string
+          description: Membership id of who checked it. Empty while unchecked.
+        at:
+          type: string
+          description: When it was checked.
     TaskItemInput:
       type: object
       required: [text, done]
@@ -3459,7 +3766,7 @@ components:
           description: Membership id.
         action:
           type: string
-          enum: [created, completed, reopened, assigned, overridden]
+          enum: [created, completed, reopened, assigned, overridden, converted, restored]
         note:
           type: string
           description: The reason, for an override.
@@ -3635,3 +3942,91 @@ components:
           type: array
           items:
             type: string
+    SetTaskItemRequest:
+      type: object
+      required: [baseRevision, changeId, done]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        done:
+          type: boolean
+    ConvertTaskRequest:
+      type: object
+      required: [baseRevision, changeId, to]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        to:
+          type: string
+          enum: [single, checklist, chore, routine]
+        repeat:
+          $ref: '#/components/schemas/TaskRepeat'
+        addItems:
+          type: array
+          items:
+            type: string
+        confirmed:
+          type: boolean
+          description: Required when the plan removes something.
+        preview:
+          type: boolean
+          description: Only show the plan.
+    ConvertPlan:
+      type: object
+      required: [from, to, changes, loses, needsConfirmation]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        changes:
+          type: array
+          items:
+            type: string
+        loses:
+          type: array
+          items:
+            type: string
+        needsConfirmation:
+          type: boolean
+    ConvertTaskResult:
+      type: object
+      required: [applied, plan]
+      properties:
+        applied:
+          type: boolean
+        plan:
+          $ref: '#/components/schemas/ConvertPlan'
+        task:
+          $ref: '#/components/schemas/Task'
+    TaskVersion:
+      type: object
+      required: [revision, changedBy, changedAt]
+      properties:
+        revision:
+          type: integer
+        changedBy:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
+    TaskVersionList:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskVersion'
+    RestoreTaskVersionRequest:
+      type: object
+      required: [changeId]
+      properties:
+        changeId:
+          type: string

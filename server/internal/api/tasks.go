@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/groups"
@@ -29,6 +30,12 @@ type TaskService interface {
 	WaitingAll(ctx context.Context, a records.Actor, list []tasks.Task) (map[string]tasks.Waiting, error)
 	SetPrerequisites(ctx context.Context, a records.Actor, id string, base int, prereqs []string, changeID string) (tasks.Task, error)
 	CompleteOverride(ctx context.Context, a records.Actor, id string, base int, changeID, reason string) (tasks.Task, error)
+	SetItem(ctx context.Context, a records.Actor, id string, base int, itemID string, done bool, changeID string) (tasks.Task, error)
+	UncheckAll(ctx context.Context, a records.Actor, id string, base int, changeID string) (tasks.Task, error)
+	Convert(ctx context.Context, a records.Actor, id string, base int, to string, repeat *tasks.Recurrence, addItems []string, confirmed bool, changeID string) (tasks.Plan, tasks.Task, bool, error)
+	PlanConvert(ctx context.Context, a records.Actor, id, to string, repeat *tasks.Recurrence, addItems []string) (tasks.Plan, tasks.Task, error)
+	Versions(ctx context.Context, a records.Actor, id string) ([]tasks.Version, error)
+	RestoreVersion(ctx context.Context, a records.Actor, id string, revision int, changeID string) (tasks.Task, error)
 }
 
 func apiTask(t tasks.Task, w tasks.Waiting) Task {
@@ -42,7 +49,12 @@ func apiTask(t tasks.Task, w tasks.Waiting) Task {
 	}
 	out.Audience = aud
 	for _, i := range t.Items {
-		out.Items = append(out.Items, TaskItem{Id: i.ID, Text: i.Text, Done: i.Done})
+		it := TaskItem{Id: i.ID, Text: i.Text, Done: i.Done}
+		if i.By != "" {
+			by, at := i.By, i.At
+			it.By, it.At = &by, &at
+		}
+		out.Items = append(out.Items, it)
 	}
 	for _, e := range t.History {
 		at, _ := time.Parse(time.RFC3339, e.At)
@@ -327,6 +339,103 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			return
 		}
 		t, err := ts.SetPrerequisites(r.Context(), a, r.PathValue("taskId"), in.BaseRevision, in.Prerequisites, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, r, a, t)
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/tasks/{taskId}/items/{itemId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SetTaskItemRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		t, err := ts.SetItem(r.Context(), a, r.PathValue("taskId"), in.BaseRevision, r.PathValue("itemId"), in.Done, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, r, a, t)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/tasks/{taskId}/uncheck-all", change(ts.UncheckAll))
+	mux.HandleFunc("POST /v1/groups/{groupId}/tasks/{taskId}/convert", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in ConvertTaskRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		var rep *tasks.Recurrence
+		if in.Repeat != nil {
+			rep = &tasks.Recurrence{Rule: in.Repeat.Rule}
+		}
+		var add []string
+		if in.AddItems != nil {
+			add = *in.AddItems
+		}
+		id := r.PathValue("taskId")
+		var plan tasks.Plan
+		var t tasks.Task
+		applied := false
+		var err error
+		if in.Preview != nil && *in.Preview {
+			plan, _, err = ts.PlanConvert(r.Context(), a, id, string(in.To), rep, add)
+		} else {
+			plan, t, applied, err = ts.Convert(r.Context(), a, id, in.BaseRevision, string(in.To), rep, add, in.Confirmed != nil && *in.Confirmed, in.ChangeId)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ConvertTaskResult{Applied: applied, Plan: ConvertPlan{From: plan.From, To: plan.To, Changes: nonNil(plan.Changes), Loses: nonNil(plan.Loses), NeedsConfirmation: plan.NeedsConfirmation}}
+		if applied {
+			wt, err := ts.Waiting(r.Context(), a, t)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			at := apiTask(t, wt)
+			out.Task = &at
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}/versions", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		vs, err := ts.Versions(r.Context(), a, r.PathValue("taskId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := TaskVersionList{Versions: make([]TaskVersion, 0, len(vs))}
+		for _, v := range vs {
+			out.Versions = append(out.Versions, TaskVersion{Revision: v.Revision, ChangedBy: v.ChangedBy, ChangedAt: v.ChangedAt})
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/tasks/{taskId}/versions/{revision}/restore", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		rev, err := strconv.Atoi(r.PathValue("revision"))
+		if err != nil || rev < 1 {
+			writeError(w, http.StatusBadRequest, "revision must be a number from 1")
+			return
+		}
+		var in RestoreTaskVersionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		t, err := ts.RestoreVersion(r.Context(), a, r.PathValue("taskId"), rev, in.ChangeId)
 		if err != nil {
 			fail(w, err)
 			return
