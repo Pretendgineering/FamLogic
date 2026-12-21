@@ -76,6 +76,90 @@ func (e CalendarAudienceKind) Valid() bool {
 	}
 }
 
+// Defines values for ChoreEntryAction.
+const (
+	ChoreEntryActionCompleted ChoreEntryAction = "completed"
+	ChoreEntryActionCreated   ChoreEntryAction = "created"
+	ChoreEntryActionMissed    ChoreEntryAction = "missed"
+	ChoreEntryActionSkipped   ChoreEntryAction = "skipped"
+	ChoreEntryActionUndone    ChoreEntryAction = "undone"
+)
+
+// Valid indicates whether the value is a known member of the ChoreEntryAction enum.
+func (e ChoreEntryAction) Valid() bool {
+	switch e {
+	case ChoreEntryActionCompleted:
+		return true
+	case ChoreEntryActionCreated:
+		return true
+	case ChoreEntryActionMissed:
+		return true
+	case ChoreEntryActionSkipped:
+		return true
+	case ChoreEntryActionUndone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChoreOccurrenceStatus.
+const (
+	ChoreOccurrenceStatusCompleted ChoreOccurrenceStatus = "completed"
+	ChoreOccurrenceStatusMissed    ChoreOccurrenceStatus = "missed"
+	ChoreOccurrenceStatusOpen      ChoreOccurrenceStatus = "open"
+	ChoreOccurrenceStatusSkipped   ChoreOccurrenceStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ChoreOccurrenceStatus enum.
+func (e ChoreOccurrenceStatus) Valid() bool {
+	switch e {
+	case ChoreOccurrenceStatusCompleted:
+		return true
+	case ChoreOccurrenceStatusMissed:
+		return true
+	case ChoreOccurrenceStatusOpen:
+		return true
+	case ChoreOccurrenceStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChoreSettingsMode.
+const (
+	ChoreSettingsModeCollaborative ChoreSettingsMode = "collaborative"
+	ChoreSettingsModeFixed         ChoreSettingsMode = "fixed"
+	ChoreSettingsModeIndividual    ChoreSettingsMode = "individual"
+	ChoreSettingsModeOpen          ChoreSettingsMode = "open"
+	ChoreSettingsModeRandom        ChoreSettingsMode = "random"
+	ChoreSettingsModeRotating      ChoreSettingsMode = "rotating"
+	ChoreSettingsModeShared        ChoreSettingsMode = "shared"
+)
+
+// Valid indicates whether the value is a known member of the ChoreSettingsMode enum.
+func (e ChoreSettingsMode) Valid() bool {
+	switch e {
+	case ChoreSettingsModeCollaborative:
+		return true
+	case ChoreSettingsModeFixed:
+		return true
+	case ChoreSettingsModeIndividual:
+		return true
+	case ChoreSettingsModeOpen:
+		return true
+	case ChoreSettingsModeRandom:
+		return true
+	case ChoreSettingsModeRotating:
+		return true
+	case ChoreSettingsModeShared:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConvertTaskRequestTo.
 const (
 	ConvertTaskRequestToChecklist ConvertTaskRequestTo = "checklist"
@@ -552,16 +636,16 @@ func (e TaskPriority) Valid() bool {
 
 // Defines values for TaskStatus.
 const (
-	Done TaskStatus = "done"
-	Open TaskStatus = "open"
+	TaskStatusDone TaskStatus = "done"
+	TaskStatusOpen TaskStatus = "open"
 )
 
 // Valid indicates whether the value is a known member of the TaskStatus enum.
 func (e TaskStatus) Valid() bool {
 	switch e {
-	case Done:
+	case TaskStatusDone:
 		return true
-	case Open:
+	case TaskStatusOpen:
 		return true
 	default:
 		return false
@@ -594,31 +678,49 @@ func (e TaskAudienceKind) Valid() bool {
 
 // Defines values for TaskEntryAction.
 const (
-	Assigned   TaskEntryAction = "assigned"
-	Completed  TaskEntryAction = "completed"
-	Converted  TaskEntryAction = "converted"
-	Created    TaskEntryAction = "created"
-	Overridden TaskEntryAction = "overridden"
-	Reopened   TaskEntryAction = "reopened"
-	Restored   TaskEntryAction = "restored"
+	TaskEntryActionAssigned   TaskEntryAction = "assigned"
+	TaskEntryActionCompleted  TaskEntryAction = "completed"
+	TaskEntryActionConverted  TaskEntryAction = "converted"
+	TaskEntryActionCreated    TaskEntryAction = "created"
+	TaskEntryActionOverridden TaskEntryAction = "overridden"
+	TaskEntryActionReopened   TaskEntryAction = "reopened"
+	TaskEntryActionRestored   TaskEntryAction = "restored"
 )
 
 // Valid indicates whether the value is a known member of the TaskEntryAction enum.
 func (e TaskEntryAction) Valid() bool {
 	switch e {
-	case Assigned:
+	case TaskEntryActionAssigned:
 		return true
-	case Completed:
+	case TaskEntryActionCompleted:
 		return true
-	case Converted:
+	case TaskEntryActionConverted:
 		return true
-	case Created:
+	case TaskEntryActionCreated:
 		return true
-	case Overridden:
+	case TaskEntryActionOverridden:
 		return true
-	case Reopened:
+	case TaskEntryActionReopened:
 		return true
-	case Restored:
+	case TaskEntryActionRestored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListChoreOccurrencesParamsTab.
+const (
+	ListChoreOccurrencesParamsTabDone ListChoreOccurrencesParamsTab = "done"
+	ListChoreOccurrencesParamsTabOpen ListChoreOccurrencesParamsTab = "open"
+)
+
+// Valid indicates whether the value is a known member of the ListChoreOccurrencesParamsTab enum.
+func (e ListChoreOccurrencesParamsTab) Valid() bool {
+	switch e {
+	case ListChoreOccurrencesParamsTabDone:
+		return true
+	case ListChoreOccurrencesParamsTabOpen:
 		return true
 	default:
 		return false
@@ -791,6 +893,84 @@ type Change struct {
 type ChangeList struct {
 	Changes []Change `json:"changes"`
 	Next    int64    `json:"next"`
+}
+
+// ChoreCompletion defines model for ChoreCompletion.
+type ChoreCompletion struct {
+	At         string   `json:"at"`
+	Id         string   `json:"id"`
+	Note       *string  `json:"note,omitempty"`
+	OnBehalf   bool     `json:"onBehalf"`
+	Performers []string `json:"performers"`
+	RecordedBy string   `json:"recordedBy"`
+}
+
+// ChoreEntry defines model for ChoreEntry.
+type ChoreEntry struct {
+	Action ChoreEntryAction `json:"action"`
+	At     string           `json:"at"`
+	By     string           `json:"by"`
+	Note   *string          `json:"note,omitempty"`
+}
+
+// ChoreEntryAction defines model for ChoreEntry.Action.
+type ChoreEntryAction string
+
+// ChoreOccurrence defines model for ChoreOccurrence.
+type ChoreOccurrence struct {
+	Assignee   *string               `json:"assignee,omitempty"`
+	ChoreId    string                `json:"choreId"`
+	Completion *ChoreCompletion      `json:"completion,omitempty"`
+	DueAt      string                `json:"dueAt"`
+	History    *[]ChoreEntry         `json:"history,omitempty"`
+	Id         string                `json:"id"`
+	Key        string                `json:"key"`
+	OpensAt    string                `json:"opensAt"`
+	StartsAt   string                `json:"startsAt"`
+	Status     ChoreOccurrenceStatus `json:"status"`
+	Title      string                `json:"title"`
+}
+
+// ChoreOccurrenceStatus defines model for ChoreOccurrence.Status.
+type ChoreOccurrenceStatus string
+
+// ChoreOccurrenceList defines model for ChoreOccurrenceList.
+type ChoreOccurrenceList struct {
+	Occurrences []ChoreOccurrence `json:"occurrences"`
+}
+
+// ChoreSettings defines model for ChoreSettings.
+type ChoreSettings struct {
+	ChoreId         *string `json:"choreId,omitempty"`
+	DueAfterMinutes *int    `json:"dueAfterMinutes,omitempty"`
+
+	// Members Who may do it. Fixed takes exactly one; individual makes one copy for each.
+	Members            []string          `json:"members"`
+	Mode               ChoreSettingsMode `json:"mode"`
+	OpensBeforeMinutes *int              `json:"opensBeforeMinutes,omitempty"`
+	Retired            *bool             `json:"retired,omitempty"`
+
+	// Rule RFC 5545 repeat rule.
+	Rule string `json:"rule"`
+
+	// Start Wall-clock start of the first occurrence in the zone, such as 2026-12-20T09:00:00.
+	Start     string  `json:"start"`
+	UpdatedAt *string `json:"updatedAt,omitempty"`
+
+	// Zone IANA time zone the schedule is written in.
+	Zone string `json:"zone"`
+}
+
+// ChoreSettingsMode defines model for ChoreSettings.Mode.
+type ChoreSettingsMode string
+
+// CompleteChoreRequest defines model for CompleteChoreRequest.
+type CompleteChoreRequest struct {
+	ChangeId string  `json:"changeId"`
+	Note     *string `json:"note,omitempty"`
+
+	// Performers Who did the work. Empty means me.
+	Performers *[]string `json:"performers,omitempty"`
 }
 
 // ConfirmRequest defines model for ConfirmRequest.
@@ -1418,6 +1598,11 @@ type SetupStatus struct {
 	SetupEnabled bool `json:"setupEnabled"`
 }
 
+// SkipChoreRequest defines model for SkipChoreRequest.
+type SkipChoreRequest struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
 // Task defines model for Task.
 type Task struct {
 	Assignees   []string     `json:"assignees"`
@@ -1584,6 +1769,15 @@ type GroupChangesParams struct {
 	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListChoreOccurrencesParams defines parameters for ListChoreOccurrences.
+type ListChoreOccurrencesParams struct {
+	Tab  ListChoreOccurrencesParamsTab `form:"tab" json:"tab"`
+	Mine *bool                         `form:"mine,omitempty" json:"mine,omitempty"`
+}
+
+// ListChoreOccurrencesParamsTab defines parameters for ListChoreOccurrences.
+type ListChoreOccurrencesParamsTab string
+
 // GetHomeParams defines parameters for GetHome.
 type GetHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -1633,6 +1827,12 @@ type CreateCalendarJSONRequestBody = CreateCalendarRequest
 
 // EditCalendarJSONRequestBody defines body for EditCalendar for application/json ContentType.
 type EditCalendarJSONRequestBody = EditCalendarRequest
+
+// CompleteChoreOccurrenceJSONRequestBody defines body for CompleteChoreOccurrence for application/json ContentType.
+type CompleteChoreOccurrenceJSONRequestBody = CompleteChoreRequest
+
+// SkipChoreOccurrenceJSONRequestBody defines body for SkipChoreOccurrence for application/json ContentType.
+type SkipChoreOccurrenceJSONRequestBody = SkipChoreRequest
 
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest
@@ -1693,6 +1893,9 @@ type EditTaskJSONRequestBody = EditTaskRequest
 
 // AssignTaskJSONRequestBody defines body for AssignTask for application/json ContentType.
 type AssignTaskJSONRequestBody = AssignTaskRequest
+
+// ConfigureChoreJSONRequestBody defines body for ConfigureChore for application/json ContentType.
+type ConfigureChoreJSONRequestBody = ChoreSettings
 
 // CompleteTaskJSONRequestBody defines body for CompleteTask for application/json ContentType.
 type CompleteTaskJSONRequestBody = TaskChangeRequest

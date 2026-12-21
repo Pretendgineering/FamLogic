@@ -3586,6 +3586,418 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/chore:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChore
+      summary: A chore's settings
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: configureChore
+      summary: Turn a recurring task into a chore, or change how it is done
+      description: Needs the assign grant. Rotating and random assignment are still being built and are refused. The task keeps the repeat rule, so its kind stays derived.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChoreSettings'
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireChore
+      summary: Stop a chore making new occurrences
+      description: Needs the assign grant. History and the task stay; this is how to pause one without deleting its schedule.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Retired (or already retired).
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChoreOccurrences
+      summary: Chores to do, or recent history
+      description: Only occurrences of chores I can see. Tab open is what is still to do, soonest deadline first; tab done is recent completed, skipped and missed, newest first.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tab
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [open, done]
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: The occurrences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrenceList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChoreOccurrence
+      summary: One occurrence with its history
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The occurrence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/complete:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: completeChoreOccurrence
+      summary: Complete an occurrence
+      description: Needs the complete grant and being on the chore. Recording it for someone else needs the assign grant and is marked as such. The same request, or a second device, returns the one completion that counts; a different person trying a one-person chore that is already done gets 409.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteChoreRequest'
+      responses:
+        '200':
+          description: The occurrence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '409':
+          description: Someone already did it, or it is no longer open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '425':
+          description: It does not open until later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/undo:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: undoChoreCompletion
+      summary: Take back a completion
+      description: The performer, whoever recorded it, or someone with the assign grant. Undoing twice does nothing the second time.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The occurrence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/skip:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: skipChoreOccurrence
+      summary: Set one occurrence aside
+      description: Needs the assign grant. A completed occurrence must be undone first, and a missed one stays missed.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkipChoreRequest'
+      responses:
+        '200':
+          description: The occurrence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '409':
+          description: It is no longer open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, chore or occurrence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -4960,3 +5372,125 @@ components:
           items:
             type: string
           description: Calendar ids I have switched off.
+    ChoreSettings:
+      type: object
+      required: [mode, members, zone, start, rule]
+      properties:
+        choreId:
+          type: string
+          readOnly: true
+        mode:
+          type: string
+          enum: [fixed, individual, shared, collaborative, open, random, rotating]
+        members:
+          type: array
+          description: Who may do it. Fixed takes exactly one; individual makes one copy for each.
+          items:
+            type: string
+        zone:
+          type: string
+          description: IANA time zone the schedule is written in.
+        start:
+          type: string
+          description: Wall-clock start of the first occurrence in the zone, such as 2026-12-20T09:00:00.
+        rule:
+          type: string
+          description: RFC 5545 repeat rule.
+        opensBeforeMinutes:
+          type: integer
+          minimum: 0
+        dueAfterMinutes:
+          type: integer
+          minimum: 1
+        retired:
+          type: boolean
+          readOnly: true
+        updatedAt:
+          type: string
+          readOnly: true
+    ChoreCompletion:
+      type: object
+      required: [id, performers, recordedBy, onBehalf, at]
+      properties:
+        id:
+          type: string
+        performers:
+          type: array
+          items:
+            type: string
+        recordedBy:
+          type: string
+        onBehalf:
+          type: boolean
+        note:
+          type: string
+        at:
+          type: string
+    ChoreEntry:
+      type: object
+      required: [at, by, action]
+      properties:
+        at:
+          type: string
+        by:
+          type: string
+        action:
+          type: string
+          enum: [created, completed, undone, skipped, missed]
+        note:
+          type: string
+    ChoreOccurrence:
+      type: object
+      required: [id, choreId, title, key, status, startsAt, dueAt, opensAt]
+      properties:
+        id:
+          type: string
+        choreId:
+          type: string
+        title:
+          type: string
+        key:
+          type: string
+        assignee:
+          type: string
+        status:
+          type: string
+          enum: [open, completed, skipped, missed]
+        startsAt:
+          type: string
+        dueAt:
+          type: string
+        opensAt:
+          type: string
+        completion:
+          $ref: '#/components/schemas/ChoreCompletion'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoreEntry'
+    ChoreOccurrenceList:
+      type: object
+      required: [occurrences]
+      properties:
+        occurrences:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoreOccurrence'
+    CompleteChoreRequest:
+      type: object
+      required: [changeId]
+      properties:
+        changeId:
+          type: string
+        performers:
+          type: array
+          description: Who did the work. Empty means me.
+          items:
+            type: string
+        note:
+          type: string
+    SkipChoreRequest:
+      type: object
+      properties:
+        reason:
+          type: string
