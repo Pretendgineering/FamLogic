@@ -357,6 +357,20 @@
       ]
     },
     {
+      "id": "dietary",
+      "label": "Dietary tags",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "recipes",
       "label": "Recipes",
       "actions": [
@@ -581,6 +595,15 @@
           "create_shared",
           "edit_shared"
         ],
+        "dietary": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "delete_shared",
+          "restore"
+        ],
         "recipes": [
           "view",
           "create_personal",
@@ -713,6 +736,12 @@
         "wakeclock": [
           "view"
         ],
+        "dietary": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
+        ],
         "recipes": [
           "view",
           "create_personal"
@@ -807,6 +836,12 @@
         ],
         "wakeclock": [
           "view"
+        ],
+        "dietary": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
         ],
         "recipes": [
           "view"
@@ -982,6 +1017,12 @@
         ],
         "wakeclock": [
           "view"
+        ],
+        "dietary": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
         ],
         "recipes": [
           "view",

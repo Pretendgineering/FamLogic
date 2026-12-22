@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/board"
+	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/polls"
 	"github.com/pretendgineering/famlogic/server/internal/records"
@@ -71,6 +72,32 @@ func TestPollsAPI(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 }
+
+// A poll on a Feed post needs the same permission as posting there: an adult
+// can make one, a younger child can vote but not make one.
+func TestPollsOnFeedPost(t *testing.T) {
+	fx := newCalFx(t)
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now),
+		Feed: &feed.Service{Records: fx.cal.Records}, Polls: &polls.Service{Records: fx.cal.Records, DB: fx.cal.DB}})
+	g := fx.g
+	var post FeedPost
+	_ = json.Unmarshal(do(h, "POST", g+"/feed/posts", fx.rt.Token, map[string]any{"text": "Movie night?", "changeId": "fp1"}).Body.Bytes(), &post)
+	var p Poll
+	rec := do(h, "POST", g+"/polls", fx.rt.Token, map[string]any{"hostId": post.Id, "question": "Which movie?", "options": []string{"Cars", "Up"}, "changeId": "fpp1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &p)
+	if rec.Code != 201 || p.Id == "" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/polls", fx.ct.Token, map[string]any{"hostId": post.Id, "question": "x", "options": []string{"a", "b"}, "changeId": "fpp2"}); rec.Code != 403 {
+		t.Fatalf("a young child made a poll on a post: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", g+"/polls/"+p.Id+"/vote", fx.ct.Token, map[string]any{"choices": []string{p.Options[0].Id}}); rec.Code != 200 {
+		t.Fatalf("the child could not vote: %d %s", rec.Code, rec.Body)
+	}
+	var list PollList
+	_ = json.Unmarshal(do(h, "GET", g+"/polls?hostId="+post.Id, fx.ct.Token, nil).Body.Bytes(), &list)
+	if len(list.Polls) != 1 {
+		t.Fatalf("%d polls", len(list.Polls))
 
 type fakeDest struct{ calls int }
 

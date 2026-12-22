@@ -4,3 +4,4 @@
 | S21 task 7 | The Feed gets comments and emoji reactions on posts (web and API), and Activity entries age out after 90 days with the source record untouched. Next: per-group retention settings, search and filtering, then the Bulletin Board extras. |
 | S21 task 8 | Bulletin Board required reading: a notice can ask for acknowledgement, readers acknowledge on purpose, and only the author sees who has. Next: per-board Home tiles, polls on posts and notices, per-group feed retention. |
 | S21 owner decision | Taylor confirmed adults-only posting for the Feed and Board as the default preset (see the decision file of the same date); the teenager and child presets stay read and react only. |
+| S21 task 9 | Polls on Feed posts (web link under each post; the server already allowed it). Polls on calendar events wait for audience re-alignment of a poll when its event's sharing changes. |

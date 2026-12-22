@@ -1374,6 +1374,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/dietary-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List dietary tags
+         * @description The tags I may see, optionally for one person. Expired temporary tags are left out.
+         */
+        get: operations["listDietaryTags"];
+        put?: never;
+        /**
+         * Tag a person
+         * @description Someone who may edit shared tags can tag anyone; anyone else only their own card.
+         */
+        post: operations["createDietaryTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/dietary-tags/{tagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tagId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a tag
+         * @description Name, level or end date.
+         */
+        put: operations["updateDietaryTag"];
+        post?: never;
+        /** Remove a tag */
+        delete: operations["deleteDietaryTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/dietary-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check ingredients against diners
+         * @description Matches the diners' tags against ingredient names. Never says a meal is safe: ingredients it cannot place come back as unchecked. Needs the right to view dietary tags.
+         */
+        post: operations["checkDietary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets": {
         parameters: {
             query?: never;
@@ -6759,6 +6831,63 @@ export interface components {
             planned: components["schemas"]["MeetingPlanned"][];
             unassigned: components["schemas"]["MeetingPlanned"][];
             minutes: string;
+        };
+        DietaryTag: {
+            id: string;
+            revision: number;
+            /** @description A profile id. */
+            person: string;
+            /** @enum {string} */
+            kind: "allergy" | "intolerance" | "religious" | "ethical" | "dislike" | "custom";
+            label: string;
+            /** @enum {string} */
+            level: "required" | "strong" | "ordinary";
+            /** @description A date for a temporary tag, else empty. */
+            until: string;
+            /** @enum {string} */
+            source: "self" | "planner" | "rsvp";
+        };
+        DietaryTagList: {
+            tags: components["schemas"]["DietaryTag"][];
+        };
+        CreateDietaryTagRequest: {
+            person: string;
+            /** @enum {string} */
+            kind: "allergy" | "intolerance" | "religious" | "ethical" | "dislike" | "custom";
+            label: string;
+            /** @enum {string} */
+            level: "required" | "strong" | "ordinary";
+            until?: string;
+            /** @enum {string} */
+            source?: "self" | "planner" | "rsvp";
+            changeId: string;
+        };
+        UpdateDietaryTagRequest: {
+            baseRevision: number;
+            label?: string;
+            /** @enum {string} */
+            level?: "required" | "strong" | "ordinary";
+            until?: string;
+            changeId: string;
+        };
+        DietaryCheckRequest: {
+            /** @description Profile ids of the people at the table. */
+            diners: string[];
+            ingredients: string[];
+        };
+        DietaryConflict: {
+            ingredient: string;
+            person: string;
+            tag: string;
+            label: string;
+            kind: string;
+            level: string;
+        };
+        DietaryCheckResult: {
+            conflicts: components["schemas"]["DietaryConflict"][];
+            unchecked: string[];
+            diners: number;
+            note: string;
         };
         MaintenanceRule: {
             id: string;
@@ -12911,6 +13040,283 @@ export interface operations {
             };
             /** @description Some tasks could not be made; close again. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDietaryTags: {
+        parameters: {
+            query?: {
+                person?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietaryTagList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createDietaryTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDietaryTagRequest"];
+            };
+        };
+        responses: {
+            /** @description The tag. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietaryTag"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateDietaryTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDietaryTagRequest"];
+            };
+        };
+        responses: {
+            /** @description The tag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietaryTag"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDietaryTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Moved to the recycle bin. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkDietary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DietaryCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietaryCheckResult"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, person or tag, or I may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

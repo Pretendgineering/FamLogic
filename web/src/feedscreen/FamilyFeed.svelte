@@ -152,7 +152,7 @@
           <li>
             <div class="meta"><strong>{nameOf(p.author)}</strong> <span class="quiet">{when(p.posted)}</span></div>
             <p class="body">{p.text}</p>
-            <PostTalk {api} {group} post={p} {canInteract} {nameOf} onchange={changed} />
+            <PostTalk {api} {group} post={p} {canInteract} {nameOf} {members} onchange={changed} />
             {#if p.canRemove}<button class="link" type="button" onclick={() => remove(p)} aria-label={`Remove post by ${nameOf(p.author)}`}>Remove</button>{/if}
           </li>
         {/each}
@@ -167,7 +167,7 @@
             {#if r.post}
               <div class="meta"><strong>{nameOf(r.post.author)}</strong> <span class="quiet">{when(r.post.posted)}</span></div>
               <p class="body">{r.post.text}</p>
-              <PostTalk {api} {group} post={r.post} {canInteract} {nameOf} onchange={changed} />
+              <PostTalk {api} {group} post={r.post} {canInteract} {nameOf} {members} onchange={changed} />
               {#if r.post.canRemove}<button class="link" type="button" onclick={() => remove(r.post!)} aria-label={`Remove post by ${nameOf(r.post.author)}`}>Remove</button>{/if}
             {:else if r.activity}
               <div class="meta"><span class="quiet">{when(r.activity.at)}</span></div>
