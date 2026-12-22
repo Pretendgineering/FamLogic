@@ -28,7 +28,7 @@ page.on('console', (m) => lines.push(m.text()));
 const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
 const dayOf = (n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let linked = '';
-let meals = [{ id: 'ml1', day: dayOf(1), slot: 'Dinner', title: 'Soup', servings: 4 }];
+let meals = [{ id: 'ml1', day: dayOf(1), slot: 'Dinner', title: 'Soup', servings: 4 }, { id: 'ml2', day: dayOf(5), slot: 'Lunch', title: 'Satay', servings: 4, recipeId: 'rc1', recipeRev: 1 }];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -40,7 +40,9 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
   if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
   if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }] });
-  if (u.pathname === '/v1/groups/g1/recipes') return json({ recipes: [] });
+  if (u.pathname === '/v1/groups/g1/recipes') return json({ recipes: [{ id: 'rc1', ownerId: 'm1', audience: 'group', rev: 1, latestRev: 1, title: 'Satay', servings: 4, canEdit: true, ingredients: [{ name: 'Peanut butter', quantity: 100, unit: 'g' }, { name: 'Rice', quantity: 200, unit: 'g' }], steps: ['Cook.'] }] });
+  if (u.pathname === '/v1/groups/g1/profiles') return json({ profiles: [{ id: 'pr1', name: 'Sam', preferredName: 'Sam', species: '', memorial: false }, { id: 'pr2', name: 'Biscuit', preferredName: 'Biscuit', species: 'Dog', memorial: false }] });
+  if (u.pathname === '/v1/groups/g1/dietary-check') { const b = req.postDataJSON(); calls.push(`DIET ${b.diners.join('+')}`); return json({ conflicts: [{ ingredient: 'Peanut butter', person: 'pr1', tag: 't1', label: 'peanuts', kind: 'allergy', level: 'required' }], unchecked: ['Rice'], diners: b.diners.length, note: 'Matching is by ingredient name only.' }); }
   if (u.pathname === '/v1/groups/g1/meals/slots') return json({ slots: ['Breakfast', 'Lunch', 'Dinner'] });
   if (u.pathname === '/v1/groups/g1/meals/shopping-preview') return json({ lines: [] });
   if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'GET') return json({ meals });
@@ -79,6 +81,13 @@ await page.locator('.meals .chip', { hasText: 'Soup' }).focus();
 await page.keyboard.press('Alt+ArrowLeft');
 await page.waitForTimeout(400);
 check(calls.includes(`PATCH ${dayOf(2)}|Dinner`), `Alt and an arrow moves the meal: ${calls.join(',')}`);
+await page.locator('.meals .chip', { hasText: 'Satay' }).click();
+await page.waitForSelector('dialog[open] button:has-text("Check this meal against food tags")');
+await page.click('dialog[open] button:has-text("Check this meal against food tags")');
+await page.waitForSelector('dialog[open] >> text=Must avoid peanuts');
+check(calls.includes('DIET pr1'), 'only the person card is checked, not the pet: ' + calls.join(','));
+check(await page.isVisible('dialog[open] >> text=Not checked, so not clear: Rice'), 'an unplaced ingredient is not called clear');
+await page.keyboard.press('Escape');
 await page.selectOption('.meals select >> nth=0', 'ch1');
 await page.waitForSelector('.meals button:has-text("Choose cooks for this week")');
 check(calls.includes('LINK ch1'), 'choosing a chore links its rotation');

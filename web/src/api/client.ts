@@ -86,6 +86,7 @@ export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type Tracker = components['schemas']['Tracker'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
+export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
 export type PantryAdjustment = components['schemas']['PantryAdjustment'];
@@ -513,6 +514,7 @@ export class Api {
     this.call<Tracker>('POST', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries`, body);
   removeTrackerEntry = (groupId: string, id: string, entryId: string) =>
     this.call<Tracker>('DELETE', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`);
+  dietaryCheck = (groupId: string, diners: string[], ingredients: string[]) => this.call<DietaryCheckResult>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-check`, { diners, ingredients });
   private pantryPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/pantry`;
   pantry = (groupId: string) => this.call<{ items: PantryItem[] }>('GET', this.pantryPath(groupId));
   addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);
