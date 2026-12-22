@@ -83,4 +83,3 @@ func newFx(t *testing.T) (*fx, context.Context) {
 	f.c = &Service{Records: f.rs, Now: clock}
 	return f, ctx
 }
-
