@@ -45,6 +45,9 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go test -race ./...
+      # A Raspberry Pi or another ARM64 home server must be able to build and run the same server.
+      - name: the server builds for ARM64 (no C compiler needed)
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/famlogic
 
   web:
     name: web typecheck, test, build

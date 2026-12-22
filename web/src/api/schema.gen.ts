@@ -777,6 +777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/server/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One line on how the server is doing
+         * @description For the server health Home tile. Server Admins only, and it does not need Server Admin Mode, because it says only whether something needs attention. Details are on /v1/server/status.
+         */
+        get: operations["serverHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/server/status": {
         parameters: {
             query?: never;
@@ -4473,6 +4493,14 @@ export interface components {
         };
         ResetOverridesRequest: {
             grants: components["schemas"]["GrantRef"][];
+        };
+        ServerHealth: {
+            /** @enum {string} */
+            state: "ok" | "attention";
+            /** @description How many things need attention. The sentences are on the server status. */
+            problemCount: number;
+            /** Format: date-time */
+            newestBackupAt?: string;
         };
         ServerStatus: {
             version: string;
@@ -8454,6 +8482,44 @@ export interface operations {
             };
             /** @description No such member. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    serverHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerHealth"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account is not a Server Admin. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
