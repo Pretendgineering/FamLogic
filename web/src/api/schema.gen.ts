@@ -2414,6 +2414,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chores/fairness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Weekly view of how household work was shared
+         * @description Needs the assign grant, so it is private to authorised adults. Weeks start on Monday and dates are UTC. Members come in the order they joined and are never ranked. Days a person was away are shown and taken off their available days. Adult chores count.
+         */
+        get: operations["getChoreFairness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chores/fairness/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose how the group weighs effort
+         * @description Needs the assign grant.
+         */
+        put: operations["setChoreFairnessMeasure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3225,6 +3269,16 @@ export interface components {
             stars?: number;
             /** @description Hold the stars until an adult with the approve grant verifies the chore. Default false. */
             requiresApproval?: boolean;
+            /** @description Start of a yearly active range as month-day such as 06-01, in the chore's time zone. Give both ends or neither. The range may wrap the new year. Out-of-season runs are not made and history stays. */
+            seasonFrom?: string;
+            /** @description End of the range, inclusive, as month-day such as 08-31. */
+            seasonTo?: string;
+            /** @description Whether the chore is in season now. */
+            readonly inSeason?: boolean;
+            /** @description Estimated minutes, used by the fairness view. */
+            effortMinutes?: number;
+            /** @description Weight for the fairness view. Default 1. */
+            effortWeight?: number;
         };
         /** @description Optional extra stars on an open chore. It starts at base, grows by step every everyMinutes after the start up to max, and is locked in by a claim. Paying it out needs an adult's approval. */
         ChoreBonus: {
@@ -3472,6 +3526,31 @@ export interface components {
         };
         ReasonRequest: {
             reason: string;
+        };
+        FairnessMeasure: {
+            /** @enum {string} */
+            measure: "count" | "minutes" | "weight" | "stars";
+        };
+        ChoreShare: {
+            memberId: string;
+            /** @description Occurrences named to them that week with skipped ones left out */
+            assigned: number;
+            completed: number;
+            missed: number;
+            /** @description What they did in the chosen measure */
+            value: number;
+            /** @description Days away that are not counted against them */
+            excusedDays: number;
+            availableDays: number;
+        };
+        ChoreFairness: {
+            /** @description Monday of the week */
+            from: string;
+            /** @description The next Monday */
+            to: string;
+            /** @enum {string} */
+            measure: "count" | "minutes" | "weight" | "stars";
+            members: components["schemas"]["ChoreShare"][];
         };
     };
     responses: never;
@@ -11090,6 +11169,131 @@ export interface operations {
             };
             /** @description No longer open, or already offered. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChoreFairness: {
+        parameters: {
+            query?: {
+                /** @description Any date in the week, as YYYY-MM-DD. Default this week. */
+                week?: string;
+                /** @description Default is the group's choice. */
+                measure?: "count" | "minutes" | "weight" | "stars";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoreFairness"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setChoreFairnessMeasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FairnessMeasure"];
+            };
+        };
+        responses: {
+            /** @description The measure now in use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FairnessMeasure"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

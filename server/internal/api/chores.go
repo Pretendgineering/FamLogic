@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -32,6 +33,8 @@ type ChoreService interface {
 	RemoveAbsence(ctx context.Context, a records.Actor, id string) error
 	Absences(ctx context.Context, a records.Actor) ([]chores.Absence, error)
 	Pending(ctx context.Context, a records.Actor) ([]chores.PendingCredit, error)
+	Fairness(ctx context.Context, a records.Actor, weekOf, measure string) (chores.Fairness, error)
+	SetFairnessMeasure(ctx context.Context, a records.Actor, measure string) (string, error)
 	Offer(ctx context.Context, a records.Actor, occID, recipient string, amount int, note, changeID string) (chores.Trade, error)
 	Trades(ctx context.Context, a records.Actor) ([]chores.Trade, error)
 	AcceptTrade(ctx context.Context, a records.Actor, id string) (chores.Trade, error)
@@ -60,6 +63,9 @@ func apiChoreSettings(s chores.Settings) ChoreSettings {
 		b := ChoreBonus{Base: &s.BonusBase, Step: &s.BonusStep, EveryMinutes: &s.BonusEveryMin, Max: &s.BonusMax}
 		out.Bonus = &b
 	}
+	em, ew, in := s.EffortMin, s.EffortWeight, chores.InSeason(s.SeasonFrom, s.SeasonTo, time.Now().UTC().Format("2006-01-02T15:04:05"))
+	out.EffortMinutes, out.EffortWeight, out.InSeason = &em, &ew, &in
+	out.SeasonFrom, out.SeasonTo = optional(s.SeasonFrom), optional(s.SeasonTo)
 	st, ra := s.Stars, s.RequiresApproval
 	out.Stars, out.RequiresApproval = &st, &ra
 	fb := s.FallbackAfterMin
@@ -203,6 +209,18 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			set.Stars = *in.Stars
 		}
 		set.RequiresApproval = in.RequiresApproval != nil && *in.RequiresApproval
+		if in.SeasonFrom != nil {
+			set.SeasonFrom = *in.SeasonFrom
+		}
+		if in.SeasonTo != nil {
+			set.SeasonTo = *in.SeasonTo
+		}
+		if in.EffortMinutes != nil {
+			set.EffortMin = *in.EffortMinutes
+		}
+		if in.EffortWeight != nil {
+			set.EffortWeight = *in.EffortWeight
+		}
 		if in.FallbackAfterMinutes != nil {
 			set.FallbackAfterMin = *in.FallbackAfterMinutes
 		}
@@ -503,4 +521,36 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 	}
 	withReason("reject", cs.RejectTrade)
 	withReason("reverse", cs.ReverseTrade)
+	mux.HandleFunc("GET /v1/groups/{groupId}/chores/fairness", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		f, err := cs.Fairness(r.Context(), a, r.URL.Query().Get("week"), r.URL.Query().Get("measure"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChoreFairness{From: f.From, To: f.To, Measure: ChoreFairnessMeasure(f.Measure), Members: make([]ChoreShare, 0, len(f.Members))}
+		for _, m := range f.Members {
+			out.Members = append(out.Members, ChoreShare{MemberId: m.MemberID, Assigned: m.Assigned, Completed: m.Completed, Missed: m.Missed, Value: m.Value, ExcusedDays: m.ExcusedDays, AvailableDays: m.AvailableDays})
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/chores/fairness/measure", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in FairnessMeasure
+		if !decode(w, r, &in) {
+			return
+		}
+		m, err := cs.SetFairnessMeasure(r.Context(), a, string(in.Measure))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, FairnessMeasure{Measure: FairnessMeasureMeasure(m)})
+	}))
 }

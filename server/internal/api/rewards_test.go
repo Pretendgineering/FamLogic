@@ -221,4 +221,24 @@ func TestRewardsAPI(t *testing.T) {
 	if rec := do(h, "POST", "/v1/groups/"+cedar.GroupID+"/chores/occurrences/nope/trade", ct.Token, map[string]any{"recipient": mem["Robin"], "changeId": "t1"}); rec.Code != 404 {
 		t.Fatalf("offer on nothing: %d", rec.Code)
 	}
+	// Fairness is for authorised adults only.
+	fg := "/v1/groups/" + cedar.GroupID + "/chores/fairness"
+	if rec := do(h, "GET", fg, ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("a child read the fairness view: %d", rec.Code)
+	}
+	var fair ChoreFairness
+	rec = do(h, "GET", fg+"?measure=count", rt.Token, nil)
+	read(rec.Body.Bytes(), &fair)
+	if rec.Code != 200 || len(fair.Members) != 3 {
+		t.Fatalf("fairness: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", fg+"?measure=speed", rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("unknown measure: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", fg+"/measure", ct.Token, map[string]any{"measure": "minutes"}); rec.Code != 403 {
+		t.Fatalf("a child set the measure: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", fg+"/measure", rt.Token, map[string]any{"measure": "minutes"}); rec.Code != 200 {
+		t.Fatalf("set measure: %d", rec.Code)
+	}
 }

@@ -6125,6 +6125,114 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/fairness:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChoreFairness
+      summary: Weekly view of how household work was shared
+      description: Needs the assign grant, so it is private to authorised adults. Weeks start on Monday and dates are UTC. Members come in the order they joined and are never ranked. Days a person was away are shown and taken off their available days. Adult chores count.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: week
+          in: query
+          description: Any date in the week, as YYYY-MM-DD. Default this week.
+          schema:
+            type: string
+        - name: measure
+          in: query
+          description: Default is the group's choice.
+          schema:
+            type: string
+            enum: [count, minutes, weight, stars]
+      responses:
+        '200':
+          description: The week.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreFairness'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/fairness/measure:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChoreFairnessMeasure
+      summary: Choose how the group weighs effort
+      description: Needs the assign grant.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FairnessMeasure'
+      responses:
+        '200':
+          description: The measure now in use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FairnessMeasure'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -7762,6 +7870,26 @@ components:
         requiresApproval:
           type: boolean
           description: Hold the stars until an adult with the approve grant verifies the chore. Default false.
+        seasonFrom:
+          type: string
+          description: Start of a yearly active range as month-day such as 06-01, in the chore's time zone. Give both ends or neither. The range may wrap the new year. Out-of-season runs are not made and history stays.
+        seasonTo:
+          type: string
+          description: End of the range, inclusive, as month-day such as 08-31.
+        inSeason:
+          type: boolean
+          readOnly: true
+          description: Whether the chore is in season now.
+        effortMinutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: Estimated minutes, used by the fairness view.
+        effortWeight:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: Weight for the fairness view. Default 1.
     ChoreBonus:
       type: object
       description: Optional extra stars on an open chore. It starts at base, grows by step every everyMinutes after the start up to max, and is locked in by a claim. Paying it out needs an adult's approval.
@@ -8153,3 +8281,30 @@ components:
       required: [reason]
       properties:
         reason: {type: string, maxLength: 300}
+    FairnessMeasure:
+      type: object
+      required: [measure]
+      properties:
+        measure: {type: string, enum: [count, minutes, weight, stars]}
+    ChoreShare:
+      type: object
+      required: [memberId, assigned, completed, missed, value, excusedDays, availableDays]
+      properties:
+        memberId: {type: string}
+        assigned: {type: integer, description: Occurrences named to them that week with skipped ones left out}
+        completed: {type: integer}
+        missed: {type: integer}
+        value: {type: integer, description: What they did in the chosen measure}
+        excusedDays: {type: integer, description: Days away that are not counted against them}
+        availableDays: {type: integer}
+    ChoreFairness:
+      type: object
+      required: [from, to, measure, members]
+      properties:
+        from: {type: string, description: Monday of the week}
+        to: {type: string, description: The next Monday}
+        measure: {type: string, enum: [count, minutes, weight, stars]}
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoreShare'
