@@ -140,6 +140,13 @@ class GalleryTest {
         gallery("wake-adult") { org.famlogic.feature.wake.WakePanel(m, "m-g1", { java.time.Instant.parse("2026-12-22T12:00:00Z") }, ticking = false) }
     }
 
+    @Test fun recipes() {
+        val b = org.famlogic.feature.recipes.FakeRecipes()
+        val m = org.famlogic.core.recipes.RecipesModel({ b }, scope).also { it.open("g1") }
+        m.toggle(kotlinx.coroutines.runBlocking { b.list("g1") }.first())
+        gallery("recipes") { org.famlogic.feature.recipes.RecipesCard(m) }
+    }
+
     @Test fun timers() {
         val b = org.famlogic.feature.timers.FakeTimers()
         val m = TimersModel({ b }, scope).also { it.open("g1", "m-g1") }

@@ -384,6 +384,26 @@ class ServerRoundTripTest {
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)
+        recipesRoundTrip(b, gid)
+    }
+
+    private suspend fun recipesRoundTrip(b: ApiBackend, gid: String) {
+        val r = b.recipes
+        val g = org.famlogic.core.api.models.RecipeIngredient("Pasta", quantity = 200.0, unit = "g")
+        val salt = org.famlogic.core.api.models.RecipeIngredient("Salt", toTaste = true)
+        r.save(gid, null, org.famlogic.core.api.models.SaveRecipeRequest("Tomato pasta", 4, listOf(g, salt), listOf("Boil.", "Sauce."), true))
+        val made = r.list(gid).single { it.title == "Tomato pasta" }
+        assertEquals(4, made.servings)
+        val scaled = r.scale(gid, made.id, 8)
+        assertEquals(400.0, scaled.first { it.name == "Pasta" }.quantity!!, 0.001)
+        assertEquals(true, scaled.first { it.name == "Salt" }.toTaste)
+        assertEquals(4, r.list(gid).single { it.id == made.id }.servings) // scaling never saves
+        r.save(gid, made, org.famlogic.core.api.models.SaveRecipeRequest("Tomato pasta", 6, listOf(g, salt), listOf("Boil."), true))
+        val revised = r.list(gid).single { it.id == made.id }
+        assertEquals(6, revised.servings)
+        assertTrue(revised.rev > made.rev)
+        r.retire(gid, made.id)
+        assertTrue(r.list(gid).none { it.id == made.id })
     }
 
     private suspend fun timelinesAndWakeRoundTrip(b: ApiBackend, gid: String, mine: String) {
