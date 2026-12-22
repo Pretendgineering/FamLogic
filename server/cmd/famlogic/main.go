@@ -39,6 +39,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
+	"github.com/pretendgineering/famlogic/server/internal/pantry"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/push"
@@ -224,7 +225,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
-	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc}
+	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
+	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
 		if toolID == timers.Tool {
@@ -292,6 +294,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Timers:             timerSvc,
 			Recipes:            recipeSvc,
 			Meals:              mealSvc,
+			Pantry:             pantrySvc,
+			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,
 			WakeClock:          wakeSvc,
 			Routines:           routineSvc,

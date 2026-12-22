@@ -73,6 +73,36 @@ func (e AddRewardRequestApproval) Valid() bool {
 	}
 }
 
+// Defines values for AdjustPantryRequestReason.
+const (
+	Correction AdjustPantryRequestReason = "correction"
+	Discarded  AdjustPantryRequestReason = "discarded"
+	Donated    AdjustPantryRequestReason = "donated"
+	Frozen     AdjustPantryRequestReason = "frozen"
+	Purchase   AdjustPantryRequestReason = "purchase"
+	Used       AdjustPantryRequestReason = "used"
+)
+
+// Valid indicates whether the value is a known member of the AdjustPantryRequestReason enum.
+func (e AdjustPantryRequestReason) Valid() bool {
+	switch e {
+	case Correction:
+		return true
+	case Discarded:
+		return true
+	case Donated:
+		return true
+	case Frozen:
+		return true
+	case Purchase:
+		return true
+	case Used:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupDestinationLastState.
 const (
 	BackupStateNever          BackupDestinationLastState = "never"
@@ -2279,6 +2309,14 @@ type AddMaintenanceRenewalRequest struct {
 // AddMaintenanceRenewalRequestKind defines model for AddMaintenanceRenewalRequest.Kind.
 type AddMaintenanceRenewalRequestKind string
 
+// AddPantryItemRequest defines model for AddPantryItemRequest.
+type AddPantryItemRequest struct {
+	Category *string `json:"category,omitempty"`
+	Location *string `json:"location,omitempty"`
+	Name     string  `json:"name"`
+	Unit     *string `json:"unit,omitempty"`
+}
+
 // AddRewardRequest defines model for AddRewardRequest.
 type AddRewardRequest struct {
 	// Approval Default required.
@@ -2289,6 +2327,16 @@ type AddRewardRequest struct {
 
 // AddRewardRequestApproval Default required.
 type AddRewardRequestApproval string
+
+// AdjustPantryRequest defines model for AdjustPantryRequest.
+type AdjustPantryRequest struct {
+	Delta  float64                   `json:"delta"`
+	Note   *string                   `json:"note,omitempty"`
+	Reason AdjustPantryRequestReason `json:"reason"`
+}
+
+// AdjustPantryRequestReason defines model for AdjustPantryRequest.Reason.
+type AdjustPantryRequestReason string
 
 // AdjustStarsRequest defines model for AdjustStarsRequest.
 type AdjustStarsRequest struct {
@@ -3075,6 +3123,11 @@ type CompleteChoreRequest struct {
 
 	// Performers Who did the work. Empty means me.
 	Performers *[]string `json:"performers,omitempty"`
+}
+
+// ConfirmPurchaseRequest defines model for ConfirmPurchaseRequest.
+type ConfirmPurchaseRequest struct {
+	Lines []PurchaseLine `json:"lines"`
 }
 
 // ConfirmRecoveryKitRequest defines model for ConfirmRecoveryKitRequest.
@@ -4256,6 +4309,37 @@ type PairingCode struct {
 	Id        string    `json:"id"`
 }
 
+// PantryAdjustment defines model for PantryAdjustment.
+type PantryAdjustment struct {
+	At     string  `json:"at"`
+	By     string  `json:"by"`
+	Delta  float64 `json:"delta"`
+	Id     string  `json:"id"`
+	ItemId string  `json:"itemId"`
+	Note   *string `json:"note,omitempty"`
+	Reason string  `json:"reason"`
+}
+
+// PantryAdjustmentList defines model for PantryAdjustmentList.
+type PantryAdjustmentList struct {
+	Adjustments []PantryAdjustment `json:"adjustments"`
+}
+
+// PantryItem defines model for PantryItem.
+type PantryItem struct {
+	Category *string `json:"category,omitempty"`
+	Id       string  `json:"id"`
+	Location *string `json:"location,omitempty"`
+	Name     string  `json:"name"`
+	Quantity float64 `json:"quantity"`
+	Unit     *string `json:"unit,omitempty"`
+}
+
+// PantryList defines model for PantryList.
+type PantryList struct {
+	Items []PantryItem `json:"items"`
+}
+
 // PasswordRequest defines model for PasswordRequest.
 type PasswordRequest struct {
 	Password string `json:"password"`
@@ -4482,6 +4566,14 @@ type ProfileSection struct {
 	// Title Set for custom sections; empty otherwise.
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// PurchaseLine defines model for PurchaseLine.
+type PurchaseLine struct {
+	Location *string `json:"location,omitempty"`
+	Name     string  `json:"name"`
+	Quantity float64 `json:"quantity"`
+	Unit     *string `json:"unit,omitempty"`
 }
 
 // PushKey defines model for PushKey.
@@ -4883,6 +4975,20 @@ type SaveWakeScheduleRequest struct {
 type ScaledIngredients struct {
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Servings    int                `json:"servings"`
+}
+
+// SendToChecklistRequest defines model for SendToChecklistRequest.
+type SendToChecklistRequest struct {
+	Days      *int   `json:"days,omitempty"`
+	From      string `json:"from"`
+	OnlyShort *bool  `json:"onlyShort,omitempty"`
+	TaskId    string `json:"taskId"`
+}
+
+// SendToChecklistResult defines model for SendToChecklistResult.
+type SendToChecklistResult struct {
+	Added   int `json:"added"`
+	Skipped int `json:"skipped"`
 }
 
 // ServerHealth defines model for ServerHealth.
@@ -5777,6 +5883,9 @@ type LogMaintenanceServiceJSONRequestBody = LogMaintenanceServiceRequest
 // PlanMealJSONRequestBody defines body for PlanMeal for application/json ContentType.
 type PlanMealJSONRequestBody = PlanMealRequest
 
+// SendMealsToChecklistJSONRequestBody defines body for SendMealsToChecklist for application/json ContentType.
+type SendMealsToChecklistJSONRequestBody = SendToChecklistRequest
+
 // SetMealSlotsJSONRequestBody defines body for SetMealSlots for application/json ContentType.
 type SetMealSlotsJSONRequestBody = MealSlots
 
@@ -5800,6 +5909,15 @@ type SetMemberPresetJSONRequestBody = SetPresetRequest
 
 // SetMembershipSuspensionJSONRequestBody defines body for SetMembershipSuspension for application/json ContentType.
 type SetMembershipSuspensionJSONRequestBody = SetSuspensionRequest
+
+// AddPantryItemJSONRequestBody defines body for AddPantryItem for application/json ContentType.
+type AddPantryItemJSONRequestBody = AddPantryItemRequest
+
+// ConfirmPurchaseJSONRequestBody defines body for ConfirmPurchase for application/json ContentType.
+type ConfirmPurchaseJSONRequestBody = ConfirmPurchaseRequest
+
+// AdjustPantryItemJSONRequestBody defines body for AdjustPantryItem for application/json ContentType.
+type AdjustPantryItemJSONRequestBody = AdjustPantryRequest
 
 // CreateGroupPresetJSONRequestBody defines body for CreateGroupPreset for application/json ContentType.
 type CreateGroupPresetJSONRequestBody = CreatePresetRequest

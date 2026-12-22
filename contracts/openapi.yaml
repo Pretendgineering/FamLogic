@@ -12075,6 +12075,337 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPantry
+      summary: What is on hand
+      description: Needs view on pantry. Quantities are worked out from adjustments.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addPantryItem
+      summary: Add a stock item
+      description: Needs create_shared. It starts with no stock.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPantryItemRequest'
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryItem'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/purchases:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: confirmPurchase
+      summary: Record what actually came home
+      description: The confirmed step, since checking a shopping line never changes stock. Needs edit_shared.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmPurchaseRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/{itemId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: retirePantryItem
+      summary: Remove a stock item
+      description: Keeps its history. Needs edit_shared.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/{itemId}/adjustments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPantryAdjustments
+      summary: An item history
+      description: Newest first.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryAdjustmentList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: adjustPantryItem
+      summary: Change stock
+      description: Its own dated event with a reason. Stock never goes below zero. Needs edit_shared.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustPantryRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryItem'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/send-to-checklist:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: sendMealsToChecklist
+      summary: Send the plan ingredients to a checklist
+      description: Each line goes once, so sending again or after moving a meal adds nothing twice. With onlyShort what the pantry covers is left out. No stock changes.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendToChecklistRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendToChecklistResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/timers:
     parameters:
       - name: groupId
@@ -16736,6 +17067,79 @@ components:
       required: [lines]
       properties:
         lines: {type: array, items: {$ref: '#/components/schemas/MealPreviewLine'}}
+    PantryItem:
+      type: object
+      required: [id, name, quantity]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        unit: {type: string}
+        location: {type: string}
+        category: {type: string}
+        quantity: {type: number, format: double}
+    PantryList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PantryItem'}}
+    AddPantryItemRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        unit: {type: string}
+        location: {type: string}
+        category: {type: string}
+    AdjustPantryRequest:
+      type: object
+      required: [delta, reason]
+      properties:
+        delta: {type: number, format: double}
+        reason: {type: string, enum: [purchase, used, discarded, donated, frozen, correction]}
+        note: {type: string}
+    PantryAdjustment:
+      type: object
+      required: [id, itemId, delta, reason, by, at]
+      properties:
+        id: {type: string}
+        itemId: {type: string}
+        delta: {type: number, format: double}
+        reason: {type: string}
+        note: {type: string}
+        by: {type: string}
+        at: {type: string}
+    PantryAdjustmentList:
+      type: object
+      required: [adjustments]
+      properties:
+        adjustments: {type: array, items: {$ref: '#/components/schemas/PantryAdjustment'}}
+    PurchaseLine:
+      type: object
+      required: [name, quantity]
+      properties:
+        name: {type: string}
+        quantity: {type: number, format: double}
+        unit: {type: string}
+        location: {type: string}
+    ConfirmPurchaseRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines: {type: array, items: {$ref: '#/components/schemas/PurchaseLine'}}
+    SendToChecklistRequest:
+      type: object
+      required: [taskId, from]
+      properties:
+        taskId: {type: string}
+        from: {type: string}
+        days: {type: integer}
+        onlyShort: {type: boolean}
+    SendToChecklistResult:
+      type: object
+      required: [added, skipped]
+      properties:
+        added: {type: integer}
+        skipped: {type: integer}
     Timer:
       type: object
       required: [id, ownerId, name, kind, audience, durationSecs, state, remainingSecs, elapsedMs, targets, can]

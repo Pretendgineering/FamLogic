@@ -3,8 +3,11 @@ package meals
 import (
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/pantry"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
 func q(f float64) *float64 { return &f }
@@ -113,5 +116,47 @@ func TestSlotsCooksAndPermissions(t *testing.T) {
 	}
 	if _, err := f.c.Get(ctx, f.robin, e.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("removed: %v", err)
+	}
+}
+
+func TestSendToChecklistAddsEachIngredientOnceAndOnlyWhatIsShort(t *testing.T) {
+	f, ctx := newFx(t)
+	tk := &tasks.Service{DB: f.db, Records: f.rs, Allow: f.c.Allow, Now: func() time.Time { return *f.now }}
+	stock := &pantry.Service{DB: f.db, Allow: f.c.Allow, Clock: func() time.Time { return *f.now }}
+	f.c.Lists, f.c.Stock = tk, stock
+	list, err := tk.Create(ctx, f.robin, tasks.CreateInput{Title: "Shop", Items: []string{"Eggs"}, ChangeID: "c1"})
+	if err != nil || list.Kind != tasks.KindChecklist {
+		t.Fatalf("a checklist: %+v %v", list, err)
+	}
+	r := newRecipe(t, f, "Bread", 2, 200)
+	e, _ := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-22", Slot: "Dinner", RecipeID: r.ID, Servings: 2})
+	added, skipped, err := f.c.SendToChecklist(ctx, f.robin, list.ID, "2026-12-21", 7, false)
+	if err != nil || added != 2 || skipped != 0 {
+		t.Fatalf("both lines go once: %d %d %v", added, skipped, err)
+	}
+	if _, err := f.c.Move(ctx, f.robin, e.ID, "2026-12-24", "Dinner"); err != nil {
+		t.Fatal(err)
+	}
+	added, skipped, _ = f.c.SendToChecklist(ctx, f.robin, list.ID, "2026-12-21", 7, false)
+	if added != 0 || skipped != 2 {
+		t.Fatalf("after moving the meal, sending again adds nothing: %d %d", added, skipped)
+	}
+	got, _ := tk.Get(ctx, f.robin, list.ID)
+	if len(got.Items) != 3 || got.Items[1].Text != "200 g Flour" {
+		t.Fatalf("the checklist keeps Eggs and gains the lines: %+v", got.Items)
+	}
+	// With flour in the pantry, only salt is short.
+	list2, _ := tk.Create(ctx, f.robin, tasks.CreateInput{Title: "Shop 2", Items: []string{"Milk"}, ChangeID: "c2"})
+	if _, err := stock.ConfirmPurchase(ctx, f.robin, []pantry.Purchase{{Name: "Flour", Quantity: 500, Unit: "g"}}); err != nil {
+		t.Fatal(err)
+	}
+	added, _, err = f.c.SendToChecklist(ctx, f.robin, list2.ID, "2026-12-21", 7, true)
+	got2, _ := tk.Get(ctx, f.robin, list2.ID)
+	if err != nil || added != 1 || got2.Items[1].Text != "Salt, to taste" {
+		t.Fatalf("flour is covered by the pantry: %d %+v %v", added, got2.Items, err)
+	}
+	items, _ := stock.Items(ctx, f.robin)
+	if items[0].Quantity != 500 {
+		t.Fatalf("sending to a list never changes stock: %+v", items)
 	}
 }
