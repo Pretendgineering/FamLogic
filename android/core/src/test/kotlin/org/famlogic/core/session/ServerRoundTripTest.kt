@@ -214,7 +214,8 @@ class ServerRoundTripTest {
         // Making a chore: a repeating task plus its settings, in one go.
         chores.makeChore(gid, org.famlogic.core.chores.NewChoreSpec("Water the plants", org.famlogic.core.api.models.ChoreSettings.Mode.shared, emptyList(), "FREQ=WEEKLY", "2026-12-30T09:00:00", "UTC", 1440, 2, false))
         assertTrue(b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Chores).any { it.title == "Water the plants" })
-        fairnessAndHabits(b, gid, groups.single().membershipId)
+        val mineId = groups.single().membershipId
+        fairnessAndHabits(b, gid, mineId)
         val routineBook = b.routines.book(gid, groups.single().membershipId)
         assertTrue(routineBook.runs.isEmpty() && routineBook.bank.isEmpty())
         assertTrue(routineBook.canManage)
@@ -229,6 +230,7 @@ class ServerRoundTripTest {
         assertEquals(1, pr.care(gid, pet.id).size)
         pr.delete(gid, pet.id)
         careCardRoundTrip(b, gid)
+        contactsRoundTrip(b, gid, mineId)
         assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
@@ -276,5 +278,26 @@ class ServerRoundTripTest {
         pr.stopCareCard(gid, card.id)
         assertTrue(pr.careCards(gid, kid.id).single().revokedAt.isNotEmpty())
         pr.delete(gid, kid.id)
+    }
+
+    // Contacts: add one with details, find it, share it, export it, import a file, and a look-alike asks before adding.
+    private suspend fun contactsRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val ct = b.contacts
+        val form = org.famlogic.core.profiles.ContactForm(name = "Dr Lake", relationship = "Vet", emergency = true, notes = "Ask for Pat",
+            rows = listOf(org.famlogic.core.profiles.DetailRow(org.famlogic.core.api.models.ContactDetail.Kind.phone, "Mobile", "07700 900456")))
+        val saved = (ct.save(gid, null, true, form, org.famlogic.core.tasks.newChangeId(), false) as org.famlogic.core.profiles.ContactSaved.Saved).contact
+        assertEquals("Ask for Pat", ct.get(gid, saved.id).notes)
+        assertTrue(ct.save(gid, null, true, form, org.famlogic.core.tasks.newChangeId(), false) is org.famlogic.core.profiles.ContactSaved.Similar)
+        ct.setShared(gid, saved, true)
+        assertTrue(ct.list(gid).single { it.id == saved.id }.shared)
+        val card = ct.vcard(gid, saved.id, false)
+        assertTrue(card.contains("Dr Lake") && !card.contains("Ask for Pat"))
+        val items = ct.previewImport(gid, "BEGIN:VCARD\nVERSION:3.0\nFN:Pat Cedar\nTEL:07700 900789\nEND:VCARD\n")
+        assertEquals("Pat Cedar", items.single().contact.name)
+        val r = ct.import(gid, "BEGIN:VCARD\nVERSION:3.0\nFN:Pat Cedar\nTEL:07700 900789\nEND:VCARD\n", listOf(0), false, false, org.famlogic.core.tasks.newChangeId())
+        assertEquals(1, r.added.size)
+        ct.delete(gid, saved.id)
+        ct.delete(gid, r.added.single().id)
+        assertTrue(ct.list(gid).isEmpty())
     }
 }
