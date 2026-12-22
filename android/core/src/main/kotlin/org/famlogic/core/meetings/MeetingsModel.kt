@@ -18,6 +18,10 @@ import org.famlogic.core.api.models.MeetingItem
 import org.famlogic.core.api.models.MeetingItemInput
 import org.famlogic.core.api.models.MeetingJobInput
 import org.famlogic.core.api.models.MeetingPreview
+import org.famlogic.core.api.models.MeetingSettings
+import org.famlogic.core.api.models.MeetingStanding
+import org.famlogic.core.api.models.SaveMeetingSettingsRequest
+import org.famlogic.core.api.apis.ChoresApi
 import org.famlogic.core.api.models.UpdateMeetingRequest
 import org.famlogic.core.api.models.VolunteerRequest
 import org.famlogic.core.session.ApiProblem
@@ -36,6 +40,11 @@ interface MeetingsBackend {
     suspend fun preview(groupId: String, meetingId: String): MeetingPreview
     suspend fun end(groupId: String, meetingId: String, accept: List<String>): Meeting
     suspend fun delete(groupId: String, meetingId: String)
+    suspend fun setChair(groupId: String, meeting: Meeting, chair: String): Meeting
+    suspend fun settings(groupId: String): MeetingSettings
+    suspend fun saveSettings(groupId: String, base: MeetingSettings, chairChore: String, standing: List<MeetingStanding>): MeetingSettings
+    /** Chores a rotating chair can follow; empty when chores are off for this person. */
+    suspend fun choreChoices(groupId: String): List<Pair<String, String>>
 }
 
 object NoMeetingsBackend : MeetingsBackend {
@@ -49,11 +58,16 @@ object NoMeetingsBackend : MeetingsBackend {
     override suspend fun preview(groupId: String, meetingId: String) = none()
     override suspend fun end(groupId: String, meetingId: String, accept: List<String>) = none()
     override suspend fun delete(groupId: String, meetingId: String) = none()
+    override suspend fun setChair(groupId: String, meeting: Meeting, chair: String) = none()
+    override suspend fun settings(groupId: String) = none()
+    override suspend fun saveSettings(groupId: String, base: MeetingSettings, chairChore: String, standing: List<MeetingStanding>) = none()
+    override suspend fun choreChoices(groupId: String): List<Pair<String, String>> = emptyList()
 }
 
 class ApiMeetingsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : MeetingsBackend {
     private val api = MeetingsApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
+    private val chores = ChoresApi(baseUrl, client)
     override suspend fun list(groupId: String) = guarded { api.listMeetings(groupId).meetings }
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members.associate { it.membershipId to it.displayName } }
     override suspend fun create(groupId: String, title: String, scheduled: String, topics: List<String>) = guarded {
@@ -67,6 +81,16 @@ class ApiMeetingsBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
     override suspend fun preview(groupId: String, meetingId: String) = guarded { api.previewMeetingEnd(groupId, meetingId) }
     override suspend fun end(groupId: String, meetingId: String, accept: List<String>) = guarded { api.endMeeting(groupId, meetingId, EndMeetingRequest(accept, newChangeId())) }
     override suspend fun delete(groupId: String, meetingId: String) = guarded { api.deleteMeeting(groupId, meetingId) }
+    override suspend fun setChair(groupId: String, meeting: Meeting, chair: String) = guarded {
+        api.updateMeeting(groupId, meeting.id, UpdateMeetingRequest(meeting.revision, newChangeId(), chair = chair))
+    }
+    override suspend fun settings(groupId: String) = guarded { api.getMeetingSettings(groupId) }
+    override suspend fun saveSettings(groupId: String, base: MeetingSettings, chairChore: String, standing: List<MeetingStanding>) = guarded {
+        api.saveMeetingSettings(groupId, SaveMeetingSettingsRequest(base.revision, standing, newChangeId(), chairChore))
+    }
+    override suspend fun choreChoices(groupId: String) = runCatching {
+        guarded { chores.listChoreOccurrences(groupId, ChoresApi.TabListChoreOccurrences.`open`).occurrences.associate { it.choreId to it.title }.toList() }
+    }.getOrDefault(emptyList())
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -93,11 +117,23 @@ object MeetingWords {
         else -> m.scheduled.ifEmpty { "planned" }
     }
 
+    /** One line per standing topic, as typed in the set-up box. */
+    fun standingText(s: MeetingSettings) = s.standing.joinToString("\n") { it.title }
+
+    /** Keeps the id of a topic whose title is unchanged, so a rename is not a new topic. */
+    fun standingFrom(text: String, old: List<MeetingStanding>): List<MeetingStanding> {
+        val byTitle = old.associateBy { it.title }
+        return text.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { byTitle[it] ?: MeetingStanding(title = it) }
+    }
+
     fun canRun(m: Meeting) = "run" in m.can
     fun canTake(m: Meeting) = "volunteer" in m.can
 }
 
 data class PlanDraft(val title: String = "", val date: String = "", val topics: String = "")
+
+/** The set-up box: topics for every meeting and the chore whose rotation picks the chair. */
+data class SetupDraft(val settings: MeetingSettings, val standing: String, val chairChore: String, val choices: List<Pair<String, String>>)
 
 data class MeetingsState(
     val meetings: List<Meeting> = emptyList(),
@@ -110,6 +146,7 @@ data class MeetingsState(
     val jobText: String = "",
     val jobWho: String = "",
     val planning: PlanDraft? = null,
+    val setup: SetupDraft? = null,
     val preview: MeetingPreview? = null,
     val accepted: Set<String> = emptySet(),
     val busy: Boolean = false,
@@ -195,6 +232,39 @@ class MeetingsModel(
     fun startPlanning() = _state.update { it.copy(planning = PlanDraft(), error = "") }
     fun editPlan(p: PlanDraft) = _state.update { it.copy(planning = p) }
     fun cancelPlan() = _state.update { it.copy(planning = null) }
+
+    fun openSetup() {
+        val g = groupId ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            _state.update { it.copy(busy = true) }
+            try {
+                val cfg = b.settings(g)
+                val choices = b.choreChoices(g)
+                _state.update { it.copy(setup = SetupDraft(cfg, MeetingWords.standingText(cfg), cfg.chairChore, choices), error = "") }
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                _state.update { it.copy(error = p.message ?: "Could not load the meeting setup.") }
+            } finally {
+                _state.update { it.copy(busy = false) }
+            }
+        }
+    }
+    fun editSetup(d: SetupDraft) = _state.update { it.copy(setup = d) }
+    fun cancelSetup() = _state.update { it.copy(setup = null) }
+
+    fun saveSetup() {
+        val d = _state.value.setup ?: return
+        run("Could not save the meeting setup.") { b, g ->
+            b.saveSettings(g, d.settings, d.chairChore, MeetingWords.standingFrom(d.standing, d.settings.standing))
+            _state.update { it.copy(setup = null) }
+        }
+    }
+
+    fun setChair(id: String) {
+        val m = _state.value.current ?: return
+        run("Could not change the chair.") { b, g -> setCurrent(b.setChair(g, m, id)) }
+    }
 
     fun plan() {
         val p = _state.value.planning ?: return

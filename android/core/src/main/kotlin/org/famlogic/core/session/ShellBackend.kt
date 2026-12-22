@@ -36,6 +36,7 @@ interface ShellBackend {
     val timers: org.famlogic.core.timers.TimersBackend get() = org.famlogic.core.timers.NoTimersBackend
     val tools: org.famlogic.core.tools.ToolsBackend get() = org.famlogic.core.tools.NoToolsBackend
     val timelines: org.famlogic.core.timelines.TimelinesBackend get() = org.famlogic.core.timelines.NoTimelinesBackend
+    val sync: org.famlogic.core.sync.SyncBackend get() = org.famlogic.core.sync.NoSyncBackend
     val dietary: org.famlogic.core.dietary.DietaryBackend get() = org.famlogic.core.dietary.NoDietaryBackend
     val meetings: org.famlogic.core.meetings.MeetingsBackend get() = org.famlogic.core.meetings.NoMeetingsBackend
     val wake: org.famlogic.core.wake.WakeBackend get() = org.famlogic.core.wake.NoWakeBackend
@@ -112,6 +113,7 @@ class ApiBackend(
     override val timelines = org.famlogic.core.timelines.ApiTimelinesBackend(baseUrl, client)
     override val meetings = org.famlogic.core.meetings.ApiMeetingsBackend(baseUrl, client)
     override val dietary = org.famlogic.core.dietary.ApiDietaryBackend(baseUrl, client)
+    override val sync = org.famlogic.core.sync.ApiSyncBackend(baseUrl, client)
     override val wake = org.famlogic.core.wake.ApiWakeBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
     override val pantry = org.famlogic.core.pantry.ApiPantryBackend(baseUrl, client)

@@ -10,6 +10,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import org.famlogic.core.session.ApiBackend
 import org.famlogic.core.session.ShellModel
+import org.famlogic.core.store.KeystoreKeys
+import org.famlogic.core.store.KeystoreSessionStore
+import org.famlogic.core.store.SharedPrefsCursors
 import org.famlogic.feature.shell.ShellRoot
 
 /**
@@ -23,10 +26,30 @@ class ShellViewModel(app: Application) : AndroidViewModel(app) {
             SharedPrefsSettings(app),
             { url -> ApiBackend(url, sessions, deviceName = android.os.Build.MODEL ?: "Android device") },
             viewModelScope,
+            // Changes made offline wait on this device, each one sealed with a Keystore key, until the connection returns.
+            outbox = org.famlogic.core.sync.Outbox(
+                org.famlogic.core.sync.SealedOutboxStorage(org.famlogic.core.sync.FileOutboxStorage(java.io.File(app.filesDir, "outbox")), KeystoreKeys.key("famlogic.outbox.key")),
+            ),
+            cursors = SharedPrefsCursors(app),
         )
     }
 
-    init { model.start() }
+    init {
+        model.start()
+        watchConnection(app)
+    }
+
+    /** Tells the app when the device itself has no network, so the offline banner appears at once. */
+    private fun watchConnection(app: Application) {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        model.sync.setDeviceOnline(cm.activeNetwork != null)
+        runCatching {
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) = model.sync.setDeviceOnline(true)
+                override fun onLost(network: android.net.Network) = model.sync.setDeviceOnline(false)
+            })
+        }
+    }
 
     override fun onCleared() = model.home.flushNow()
 }
