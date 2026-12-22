@@ -18,7 +18,8 @@ import (
 type PollService interface {
 	Create(ctx context.Context, a records.Actor, in polls.Input) (polls.Poll, error)
 	Get(ctx context.Context, a records.Actor, id string) (polls.Poll, error)
-	OnHost(ctx context.Context, a records.Actor, hostID string) ([]polls.Poll, error)
+	OnHost(ctx context.Context, a records.Actor, kind, hostID string) ([]polls.Poll, error)
+	CanMake(ctx context.Context, a records.Actor) bool
 	Vote(ctx context.Context, a records.Actor, pollID string, choices []string) (polls.Poll, error)
 	AddOption(ctx context.Context, a records.Actor, pollID, text, changeID string) (polls.Poll, error)
 	Close(ctx context.Context, a records.Actor, pollID, changeID string) (polls.Poll, error)
@@ -26,9 +27,9 @@ type PollService interface {
 }
 
 func apiPoll(p polls.Poll) Poll {
-	out := Poll{Id: p.ID, Revision: p.Revision, HostId: p.HostID, Owner: p.Owner, Question: p.Question, Multiple: p.Multiple, Anonymous: p.Anonymous,
+	out := Poll{Id: p.ID, Revision: p.Revision, HostKind: p.HostKind, HostId: p.HostID, Owner: p.Owner, Question: p.Question, Multiple: p.Multiple, Anonymous: p.Anonymous,
 		Results: PollResults(p.Results), AllowAdd: p.AllowAdd, Closed: p.Closed, Created: p.Created, Voted: p.Voted, MyChoices: p.MyChoices,
-		ResultsVisible: p.ResultsVisible, VoterCount: p.VoterCount, Options: make([]PollOption, 0, len(p.Options))}
+		ResultsVisible: p.ResultsVisible, VoterCount: p.VoterCount, CanVote: p.CanVote, CanClose: p.CanClose, Options: make([]PollOption, 0, len(p.Options))}
 	if out.MyChoices == nil {
 		out.MyChoices = []string{}
 	}
@@ -109,12 +110,12 @@ func pollRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PollService) {
 			writeError(w, http.StatusBadRequest, "say which host with hostId")
 			return
 		}
-		list, err := ps.OnHost(r.Context(), a, host)
+		list, err := ps.OnHost(r.Context(), a, r.URL.Query().Get("hostKind"), host)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		out := PollList{Polls: make([]Poll, 0, len(list))}
+		out := PollList{Polls: make([]Poll, 0, len(list)), CanMake: ps.CanMake(r.Context(), a)}
 		for _, p := range list {
 			out.Polls = append(out.Polls, apiPoll(p))
 		}
@@ -126,6 +127,9 @@ func pollRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PollService) {
 			return
 		}
 		pi := polls.Input{HostID: in.HostId, Question: in.Question, Options: in.Options, ChangeID: in.ChangeId}
+		if in.HostKind != nil {
+			pi.HostKind = *in.HostKind
+		}
 		if in.Multiple != nil {
 			pi.Multiple = *in.Multiple
 		}
