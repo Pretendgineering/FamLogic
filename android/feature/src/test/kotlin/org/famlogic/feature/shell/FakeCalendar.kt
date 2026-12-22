@@ -1,0 +1,87 @@
+package org.famlogic.feature.shell
+
+import java.time.OffsetDateTime
+import org.famlogic.core.api.models.Calendar
+import org.famlogic.core.api.models.CalendarAudience
+import org.famlogic.core.api.models.CalendarEvent
+import org.famlogic.core.api.models.CalendarInvitation
+import org.famlogic.core.api.models.CalendarOccurrence
+import org.famlogic.core.api.models.CalendarRsvpRequest
+import org.famlogic.core.api.models.CreateCalendarEventRequest
+import org.famlogic.core.api.models.CreateCalendarRequest
+import org.famlogic.core.api.models.EditCalendarEventRequest
+import org.famlogic.core.calendar.CalendarBackend
+import org.famlogic.core.session.ShellProblem
+
+/** Made-up Cedar calendars. */
+val cedarCalendars = listOf(
+    Calendar("cal-1", 1, "Cedar family", Calendar.Color.blue, "", "", "", false, "m-g1", false, CalendarAudience(CalendarAudience.Kind.everyone), listOf("add_items", "edit_items")),
+    Calendar("cal-2", 1, "Mira's own", Calendar.Color.purple, "", "", "", false, "m-g1", true, CalendarAudience(CalendarAudience.Kind.`private`), listOf("add_items", "edit_items")),
+)
+
+fun occurrence(
+    id: String, title: String, start: String, end: String, calendar: String = "cal-1",
+    allDay: Boolean = false, recurring: Boolean = false, key: String = "", location: String = "", zone: String = "UTC",
+) = CalendarOccurrence(
+    eventId = id, calendarId = calendar, occurrenceKey = key.ifEmpty { start.take(19) }, title = title, notes = "", location = location,
+    zone = zone, start = OffsetDateTime.parse(start), end = OffsetDateTime.parse(end), allDay = allDay, recurring = recurring, moved = false,
+)
+
+val cedarOccurrences = listOf(
+    occurrence("e1", "Dentist", "2026-12-23T09:00:00Z", "2026-12-23T10:00:00Z", location = "Main Street"),
+    occurrence("e2", "Lake weekend", "2026-12-26T00:00:00Z", "2026-12-28T00:00:00Z", allDay = true),
+    occurrence("e3", "Soccer practice", "2026-12-22T17:30:00Z", "2026-12-22T18:30:00Z", recurring = true, key = "2026-12-22T17:30:00"),
+    occurrence("e4", "Ada's recital", "2026-12-23T18:00:00Z", "2026-12-23T19:30:00Z", calendar = "cal-2"),
+    occurrence("e5", "Pack the car", "2026-12-26T08:00:00Z", "2026-12-26T09:00:00Z"),
+)
+
+fun calEvent(
+    id: String = "e1", title: String = "Dentist", start: String = "2026-12-23T09:00:00", end: String = "2026-12-23T10:00:00",
+    rule: String = "", allDay: Boolean = false, reminders: List<Int> = emptyList(),
+) = CalendarEvent(
+    id = id, revision = 3, uid = "uid-$id", calendarId = "cal-1", title = title, notes = "", location = "", start = start, end = end,
+    zone = "UTC", allDay = allDay, rule = rule, exDates = emptyList(), rDates = emptyList(), overrides = emptyMap(), splitFrom = "",
+    owner = "m-g1", `private` = false, reminders = reminders, audience = CalendarAudience(CalendarAudience.Kind.everyone),
+)
+
+/** A server for the calendar that does what the test says. */
+class FakeCalendar(
+    var calendars: List<Calendar> = cedarCalendars,
+    var occurrences: List<CalendarOccurrence> = cedarOccurrences,
+    var invitations: List<CalendarInvitation> = emptyList(),
+    var event: CalendarEvent = calEvent(),
+) : CalendarBackend {
+    var failWith: ShellProblem? = null
+    var hiddenNow: List<String> = emptyList()
+    var droppedDates: List<String> = emptyList()
+    val created = mutableListOf<CreateCalendarEventRequest>()
+    val edits = mutableListOf<EditCalendarEventRequest>()
+    val deleted = mutableListOf<String>()
+    val answers = mutableListOf<Pair<String, CalendarRsvpRequest.Response>>()
+    val newCalendars = mutableListOf<String>()
+    val windows = mutableListOf<Pair<OffsetDateTime, OffsetDateTime>>()
+
+    private fun check() { failWith?.let { throw it } }
+
+    override suspend fun calendars(groupId: String) = calendars.also { check() }
+    override suspend fun hidden(groupId: String) = hiddenNow
+    override suspend fun setHidden(groupId: String, hidden: List<String>): List<String> { check(); hiddenNow = hidden; return hidden }
+    override suspend fun occurrences(groupId: String, from: OffsetDateTime, to: OffsetDateTime): List<CalendarOccurrence> {
+        check(); windows += from to to
+        return occurrences.filter { it.start.isBefore(to) && it.end.isAfter(from) }
+    }
+    override suspend fun invitations(groupId: String) = invitations
+    override suspend fun answer(groupId: String, eventId: String, response: CalendarRsvpRequest.Response) {
+        check(); answers += eventId to response
+        invitations = invitations.filter { it.eventId != eventId }
+    }
+    override suspend fun event(groupId: String, eventId: String) = event.also { check() }
+    override suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent { check(); created += request; return event }
+    override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent { check(); edits += request; return event }
+    override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest) = droppedDates
+    override suspend fun delete(groupId: String, eventId: String) { check(); deleted += eventId }
+    override suspend fun createCalendar(groupId: String, name: String, color: CreateCalendarRequest.Color, shared: Boolean): Calendar {
+        check(); newCalendars += name
+        return cedarCalendars[0].copy(id = "cal-new", name = name)
+    }
+}

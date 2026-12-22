@@ -21,6 +21,7 @@ import org.famlogic.core.ui.UiMode
 interface ShellBackend {
     /** Tasks, checklists, chores and routines of the groups this person is in. */
     val tasks: org.famlogic.core.tasks.TasksBackend
+    val calendar: org.famlogic.core.calendar.CalendarBackend
 
     suspend fun start(): StartState
     suspend fun setup(setupPassword: String, username: String, password: String, groupName: String): Me
@@ -59,6 +60,7 @@ class ApiBackend(
     private val delivery = DeliveryApi(baseUrl, client)
     private val homeApi = HomeApi(baseUrl, client)
     override val tasks = org.famlogic.core.tasks.ApiTasksBackend(baseUrl, client)
+    override val calendar = org.famlogic.core.calendar.ApiCalendarBackend(baseUrl, client)
 
     override suspend fun start() = session.start()
     override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) =

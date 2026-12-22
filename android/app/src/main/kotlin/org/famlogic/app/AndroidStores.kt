@@ -51,6 +51,9 @@ class SharedPrefsSettings(context: Context) : DeviceSettings {
     override var activeGroupId: String?
         get() = p.getString("activeGroupId", null)
         set(v) { p.edit().putString("activeGroupId", v).apply() }
+    override var calendarView: String?
+        get() = p.getString("calendarView", null)
+        set(v) { p.edit().putString("calendarView", v).apply() }
 
     override fun load() = UiPrefs.from(p.getString("mode", null), p.getString("theme", null), p.getString("scheme", null))
 
