@@ -15,6 +15,8 @@
   import Simulator from '../home/Simulator.svelte';
   import Tasks from '../tasks/Tasks.svelte';
   import Calendar from '../calendar/Calendar.svelte';
+  import Nav from '../shell/Nav.svelte';
+  import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
@@ -40,7 +42,17 @@
   let feed: Feed | null = null;
   let live: Live | null = null;
 
+  // Where in the app the person is: the location hash names it, so the back button,
+  // a bookmark and a shared link all work. With no usable group the only place is Groups.
+  let section = $state<Section>(fromHash(location.hash));
+  const onHash = () => (section = fromHash(location.hash));
+  function go(s: Section) {
+    location.hash = toHash(s);
+  }
+
   const active = $derived(groups.find((g) => g.groupId === activeId) ?? null);
+
+  const shown = $derived<Section>(active ? section : 'groups');
 
   function startLive() {
     feed = new Feed(api, localStorage, (_g, c) => (changesSeen += c.length));
@@ -115,6 +127,7 @@
   const goOffline = () => (browserOnline = false);
 
   onMount(() => {
+    window.addEventListener('hashchange', onHash);
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
     void countPending();
@@ -125,6 +138,7 @@
   });
   onDestroy(() => {
     live?.stop();
+    window.removeEventListener('hashchange', onHash);
     window.removeEventListener('online', goOnline);
     window.removeEventListener('offline', goOffline);
   });
@@ -149,18 +163,25 @@
   {/if}
 </Card>
 
+{#if !loading}<Nav current={shown} onselect={go} />{/if}
+
 {#if !loading && active}
-  <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} />
-  {#key active.groupId}<Calendar {api} group={active} refresh={changesSeen} />{/key}
-  {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
-  {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
-  {#if active.isGroupAdmin}
-    <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
-    {#if managing}<Simulator {api} group={active} />{/if}
+  {#if shown === 'home'}
+    <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} />
+    {#if active.isGroupAdmin}
+      <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
+      {#if managing}<Simulator {api} group={active} />{/if}
+    {/if}
+  {:else if shown === 'calendar'}
+    {#key active.groupId}<Calendar {api} group={active} refresh={changesSeen} />{/key}
+  {:else if shown === 'tasks'}
+    {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
+  {:else}
+    {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
   {/if}
 {/if}
 
-{#if !loading && groups.length > 0}
+{#if !loading && shown === 'groups' && groups.length > 0}
   <h3>Your groups</h3>
   <ul class="groups">
     {#each groups as g (g.groupId)}
@@ -182,7 +203,7 @@
 
 {#if error}<Banner kind="error">{error}</Banner>{/if}
 
-{#if !loading}
+{#if !loading && shown === 'groups'}
   {#if creating}
     <Card title="New group">
       <form onsubmit={create}>

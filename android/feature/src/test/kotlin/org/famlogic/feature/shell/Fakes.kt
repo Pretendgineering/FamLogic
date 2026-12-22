@@ -7,6 +7,7 @@ import org.famlogic.core.api.models.Me
 import org.famlogic.core.home.HomeGrid
 import org.famlogic.core.home.Surface
 import org.famlogic.core.home.TileItem
+import org.famlogic.core.session.Joined
 import org.famlogic.core.session.SavedHome
 import org.famlogic.core.session.ShellBackend
 import org.famlogic.core.session.StartState
@@ -60,6 +61,27 @@ class FakeBackend(
         return cedarMe
     }
     override suspend fun signOut() {}
+    var inviteGroup = "Lake cousins"
+    var inviteError: Exception? = null
+    val joins = mutableListOf<List<String>>()
+    override suspend fun previewInvitation(token: String): String { inviteError?.let { throw it }; return inviteGroup }
+    override suspend fun join(token: String, username: String, password: String, displayName: String): Joined {
+        inviteError?.let { throw it }
+        joins += listOf("new", token, username, displayName)
+        val g = group("g7", inviteGroup, displayName.ifEmpty { username }); groups = groups + g
+        return Joined(Me(accountId = "acct-2", username = username, deviceId = "dev-2"), g)
+    }
+    override suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String): Joined {
+        inviteError?.let { throw it }
+        joins += listOf("existing", token, username, displayName)
+        val g = group("g7", inviteGroup, displayName.ifEmpty { username }); groups = groups + g
+        return Joined(cedarMe, g)
+    }
+    override suspend fun accept(token: String, displayName: String): GroupMembership {
+        inviteError?.let { throw it }
+        joins += listOf("signed-in", token, displayName)
+        return group("g7", inviteGroup, displayName).also { groups = groups + it }
+    }
     override suspend fun groups() = groups
     override suspend fun unread() = unread
     override suspend fun openGroup(groupId: String) { opened += groupId }

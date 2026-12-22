@@ -140,4 +140,10 @@ class ScreenshotsTest {
     @Test fun appearanceLight() = appearance("appearance-light-phone", UiPrefs())
 
     @Test fun appearanceDark() = appearance("appearance-dark-phone", UiPrefs(theme = "ocean", scheme = SchemePref.Dark), dark = true)
+
+    @Test fun signInWithInvitation() = shot("sign-in-invitation-phone", phoneTall, ShellState(screen = Screen.SignIn, serverUrl = "https://family.example.com"))
+    @Test fun inviteNew() = shot("invitation-new-phone", phoneTall, ShellState(screen = Screen.Invitation("t", "Lake cousins", Screen.SignIn), serverUrl = "https://family.example.com"))
+    @Test fun inviteExisting() = shot("invitation-existing-phone", phoneTall, ShellState(screen = Screen.Invitation("t", "Lake cousins", Screen.SignIn, haveAccount = true), serverUrl = "https://family.example.com"))
+    @Test fun inviteSignedIn() = shot("invitation-signed-in-phone", phoneTall, ShellState(screen = Screen.Invitation("t", "Lake cousins", Screen.Main(cedarMe), signedInAs = "mira"), serverUrl = "https://family.example.com"))
+    @Test fun inviteBroken() = shot("invitation-broken-phone", phoneTall, ShellState(screen = Screen.SignIn, serverUrl = "https://family.example.com", error = "This invitation does not work. It may have been used, cancelled or have expired. Ask the person who invited you for a new one."))
 }

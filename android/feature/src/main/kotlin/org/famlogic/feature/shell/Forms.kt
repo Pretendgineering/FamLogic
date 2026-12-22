@@ -43,7 +43,7 @@ fun SetupScreen(busy: Boolean, error: String, onSubmit: (setupPassword: String, 
         FamText("Create the first account and your family's first group. You become its admin.", color = Fam.colors.muted)
         FamField("Setup password (the one the person running the server chose)", setupPassword, { setupPassword = it }, password = true)
         FamField("Your username", username, { username = it })
-        FamField("Your password (at least 12 characters)", password, { password = it }, password = true)
+        FamField("Your password (at least 10 characters)", password, { password = it }, password = true)
         FamField("Group name", groupName, { groupName = it })
         if (error.isNotEmpty()) FamBanner(BannerKind.Error, error)
         FamButton("Create account", onClick = { onSubmit(setupPassword, username, password, groupName) }, busy = busy)

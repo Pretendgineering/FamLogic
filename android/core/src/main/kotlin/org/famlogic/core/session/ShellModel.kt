@@ -26,6 +26,14 @@ sealed interface Screen {
     data object Setup : Screen
     data object SignIn : Screen
     data class Main(val me: Me) : Screen
+    /** Joining a group from an invitation. [returnTo] is where Not now goes back to. */
+    data class Invitation(
+        val token: String,
+        val groupName: String,
+        val returnTo: Screen,
+        val signedInAs: String? = null,
+        val haveAccount: Boolean = false,
+    ) : Screen
 }
 
 /** The three places the bottom bar leads to. Calendar joins them when its screens are built. */
@@ -119,6 +127,77 @@ class ShellModel(
         submit { signedIn(it.setup(setupPassword, username, password, groupName)) }
 
     fun signIn(username: String, password: String) = submit { signedIn(it.signIn(username, password)) }
+
+    /** Open an invitation from pasted text: a whole link (which also names the server) or just the code. */
+    fun openInvitation(text: String) {
+        val parsed = InvitationLink.parse(text)
+        if (parsed == null) {
+            _state.update { it.copy(error = "That does not look like an invitation link or code. Paste the whole link you were sent.") }
+            return
+        }
+        val server = parsed.server?.let { normalise(it) }
+        if (parsed.server != null && server == null) {
+            _state.update { it.copy(error = "That link does not name a usable server. Paste the whole link you were sent.") }
+            return
+        }
+        if (server != null && server != _state.value.serverUrl) {
+            // The link is for another server than this one: sign out here and use it.
+            val old = backend
+            scope.launch { runCatching { old?.signOut() } }
+            settings.serverUrl = server
+            settings.activeGroupId = null
+            backend = backendFor(server)
+            home.reset(); tasks.clear(); calendar.clear()
+            _state.update { ShellState(prefs = it.prefs, serverUrl = server, screen = Screen.SignIn) }
+        }
+        if (backend == null) {
+            _state.update { it.copy(error = "Enter the server address first, or paste the whole invitation link.") }
+            return
+        }
+        val from = _state.value.screen
+        val me = (from as? Screen.Main)?.me
+        submit { b ->
+            val group = b.previewInvitation(parsed.token)
+            _state.update { it.copy(screen = Screen.Invitation(parsed.token, group, returnTo = from.takeIf { s -> s !is Screen.Invitation } ?: Screen.SignIn, signedInAs = me?.username), busy = false, error = "") }
+        }
+    }
+
+    fun invitationHaveAccount(on: Boolean) = _state.update { st ->
+        (st.screen as? Screen.Invitation)?.let { st.copy(screen = it.copy(haveAccount = on), error = "") } ?: st
+    }
+
+    fun leaveInvitation() = _state.update { st ->
+        (st.screen as? Screen.Invitation)?.let { st.copy(screen = it.returnTo, error = "") } ?: st
+    }
+
+    /** A new person: make the account and join. */
+    fun joinNew(username: String, password: String, displayName: String) {
+        val inv = _state.value.screen as? Screen.Invitation ?: return
+        submit { joined(it.join(inv.token, username, password, displayName)) }
+    }
+
+    /** Someone with an account: sign in and join. */
+    fun joinExisting(username: String, password: String, displayName: String) {
+        val inv = _state.value.screen as? Screen.Invitation ?: return
+        submit { joined(it.signInAndAccept(inv.token, username, password, displayName)) }
+    }
+
+    /** Someone already signed in: join with the account in use. */
+    fun joinSignedIn(displayName: String) {
+        val inv = _state.value.screen as? Screen.Invitation ?: return
+        val me = (inv.returnTo as? Screen.Main)?.me ?: return
+        submit { b ->
+            val m = b.accept(inv.token, displayName.ifBlank { me.username })
+            joined(Joined(me, m))
+        }
+    }
+
+    private fun joined(j: Joined) {
+        settings.activeGroupId = j.membership.groupId
+        home.reset(); tasks.clear(); calendar.clear()
+        _state.update { it.copy(section = Section.Home) }
+        signedIn(j.me)
+    }
 
     fun signOut() {
         val b = backend ?: return

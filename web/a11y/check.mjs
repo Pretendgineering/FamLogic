@@ -35,11 +35,11 @@ const screens = {
   setup: { status: { needsSetup: true, setupEnabled: true }, wait: 'text=Set up this server' },
   login: { status: { needsSetup: false, setupEnabled: true }, wait: 'text=Sign in' },
   'setup-off': { status: { needsSetup: true, setupEnabled: false }, wait: 'text=Setup is turned off' },
-  groups: { signedIn: true, wait: 'text=Your groups' },
-  'home-arrange': { signedIn: true, wait: 'text=Your groups', click: 'button:has-text("Arrange")' },
-  tasks: { signedIn: true, wait: 'text=Your groups', after: '.tasks .card' },
-  'task-editor': { signedIn: true, wait: 'text=Your groups', click: '.tasks button:has-text("More options")', after: 'dialog[open]' },
-  'home-manage': { signedIn: true, wait: 'text=Your groups', click: 'button:has-text("Manage member Homes")', after: '.sim .frame' },
+  groups: { signedIn: true, hash: '#/groups', wait: 'text=Your groups' },
+  'home-arrange': { signedIn: true, hash: '#/home', wait: 'nav[aria-label=Main]', click: 'button:has-text("Arrange")' },
+  tasks: { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', after: '.tasks .card' },
+  'task-editor': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '.tasks button:has-text("More options")', after: 'dialog[open]' },
+  'home-manage': { signedIn: true, hash: '#/home', wait: 'nav[aria-label=Main]', click: 'button:has-text("Manage member Homes")', after: '.sim .frame' },
 };
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -78,7 +78,7 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
     if (u === '/v1/groups/g1/home') return route.request().method() === 'GET' ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no saved layout"}' }) : json(route, { version: 1, columns: 4, pageRows: 6, items: [] });
     return route.abort();
   });
-  await page.goto(base);
+  await page.goto(base + (s.hash ?? ''));
   await page.waitForSelector(s.wait);
   if (s.after && !s.click) await page.waitForSelector(s.after);
   if (s.click) { await page.click(s.click); await page.waitForSelector(s.after ?? 'text=Compact'); }
