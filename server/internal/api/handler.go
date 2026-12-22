@@ -120,6 +120,8 @@ type Deps struct {
 	Unread Unread
 	// RecoveryKit makes the recovery kit. Nil leaves it off.
 	RecoveryKit RecoveryKit
+	// BackupDestinations manages where backups are copied. Nil leaves it off.
+	BackupDestinations BackupDestinations
 	// Console serves the server administration page. Nil leaves it off.
 	Console ServerConsole
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
@@ -158,6 +160,9 @@ func Handler(d Deps) http.Handler {
 	})
 	if d.Identity != nil {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy)
+		if d.BackupDestinations != nil {
+			backupDestinationRoutes(mux, d.Identity, d.BackupDestinations)
+		}
 		if d.Console != nil {
 			serverConsoleRoutes(mux, d.Identity, d.Console)
 		}

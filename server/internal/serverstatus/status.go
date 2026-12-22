@@ -33,6 +33,8 @@ type Service struct {
 	Version string
 	Started time.Time
 	Now     func() time.Time
+	// Extra adds problems from other parts, such as backup destinations.
+	Extra func(ctx context.Context) []string
 }
 
 func (s *Service) now() time.Time {
@@ -136,6 +138,9 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return st, err
 	}
 	st.Problems = problems(st, now)
+	if s.Extra != nil {
+		st.Problems = append(st.Problems, s.Extra(ctx)...)
+	}
 	return st, nil
 }
 
