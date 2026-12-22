@@ -2810,6 +2810,14 @@ type CreateCareCardRequest struct {
 	Template   *string        `json:"template,omitempty"`
 }
 
+// CreateFeedPostRequest defines model for CreateFeedPostRequest.
+type CreateFeedPostRequest struct {
+	ChangeId string     `json:"changeId"`
+	Expires  *time.Time `json:"expires,omitempty"`
+	Pinned   *bool      `json:"pinned,omitempty"`
+	Text     string     `json:"text"`
+}
+
 // CreateGroupRequest defines model for CreateGroupRequest.
 type CreateGroupRequest struct {
 	// DisplayName What this group calls me.
@@ -3073,6 +3081,23 @@ type FairnessMeasure struct {
 
 // FairnessMeasureMeasure defines model for FairnessMeasure.Measure.
 type FairnessMeasureMeasure string
+
+// FeedPost defines model for FeedPost.
+type FeedPost struct {
+	// Author The author's membership id.
+	Author   string     `json:"author"`
+	Expires  *time.Time `json:"expires,omitempty"`
+	Id       string     `json:"id"`
+	Pinned   bool       `json:"pinned"`
+	Posted   time.Time  `json:"posted"`
+	Revision int        `json:"revision"`
+	Text     string     `json:"text"`
+}
+
+// FeedPostList defines model for FeedPostList.
+type FeedPostList struct {
+	Posts []FeedPost `json:"posts"`
+}
 
 // FollowCalendarRequest defines model for FollowCalendarRequest.
 type FollowCalendarRequest struct {
@@ -4489,6 +4514,12 @@ type ExportContactVcardParams struct {
 	Notes *bool `form:"notes,omitempty" json:"notes,omitempty"`
 }
 
+// ListFeedPostsParams defines parameters for ListFeedPosts.
+type ListFeedPostsParams struct {
+	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetHomeParams defines parameters for GetHome.
 type GetHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -4660,6 +4691,9 @@ type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
 
 // AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
 type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
+
+// CreateFeedPostJSONRequestBody defines body for CreateFeedPost for application/json ContentType.
+type CreateFeedPostJSONRequestBody = CreateFeedPostRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest

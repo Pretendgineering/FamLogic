@@ -53,7 +53,6 @@ type Post struct {
 	Pinned   bool
 	Expires  string // RFC 3339, empty when it does not expire
 	Posted   time.Time
-	Mine     bool
 }
 
 // PostInput is a new post. Pinned and Expires need the same permission as
