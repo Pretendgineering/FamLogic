@@ -2,22 +2,26 @@
   // The chores that are mine and still open, in one group or several.
   import { onMount, untrack } from 'svelte';
   import { Api, type ChoreOccurrence, type GroupMembership } from '../../api/client';
+  import ActionBadge from '../ActionBadge.svelte';
+  import { badgeGroups, isPast } from '../badges';
 
   let { api, sources, w, h, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
-  type Shown = ChoreOccurrence & { group: string };
+  type Shown = ChoreOccurrence & { group: string; groupId: string };
   let list = $state<Shown[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
+  let badgeIn = $state(new Set<string>());
   const many = $derived(sources.length > 1);
 
   // Each group is read through its own permissions; one that refuses drops out.
   async function load() {
     const results = await Promise.allSettled(
-      sources.map(async (g) => (await api.choreOccurrences(g.groupId, 'open', true)).occurrences.map((o): Shown => ({ ...o, group: g.groupName }))),
+      sources.map(async (g) => (await api.choreOccurrences(g.groupId, 'open', true)).occurrences.map((o): Shown => ({ ...o, group: g.groupName, groupId: g.groupId }))),
     );
     const ok = results.filter((r): r is PromiseFulfilledResult<Shown[]> => r.status === 'fulfilled');
     failed = ok.length === 0;
     list = ok.flatMap((r) => r.value).sort((a, b) => (a.dueAt < b.dueAt ? -1 : 1));
+    badgeIn = await badgeGroups(api, sources);
     loaded = true;
   }
   onMount(() => void load());
@@ -28,6 +32,7 @@
       void load();
     }
   });
+  const late = $derived(list.filter((o) => badgeIn.has(o.groupId) && isPast(o.dueAt, new Date())).length);
   const shown = $derived(list.slice(0, h >= 2 ? 4 : 1));
   const more = $derived(list.length - shown.length);
 </script>
@@ -41,6 +46,7 @@
   {:else if list.length === 0}
     <p class="quiet">{empty}</p>
   {:else}
+    <ActionBadge count={late} what="overdue" />
     {#if h < 2}<div class="count">{list.length} open</div>{/if}
     {#each shown as o (o.group + o.id)}
       <div class="row"><span>{o.title}{#if many} <span class="from">{o.group}</span>{/if}</span>{#if o.stars}<span class="stars">{o.stars} stars</span>{/if}</div>

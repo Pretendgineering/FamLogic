@@ -17,6 +17,7 @@ type Home interface {
 	Save(ctx context.Context, k homelayout.Key, savedBy string, baseVersion int64, in homelayout.Layout) (homelayout.Layout, error)
 	SaveManaged(ctx context.Context, k homelayout.Key, adminMembershipID string, baseVersion int64, in homelayout.Layout, lock bool) (homelayout.Layout, error)
 	Starters(ctx context.Context, membershipID string) (string, []homelayout.Starter, error)
+	ActionBadges(ctx context.Context, membershipID string) (bool, error)
 }
 
 func homeItem(i HomeItem) homelayout.Item {
@@ -123,6 +124,27 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 		default:
 			writeJSON(w, http.StatusOK, homeLayout(saved))
 		}
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/home/badges", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		sum, err := gs.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))
+		if errors.Is(err, groups.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "no such group")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		if sum.Suspended || sum.DeletionState != "" {
+			writeError(w, http.StatusForbidden, "you cannot use this group right now")
+			return
+		}
+		on, err := h.ActionBadges(r.Context(), sum.MembershipID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		writeJSON(w, http.StatusOK, HomeBadges{Action: on})
 	}))
 	mux.HandleFunc("GET /v1/groups/{groupId}/home/starters", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		sum, err := gs.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))

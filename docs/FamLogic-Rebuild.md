@@ -1405,6 +1405,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Built in S10 task 18 (Proposed engineering choices):** starter layouts leave out a tile when the person cannot view the capability area its module reads (routines read the tasks area; the group summary and the server tile have no area and stay), so the first Home has no tile that cannot load. The check runs on the server per person; the Add a tile gallery shows each size's description under the size instead of clipped inside it.
 
+**Built in S10 task 19 (Proposed engineering choices):** action badges (IDEA-024). A badge marks only what is overdue or waiting on the person, shows a symbol and words so it never relies on colour, and is never raised by an ordinary list or an unread count. `GET /v1/groups/{groupId}/home/badges` says per group whether badges are allowed: false when the person's notification settings mute the group, including a temporary mute still running; Silent mode still allows them, and urgent notices are not badges. My chores (open and past due) and Maintenance due (overdue) are the first tiles to show one; the other tiles and calendar invitations waiting for a reply come next. The three IDEA-024 checks stay unchecked until a real client has run them.
+
 
 
 [Decision finder](#decisions)

@@ -5233,6 +5233,12 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HomeBadges defines model for HomeBadges.
+type HomeBadges struct {
+	// Action Whether tiles may show action badges in this group.
+	Action bool `json:"action"`
+}
+
 // HomeFeature defines model for HomeFeature.
 type HomeFeature struct {
 	Id     string           `json:"id"`

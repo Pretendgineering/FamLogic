@@ -15,6 +15,7 @@ export type ServerHealth = components['schemas']['ServerHealth'];
 export type BackupDestination = components['schemas']['BackupDestination'];
 export type BackupDestinationInput = components['schemas']['BackupDestinationInput'];
 export type Me = components['schemas']['Me'];
+export type HomeBadges = components['schemas']['HomeBadges'];
 export type GroupMembership = components['schemas']['GroupMembership'];
 export type GroupList = components['schemas']['GroupList'];
 export type UnreadCounts = components['schemas']['UnreadCounts'];
@@ -247,6 +248,7 @@ export class Api {
       throw e;
     }
   }
+  homeBadges = (groupId: string) => this.call<HomeBadges>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/badges`);
   homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
   putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; pageNames?: string[] }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);

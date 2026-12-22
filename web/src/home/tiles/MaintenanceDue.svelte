@@ -5,20 +5,24 @@
   import { Api, type GroupMembership } from '../../api/client';
   import { featureHash } from '../../shell/features';
   import { dueText, sortDue, type DueRow } from '../maintenanceDue';
+  import ActionBadge from '../ActionBadge.svelte';
+  import { badgeGroups } from '../badges';
 
   let { api, sources, h, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   let rows = $state<DueRow[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
+  let badgeIn = $state(new Set<string>());
   const many = $derived(sources.length > 1);
 
   async function load() {
     const results = await Promise.allSettled(
-      sources.map(async (g) => (await api.maintenanceDue(g.groupId)).items.map((i): DueRow => ({ ...i, group: g.groupName }))),
+      sources.map(async (g) => (await api.maintenanceDue(g.groupId)).items.map((i): DueRow => ({ ...i, group: g.groupName, groupId: g.groupId }))),
     );
     const ok = results.filter((r): r is PromiseFulfilledResult<DueRow[]> => r.status === 'fulfilled');
     failed = ok.length === 0;
     rows = sortDue(ok.flatMap((r) => r.value));
+    badgeIn = await badgeGroups(api, sources);
     loaded = true;
   }
   onMount(() => void load());
@@ -29,6 +33,7 @@
       void load();
     }
   });
+  const late = $derived(rows.filter((d) => d.overdue && badgeIn.has(d.groupId)).length);
   const shown = $derived(rows.slice(0, h >= 2 ? 4 : 1));
   const more = $derived(rows.length - shown.length);
 </script>
@@ -42,6 +47,7 @@
   {:else if rows.length === 0}
     <p class="quiet">{empty}</p>
   {:else}
+    <ActionBadge count={late} what="overdue" />
     {#each shown as d (d.group + d.assetId + d.ruleId)}
       <div class={d.overdue ? "row late" : "row"}><span>{d.assetName}: {d.title}{#if many} <span class="from">{d.group}</span>{/if}</span><span class="from">{dueText(d)}</span></div>
     {/each}
