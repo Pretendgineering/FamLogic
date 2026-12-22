@@ -55,7 +55,7 @@ import org.famlogic.core.ui.FamTextStyle
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MealsCard(model: MealsModel, polls: org.famlogic.core.polls.PollsModel? = null) {
+fun MealsCard(model: MealsModel, polls: org.famlogic.core.polls.PollsModel? = null, dietary: org.famlogic.core.dietary.DietaryModel? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     FamCard(title = "Meal plan") {
@@ -65,7 +65,7 @@ fun MealsCard(model: MealsModel, polls: org.famlogic.core.polls.PollsModel? = nu
         when {
             !s.loaded -> FamSkeleton(lines = 3)
             planning != null -> PlanForm(model, s)
-            detail != null -> DetailForm(model, s, polls)
+            detail != null -> DetailForm(model, s, polls, dietary)
             else -> Week(model, s)
         }
     }
@@ -180,7 +180,7 @@ private fun PlanForm(model: MealsModel, s: MealsState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailForm(model: MealsModel, s: MealsState, polls: org.famlogic.core.polls.PollsModel?) {
+private fun DetailForm(model: MealsModel, s: MealsState, polls: org.famlogic.core.polls.PollsModel?, dietary: org.famlogic.core.dietary.DietaryModel?) {
     val d = s.detail ?: return
     val m = d.meal
     FamText(m.title, style = FamTextStyle.Card)
@@ -190,6 +190,7 @@ private fun DetailForm(model: MealsModel, s: MealsState, polls: org.famlogic.cor
     FamText("Cook", weight = FontWeight.SemiBold)
     FamChoice("Nobody yet", d.cookId.isEmpty(), { model.editDetail { it.copy(cookId = "") } })
     for (k in s.cooks) FamChoice(k.name, d.cookId == k.id, { model.editDetail { it.copy(cookId = k.id) } })
+    if (dietary != null) org.famlogic.feature.dietary.MealCheck(dietary, model.groupId.orEmpty(), m.id, s.recipes.firstOrNull { it.id == m.recipeId }?.ingredients.orEmpty())
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         FamButton("Save", model::saveDetail)
         if (m.newerRev != null) FamButton("Use the newest recipe version", model::useLatestRecipe, kind = ButtonKind.Secondary)
