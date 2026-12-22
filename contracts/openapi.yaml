@@ -6592,6 +6592,12 @@ paths:
           required: true
           schema:
             type: string
+        - name: hostKind
+          in: query
+          required: false
+          description: "Leave out for a record. Otherwise the kind a module registered, such as meal."
+          schema:
+            type: string
       responses:
         '200':
           description: The polls.
@@ -17911,10 +17917,11 @@ components:
           items: {type: string}
     Poll:
       type: object
-      required: [id, revision, hostId, owner, question, options, multiple, anonymous, results, allowAdd, closed, created, voted, myChoices, resultsVisible]
+      required: [id, revision, hostKind, hostId, owner, question, options, multiple, anonymous, results, allowAdd, closed, created, voted, myChoices, resultsVisible, canVote, canClose]
       properties:
         id: {type: string}
         revision: {type: integer}
+        hostKind: {type: string, description: "record, or the kind a module registered, such as meal."}
         hostId: {type: string}
         owner: {type: string}
         question: {type: string}
@@ -17936,10 +17943,13 @@ components:
           items: {type: string}
         resultsVisible: {type: boolean}
         voterCount: {type: integer, description: "Present only when results are visible to me."}
+        canVote: {type: boolean, description: "Whether I may vote or add an option now."}
+        canClose: {type: boolean, description: "Whether I may close it now."}
     PollList:
       type: object
-      required: [polls]
+      required: [polls, canMake]
       properties:
+        canMake: {type: boolean, description: "Whether I may make a poll at all."}
         polls:
           type: array
           items:
@@ -17948,6 +17958,7 @@ components:
       type: object
       required: [hostId, question, options, changeId]
       properties:
+        hostKind: {type: string, description: "Leave out for a record. Otherwise a kind a module registered, such as meal."}
         hostId: {type: string}
         question: {type: string, minLength: 1, maxLength: 200}
         options:

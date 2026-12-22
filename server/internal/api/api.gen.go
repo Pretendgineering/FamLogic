@@ -3745,15 +3745,18 @@ type CreatePairingCodeRequest struct {
 
 // CreatePollRequest defines model for CreatePollRequest.
 type CreatePollRequest struct {
-	AllowAdd  *bool                     `json:"allowAdd,omitempty"`
-	Anonymous *bool                     `json:"anonymous,omitempty"`
-	ChangeId  string                    `json:"changeId"`
-	Closes    *time.Time                `json:"closes,omitempty"`
-	HostId    string                    `json:"hostId"`
-	Multiple  *bool                     `json:"multiple,omitempty"`
-	Options   []string                  `json:"options"`
-	Question  string                    `json:"question"`
-	Results   *CreatePollRequestResults `json:"results,omitempty"`
+	AllowAdd  *bool      `json:"allowAdd,omitempty"`
+	Anonymous *bool      `json:"anonymous,omitempty"`
+	ChangeId  string     `json:"changeId"`
+	Closes    *time.Time `json:"closes,omitempty"`
+	HostId    string     `json:"hostId"`
+
+	// HostKind Leave out for a record. Otherwise a kind a module registered, such as meal.
+	HostKind *string                   `json:"hostKind,omitempty"`
+	Multiple *bool                     `json:"multiple,omitempty"`
+	Options  []string                  `json:"options"`
+	Question string                    `json:"question"`
+	Results  *CreatePollRequestResults `json:"results,omitempty"`
 }
 
 // CreatePollRequestResults defines model for CreatePollRequest.Results.
@@ -4947,13 +4950,22 @@ type PolicyCatalog struct {
 
 // Poll defines model for Poll.
 type Poll struct {
-	AllowAdd       bool         `json:"allowAdd"`
-	Anonymous      bool         `json:"anonymous"`
-	Closed         bool         `json:"closed"`
-	ClosedAt       *time.Time   `json:"closedAt,omitempty"`
-	Closes         *time.Time   `json:"closes,omitempty"`
-	Created        time.Time    `json:"created"`
-	HostId         string       `json:"hostId"`
+	AllowAdd  bool `json:"allowAdd"`
+	Anonymous bool `json:"anonymous"`
+
+	// CanClose Whether I may close it now.
+	CanClose bool `json:"canClose"`
+
+	// CanVote Whether I may vote or add an option now.
+	CanVote  bool       `json:"canVote"`
+	Closed   bool       `json:"closed"`
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
+	Closes   *time.Time `json:"closes,omitempty"`
+	Created  time.Time  `json:"created"`
+	HostId   string     `json:"hostId"`
+
+	// HostKind record, or the kind a module registered, such as meal.
+	HostKind       string       `json:"hostKind"`
 	Id             string       `json:"id"`
 	Multiple       bool         `json:"multiple"`
 	MyChoices      []string     `json:"myChoices"`
@@ -4974,7 +4986,9 @@ type PollResults string
 
 // PollList defines model for PollList.
 type PollList struct {
-	Polls []Poll `json:"polls"`
+	// CanMake Whether I may make a poll at all.
+	CanMake bool   `json:"canMake"`
+	Polls   []Poll `json:"polls"`
 }
 
 // PollOption defines model for PollOption.
@@ -6287,6 +6301,9 @@ type PutMemberHomeParams struct {
 // ListPollsParams defines parameters for ListPolls.
 type ListPollsParams struct {
 	HostId string `form:"hostId" json:"hostId"`
+
+	// HostKind Leave out for a record. Otherwise the kind a module registered, such as meal.
+	HostKind *string `form:"hostKind,omitempty" json:"hostKind,omitempty"`
 }
 
 // GetRecipeParams defines parameters for GetRecipe.
