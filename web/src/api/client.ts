@@ -7,6 +7,8 @@ export type SetupRequest = components['schemas']['SetupRequest'];
 export type SetupResponse = components['schemas']['SetupResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
+export type RecoveryKitStatus = components['schemas']['RecoveryKitStatus'];
+export type Elevation = components['schemas']['Elevation'];
 export type Me = components['schemas']['Me'];
 export type GroupMembership = components['schemas']['GroupMembership'];
 export type GroupList = components['schemas']['GroupList'];
@@ -39,6 +41,12 @@ export type HabitSettings = components['schemas']['HabitSettings'];
 export type ChoreFairness = components['schemas']['ChoreFairness'];
 export type ChoreShare = components['schemas']['ChoreShare'];
 export type FairnessMeasure = components['schemas']['FairnessMeasure']['measure'];
+export type Routine = components['schemas']['Routine'];
+export type RoutineInput = components['schemas']['RoutineInput'];
+export type RoutineStep = components['schemas']['RoutineStep'];
+export type RoutineRun = components['schemas']['RoutineRun'];
+export type RoutineRunStep = components['schemas']['RoutineRunStep'];
+export type RoutineHelp = components['schemas']['RoutineHelp'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
@@ -123,6 +131,10 @@ export class Api {
 
   setupStatus = () => this.call<SetupStatus>('GET', '/v1/setup');
   setup = (r: SetupRequest) => this.call<SetupResponse>('POST', '/v1/setup', r);
+  elevate = (password: string, groupId: string) => this.call<Elevation>('POST', '/v1/session/elevate', { password, groupId });
+  recoveryKitStatus = () => this.call<RecoveryKitStatus>('GET', '/v1/recovery-kit');
+  exportRecoveryKit = (passphrase: string) => this.call<{ file: string }>('POST', '/v1/recovery-kit', { passphrase });
+  confirmRecoveryKit = (file: string, passphrase: string) => this.call<RecoveryKitStatus>('POST', '/v1/recovery-kit/confirm', { file, passphrase });
   login = (r: LoginRequest) => this.call<LoginResponse>('POST', '/v1/session', r);
   me = () => this.call<Me>('GET', '/v1/me');
   groups = () => this.call<GroupList>('GET', '/v1/groups');
@@ -269,5 +281,18 @@ export class Api {
   recordHabit = (groupId: string, id: string, body: { memberId: string; reason?: string; changeId: string }) => this.call<RewardEntry>('POST', `${this.rewards(groupId)}/habits/${encodeURIComponent(id)}/record`, body);
   choreFairness = (groupId: string, week = '', measure = '') => this.call<ChoreFairness>('GET', `/v1/groups/${encodeURIComponent(groupId)}/chores/fairness?${new URLSearchParams({ ...(week && { week }), ...(measure && { measure }) })}`);
   setFairnessMeasure = (groupId: string, measure: FairnessMeasure) => this.call<{ measure: FairnessMeasure }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/chores/fairness/measure`, { measure });
+  // Routines (S15).
+  private routinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/routines`;
+  routines = (groupId: string) => this.call<{ routines: Routine[] }>('GET', this.routinePath(groupId));
+  saveRoutine = (groupId: string, body: RoutineInput) => (body.id ? this.call<Routine>('PUT', `${this.routinePath(groupId)}/${encodeURIComponent(body.id)}`, body) : this.call<Routine>('POST', this.routinePath(groupId), body));
+  retireRoutine = (groupId: string, id: string) => this.call<void>('DELETE', `${this.routinePath(groupId)}/${encodeURIComponent(id)}`);
+  startRoutine = (groupId: string, id: string, body: { memberId?: string; once?: boolean } = {}) => this.call<RoutineRun>('POST', `${this.routinePath(groupId)}/${encodeURIComponent(id)}/start`, body);
+  routineRuns = (groupId: string, all = false) => this.call<{ runs: RoutineRun[] }>('GET', `${this.routinePath(groupId)}/runs?open=true${all ? '&all=true' : ''}`);
+  completeRoutineStep = (groupId: string, runId: string, position: number) => this.call<RoutineRun>('POST', `${this.routinePath(groupId)}/runs/${encodeURIComponent(runId)}/steps/${position}/complete`);
+  undoRoutineStep = (groupId: string, runId: string, position: number) => this.call<RoutineRun>('POST', `${this.routinePath(groupId)}/runs/${encodeURIComponent(runId)}/steps/${position}/undo`);
+  endRoutineRun = (groupId: string, runId: string) => this.call<RoutineRun>('POST', `${this.routinePath(groupId)}/runs/${encodeURIComponent(runId)}/end`);
+  routineHelp = (groupId: string) => this.call<{ help: RoutineHelp[] }>('GET', `${this.routinePath(groupId)}/help`);
+  askRoutineHelp = (groupId: string, runId: string, position: number, kind: 'more_time' | 'help') => this.call<RoutineHelp>('POST', `${this.routinePath(groupId)}/runs/${encodeURIComponent(runId)}/steps/${position}/help`, { kind });
+  answerRoutineHelp = (groupId: string, id: string, extraSecs = 0) => this.call<RoutineHelp>('POST', `${this.routinePath(groupId)}/help/${encodeURIComponent(id)}/answer`, { extraSecs });
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

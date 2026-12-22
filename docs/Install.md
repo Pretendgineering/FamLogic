@@ -40,16 +40,21 @@ The first build takes several minutes. FamLogic listens on port 8090 (set `FAMLO
 
 Open `http://<the computer's address>:8090` in a browser, enter the setup password, and create the first admin and the first group. Setup works once.
 
-## 5. Make the recovery kit now
+## 5. Save the recovery kit
 
-The kit holds the keys, locked with a passphrase you choose. **Without it, a backup cannot be opened after a disk failure.** The setup screen does not make a kit yet, so make it from the command line straight after setup.
+Right after you create the account, the page asks you to save the recovery kit. The kit holds the keys that open your backups, locked with a passphrase you choose. **Without it, a backup cannot be opened after a disk failure.**
+
+1. Choose a passphrase of at least 12 characters, type it twice, and type your account password to confirm it is you. The kit file downloads.
+2. Move the file somewhere safe, then choose it on the next screen. FamLogic checks that it opens and holds this server's keys, and only then lets you carry on.
+
+Keep the file and the passphrase in two different places, away from this computer. Write the passphrase down; nobody can recover it for you.
+
+If you closed the page before finishing, or set the server up before this step existed, make the kit from the command line instead:
 
 ```sh
 read -rs FAMLOGIC_KIT_PASSPHRASE; export FAMLOGIC_KIT_PASSPHRASE   # type 12 or more characters, then Enter
 docker compose exec -T -e FAMLOGIC_KIT_PASSPHRASE server /famlogic kit export > recovery-kit.json
 ```
-
-Keep `recovery-kit.json` and the passphrase in two different safe places, away from this computer. Write the passphrase down; nobody can recover it for you. Make a new kit if you ever rotate keys.
 
 ## 6. Backups
 
@@ -67,7 +72,7 @@ A backup holds the database. The recovery kit is separate and is only needed onc
 
 ## 7. Try a restore before you need one
 
-The commands below were written against the same server commands that the drill script and the automated restore test run; the Docker steps themselves have not been run on a real Docker host yet. Do this once now, and again after big changes. It never touches your running install.
+The Docker commands in this guide are run on every change by the `install guide steps run in Docker` check, using made-up data. Do this once now, and again after big changes. It never touches your running install.
 
 **Quick proof, no Docker needed** (builds the server and uses made-up data on two empty folders):
 
@@ -145,4 +150,4 @@ Never forward port 8090 straight from your router without `https`.
 
 ## How close is this to a real home install?
 
-Ready: building and running, first-run setup, daily backups, off-box copy, recovery kit export, clean restore onto a fresh host and rehearsal of it, updating with an automatic recovery point. Still to come under the operations slice: a recovery kit step inside the setup screen, the admin console (backup age, restore drills, disk and job health), backup destinations such as network storage, S3 and SFTP, a published image so no local build is needed, a TrueNAS path, and the guided remote access walk-through. Backups cover the database; attachments and the Markdown vault are not stored yet, and when they are, their backup arrives with them.
+Ready: building and running, first-run setup with the recovery kit step, daily backups, off-box copy, clean restore onto a fresh host and rehearsal of it, updating with an automatic recovery point. Still to come under the operations slice: the kit step on the Android setup screen, the admin console (backup age, restore drills, disk and job health), backup destinations such as network storage, S3 and SFTP, a published image so no local build is needed, a TrueNAS path, and the guided remote access walk-through. Backups cover the database; attachments and the Markdown vault are not stored yet, and when they are, their backup arrives with them.
