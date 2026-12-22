@@ -716,6 +716,8 @@ func TestAScreenSeesOnlyTheNameEmojiAndColourOfSharedCards(t *testing.T) {
 	}
 	if other, _ := f.t.ScreenPeople(ctx, "grp_other"); len(other) != 0 {
 		t.Fatalf("another group's cards are never shown: %+v", other)
+	}
+}
 
 // QA-CONTACTS: a contact can have a cropped photo; whoever may read the contact may read
 // it, a personal contact's photo is private to its writer, only an editor changes it, and
