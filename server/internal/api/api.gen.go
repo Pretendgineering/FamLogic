@@ -1264,7 +1264,10 @@ type CalendarEvent struct {
 	Owner     string                      `json:"owner"`
 	Private   bool                        `json:"private"`
 	RDates    []string                    `json:"rDates"`
-	Revision  int                         `json:"revision"`
+
+	// Reminders Minutes before an occurrence starts that a reminder goes out, each different, up to a week. Reminders reach the organiser and the invitees who have not declined, within five minutes of their time.
+	Reminders []int `json:"reminders"`
+	Revision  int   `json:"revision"`
 
 	// Rule An RFC 5545 rule, or empty.
 	Rule      string `json:"rule"`
@@ -1652,10 +1655,13 @@ type CreateCalendarEventRequest struct {
 	Location   *string           `json:"location,omitempty"`
 	Notes      *string           `json:"notes,omitempty"`
 	RDates     *[]string         `json:"rDates,omitempty"`
-	Rule       *string           `json:"rule,omitempty"`
-	Start      string            `json:"start"`
-	Title      string            `json:"title"`
-	Zone       string            `json:"zone"`
+
+	// Reminders Minutes before an occurrence starts that a reminder goes out.
+	Reminders *[]int  `json:"reminders,omitempty"`
+	Rule      *string `json:"rule,omitempty"`
+	Start     string  `json:"start"`
+	Title     string  `json:"title"`
+	Zone      string  `json:"zone"`
 }
 
 // CreateCalendarRequest defines model for CreateCalendarRequest.
@@ -1732,6 +1738,9 @@ type EditCalendarEventRequest struct {
 
 	// OccurrenceKey Required for occurrence and following.
 	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
+
+	// Reminders Replaces the reminders (series and following scopes). An empty list turns them off.
+	Reminders *[]int `json:"reminders,omitempty"`
 
 	// Reset With scope occurrence, undo an earlier edit or cancellation of that date.
 	Reset *bool `json:"reset,omitempty"`
