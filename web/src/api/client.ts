@@ -310,6 +310,7 @@ export class Api {
   setHomeFeature = (groupId: string, assetId: string, featureId: string, ticked: boolean, changeId: string) => this.call<HomeFeatureList>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features/${encodeURIComponent(featureId)}`, { ticked, changeId });
   maintenanceDocuments = (groupId: string, assetId: string, q = '') => this.call<{ documents: MaintenanceDocument[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents${q ? `?q=${encodeURIComponent(q)}` : ''}`);
   addMaintenanceDocument = (groupId: string, assetId: string, body: AddMaintenanceDocumentRequest) => this.call<MaintenanceDocument>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents`, body);
+  removeMaintenanceDocument = (groupId: string, assetId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents/${encodeURIComponent(id)}`);
   /** Stores a file for the group and returns its id, to attach to a record. */
   async uploadBlob(groupId: string, purpose: string, file: File): Promise<{ id: string }> {
     const t = this.token();

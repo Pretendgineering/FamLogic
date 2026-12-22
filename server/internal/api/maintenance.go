@@ -30,6 +30,7 @@ type MaintenanceService interface {
 	AddDocument(ctx context.Context, a records.Actor, in maintenance.DocumentInput) (maintenance.Document, error)
 	LinkDocument(ctx context.Context, a records.Actor, docID, assetID string, base int, changeID string) (maintenance.Document, error)
 	Documents(ctx context.Context, a records.Actor, asset, query string) ([]maintenance.Document, error)
+	RemoveDocument(ctx context.Context, a records.Actor, docID string) error
 }
 
 func apiDocument(d maintenance.Document) MaintenanceDocument {
@@ -499,5 +500,16 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		writeJSON(w, http.StatusOK, apiDocument(d))
+	}))
+	mux.HandleFunc("DELETE "+base+"/{assetId}/documents/{documentId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := ms.RemoveDocument(r.Context(), a, r.PathValue("documentId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 }
