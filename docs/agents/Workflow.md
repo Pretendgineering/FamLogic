@@ -62,6 +62,7 @@ The slice order allows several builders at once. These groups can run side by si
 To keep parallel work from colliding:
 
 - **Contracts first.** A task that changes the API changes `contracts/` first. If two open tasks need the same contract file, they run one after the other.
+- **New API fields are optional.** A field added to an existing schema is left out of `required`; the generated Android models then default it and no hand-built test model in another open pull request breaks when the two meet on main. `tools/contracts/check.sh` (the contracts CI job) fails a change that makes an existing schema's field newly required, unless that schema carries `x-allow-new-required: "why"`. A reader treats a missing value as empty.
 - **Each task owns its files.** The issue names the folders it changes (for example `server/internal/chat/`, `web/src/chat/`, the Chat workspace in the spec). Anything shared outside that list needs a note in the issue before touching it.
 - **Shared spec tables** (coverage, decision finder, glossary, contents) are changed by the builder in the pull request that needs the change, kept to the rows it touches. Two open pull requests that both need them go one after the other. Owner-only sections (Orientation, §11, §13 questions and §14) are never edited by a builder except to record an answer the owner has just given; otherwise the change is proposed in the pull request description.
 - **Generated code is never edited by hand** and is regenerated, not merged, when two branches touch it.

@@ -16978,6 +16978,186 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/places:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPlaces
+      summary: Places I can see
+      description: The group's shared places and my own personal ones. Nobody else sees a personal place. Needs view on map.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createPlace
+      summary: Save a place
+      description: A circle (centre and radius in metres) or a polygon of corners. A shared place needs create_shared on map, a personal one create_personal.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceRequest'
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Place'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/places/{placeId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updatePlace
+      summary: Change a place
+      description: Whether a place is shared cannot change; save a new one instead.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Place'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: archivePlace
+      summary: Remove a place
+      description: Archives the place so history that names it keeps making sense.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -22625,3 +22805,44 @@ components:
       required: [recipes]
       properties:
         recipes: {type: array, items: {$ref: '#/components/schemas/MealCookable'}}
+    PlacePoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+    Place:
+      type: object
+      required: [id, ownerId, shared, name, icon, color, shape, centre, radiusM, corners, address, canEdit, updatedAt]
+      properties:
+        id: {type: string}
+        ownerId: {type: string}
+        shared: {type: boolean}
+        name: {type: string}
+        icon: {type: string}
+        color: {type: string, enum: [red, orange, yellow, green, teal, blue, purple, pink, grey]}
+        shape: {type: string, enum: [circle, polygon]}
+        centre: {$ref: '#/components/schemas/PlacePoint'}
+        radiusM: {type: integer, description: "Metres for a circle; 0 for a polygon."}
+        corners: {type: array, items: {$ref: '#/components/schemas/PlacePoint'}}
+        address: {type: string}
+        canEdit: {type: boolean}
+        updatedAt: {type: string}
+    PlaceList:
+      type: object
+      required: [places]
+      properties:
+        places: {type: array, items: {$ref: '#/components/schemas/Place'}}
+    PlaceRequest:
+      type: object
+      required: [name, shape]
+      properties:
+        name: {type: string}
+        icon: {type: string}
+        color: {type: string, enum: [red, orange, yellow, green, teal, blue, purple, pink, grey]}
+        shape: {type: string, enum: [circle, polygon]}
+        centre: {$ref: '#/components/schemas/PlacePoint'}
+        radiusM: {type: integer, description: "25 to 5000 metres. Left out means 150."}
+        corners: {type: array, items: {$ref: '#/components/schemas/PlacePoint'}, description: "3 to 50 corners for a polygon."}
+        address: {type: string}
+        shared: {type: boolean}

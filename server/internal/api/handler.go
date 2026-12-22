@@ -118,6 +118,8 @@ type Deps struct {
 	Timers TimerService
 	// Progress serves the Progress Tracker. Nil leaves it off.
 	Progress ProgressService
+	// Places serves saved places on the map. Nil leaves them off.
+	Places PlacesService
 	// Blobs serves file uploads and downloads. Nil leaves them off.
 	Blobs BlobService
 	// BlobMaxBytes is the largest upload; 0 means the default.
@@ -245,6 +247,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Progress != nil && d.Groups != nil {
 			progressRoutes(mux, d.Identity, d.Groups, d.Progress)
+		}
+		if d.Places != nil && d.Groups != nil {
+			placeRoutes(mux, d.Identity, d.Groups, d.Places)
 		}
 		if d.Timers != nil && d.Groups != nil {
 			timerRoutes(mux, d.Identity, d.Groups, d.Timers)
