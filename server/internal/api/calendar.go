@@ -38,6 +38,12 @@ type CalendarService interface {
 	Invites(ctx context.Context, a records.Actor, eventID string) ([]calendar.Invite, error)
 	Respond(ctx context.Context, a records.Actor, eventID, occurrence, response string, guests int) error
 	Invitations(ctx context.Context, a records.Actor) ([]calendar.Invitation, error)
+	EventICS(ctx context.Context, a records.Actor, eventID string) (string, error)
+	CalendarICS(ctx context.Context, a records.Actor, calendarID string) (string, error)
+	CreateFeed(ctx context.Context, a records.Actor, name, calendarID string) (calendar.Feed, string, error)
+	Feeds(ctx context.Context, a records.Actor) ([]calendar.Feed, error)
+	RevokeFeed(ctx context.Context, a records.Actor, id string) error
+	FeedICS(ctx context.Context, token string) (string, error)
 	HiddenLayers(ctx context.Context, a records.Actor) ([]string, error)
 	SetHiddenLayers(ctx context.Context, a records.Actor, hidden []string) error
 }
@@ -139,6 +145,29 @@ func apiInvites(in []calendar.Invite) CalendarInviteList {
 		out.Invites = append(out.Invites, o)
 	}
 	return out
+}
+
+func apiFeed(f calendar.Feed) CalendarFeed {
+	o := CalendarFeed{Id: f.ID, Name: f.Name, CalendarId: f.CalendarID, CreatedAt: f.CreatedAt}
+	if !f.LastUsedAt.IsZero() {
+		t := f.LastUsedAt
+		o.LastUsedAt = &t
+	}
+	return o
+}
+
+func writeICS(w http.ResponseWriter, body, filename string, private bool) {
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	if private {
+		w.Header().Set("Cache-Control", "private, max-age=300")
+	} else {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	if filename != "" {
+		w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(body))
 }
 
 func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarService) {
@@ -313,6 +342,67 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			return
 		}
 		writeJSON(w, http.StatusOK, apiCalendar(c))
+	})
+	route("GET "+g+"/events/{eventId}/ics", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		out, err := cs.EventICS(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeICS(w, out, "event.ics", false)
+	})
+	route("GET "+g+"/calendars/{calendarId}/ics", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		out, err := cs.CalendarICS(r.Context(), a, r.PathValue("calendarId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeICS(w, out, "calendar.ics", false)
+	})
+	route("GET "+g+"/calendar/feeds", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.Feeds(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarFeedList{Feeds: make([]CalendarFeed, 0, len(list))}
+		for _, f := range list {
+			out.Feeds = append(out.Feeds, apiFeed(f))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+g+"/calendar/feeds", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CreateCalendarFeedRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		cal := ""
+		if in.CalendarId != nil {
+			cal = *in.CalendarId
+		}
+		f, token, err := cs.CreateFeed(r.Context(), a, in.Name, cal)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, CalendarFeedCreated{Feed: apiFeed(f), Path: "/v1/feeds/calendar/" + token})
+	})
+	route("DELETE "+g+"/calendar/feeds/{feedId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.RevokeFeed(r.Context(), a, r.PathValue("feedId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	// A feed's secret is its credential, so this route takes no sign-in. Every
+	// failure answers the same, so a guess learns nothing.
+	mux.HandleFunc("GET /v1/feeds/calendar/{secret}", func(w http.ResponseWriter, r *http.Request) {
+		out, err := cs.FeedICS(r.Context(), r.PathValue("secret"))
+		if err != nil {
+			writeError(w, http.StatusNotFound, "no such feed")
+			return
+		}
+		writeICS(w, out, "", true)
 	})
 	route("GET "+g+"/calendar/layers", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		h, err := cs.HiddenLayers(r.Context(), a)

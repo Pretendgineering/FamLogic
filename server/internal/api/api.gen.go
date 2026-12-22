@@ -1424,6 +1424,29 @@ type CalendarEventEdit struct {
 	NewEvent *CalendarEvent `json:"newEvent,omitempty"`
 }
 
+// CalendarFeed defines model for CalendarFeed.
+type CalendarFeed struct {
+	// CalendarId Empty for everything I can read.
+	CalendarId string     `json:"calendarId"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	Id         string     `json:"id"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	Name       string     `json:"name"`
+}
+
+// CalendarFeedCreated defines model for CalendarFeedCreated.
+type CalendarFeedCreated struct {
+	Feed CalendarFeed `json:"feed"`
+
+	// Path The secret path on this server (for example /v1/feeds/calendar/cf_...). Shown once; put the server's own address in front of it.
+	Path string `json:"path"`
+}
+
+// CalendarFeedList defines model for CalendarFeedList.
+type CalendarFeedList struct {
+	Feeds []CalendarFeed `json:"feeds"`
+}
+
 // CalendarImpact defines model for CalendarImpact.
 type CalendarImpact struct {
 	// Dropped Occurrence keys whose single-date edit would be lost.
@@ -1875,6 +1898,13 @@ type CreateCalendarEventRequest struct {
 	Start     string  `json:"start"`
 	Title     string  `json:"title"`
 	Zone      string  `json:"zone"`
+}
+
+// CreateCalendarFeedRequest defines model for CreateCalendarFeedRequest.
+type CreateCalendarFeedRequest struct {
+	// CalendarId Limit the feed to one calendar; omit for everything I can read.
+	CalendarId *string `json:"calendarId,omitempty"`
+	Name       string  `json:"name"`
 }
 
 // CreateCalendarRequest defines model for CreateCalendarRequest.
@@ -2906,6 +2936,9 @@ type CreateGroupJSONRequestBody = CreateGroupRequest
 
 // ArchiveGroupJSONRequestBody defines body for ArchiveGroup for application/json ContentType.
 type ArchiveGroupJSONRequestBody = ConfirmRequest
+
+// CreateCalendarFeedJSONRequestBody defines body for CreateCalendarFeed for application/json ContentType.
+type CreateCalendarFeedJSONRequestBody = CreateCalendarFeedRequest
 
 // SetCalendarLayersJSONRequestBody defines body for SetCalendarLayers for application/json ContentType.
 type SetCalendarLayersJSONRequestBody = CalendarLayers
