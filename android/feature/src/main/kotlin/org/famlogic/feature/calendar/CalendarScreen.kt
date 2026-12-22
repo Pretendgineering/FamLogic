@@ -76,6 +76,10 @@ private val palette = CreateCalendarRequest.Color.entries
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String, today: () -> LocalDate = { LocalDate.now() }) {
+    state.sharing?.let { c ->
+        val sm = model.sharingModel
+        if (sm != null) { SharingScreen(sm, model::closeSharing); return }
+    }
     val target = state.editing
     if (target != null) {
         EventEditorScreen(model, target)
@@ -144,6 +148,9 @@ private fun Layers(state: CalendarState, model: CalendarModel) {
                 FamCheckbox(c.id !in state.hidden, { model.toggleLayer(c.id) }, label = "Show ${c.name}")
                 Dot(c.color.value, 14)
                 FamText(c.name + if (c.`private`) " (only me)" else "", modifier = Modifier.weight(1f))
+                if (c.can.contains("change_sharing") && (!c.readOnly || c.source == "ics")) {
+                    FamButton("Sharing", { model.openSharing(c) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Sharing for ${c.name}" })
+                }
             }
         }
     }
