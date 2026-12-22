@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -72,7 +73,10 @@ func serverConsoleRoutes(mux *http.ServeMux, id Identity, c ServerConsole) {
 		send(w, r)
 	}))
 	mux.HandleFunc("POST /v1/server/outbound/release", elevatedOnly(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
-		if err := c.ReleaseOutbound(r.Context(), p.AccountID); err != nil {
+		if err := c.ReleaseOutbound(r.Context(), p.AccountID); errors.Is(err, serverstatus.ErrDemo) {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		} else if err != nil {
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}

@@ -27,6 +27,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -38,6 +39,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/push"
+	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/recoverykit"
 	"github.com/pretendgineering/famlogic/server/internal/retention"
@@ -84,6 +86,12 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		return fail(2, "\n%s", err)
+	}
+	if cfg.Demo {
+		// Every demo start begins at the baseline; only folders that carry the demo marker (or are empty) are wiped.
+		if err := demoReset(cfg.DataDir, cfg.KeyDir); err != nil {
+			return fail(1, "demo mode: %s", err)
+		}
 	}
 	layout, err := datadir.Prepare(cfg.DataDir)
 	if err != nil {
@@ -169,9 +177,26 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return d.Allowed, err
 	}}
 	taskSvc := &tasks.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
+	if cfg.Demo {
+		// Reminders, jobs and the vault stay paused for the life of the demo, and a fresh family is made.
+		if _, err := db.ExecContext(ctx, `INSERT INTO instance_state (key, value, changed_at) VALUES ('outbound_hold', 'demo', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+			return fail(1, "demo mode: %s", err)
+		}
+		if need, err := ids.SetupNeeded(ctx); err == nil && need {
+			if err := seedDemo(ctx, ids, db, policySvc, taskSvc, time.Now); err != nil {
+				return fail(1, "demo mode: %s", err)
+			}
+		}
+		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
+	}
 	maintSvc := &maintenance.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
 	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
-	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: &safefetch.Fetcher{}} // Notify is set below, once the outbox exists
+	var fetcher *safefetch.Fetcher
+	if !cfg.Demo { // the demo never reads outside calendars
+		fetcher = &safefetch.Fetcher{}
+	}
+	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: fetcher} // Notify is set below, once the outbox exists
+	feedSvc := &feed.Service{Records: recordsSvc}
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
@@ -182,7 +207,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		d, err := policySvc.Check(ctx, account, group, area, action)
 		return d.Allowed, err
 	}}
-	go push.Loop(ctx, outbox, pushSvc, 5*time.Second, func(err error) { fmt.Fprintf(errOut, "web push: %s\n", err) })
+	if !cfg.Demo { // the demo sends no notification to anyone
+		go push.Loop(ctx, outbox, pushSvc, 5*time.Second, func(err error) { fmt.Fprintf(errOut, "web push: %s\n", err) })
+	}
 	// The jobs engine runs recurring work (S13). Modules register their handlers
 	// and add sources; nothing is registered yet. After a restore it stays paused
 	// with the outbound channels until a Server Admin has reviewed the data.
@@ -191,6 +218,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
+	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
 		if toolID == timers.Tool {
@@ -225,9 +253,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if cfg.BackupKeep > 0 {
 		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
-	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}
+	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now(), Demo: cfg.Demo}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
-	go destSvc.Loop(ctx, func(err error) { fmt.Fprintf(errOut, "backup destinations: %s\n", err) })
+	if !cfg.Demo {
+		go destSvc.Loop(ctx, func(err error) { fmt.Fprintf(errOut, "backup destinations: %s\n", err) })
+	}
 	// The vault bridge keeps readable Markdown notes of shared tasks in the vault
 	// folder and takes validated edits back (S12). It waits out a restore hold.
 	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}}}
@@ -235,7 +265,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go vaultRunner.Run(ctx)
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Maintenance: maintSvc, Vault: vaultEngine, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: console, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Maintenance: maintSvc, Vault: vaultEngine, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Recipes: recipeSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, Feed: feedSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: console, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal(), Demo: cfg.Demo}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

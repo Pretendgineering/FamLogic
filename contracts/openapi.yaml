@@ -5250,6 +5250,143 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/feed/posts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listFeedPosts
+      summary: Posts in the Family Feed I may read
+      description: Pinned posts first, then newest first. Expired posts are left out. Pass the last post's time as before to page back.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: The posts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedPostList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createFeedPost
+      summary: Post to the Family Feed
+      description: The post is for the whole group. Posting needs the create_shared permission on the feed.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedPostRequest'
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedPost'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/posts/{postId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteFeedPost
+      summary: Remove a post
+      description: The author can remove their own post; removing someone else's needs delete_shared on the feed.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendars:
     parameters:
       - name: groupId
@@ -10651,6 +10788,293 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/recipes:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRecipes
+      summary: Recipes I can see
+      description: Mine and those shown to the group, at their latest revision. Needs view on recipes.
+      tags: [recipes]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createRecipe
+      summary: Save a recipe
+      description: Needs create_personal, or create_shared when shared.
+      tags: [recipes]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveRecipeRequest'
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/recipes/{recipeId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: recipeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getRecipe
+      summary: One recipe
+      description: The latest revision, or the one asked for so a planned meal keeps what it was planned with.
+      tags: [recipes]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rev
+          in: query
+          required: false
+          description: A revision number. Omit for the latest.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: reviseRecipe
+      summary: Save a new revision
+      description: Earlier revisions are kept. Changing another person group recipe needs edit_shared.
+      tags: [recipes]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveRecipeRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireRecipe
+      summary: Retire a recipe
+      description: Keeps its revisions for planned meals.
+      tags: [recipes]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/recipes/{recipeId}/scaled:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: recipeId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: scaleRecipe
+      summary: Preview the ingredients at other servings
+      description: Only numeric amounts scale. To-taste lines stay. The saved recipe is never changed.
+      tags: [recipes]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: servings
+          in: query
+          required: false
+          description: How many servings.
+          schema:
+            type: integer
+        - name: rev
+          in: query
+          required: false
+          description: A revision number. Omit for the latest.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScaledIngredients'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/timers:
     parameters:
       - name: groupId
@@ -11249,6 +11673,9 @@ components:
       type: object
       required: [needsSetup, setupEnabled]
       properties:
+        demo:
+          type: boolean
+          description: True on a demo server (made-up family, wiped at every start, nothing sent out). The web app shows a banner.
         needsSetup:
           type: boolean
         setupEnabled:
@@ -14105,6 +14532,50 @@ components:
           type: integer
         answer:
           type: string
+    FeedPost:
+      type: object
+      required: [id, revision, author, text, pinned, posted]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        author:
+          type: string
+          description: The author's membership id.
+        text:
+          type: string
+        pinned:
+          type: boolean
+        expires:
+          type: string
+          format: date-time
+        posted:
+          type: string
+          format: date-time
+    FeedPostList:
+      type: object
+      required: [posts]
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedPost'
+    CreateFeedPostRequest:
+      type: object
+      required: [text, changeId]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        pinned:
+          type: boolean
+        expires:
+          type: string
+          format: date-time
+        changeId:
+          type: string
     CalendarShareRule:
       type: object
       required: [member]
@@ -14951,6 +15422,54 @@ components:
         minute: {type: integer}
         current: {$ref: '#/components/schemas/TimelineBlock'}
         next: {$ref: '#/components/schemas/TimelineBlock'}
+    RecipeIngredient:
+      type: object
+      required: [name]
+      properties:
+        group: {type: string}
+        name: {type: string}
+        quantity: {type: number, format: double}
+        unit: {type: string}
+        note: {type: string}
+        toTaste: {type: boolean}
+    Recipe:
+      type: object
+      required: [id, ownerId, audience, rev, latestRev, title, servings, ingredients, steps, canEdit]
+      properties:
+        id: {type: string}
+        ownerId: {type: string}
+        audience: {type: string, enum: [private, group]}
+        rev: {type: integer}
+        latestRev: {type: integer}
+        title: {type: string}
+        servings: {type: integer}
+        ingredients: {type: array, items: {$ref: '#/components/schemas/RecipeIngredient'}}
+        steps: {type: array, items: {type: string}}
+        source: {type: string}
+        notes: {type: string}
+        canEdit: {type: boolean}
+    RecipeList:
+      type: object
+      required: [recipes]
+      properties:
+        recipes: {type: array, items: {$ref: '#/components/schemas/Recipe'}}
+    SaveRecipeRequest:
+      type: object
+      required: [title, servings, ingredients, steps]
+      properties:
+        title: {type: string}
+        servings: {type: integer}
+        shared: {type: boolean}
+        ingredients: {type: array, items: {$ref: '#/components/schemas/RecipeIngredient'}}
+        steps: {type: array, items: {type: string}}
+        source: {type: string}
+        notes: {type: string}
+    ScaledIngredients:
+      type: object
+      required: [servings, ingredients]
+      properties:
+        servings: {type: integer}
+        ingredients: {type: array, items: {$ref: '#/components/schemas/RecipeIngredient'}}
     Timer:
       type: object
       required: [id, ownerId, name, kind, audience, durationSecs, state, remainingSecs, elapsedMs, targets, can]

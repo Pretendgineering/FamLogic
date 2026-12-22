@@ -114,12 +114,16 @@ type Deps struct {
 	Timelines TimelineService
 	// WakeClock serves the Wake Up Clock. Nil leaves it off.
 	WakeClock WakeClockService
+	// Recipes serves recipes. Nil leaves them off.
+	Recipes RecipeService
 	// Tools serves the tool catalog and shortcuts. Nil leaves them off.
 	Tools ToolService
 	// Routines serves the routine bank and runs. Nil leaves them off.
 	Routines RoutineService
 	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
 	Rewards RewardService
+	// Feed serves the Family Feed. Nil leaves it off.
+	Feed FeedService
 	// Calendar serves calendars and events. Nil leaves them off.
 	Calendar CalendarService
 	// CalDAV is the calendar-app door (/dav/ and /.well-known/caldav). Nil leaves it off.
@@ -141,6 +145,8 @@ type Deps struct {
 	// SetupPassword guards first-run setup (spec 06B). Empty turns setup off:
 	// nobody who can reach the server can claim it.
 	SetupPassword string
+	// Demo marks a demo server; the web app shows a banner.
+	Demo bool
 }
 
 // Handler serves the routes defined in contracts/openapi.yaml, using the
@@ -167,7 +173,7 @@ func Handler(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, Ping{Status: PingStatusOk, Version: d.Version})
 	})
 	if d.Identity != nil {
-		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy)
+		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy, d.Demo)
 		if d.BackupDestinations != nil {
 			backupDestinationRoutes(mux, d.Identity, d.BackupDestinations)
 		}
@@ -208,6 +214,9 @@ func Handler(d Deps) http.Handler {
 		if d.WakeClock != nil && d.Groups != nil {
 			wakeRoutes(mux, d.Identity, d.Groups, d.WakeClock)
 		}
+		if d.Recipes != nil && d.Groups != nil {
+			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes)
+		}
 		if d.Tools != nil && d.Groups != nil {
 			toolRoutes(mux, d.Identity, d.Groups, d.Tools)
 		}
@@ -216,6 +225,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Rewards != nil && d.Groups != nil {
 			rewardRoutes(mux, d.Identity, d.Groups, d.Rewards)
+		}
+		if d.Feed != nil && d.Groups != nil {
+			feedRoutes(mux, d.Identity, d.Groups, d.Feed)
 		}
 		if d.Calendar != nil && d.Groups != nil {
 			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar)
@@ -244,14 +256,14 @@ func Handler(d Deps) http.Handler {
 
 const maxBody = 64 << 10
 
-func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy) {
+func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy, demo bool) {
 	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		need, err := id.SetupNeeded(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}
-		writeJSON(w, http.StatusOK, SetupStatus{NeedsSetup: need, SetupEnabled: guard.enabled()})
+		writeJSON(w, http.StatusOK, SetupStatus{NeedsSetup: need, SetupEnabled: guard.enabled(), Demo: &demo})
 	})
 	mux.HandleFunc("POST /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		var req SetupRequest
