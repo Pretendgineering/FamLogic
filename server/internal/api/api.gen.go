@@ -94,6 +94,27 @@ func (e BackupDestinationInputKind) Valid() bool {
 	}
 }
 
+// Defines values for BoardNoticePriority.
+const (
+	BoardNoticePriorityLow    BoardNoticePriority = "low"
+	BoardNoticePriorityNormal BoardNoticePriority = "normal"
+	BoardNoticePriorityUrgent BoardNoticePriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the BoardNoticePriority enum.
+func (e BoardNoticePriority) Valid() bool {
+	switch e {
+	case BoardNoticePriorityLow:
+		return true
+	case BoardNoticePriorityNormal:
+		return true
+	case BoardNoticePriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarColor.
 const (
 	CalendarColorBlue   CalendarColor = "blue"
@@ -664,6 +685,27 @@ func (e ConvertTaskRequestTo) Valid() bool {
 	case ConvertTaskRequestToRoutine:
 		return true
 	case ConvertTaskRequestToSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateBoardNoticeRequestPriority.
+const (
+	CreateBoardNoticeRequestPriorityLow    CreateBoardNoticeRequestPriority = "low"
+	CreateBoardNoticeRequestPriorityNormal CreateBoardNoticeRequestPriority = "normal"
+	CreateBoardNoticeRequestPriorityUrgent CreateBoardNoticeRequestPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the CreateBoardNoticeRequestPriority enum.
+func (e CreateBoardNoticeRequestPriority) Valid() bool {
+	switch e {
+	case CreateBoardNoticeRequestPriorityLow:
+		return true
+	case CreateBoardNoticeRequestPriorityNormal:
+		return true
+	case CreateBoardNoticeRequestPriorityUrgent:
 		return true
 	default:
 		return false
@@ -2291,6 +2333,46 @@ type BackupDestinationList struct {
 	Destinations []BackupDestination `json:"destinations"`
 }
 
+// Board defines model for Board.
+type Board struct {
+	Audience CalendarAudience `json:"audience"`
+	Id       string           `json:"id"`
+	Name     string           `json:"name"`
+
+	// Owner The maker's membership id.
+	Owner    string `json:"owner"`
+	Private  bool   `json:"private"`
+	Revision int    `json:"revision"`
+}
+
+// BoardList defines model for BoardList.
+type BoardList struct {
+	Boards []Board `json:"boards"`
+}
+
+// BoardNotice defines model for BoardNotice.
+type BoardNotice struct {
+	// Author The author's membership id.
+	Author   string              `json:"author"`
+	BoardId  string              `json:"boardId"`
+	Expires  *time.Time          `json:"expires,omitempty"`
+	Id       string              `json:"id"`
+	Pinned   bool                `json:"pinned"`
+	Posted   time.Time           `json:"posted"`
+	Priority BoardNoticePriority `json:"priority"`
+	Revision int                 `json:"revision"`
+	Text     string              `json:"text"`
+	Title    string              `json:"title"`
+}
+
+// BoardNoticePriority defines model for BoardNotice.Priority.
+type BoardNoticePriority string
+
+// BoardNoticeList defines model for BoardNoticeList.
+type BoardNoticeList struct {
+	Notices []BoardNotice `json:"notices"`
+}
+
 // Calendar defines model for Calendar.
 type Calendar struct {
 	Audience CalendarAudience `json:"audience"`
@@ -3028,6 +3110,26 @@ type ConvertTaskResult struct {
 type CreateAppPasswordRequest struct {
 	// Name The app it is for, such as "Phone calendar".
 	Name string `json:"name"`
+}
+
+// CreateBoardNoticeRequest defines model for CreateBoardNoticeRequest.
+type CreateBoardNoticeRequest struct {
+	ChangeId string                            `json:"changeId"`
+	Expires  *time.Time                        `json:"expires,omitempty"`
+	Pinned   *bool                             `json:"pinned,omitempty"`
+	Priority *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
+	Text     string                            `json:"text"`
+	Title    *string                           `json:"title,omitempty"`
+}
+
+// CreateBoardNoticeRequestPriority defines model for CreateBoardNoticeRequest.Priority.
+type CreateBoardNoticeRequestPriority string
+
+// CreateBoardRequest defines model for CreateBoardRequest.
+type CreateBoardRequest struct {
+	Audience *CalendarAudience `json:"audience,omitempty"`
+	ChangeId string            `json:"changeId"`
+	Name     string            `json:"name"`
 }
 
 // CreateCalendarEventRequest defines model for CreateCalendarEventRequest.
@@ -5291,6 +5393,12 @@ type CreateGroupJSONRequestBody = CreateGroupRequest
 
 // ArchiveGroupJSONRequestBody defines body for ArchiveGroup for application/json ContentType.
 type ArchiveGroupJSONRequestBody = ConfirmRequest
+
+// CreateBoardJSONRequestBody defines body for CreateBoard for application/json ContentType.
+type CreateBoardJSONRequestBody = CreateBoardRequest
+
+// CreateBoardNoticeJSONRequestBody defines body for CreateBoardNotice for application/json ContentType.
+type CreateBoardNoticeJSONRequestBody = CreateBoardNoticeRequest
 
 // CreateCalendarFeedJSONRequestBody defines body for CreateCalendarFeed for application/json ContentType.
 type CreateCalendarFeedJSONRequestBody = CreateCalendarFeedRequest

@@ -1,0 +1,114 @@
+package board
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+)
+
+func everyone() *policy.Audience { return &policy.Audience{Kind: policy.AudienceEveryone} }
+
+func TestNoticesFollowTheirBoardAndThePermissions(t *testing.T) {
+	f, ctx := newFx(t)
+	fam, err := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "  Kitchen  ", Audience: everyone(), ChangeID: "b1"})
+	if err != nil || fam.Name != "Kitchen" || fam.Private {
+		t.Fatalf("%+v %v", fam, err)
+	}
+	// A younger child can read a family board but cannot make boards or notices.
+	if _, err := f.c.CreateBoard(ctx, f.casey, BoardInput{Name: "Mine", Audience: everyone(), ChangeID: "b2"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("%v", err)
+	}
+	if _, err := f.c.CreateNotice(ctx, f.casey, NoticeInput{BoardID: fam.ID, Text: "hi", ChangeID: "n0"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("%v", err)
+	}
+	bs, _ := f.c.Boards(ctx, f.casey)
+	if len(bs) != 1 || bs[0].ID != fam.ID {
+		t.Fatalf("%+v", bs)
+	}
+	// Priority and pinning order the board; an expired notice drops out.
+	mk := func(in NoticeInput) Notice {
+		t.Helper()
+		in.BoardID = fam.ID
+		n, err := f.c.CreateNotice(ctx, f.robin, in)
+		if err != nil {
+			t.Fatalf("%+v: %v", in, err)
+		}
+		return n
+	}
+	low := mk(NoticeInput{Text: "Recycling is Thursday", Priority: PriorityLow, ChangeID: "n1"})
+	*f.now = f.now.Add(time.Minute)
+	norm := mk(NoticeInput{Title: "Dentist", Text: "Casey, Monday 4pm", ChangeID: "n2"})
+	urgent := mk(NoticeInput{Text: "Back door sticks", Priority: PriorityUrgent, ChangeID: "n3"})
+	pin := mk(NoticeInput{Text: "Wifi password is on the fridge", Pinned: true, Priority: PriorityLow, ChangeID: "n4"})
+	soon := mk(NoticeInput{Text: "Pizza night", Expires: f.now.Add(time.Hour).Format(time.RFC3339), ChangeID: "n5"})
+	got, err := f.c.Notices(ctx, f.casey, fam.ID)
+	if err != nil || len(got) != 5 || got[0].ID != pin.ID || got[1].ID != urgent.ID || got[len(got)-1].ID != low.ID {
+		t.Fatalf("%v %+v", err, got)
+	}
+	_ = norm
+	*f.now = f.now.Add(2 * time.Hour)
+	if got, _ = f.c.Notices(ctx, f.casey, fam.ID); len(got) != 4 {
+		t.Fatalf("expired notice still listed: %d (%s)", len(got), soon.ID)
+	}
+	// Bad input.
+	for i, in := range []NoticeInput{{Text: " "}, {Text: strings.Repeat("a", MaxTextLength+1)}, {Text: "x", Priority: "loud"}, {Text: "x", Expires: "2020-01-01T00:00:00Z"}, {Text: "x", Title: strings.Repeat("t", MaxTitleLength+1)}} {
+		in.BoardID, in.ChangeID = fam.ID, "bad"+string(rune('a'+i))
+		if _, err := f.c.CreateNotice(ctx, f.robin, in); !errors.Is(err, ErrBad) {
+			t.Fatalf("%d: %v", i, err)
+		}
+	}
+	// A child cannot remove a notice; its author can.
+	if err := f.c.DeleteNotice(ctx, f.casey, urgent.ID); err == nil {
+		t.Fatal("a child removed a notice")
+	}
+	if err := f.c.DeleteNotice(ctx, f.robin, urgent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = f.c.Notices(ctx, f.casey, fam.ID); len(got) != 3 {
+		t.Fatalf("%d", len(got))
+	}
+}
+
+func TestAPrivateBoardAndItsNoticesAreInvisibleToOthers(t *testing.T) {
+	f, ctx := newFx(t)
+	mine, err := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "Robin's list", ChangeID: "b1"})
+	if err != nil || !mine.Private {
+		t.Fatalf("%+v %v", mine, err)
+	}
+	if _, err := f.c.CreateNotice(ctx, f.robin, NoticeInput{BoardID: mine.ID, Text: "Buy gift", ChangeID: "n1"}); err != nil {
+		t.Fatal(err)
+	}
+	if bs, _ := f.c.Boards(ctx, f.jules); len(bs) != 0 {
+		t.Fatalf("a private board is listed for someone else: %+v", bs)
+	}
+	if _, err := f.c.Notices(ctx, f.jules, mine.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("%v", err)
+	}
+	if _, err := f.c.CreateNotice(ctx, f.jules, NoticeInput{BoardID: mine.ID, Text: "x", ChangeID: "n2"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("%v", err)
+	}
+	// A board shared with one person is theirs to read, and its notices follow.
+	pair, err := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "Robin and Jules", Audience: &policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.julesMem}}, ChangeID: "b2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.CreateNotice(ctx, f.robin, NoticeInput{BoardID: pair.ID, Text: "Date night", ChangeID: "n3"}); err != nil {
+		t.Fatal(err)
+	}
+	if ns, err := f.c.Notices(ctx, f.jules, pair.ID); err != nil || len(ns) != 1 {
+		t.Fatalf("%v %+v", err, ns)
+	}
+	if _, err := f.c.Notices(ctx, f.casey, pair.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("%v", err)
+	}
+	// Removing a board takes its notices out of view.
+	if err := f.c.DeleteBoard(ctx, f.robin, pair.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.Notices(ctx, f.jules, pair.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("%v", err)
+	}
+}

@@ -112,6 +112,14 @@ func (s *Service) member(ctx context.Context, q interface {
 	return m, err
 }
 
+// MembershipOf returns the actor's membership id in the group, for modules
+// that need to name the person acting (for example to follow a container's
+// audience). It fails with ErrNotFound for someone who is not an active member.
+func (s *Service) MembershipOf(ctx context.Context, a Actor) (string, error) {
+	m, err := s.member(ctx, s.DB, a)
+	return m.id, err
+}
+
 // Allowed reports whether the actor's group permissions let them take an
 // action in a family (such as create_personal), before anything is stored.
 func (s *Service) Allowed(ctx context.Context, a Actor, family, action string) (bool, error) {

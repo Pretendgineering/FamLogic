@@ -1,0 +1,271 @@
+// Package board is the Bulletin Board (spec 06O): named boards, each with its
+// own audience, holding notices that stay until they expire or are removed. A
+// board and a notice are records in the "board" family, so reading and writing
+// follow the group's permissions, and a notice always follows its board's
+// audience: whoever may see the board sees its notices, and nobody else does.
+package board
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// Family is the record family and the permission area.
+const Family = "board"
+
+const (
+	kindBoard  = "board"
+	kindNotice = "notice"
+	// MaxNameLength and MaxTextLength are in characters.
+	MaxNameLength  = 80
+	MaxTitleLength = 120
+	MaxTextLength  = 4000
+)
+
+// Priority orders notices on a board: urgent first, then normal, then low.
+const (
+	PriorityUrgent = "urgent"
+	PriorityNormal = "normal"
+	PriorityLow    = "low"
+)
+
+var rank = map[string]int{PriorityUrgent: 0, PriorityNormal: 1, PriorityLow: 2}
+
+// Errors.
+var (
+	ErrBad        = errors.New("that board item is not valid")
+	ErrNotAllowed = records.ErrNotAllowed
+	ErrNotFound   = records.ErrNotFound
+)
+
+// Actor is who is acting, in one group.
+type Actor = records.Actor
+
+// Service holds the boards.
+type Service struct {
+	Records *records.Service
+	Now     func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// Board is a named board as its reader sees it.
+type Board struct {
+	ID       string
+	Revision int
+	Name     string
+	Owner    string
+	Private  bool
+	Audience policy.Audience
+}
+
+// BoardInput is a new board. With no audience it is private to its maker.
+type BoardInput struct {
+	Name     string
+	Audience *policy.Audience
+	ChangeID string
+}
+
+// Notice is a notice as its reader sees it.
+type Notice struct {
+	ID       string
+	Revision int
+	BoardID  string
+	Author   string
+	Title    string
+	Text     string
+	Priority string
+	Pinned   bool
+	Expires  string // RFC 3339, empty when it stays until removed
+	Posted   time.Time
+}
+
+// NoticeInput is a new notice.
+type NoticeInput struct {
+	BoardID  string
+	Title    string
+	Text     string
+	Priority string
+	Pinned   bool
+	Expires  string
+	ChangeID string
+}
+
+func str(m map[string]any, k string) string { v, _ := m[k].(string); return v }
+
+func classFor(a *policy.Audience) (string, policy.Audience) {
+	if a == nil || a.Kind == policy.AudiencePrivate || a.Kind == "" {
+		return records.ClassPrivate, policy.Audience{Kind: policy.AudiencePrivate}
+	}
+	return records.ClassShared, *a
+}
+
+func boardOf(r records.Record) Board {
+	b := Board{ID: r.ID, Revision: r.Revision, Name: str(r.Payload, "name"), Owner: r.OwnerID, Private: r.Class == records.ClassPrivate, Audience: r.Audience}
+	if b.Private {
+		b.Audience = policy.Audience{Kind: policy.AudiencePrivate}
+	}
+	return b
+}
+
+func noticeOf(r records.Record) Notice {
+	p := r.Payload
+	pinned, _ := p["pinned"].(bool)
+	return Notice{ID: r.ID, Revision: r.Revision, BoardID: str(p, "board"), Author: r.OwnerID, Title: str(p, "title"), Text: str(p, "text"),
+		Priority: str(p, "priority"), Pinned: pinned, Expires: str(p, "expires"), Posted: r.CreatedAt}
+}
+
+func chars(s string) int { return len([]rune(s)) }
+
+// CreateBoard makes a board. Making one needs the same permission as posting
+// to the board area.
+func (s *Service) CreateBoard(ctx context.Context, a Actor, in BoardInput) (Board, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" || chars(name) > MaxNameLength {
+		return Board{}, fmt.Errorf("%w: a board name is 1 to %d characters", ErrBad, MaxNameLength)
+	}
+	if in.ChangeID == "" {
+		return Board{}, fmt.Errorf("%w: a change id is required", ErrBad)
+	}
+	class, aud := classFor(in.Audience)
+	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, ChangeID: in.ChangeID,
+		Payload: map[string]any{"kind": kindBoard, "name": name}})
+	if err != nil {
+		return Board{}, err
+	}
+	return boardOf(res.Record), nil
+}
+
+// Boards lists the boards this member may read, oldest first.
+func (s *Service) Boards(ctx context.Context, a Actor) ([]Board, error) {
+	recs, err := s.Records.List(ctx, a, Family)
+	if err != nil {
+		return nil, err
+	}
+	var out []Board
+	for i := len(recs) - 1; i >= 0; i-- {
+		if str(recs[i].Payload, "kind") == kindBoard {
+			out = append(out, boardOf(recs[i]))
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) board(ctx context.Context, a Actor, id string) (Board, records.Record, error) {
+	r, err := s.Records.Get(ctx, a, id)
+	if err != nil || r.Family != Family || str(r.Payload, "kind") != kindBoard {
+		return Board{}, records.Record{}, ErrNotFound
+	}
+	return boardOf(r), r, nil
+}
+
+// DeleteBoard moves a board to the recycle bin. Only its maker, or someone
+// allowed to remove shared items, can. Its notices go out of view with it.
+func (s *Service) DeleteBoard(ctx context.Context, a Actor, id string) error {
+	if _, _, err := s.board(ctx, a, id); err != nil {
+		return err
+	}
+	return s.Records.Delete(ctx, a, id)
+}
+
+// CreateNotice posts a notice on a board. The notice takes the board's
+// audience, so it is readable by exactly the people who can read the board.
+func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (Notice, error) {
+	title, text := strings.TrimSpace(in.Title), strings.TrimSpace(in.Text)
+	if chars(title) > MaxTitleLength || text == "" || chars(text) > MaxTextLength {
+		return Notice{}, fmt.Errorf("%w: write 1 to %d characters, with a title of up to %d", ErrBad, MaxTextLength, MaxTitleLength)
+	}
+	pr := in.Priority
+	if pr == "" {
+		pr = PriorityNormal
+	}
+	if _, ok := rank[pr]; !ok {
+		return Notice{}, fmt.Errorf("%w: priority is urgent, normal or low", ErrBad)
+	}
+	if in.Expires != "" {
+		t, err := time.Parse(time.RFC3339, in.Expires)
+		if err != nil || !t.After(s.now()) {
+			return Notice{}, fmt.Errorf("%w: an expiry must be a time in the future", ErrBad)
+		}
+	}
+	if in.ChangeID == "" {
+		return Notice{}, fmt.Errorf("%w: a change id is required", ErrBad)
+	}
+	b, _, err := s.board(ctx, a, in.BoardID)
+	if err != nil {
+		return Notice{}, err
+	}
+	me, err := s.Records.MembershipOf(ctx, a)
+	if err != nil {
+		return Notice{}, err
+	}
+	boardClass := records.ClassShared
+	if b.Private {
+		boardClass = records.ClassPrivate
+	}
+	class, aud := records.FollowAudience(b.Owner, boardClass, b.Audience, me)
+	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, ChangeID: in.ChangeID,
+		Payload: map[string]any{"kind": kindNotice, "board": b.ID, "title": title, "text": text, "priority": pr, "pinned": in.Pinned, "expires": in.Expires}})
+	if err != nil {
+		return Notice{}, err
+	}
+	return noticeOf(res.Record), nil
+}
+
+// Notices lists a board's notices this member may read: pinned first, then by
+// priority, then newest first. An expired notice is left out; it stays stored.
+func (s *Service) Notices(ctx context.Context, a Actor, boardID string) ([]Notice, error) {
+	if _, _, err := s.board(ctx, a, boardID); err != nil {
+		return nil, err
+	}
+	recs, err := s.Records.List(ctx, a, Family)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	var out []Notice
+	for _, r := range recs {
+		if str(r.Payload, "kind") != kindNotice || str(r.Payload, "board") != boardID {
+			continue
+		}
+		n := noticeOf(r)
+		if n.Expires != "" {
+			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
+				continue
+			}
+		}
+		out = append(out, n)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
+		if rank[out[i].Priority] != rank[out[j].Priority] {
+			return rank[out[i].Priority] < rank[out[j].Priority]
+		}
+		return out[i].Posted.After(out[j].Posted)
+	})
+	return out, nil
+}
+
+// DeleteNotice removes a notice. Its author can always remove it; anyone else
+// needs the delete_shared permission on the board area, which Records checks.
+func (s *Service) DeleteNotice(ctx context.Context, a Actor, id string) error {
+	r, err := s.Records.Get(ctx, a, id)
+	if err != nil || r.Family != Family || str(r.Payload, "kind") != kindNotice {
+		return ErrNotFound
+	}
+	return s.Records.Delete(ctx, a, id)
+}

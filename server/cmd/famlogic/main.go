@@ -21,6 +21,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/api"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
 	"github.com/pretendgineering/famlogic/server/internal/backupdest"
+	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/caldav"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/chores"
@@ -197,6 +198,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: fetcher} // Notify is set below, once the outbox exists
 	feedSvc := &feed.Service{Records: recordsSvc}
+	boardSvc := &board.Service{Records: recordsSvc}
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
@@ -290,6 +292,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Tools:              toolSvc,
 			Calendar:           calendarSvc,
 			Feed:               feedSvc,
+			Board:              boardSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
 			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},
 			BackupDestinations: destSvc,

@@ -142,6 +142,7 @@
       "actions": [
         "view",
         "interact",
+        "create_personal",
         "create_shared",
         "edit_own",
         "edit_shared",
@@ -353,6 +354,7 @@
         "board": [
           "view",
           "interact",
+          "create_personal",
           "create_shared",
           "edit_own",
           "edit_shared",
