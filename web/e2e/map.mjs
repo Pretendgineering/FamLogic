@@ -1,0 +1,103 @@
+// Browser checks for the Map screen: who is sharing with me is worded by how fresh it is, my own
+// sharing choices are saved, a pause works, and a place can be added. The API is mocked in memory.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
+  if (!existsSync(f) || !path.extname(f)) f = path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+const failures = [];
+const check = (ok, msg) => { if (!ok) failures.push(msg); };
+const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
+const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 1600 } });
+const page = await ctx.newPage();
+const calls = [];
+let settings = { enabled: false, audience: 'selected', viewers: [], precision: 'approximate', mode: 'indefinite', until: '', history: false, pausedUntil: '', sharing: false };
+let places = [{ id: 'p1', ownerId: 'm1', shared: true, name: 'School', icon: '', color: 'blue', shape: 'circle', centre: { lat: 51.5, lng: -0.12 }, radiusM: 300, corners: [], address: '', canEdit: true, updatedAt: '' }];
+const people = [
+  { membershipId: 'm2', state: 'live', at: new Date().toISOString(), position: { lat: 51.5005, lng: -0.1201, accuracyM: 1000, precision: 'approximate' } },
+  { membershipId: 'm3', state: 'stale', at: new Date(Date.now() - 4 * 3600e3).toISOString(), position: { lat: 51.6, lng: -0.3, accuracyM: 1000, precision: 'approximate' } },
+  { membershipId: 'm4', state: 'paused', at: '' },
+];
+await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
+await page.route('**/v1/**', (route) => {
+  const req = route.request();
+  const u = new URL(req.url());
+  const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+  if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+  if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, archived: false, suspended: false, deletionState: '' }] });
+  if (u.pathname === '/v1/unread') return json({ counts: {} });
+  if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
+  if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
+  if (u.pathname === '/v1/groups/g1/members') return json({ members: ['Robin', 'Casey', 'Sam', 'Pat'].map((n, i) => ({ membershipId: 'm' + (i + 1), displayName: n, isGroupAdmin: i === 0, suspended: false })) });
+  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [{ area: 'map', action: 'view', allowed: true, source: 'preset' }] });
+  if (u.pathname === '/v1/groups/g1/places' && req.method() === 'GET') return json({ places });
+  if (u.pathname === '/v1/groups/g1/places') {
+    const b = req.postDataJSON();
+    calls.push(`PLACE ${b.name} ${b.centre.lat},${b.centre.lng} ${b.radiusM} ${b.shared}`);
+    places = [...places, { id: 'p2', ownerId: 'm1', shared: !!b.shared, name: b.name, icon: '', color: 'blue', shape: 'circle', centre: b.centre, radiusM: b.radiusM, corners: [], address: '', canEdit: true, updatedAt: '' }];
+    return json(places[places.length - 1], 201);
+  }
+  if (u.pathname === '/v1/groups/g1/location/settings' && req.method() === 'GET') return json(settings);
+  if (u.pathname === '/v1/groups/g1/location/settings') {
+    const b = req.postDataJSON();
+    calls.push(`SET ${b.enabled} ${b.audience} ${b.precision} ${b.viewers.join('+')}`);
+    settings = { ...b, pausedUntil: settings.pausedUntil, sharing: b.enabled };
+    return json(settings);
+  }
+  if (u.pathname === '/v1/groups/g1/location/pause') {
+    calls.push(`PAUSE ${req.method()}`);
+    settings = { ...settings, pausedUntil: req.method() === 'POST' ? new Date(Date.now() + 3600e3).toISOString() : '', sharing: req.method() !== 'POST' };
+    return json(settings);
+  }
+  if (u.pathname === '/v1/groups/g1/location/people') return json({ people });
+  if (u.pathname === '/v1/groups/g1/location/viewers') return json({ viewers: settings.sharing ? settings.viewers.map((v) => ({ membershipId: v, precision: settings.precision })) : [] });
+  return route.abort();
+});
+await page.goto(base + '#/groups/map');
+await page.waitForSelector('.map h3 >> text=Sharing with me');
+const map = page.locator('section[aria-label=Map]');
+const text = async () => await map.innerText();
+let t = await text();
+check(t.includes('Casey') && t.includes('Sharing now') && t.includes('At School'), 'a live person inside a saved place is named by it');
+check(t.includes('Sam') && t.includes('Last seen 4 hours ago') && t.includes(`Near ${(51.6).toFixed(3)}, ${(-0.3).toFixed(3)}, to about 1 km`), 'an old position is worded as last seen, with how closely it is shown');
+check(t.includes('Pat') && t.includes('Paused sharing'), 'a pause shows as paused with no position');
+check(t.includes('You are not sharing your position'), 'sharing starts off');
+await map.getByLabel('Share my position with this group').check();
+await map.getByLabel('Casey', { exact: true }).check();
+await map.getByRole('button', { name: 'Save sharing choices' }).click();
+await page.waitForSelector('text=Sharing choices saved.');
+check(calls.includes('SET true selected approximate m2'), 'the choices were saved: ' + calls.join('|'));
+await page.waitForSelector('text=Who can see me now');
+check((await text()).includes('Casey to about 1 km'), 'who can see me is listed with how closely');
+await map.getByRole('button', { name: 'Pause for an hour' }).click();
+await page.waitForSelector('text=Sharing paused.');
+await map.getByRole('button', { name: 'Resume sharing' }).waitFor();
+await map.getByRole('button', { name: 'Add a place' }).click();
+const save = page.locator('dialog[open] button:has-text("Save place")');
+check(await save.isDisabled(), 'a nameless place could be saved');
+await page.fill('dialog[open] label:has-text("Name") input', 'Gran');
+await page.fill('dialog[open] label:has-text("Latitude") input', '51,52');
+await page.fill('dialog[open] label:has-text("Longitude") input', '-0.2');
+check(await save.isEnabled(), 'a complete place could not be saved');
+await save.click();
+await page.waitForSelector('text=Place saved.');
+check(calls.includes('PLACE Gran 51.52,-0.2 150 false'), 'the place was saved with a comma decimal read correctly');
+await page.waitForSelector('.map >> text=Gran');
+await ctx.close();
+await browser.close();
+server.close();
+if (failures.length) { console.error('Map checks failed:\n' + failures.join('\n')); process.exit(1); }
+console.log('Map checks passed: freshness words, sharing saved, who can see me, pause, add a place');
