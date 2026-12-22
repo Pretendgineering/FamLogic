@@ -2,7 +2,7 @@
   // Stars: my balance and history, the rewards on offer, requests waiting for a
   // grown-up, and the grown-up tools to add rewards and correct a balance.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type PermissionEntry, type RewardEntry, type RewardItem, type RewardRequest } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Habit, type HabitSettings, type Member, type PermissionEntry, type RewardEntry, type RewardItem, type RewardRequest } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -33,11 +33,21 @@
   let amount = $state('1');
   let why = $state('');
   let showAll = $state(false);
+  let habitSettings = $state<HabitSettings>({ enabled: false, deductions: false });
+  let habits = $state<Habit[]>([]);
+  let addingHabit = $state(false);
+  let recording = $state<Habit | null>(null);
+  let hTitle = $state('');
+  let hPoints = $state('1');
+  let hKind = $state<'build' | 'deduct'>('build');
+  let hWho = $state('');
+  let hReason = $state('');
 
   const names = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
   const canApprove = $derived(allowed(perms, 'rewards', 'approve'));
   const canManage = $derived(allowed(perms, 'rewards', 'manage_catalog'));
   const canAdjust = $derived(allowed(perms, 'rewards', 'adjust'));
+  const liveHabits = $derived(habits.filter((h) => !h.retired && (h.kind === 'build' || habitSettings.deductions)));
   const shownEntries = $derived(showAll ? entries : entries.slice(0, 5));
 
   async function load() {
@@ -53,6 +63,8 @@
       items = c.items;
       requests = r.requests;
       perms = p.entries;
+      habitSettings = await api.habitSettings(group.groupId).catch(() => habitSettings);
+      habits = habitSettings.enabled ? await api.habits(group.groupId).then((h) => h.habits).catch(() => []) : [];
       who ||= members.find((m) => m.membershipId !== group.membershipId)?.membershipId ?? group.membershipId;
       error = '';
     } catch (e) {
@@ -96,6 +108,23 @@
     adjusting = false;
     why = '';
     await act('adjust', () => api.adjustStars(group.groupId, { memberId: who, amount: Number(amount), reason: r, changeId: newChangeId() }));
+  }
+  const toggle = (patch: Partial<HabitSettings>) => act('habits', () => api.setHabitSettings(group.groupId, { ...habitSettings, ...patch }));
+  async function addHabit() {
+    const t = hTitle.trim();
+    if (!t) return;
+    addingHabit = false;
+    hTitle = '';
+    await act('addhabit', () => api.addHabit(group.groupId, { title: t, kind: hKind, points: Number(hPoints) || 1 }));
+  }
+  async function record() {
+    const h = recording;
+    if (!h) return;
+    const r = hReason.trim();
+    if (h.kind === 'deduct' && !r) return;
+    recording = null;
+    hReason = '';
+    await act(h.id, () => api.recordHabit(group.groupId, h.id, { memberId: hWho, reason: r || undefined, changeId: newChangeId() }));
   }
   async function decline() {
     const id = declining;
@@ -156,6 +185,33 @@
       </ul>
     {/if}
 
+    {#if canManage || (habitSettings.enabled && liveHabits.length)}
+      <h3>Habits</h3>
+      {#if canManage}
+        <div class="acts">
+          <label class="chk"><input type="checkbox" checked={habitSettings.enabled} onchange={(e) => void toggle({ enabled: e.currentTarget.checked })} /> Use habits</label>
+          {#if habitSettings.enabled}
+            <label class="chk"><input type="checkbox" checked={habitSettings.deductions} onchange={(e) => void toggle({ deductions: e.currentTarget.checked })} /> Allow taking stars off</label>
+          {/if}
+        </div>
+      {/if}
+      {#if habitSettings.enabled}
+        <ul class="list">
+          {#each liveHabits as h (h.id)}
+            <li class="card">
+              <div class="grow">
+                <div class="title">{h.title}</div>
+                <div class="meta"><span>{h.kind === 'build' ? 'Earns' : 'Takes off'} {stars(h.points)}</span></div>
+              </div>
+              {#if canAdjust}<Button variant="secondary" onclick={() => { recording = h; hWho ||= members.find((m) => m.membershipId !== group.membershipId)?.membershipId ?? group.membershipId; }}>Record</Button>{/if}
+              {#if canManage}<Button variant="secondary" onclick={() => act(h.id, () => api.retireHabit(group.groupId, h.id))}>Remove</Button>{/if}
+            </li>
+          {/each}
+        </ul>
+        {#if canManage}<div class="acts"><Button onclick={() => (addingHabit = true)}>Add a habit</Button></div>{/if}
+      {/if}
+    {/if}
+
     <h3>History</h3>
     {#if entries.length === 0}
       <EmptyState what="No stars earned or spent yet." />
@@ -213,6 +269,42 @@
   </Dialog>
 {/if}
 
+{#if addingHabit}
+  <Dialog open={true} title="Add a habit" onclose={() => (addingHabit = false)}>
+    <label class="f">Habit
+      <input bind:value={hTitle} maxlength="100" />
+    </label>
+    <label class="f">What it does
+      <select bind:value={hKind}><option value="build">Earns stars</option>{#if habitSettings.deductions}<option value="deduct">Takes stars off</option>{/if}</select>
+    </label>
+    <label class="f">Stars
+      <input type="number" min="1" max="1000" bind:value={hPoints} />
+    </label>
+    {#snippet actions()}
+      <Button disabled={!hTitle.trim()} onclick={() => void addHabit()}>Add</Button>
+      <Button variant="secondary" onclick={() => (addingHabit = false)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if recording}
+  <Dialog open={true} title={recording.title} onclose={() => { recording = null; hReason = ''; }}>
+    <label class="f">Who
+      <select bind:value={hWho}>{#each members as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}</select>
+    </label>
+    {#if recording.kind === 'deduct'}
+      <p class="quiet">Never takes a balance below zero. The person and the grown-ups who see everyone's stars can read the reason.</p>
+      <label class="f">Reason
+        <input bind:value={hReason} maxlength="300" />
+      </label>
+    {/if}
+    {#snippet actions()}
+      <Button disabled={recording?.kind === 'deduct' && !hReason.trim()} onclick={() => void record()}>Record</Button>
+      <Button variant="secondary" onclick={() => { recording = null; hReason = ''; }}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
 {#if declining}
   <Dialog open={true} title="Why not?" onclose={() => { declining = null; reason = ''; }}>
     <p class="quiet">The stars stay where they are. The reason is shown to the person who asked.</p>
@@ -240,6 +332,8 @@
   .amt { font-weight: 700; font-size: var(--font-card); }
   .neg { color: var(--c-text); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
-  input, select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  input:not([type='checkbox']), select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
   .quiet { color: var(--c-muted); }
+  .chk { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
+  .chk input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
 </style>

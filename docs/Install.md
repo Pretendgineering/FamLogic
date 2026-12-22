@@ -1,0 +1,148 @@
+# Installing FamLogic at home
+
+This guide takes you from a computer with Docker to a running FamLogic server that is backed up and that you have proved you can restore. Follow it in order. It uses the Docker Compose file in `deploy/`.
+
+**Where this stands.** FamLogic 1.0 is still being built and nothing is released. Use this guide to try an install, to rehearse backup and restore, and to keep a test household. Do not put real family data on it until the owner approves the 1.0 release. The server image is built on your computer from this repository, because no image is published yet.
+
+## What you need
+
+- A computer or home server that stays on, with Docker Engine 24 or newer and the Docker Compose plugin (`docker compose version` works). x86-64 and ARM64 both work.
+- Git, to fetch the code and later to update it.
+- About 2 GB of free disk for the build, and room for your data.
+- A place away from that computer to keep backups and the recovery kit (another computer, a USB drive, a cloud drive you trust).
+
+## 1. Get the code
+
+```sh
+git clone https://github.com/Pretendgineering/FamLogic.git
+cd FamLogic/deploy
+```
+
+## 2. Choose a setup password
+
+First-run setup is guarded by a password so nobody else on your network can claim the server first. Pick at least 12 characters. It is asked for once, during setup, and never again. Without it the server still starts, but setup stays turned off.
+
+```sh
+export FAMLOGIC_SETUP_PASSWORD="choose at least 12 characters"
+```
+
+## 3. Start it
+
+```sh
+docker compose up --build -d
+docker compose ps          # State should say running (healthy) after about 30 seconds
+curl http://localhost:8090/readyz
+```
+
+The first build takes several minutes. FamLogic listens on port 8090 (set `FAMLOGIC_HOST_PORT` to use another; avoid 8080, which the old prototype uses). Your data lives in two Docker volumes: `famlogic_v1_data` (the database, vault and daily backups) and `famlogic_v1_keys` (the encryption keys). They are kept apart on purpose.
+
+## 4. Set up the first account
+
+Open `http://<the computer's address>:8090` in a browser, enter the setup password, and create the first admin and the first group. Setup works once.
+
+## 5. Make the recovery kit now
+
+The kit holds the keys, locked with a passphrase you choose. **Without it, a backup cannot be opened after a disk failure.** The setup screen does not make a kit yet, so make it from the command line straight after setup.
+
+```sh
+read -rs FAMLOGIC_KIT_PASSPHRASE; export FAMLOGIC_KIT_PASSPHRASE   # type 12 or more characters, then Enter
+docker compose exec -T -e FAMLOGIC_KIT_PASSPHRASE server /famlogic kit export > recovery-kit.json
+```
+
+Keep `recovery-kit.json` and the passphrase in two different safe places, away from this computer. Write the passphrase down; nobody can recover it for you. Make a new kit if you ever rotate keys.
+
+## 6. Backups
+
+**Daily backups are automatic.** The server writes a sealed backup into the data volume's `backups` folder once a day (it catches up if it was off) and keeps the newest 14. Change that with `FAMLOGIC_BACKUP_KEEP` in the compose environment; `0` turns it off. These backups sit on the same disk as the data, so they protect against mistakes, not a dead disk.
+
+**Copy one away from the computer** at least weekly (this is the copy that saves you):
+
+```sh
+docker compose exec -T server /famlogic backup --stdout > famlogic-$(date +%F).flbk
+```
+
+Move that file to your other place. It is sealed with the backup key, so it is useless without the kit. To take one at any time into the data volume instead: `docker compose exec server /famlogic backup`.
+
+A backup holds the database. The recovery kit is separate and is only needed once, unless you rotate keys.
+
+## 7. Try a restore before you need one
+
+The commands below were written against the same server commands that the drill script and the automated restore test run; the Docker steps themselves have not been run on a real Docker host yet. Do this once now, and again after big changes. It never touches your running install.
+
+**Quick proof, no Docker needed** (builds the server and uses made-up data on two empty folders):
+
+```sh
+cd ..                       # the repository root
+tools/ops/restore-drill.sh
+```
+
+It ends with `RESTORE DRILL PASSED`.
+
+**A real rehearsal with your own backup**, as a second stack with its own volumes and port:
+
+```sh
+cd deploy
+export FAMLOGIC_HOST_PORT=8091 FAMLOGIC_KIT_PASSPHRASE   # the passphrase from step 5
+docker compose -p famlogic-drill run --rm -T -e FAMLOGIC_KIT_PASSPHRASE server kit import < recovery-kit.json
+docker compose -p famlogic-drill run --rm -T server restore - < famlogic-YYYY-MM-DD.flbk
+docker compose -p famlogic-drill up -d
+```
+
+Open `http://<address>:8091` and sign in with your usual account. Then remove it: `docker compose -p famlogic-drill down -v`.
+
+## 8. Restoring for real (the disk or computer is gone)
+
+On the new computer, do steps 1 and 3 first only as far as installing Docker and fetching the code, then:
+
+```sh
+cd FamLogic/deploy
+export FAMLOGIC_KIT_PASSPHRASE                                  # type your passphrase
+docker compose run --rm -T -e FAMLOGIC_KIT_PASSPHRASE server kit import < recovery-kit.json     # puts the keys back
+docker compose run --rm -T server restore - < famlogic-YYYY-MM-DD.flbk
+docker compose up --build -d
+```
+
+Restore refuses to run until the keys are in place, and refuses to overwrite an existing database; restore only onto a fresh install. After a restore, reminders and notifications stay on hold so the revived server does not send out old alerts. Sign in, check that your people and records look right, then release the hold:
+
+```sh
+docker compose exec server /famlogic release-outbound
+```
+
+## 9. Updating
+
+```sh
+cd FamLogic
+docker compose -f deploy/docker-compose.yml exec -T server /famlogic backup --stdout > before-update.flbk
+git pull
+docker compose -f deploy/docker-compose.yml up --build -d
+docker compose -f deploy/docker-compose.yml logs --tail 20 server     # shows the new version and database schema
+```
+
+The server upgrades its database on start and takes a recovery point first (kept in the data volume's `db/recovery` folder). Updates only go forward: a newer database refuses to start on an older program. To go back after a bad update, stop it, check out the earlier version with `git checkout <earlier version>`, restore the `before-update.flbk` backup onto a fresh data volume (step 8), and start it. Read the notes of any update before pulling it.
+
+## 10. Reaching it from outside the house
+
+By default FamLogic speaks plain `http` on your home network, which is fine for a browser and for debug builds of the Android app on that network. Anything outside the house, and every Android release build, needs `https`. Put a reverse proxy that handles certificates (Caddy, Traefik, nginx Proxy Manager, or a tunnel you trust) in front of port 8090, bind FamLogic to the computer only (`ports: ["127.0.0.1:8090:8090"]` in `deploy/docker-compose.yml`), and set `FAMLOGIC_PUBLIC_URL` to the public address, for example `https://famlogic.example.test`. A step-by-step remote access guide is planned with the rest of the operations slice and is not written yet.
+
+Never forward port 8090 straight from your router without `https`.
+
+## Day to day
+
+| Task | Command (from `FamLogic/deploy`) |
+|---|---|
+| See what is happening | `docker compose logs -f server` |
+| Check health | `curl http://localhost:8090/readyz` |
+| Stop, keeping data | `docker compose down` |
+| Start again | `docker compose up -d` |
+| Delete everything, data and keys included | `docker compose down -v` (cannot be undone) |
+
+## If something goes wrong
+
+- **Setup says it is turned off.** `FAMLOGIC_SETUP_PASSWORD` was unset or shorter than 12 characters when the server started. Set it and run `docker compose up -d` again.
+- **The server will not start and names a missing key.** The `famlogic_v1_keys` volume is gone or empty. Import the kit (step 8, first command) onto an empty key volume.
+- **`cannot start` mentions a migration or a newer database.** You are running an older program on newer data. Update to the newer version, or restore a backup taken before the update.
+- **Port already in use.** Set `FAMLOGIC_HOST_PORT` to a free port.
+
+## How close is this to a real home install?
+
+Ready: building and running, first-run setup, daily backups, off-box copy, recovery kit export, clean restore onto a fresh host and rehearsal of it, updating with an automatic recovery point. Still to come under the operations slice: a recovery kit step inside the setup screen, the admin console (backup age, restore drills, disk and job health), backup destinations such as network storage, S3 and SFTP, a published image so no local build is needed, a TrueNAS path, and the guided remote access walk-through. Backups cover the database; attachments and the Markdown vault are not stored yet, and when they are, their backup arrives with them.
