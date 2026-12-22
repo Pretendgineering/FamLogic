@@ -46,6 +46,7 @@ import org.famlogic.core.api.models.CreateCalendarRequest
 import org.famlogic.core.calendar.CalDates
 import org.famlogic.core.calendar.CalView
 import org.famlogic.core.calendar.CalendarModel
+import org.famlogic.core.calendar.BIRTHDAYS
 import org.famlogic.core.calendar.CalendarState
 import org.famlogic.core.calendar.EventTarget
 import org.famlogic.core.ui.BannerKind
@@ -99,7 +100,7 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
         }
         FamText(CalDates.title(state.view, state.anchor, model.firstDay), style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
         if (state.invitations.isNotEmpty()) Invitations(state.invitations, model, viewer)
-        if (state.calendars.isNotEmpty()) Layers(state, model)
+        if (state.calendars.isNotEmpty() || state.hasBirthdays) Layers(state, model)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             if (state.addable) {
                 FamButton("Add event", {
@@ -155,6 +156,13 @@ private fun Layers(state: CalendarState, model: CalendarModel) {
                 if (c.can.contains("change_sharing") && (!c.readOnly || c.source == "ics")) {
                     FamButton("Sharing", { model.openSharing(c) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Sharing for ${c.name}" })
                 }
+            }
+        }
+        if (state.hasBirthdays) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamCheckbox(BIRTHDAYS !in state.hidden, { model.toggleLayer(BIRTHDAYS) }, label = "Show Birthdays")
+                Dot("pink", 14)
+                FamText("Birthdays", modifier = Modifier.weight(1f))
             }
         }
     }

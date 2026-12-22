@@ -135,6 +135,20 @@ class CalendarTest {
         assertNull(m.state.value.editing)
     }
 
+    @Test fun `birthdays have their own switch that hides them and is remembered`() {
+        val birthday = cedarOccurrences[0].copy(eventId = "", calendarId = "layer:birthdays", title = "Mira's birthday", derived = true)
+        val b = FakeCalendar(occurrences = listOf(birthday))
+        val m = model(b, CalView.Agenda)
+        show(m)
+        rule.waitForIdle()
+        shown("Mira's birthday", 1)
+        rule.onNodeWithContentDescription("Show Birthdays").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("layer:birthdays"), m.state.value.hidden)
+        rule.onNodeWithText("Mira's birthday").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Show Birthdays").assertExists()
+    }
+
     @Test fun `the agenda lists only days that have events`() {
         val m = model(FakeCalendar(), CalView.Agenda)
         show(m)

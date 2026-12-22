@@ -380,6 +380,7 @@ class ServerRoundTripTest {
         toolsRoundTrip(b, gid)
         routineSetupRoundTrip(b, gid, mine)
         calendarConnectionsRoundTrip(b, gid)
+        feedRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -460,5 +461,20 @@ class ServerRoundTripTest {
         assertEquals(mine, v.setEditor(gid, mine).editorMembershipId)
         assertEquals(mine, v.status(gid).editorMembershipId)
         assertEquals("", v.setEditor(gid, "").editorMembershipId)
+    }
+
+    private suspend fun feedRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val f = b.feed
+        assertTrue(f.posts(gid, null, 30).isEmpty())
+        f.create(gid, "Soup tonight", false, "feed-cid-1")
+        f.create(gid, "Pinned: bins out Tuesday", true, "feed-cid-2")
+        val posts = f.posts(gid, null, 30)
+        assertEquals(listOf("Pinned: bins out Tuesday", "Soup tonight"), posts.map { it.text }.sortedBy { if (it.startsWith("Pinned")) 0 else 1 })
+        assertTrue(posts.first { it.text.startsWith("Pinned") }.pinned)
+        assertTrue(f.names(gid).containsKey(mine))
+        val older = f.posts(gid, org.famlogic.core.feed.FeedWords.pageBefore(posts), 30)
+        assertTrue(older.none { it.text == "Soup tonight" })
+        f.delete(gid, posts.first { it.text == "Soup tonight" }.id)
+        assertEquals(listOf("Pinned: bins out Tuesday"), f.posts(gid, null, 30).map { it.text })
     }
 }
