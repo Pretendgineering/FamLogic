@@ -114,12 +114,16 @@ type Deps struct {
 	Timelines TimelineService
 	// WakeClock serves the Wake Up Clock. Nil leaves it off.
 	WakeClock WakeClockService
+	// Recipes serves recipes. Nil leaves them off.
+	Recipes RecipeService
 	// Tools serves the tool catalog and shortcuts. Nil leaves them off.
 	Tools ToolService
 	// Routines serves the routine bank and runs. Nil leaves them off.
 	Routines RoutineService
 	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
 	Rewards RewardService
+	// Feed serves the Family Feed. Nil leaves it off.
+	Feed FeedService
 	// Calendar serves calendars and events. Nil leaves them off.
 	Calendar CalendarService
 	// CalDAV is the calendar-app door (/dav/ and /.well-known/caldav). Nil leaves it off.
@@ -210,6 +214,9 @@ func Handler(d Deps) http.Handler {
 		if d.WakeClock != nil && d.Groups != nil {
 			wakeRoutes(mux, d.Identity, d.Groups, d.WakeClock)
 		}
+		if d.Recipes != nil && d.Groups != nil {
+			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes)
+		}
 		if d.Tools != nil && d.Groups != nil {
 			toolRoutes(mux, d.Identity, d.Groups, d.Tools)
 		}
@@ -218,6 +225,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Rewards != nil && d.Groups != nil {
 			rewardRoutes(mux, d.Identity, d.Groups, d.Rewards)
+		}
+		if d.Feed != nil && d.Groups != nil {
+			feedRoutes(mux, d.Identity, d.Groups, d.Feed)
 		}
 		if d.Calendar != nil && d.Groups != nil {
 			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar)

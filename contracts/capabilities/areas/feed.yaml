@@ -1,0 +1,15 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Proposed (S21): view reads the feed, interact reacts and comments, create_shared posts, delete_shared removes anyone's
+# post, manage_area sets retention and categories. The presets copy the Bulletin Board's.
+id: feed
+label: "Family Feed"
+order: 19
+actions: [view, interact, create_shared, edit_own, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, interact, create_shared, edit_own, delete_own, restore]
+  teenager: [view, interact, edit_own, delete_own, restore]
+  older_child: [view, interact]
+  younger_child: [view]
+  grandparent: [view, interact]

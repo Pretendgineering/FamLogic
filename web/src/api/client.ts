@@ -69,6 +69,8 @@ export type RoutineRunStep = components['schemas']['RoutineRunStep'];
 export type RoutineHelp = components['schemas']['RoutineHelp'];
 export type Tool = components['schemas']['Tool'];
 export type Timer = components['schemas']['Timer'];
+export type Recipe = components['schemas']['Recipe'];
+export type RecipeIngredient = components['schemas']['RecipeIngredient'];
 export type TimerPreset = components['schemas']['TimerPreset'];
 export type Timeline = components['schemas']['Timeline'];
 export type TimelineBlock = components['schemas']['TimelineBlock'];
@@ -371,6 +373,12 @@ export class Api {
   setToolEnabled = (groupId: string, toolId: string, enabled: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}`, { enabled });
   setToolHidden = (groupId: string, toolId: string, hidden: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}/shortcut`, { hidden });
   // Timers and stopwatches (S16).
+  private recipePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/recipes`;
+  recipes = (groupId: string) => this.call<{ recipes: Recipe[] }>('GET', this.recipePath(groupId));
+  saveRecipe = (groupId: string, id: string | null, body: { title: string; servings: number; shared: boolean; ingredients: RecipeIngredient[]; steps: string[]; source?: string; notes?: string }) =>
+    id ? this.call<Recipe>('PUT', `${this.recipePath(groupId)}/${encodeURIComponent(id)}`, body) : this.call<Recipe>('POST', this.recipePath(groupId), body);
+  retireRecipe = (groupId: string, id: string) => this.call<void>('DELETE', `${this.recipePath(groupId)}/${encodeURIComponent(id)}`);
+  scaleRecipe = (groupId: string, id: string, servings: number) => this.call<{ servings: number; ingredients: RecipeIngredient[] }>('GET', `${this.recipePath(groupId)}/${encodeURIComponent(id)}/scaled?servings=${servings}`);
   private timerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timers`;
   timers = (groupId: string) => this.call<{ timers: Timer[] }>('GET', this.timerPath(groupId));
   createTimer = (groupId: string, body: { name: string; kind: 'timer' | 'stopwatch'; durationSecs?: number; shared?: boolean; nextId?: string }) => this.call<Timer>('POST', this.timerPath(groupId), body);
