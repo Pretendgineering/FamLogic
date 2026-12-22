@@ -2,18 +2,22 @@
   // The Family Feed: posts from the people in the group, newest first, with
   // pinned posts on top. Who may post or remove is decided by the server.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type FeedPost, type Member } from '../api/client';
+  import { Api, ApiError, type FeedActivity, type FeedPost, type Member } from '../api/client';
   import type { GroupMembership } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
-  import { grouped, pageBefore } from './feedscreen';
+  import { activityHref, activityText, combined, grouped, pageBefore } from './feedscreen';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
   const PAGE = 30;
   let posts = $state<FeedPost[]>([]);
   let canPost = $state(false);
+  type View = 'combined' | 'posts' | 'activity';
+  let view = $state<View>('combined');
+  let activity = $state<FeedActivity[]>([]);
+  let activityNext = $state<number | undefined>(undefined);
   let members = $state<Member[]>([]);
   let loaded = $state(false);
   let more = $state(false);
@@ -25,12 +29,16 @@
 
   const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
   const days = $derived(grouped(posts));
+  const mixed = $derived(combined(posts, activity));
+  const moreShown = $derived(view === 'posts' ? more : view === 'activity' ? !!activityNext : more || !!activityNext);
   const when = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   async function load() {
     try {
-      const [p, m] = await Promise.all([api.feedPosts(group.groupId, undefined, PAGE), api.members(group.groupId)]);
+      const [p, m, a] = await Promise.all([api.feedPosts(group.groupId, undefined, PAGE), api.members(group.groupId), api.feedActivity(group.groupId, undefined, PAGE)]);
       posts = p.posts;
+      activity = a.items;
+      activityNext = a.next;
       canPost = p.canPost;
       members = m.members;
       more = p.posts.filter((x) => !x.pinned).length >= PAGE;
@@ -43,10 +51,18 @@
   }
   async function older() {
     try {
-      const p = await api.feedPosts(group.groupId, pageBefore(posts), PAGE);
-      const have = new Set(posts.map((x) => x.id));
-      posts = [...posts, ...p.posts.filter((x) => !have.has(x.id))];
-      more = p.posts.length >= PAGE;
+      if (view !== 'activity' && more) {
+        const p = await api.feedPosts(group.groupId, pageBefore(posts), PAGE);
+        const have = new Set(posts.map((x) => x.id));
+        posts = [...posts, ...p.posts.filter((x) => !have.has(x.id))];
+        more = p.posts.length >= PAGE;
+      }
+      if (view !== 'posts' && activityNext) {
+        const a = await api.feedActivity(group.groupId, activityNext, PAGE);
+        const have = new Set(activity.map((x) => x.seq));
+        activity = [...activity, ...a.items.filter((x) => !have.has(x.seq))];
+        activityNext = a.next;
+      }
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load older posts.';
     }
@@ -93,7 +109,12 @@
     <a href="#/home">Back to Home</a>
   </div>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
-  {#if canPost}<form onsubmit={post}>
+  <div class="tabs" role="group" aria-label="Show">
+    <button type="button" aria-pressed={view === 'combined'} onclick={() => (view = 'combined')}>Combined</button>
+    <button type="button" aria-pressed={view === 'posts'} onclick={() => (view = 'posts')}>Posts</button>
+    <button type="button" aria-pressed={view === 'activity'} onclick={() => (view = 'activity')}>Activity</button>
+  </div>
+  {#if canPost && view !== 'activity'}<form onsubmit={post}>
     <label for="feed-text">Write a post</label>
     <textarea id="feed-text" rows="3" maxlength="4000" bind:value={text}></textarea>
     <label class="check"><input type="checkbox" bind:checked={pinned} /> Pin to the top</label>
@@ -101,9 +122,23 @@
   </form>{/if}
   {#if !loaded}
     <p class="quiet">Loading</p>
-  {:else if posts.length === 0}
-    <p class="quiet">No posts yet</p>
-  {:else}
+  {:else if view === 'activity'}
+    {#if activity.length === 0}
+      <p class="quiet">No activity yet</p>
+    {:else}
+      <ul>
+        {#each activity as a (a.seq)}
+          <li>
+            <div class="meta"><span class="quiet">{new Date(a.at).toLocaleDateString([], { day: 'numeric', month: 'short' })} {when(a.at)}</span></div>
+            <p class="body">{activityText(a, nameOf(a.actor))}</p>
+            <a class="link" href={activityHref(a)}>Open</a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else if (view === 'posts' ? posts.length : posts.length + activity.length) === 0}
+    <p class="quiet">{view === 'posts' ? 'No posts yet' : 'Nothing yet'}</p>
+  {:else if view === 'posts'}
     {#each days as d (d.heading)}
       <h3>{d.heading}</h3>
       <ul>
@@ -116,8 +151,27 @@
         {/each}
       </ul>
     {/each}
-    {#if more}<Button variant="secondary" onclick={older}>Older posts</Button>{/if}
+  {:else}
+    {#each mixed as d (d.heading)}
+      <h3>{d.heading}</h3>
+      <ul>
+        {#each d.rows as r (r.post?.id ?? `a${r.activity?.seq}`)}
+          <li>
+            {#if r.post}
+              <div class="meta"><strong>{nameOf(r.post.author)}</strong> <span class="quiet">{when(r.post.posted)}</span></div>
+              <p class="body">{r.post.text}</p>
+              {#if r.post.canRemove}<button class="link" type="button" onclick={() => remove(r.post!)} aria-label={`Remove post by ${nameOf(r.post.author)}`}>Remove</button>{/if}
+            {:else if r.activity}
+              <div class="meta"><span class="quiet">{when(r.activity.at)}</span></div>
+              <p class="body">{activityText(r.activity, nameOf(r.activity.actor))}</p>
+              <a class="link" href={activityHref(r.activity)}>Open</a>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/each}
   {/if}
+  {#if loaded && moreShown}<Button variant="secondary" onclick={older}>{view === 'posts' ? 'Older posts' : 'Older'}</Button>{/if}
 </section>
 
 <style>
@@ -133,5 +187,8 @@
   li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); }
   .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .quiet { color: var(--c-muted); margin: 0; }
+  .tabs { display: flex; gap: var(--s1); }
+  .tabs button { font: inherit; padding: var(--s1) var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); background: none; color: inherit; cursor: pointer; }
+  .tabs button[aria-pressed='true'] { background: var(--c-link); color: var(--c-on-accent, #fff); border-color: var(--c-link); }
   .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-link); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>
