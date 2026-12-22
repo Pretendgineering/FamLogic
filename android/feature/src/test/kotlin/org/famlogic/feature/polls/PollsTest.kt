@@ -35,7 +35,7 @@ private fun poll(id: String, q: String, mine: List<String> = emptyList(), visibl
     id = id, revision = 1, hostKind = "", hostId = "b1", owner = "m1", question = q,
     options = listOf(PollOption("o1", "Pasta", "m1", if (visible) 2 else null), PollOption("o2", "Tacos", "m1", if (visible) 1 else null)),
     multiple = multiple, anonymous = false, results = Poll.Results.after_vote, allowAdd = allowAdd, closed = false, created = at,
-    voted = mine.isNotEmpty(), myChoices = mine, resultsVisible = visible, canVote = true, canClose = canClose, voterCount = if (visible) 3 else null,
+    voted = mine.isNotEmpty(), myChoices = mine, resultsVisible = visible, canVote = true, canClose = canClose, voterCount = if (visible) 3 else null, sentTo = emptyList(),
 )
 
 class FakePolls : PollsBackend {

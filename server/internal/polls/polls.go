@@ -82,6 +82,10 @@ type Service struct {
 	Now     func() time.Time
 	// Hosts maps a host kind to its resolver. The kind "record" is built in.
 	Hosts map[string]HostResolver
+	// Destinations maps a name ("meal", "calendar") to where a closed poll's result can be sent.
+	Destinations map[string]Destination
+	// Notify tells people a poll has closed. Nil leaves closing notices off.
+	Notify Notifier
 }
 
 func (s *Service) now() time.Time {
@@ -128,6 +132,8 @@ type Poll struct {
 	// only controls that will work. The server still checks every call.
 	CanVote  bool
 	CanClose bool
+	// SentTo lists the destinations this poll's result has gone to.
+	SentTo []string
 }
 
 // Input is a new poll.
@@ -270,6 +276,7 @@ func (s *Service) view(ctx context.Context, a Actor, r records.Record, me string
 	default:
 		pl.ResultsVisible = pl.Voted || pl.Closed
 	}
+	pl.SentTo = s.sentTo(ctx, r.ID)
 	counts := map[string]int{}
 	voters := map[string][]string{}
 	for _, v := range votes {
