@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -40,7 +41,8 @@ import org.famlogic.core.ui.FamTextStyle
 fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now() }, careCards: org.famlogic.core.profiles.CareCardsModel? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
-    s.editingCard?.let { CardEditor(it, model); return }
+    LaunchedEffect(s.list, s.open?.profile) { s.list.forEach(model::loadPhoto); s.open?.profile?.let(model::loadPhoto) }
+    s.editingCard?.let { CardEditor(it, s, model); return }
     s.editingSection?.let { SectionEditor(it, model); return }
     if (careCards != null && CareCardsScreen(careCards)) return
     FamCard(title = "Profiles") {
@@ -54,10 +56,10 @@ fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now(
                 FamButton("New profile", model::newCard)
             }
             else -> {
-                for (p in s.people) Row(p, model)
+                for (p in s.people) Row(p, s.photos, model)
                 if (s.pets.isNotEmpty()) {
                     FamText("Pets", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                    for (p in s.pets) Row(p, model)
+                    for (p in s.pets) Row(p, s.photos, model)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     FamButton("New profile", model::newCard)
@@ -69,20 +71,24 @@ fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now(
 }
 
 @Composable
-private fun Row(p: Profile, model: ProfilesModel) {
+private fun Row(p: Profile, photos: Map<String, ByteArray>, model: ProfilesModel) {
     val tags = listOfNotNull(
         p.species.takeIf { it.isNotEmpty() }, "In memory".takeIf { p.memorial }, "You".takeIf { p.mine }, "No account".takeIf { p.species.isEmpty() && p.member.isEmpty() },
     )
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+    ProfileAvatar(p, photos)
     FamButton(
         ProfileKinds.shownName(p) + if (tags.isNotEmpty()) " (" + tags.joinToString(", ") + ")" else "", { model.show(p) }, kind = ButtonKind.Secondary,
-        modifier = Modifier.semantics { contentDescription = "Open ${ProfileKinds.shownName(p)}" },
+        modifier = Modifier.weight(1f).semantics { contentDescription = "Open ${ProfileKinds.shownName(p)}" },
     )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState, model: ProfilesModel, today: LocalDate, careCards: org.famlogic.core.profiles.CareCardsModel?) {
     val c = Fam.colors
+    ProfileAvatar(p, s.photos, size = 64)
     FamText(
         (p.emoji.takeIf { it.isNotEmpty() }?.let { "$it " } ?: "") + ProfileKinds.shownName(p) + listOfNotNull(p.species.takeIf { it.isNotEmpty() }, "In memory".takeIf { p.memorial }, "You".takeIf { p.mine })
             .joinToString("") { " ($it)" },
@@ -166,10 +172,11 @@ internal fun ago(at: Instant, now: Instant = Instant.now()): String {
 }
 
 @Composable
-private fun CardEditor(e: org.famlogic.core.profiles.CardEditing, model: ProfilesModel) {
+private fun CardEditor(e: org.famlogic.core.profiles.CardEditing, s: ProfilesState, model: ProfilesModel) {
     val f = e.form
     val pet = f.species.isNotEmpty()
     FamCard(title = if (e.profile == null) (if (pet) "New pet" else "New profile") else "Change profile") {
+        e.profile?.let { PhotoControls(it, s.photos, s.busy, model) }
         FamField(if (pet) "Pet's name" else "Name", f.name, { model.editCard(f.copy(name = it.take(60))) })
         FamField("Goes by (if different)", f.preferredName, { model.editCard(f.copy(preferredName = it.take(60))) })
         if (!pet) FamField("Pronouns", f.pronouns, { model.editCard(f.copy(pronouns = it.take(40))) })

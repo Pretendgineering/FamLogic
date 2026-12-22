@@ -70,6 +70,13 @@ class FakeProfiles : ProfilesBackend by NoProfilesBackend {
     }
     override suspend fun lookAtCareCard(groupId: String, card: CareCard) = CareLook(card, CareCardView("Mira", card.recipient, card.expiresAt, false, listOf(CareCardViewSectionsInner(ProfileKind.sizes, "", listOf(CareCardViewSectionsInnerFieldsInner("Shoe size", "8"))))), listOf(at.plusMinutes(30)))
     override suspend fun stopCareCard(groupId: String, cardId: String) { log += "stop $cardId" }
+    override suspend fun setPhoto(groupId: String, current: Profile, jpeg: ByteArray?): Profile {
+        log += "photo ${current.id} ${jpeg?.size ?: "off"}"
+        val saved = current.copy(photo = if (jpeg == null) "" else "b1", revision = current.revision + 1)
+        profiles = profiles.map { if (it.id == saved.id) saved else it }
+        return saved
+    }
+    override suspend fun photo(groupId: String, blobId: String): ByteArray? = null
     override suspend fun members(groupId: String) = cedarMembers.associate { it.membershipId to it.displayName }
     override suspend fun list(groupId: String) = profiles
     override suspend fun detail(groupId: String, profileId: String) = ProfileDetail(profiles.first { it.id == profileId }, if (profileId == "p1") sections.toList() else emptyList())
@@ -113,6 +120,29 @@ class ProfilesTest {
         rule.onNodeWithText("Shoe size").assertExists()
         rule.onNodeWithText("8").assertExists()
         File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots").also { it.mkdirs() }.let { rule.onRoot().captureRoboImage(File(it, "profile-phone.png").path) }
+    }
+
+    @Test fun `a photo is kept at once and taken off again, apart from the rest of the card`() {
+        val b = FakeProfiles()
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Open Ada").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Change Ada").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Add a photo").assertExists()
+        rule.onNodeWithText("Remove photo").assertDoesNotExist()
+        m.keepPhoto(m.state.value.editingCard!!.profile!!, ByteArray(10))
+        rule.waitForIdle()
+        assertEquals("photo p2 10", b.log.last())
+        rule.onNodeWithText("Change photo").assertExists()
+        rule.onNodeWithText("Remove photo").performClick()
+        rule.waitForIdle()
+        assertEquals("photo p2 off", b.log.last())
+        rule.onNodeWithText("Add a photo").assertExists()
+        // The rest of the card is still being edited, not saved.
+        assertEquals(false, b.log.any { it.startsWith("edit") })
     }
 
     @Test fun `a new section starts with its suggested labels and saves what was filled in`() {
