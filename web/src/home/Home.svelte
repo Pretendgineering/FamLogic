@@ -26,6 +26,8 @@
   import ChecklistsOpen from './tiles/ChecklistsOpen.svelte';
   import ShoppingList from './tiles/ShoppingList.svelte';
   import MaintenanceDue from './tiles/MaintenanceDue.svelte';
+  import FamilyMembers from './tiles/FamilyMembers.svelte';
+  import WakeClock from './tiles/WakeClock.svelte';
   import TileSettings from './TileSettings.svelte';
   import { sourceGroups, sourceOf } from './source';
 
@@ -34,7 +36,7 @@
   type CatalogTile = { id: string; label: string; sizes: string[]; empty: string; denied: string; source?: boolean; settings?: { key: string; label: string; type: string; default?: unknown; options?: { value: string; label: string }[] }[] };
   const catalog = catalogFile.tiles as CatalogTile[];
   // The server health tile is offered to Server Admins only; the server refuses everyone else's request for it.
-  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'chores' || t.id === 'rewards' || t.id === 'meals' || t.id === 'routines' || t.id === 'checklists' || t.id === 'shopping' || t.id === 'maintenance' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
+  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'chores' || t.id === 'rewards' || t.id === 'meals' || t.id === 'routines' || t.id === 'checklists' || t.id === 'shopping' || t.id === 'maintenance' || t.id === 'family_members' || t.id === 'wake_up_clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -435,6 +437,10 @@
               <ShoppingList {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'shopping')?.empty ?? ''} title={label('shopping')} list={typeof item.settings?.list === 'string' ? item.settings.list : ''} />
             {:else if item.tile === 'maintenance'}
               <MaintenanceDue {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'maintenance')?.empty ?? ''} title={label('maintenance')} />
+            {:else if item.tile === 'family_members'}
+              <FamilyMembers {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'family_members')?.empty ?? ''} title={label('family_members')} />
+            {:else if item.tile === 'wake_up_clock'}
+              <WakeClock {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'wake_up_clock')?.empty ?? ''} title={label('wake_up_clock')} />
             {:else if item.tile === 'note'}
               <NoteTile text={typeof item.settings?.text === 'string' ? item.settings.text : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} />
             {:else}

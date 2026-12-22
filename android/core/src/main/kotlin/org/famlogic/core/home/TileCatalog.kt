@@ -20,6 +20,8 @@ object TileCatalog {
         TileInfo("checklists", "Checklists", "No open checklists", listOf("2x1", "2x2"), source = true),
         TileInfo("shopping", "Shopping list", "Nothing to buy", listOf("2x2", "4x2"), listOf(TileSetting("list", "Checklist", "string", ""))),
         TileInfo("maintenance", "Maintenance due", "Nothing due", listOf("2x1", "2x2"), source = true),
+        TileInfo("family_members", "Family members", "No one to show", listOf("2x1", "2x2", "4x2"), source = true),
+        TileInfo("wake_up_clock", "Wake Up Clock", "No wake-up schedule", listOf("2x1", "2x2")),
         TileInfo("server.health", "This server", "The server's state is not available right now", listOf("2x1", "2x2")),
         TileInfo("board", "Bulletin Board", "No notices right now", listOf("2x2", "4x2"), listOf(TileSetting("board", "Board", "string", "")), source = true),
         TileInfo("feed", "Family Feed", "No posts yet", listOf("2x2", "4x2"), source = true),

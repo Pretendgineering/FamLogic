@@ -3,7 +3,7 @@
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership } from '../../api/client';
 
-  let { api, sources, h, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
+  let { api, sources, h, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   type Shown = { group: string; balance: number; latest: string };
   let list = $state<Shown[]>([]);
   let loaded = $state(false);
@@ -34,7 +34,7 @@
   });
 </script>
 
-<a class="tile-stars" href="#/tasks" aria-label="Open stars">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-stars" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open stars"}>
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -48,7 +48,7 @@
       {#if h >= 2 && x.latest}<div class="from">{x.latest}</div>{/if}
     {/each}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }

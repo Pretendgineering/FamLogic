@@ -6,7 +6,7 @@
   import { featureHash } from '../../shell/features';
   import { dueText, sortDue, type DueRow } from '../maintenanceDue';
 
-  let { api, sources, h, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
+  let { api, sources, h, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   let rows = $state<DueRow[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
@@ -33,7 +33,7 @@
   const more = $derived(rows.length - shown.length);
 </script>
 
-<a class="tile-maint" href={featureHash('maintenance')} aria-label="Open maintenance">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-maint" href={readOnly ? undefined : featureHash('maintenance')} aria-label={readOnly ? undefined : "Open maintenance"}>
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -47,7 +47,7 @@
     {/each}
     {#if more > 0}<div class="quiet">{more} more</div>{/if}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }

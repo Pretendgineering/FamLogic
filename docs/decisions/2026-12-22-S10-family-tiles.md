@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 13 (Proposed engineering choices): Home tiles read only through `api`, `sources` and settings, with a `readOnly` prop, so shared screens reuse them with their own token. Family members shows living people only. | Spec 06D implementation notes; `web/src/home/tiles/` |

@@ -310,6 +310,23 @@ class ServerRoundTripTest {
     }
 
     // Tools: the catalog reads, a Group Admin switches one on and off, and hiding a shortcut is personal.
+    // Food tags on a card, then a meal check: a conflict is named and an ingredient it cannot place comes back as not checked.
+    private suspend fun dietaryRoundTrip(b: ApiBackend, gid: String) {
+        val kid = b.profiles.create(gid, org.famlogic.core.profiles.CardForm(name = "Tamsin"))
+        val d = b.dietary
+        assertTrue(d.tags(gid, kid.id)!!.isEmpty())
+        d.add(gid, kid.id, org.famlogic.core.api.models.CreateDietaryTagRequest.Kind.allergy, "Peanuts", org.famlogic.core.api.models.CreateDietaryTagRequest.Level.required, "", false)
+        val tag = d.tags(gid, kid.id)!!.single()
+        assertEquals("Peanuts", tag.label)
+        assertEquals(org.famlogic.core.api.models.DietaryTag.Level.required, tag.level)
+        val checked = d.check(gid, listOf("peanuts", "mystery sauce"))
+        assertTrue(checked.result.conflicts.any { it.person == kid.id && it.label == "Peanuts" })
+        assertTrue(checked.result.unchecked.contains("mystery sauce"))
+        assertEquals("Tamsin", checked.names[kid.id])
+        d.remove(gid, tag.id)
+        assertTrue(d.tags(gid, kid.id)!!.isEmpty())
+    }
+
     // Family Meetings: plan, start, add a named job, preview, close; the job becomes one task however often it is closed.
     private suspend fun meetingsRoundTrip(b: ApiBackend, gid: String, mine: String) {
         val mt = b.meetings
@@ -430,6 +447,7 @@ class ServerRoundTripTest {
         timelinesAndWakeRoundTrip(b, gid, mine)
         recipesRoundTrip(b, gid)
         meetingsRoundTrip(b, gid, mine)
+        dietaryRoundTrip(b, gid)
     }
 
     private suspend fun recipesRoundTrip(b: ApiBackend, gid: String) {
