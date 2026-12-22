@@ -135,3 +135,40 @@ func TestAFailedSendCanBeTriedAgain(t *testing.T) {
 		t.Fatalf("the failed attempt blocked a good one: %v", err)
 	}
 }
+
+func TestRealignMakesPollsFollowTheirHostsNewAudience(t *testing.T) {
+	f, ctx := newFx(t)
+	h := f.host(t, ctx, f.jules, everyone(), "ra1")
+	p := f.poll(t, ctx, h.ID, nil)
+	other := f.host(t, ctx, f.jules, everyone(), "ra2")
+	q := f.poll(t, ctx, other.ID, nil)
+	if _, err := f.c.Get(ctx, f.robin, p.ID); err != nil {
+		t.Fatalf("Robin cannot see it before: %v", err)
+	}
+	// The host is unshared from Robin: only Jules (its owner) sees it now.
+	only := HostInfo{Owner: f.julesMem, Class: records.ClassShared, Audience: policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.julesMem}}}
+	n, err := f.c.Realign(ctx, f.group, h.ID, only)
+	if err != nil || n != 1 {
+		t.Fatalf("realigned %d: %v", n, err)
+	}
+	if _, err := f.c.Get(ctx, f.robin, p.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Robin still reads a poll on a host he lost: %v", err)
+	}
+	if _, err := f.c.Get(ctx, f.jules, p.ID); err != nil {
+		t.Fatalf("the owner lost the poll: %v", err)
+	}
+	// A poll on another host is untouched.
+	if _, err := f.c.Get(ctx, f.robin, q.ID); err != nil {
+		t.Fatalf("a poll on another host changed: %v", err)
+	}
+	// Sharing it again brings Robin back.
+	if _, err := f.c.Realign(ctx, f.group, h.ID, HostInfo{Owner: f.julesMem, Class: records.ClassShared, Audience: everyone()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.Get(ctx, f.robin, p.ID); err != nil {
+		t.Fatalf("Robin cannot see it after sharing again: %v", err)
+	}
+	if n, err := f.c.Realign(ctx, f.group, "no-such-host", only); err != nil || n != 0 {
+		t.Fatalf("a host with no polls: %d %v", n, err)
+	}
+}
