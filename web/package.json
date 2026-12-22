@@ -9,7 +9,7 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "a11y": "node a11y/check.mjs",
-    "e2e": "node e2e/home.mjs && node e2e/tasks.mjs && node e2e/chores.mjs && node e2e/routines.mjs"
+    "e2e": "node e2e/home.mjs && node e2e/tasks.mjs && node e2e/chores.mjs && node e2e/profiles.mjs && node e2e/routines.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^6.2.4",
