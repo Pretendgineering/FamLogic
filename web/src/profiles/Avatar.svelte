@@ -29,7 +29,7 @@
   });
 </script>
 
-<span class={["icon", { ringed: !!url }]} style:--ring={profile.color || 'var(--c-line)'} style:background={profile.color || 'var(--c-line)'} style:width="{size}rem" style:height="{size}rem" style:font-size="{size / 2}rem" aria-hidden="true">
+<span class={["icon", { ringed: !!url }]} style:border-color={profile.color || 'var(--c-line)'} style:background={profile.color || 'var(--c-line)'} style:width="{size}rem" style:height="{size}rem" style:font-size="{size / 2}rem" aria-hidden="true">
   {#if url}<img src={url} alt="" />{:else}{profile.emoji || shownName(profile).slice(0, 1).toUpperCase()}{/if}
 </span>
 
@@ -43,6 +43,6 @@
     overflow: hidden;
   }
   /* The border of a photo is a ring in the person's own colour, so a photo and the colour tile read as one set. */
-  .ringed { box-sizing: border-box; border: 3px solid var(--ring); }
+  .ringed { box-sizing: border-box; border: 3px solid; }
   img { width: 100%; height: 100%; object-fit: cover; display: block; }
 </style>
