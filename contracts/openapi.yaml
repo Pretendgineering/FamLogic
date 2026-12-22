@@ -2922,6 +2922,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/rules/{ruleId}/change:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: changeMaintenanceRule
+      summary: Change a rule's schedule from a date
+      description: "Prospective: the old rule keeps counting until the day before the date, a new rule takes over on it and counts from it. Past services stay with the old rule and reminder tasks already made are never touched."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeMaintenanceRuleRequest'
+      responses:
+        '201':
+          description: The new rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRule'
+        '400':
+          description: Not valid, or the date is in the past.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or rule, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The schedule has already ended or is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/readings:
     parameters:
       - name: groupId
@@ -14707,6 +14774,10 @@ components:
         row:
           type: integer
           minimum: 0
+        settings:
+          type: object
+          additionalProperties: true
+          description: "This tile instance's own settings, limited to what the tile catalog declares for it, such as hour24 for the clock. A tile that offers the Data source setting also takes `source`: an object with `mode` (active, groups or all) and, for groups, `groups` (group ids). Each group's data is still read through that group's own permissions."
     HomeLayout:
       type: object
       required: [version, columns, pageRows, items, managed]
@@ -15745,7 +15816,7 @@ components:
             $ref: '#/components/schemas/MaintenanceAsset'
     MaintenanceRule:
       type: object
-      required: [id, revision, asset, title, everyDays, meter, everyMeter, leadDays, leadMeter, enabled, assignees]
+      required: [id, revision, asset, title, everyDays, meter, everyMeter, leadDays, leadMeter, enabled, assignees, effectiveFrom, effectiveUntil, replaces]
       properties:
         id:
           type: string
@@ -15773,6 +15844,15 @@ components:
           type: array
           items:
             type: string
+        effectiveFrom:
+          type: string
+          description: Date the schedule starts counting, empty if it always has.
+        effectiveUntil:
+          type: string
+          description: Last date the schedule counts, empty while it is current.
+        replaces:
+          type: string
+          description: The rule this one took over from, if any.
     MaintenanceCost:
       type: object
       required: [id, cents, currency, kind, note]
@@ -15980,6 +16060,28 @@ components:
           minimum: 1
         enabled:
           type: boolean
+        changeId:
+          type: string
+    ChangeMaintenanceRuleRequest:
+      type: object
+      required: [baseRevision, effectiveFrom, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        everyDays:
+          type: integer
+        everyMeter:
+          type: number
+          format: double
+        leadDays:
+          type: integer
+        leadMeter:
+          type: number
+          format: double
+        effectiveFrom:
+          type: string
+          description: A date, today or later.
         changeId:
           type: string
     AddMaintenanceReadingRequest:

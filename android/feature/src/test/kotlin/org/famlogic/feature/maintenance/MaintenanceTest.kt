@@ -99,10 +99,10 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
     }
     override suspend fun detail(groupId: String, assetId: String): MaintenanceAssetDetail {
         val a = assets.first { it.id == assetId }
-        val rule = MaintenanceRule("r1", 1, a.id, "Oil change", 0, "mt1", 10000.0, 0, 0.0, true, emptyList())
+        val rule = MaintenanceRule(id = "r1", revision = 1, asset = a.id, title = "Oil change", everyDays = 0, meter = "mt1", everyMeter = 10000.0, leadDays = 0, leadMeter = 0.0, enabled = true, assignees = emptyList(), effectiveFrom = "", effectiveUntil = "", replaces = "")
         val due = if (a.id == "a1") listOf(
             MaintenanceDue(rule, overdue = false, soon = true, dueOn = null, remaining = 800.0),
-            MaintenanceDue(MaintenanceRule("r2", 1, a.id, "MOT", 365, "", 0.0, 0, 0.0, true, emptyList()), overdue = true, soon = false, dueOn = "2026-12-01"),
+            MaintenanceDue(MaintenanceRule(id = "r2", revision = 1, asset = a.id, title = "MOT", everyDays = 365, meter = "", everyMeter = 0.0, leadDays = 0, leadMeter = 0.0, enabled = true, assignees = emptyList(), effectiveFrom = "", effectiveUntil = "", replaces = ""), overdue = true, soon = false, dueOn = "2026-12-01"),
         ) else emptyList()
         val history = if (a.id == "a1") listOf(MaintenanceEntry("e1", a.id, "r1", MaintenanceEntry.State.done, "New tyres", "2026-11-02", "", "mt1", 41200.0, MaintenanceCost("c1", 24000, "USD", MaintenanceCost.Kind.actual, ""))) else emptyList()
         return MaintenanceAssetDetail(a, emptyList(), history, due, MaintenanceSpend(costsVisible, if (costsVisible && a.id == "a1") mapOf("USD" to 24000L) else emptyMap()))

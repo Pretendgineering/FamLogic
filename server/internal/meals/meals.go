@@ -17,6 +17,8 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
 	"github.com/pretendgineering/famlogic/server/internal/pantry"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
@@ -659,4 +661,19 @@ func (s *Service) FillCooks(ctx context.Context, a records.Actor, from string, d
 		}
 	}
 	return set, nil
+}
+
+// Host lets a poll hang off a planned meal ("Who's home for dinner?") without a second
+// copy of the meal. A meal belongs to the whole group, so a poll on it follows that
+// audience; a person who may not view the meal plan, or who is not in the meal's group,
+// gets records.ErrNotFound.
+func (s *Service) Host(ctx context.Context, a records.Actor, id string) (polls.HostInfo, error) {
+	me, err := s.me(ctx, a)
+	if err != nil || !s.may(ctx, a, "view") {
+		return polls.HostInfo{}, records.ErrNotFound
+	}
+	if _, err := s.entry(ctx, a.GroupID, id); err != nil {
+		return polls.HostInfo{}, records.ErrNotFound
+	}
+	return polls.HostInfo{Owner: me, Class: records.ClassShared, Audience: policy.Audience{Kind: policy.AudienceEveryone}}, nil
 }

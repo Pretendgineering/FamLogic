@@ -8,6 +8,7 @@
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import { amount } from '../recipes/words';
+  import Polls from '../polls/Polls.svelte';
   import { dayLabel, iso, nudge, weekDays, weekStart } from './weeks';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -309,6 +310,7 @@
         {#each members.filter((m) => !m.suspended) as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
       </select>
     </label>
+    {#if detail}<Polls {api} {group} hostId={detail.id} hostKind="meal" {members} />{/if}
     {#snippet actions()}
       <Button onclick={() => void saveDetail()}>Save</Button>
       {#if detail?.newerRev}

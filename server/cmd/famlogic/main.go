@@ -260,6 +260,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "calendar reminders: %s", err)
 	}
 	mealSvc.Rotation = choreSvc
+	pollSvc.Hosts = map[string]polls.HostResolver{"meal": mealSvc}
 	pollSvc.Notify = outbox
 	pollSvc.Destinations = map[string]polls.Destination{"meal": mealDestination{mealSvc}, "calendar": calendarDestination{calendarSvc}}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind

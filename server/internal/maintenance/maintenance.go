@@ -47,6 +47,7 @@ var meterUnits = map[string]bool{"km": true, "mi": true, "h": true}
 // Errors, safe to show.
 var (
 	ErrBad        = errors.New("that is not valid")
+	ErrConflict   = errors.New("that conflicts with what is already recorded")
 	ErrNotAllowed = records.ErrNotAllowed
 	ErrNotFound   = records.ErrNotFound
 )
@@ -338,7 +339,13 @@ type Rule struct {
 	LeadMeter  float64
 	Enabled    bool
 	Assignees  []string // memberships a reminder task goes to
-	UpdatedAt  time.Time
+	// EffectiveFrom and EffectiveUntil (dates, either may be empty) bound when the
+	// rule counts and reminds. A schedule change ends the old rule and starts a new
+	// one, so past services and reminders are never rewritten.
+	EffectiveFrom  string
+	EffectiveUntil string
+	Replaces       string // the rule this one took over from
+	UpdatedAt      time.Time
 }
 
 // RuleInput is a new rule.
@@ -393,7 +400,8 @@ func strList(v any) []string {
 func ruleOf(r records.Record) Rule {
 	return Rule{ID: r.ID, Revision: r.Revision, Asset: str(r.Payload, "asset"), Title: str(r.Payload, "title"), EveryDays: int(num(r.Payload, "every_days")),
 		Meter: str(r.Payload, "meter"), EveryMeter: num(r.Payload, "every_meter"), LeadDays: int(num(r.Payload, "lead_days")),
-		LeadMeter: num(r.Payload, "lead_meter"), Enabled: boolean(r.Payload, "enabled"), Assignees: strList(r.Payload["assignees"]), UpdatedAt: r.UpdatedAt}
+		LeadMeter: num(r.Payload, "lead_meter"), Enabled: boolean(r.Payload, "enabled"), Assignees: strList(r.Payload["assignees"]),
+		EffectiveFrom: str(r.Payload, "effective_from"), EffectiveUntil: str(r.Payload, "effective_until"), Replaces: str(r.Payload, "replaces"), UpdatedAt: r.UpdatedAt}
 }
 
 // SetRule adds a service rule to an asset.
@@ -432,6 +440,77 @@ func (s *Service) EnableRule(ctx context.Context, a Actor, id string, base int, 
 		return Rule{}, err
 	}
 	return ruleOf(res.Record), nil
+}
+
+// RuleChange is a new schedule for an existing rule, from a date.
+type RuleChange struct {
+	EveryDays     int
+	EveryMeter    float64
+	LeadDays      int
+	LeadMeter     float64
+	EffectiveFrom string // a date, today or later
+	ChangeID      string
+}
+
+// ReplaceRule changes a rule's schedule from a date, prospectively (06AF). The old
+// rule keeps counting and reminding until the day before; a new rule takes over on
+// the date and counts from it, as its own series. Past services stay with the old
+// rule, and reminder tasks already made are never touched or cancelled: whether to
+// cancel one is the person's call in Tasks. A feature's "planned once" marker moves
+// to the new rule, so ticking the feature again never makes a second series.
+func (s *Service) ReplaceRule(ctx context.Context, a Actor, id string, base int, in RuleChange) (Rule, error) {
+	r, err := s.Records.Get(ctx, a, id)
+	if err != nil || r.Family != Family || str(r.Payload, "type") != typeRule {
+		return Rule{}, ErrNotFound
+	}
+	old := ruleOf(r)
+	as, err := s.asset(ctx, a, old.Asset)
+	if err != nil {
+		return Rule{}, err
+	}
+	from, ok := day(in.EffectiveFrom)
+	if !ok {
+		return Rule{}, fmt.Errorf("%w: give the date the new schedule starts", ErrBad)
+	}
+	if today, _ := day(s.now().Format("2006-01-02")); from.Before(today) {
+		return Rule{}, fmt.Errorf("%w: a schedule change starts today or later; it never rewrites the past", ErrBad)
+	}
+	switch {
+	case !old.Enabled || old.EffectiveUntil != "":
+		return Rule{}, fmt.Errorf("%w: this schedule has already ended or is switched off", ErrConflict)
+	case old.EffectiveFrom != "" && in.EffectiveFrom <= old.EffectiveFrom:
+		return Rule{}, fmt.Errorf("%w: the change must start after the schedule it replaces does", ErrBad)
+	}
+	meter := old.Meter
+	if in.EveryMeter > 0 && in.LeadMeter == 0 {
+		in.LeadMeter = in.EveryMeter / 20
+	}
+	if in.EveryDays > 0 && in.LeadDays == 0 {
+		in.LeadDays = 7
+	}
+	check := RuleInput{Title: old.Title, EveryDays: in.EveryDays, Meter: meter, EveryMeter: in.EveryMeter, LeadDays: in.LeadDays, LeadMeter: in.LeadMeter, Assignees: old.Assignees}
+	if err := check.check(as); err != nil {
+		return Rule{}, err
+	}
+	// A rule by use counts from the meter as it stands now (Proposed), not from the first reading ever.
+	baseline := 0.0
+	if in.EveryMeter > 0 {
+		if rds, err := s.readingsOf(ctx, a, old.Asset, meter); err == nil && len(rds) > 0 {
+			baseline = rds[len(rds)-1].Total
+		}
+	}
+	// The new rule is made first: a retry with the same change id finds it and finishes the job.
+	nr, err := s.create(ctx, a, Family, map[string]any{"type": typeRule, "asset": old.Asset, "title": old.Title, "every_days": in.EveryDays,
+		"meter": meter, "every_meter": in.EveryMeter, "lead_days": in.LeadDays, "lead_meter": in.LeadMeter, "enabled": true,
+		"assignees": append([]string{}, old.Assignees...), "source": str(r.Payload, "source"), "effective_from": in.EffectiveFrom, "replaces": old.ID, "baseline_total": baseline}, in.ChangeID)
+	if err != nil {
+		return Rule{}, err
+	}
+	until := from.AddDate(0, 0, -1).Format("2006-01-02")
+	if _, err := s.Records.Update(ctx, a, id, base, map[string]any{"effective_until": until, "source": ""}, in.ChangeID+":end"); err != nil {
+		return Rule{}, err
+	}
+	return ruleOf(nr), nil
 }
 
 // Reading is one meter reading. Total is use so far, which only grows: a
