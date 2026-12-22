@@ -15,6 +15,8 @@
   let canMakeShared = $state(false);
   let canMakePrivate = $state(false);
   let notices = $state<BoardNotice[]>([]);
+  let canInteract = $state(false);
+  let required = $state(false);
   let members = $state<Member[]>([]);
   let current = $state('');
   let loaded = $state(false);
@@ -39,7 +41,9 @@
       return;
     }
     try {
-      notices = (await api.boardNotices(group.groupId, current)).notices;
+      const r = await api.boardNotices(group.groupId, current);
+      notices = r.notices;
+      canInteract = r.canInteract;
     } catch (e) {
       fail(e, 'Could not load the notices.');
     }
@@ -98,17 +102,28 @@
         text: text.trim(),
         priority,
         pinned: pinned || undefined,
+        required: required || undefined,
         expires: expires ? new Date(expires).toISOString() : undefined,
         changeId: newChangeId(),
       });
       title = text = expires = '';
       priority = 'normal';
       pinned = false;
+      required = false;
       await loadNotices();
     } catch (err) {
       fail(err, 'Could not post that.');
     } finally {
       busy = false;
+    }
+  }
+  async function acknowledge(n: BoardNotice) {
+    error = '';
+    try {
+      await api.acknowledgeBoardNotice(group.groupId, n.id);
+      notices = notices.map((x) => (x.id === n.id ? { ...x, acknowledged: true } : x));
+    } catch (err) {
+      fail(err, 'Could not do that.');
     }
   }
   async function removeNotice(n: BoardNotice) {
@@ -166,6 +181,7 @@
             <option value="low">Low</option>
           </select>
           <label class="check"><input type="checkbox" bind:checked={pinned} /> Pin to the top</label>
+          <label class="check"><input type="checkbox" bind:checked={required} /> Ask people to acknowledge it</label>
         </div>
         <label for="notice-expires">Take it down on (optional)</label>
         <input id="notice-expires" type="date" bind:value={expires} />
@@ -185,6 +201,18 @@
               </div>
               <p class="body">{n.text}</p>
               <div class="meta quiet">{nameOf(n.author)}{#if untilText(n.expires)} · {untilText(n.expires)}{/if}</div>
+              {#if n.required}
+                {#if n.acknowledged}
+                  <p class="quiet">You have acknowledged this</p>
+                {:else if canInteract}
+                  <Button variant="secondary" onclick={() => acknowledge(n)}>I have read this</Button>
+                {/if}
+                {#if n.acknowledgedBy.length > 0}
+                  <p class="quiet">Acknowledged by {n.acknowledgedBy.map(nameOf).join(', ')}</p>
+                {:else if n.author === group.membershipId}
+                  <p class="quiet">Nobody has acknowledged this yet</p>
+                {/if}
+              {/if}
               {#if n.canRemove}<button class="link" type="button" onclick={() => removeNotice(n)} aria-label={`Remove notice ${n.title || n.text.slice(0, 30)}`}>Remove</button>{/if}
             </li>
           {/each}

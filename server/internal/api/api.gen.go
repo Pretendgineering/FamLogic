@@ -2815,6 +2815,12 @@ type BoardList struct {
 
 // BoardNotice defines model for BoardNotice.
 type BoardNotice struct {
+	// Acknowledged Whether I have acknowledged it.
+	Acknowledged bool `json:"acknowledged"`
+
+	// AcknowledgedBy Membership ids of who has acknowledged it, in order. Filled only for the notice's author; empty for everyone else.
+	AcknowledgedBy []string `json:"acknowledgedBy"`
+
 	// Author The author's membership id.
 	Author  string `json:"author"`
 	BoardId string `json:"boardId"`
@@ -2826,9 +2832,12 @@ type BoardNotice struct {
 	Pinned    bool                `json:"pinned"`
 	Posted    time.Time           `json:"posted"`
 	Priority  BoardNoticePriority `json:"priority"`
-	Revision  int                 `json:"revision"`
-	Text      string              `json:"text"`
-	Title     string              `json:"title"`
+
+	// Required The author asked people to acknowledge it. Seeing it never counts as acknowledging.
+	Required bool   `json:"required"`
+	Revision int    `json:"revision"`
+	Text     string `json:"text"`
+	Title    string `json:"title"`
 }
 
 // BoardNoticePriority defines model for BoardNotice.Priority.
@@ -2836,7 +2845,9 @@ type BoardNoticePriority string
 
 // BoardNoticeList defines model for BoardNoticeList.
 type BoardNoticeList struct {
-	Notices []BoardNotice `json:"notices"`
+	// CanInteract Whether I may acknowledge notices.
+	CanInteract bool          `json:"canInteract"`
+	Notices     []BoardNotice `json:"notices"`
 }
 
 // Calendar defines model for Calendar.
@@ -3604,8 +3615,11 @@ type CreateBoardNoticeRequest struct {
 	Expires  *time.Time                        `json:"expires,omitempty"`
 	Pinned   *bool                             `json:"pinned,omitempty"`
 	Priority *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
-	Text     string                            `json:"text"`
-	Title    *string                           `json:"title,omitempty"`
+
+	// Required Ask people to acknowledge the notice.
+	Required *bool   `json:"required,omitempty"`
+	Text     string  `json:"text"`
+	Title    *string `json:"title,omitempty"`
 }
 
 // CreateBoardNoticeRequestPriority defines model for CreateBoardNoticeRequest.Priority.

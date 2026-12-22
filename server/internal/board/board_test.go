@@ -121,3 +121,54 @@ func TestAPrivateBoardAndItsNoticesAreInvisibleToOthers(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestRequiredReadingNeedsADeliberateAcknowledgement(t *testing.T) {
+	f, ctx := newFx(t)
+	fam, _ := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "Kitchen", Audience: everyone(), ChangeID: "b1"})
+	req, err := f.c.CreateNotice(ctx, f.robin, NoticeInput{BoardID: fam.ID, Title: "New rules", Text: "Shoes off", Required: true, ChangeID: "n1"})
+	if err != nil || !req.Required {
+		t.Fatalf("%v %+v", err, req)
+	}
+	plain, _ := f.c.CreateNotice(ctx, f.robin, NoticeInput{BoardID: fam.ID, Text: "Milk", ChangeID: "n2"})
+	// Looking at it acknowledges nothing, for anyone.
+	for _, who := range []Actor{f.robin, f.jules, f.casey} {
+		ns, _ := f.c.Notices(ctx, who, fam.ID)
+		for _, n := range ns {
+			if n.Acknowledged || len(n.AcknowledgedBy) != 0 {
+				t.Fatalf("seen is not acknowledged: %+v", n)
+			}
+		}
+	}
+	if err := f.c.Acknowledge(ctx, f.jules, plain.ID); !errors.Is(err, ErrBad) {
+		t.Fatalf("%v", err)
+	}
+	if err := f.c.Acknowledge(ctx, f.casey, req.ID); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a younger child may only read: %v", err)
+	}
+	for i := 0; i < 2; i++ { // twice changes nothing
+		if err := f.c.Acknowledge(ctx, f.jules, req.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	find := func(who Actor) Notice {
+		ns, _ := f.c.Notices(ctx, who, fam.ID)
+		for _, n := range ns {
+			if n.ID == req.ID {
+				return n
+			}
+		}
+		t.Fatal("notice missing")
+		return Notice{}
+	}
+	pub := find(f.robin)
+	if len(pub.AcknowledgedBy) != 1 || pub.Acknowledged {
+		t.Fatalf("the publisher sees who: %+v", pub)
+	}
+	j := find(f.jules)
+	if !j.Acknowledged || len(j.AcknowledgedBy) != 0 {
+		t.Fatalf("a reader sees only their own: %+v", j)
+	}
+	if find(f.casey).Acknowledged {
+		t.Fatal("someone else's acknowledgement showed on another reader")
+	}
+}

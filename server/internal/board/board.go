@@ -23,6 +23,7 @@ const Family = "board"
 const (
 	kindBoard  = "board"
 	kindNotice = "notice"
+	kindAck    = "ack"
 	// MaxNameLength and MaxTextLength are in characters.
 	MaxNameLength  = 80
 	MaxTitleLength = 120
@@ -95,6 +96,13 @@ type Notice struct {
 	Posted   time.Time
 	// CanRemove says whether this member may remove the notice.
 	CanRemove bool
+	// Required marks a notice its author wants people to acknowledge. Seeing it
+	// never counts as acknowledging; a person does that on purpose.
+	Required bool
+	// Acknowledged says whether this member has acknowledged it.
+	Acknowledged bool
+	// AcknowledgedBy names who has, in order, for the author only; for everyone else it is empty.
+	AcknowledgedBy []string
 }
 
 // NoticeInput is a new notice.
@@ -105,6 +113,7 @@ type NoticeInput struct {
 	Priority string
 	Pinned   bool
 	Expires  string
+	Required bool
 	ChangeID string
 }
 
@@ -128,8 +137,9 @@ func boardOf(r records.Record) Board {
 func noticeOf(r records.Record) Notice {
 	p := r.Payload
 	pinned, _ := p["pinned"].(bool)
+	required, _ := p["required"].(bool)
 	return Notice{ID: r.ID, Revision: r.Revision, BoardID: str(p, "board"), Author: r.OwnerID, Title: str(p, "title"), Text: str(p, "text"),
-		Priority: str(p, "priority"), Pinned: pinned, Expires: str(p, "expires"), Posted: r.CreatedAt}
+		Priority: str(p, "priority"), Pinned: pinned, Expires: str(p, "expires"), Posted: r.CreatedAt, Required: required}
 }
 
 func chars(s string) int { return len([]rune(s)) }
@@ -259,7 +269,7 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 	}
 	class, aud := records.FollowAudience(b.Owner, boardClass, b.Audience, me)
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, ChangeID: in.ChangeID,
-		Payload: map[string]any{"kind": kindNotice, "board": b.ID, "title": title, "text": text, "priority": pr, "pinned": in.Pinned, "expires": in.Expires}})
+		Payload: map[string]any{"kind": kindNotice, "board": b.ID, "title": title, "text": text, "priority": pr, "pinned": in.Pinned, "expires": in.Expires, "required": in.Required}})
 	if err != nil {
 		return Notice{}, err
 	}
@@ -287,6 +297,19 @@ func (s *Service) Notices(ctx context.Context, a Actor, boardID string) ([]Notic
 	if err != nil {
 		return nil, err
 	}
+	// Acknowledgements this member can read: their own, and everyone's on notices they wrote.
+	acks := map[string][]string{}
+	mine := map[string]bool{}
+	sort.SliceStable(recs, func(i, j int) bool { return recs[i].CreatedAt.Before(recs[j].CreatedAt) })
+	for _, r := range recs {
+		if str(r.Payload, "kind") == kindAck {
+			n := str(r.Payload, "notice")
+			acks[n] = append(acks[n], r.CreatedBy)
+			if r.CreatedBy == me {
+				mine[n] = true
+			}
+		}
+	}
 	var out []Notice
 	for _, r := range recs {
 		if str(r.Payload, "kind") != kindNotice || str(r.Payload, "board") != boardID {
@@ -294,6 +317,10 @@ func (s *Service) Notices(ctx context.Context, a Actor, boardID string) ([]Notic
 		}
 		n := noticeOf(r)
 		n.CanRemove = (n.Author == me && c.own) || c.others
+		n.Acknowledged = mine[n.ID]
+		if n.Required && n.Author == me {
+			n.AcknowledgedBy = acks[n.ID]
+		}
 		if n.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
 				continue
@@ -321,4 +348,32 @@ func (s *Service) DeleteNotice(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.Records.Delete(ctx, a, id)
+}
+
+// Acknowledge records that this member has read a required notice and means it.
+// Only the notice's author can see who has; everyone else sees their own
+// acknowledgement alone. Doing it twice changes nothing. Needs the interact
+// permission. Proposed.
+func (s *Service) Acknowledge(ctx context.Context, a Actor, noticeID string) error {
+	r, err := s.Records.Get(ctx, a, noticeID)
+	if err != nil || r.Family != Family || str(r.Payload, "kind") != kindNotice {
+		return ErrNotFound
+	}
+	if req, _ := r.Payload["required"].(bool); !req {
+		return fmt.Errorf("%w: this notice does not ask for acknowledgement", ErrBad)
+	}
+	me, err := s.Records.MembershipOf(ctx, a)
+	if err != nil {
+		return err
+	}
+	// Readable by the acknowledger (who owns it) and the notice's author only.
+	aud := policy.Audience{Kind: policy.AudienceSelected, IDs: []string{r.OwnerID}}
+	_, err = s.Records.CreateGranted(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassShared, Audience: aud,
+		Payload: map[string]any{"kind": kindAck, "notice": noticeID}, ChangeID: "ack:" + noticeID + ":" + me}, "interact")
+	return err
+}
+
+// CanInteract reports whether this member may acknowledge notices.
+func (s *Service) CanInteract(ctx context.Context, a Actor) (bool, error) {
+	return s.Records.Allowed(ctx, a, Family, "interact")
 }

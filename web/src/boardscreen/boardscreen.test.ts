@@ -3,7 +3,7 @@ import type { BoardNotice } from '../api/client';
 import { audienceText, byImportance, untilText } from './boardscreen';
 
 const n = (id: string, priority: BoardNotice['priority'], posted: string, pinned = false): BoardNotice => ({
-  id, revision: 1, boardId: 'b', author: 'm', title: '', text: id, priority, pinned, posted, canRemove: false,
+  id, revision: 1, boardId: 'b', author: 'm', title: '', text: id, priority, pinned, posted, canRemove: false, required: false, acknowledged: false, acknowledgedBy: [],
 });
 
 describe('board screen', () => {
