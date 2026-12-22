@@ -1,0 +1,193 @@
+<script lang="ts">
+  // The pantry: what is on hand. Stock changes only as dated events with a
+  // reason, and only a confirmed purchase adds what was bought.
+  import { onMount } from 'svelte';
+  import { Api, ApiError, type GroupMembership, type PantryAdjustment, type PantryItem, type PantryReason } from '../api/client';
+  import { amount, parseQuantity } from '../recipes/words';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Card from '../ui/Card.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import EmptyState from '../ui/EmptyState.svelte';
+
+  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+
+  const reasons: { id: PantryReason; label: string }[] = [
+    { id: 'used', label: 'Used' },
+    { id: 'discarded', label: 'Thrown away' },
+    { id: 'donated', label: 'Given away' },
+    { id: 'frozen', label: 'Moved to the freezer' },
+    { id: 'correction', label: 'Correction' },
+  ];
+
+  let items = $state<PantryItem[]>([]);
+  let error = $state('');
+  let busy = $state('');
+  let loaded = $state(false);
+
+  let adding = $state(false);
+  let name = $state('');
+  let unit = $state('');
+  let location = $state('');
+
+  let buying = $state(false);
+  let buyName = $state('');
+  let buyQty = $state('');
+  let buyUnit = $state('');
+
+  let open = $state<PantryItem | null>(null);
+  let change = $state('');
+  let reason = $state<PantryReason>('used');
+  let history = $state<PantryAdjustment[]>([]);
+
+  async function load() {
+    try {
+      items = (await api.pantry(group.groupId)).items;
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not load the pantry.';
+    } finally {
+      loaded = true;
+    }
+  }
+  onMount(() => void load());
+  $effect(() => {
+    void refresh;
+    void load();
+  });
+
+  async function act(key: string, fn: () => Promise<unknown>): Promise<boolean> {
+    busy = key;
+    try {
+      await fn();
+      error = '';
+      await load();
+      return true;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'That did not work.';
+      return false;
+    } finally {
+      busy = '';
+    }
+  }
+
+  async function add() {
+    if (await act('add', () => api.addPantryItem(group.groupId, { name: name.trim(), unit: unit.trim() || undefined, location: location.trim() || undefined }))) {
+      adding = false;
+      name = unit = location = '';
+    }
+  }
+  async function buy() {
+    const q = parseQuantity(buyQty);
+    if (q === undefined || q <= 0) {
+      error = 'Enter how much came home, such as 2 or 0.5.';
+      return;
+    }
+    if (await act('buy', () => api.confirmPurchase(group.groupId, [{ name: buyName.trim(), quantity: q, unit: buyUnit.trim() || undefined }]))) {
+      buying = false;
+      buyName = buyQty = buyUnit = '';
+    }
+  }
+  async function show(i: PantryItem) {
+    open = i;
+    change = '';
+    reason = 'used';
+    history = [];
+    try {
+      history = (await api.pantryHistory(group.groupId, i.id)).adjustments;
+    } catch {
+      /* the history is a convenience */
+    }
+  }
+  async function adjust() {
+    const i = open;
+    const q = parseQuantity(change);
+    if (!i || q === undefined || q <= 0) {
+      error = 'Enter how much, such as 1 or 0.5.';
+      return;
+    }
+    // Used, thrown away, given away and frozen take stock out; a correction is signed by the amount typed.
+    const delta = reason === 'correction' ? q : -q;
+    if (await act('adjust', () => api.adjustPantry(group.groupId, i.id, { delta, reason }))) open = null;
+  }
+  async function retire() {
+    const i = open;
+    if (i && (await act('retire', () => api.retirePantryItem(group.groupId, i.id)))) open = null;
+  }
+</script>
+
+<Card title="Pantry">
+  <section class="pantry" aria-label="Pantry">
+    {#if error}<Banner kind="error">{error}</Banner>{/if}
+    <div class="acts">
+      <Button variant="secondary" onclick={() => (buying = true)}>Record a purchase</Button>
+      <Button variant="secondary" onclick={() => (adding = true)}>Add a stock item</Button>
+    </div>
+    {#if loaded && items.length === 0}
+      <EmptyState what="stock yet" />
+    {:else}
+      <ul class="plain">
+        {#each items as i (i.id)}
+          <li><button class="row" onclick={() => void show(i)}>{i.name}<span class="quiet"> {amount(i.quantity)}{i.unit ? ` ${i.unit}` : ''}{i.location ? `, ${i.location}` : ''}</span></button></li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+</Card>
+
+{#if adding}
+  <Dialog open={true} title="Add a stock item" onclose={() => (adding = false)}>
+    <label class="f">Name <input bind:value={name} /></label>
+    <label class="f">Unit, such as g or tins <input bind:value={unit} /></label>
+    <label class="f">Where it is kept <input bind:value={location} /></label>
+    {#snippet actions()}
+      <Button disabled={!name.trim() || busy === 'add'} onclick={() => void add()}>Add</Button>
+      <Button variant="secondary" onclick={() => (adding = false)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if buying}
+  <Dialog open={true} title="Record a purchase" onclose={() => (buying = false)}>
+    <p class="quiet">Only what actually came home. Checking a shopping line does not change the pantry.</p>
+    <label class="f">What <input bind:value={buyName} /></label>
+    <label class="f">How much <input bind:value={buyQty} inputmode="decimal" /></label>
+    <label class="f">Unit <input bind:value={buyUnit} /></label>
+    {#snippet actions()}
+      <Button disabled={!buyName.trim() || !buyQty.trim() || busy === 'buy'} onclick={() => void buy()}>Add to the pantry</Button>
+      <Button variant="secondary" onclick={() => (buying = false)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if open}
+  <Dialog open={true} title={open.name} onclose={() => (open = null)}>
+    <p>On hand: {amount(open.quantity)}{open.unit ? ` ${open.unit}` : ''}</p>
+    <label class="f">What happened
+      <select bind:value={reason}>{#each reasons as r (r.id)}<option value={r.id}>{r.label}</option>{/each}</select>
+    </label>
+    <label class="f">How much <input bind:value={change} inputmode="decimal" /></label>
+    {#snippet actions()}
+      <Button disabled={!change.trim() || busy === 'adjust'} onclick={() => void adjust()}>Save</Button>
+      <Button variant="secondary" disabled={busy === 'retire'} onclick={() => void retire()}>Remove this item</Button>
+    {/snippet}
+    {#if history.length > 0}
+      <h3 class="h">History</h3>
+      <ul class="plain">
+        {#each history as h (h.id)}<li>{h.delta > 0 ? '+' : ''}{amount(h.delta)}, {h.reason}<span class="quiet"> {h.at.slice(0, 10)}</span></li>{/each}
+      </ul>
+    {/if}
+  </Dialog>
+{/if}
+
+<style>
+  .pantry { display: grid; gap: var(--s3); min-width: 0; }
+  .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+  .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s1); }
+  .row { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: var(--control-min); cursor: pointer; overflow-wrap: anywhere; }
+  .row:focus-visible { outline: 2px solid var(--c-focus, currentColor); outline-offset: 2px; }
+  .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
+  .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
+  input, select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  .h { margin: var(--s3) 0 var(--s1); font-size: var(--font-body); }
+</style>

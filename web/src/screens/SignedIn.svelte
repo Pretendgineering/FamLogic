@@ -21,6 +21,7 @@
   import People from '../people/People.svelte';
   import ServerConsole from '../server/ServerConsole.svelte';
   import Tools from '../tools/Tools.svelte';
+  import Pantry from '../pantry/Pantry.svelte';
   import Recipes from '../recipes/Recipes.svelte';
   import Meals from '../meals/Meals.svelte';
   import Profiles from '../profiles/Profiles.svelte';
@@ -197,6 +198,7 @@
     {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Tools {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Meals {api} group={active} refresh={changesSeen} />{/key}
+    {#key active.groupId}<Pantry {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Recipes {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
