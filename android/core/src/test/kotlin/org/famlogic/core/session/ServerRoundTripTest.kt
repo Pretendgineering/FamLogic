@@ -233,6 +233,7 @@ class ServerRoundTripTest {
         contactsRoundTrip(b, gid, mineId)
         toolsRoundTrip(b, gid)
         routineSetupRoundTrip(b, gid, mineId)
+        calendarConnectionsRoundTrip(b, gid)
         assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
@@ -335,5 +336,22 @@ class ServerRoundTripTest {
         assertTrue(rt.book(gid, mine).bank.any { it.id == made.id })
         rt.bank(gid, made.id)
         assertTrue(rt.book(gid, mine).bank.none { it.id == made.id })
+    }
+
+    // Calendar connections: an app password and a feed are made and stopped; following a link the server cannot reach says so plainly.
+    private suspend fun calendarConnectionsRoundTrip(b: ApiBackend, gid: String) {
+        val cal = b.calendar
+        val app = cal.makeAppPassword("Phone calendar")
+        assertTrue(app.secret.isNotEmpty() && app.address.contains("/"))
+        assertTrue(cal.appPasswords().any { it.name == "Phone calendar" })
+        cal.stopAppPassword(cal.appPasswords().first { it.name == "Phone calendar" }.id)
+        assertTrue(cal.appPasswords().none { it.name == "Phone calendar" })
+        val feed = cal.makeFeed(gid, "Wall tablet", null)
+        assertTrue(feed.url.startsWith("http"))
+        val listed = cal.feeds(gid).single { it.name == "Wall tablet" }
+        cal.stopFeed(gid, listed.id)
+        assertTrue(cal.feeds(gid).none { it.name == "Wall tablet" })
+        val refused = runCatching { cal.follow(gid, "Nowhere", "https://127.0.0.1:9/none.ics", "", org.famlogic.core.tasks.newChangeId()) }.exceptionOrNull()
+        assertTrue(refused is org.famlogic.core.session.ShellProblem)
     }
 }
