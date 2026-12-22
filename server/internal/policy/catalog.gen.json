@@ -337,6 +337,16 @@
           "delete_own",
           "restore"
         ],
+        "chores": [
+          "view",
+          "complete",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "assign",
+          "delete_own",
+          "restore"
+        ],
         "tasks": [
           "view",
           "complete",
@@ -347,32 +357,6 @@
           "assign",
           "delete_own",
           "restore"
-        ],
-        "tools": [
-          "view"
-        ],
-        "timers": [
-          "view",
-          "create_personal",
-          "create_shared",
-          "edit_shared"
-        ],
-        "timelines": [
-          "view",
-          "create_personal",
-          "create_shared",
-          "assign"
-        ],
-        "wakeclock": [
-          "view",
-          "create_shared",
-          "edit_shared"
-        ],
-        "recipes": [
-          "view",
-          "create_personal",
-          "create_shared",
-          "edit_shared"
         ],
         "profiles": [
           "view",
@@ -407,16 +391,6 @@
           "adjust",
           "manage_catalog"
         ],
-        "chores": [
-          "view",
-          "complete",
-          "create_shared",
-          "edit_own",
-          "edit_shared",
-          "assign",
-          "delete_own",
-          "restore"
-        ],
         "shopping": [
           "view",
           "interact",
@@ -426,6 +400,32 @@
           "share",
           "delete_own",
           "restore"
+        ],
+        "tools": [
+          "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
+        ],
+        "timelines": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "assign"
+        ],
+        "wakeclock": [
+          "view",
+          "create_shared",
+          "edit_shared"
+        ],
+        "recipes": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
         ],
         "steward": [
           "interact"
@@ -455,10 +455,37 @@
           "delete_own",
           "restore"
         ],
+        "chores": [
+          "view",
+          "complete",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "tasks": [
           "view",
           "complete",
           "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
+        "profiles": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own"
+        ],
+        "maintenance": [
+          "view"
+        ],
+        "rewards": [
+          "view",
+          "request"
+        ],
+        "shopping": [
+          "view",
+          "interact",
           "edit_own",
           "delete_own",
           "restore"
@@ -480,33 +507,6 @@
         "recipes": [
           "view",
           "create_personal"
-        ],
-        "profiles": [
-          "view",
-          "create_personal",
-          "edit_own",
-          "delete_own"
-        ],
-        "maintenance": [
-          "view"
-        ],
-        "rewards": [
-          "view",
-          "request"
-        ],
-        "chores": [
-          "view",
-          "complete",
-          "edit_own",
-          "delete_own",
-          "restore"
-        ],
-        "shopping": [
-          "view",
-          "interact",
-          "edit_own",
-          "delete_own",
-          "restore"
         ],
         "steward": [
           "interact"
@@ -531,9 +531,30 @@
           "view",
           "interact"
         ],
+        "chores": [
+          "view",
+          "complete"
+        ],
         "tasks": [
           "view",
           "complete"
+        ],
+        "profiles": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own"
+        ],
+        "maintenance": [
+          "view"
+        ],
+        "rewards": [
+          "view",
+          "request"
+        ],
+        "shopping": [
+          "view",
+          "interact"
         ],
         "tools": [
           "view"
@@ -550,27 +571,6 @@
         ],
         "recipes": [
           "view"
-        ],
-        "profiles": [
-          "view",
-          "create_personal",
-          "edit_own",
-          "delete_own"
-        ],
-        "maintenance": [
-          "view"
-        ],
-        "rewards": [
-          "view",
-          "request"
-        ],
-        "chores": [
-          "view",
-          "complete"
-        ],
-        "shopping": [
-          "view",
-          "interact"
         ],
         "steward": [
           "interact"
@@ -591,9 +591,26 @@
         "board": [
           "view"
         ],
+        "chores": [
+          "view",
+          "complete"
+        ],
         "tasks": [
           "view",
           "complete"
+        ],
+        "profiles": [
+          "view"
+        ],
+        "maintenance": [
+          "view"
+        ],
+        "rewards": [
+          "view",
+          "request"
+        ],
+        "shopping": [
+          "view"
         ],
         "tools": [
           "view"
@@ -609,23 +626,6 @@
           "view"
         ],
         "recipes": [
-          "view"
-        ],
-        "profiles": [
-          "view"
-        ],
-        "maintenance": [
-          "view"
-        ],
-        "rewards": [
-          "view",
-          "request"
-        ],
-        "chores": [
-          "view",
-          "complete"
-        ],
-        "shopping": [
           "view"
         ]
       }
@@ -643,6 +643,10 @@
           "view",
           "interact"
         ],
+        "chores": [
+          "view",
+          "complete"
+        ],
         "tasks": [
           "view",
           "complete",
@@ -650,6 +654,23 @@
           "edit_own",
           "delete_own",
           "restore"
+        ],
+        "profiles": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own"
+        ],
+        "maintenance": [
+          "view"
+        ],
+        "rewards": [
+          "view",
+          "request"
+        ],
+        "shopping": [
+          "view",
+          "interact"
         ],
         "tools": [
           "view"
@@ -668,27 +689,6 @@
         "recipes": [
           "view",
           "create_personal"
-        ],
-        "profiles": [
-          "view",
-          "create_personal",
-          "edit_own",
-          "delete_own"
-        ],
-        "maintenance": [
-          "view"
-        ],
-        "rewards": [
-          "view",
-          "request"
-        ],
-        "chores": [
-          "view",
-          "complete"
-        ],
-        "shopping": [
-          "view",
-          "interact"
         ]
       }
     },
