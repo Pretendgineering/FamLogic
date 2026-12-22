@@ -17255,6 +17255,326 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/location/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLocationSharing
+      summary: My sharing choices
+      description: My own choices for this group. Sharing is off until I turn it on.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setLocationSharing
+      summary: Change my sharing choices
+      description: Replaces my choices. Turning sharing off deletes the position kept.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationSettings'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/location/pause:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: pauseLocationSharing
+      summary: Pause sharing
+      description: Stops sharing for a while without changing anything else, and deletes the position kept. Up to 24 hours.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationPause'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: resumeLocationSharing
+      summary: Resume sharing
+      description: Ends a pause. Nobody sees a position until the next reading.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/location/report:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: reportLocation
+      summary: Send a reading
+      description: Kept only while I am actively sharing; otherwise dropped, and the answer says so, so the phone can stop collecting.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationReading'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationReportResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/location/people:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLocationPeople
+      summary: Who is sharing with me
+      description: Only people sharing with me, each blurred to what they chose, with how fresh it is. Needs view on map.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationPeople'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/location/viewers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLocationViewers
+      summary: Who can see me
+      description: Exactly who can see me right now, and how closely.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationViewers'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -22943,3 +23263,65 @@ components:
         corners: {type: array, items: {$ref: '#/components/schemas/PlacePoint'}, description: "3 to 50 corners for a polygon."}
         address: {type: string}
         shared: {type: boolean}
+    LocationSettings:
+      type: object
+      required: [enabled, audience, viewers, precision, mode, until, history, pausedUntil, sharing]
+      properties:
+        enabled: {type: boolean}
+        audience: {type: string, enum: [everyone, selected]}
+        viewers: {type: array, items: {type: string}, description: "Membership ids when the audience is selected."}
+        precision: {type: string, enum: [exact, approximate, city]}
+        mode: {type: string, enum: [indefinite, until]}
+        until: {type: string}
+        history: {type: boolean}
+        pausedUntil: {type: string}
+        sharing: {type: boolean, description: "True while a position is actually being kept and shown."}
+    LocationPause:
+      type: object
+      required: [minutes]
+      properties:
+        minutes: {type: integer}
+    LocationReading:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        accuracyM: {type: number, format: double}
+    LocationReportResult:
+      type: object
+      required: [kept]
+      properties:
+        kept: {type: boolean}
+    LocationShown:
+      type: object
+      required: [lat, lng, accuracyM, precision]
+      properties:
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        accuracyM: {type: number, format: double}
+        precision: {type: string, enum: [exact, approximate, city]}
+    LocationPerson:
+      type: object
+      required: [membershipId, state, at]
+      properties:
+        membershipId: {type: string}
+        state: {type: string, enum: [live, recent, stale, paused, unavailable]}
+        at: {type: string}
+        position: {$ref: '#/components/schemas/LocationShown'}
+    LocationPeople:
+      type: object
+      required: [people]
+      properties:
+        people: {type: array, items: {$ref: '#/components/schemas/LocationPerson'}}
+    LocationViewer:
+      type: object
+      required: [membershipId, precision]
+      properties:
+        membershipId: {type: string}
+        precision: {type: string, enum: [exact, approximate, city]}
+    LocationViewers:
+      type: object
+      required: [viewers]
+      properties:
+        viewers: {type: array, items: {$ref: '#/components/schemas/LocationViewer'}}
