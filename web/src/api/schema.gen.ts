@@ -2614,7 +2614,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a task
-         * @description Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once and a stale baseRevision is merged by the record store.
+         * @description Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once. A change made against an older version is merged when nobody else changed the same thing; if someone did, nothing is written and the answer is 409 with the reason, so the person can look again and choose.
          */
         post: operations["completeTask"];
         delete?: never;
@@ -2706,7 +2706,7 @@ export interface paths {
         get?: never;
         /**
          * Tick or untick one checklist item
-         * @description Anyone who may complete the task may tick it. The item records who ticked it and when.
+         * @description Anyone who may complete the task may tick it. The item records who ticked it and when. A tick or untick made against an older version is refused with 409 and the reason when someone else changed the list since, and nothing is written.
          */
         put: operations["setTaskItem"];
         post?: never;

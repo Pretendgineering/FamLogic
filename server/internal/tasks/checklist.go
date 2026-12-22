@@ -55,7 +55,7 @@ func (s *Service) SetItem(ctx context.Context, a Actor, id string, base int, ite
 	if !found {
 		return Task{}, fmt.Errorf("%w: no such item", ErrBad)
 	}
-	res, err := s.Records.UpdateGranted(ctx, a, id, base, map[string]any{"items": itemsAny(items)}, changeID, "complete")
+	res, err := s.Records.UpdateStrict(ctx, a, id, base, map[string]any{"items": itemsAny(items)}, changeID, "complete")
 	if err != nil {
 		return Task{}, err
 	}
