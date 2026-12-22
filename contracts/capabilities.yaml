@@ -47,7 +47,7 @@ actions:
   - id: operate_device
     meaning: "Use a device's own controls (Launcher, display)"
     presets: "O"
-  # Rewards (S14). The preset values for these are proposed; Taylor approves them.
+  # Rewards (S14). Taylor approved the preset values on 22 December 2026 (see docs/Decisions.md).
   - id: view_all
     meaning: "See everyone's balance and history, not only one's own"
     presets: "adults"
