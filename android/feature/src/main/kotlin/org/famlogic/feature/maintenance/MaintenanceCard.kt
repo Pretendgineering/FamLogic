@@ -60,6 +60,15 @@ fun MaintenanceCard(model: MaintenanceModel) {
                         FamText(f.label, modifier = Modifier.weight(1f))
                     }
                 }
+                if (d.asset.kind == org.famlogic.core.api.models.MaintenanceAsset.Kind.home) {
+                    FamText("Collection days", weight = FontWeight.SemiBold)
+                    if (s.binDays.isEmpty()) FamText("Add trash, recycling or garden waste days to keep them on the calendar.", style = FamTextStyle.Hint, color = c.muted)
+                    for (b in s.binDays) {
+                        FamText(MaintenanceWords.binLine(b))
+                        FamButton("Stop", { model.stopBinDay(b) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Stop ${b.name}" })
+                    }
+                    FamButton("Add a collection day", { model.startBinDay() }, kind = ButtonKind.Secondary)
+                }
                 s.fuel?.let { fuel ->
                     FamText("Fuel and mileage", weight = FontWeight.SemiBold)
                     if (fuel.intervals.isEmpty()) FamText(fuel.note, style = FamTextStyle.Hint, color = c.muted)
@@ -164,6 +173,22 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
             FamField("Reading", form.value, { model.edit(form.copy(value = it)) }, keyboardType = KeyboardType.Decimal)
             FamChoice("The meter was replaced or corrected (adds no use)", selected = form.baseline, onSelect = { model.edit(form.copy(baseline = !form.baseline)) })
             Buttons(model, "Save", ok, busy)
+        }
+        is MaintenanceForm.Bin -> {
+            FamText("Add a collection day", style = FamTextStyle.Card)
+            FamField("What is collected (Trash, Recycling, Garden waste)", form.name, { model.edit(form.copy(name = it.take(80))) })
+            FamDateTimeField("Next collection date", form.start, { model.edit(form.copy(start = it)) }, dateOnly = true)
+            FamText("Repeats", weight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for (n in listOf(1, 2, 3, 4)) FamButton(if (n == 1) "Every week" else "Every $n weeks", { model.edit(form.copy(everyWeeks = n)) }, kind = if (form.everyWeeks == n) ButtonKind.Primary else ButtonKind.Secondary)
+            }
+            FamText("Calendar", weight = FontWeight.SemiBold)
+            for (cal in model.state.collectAsState().value.calendarChoices) FamChoice(cal.name, form.calendar == cal.id, { model.edit(form.copy(calendar = cal.id)) })
+            FamText("Reminder", weight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for ((label, m) in listOf("None" to 0, "6 pm the evening before" to 360, "Noon the day before" to 720)) FamButton(label, { model.edit(form.copy(reminderMinutes = m)) }, kind = if (form.reminderMinutes == m) ButtonKind.Primary else ButtonKind.Secondary)
+            }
+            Buttons(model, "Add", ok, busy)
         }
         is MaintenanceForm.Fill -> {
             FamText("Log a fill-up", style = FamTextStyle.Card)

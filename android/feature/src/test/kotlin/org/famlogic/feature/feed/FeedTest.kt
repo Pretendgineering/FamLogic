@@ -30,18 +30,18 @@ import org.robolectric.annotation.GraphicsMode
 private fun post(id: String, who: String, text: String, at: String, pinned: Boolean = false) =
     FeedPost(id = id, revision = 1, author = who, text = text, pinned = pinned, posted = OffsetDateTime.parse(at), canRemove = true)
 
-class FakeFeed(var offline: Boolean = false) : FeedBackend by NoFeedBackend {
+class FakeFeed(var offline: Boolean = false, var canPost: Boolean = true) : FeedBackend by NoFeedBackend {
     val all = mutableListOf(
         post("p1", "m-g1", "Soup tonight", "2026-12-22T10:00:00Z"),
         post("p2", "m-g2", "Dentist on Thursday", "2026-12-21T09:00:00Z"),
         post("p3", "m-g1", "Bins out Tuesday", "2026-12-10T09:00:00Z", pinned = true),
     )
     val log = mutableListOf<String>()
-    override suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int): List<FeedPost> {
+    override suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int): org.famlogic.core.feed.FeedPage {
         if (offline) throw ShellProblem("Cannot reach the server.", offline = true)
         val pinned = if (before == null) all.filter { it.pinned } else emptyList()
         val plain = all.filter { !it.pinned && (before == null || it.posted < before) }.sortedByDescending { it.posted }.take(limit)
-        return pinned + plain
+        return org.famlogic.core.feed.FeedPage(pinned + plain, canPost)
     }
     override suspend fun names(groupId: String) = mapOf("m-g1" to "Mira Cedar", "m-g2" to "Joss Cedar")
     override suspend fun create(groupId: String, text: String, pinned: Boolean, changeId: String) {
@@ -73,6 +73,14 @@ class FeedTest {
         rule.onNodeWithText("Pinned").assertExists()
         rule.onNodeWithText("Soup tonight").assertExists()
         rule.onNodeWithText("Joss Cedar", substring = true).assertExists()
+    }
+
+    @Test fun withoutPermissionThereIsNoPostForm() {
+        val m = model(FakeFeed(canPost = false))
+        rule.setContent { FamTheme(UiPrefs()) { FeedScreen(m, {}, zone, { today }) } }
+        rule.onNodeWithText("Soup tonight").assertExists()
+        rule.onNodeWithContentDescription("Write a post").assertDoesNotExist()
+        rule.onNodeWithText("Post").assertDoesNotExist()
     }
 
     @Test fun anEmptyFeedSaysSo() {

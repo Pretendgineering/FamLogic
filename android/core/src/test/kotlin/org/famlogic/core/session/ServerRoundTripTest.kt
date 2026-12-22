@@ -384,6 +384,7 @@ class ServerRoundTripTest {
         mealsRoundTrip(b, gid, mine)
         renewalsAndDocumentsRoundTrip(b, gid)
         boardRoundTrip(b, gid, mine)
+        pantryRoundTrip(b, gid)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -468,17 +469,18 @@ class ServerRoundTripTest {
 
     private suspend fun feedRoundTrip(b: ApiBackend, gid: String, mine: String) {
         val f = b.feed
-        assertTrue(f.posts(gid, null, 30).isEmpty())
+        assertTrue(f.posts(gid, null, 30).posts.isEmpty())
+        assertTrue(f.posts(gid, null, 30).canPost)
         f.create(gid, "Soup tonight", false, "feed-cid-1")
         f.create(gid, "Pinned: bins out Tuesday", true, "feed-cid-2")
-        val posts = f.posts(gid, null, 30)
+        val posts = f.posts(gid, null, 30).posts
         assertEquals(listOf("Pinned: bins out Tuesday", "Soup tonight"), posts.map { it.text }.sortedBy { if (it.startsWith("Pinned")) 0 else 1 })
         assertTrue(posts.first { it.text.startsWith("Pinned") }.pinned)
         assertTrue(f.names(gid).containsKey(mine))
         val older = f.posts(gid, org.famlogic.core.feed.FeedWords.pageBefore(posts), 30)
-        assertTrue(older.none { it.text == "Soup tonight" })
+        assertTrue(older.posts.none { it.text == "Soup tonight" })
         f.delete(gid, posts.first { it.text == "Soup tonight" }.id)
-        assertEquals(listOf("Pinned: bins out Tuesday"), f.posts(gid, null, 30).map { it.text })
+        assertEquals(listOf("Pinned: bins out Tuesday"), f.posts(gid, null, 30).posts.map { it.text })
     }
 
     private suspend fun mealsRoundTrip(b: ApiBackend, gid: String, mine: String) {
@@ -501,6 +503,14 @@ class ServerRoundTripTest {
     private suspend fun renewalsAndDocumentsRoundTrip(b: ApiBackend, gid: String) {
         val mt = b.maintenance
         val car = mt.addAsset(gid, org.famlogic.core.api.models.CreateMaintenanceAssetRequest.Kind.vehicle, "Cedar family car", "Driveway", null)
+        val house = mt.addAsset(gid, org.famlogic.core.api.models.CreateMaintenanceAssetRequest.Kind.home, "The house", "", null)
+        assertTrue(mt.binDays(gid, house.id).isEmpty())
+        val cal = mt.calendarChoices(gid).first()
+        mt.addBinDay(gid, house.id, org.famlogic.core.api.models.AddBinDayRequest("Recycling", "2030-01-02", cal.id, "UTC", "bin-cid-1", 2, 360))
+        val bin = mt.binDays(gid, house.id).single()
+        assertEquals(2, bin.everyWeeks)
+        mt.retireBinDay(gid, house.id, bin)
+        assertTrue(mt.binDays(gid, house.id).isEmpty())
         val noFuel = mt.fuel(gid, car.id)
         assertTrue(noFuel != null && noFuel.fills.isEmpty())
         mt.logFill(gid, car.id, org.famlogic.core.api.models.LogFillUpRequest(40.0, org.famlogic.core.api.models.LogFillUpRequest.Unit.l, true, "fill-cid-1"))
@@ -522,9 +532,11 @@ class ServerRoundTripTest {
 
     private suspend fun boardRoundTrip(b: ApiBackend, gid: String, mine: String) {
         val bd = b.board
-        assertTrue(bd.boards(gid).isEmpty())
+        assertTrue(bd.boards(gid).boards.isEmpty())
+        assertTrue(bd.boards(gid).canMakeShared)
         val board = bd.createBoard(gid, "Family", true)
-        assertEquals("Family", bd.boards(gid).single().name)
+        assertEquals("Family", bd.boards(gid).boards.single().name)
+        assertTrue(bd.boards(gid).boards.single().canPost)
         val n = bd.post(gid, board.id, org.famlogic.core.api.models.CreateBoardNoticeRequest("Bins out Tuesday", "bd-cid-1", "Bins", org.famlogic.core.api.models.CreateBoardNoticeRequest.Priority.urgent, true, org.famlogic.core.board.BoardWords.expiry("2099-01-01")))
         val got = bd.notices(gid, board.id).single()
         assertEquals("Bins", got.title)
@@ -534,6 +546,21 @@ class ServerRoundTripTest {
         bd.remove(gid, n.id)
         assertTrue(bd.notices(gid, board.id).isEmpty())
         bd.deleteBoard(gid, board.id)
-        assertTrue(bd.boards(gid).isEmpty())
+        assertTrue(bd.boards(gid).boards.isEmpty())
+    }
+
+    private suspend fun pantryRoundTrip(b: ApiBackend, gid: String) {
+        val p = b.pantry
+        assertTrue(p.items(gid).isEmpty())
+        p.add(gid, org.famlogic.core.api.models.AddPantryItemRequest("Pasta", "g", "cupboard"))
+        val pasta = p.items(gid).single()
+        assertEquals(0.0, pasta.quantity, 0.0)
+        p.purchase(gid, org.famlogic.core.api.models.PurchaseLine("Pasta", 500.0, "g"))
+        assertEquals(500.0, p.items(gid).single().quantity, 0.0)
+        p.adjust(gid, pasta.id, org.famlogic.core.api.models.AdjustPantryRequest(-100.0, org.famlogic.core.api.models.AdjustPantryRequest.Reason.used))
+        assertEquals(400.0, p.items(gid).single().quantity, 0.0)
+        assertTrue(p.history(gid, pasta.id).size >= 2)
+        p.retire(gid, pasta.id)
+        assertTrue(p.items(gid).isEmpty())
     }
 }
