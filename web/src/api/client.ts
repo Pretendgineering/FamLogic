@@ -65,6 +65,8 @@ export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
 export type AppPassword = components['schemas']['AppPassword'];
+export type GuestLink = components['schemas']['GuestLink'];
+export type GuestPage = components['schemas']['GuestPage'];
 export type CalendarSource = components['schemas']['CalendarSource'];
 export type CalendarFeed = components['schemas']['CalendarFeed'];
 export type CalendarShareRule = components['schemas']['CalendarShareRule'];
@@ -191,6 +193,13 @@ export class Api {
   eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
   calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
   deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
+  guestLinks = (groupId: string, eventId: string) => this.call<{ links: GuestLink[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`);
+  createGuestLink = (groupId: string, eventId: string, body: { label: string; days: number; showNotes?: boolean; showPlace?: boolean; extraMax?: number; ask?: string }) =>
+    this.call<{ link: GuestLink; path: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`, body);
+  revokeGuestLink = (groupId: string, eventId: string, linkId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(linkId)}`);
+  guestPage = (secret: string) => this.call<GuestPage>('GET', `/v1/guest/${encodeURIComponent(secret)}`);
+  answerGuest = (secret: string, body: { response: 'attending' | 'not_attending' | 'maybe'; extra?: number; answer?: string }) =>
+    this.call<GuestPage>('PUT', `/v1/guest/${encodeURIComponent(secret)}/rsvp`, body);
   appPasswords = () => this.call<{ appPasswords: AppPassword[] }>('GET', '/v1/app-passwords');
   createAppPassword = (name: string) => this.call<{ appPassword: AppPassword; secret: string; username: string; davPath: string }>('POST', '/v1/app-passwords', { name });
   revokeAppPassword = (id: string) => this.call<void>('DELETE', `/v1/app-passwords/${encodeURIComponent(id)}`);
