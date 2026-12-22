@@ -39,7 +39,7 @@ A task that hits a product question stops that part, opens an owner question lin
 - **One pull request per task.** Keep it to what the task names. Unrelated fixes get their own issue.
 - **Always from fresh `main`.** If `main` moves, merge it into your branch; don't rewrite history others may have pulled.
 - **Just before you merge, check `main` has not moved** since your last green run (`git fetch origin main && git log HEAD..origin/main`). If it has, merge it in and let checks run again. Two pull requests that each add something numbered (a migration) merge without a git conflict and can still break `main`; `tools/docs/migration-numbers.sh` checks migration numbers against the current `main` in CI. Take migration numbers from `main` at merge time.
-- **The pull request template** must be filled in: what changed, the spec sections and decisions it implements, the review record line, the checks run with results, and anything left undone.
+- **The pull request template** must be filled in: what changed, the spec sections and decisions it implements, the review record file, the checks run with results, and anything left undone.
 - **Draft until green.** Don't ask for review while tests fail.
 
 ## Working in parallel without collisions
@@ -88,7 +88,7 @@ A task is done when:
 
 - its exit checks from §12.9 and the workspace's acceptance checks pass, with dated results in the pull request;
 - every new permission is enforced on the server and has a test that tries to break it;
-- the spec is updated in the same pull request, with a review record line;
+- the spec is updated in the same pull request, with a review record (one file in `docs/reviews/`);
 - tests use only the Cedar and Lake synthetic groups;
 - nothing publishes outside pre-releases, and app IDs end in `.dev`;
 - a second builder has reviewed it, once there is one, and its checks pass. The builder then merges it; the pull request stays as the review trail, and Taylor can revert it.
