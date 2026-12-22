@@ -38,6 +38,17 @@ token=$(curl -fs -X POST "localhost:$port/v1/setup" -H 'content-type: applicatio
   -d "{\"username\":\"drill-admin\",\"password\":\"a long drill password\",\"setupPassword\":\"$setup_pw\",\"groupName\":\"Cedar household\",\"deviceName\":\"drill\",\"deviceKind\":\"web\"}" | jq -r .token)
 curl -fs "localhost:$port/v1/groups" -H "authorization: Bearer $token" | grep -o 'Cedar household' | head -1
 
+# An uploaded profile photo: sealed on disk, so it only comes back if the kit's keys and the files both do.
+auth="authorization: Bearer $token"
+gid=$(curl -fs "localhost:$port/v1/groups" -H "$auth" | jq -r '.groups[0].groupId')
+echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg== | base64 -d >"$work/pixel.png"
+prof=$(curl -fs -X POST "localhost:$port/v1/groups/$gid/profiles" -H "$auth" -H 'content-type: application/json' -d '{"name":"Drill Pet","changeId":"drill-1"}')
+blob=$(curl -fs -X POST "localhost:$port/v1/groups/$gid/blobs?purpose=profile_photo&name=pixel.png" -H "$auth" -H 'content-type: application/octet-stream' --data-binary @"$work/pixel.png" | jq -r .id)
+curl -fs -X PUT "localhost:$port/v1/groups/$gid/profiles/$(jq -r .id <<<"$prof")/photo" -H "$auth" -H 'content-type: application/json' \
+  -d "{\"baseRevision\":$(jq -r .revision <<<"$prof"),\"blobId\":\"$blob\",\"changeId\":\"drill-2\"}" >/dev/null
+curl -fs "localhost:$port/v1/groups/$gid/blobs/$blob" -H "$auth" >"$work/photo-before"
+test -s "$work/photo-before"
+
 mkdir -p "$FAMLOGIC_DATA_DIR/vault/Cedar household"
 echo "- milk" >"$FAMLOGIC_DATA_DIR/vault/Cedar household/Groceries.md"
 
@@ -65,4 +76,7 @@ echo "$groups" | grep -q "Cedar household" || { echo "FAIL: group missing: $grou
 echo "found: Cedar household"
 grep -q milk "$work/new/data/vault/Cedar household/Groceries.md" || { echo "FAIL: the vault note did not come back"; exit 1; }
 echo "found: the vault note"
+curl -fs "localhost:$port/v1/groups/$gid/blobs/$blob" -H "authorization: Bearer $token" >"$work/photo-after" || { echo "FAIL: the uploaded photo could not be read after the restore"; exit 1; }
+cmp "$work/photo-before" "$work/photo-after" || { echo "FAIL: the photo is not the same after the restore"; exit 1; }
+echo "found: the uploaded photo, byte for byte"
 printf '\nRESTORE DRILL PASSED\n'

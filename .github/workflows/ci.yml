@@ -213,6 +213,20 @@ jobs:
           docker run --rm -v famlogic_ci_data:/data busybox sh -c '! find /data -name "master.key" | grep .'
           docker stop famlogic_ci
 
+  arm64:
+    name: server tests and restore drill on a real ARM64 machine
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+      - name: server tests (the Go server, no C code)
+        working-directory: server
+        run: go test ./...
+      - name: restore drill (backup, new empty host, restore) with the native binary
+        run: sudo apt-get install -y jq >/dev/null && tools/ops/restore-drill.sh
+
   install-guide:
     name: install guide steps run in Docker (backup, kit, restore)
     runs-on: ubuntu-latest
