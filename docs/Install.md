@@ -60,7 +60,7 @@ docker compose exec -T -e FAMLOGIC_KIT_PASSPHRASE server /famlogic kit export > 
 
 **Daily backups are automatic.** The server writes a sealed backup into the data volume's `backups` folder once a day (it catches up if it was off) and keeps the newest 14. Change that with `FAMLOGIC_BACKUP_KEEP` in the compose environment; `0` turns it off. These backups sit on the same disk as the data, so they protect against mistakes, not a dead disk.
 
-**Send copies away from the computer.** Open Groups, then This server, then Copies of your backups: add a folder on another disk, a mounted network share or a USB drive. FamLogic copies the newest backup there every day, opens the copy to prove it works, and keeps the newest 14. To mount a drive in Docker, add it under `volumes:` in `deploy/docker-compose.yml`, for example `- /mnt/backup:/backups/usb`, then use `/backups/usb` as the folder. Or copy one by hand at least weekly (this is the copy that saves you):
+**Send copies away from the computer.** Open Groups, then This server, then Copies of your backups: add a folder on another disk, a mounted network share or a USB drive, an SFTP server (a NAS, another computer), or S3-compatible storage (Backblaze B2, Wasabi, MinIO and others). Copies are sealed before they leave, so the place holding them cannot read them. For SFTP, create the folder on the server first; FamLogic records the server's key when you add it and refuses a different one later. For storage over the internet use an https address. FamLogic copies the newest backup there every day, opens the copy to prove it works, and keeps the newest 14. To mount a drive in Docker, add it under `volumes:` in `deploy/docker-compose.yml`, for example `- /mnt/backup:/backups/usb`, then use `/backups/usb` as the folder. Or copy one by hand at least weekly (this is the copy that saves you):
 
 ```sh
 docker compose exec -T server /famlogic backup --stdout > famlogic-$(date +%F).flbk
@@ -70,7 +70,7 @@ Move that file to your other place. It is sealed with the backup key, so it is u
 
 A backup holds the database and the vault and attachment folders (the readable notes and uploaded files). Backups made before the vault existed hold the database only and still restore. The recovery kit is separate and is only needed once, unless you rotate keys.
 
-**Check your backups from the browser.** Sign in as the first admin, open Groups, and use the This server card (it asks for your password again). It shows the newest backup, whether the recovery kit is saved, disk space and anything that needs attention, and Check newest backup opens the newest backup and tests it. Do that after the first daily backup.
+**Check your backups from the browser.** Sign in as the first admin, open Groups, and use the This server card (it asks for your password again). It shows the newest backup, whether the recovery kit is saved, disk space and anything that needs attention, and Check newest backup opens the newest backup and tests it. Do that after the first daily backup. The server also does it by itself about once a month and warns on that card if a month goes by without a check.
 
 ## 7. Try a restore before you need one
 
@@ -152,4 +152,4 @@ Never forward port 8090 straight from your router without `https`.
 
 ## How close is this to a real home install?
 
-Ready: building and running, first-run setup with the recovery kit step, daily backups, off-box copy, clean restore onto a fresh host and rehearsal of it, updating with an automatic recovery point. Still to come under the operations slice: the kit step on the Android setup screen, the rest of the admin console (updates, connected devices, restore drills), backup destinations over SFTP and S3-compatible storage, a published image so no local build is needed, a TrueNAS path, and the guided remote access walk-through. Backups cover the database, the vault and the attachment folder.
+Ready: building and running, first-run setup with the recovery kit step, daily backups, off-box copy, clean restore onto a fresh host and rehearsal of it, updating with an automatic recovery point. Still to come under the operations slice: the kit step on the Android setup screen, the rest of the admin console (updates, connected devices, restore drills), backup bandwidth limits and monthly isolated restore tests, a published image so no local build is needed, a TrueNAS path, and the guided remote access walk-through. Backups cover the database, the vault and the attachment folder.

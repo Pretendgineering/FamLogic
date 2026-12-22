@@ -2,13 +2,16 @@
   // Tools: the catalog of small tools. A Group Admin switches each on for the
   // group; anyone can hide their own shortcut.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Tool } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Member, type Tool } from '../api/client';
+  import Timers from '../timers/Timers.svelte';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import { shortcutNote, toolCount, whatItDoes } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+  let members = $state<Member[]>([]);
+  let open = $state('');
 
   let list = $state<Tool[]>([]);
   let error = $state('');
@@ -17,6 +20,7 @@
   async function load() {
     try {
       list = (await api.tools(group.groupId)).tools;
+      if (members.length === 0) members = await api.members(group.groupId).then((r) => r.members, () => []);
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load tools.';
@@ -61,20 +65,27 @@
           {#if group.isGroupAdmin && t.available}
             <Button busy={busy === 'e' + t.id} variant={t.enabled ? 'secondary' : 'primary'} onclick={() => act('e' + t.id, () => api.setToolEnabled(group.groupId, t.id, !t.enabled))}>{t.enabled ? `Switch off ${t.label}` : `Switch on ${t.label}`}</Button>
           {/if}
+          {#if t.enabled && t.id === 'timers'}
+            <Button onclick={() => (open = open === t.id ? '' : t.id)}>{open === t.id ? `Close ${t.label}` : `Open ${t.label}`}</Button>
+          {/if}
           {#if t.available}
             <Button variant="secondary" busy={busy === 'h' + t.id} onclick={() => act('h' + t.id, () => api.setToolHidden(group.groupId, t.id, !t.hidden))}>{t.hidden ? `Show my ${t.label} shortcut` : `Hide my ${t.label} shortcut`}</Button>
           {/if}
         </div>
+        {#if open === t.id && t.id === 'timers'}
+          <div class="space"><Timers {api} {group} {members} {refresh} /></div>
+        {/if}
       </li>
     {/each}
   </ul>
 </Card>
 
 <style>
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); min-width: 0; }
   .tool { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
   .grow { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
   .title { font-weight: 600; }
   .quiet { color: var(--c-muted); font-size: var(--font-hint); }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .space { flex-basis: 100%; min-width: 0; max-width: 100%; }
 </style>

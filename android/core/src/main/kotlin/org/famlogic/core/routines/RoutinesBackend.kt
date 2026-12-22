@@ -26,6 +26,8 @@ interface RoutinesBackend {
     suspend fun end(groupId: String, runId: String): RoutineRun
     suspend fun answer(groupId: String, helpId: String, extraSecs: Int): RoutineHelp
     suspend fun bank(groupId: String, routineId: String)
+    /** Makes a routine, or changes the one named by [RoutineInput.id]. */
+    suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput): Routine
 }
 
 object NoRoutinesBackend : RoutinesBackend {
@@ -38,6 +40,7 @@ object NoRoutinesBackend : RoutinesBackend {
     override suspend fun end(groupId: String, runId: String) = none()
     override suspend fun answer(groupId: String, helpId: String, extraSecs: Int) = none()
     override suspend fun bank(groupId: String, routineId: String) = none()
+    override suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput) = none()
 }
 
 class ApiRoutinesBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : RoutinesBackend {
@@ -61,6 +64,9 @@ class ApiRoutinesBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
     override suspend fun end(groupId: String, runId: String) = guarded { api.endRoutineRun(groupId, runId) }
     override suspend fun answer(groupId: String, helpId: String, extraSecs: Int) = guarded { api.answerRoutineHelp(groupId, helpId, AnswerRoutineHelpRequest(extraSecs)) }
     override suspend fun bank(groupId: String, routineId: String) = guarded { api.retireRoutine(groupId, routineId) }
+    override suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput) = guarded {
+        if (input.id == null) api.createRoutine(groupId, input) else api.updateRoutine(groupId, input.id, input)
+    }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
