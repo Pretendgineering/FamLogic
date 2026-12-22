@@ -65,6 +65,48 @@
       "source": true
     },
     {
+      "id": "calendar",
+      "label": "Upcoming events",
+      "module": "calendar",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The next event and when it starts",
+        "2x2": "The next three events with their days and times",
+        "4x2": "The next five events with their days and times"
+      },
+      "empty": "No events coming up",
+      "denied": "You cannot see the calendar in this group",
+      "easy": true,
+      "source": true,
+      "settings": [
+        {
+          "key": "days",
+          "label": "Look ahead",
+          "type": "choice",
+          "default": "14",
+          "options": [
+            {
+              "value": "7",
+              "label": "A week"
+            },
+            {
+              "value": "14",
+              "label": "Two weeks"
+            },
+            {
+              "value": "30",
+              "label": "A month"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "server.health",
       "label": "This server",
       "module": "server",

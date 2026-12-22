@@ -332,6 +332,21 @@
       ]
     },
     {
+      "id": "meetings",
+      "label": "Family meetings",
+      "actions": [
+        "view",
+        "interact",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "wakeclock",
       "label": "Wake Up Clock",
       "actions": [
@@ -552,6 +567,15 @@
           "create_shared",
           "assign"
         ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
         "wakeclock": [
           "view",
           "create_shared",
@@ -679,6 +703,13 @@
           "view",
           "create_personal"
         ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "delete_own"
+        ],
         "wakeclock": [
           "view"
         ],
@@ -768,6 +799,12 @@
         "timelines": [
           "view"
         ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own"
+        ],
         "wakeclock": [
           "view"
         ],
@@ -843,6 +880,10 @@
         ],
         "timelines": [
           "view"
+        ],
+        "meetings": [
+          "view",
+          "interact"
         ],
         "wakeclock": [
           "view"
@@ -931,6 +972,13 @@
         "timelines": [
           "view",
           "create_personal"
+        ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "delete_own"
         ],
         "wakeclock": [
           "view"

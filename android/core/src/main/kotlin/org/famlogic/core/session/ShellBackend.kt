@@ -19,6 +19,8 @@ import org.famlogic.core.ui.UiMode
 
 /** What the screens need from the server, in one place, so the screens never touch the network code. */
 interface ShellBackend {
+    /** A Group Admin's way to arrange and lock another member's Home. */
+    val managedHome: org.famlogic.core.home.ManagedHomeBackend get() = org.famlogic.core.home.NoManagedHomeBackend
     /** The permission areas this person may view in a group, from their effective permissions. */
     suspend fun viewableAreas(groupId: String, membershipId: String): Set<String> = emptySet()
     /** Tasks, checklists, chores and routines of the groups this person is in. */
@@ -92,6 +94,7 @@ class ApiBackend(
     private val policyApi = org.famlogic.core.api.apis.PolicyApi(baseUrl, client)
     override suspend fun viewableAreas(groupId: String, membershipId: String): Set<String> =
         policyApi.effectivePermissions(groupId, membershipId).propertyEntries.filter { it.action == "view" && it.allowed }.map { it.area }.toSet()
+    override val managedHome = org.famlogic.core.home.ApiManagedHomeBackend(baseUrl, client)
     override val tasks = org.famlogic.core.tasks.ApiTasksBackend(baseUrl, client)
     override val calendar = org.famlogic.core.calendar.ApiCalendarBackend(baseUrl, client)
     override val people = org.famlogic.core.people.ApiPeopleBackend(baseUrl, client)
