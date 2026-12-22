@@ -316,7 +316,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Meals -> {
             LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
-            org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls)
+            org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls, model.dietary)
         }
         GroupFeature.Pantry -> {
             LaunchedEffect(active.groupId) { model.pantry.open(active.groupId) }
@@ -328,7 +328,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Profiles -> {
             LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
-            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
+            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary)
         }
         GroupFeature.Contacts -> {
             LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }

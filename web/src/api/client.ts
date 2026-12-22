@@ -36,6 +36,8 @@ export type MeetingSettings = components['schemas']['MeetingSettings'];
 export type MeetingStanding = components['schemas']['MeetingStanding'];
 export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
+export type WakeSchedule = components['schemas']['WakeSchedule'];
+export type WakeState = components['schemas']['WakeState'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
@@ -352,6 +354,8 @@ export class Api {
   restoreTaskVersion = (groupId: string, taskId: string, revision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/versions/${revision}/restore`, { changeId });
   deleteTask = (groupId: string, taskId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`);
   restoreTask = (groupId: string, taskId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/restore`);
+  wakeSchedules = (groupId: string) => this.call<{ schedules: WakeSchedule[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/wake-schedules`);
+  wakeNow = (groupId: string, scheduleId: string) => this.call<WakeState>('GET', `/v1/groups/${encodeURIComponent(groupId)}/wake-schedules/${encodeURIComponent(scheduleId)}/now`);
   profiles = (groupId: string) => this.call<{ profiles: Profile[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles`);
   profile = (groupId: string, id: string) => this.call<ProfileDetail>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`);
   createProfile = (groupId: string, body: components['schemas']['CreateProfileRequest']) => this.call<Profile>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles`, body);

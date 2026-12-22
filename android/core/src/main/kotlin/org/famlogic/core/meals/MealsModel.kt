@@ -52,7 +52,7 @@ object MealWords {
     }
 }
 
-data class MealRecipe(val id: String, val title: String)
+data class MealRecipe(val id: String, val title: String, val ingredients: List<String> = emptyList())
 data class MealCook(val id: String, val name: String)
 
 interface MealsBackend {
@@ -87,7 +87,7 @@ class ApiMealsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
     override suspend fun plan(groupId: String, request: PlanMealRequest) = guarded { api.planMeal(groupId, request) }
     override suspend fun change(groupId: String, mealId: String, request: ChangeMealRequest) = guarded { api.changeMeal(groupId, mealId, request) }
     override suspend fun remove(groupId: String, mealId: String) = guarded { api.removeMeal(groupId, mealId) }
-    override suspend fun recipes(groupId: String) = guarded { recipesApi.listRecipes(groupId).recipes.map { MealRecipe(it.id, it.title) } }
+    override suspend fun recipes(groupId: String) = guarded { recipesApi.listRecipes(groupId).recipes.map { r -> MealRecipe(r.id, r.title, r.ingredients.map { it.name }) } }
     override suspend fun cooks(groupId: String) = guarded { groups.listMembers(groupId).members.filter { !it.suspended }.map { MealCook(it.membershipId, it.displayName) } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {

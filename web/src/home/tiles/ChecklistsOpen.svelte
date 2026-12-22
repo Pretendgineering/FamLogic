@@ -5,7 +5,7 @@
   import { Api, type GroupMembership } from '../../api/client';
   import { openLists, type ListView } from '../checklists';
 
-  let { api, sources, h, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
+  let { api, sources, h, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   type Shown = ListView & { group: string };
   let lists = $state<Shown[]>([]);
   let loaded = $state(false);
@@ -33,7 +33,7 @@
   const shown = $derived(lists.slice(0, 3));
 </script>
 
-<a class="tile-lists" href="#/tasks" aria-label="Open checklists">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-lists" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open checklists"}>
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -51,7 +51,7 @@
     {/each}
     {#if lists.length > shown.length}<div class="quiet">{lists.length - shown.length} more</div>{/if}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
