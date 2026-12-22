@@ -342,6 +342,17 @@
       ]
     },
     {
+      "id": "launcher",
+      "label": "Launcher and screen time",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "approve",
+        "manage_area"
+      ]
+    },
+    {
       "id": "recipes",
       "label": "Recipes",
       "actions": [
@@ -546,6 +557,12 @@
           "create_shared",
           "edit_shared"
         ],
+        "launcher": [
+          "view",
+          "create_shared",
+          "edit_shared",
+          "approve"
+        ],
         "recipes": [
           "view",
           "create_personal",
@@ -665,6 +682,9 @@
         "wakeclock": [
           "view"
         ],
+        "launcher": [
+          "view"
+        ],
         "recipes": [
           "view",
           "create_personal"
@@ -750,6 +770,9 @@
         "wakeclock": [
           "view"
         ],
+        "launcher": [
+          "view"
+        ],
         "recipes": [
           "view"
         ],
@@ -820,6 +843,9 @@
           "view"
         ],
         "wakeclock": [
+          "view"
+        ],
+        "launcher": [
           "view"
         ],
         "recipes": [
@@ -904,6 +930,9 @@
           "create_personal"
         ],
         "wakeclock": [
+          "view"
+        ],
+        "launcher": [
           "view"
         ],
         "recipes": [

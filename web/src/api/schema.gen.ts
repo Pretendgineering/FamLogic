@@ -5683,6 +5683,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/launcher/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Launcher devices
+         * @description A person sees their own; guardians see all. Needs view on launcher.
+         */
+        get: operations["listLauncherDevices"];
+        put?: never;
+        /**
+         * Register a Launcher device
+         * @description Needs create_shared on launcher. A managed device belongs to a person, and nobody manages their own.
+         */
+        post: operations["createLauncherDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/launcher/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One Launcher device
+         * @description Needs view on launcher.
+         */
+        get: operations["getLauncherDevice"];
+        /**
+         * Change a Launcher device
+         * @description Needs edit_shared on launcher.
+         */
+        put: operations["updateLauncherDevice"];
+        post?: never;
+        /**
+         * Remove a Launcher device
+         * @description Needs edit_shared on launcher.
+         */
+        delete: operations["retireLauncherDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/launcher/devices/{deviceId}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A device's guardian rules
+         * @description The person the device belongs to and guardians may read them. Version 0 means no rules were saved yet.
+         */
+        get: operations["getLauncherPolicy"];
+        /**
+         * Set a device's guardian rules
+         * @description Needs edit_shared on launcher and the version read (0 for the first save). Conditions only restrict; they never grant a right the person lacks. Allowances need the Screen time tool.
+         */
+        put: operations["saveLauncherPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/launcher/devices/{deviceId}/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What may open now
+         * @description Decides each named app from the rules and the person's real Timeline, Wake Up Clock and routines, and records the usage the device reports. Only the device's own person records usage; a guardian asking is previewing what the child sees. The answer carries the rules and facts so the device can keep deciding offline.
+         */
+        post: operations["evaluateLauncherDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/launcher/devices/{deviceId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, allow for a while, or give extra time
+         * @description Needs approve on launcher. Another guardian answers for a person; nobody grants on their own device.
+         */
+        post: operations["grantLauncherAccess"];
+        /**
+         * Take approvals and temporary access back
+         * @description Needs approve on launcher. With app, only that app's; without, every approval and temporary access.
+         */
+        delete: operations["revokeLauncherAccess"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/launcher/devices/{deviceId}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for an app or more time
+         * @description Only the device's own person asks. New installations stay a manual guardian step.
+         */
+        post: operations["askLauncher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/launcher/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Requests
+         * @description Guardians see all; everyone else only their own.
+         */
+        get: operations["listLauncherRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/launcher/requests/{requestId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a request
+         * @description Needs approve on launcher. Approving an app approves it; approving time gives those minutes for today.
+         */
+        post: operations["answerLauncherRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8614,6 +8816,199 @@ export interface components {
             viewer: components["schemas"]["DisplayViewer"];
             profile: components["schemas"]["DisplayProfile"];
             pages: components["schemas"]["DisplayPreviewPage"][];
+        };
+        LauncherDevice: {
+            id: string;
+            name: string;
+            subjectId?: string;
+            /** @description standard, easy or car. */
+            mode: string;
+            managed: boolean;
+            /** @description An IANA time zone. */
+            zone: string;
+            /** @description What the device can enforce: hide a shortcut, launch (block a launch through FamLogic) or device (system-level). */
+            level: string;
+            canEdit: boolean;
+        };
+        LauncherDeviceList: {
+            devices: components["schemas"]["LauncherDevice"][];
+        };
+        SaveLauncherDeviceRequest: {
+            name: string;
+            subjectId?: string;
+            mode: string;
+            managed: boolean;
+            zone: string;
+            level: string;
+        };
+        LauncherWindow: {
+            days: number[];
+            start: number;
+            /** @description Before start runs overnight. */
+            end: number;
+        };
+        LauncherCondition: {
+            /** @description timeline_block, wake or responsibility. */
+            kind: string;
+            /** @description timeline_block: the block the person must be in; empty means any block. */
+            label?: string;
+            /** @description wake: up, nearly or stay. */
+            state?: string;
+            /** @description responsibility: routine, task, chore or checklist. */
+            respKind?: string;
+            /** @description Empty means every one of that kind due today. */
+            respId?: string;
+        };
+        LauncherConditions: {
+            /** @description all or any. */
+            mode: string;
+            items: components["schemas"]["LauncherCondition"][];
+        };
+        LauncherAppRule: {
+            app: string;
+            label?: string;
+            /** @description allowed, blocked or approval. */
+            access: string;
+            windows?: components["schemas"]["LauncherWindow"][];
+            dailyMinutes?: number;
+            conditions?: components["schemas"]["LauncherConditions"];
+        };
+        LauncherBedtime: {
+            enabled: boolean;
+            start: number;
+            end: number;
+            windDownMinutes: number;
+        };
+        LauncherSchool: {
+            enabled: boolean;
+            days: number[];
+            start: number;
+            end: number;
+            allowApps?: string[];
+        };
+        LauncherPolicy: {
+            /** @description What an app with no rule gets: allowed or blocked. */
+            default: string;
+            /** @description Always available. FamLogic, the dialer and emergency calls are always essential. */
+            essentials?: string[];
+            apps: components["schemas"]["LauncherAppRule"][];
+            bedtime: components["schemas"]["LauncherBedtime"];
+            school: components["schemas"]["LauncherSchool"];
+            dailyMinutes?: number;
+        };
+        LauncherPolicyView: {
+            deviceId: string;
+            /** Format: int64 */
+            version: number;
+            policy: components["schemas"]["LauncherPolicy"];
+        };
+        SaveLauncherPolicyRequest: {
+            /** Format: int64 */
+            version: number;
+            policy: components["schemas"]["LauncherPolicy"];
+        };
+        LauncherLink: {
+            kind: string;
+            id: string;
+            title: string;
+        };
+        LauncherReason: {
+            /** @description blocked, needs_approval, bedtime, school_hours, outside_allowed_times, condition or allowance_used. */
+            code: string;
+            words: string;
+            /** @description Unfinished responsibilities that would unlock the app. */
+            links?: components["schemas"]["LauncherLink"][];
+        };
+        LauncherDecision: {
+            app: string;
+            allowed: boolean;
+            essential?: boolean;
+            reasons?: components["schemas"]["LauncherReason"][];
+            remainingMinutes?: number;
+        };
+        LauncherResp: {
+            kind: string;
+            id: string;
+            title: string;
+            done: boolean;
+        };
+        LauncherFacts: {
+            /** @description The Timeline block the person is in now; absent between blocks. */
+            blockLabel?: string;
+            timelineKnown: boolean;
+            wake?: string;
+            resps: components["schemas"]["LauncherResp"][];
+            respsKnown: boolean;
+        };
+        LauncherGrant: {
+            /** @description approval, temporary or extra_time. */
+            kind: string;
+            app?: string;
+            minutes?: number;
+            until?: string;
+        };
+        LauncherGlobal: {
+            bedtime: boolean;
+            windDown: boolean;
+            school: boolean;
+        };
+        LauncherEvaluateRequest: {
+            apps: string[];
+            /** @description Minutes used per app so far today. */
+            usage?: {
+                [key: string]: number;
+            };
+        };
+        LauncherEvaluation: {
+            device: components["schemas"]["LauncherDevice"];
+            policy: components["schemas"]["LauncherPolicyView"];
+            facts: components["schemas"]["LauncherFacts"];
+            grants: components["schemas"]["LauncherGrant"][];
+            global: components["schemas"]["LauncherGlobal"];
+            decisions: components["schemas"]["LauncherDecision"][];
+            usedTotal: number;
+            /** @description Minutes used today per app. */
+            used: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            at: string;
+            /** @description Repeats what the device can enforce so every screen says it plainly. */
+            level: string;
+        };
+        LauncherGrantRequest: {
+            kind: string;
+            app?: string;
+            minutes?: number;
+            forMinutes?: number;
+            reason?: string;
+        };
+        AskLauncherRequest: {
+            /** @description app or time. */
+            kind: string;
+            app?: string;
+            label?: string;
+            minutes?: number;
+            note?: string;
+        };
+        LauncherRequest: {
+            id: string;
+            deviceId: string;
+            subjectId: string;
+            kind: string;
+            app?: string;
+            label?: string;
+            minutes?: number;
+            note?: string;
+            createdAt: string;
+            /** @description Empty while it waits, then approved or declined. */
+            decided?: string;
+        };
+        LauncherRequestList: {
+            requests: components["schemas"]["LauncherRequest"][];
+        };
+        AnswerLauncherRequest: {
+            approve: boolean;
         };
     };
     responses: never;
@@ -27328,6 +27723,805 @@ export interface operations {
             };
             /** @description Not found, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLauncherDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherDeviceList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLauncherDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLauncherDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherDevice"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The rules changed since the version sent, or Screen time is off. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLauncherDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherDevice"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLauncherDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLauncherDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherDevice"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The rules changed since the version sent, or Screen time is off. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireLauncherDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLauncherPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherPolicyView"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveLauncherPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLauncherPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherPolicyView"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The rules changed since the version sent, or Screen time is off. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    evaluateLauncherDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LauncherEvaluateRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherEvaluation"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The rules changed since the version sent, or Screen time is off. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    grantLauncherAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LauncherGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherGrant"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The rules changed since the version sent, or Screen time is off. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeLauncherAccess: {
+        parameters: {
+            query?: {
+                app?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askLauncher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskLauncherRequest"];
+            };
+        };
+        responses: {
+            /** @description Asked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherRequest"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The rules changed since the version sent, or Screen time is off. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLauncherRequests: {
+        parameters: {
+            query?: {
+                open?: boolean;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherRequestList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    answerLauncherRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerLauncherRequest"];
+            };
+        };
+        responses: {
+            /** @description Answered. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The rules changed since the version sent, or Screen time is off. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

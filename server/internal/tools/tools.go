@@ -42,7 +42,7 @@ var Catalog = []struct {
 	{"progress", "Progress tracker", "Streaks and gentle goals with no penalty for a broken streak.", false},
 	{"weather", "Weather alerts", "Weather warnings for the places that matter to the family.", false},
 	{"fuel", "Fuel and mileage", "Fill-ups and mileage for the family's vehicles.", false},
-	{"screentime", "Screen time", "Screen limits for a child's device, set by their guardians.", false},
+	{"screentime", "Screen time", "Screen limits for a child's device, set by their guardians.", true},
 }
 
 // Errors, safe to show.
