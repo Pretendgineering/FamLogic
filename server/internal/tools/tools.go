@@ -39,7 +39,7 @@ var Catalog = []struct {
 	{"timelines", "Timelines", "The day laid out in blocks, linked to routines and the calendar.", true},
 	{"wake", "Wake Up Clock", "A clock that tells a child whether it is time to stay in bed or to get up.", true},
 	{"meeting", "Family meetings", "An agenda, notes and decisions for family meetings.", true},
-	{"progress", "Progress tracker", "Streaks and gentle goals with no penalty for a broken streak.", false},
+	{"progress", "Progress tracker", "Streaks and gentle goals with no penalty for a broken streak.", true},
 	{"weather", "Weather alerts", "Weather warnings for the places that matter to the family.", false},
 	{"fuel", "Fuel and mileage", "Fill-ups and mileage for the family's vehicles.", false},
 	{"screentime", "Screen time", "Screen limits for a child's device, set by their guardians.", false},

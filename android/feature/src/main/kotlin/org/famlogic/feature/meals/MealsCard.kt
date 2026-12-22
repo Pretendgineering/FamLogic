@@ -55,7 +55,7 @@ import org.famlogic.core.ui.FamTextStyle
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MealsCard(model: MealsModel) {
+fun MealsCard(model: MealsModel, polls: org.famlogic.core.polls.PollsModel? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     FamCard(title = "Meal plan") {
@@ -65,7 +65,7 @@ fun MealsCard(model: MealsModel) {
         when {
             !s.loaded -> FamSkeleton(lines = 3)
             planning != null -> PlanForm(model, s)
-            detail != null -> DetailForm(model, s)
+            detail != null -> DetailForm(model, s, polls)
             else -> Week(model, s)
         }
     }
@@ -180,7 +180,7 @@ private fun PlanForm(model: MealsModel, s: MealsState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailForm(model: MealsModel, s: MealsState) {
+private fun DetailForm(model: MealsModel, s: MealsState, polls: org.famlogic.core.polls.PollsModel?) {
     val d = s.detail ?: return
     val m = d.meal
     FamText(m.title, style = FamTextStyle.Card)
@@ -195,5 +195,10 @@ private fun DetailForm(model: MealsModel, s: MealsState) {
         if (m.newerRev != null) FamButton("Use the newest recipe version", model::useLatestRecipe, kind = ButtonKind.Secondary)
         FamButton("Take it off the plan", model::takeOff, kind = ButtonKind.Secondary)
         FamButton("Close", model::closeDetail, kind = ButtonKind.Secondary)
+    }
+    // The dinner poll sits under the meal's details, as on the web.
+    if (polls != null) {
+        androidx.compose.runtime.LaunchedEffect(m.id) { polls.open(model.groupId.orEmpty(), m.id, "meal") }
+        org.famlogic.feature.polls.PollsBlock(polls, s.cooks.associate { it.id to it.name })
     }
 }

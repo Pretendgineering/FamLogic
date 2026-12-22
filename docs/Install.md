@@ -2,7 +2,19 @@
 
 This guide takes you from a computer with Docker to a running FamLogic server that is backed up and that you have proved you can restore. Follow it in order. It uses the Docker Compose file in `deploy/`.
 
-**Where this stands.** FamLogic 1.0 is still being built and nothing is released. Use this guide to try an install, to rehearse backup and restore, and to keep a test household. Do not put real family data on it until the owner approves the 1.0 release. The server image is built on your computer from this repository, because no image is published yet.
+**Where this stands.** FamLogic 1.0 is still being built and nothing is released. Use this guide to try an install, to rehearse backup and restore, and to keep a test household. Do not put real family data on it until the owner approves the 1.0 release. Until a test image is published, the server image is built on your computer from this repository. Once one is published, the one-line install below uses it.
+
+## Quick install (published test image)
+
+When a test build has been published, one line installs it, and the same line updates it later:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Pretendgineering/FamLogic/main/deploy/install.sh | sh
+```
+
+It needs Docker with the Compose plugin. It makes `~/famlogic`, makes a random setup password (saved in `~/famlogic/.env`, readable only by you), starts the image `ghcr.io/pretendgineering/famlogic-v1` on port 8090, waits until it is ready and tells you the address. Running it again pulls the newest image and restarts, keeping your data and keys. Read the script first if you like: it is `deploy/install.sh`. Then carry on at step 4 below (steps 1 to 3 build from source and are not needed). The image runs on x86-64 and ARM64.
+
+**Android test apps.** Each test build is a GitHub pre-release with the apps attached (`famlogic-app-foss-…apk`, `famlogic-app-google-…apk`, and the same for the launcher) and a `SHA256SUMS` file. To get updates automatically, add `https://github.com/Pretendgineering/FamLogic` in Obtainium, turn on "Include prereleases", and set the APK filter to `famlogic-app-foss` (or the one you want). These are debug builds with application IDs ending in `.dev`, signed with one development key, so they may talk plain `http` to a server on your home network. They can be installed next to the old prototype app. Release builds (after 1.0 is approved) require `https`; see [`RemoteAccess.md`](RemoteAccess.md).
 
 ## What you need
 

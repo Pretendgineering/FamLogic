@@ -550,6 +550,16 @@ class ServerRoundTripTest {
         assertTrue(got.pinned)
         assertEquals(org.famlogic.core.api.models.BoardNotice.Priority.urgent, got.priority)
         assertTrue(bd.names(gid).containsKey(mine))
+        // A poll under the board: make it, vote, see the results, add an option, close it.
+        val polls = b.polls
+        assertTrue(polls.list(gid, board.id, "").canMake)
+        val poll = polls.create(gid, board.id, "", org.famlogic.core.polls.PollForm("Pizza night?", listOf("Margherita", "Pepperoni"), allowAdd = true, results = org.famlogic.core.polls.ShowResults.Always))
+        val first = poll.options.first().id
+        val voted = polls.vote(gid, poll.id, listOf(first))
+        assertEquals(listOf(first), voted.myChoices)
+        assertEquals(1, voted.options.first { it.id == first }.votes)
+        assertEquals(3, polls.addOption(gid, poll.id, "Hawaiian").options.size)
+        assertTrue(polls.close(gid, poll.id).closed)
         bd.remove(gid, n.id)
         assertTrue(bd.notices(gid, board.id).isEmpty())
         bd.deleteBoard(gid, board.id)

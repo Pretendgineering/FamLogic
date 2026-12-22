@@ -1,0 +1,185 @@
+<script lang="ts">
+  // The Progress Tracker: a number over time. A count adds up toward a target; a level is
+  // compared with one. A streak is only ever shown as good news.
+  import { onMount } from 'svelte';
+  import { Api, ApiError, type GroupMembership, type Tracker } from '../api/client';
+  import { parseQuantity } from '../recipes/words';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import EmptyState from '../ui/EmptyState.svelte';
+  import { chartPoints, percent, series, standing, streakWords } from './words';
+
+  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+
+  let list = $state<Tracker[]>([]);
+  let error = $state('');
+  let busy = $state('');
+  let loaded = $state(false);
+
+  let making = $state(false);
+  let editing = $state<Tracker | null>(null);
+  let name = $state('');
+  let unit = $state('');
+  let kind = $state<'count' | 'level'>('count');
+  let direction = $state<'up' | 'down'>('up');
+  let target = $state('');
+  let deadline = $state('');
+  let shared = $state(false);
+  let adding = $state<Tracker | null>(null);
+  let value = $state('');
+  let note = $state('');
+
+  async function load() {
+    try {
+      list = (await api.trackers(group.groupId)).trackers;
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not load the trackers.';
+    } finally {
+      loaded = true;
+    }
+  }
+  onMount(() => void load());
+  $effect(() => {
+    void refresh;
+    void load();
+  });
+
+  async function act(key: string, fn: () => Promise<unknown>): Promise<boolean> {
+    busy = key;
+    try {
+      await fn();
+      error = '';
+      await load();
+      return true;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'That did not work.';
+      return false;
+    } finally {
+      busy = '';
+    }
+  }
+
+  function start(t: Tracker | null) {
+    editing = t;
+    making = true;
+    name = t?.name ?? '';
+    unit = t?.unit ?? '';
+    kind = t?.kind ?? 'count';
+    direction = t?.direction ?? 'up';
+    target = t?.target === undefined ? '' : String(t.target);
+    deadline = t?.deadline ?? '';
+    shared = t ? t.audience === 'group' : false;
+  }
+  async function save() {
+    const n = parseQuantity(target);
+    if (n === -1) {
+      error = 'The target is a number, such as 100 or 7.5.';
+      return;
+    }
+    const body = { name: name.trim(), unit: unit.trim() || undefined, kind, direction: kind === 'count' ? 'up' : direction, target: n, deadline: deadline || undefined, shared } as const;
+    const e = editing;
+    if (await act('save', () => api.saveTracker(group.groupId, e?.id ?? null, body as never))) making = false;
+  }
+  async function addEntry() {
+    const t = adding;
+    const v = parseQuantity(value);
+    if (!t || v === undefined || v === -1) {
+      error = 'Enter a number, such as 30 or 7.5.';
+      return;
+    }
+    if (await act('entry', () => api.addTrackerEntry(group.groupId, t.id, { value: v, note: note.trim() || undefined }))) {
+      adding = null;
+      value = note = '';
+    }
+  }
+</script>
+
+<section class="progress" aria-label="Progress Tracker">
+  {#if error}<Banner kind="error">{error}</Banner>{/if}
+  <div class="acts"><Button variant="secondary" onclick={() => start(null)}>New tracker</Button></div>
+  {#if loaded && list.length === 0}
+    <EmptyState what="trackers yet" />
+  {:else}
+    <ul class="plain">
+      {#each list as t (t.id)}
+        <li class="card">
+          <div class="head"><strong>{t.name}</strong><span class="quiet">{t.audience === 'group' ? 'Shared with the group' : 'Only you'}</span></div>
+          <p class="quiet">{standing(t)}{t.reached ? ', goal reached' : ''}</p>
+          {#if t.fraction !== undefined}
+            <div class="bar" role="progressbar" aria-label="{t.name} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent(t)}><span style:width="{percent(t)}%"></span></div>
+          {/if}
+          {#if series(t).length > 1}
+            <svg class="chart" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{t.name} over time"><polyline points={chartPoints(series(t), 100, 22)} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" /></svg>
+          {/if}
+          {#if streakWords(t.streak)}<p class="quiet">{streakWords(t.streak)}</p>{/if}
+          <div class="acts">
+            {#if t.canAdd}<Button onclick={() => { adding = t; value = note = ''; }}>Add to {t.name}</Button>{/if}
+            {#if t.canEdit}
+              <Button variant="secondary" onclick={() => start(t)}>Change {t.name}</Button>
+              <Button variant="secondary" disabled={busy === 'a' + t.id} onclick={() => void act('a' + t.id, () => api.archiveTracker(group.groupId, t.id))}>Archive {t.name}</Button>
+            {/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</section>
+
+{#if making}
+  <Dialog open={true} title={editing ? `Change ${editing.name}` : 'New tracker'} onclose={() => (making = false)}>
+    <label class="f">Name <input bind:value={name} /></label>
+    <label class="f">Unit, such as minutes or books <input bind:value={unit} /></label>
+    <label class="f">What it is
+      <select bind:value={kind}>
+        <option value="count">A count that adds up</option>
+        <option value="level">A level, such as a score</option>
+      </select>
+    </label>
+    {#if kind === 'level'}
+      <label class="f">Which way is better
+        <select bind:value={direction}>
+          <option value="up">Higher</option>
+          <option value="down">Lower</option>
+        </select>
+      </label>
+    {/if}
+    <label class="f">Target, if there is one <input bind:value={target} inputmode="decimal" /></label>
+    <label class="f">By when, if there is a date <input type="date" bind:value={deadline} /></label>
+    {#if !editing}
+      <label class="check"><input type="checkbox" bind:checked={shared} /> Share with the whole group</label>
+    {/if}
+    {#snippet actions()}
+      <Button disabled={!name.trim() || busy === 'save'} onclick={() => void save()}>Save</Button>
+      <Button variant="secondary" onclick={() => (making = false)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if adding}
+  <Dialog open={true} title="Add to {adding.name}" onclose={() => (adding = null)}>
+    <label class="f">{adding.kind === 'count' ? 'How much' : 'Reading'} <input bind:value={value} inputmode="decimal" /></label>
+    <label class="f">A note, if you like <input bind:value={note} /></label>
+    {#snippet actions()}
+      <Button disabled={!value.trim() || busy === 'entry'} onclick={() => void addEntry()}>Add</Button>
+      <Button variant="secondary" onclick={() => (adding = null)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<style>
+  .progress { display: grid; gap: var(--s3); min-width: 0; }
+  .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
+  .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+  .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
+  .bar { height: 12px; border: 2px solid var(--c-line); border-radius: var(--r-field); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--c-accent); }
+  .chart { width: 100%; height: 48px; color: var(--c-accent); }
+  .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
+  .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
+  .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
+  input:not([type='checkbox']), select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+</style>

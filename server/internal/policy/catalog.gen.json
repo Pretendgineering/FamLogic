@@ -427,6 +427,17 @@
         "create_personal",
         "manage_area"
       ]
+    },
+    {
+      "id": "progress",
+      "label": "Progress Tracker",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
     }
   ],
   "presets": [
@@ -620,6 +631,12 @@
         ],
         "personal_spaces": [
           "create_personal"
+        ],
+        "progress": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
         ]
       }
     },
@@ -743,6 +760,10 @@
         ],
         "personal_spaces": [
           "create_personal"
+        ],
+        "progress": [
+          "view",
+          "create_personal"
         ]
       }
     },
@@ -839,6 +860,10 @@
         ],
         "personal_spaces": [
           "create_personal"
+        ],
+        "progress": [
+          "view",
+          "create_personal"
         ]
       }
     },
@@ -909,6 +934,10 @@
         ],
         "pantry": [
           "view"
+        ],
+        "progress": [
+          "view",
+          "create_personal"
         ]
       }
     },
@@ -1007,6 +1036,10 @@
         ],
         "pantry": [
           "view"
+        ],
+        "progress": [
+          "view",
+          "create_personal"
         ]
       }
     },

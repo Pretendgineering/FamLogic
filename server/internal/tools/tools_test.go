@@ -26,7 +26,7 @@ func TestOnlyAGroupAdminSwitchesAToolAndNothingUnbuiltCanBeOn(t *testing.T) {
 	if err := f.c.SetEnabled(ctx, f.robin, "timers", true); !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("an adult who is not a Group Admin switched a tool: %v", err)
 	}
-	if err := f.c.SetEnabled(ctx, f.jules, "progress", true); !errors.Is(err, ErrUnavailable) {
+	if err := f.c.SetEnabled(ctx, f.jules, "weather", true); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("an unbuilt tool was switched on: %v", err)
 	}
 	if err := f.c.SetEnabled(ctx, f.jules, "nothing", true); !errors.Is(err, ErrNotFound) {
