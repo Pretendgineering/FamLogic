@@ -1,6 +1,6 @@
 // Walks the main web screens of a RUNNING demo server as Jules at a phone width and a desktop width and
 // reports anything that runs out of the screen sideways (a long name or an unbroken string that does not
-// wrap). Parts that scroll on purpose, such as the Tasks tab bar, are listed in `scrollsOnPurpose`.
+// wrap).
 //
 //   node web/a11y/overflow-check.mjs [http://localhost:8095]      (needs Playwright; pass SHOTS=dir to keep pictures)
 //
@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 
 const base = process.argv[2] ?? 'http://localhost:8095';
 const routes = ['home', 'calendar', 'tasks', 'groups', 'groups/people', 'groups/meals', 'groups/recipes', 'groups/profiles', 'groups/contacts', 'groups/tools', 'groups/pantry', 'feed', 'board'];
-const scrollsOnPurpose = ['tasks'];
+const scrollsOnPurpose = [];
 const sizes = { phone: { width: 360, height: 780 }, desktop: { width: 1280, height: 860 } };
 
 const browser = await chromium.launch(process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME, args: ['--no-sandbox'] } : { channel: 'chrome' });
