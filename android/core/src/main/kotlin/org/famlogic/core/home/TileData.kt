@@ -12,9 +12,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.famlogic.core.api.models.CalendarOccurrence
 import org.famlogic.core.api.models.ChoreOccurrence
+import org.famlogic.core.api.models.MaintenanceDueItem
 import org.famlogic.core.api.models.Meal
+import org.famlogic.core.api.models.Profile
+import org.famlogic.core.api.models.Task
+import org.famlogic.core.api.models.WakeState
 import org.famlogic.core.api.models.Routine
 import org.famlogic.core.chores.ChoresBackend
+import org.famlogic.core.maintenance.MaintenanceBackend
+import org.famlogic.core.profiles.ProfilesBackend
+import org.famlogic.core.tasks.TaskTab
+import org.famlogic.core.tasks.TasksBackend
+import org.famlogic.core.wake.WakeBackend
 import org.famlogic.core.chores.RewardsBackend
 import org.famlogic.core.calendar.CalendarBackend
 import org.famlogic.core.meals.MealsBackend
@@ -33,7 +42,14 @@ data class TileData(
     val meals: TileLoad<List<Meal>> = TileLoad(value = emptyList()),
     val routines: TileLoad<List<Routine>> = TileLoad(value = emptyList()),
     val events: TileLoad<List<CalendarOccurrence>> = TileLoad(value = emptyList()),
+    val checklists: TileLoad<List<Task>> = TileLoad(value = emptyList()),
+    val people: TileLoad<List<Profile>> = TileLoad(value = emptyList()),
+    val maintenance: TileLoad<List<MaintenanceDueItem>> = TileLoad(value = emptyList()),
+    val wake: TileLoad<List<WakeState>> = TileLoad(value = emptyList()),
 )
+
+/** One checklist as a tile shows it: its open lines only. */
+data class ListView(val id: String, val title: String, val open: Int, val lines: List<String>)
 
 /** The same rules as the web tiles, kept apart so they can be tested. */
 object TileRules {
@@ -80,6 +96,42 @@ object TileRules {
         return if (o.allDay) day else "$day, " + d.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
     }
 
+
+    private fun viewOf(t: Task) = t.items.filter { !it.done }.map { it.text }.let { ListView(t.id, t.title, it.size, it) }
+
+    /** The checklists that still have something to do, in the order the server gave. */
+    fun openLists(tasks: List<Task>) =
+        tasks.filter { it.kind == Task.Kind.checklist && it.status == Task.Status.open }.map(::viewOf).filter { it.open > 0 }
+
+    /** The shopping list: the one the tile was set to, else the first checklist whose title mentions shopping or groceries, else the first checklist. */
+    fun shoppingList(tasks: List<Task>, chosen: String): ListView? {
+        val lists = tasks.filter { it.kind == Task.Kind.checklist && it.status == Task.Status.open }
+        val pick = (if (chosen.isNotEmpty()) lists.firstOrNull { it.id == chosen } else null)
+            ?: lists.firstOrNull { Regex("shop|grocer", RegexOption.IGNORE_CASE).containsMatchIn(it.title) } ?: lists.firstOrNull()
+        return pick?.let(::viewOf)
+    }
+
+    /** Lines a shopping tile has room for: two on a short tile, five on a tall one, eight on a tall wide one. */
+    fun shoppingRoom(w: Int, h: Int) = if (h >= 2) (if (w >= 4) 8 else 5) else 2
+
+    /** Living people only: not pets or remembered cards. */
+    fun peopleShown(all: List<Profile>) = all.filter { it.species.isEmpty() && !it.memorial }
+    fun badgeOf(p: Profile) = p.emoji.ifEmpty { (p.preferredName.ifEmpty { p.name }).trim().firstOrNull()?.uppercase() ?: "?" }
+    fun shownName(p: Profile) = p.preferredName.ifEmpty { p.name }
+    fun peopleRoom(w: Int, h: Int) = if (h >= 2) (if (w >= 4) 12 else 6) else 8
+
+    /** Overdue first, then soon, then the rest; within a kind by date, jobs by use last. */
+    fun sortDue(rows: List<MaintenanceDueItem>) = rows.sortedWith(compareBy<MaintenanceDueItem>({ if (it.overdue) 0 else if (it.soon) 1 else 2 }, { it.dueOn ?: "9999" }))
+
+    fun dueText(d: MaintenanceDueItem): String {
+        d.dueOn?.let { return (if (d.overdue) "overdue, was due " else "due ") + it }
+        d.remaining?.let {
+            val left = Math.round(it)
+            return if (d.overdue) "overdue by ${Math.abs(left)} ${d.unit}".trim() else "$left ${d.unit} left".trim()
+        }
+        return if (d.overdue) "overdue" else "due"
+    }
+
     /** How many days ahead the Upcoming events tile looks (its Look ahead setting, 14 when unset). */
     fun lookAhead(settings: Map<String, Any>): Long = (settings["days"] as? String)?.toLongOrNull()?.coerceIn(1, 366) ?: 14
 }
@@ -91,6 +143,10 @@ class TileDataModel(
     private val meals: () -> MealsBackend?,
     private val routines: () -> RoutinesBackend?,
     private val calendar: () -> CalendarBackend?,
+    private val tasks: () -> TasksBackend? = { null },
+    private val profiles: () -> ProfilesBackend? = { null },
+    private val maintenance: () -> MaintenanceBackend? = { null },
+    private val wake: () -> WakeBackend? = { null },
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit,
     private val today: () -> LocalDate = { LocalDate.now() },
@@ -120,6 +176,10 @@ class TileDataModel(
                 meals = load { meals()?.meals(groupId, today(), 1)?.let { TileRules.mealsToday(it) } }.orFailed(_state.value.meals),
                 routines = load { routines()?.book(groupId, membershipId)?.let { TileRules.routinesMine(it.bank, membershipId) } }.orFailed(_state.value.routines),
                 events = load { calendar()?.occurrences(groupId, now(), now().plusDays(days)) }.orFailed(_state.value.events),
+                checklists = load { tasks()?.list(groupId, TaskTab.Checklists) }.orFailed(_state.value.checklists),
+                people = load { profiles()?.list(groupId)?.let { TileRules.peopleShown(it) } }.orFailed(_state.value.people),
+                maintenance = load { maintenance()?.due(groupId)?.let { TileRules.sortDue(it) } }.orFailed(_state.value.maintenance),
+                wake = load { wake()?.states(groupId) }.orFailed(_state.value.wake),
             )
         }
     }

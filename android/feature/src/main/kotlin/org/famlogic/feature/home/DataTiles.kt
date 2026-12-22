@@ -1,6 +1,16 @@
 package org.famlogic.feature.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -103,6 +113,106 @@ fun EventsTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) 
         for (o in TileRules.nextUp(list, now.toOffsetDateTime(), TileRules.eventRows(item.w, item.h))) Column {
             FamText(o.title, weight = FontWeight.Bold, maxLines = 1)
             Quiet(TileRules.whenText(o, now.toLocalDate(), now.zone))
+        }
+    }
+}
+
+@Composable
+fun ChecklistsTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    Loaded(data.checklists, "Could not load checklists.", empty, { TileRules.openLists(it).isEmpty() }) { tasks ->
+        val lists = TileRules.openLists(tasks)
+        if (item.h < 2) {
+            val total = lists.sumOf { it.open }
+            FamText("$total", style = FamTextStyle.Card)
+            Quiet(if (total == 1) "line left" else "lines left")
+        } else {
+            for (l in lists.take(3)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = SpaceBetween) {
+                    FamText(l.title, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    Quiet("${l.open} left")
+                }
+                Quiet(l.lines.take(2).joinToString(", "))
+            }
+            if (lists.size > 3) Quiet("${lists.size - 3} more")
+        }
+    }
+}
+
+@Composable
+fun ShoppingTile(item: TileItem, data: TileData, empty: String) {
+    val view = TileRules.shoppingList(data.checklists.value, (item.settings["list"] as? String).orEmpty())
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        FamText(view?.title ?: (TileCatalog.find(item.tile)?.label ?: ""), style = FamTextStyle.Hint, color = Fam.colors.muted, weight = FontWeight.Bold, maxLines = TITLE_ROWS)
+        val load = data.checklists
+        when {
+            !load.loaded -> Quiet("Loading")
+            load.failed -> Quiet("Could not load the shopping list.")
+            view == null || view.open == 0 -> Quiet(empty)
+            else -> {
+                val room = TileRules.shoppingRoom(item.w, item.h)
+                for (line in view.lines.take(room)) FamText(line)
+                if (view.open > room) Quiet("${view.open - room} more")
+            }
+        }
+    }
+}
+
+@Composable
+fun MaintenanceTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    Loaded(data.maintenance, "Could not load maintenance.", empty, { it.isEmpty() }) { rows ->
+        val rowsShown = TileRules.rows(item.h)
+        for (d in rows.take(rowsShown)) Column {
+            FamText("${d.assetName}: ${d.title}", maxLines = 2)
+            Row {
+                Quiet(TileRules.dueText(d))
+            }
+        }
+        val more = rows.size - rowsShown
+        if (more > 0) Quiet("$more more")
+    }
+}
+
+@Composable
+fun PeopleTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    Loaded(data.people, "Could not load people.", empty, { it.isEmpty() }) { people ->
+        val named = item.h >= 2
+        val room = TileRules.peopleRoom(item.w, item.h)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+            for (p in people.take(room)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(1)),
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = TileRules.shownName(p) }) {
+                val ring = p.color.takeIf { Regex("^#[0-9a-fA-F]{6}$").matches(it) }?.let { Color(android.graphics.Color.parseColor(it)) } ?: Fam.colors.line
+                Box(Modifier.size(32.dp).border(2.dp, ring, CircleShape).background(Fam.colors.surface, CircleShape), contentAlignment = Alignment.Center) {
+                    FamText(TileRules.badgeOf(p), style = FamTextStyle.Hint)
+                }
+                if (named) FamText(TileRules.shownName(p), maxLines = 1)
+            }
+        }
+        if (people.size > room) Quiet("${people.size - room} more")
+    }
+}
+
+@Composable
+fun WakeTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    val load = data.wake
+    when {
+        !load.loaded -> Quiet("Loading")
+        load.failed -> Quiet("Could not load the clock.")
+        load.value.isEmpty() -> Quiet(empty)
+        else -> for (s in load.value.take(if (item.h >= 2) 3 else 1)) {
+            val tint = runCatching { Color(android.graphics.Color.parseColor(s.color)) }.getOrDefault(Fam.colors.text)
+            val state = when (s.state) {
+                org.famlogic.core.api.models.WakeState.State.stay -> org.famlogic.core.wake.WakeNow.State.stay
+                org.famlogic.core.api.models.WakeState.State.nearly -> org.famlogic.core.wake.WakeNow.State.nearly
+                org.famlogic.core.api.models.WakeState.State.up -> org.famlogic.core.wake.WakeNow.State.up
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2)),
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "${s.label}: ${s.words}" }) {
+                org.famlogic.feature.wake.WakeSymbol(state, tint, symbolSize = 28.dp)
+                Column {
+                    FamText(s.label, weight = FontWeight.Bold, maxLines = 1)
+                    Quiet(s.words)
+                }
+            }
         }
     }
 }

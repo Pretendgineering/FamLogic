@@ -67,6 +67,8 @@ object WakeClock {
 data class WakePerson(val membershipId: String, val name: String)
 
 interface WakeBackend {
+    /** What the clock says right now for each schedule this person can see (at most three), for the Wake Up Clock tile. */
+    suspend fun states(groupId: String): List<org.famlogic.core.api.models.WakeState> = emptyList()
     suspend fun list(groupId: String): List<WakeSchedule>
     suspend fun people(groupId: String): List<WakePerson>
     suspend fun save(groupId: String, existingId: String?, request: SaveWakeScheduleRequest)
@@ -86,6 +88,7 @@ class ApiWakeBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
     private val api = WakeclockApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
     override suspend fun list(groupId: String) = guarded { api.listWakeSchedules(groupId).schedules }
+    override suspend fun states(groupId: String) = guarded { api.listWakeSchedules(groupId).schedules.take(3).map { api.wakeClockNow(groupId, it.id) } }
     override suspend fun people(groupId: String) = guarded { groups.listMembers(groupId).members.filter { !it.suspended }.map { WakePerson(it.membershipId, it.displayName) } }
     override suspend fun save(groupId: String, existingId: String?, request: SaveWakeScheduleRequest) {
         guarded { if (existingId == null) api.createWakeSchedule(groupId, request) else api.saveWakeSchedule(groupId, existingId, request) }
