@@ -384,3 +384,39 @@ func (s *Service) Remind(ctx context.Context, a Actor, tm TaskMaker) (int, error
 }
 
 var _ = time.Second
+
+// Detail is one asset with everything shown beside it.
+type Detail struct {
+	Asset   Asset
+	Rules   []Rule
+	History []Entry
+	Due     []Due
+	Spend   Spent
+}
+
+// Detail gathers an asset, its rules, history, due status and spend. History and
+// spend carry costs only for a reader who may see them.
+func (s *Service) Detail(ctx context.Context, a Actor, id string) (Detail, error) {
+	as, err := s.asset(ctx, a, id)
+	if err != nil {
+		return Detail{}, err
+	}
+	d := Detail{Asset: as}
+	rr, err := s.rows(ctx, a, typeRule)
+	if err != nil {
+		return d, err
+	}
+	for _, r := range rr {
+		if x := ruleOf(r); x.Asset == id {
+			d.Rules = append(d.Rules, x)
+		}
+	}
+	if d.History, err = s.History(ctx, a, id); err != nil {
+		return d, err
+	}
+	if d.Due, err = s.DueFor(ctx, a, id); err != nil {
+		return d, err
+	}
+	d.Spend, err = s.Spend(ctx, a, id)
+	return d, err
+}
