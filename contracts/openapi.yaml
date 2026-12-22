@@ -17980,12 +17980,12 @@ components:
           enum: [urgent, normal, low]
         pinned:
           type: boolean
-        required:
-          type: boolean
-          description: Ask people to acknowledge the notice.
         expires:
           type: string
           format: date-time
+        required:
+          type: boolean
+          description: Ask people to acknowledge the notice.
         changeId:
           type: string
     CalendarShareRule:

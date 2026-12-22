@@ -7405,10 +7405,10 @@ export interface components {
             /** @enum {string} */
             priority?: "urgent" | "normal" | "low";
             pinned?: boolean;
-            /** @description Ask people to acknowledge the notice. */
-            required?: boolean;
             /** Format: date-time */
             expires?: string;
+            /** @description Ask people to acknowledge the notice. */
+            required?: boolean;
             changeId: string;
         };
         CalendarShareRule: {
