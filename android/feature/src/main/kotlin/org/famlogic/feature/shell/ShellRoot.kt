@@ -94,11 +94,21 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                 if (showAppearance) AppearanceCard(state.prefs, systemDark, model::setPrefs)
                 when (val s = state.screen) {
                     Screen.Loading -> FamSkeleton(lines = 3)
-                    Screen.NeedsServer -> ServerScreen(state.serverUrl.orEmpty(), state.error, model::connect)
+                    Screen.NeedsServer -> {
+                        ServerScreen(state.serverUrl.orEmpty(), state.error, model::connect)
+                        InvitationEntry(state.busy, model::openInvitation)
+                    }
                     is Screen.Unreachable -> UnreachableScreen(s.message, model::start, model::changeServer)
                     Screen.SetupOff -> SetupOffScreen(model::start, model::changeServer)
                     Screen.Setup -> SetupScreen(state.busy, state.error, model::setup)
-                    Screen.SignIn -> SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
+                    Screen.SignIn -> {
+                        SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
+                        InvitationEntry(state.busy, model::openInvitation)
+                    }
+                    is Screen.Invitation -> InvitationScreen(
+                        s, state.busy, state.error, state.serverUrl,
+                        InvitationActions(model::joinNew, model::joinExisting, model::joinSignedIn, model::invitationHaveAccount, model::leaveInvitation),
+                    )
                     is Screen.Main -> MainScreen(state, home, model, surface)
                 }
             }
@@ -175,6 +185,7 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         }
     }
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
+    InvitationEntry(state.busy, model::openInvitation)
     if (state.creatingGroup) NewGroupCard(state, model, username) else {
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             FamButton("New group", onClick = { model.showCreateGroup(true) })
