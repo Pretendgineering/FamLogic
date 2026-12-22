@@ -20,6 +20,7 @@ type FeedService interface {
 	Posts(ctx context.Context, a records.Actor, before time.Time, limit int) ([]feed.Post, error)
 	DeletePost(ctx context.Context, a records.Actor, id string) error
 	CanPost(ctx context.Context, a records.Actor) (bool, error)
+	Activity(ctx context.Context, a records.Actor, before int64, limit int) (feed.ActivityPage, error)
 }
 
 func apiFeedPost(p feed.Post) FeedPost {
@@ -76,6 +77,41 @@ func feedRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedService) {
 		}))
 	}
 	const g = "/v1/groups/{groupId}/feed/posts"
+
+	route("GET /v1/groups/{groupId}/feed/activity", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var before int64
+		if v := r.URL.Query().Get("before"); v != "" {
+			n, err := atoi(v)
+			if err != nil || n < 0 {
+				writeError(w, http.StatusBadRequest, "before must be a number")
+				return
+			}
+			before = int64(n)
+		}
+		limit := 0
+		if v := r.URL.Query().Get("limit"); v != "" {
+			n, err := atoi(v)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "limit must be a number")
+				return
+			}
+			limit = n
+		}
+		page, err := fs.Activity(r.Context(), a, before, limit)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := FeedActivityList{Items: make([]FeedActivity, 0, len(page.Items))}
+		for _, it := range page.Items {
+			out.Items = append(out.Items, FeedActivity{Seq: it.Seq, At: it.At, Kind: FeedActivityKind(it.Kind), RecordId: it.RecordID, Title: it.Title, Actor: it.Actor})
+		}
+		if page.Next > 0 {
+			n := page.Next
+			out.Next = &n
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
 
 	route("GET "+g, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var before time.Time

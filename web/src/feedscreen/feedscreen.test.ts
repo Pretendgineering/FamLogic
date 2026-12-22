@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FeedPost } from '../api/client';
-import { dayHeading, grouped, pageBefore } from './feedscreen';
+import type { FeedActivity, FeedPost } from '../api/client';
+import { activityHref, activityText, combined, dayHeading, grouped, pageBefore } from './feedscreen';
 
 const post = (id: string, posted: string, pinned = false): FeedPost => ({ id, revision: 1, author: 'm1', text: id, pinned, posted, canRemove: false });
 const now = new Date('2026-12-22T12:00:00');
@@ -22,5 +22,20 @@ describe('feed screen', () => {
   it('pages back from the oldest unpinned post', () => {
     expect(pageBefore([post('a', '2026-12-22T09:00:00'), post('c', '2026-12-21T08:00:00'), post('p', '2026-12-01T08:00:00', true)])).toBe('2026-12-21T08:00:00');
     expect(pageBefore([])).toBeUndefined();
+  });
+  it('says what happened in plain words and where to open it', () => {
+    const a = (kind: FeedActivity['kind'], title = 'Swim meet'): FeedActivity => ({ seq: 1, at: '2026-12-22T09:00:00', kind, recordId: 'r', title, actor: 'm1' });
+    expect(activityText(a('event'), 'Robin')).toBe('Robin added the event Swim meet');
+    expect(activityText(a('notice', ''), 'Robin')).toBe('Robin put up a notice');
+    expect(activityText(a('task', 'Bins'), 'Robin')).toBe('Robin finished the task Bins');
+    expect([a('event'), a('notice'), a('task')].map(activityHref)).toEqual(['#/calendar', '#/board', '#/tasks']);
+  });
+  it('mixes posts and activity newest first, with pinned posts on top', () => {
+    const act: FeedActivity = { seq: 2, at: '2026-12-22T08:30:00', kind: 'event', recordId: 'r', title: 'x', actor: 'm1' };
+    const c = combined([post('a', '2026-12-22T09:00:00'), post('b', '2026-12-22T08:00:00'), post('p', '2026-12-01T08:00:00', true)], [act], now);
+    expect(c.map((g) => [g.heading, g.rows.map((r) => r.post?.id ?? 'activity')])).toEqual([
+      ['Pinned', ['p']],
+      ['Today', ['a', 'activity', 'b']],
+    ]);
   });
 });

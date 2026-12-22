@@ -104,6 +104,7 @@ export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
 export type FeedPost = components['schemas']['FeedPost'];
+export type FeedActivity = components['schemas']['FeedActivity'];
 export type Board = components['schemas']['Board'];
 export type BoardNotice = components['schemas']['BoardNotice'];
 export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
@@ -258,6 +259,13 @@ export class Api {
     if (limit) q.set('limit', String(limit));
     const qs = q.toString();
     return this.call<{ posts: FeedPost[]; canPost: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
+  };
+  feedActivity = (groupId: string, before?: number, limit?: number) => {
+    const q = new URLSearchParams();
+    if (before) q.set('before', String(before));
+    if (limit) q.set('limit', String(limit));
+    const qs = q.toString();
+    return this.call<{ items: FeedActivity[]; next?: number }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/activity${qs ? `?${qs}` : ''}`);
   };
   createFeedPost = (groupId: string, body: components['schemas']['CreateFeedPostRequest']) => this.call<FeedPost>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts`, body);
   deleteFeedPost = (groupId: string, postId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}`);

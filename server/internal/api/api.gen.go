@@ -1054,6 +1054,27 @@ func (e FairnessMeasureMeasure) Valid() bool {
 	}
 }
 
+// Defines values for FeedActivityKind.
+const (
+	FeedActivityKindEvent  FeedActivityKind = "event"
+	FeedActivityKindNotice FeedActivityKind = "notice"
+	FeedActivityKindTask   FeedActivityKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the FeedActivityKind enum.
+func (e FeedActivityKind) Valid() bool {
+	switch e {
+	case FeedActivityKindEvent:
+		return true
+	case FeedActivityKindNotice:
+		return true
+	case FeedActivityKindTask:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FillUpUnit.
 const (
 	FillUpUnitGalUk FillUpUnit = "gal_uk"
@@ -3872,6 +3893,30 @@ type FairnessMeasure struct {
 // FairnessMeasureMeasure defines model for FairnessMeasure.Measure.
 type FairnessMeasureMeasure string
 
+// FeedActivity defines model for FeedActivity.
+type FeedActivity struct {
+	// Actor The member who made the source record.
+	Actor string           `json:"actor"`
+	At    time.Time        `json:"at"`
+	Kind  FeedActivityKind `json:"kind"`
+
+	// RecordId The source record, to open it in its own screen.
+	RecordId string `json:"recordId"`
+	Seq      int64  `json:"seq"`
+	Title    string `json:"title"`
+}
+
+// FeedActivityKind defines model for FeedActivity.Kind.
+type FeedActivityKind string
+
+// FeedActivityList defines model for FeedActivityList.
+type FeedActivityList struct {
+	Items []FeedActivity `json:"items"`
+
+	// Next Pass as before for the next page. Absent when there is no more.
+	Next *int64 `json:"next,omitempty"`
+}
+
 // FeedPost defines model for FeedPost.
 type FeedPost struct {
 	// Author The author's membership id.
@@ -5971,6 +6016,12 @@ type ListChoreOccurrencesParamsTab string
 // ExportContactVcardParams defines parameters for ExportContactVcard.
 type ExportContactVcardParams struct {
 	Notes *bool `form:"notes,omitempty" json:"notes,omitempty"`
+}
+
+// ListFeedActivityParams defines parameters for ListFeedActivity.
+type ListFeedActivityParams struct {
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListFeedPostsParams defines parameters for ListFeedPosts.

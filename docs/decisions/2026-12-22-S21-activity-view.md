@@ -1,0 +1,1 @@
+| 2026-12-22 | S21 task 6 (Proposed engineering choices): Activity is built per viewer at read time from the change journal and the source record, never stored or copied, so access changes apply at once; it starts with new events, new notices and finished tasks, and shows one entry per record. | Spec 06M implementation notes; `server/internal/feed/activity.go` |
