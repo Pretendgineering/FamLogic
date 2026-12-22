@@ -100,4 +100,36 @@ func TestMaintenanceAPI(t *testing.T) {
 	if d.Spend.Visible {
 		t.Fatalf("child sees spend: %+v", d.Spend)
 	}
+	// Home care: ticking a feature over HTTP plans its jobs once.
+	var house MaintenanceAsset
+	rec = do(h, "POST", base, rt.Token, map[string]any{"kind": "home", "name": "Cedar house", "changeId": "h1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &house)
+	for i, id := range []string{"c1", "c2"} {
+		_ = i
+		rec = do(h, "PUT", base+"/"+house.Id+"/home-features/gutters", rt.Token, map[string]any{"ticked": true, "changeId": id})
+		if rec.Code != 200 {
+			t.Fatalf("tick: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	var fl HomeFeatureList
+	_ = json.Unmarshal(rec.Body.Bytes(), &fl)
+	ticked := 0
+	for _, f := range fl.Features {
+		if f.Ticked {
+			ticked++
+		}
+	}
+	if ticked != 1 {
+		t.Fatalf("ticked = %d", ticked)
+	}
+	_ = json.Unmarshal(do(h, "GET", base+"/"+house.Id, rt.Token, nil).Body.Bytes(), &d)
+	if len(d.Rules) != 1 {
+		t.Fatalf("rules = %d, want 1 series", len(d.Rules))
+	}
+	if rec := do(h, "PUT", base+"/"+house.Id+"/home-features/gutters", ct.Token, map[string]any{"ticked": false, "changeId": "c3"}); rec.Code != 403 {
+		t.Fatalf("child unticks: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/"+car.Id+"/home-features/gutters", rt.Token, map[string]any{"ticked": true, "changeId": "c4"}); rec.Code != 400 {
+		t.Fatalf("home care on a car: %d", rec.Code)
+	}
 }

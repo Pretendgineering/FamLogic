@@ -3034,6 +3034,117 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/home-features:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHomeFeatures
+      summary: What a home can have, and what is ticked
+      description: "Only for an asset of kind home."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The features.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeFeatureList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/home-features/{featureId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: featureId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setHomeFeature
+      summary: Tick or untick a home feature
+      description: "Ticking plans its jobs once; unticking stops new reminders and keeps every record and outstanding task."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetHomeFeatureRequest'
+      responses:
+        '200':
+          description: The features after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeFeatureList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/profiles/{profileId}:
     parameters:
       - name: groupId
@@ -13452,6 +13563,44 @@ components:
           format: double
         cost:
           $ref: '#/components/schemas/MaintenanceCostInput'
+        changeId:
+          type: string
+    HomeFeatureJob:
+      type: object
+      required: [title, everyDays]
+      properties:
+        title:
+          type: string
+        everyDays:
+          type: integer
+    HomeFeature:
+      type: object
+      required: [id, label, ticked, jobs]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        ticked:
+          type: boolean
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeFeatureJob'
+    HomeFeatureList:
+      type: object
+      required: [features]
+      properties:
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeFeature'
+    SetHomeFeatureRequest:
+      type: object
+      required: [ticked, changeId]
+      properties:
+        ticked:
+          type: boolean
         changeId:
           type: string
     EditProfileRequest:
