@@ -5160,6 +5160,26 @@ type MaintenanceDue struct {
 	Soon       bool            `json:"soon"`
 }
 
+// MaintenanceDueItem defines model for MaintenanceDueItem.
+type MaintenanceDueItem struct {
+	AssetId   string   `json:"assetId"`
+	AssetName string   `json:"assetName"`
+	DueOn     *string  `json:"dueOn,omitempty"`
+	Overdue   bool     `json:"overdue"`
+	Remaining *float64 `json:"remaining,omitempty"`
+	RuleId    string   `json:"ruleId"`
+	Soon      bool     `json:"soon"`
+	Title     string   `json:"title"`
+
+	// Unit The meter's unit for a job by use, else empty.
+	Unit string `json:"unit"`
+}
+
+// MaintenanceDueList defines model for MaintenanceDueList.
+type MaintenanceDueList struct {
+	Items []MaintenanceDueItem `json:"items"`
+}
+
 // MaintenanceEntry defines model for MaintenanceEntry.
 type MaintenanceEntry struct {
 	Asset string `json:"asset"`

@@ -8,7 +8,9 @@
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import Cooking from './Cooking.svelte';
   import { line, parseQuantity, stepsFrom } from './words';
+
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -17,6 +19,7 @@
   let error = $state('');
   let busy = $state('');
   let openId = $state('');
+  let cooking = $state<Recipe | null>(null);
   let servingsFor = $state<Record<string, number>>({});
   let scaled = $state<Record<string, RecipeIngredient[]>>({});
   let making = $state(false);
@@ -134,6 +137,7 @@
                 {#if (servingsFor[r.id] ?? r.servings) !== r.servings}<p class="quiet">This is a preview. The saved recipe still serves {r.servings}.</p>{/if}
                 <h3 class="sub">Steps</h3>
                 <ol class="plain">{#each r.steps as st, i (i)}<li>{st}</li>{/each}</ol>
+                <div class="acts"><Button onclick={() => (cooking = r)}>Cook {r.title}</Button></div>
                 {#if r.canEdit}
                   <div class="acts">
                     <Button variant="secondary" onclick={() => startEdit(r)}>Edit {r.title}</Button>
@@ -148,6 +152,10 @@
     {/if}
   </section>
 </Card>
+
+{#if cooking}
+  <Cooking {api} {group} recipeId={cooking.id} title={cooking.title} steps={cooking.steps} ingredients={scaled[cooking.id] ?? cooking.ingredients} onclose={() => (cooking = null)} />
+{/if}
 
 {#if making}
   <Dialog open={true} title={editing ? `Edit ${editing.title}` : 'New recipe'} onclose={() => (making = false)}>

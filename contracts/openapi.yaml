@@ -3272,6 +3272,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/due:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMaintenanceDue
+      summary: What is due or overdue across the assets I can see
+      description: "Overdue first, then by date, then by use. One read for a Home tile; the list for one asset is in its detail."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The due items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDueList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets:
     parameters:
       - name: groupId
@@ -17566,6 +17605,29 @@ components:
           allOf:
             - $ref: '#/components/schemas/MaintenanceCost'
           description: Absent when I may not see costs, whether or not one exists.
+    MaintenanceDueItem:
+      type: object
+      required: [assetId, assetName, ruleId, title, overdue, soon, unit]
+      properties:
+        assetId: {type: string}
+        assetName: {type: string}
+        ruleId: {type: string}
+        title: {type: string}
+        dueOn: {type: string}
+        remaining:
+          type: number
+          format: double
+        unit: {type: string, description: "The meter's unit for a job by use, else empty."}
+        overdue: {type: boolean}
+        soon: {type: boolean}
+    MaintenanceDueList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceDueItem'
     MaintenanceDue:
       type: object
       required: [rule, overdue, soon]
