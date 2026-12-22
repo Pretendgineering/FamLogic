@@ -100,6 +100,16 @@ tiles:
       2x2: Today's meals by slot
     empty: Nothing planned for today
     denied: You cannot see the meal plan in this group
+  - id: routines
+    label: My routines
+    module: routines
+    sizes: [2x1, 2x2]
+    minimum: 2x1
+    essential:
+      2x1: The first routine that is yours
+      2x2: Up to four routines that are yours, with when they start
+    empty: No routines for you
+    denied: You cannot see routines in this group
     easy: true
     source: true
   - id: server.health

@@ -84,6 +84,8 @@ export type RoutineHelp = components['schemas']['RoutineHelp'];
 export type Tool = components['schemas']['Tool'];
 export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
+export type Tracker = components['schemas']['Tracker'];
+export type TrackerRequest = components['schemas']['TrackerRequest'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
 export type PantryAdjustment = components['schemas']['PantryAdjustment'];
@@ -502,6 +504,15 @@ export class Api {
   mealCookChore = (groupId: string) => this.call<{ choreId: string }>('GET', `${this.mealPath(groupId)}/cooks`);
   setMealCookChore = (groupId: string, choreId: string) => this.call<{ choreId: string }>('PUT', `${this.mealPath(groupId)}/cooks`, { choreId });
   fillMealCooks = (groupId: string, from: string, days: number) => this.call<{ set: number }>('POST', `${this.mealPath(groupId)}/cooks/fill`, { from, days });
+  private progressPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/progress`;
+  trackers = (groupId: string) => this.call<{ trackers: Tracker[] }>('GET', this.progressPath(groupId));
+  saveTracker = (groupId: string, id: string | null, body: TrackerRequest) =>
+    id ? this.call<Tracker>('PUT', `${this.progressPath(groupId)}/${encodeURIComponent(id)}`, body) : this.call<Tracker>('POST', this.progressPath(groupId), body);
+  archiveTracker = (groupId: string, id: string) => this.call<void>('DELETE', `${this.progressPath(groupId)}/${encodeURIComponent(id)}`);
+  addTrackerEntry = (groupId: string, id: string, body: { value: number; day?: string; note?: string }) =>
+    this.call<Tracker>('POST', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries`, body);
+  removeTrackerEntry = (groupId: string, id: string, entryId: string) =>
+    this.call<Tracker>('DELETE', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`);
   private pantryPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/pantry`;
   pantry = (groupId: string) => this.call<{ items: PantryItem[] }>('GET', this.pantryPath(groupId));
   addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);

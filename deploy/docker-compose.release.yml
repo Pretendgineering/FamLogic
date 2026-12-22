@@ -1,0 +1,23 @@
+# FamLogic 1.0 test build, from the published image. `deploy/install.sh` writes a copy of
+# this next to its .env file. Same volumes and port rules as docker-compose.yml.
+name: famlogic-v1
+
+services:
+  server:
+    image: ghcr.io/pretendgineering/famlogic-v1:${FAMLOGIC_IMAGE_TAG:-edge}
+    restart: unless-stopped
+    ports:
+      - "${FAMLOGIC_HOST_PORT:-8090}:8090"
+    environment:
+      FAMLOGIC_DATA_DIR: /data
+      FAMLOGIC_KEY_DIR: /keys
+      FAMLOGIC_PORT: "8090"
+      FAMLOGIC_SETUP_PASSWORD: ${FAMLOGIC_SETUP_PASSWORD:-}
+      FAMLOGIC_BACKUP_KEEP: ${FAMLOGIC_BACKUP_KEEP:-14}
+    volumes:
+      - famlogic_v1_data:/data
+      - famlogic_v1_keys:/keys
+
+volumes:
+  famlogic_v1_data:
+  famlogic_v1_keys:

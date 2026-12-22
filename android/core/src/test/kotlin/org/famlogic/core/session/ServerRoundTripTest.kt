@@ -462,6 +462,13 @@ class ServerRoundTripTest {
         assertTrue(d.history.any { it.title == "Brake pads" })
         assertTrue(d.spend.visible)
         assertTrue(org.famlogic.core.maintenance.MaintenanceWords.spend(d)!!.contains("12.50 USD"))
+        // A schedule changes from a date: the old rule ends the day before, a new one takes over.
+        val oil = d.due.single().rule
+        val from = java.time.LocalDate.now().plusDays(30).toString()
+        m.changeRule(gid, car.id, oil.id, org.famlogic.core.api.models.ChangeMaintenanceRuleRequest(oil.revision, from, org.famlogic.core.tasks.newChangeId(), everyDays = 180))
+        val after = m.detail(gid, car.id).due.map { it.rule }
+        assertTrue(after.any { it.effectiveUntil.isNotEmpty() && it.id == oil.id })
+        assertTrue(after.any { it.effectiveFrom == from && it.everyDays == 180 && it.replaces == oil.id })
     }
 
     private suspend fun vaultRoundTrip(b: ApiBackend, gid: String, mine: String) {
