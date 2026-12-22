@@ -5993,6 +5993,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display-pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A screen asks for a code to show
+         * @description Needs no sign-in. The code works once and for 15 minutes at most, and grants nothing until a group admin enters it for a registered display. The secret stays on the screen.
+         */
+        post: operations["startDisplayPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display-pairing/{pairingId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A waiting screen collects its token
+         * @description Answers waiting until a group admin has approved the code, then hands over the screen's token once. It is the only time the token is shown.
+         */
+        post: operations["claimDisplayPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a paired screen shows
+         * @description Called with the screen's own token, never an account's. Returns the screen's profile with only the tiles its viewer permissions allow.
+         */
+        get: operations["getDisplayScreen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/displays/{displayId}/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair the screen showing a code
+         * @description Needs manage_area on display. A display keeps one paired screen: pairing another replaces the first, which stops at once.
+         */
+        post: operations["pairDisplay"];
+        /**
+         * Unpair a screen and lock it
+         * @description Needs manage_area on display. The screen stops at once and the display stays registered.
+         */
+        delete: operations["unpairDisplay"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/displays/{displayId}": {
         parameters: {
             query?: never;
@@ -9343,6 +9430,54 @@ export interface components {
             profileId?: string;
             viewer: components["schemas"]["DisplayViewer"];
             canEdit: boolean;
+            paired: boolean;
+            /** Format: date-time */
+            lastSeenAt?: string;
+        };
+        DisplayPairing: {
+            id: string;
+            /** @description Eight digits, shown as two groups of four. */
+            code: string;
+            /** @description Kept by the screen; never shown or sent anywhere but the claim. */
+            secret: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ClaimDisplayPairingRequest: {
+            secret: string;
+        };
+        DisplayClaim: {
+            /** @enum {string} */
+            status: "waiting" | "paired";
+            /** @description Present once, when status is paired. */
+            token?: string;
+        };
+        PairDisplayRequest: {
+            code: string;
+        };
+        DisplayScreened: {
+            id: string;
+            name: string;
+            room: string;
+        };
+        DisplayScreenProfile: {
+            id: string;
+            /** Format: int64 */
+            version: number;
+            orientation: string;
+            textScale: number;
+            pages: components["schemas"]["DisplayPage"][];
+            rotation: components["schemas"]["DisplayRotation"];
+            schedule: components["schemas"]["DisplayRule"][];
+            dimming: components["schemas"]["DisplayDimming"];
+            timeline: components["schemas"]["DisplayTimelineBar"];
+        };
+        DisplayScreen: {
+            display: components["schemas"]["DisplayScreened"];
+            profile?: components["schemas"]["DisplayScreenProfile"];
+            viewer: components["schemas"]["DisplayViewer"];
+            /** Format: date-time */
+            at: string;
         };
         DisplayList: {
             displays: components["schemas"]["Display"][];
@@ -29317,6 +29452,208 @@ export interface operations {
                 };
             };
             /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startDisplayPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code and the screen's secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayPairing"];
+                };
+            };
+            /** @description Too many screens are waiting. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    claimDisplayPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pairingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimDisplayPairingRequest"];
+            };
+        };
+        responses: {
+            /** @description Waiting or paired. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayClaim"];
+                };
+            };
+            /** @description That code does not work (unknown, expired, used or cancelled). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayScreen"];
+                };
+            };
+            /** @description This screen is not paired, so it shows a neutral clock. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    pairDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairDisplayRequest"];
+            };
+        };
+        responses: {
+            /** @description Paired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description That code does not work. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such display. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unpairDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unpaired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such display. */
             404: {
                 headers: {
                     [name: string]: unknown;

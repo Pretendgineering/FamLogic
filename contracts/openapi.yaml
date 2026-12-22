@@ -15881,6 +15881,168 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display-pairing:
+    post:
+      operationId: startDisplayPairing
+      summary: A screen asks for a code to show
+      description: >-
+        Needs no sign-in. The code works once and for 15 minutes at most, and
+        grants nothing until a group admin enters it for a registered display.
+        The secret stays on the screen.
+      tags: [display]
+      security: []
+      responses:
+        '201':
+          description: The code and the screen's secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayPairing'
+        '429':
+          description: Too many screens are waiting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display-pairing/{pairingId}/claim:
+    post:
+      operationId: claimDisplayPairing
+      summary: A waiting screen collects its token
+      description: >-
+        Answers waiting until a group admin has approved the code, then hands
+        over the screen's token once. It is the only time the token is shown.
+      tags: [display]
+      security: []
+      parameters:
+        - name: pairingId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimDisplayPairingRequest'
+      responses:
+        '200':
+          description: Waiting or paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayClaim'
+        '401':
+          description: That code does not work (unknown, expired, used or cancelled).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/screen:
+    get:
+      operationId: getDisplayScreen
+      summary: What a paired screen shows
+      description: >-
+        Called with the screen's own token, never an account's. Returns the
+        screen's profile with only the tiles its viewer permissions allow.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayScreen'
+        '401':
+          description: This screen is not paired, so it shows a neutral clock.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/displays/{displayId}/pairing:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: displayId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: pairDisplay
+      summary: Pair the screen showing a code
+      description: >-
+        Needs manage_area on display. A display keeps one paired screen:
+        pairing another replaces the first, which stops at once.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairDisplayRequest'
+      responses:
+        '204':
+          description: Paired.
+        '400':
+          description: That code does not work.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such display.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: unpairDisplay
+      summary: Unpair a screen and lock it
+      description: Needs manage_area on display. The screen stops at once and the display stays registered.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Unpaired.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such display.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/displays/{displayId}:
     parameters:
       - name: groupId
@@ -16637,6 +16799,10 @@ components:
       type: http
       scheme: bearer
       description: The session token returned by sign-in.
+    displayAuth:
+      type: http
+      scheme: bearer
+      description: A paired screen's own token, from claiming a display pairing. It is never an account.
   schemas:
     Error:
       type: object
@@ -21884,7 +22050,7 @@ components:
         timers: {type: boolean}
     Display:
       type: object
-      required: [id, name, room, viewer, canEdit]
+      required: [id, name, room, viewer, canEdit, paired]
       properties:
         id: {type: string}
         name: {type: string}
@@ -21892,6 +22058,60 @@ components:
         profileId: {type: string}
         viewer: {$ref: '#/components/schemas/DisplayViewer'}
         canEdit: {type: boolean}
+        paired: {type: boolean}
+        lastSeenAt: {type: string, format: date-time}
+    DisplayPairing:
+      type: object
+      required: [id, code, secret, expiresAt]
+      properties:
+        id: {type: string}
+        code: {type: string, description: 'Eight digits, shown as two groups of four.'}
+        secret: {type: string, description: 'Kept by the screen; never shown or sent anywhere but the claim.'}
+        expiresAt: {type: string, format: date-time}
+    ClaimDisplayPairingRequest:
+      type: object
+      required: [secret]
+      properties:
+        secret: {type: string}
+    DisplayClaim:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [waiting, paired]}
+        token: {type: string, description: 'Present once, when status is paired.'}
+    PairDisplayRequest:
+      type: object
+      required: [code]
+      properties:
+        code: {type: string}
+    DisplayScreened:
+      type: object
+      required: [id, name, room]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        room: {type: string}
+    DisplayScreenProfile:
+      type: object
+      required: [id, version, orientation, textScale, pages, rotation, schedule, dimming, timeline]
+      properties:
+        id: {type: string}
+        version: {type: integer, format: int64}
+        orientation: {type: string}
+        textScale: {type: integer}
+        pages: {type: array, items: {$ref: '#/components/schemas/DisplayPage'}}
+        rotation: {$ref: '#/components/schemas/DisplayRotation'}
+        schedule: {type: array, items: {$ref: '#/components/schemas/DisplayRule'}}
+        dimming: {$ref: '#/components/schemas/DisplayDimming'}
+        timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
+    DisplayScreen:
+      type: object
+      required: [display, viewer, at]
+      properties:
+        display: {$ref: '#/components/schemas/DisplayScreened'}
+        profile: {$ref: '#/components/schemas/DisplayScreenProfile'}
+        viewer: {$ref: '#/components/schemas/DisplayViewer'}
+        at: {type: string, format: date-time}
     DisplayList:
       type: object
       required: [displays]

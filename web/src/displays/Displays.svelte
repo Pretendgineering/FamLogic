@@ -196,6 +196,25 @@
     if (await act('screen', () => api.saveSharedScreen(group.groupId, s.id, body))) screen = null;
   }
 
+  // ---- Pairing a screen ----
+  let pairing = $state<SharedScreen | null>(null);
+  let code = $state('');
+  let pairError = $state('');
+  async function pairNow() {
+    if (!pairing) return;
+    busy = 'pair';
+    pairError = '';
+    try {
+      await api.pairDisplay(group.groupId, pairing.id, code);
+      pairing = null;
+      await load();
+    } catch (e) {
+      pairError = e instanceof ApiError && e.status === 400 ? 'That code does not work. Check the screen for a fresh one.' : e instanceof ApiError ? e.message : 'Could not pair the screen.';
+    } finally {
+      busy = '';
+    }
+  }
+
   // ---- Preview as an unidentified viewer ----
   let previewing = $state<DisplayProfile | null>(null);
   let previewScreen = $state('');
@@ -236,8 +255,11 @@
           <div class="title">{s.name}{#if s.room} <span class="meta">in {s.room}</span>{/if}</div>
           <div class="meta">Shows {profileName(s.profileId) ? `the ${profileName(s.profileId)} profile` : 'a clock until a profile is chosen'}.</div>
           <div class="meta">Anyone at it can see: {moduleWords(s.viewer.modules)}.{s.viewer.addGroceries ? ' They can add groceries.' : ''}{s.viewer.timers ? ' They can start timers.' : ''}</div>
+          <div class="meta">{s.paired ? `A screen is paired${s.lastSeenAt ? `, last seen ${new Date(s.lastSeenAt).toLocaleString()}` : ''}.` : 'No screen is paired yet. Open this server\'s address followed by #/screen on the TV to get a code.'}</div>
           {#if s.canEdit}
             <div class="acts">
+              <Button variant="secondary" onclick={() => ((pairing = s), (code = ''), (pairError = ''))}>{s.paired ? 'Pair a different screen to' : 'Pair a screen to'} {s.name}</Button>
+              {#if s.paired}<Button variant="secondary" busy={busy === 'up' + s.id} onclick={() => act('up' + s.id, () => api.unpairDisplay(group.groupId, s.id))}>Lock and unpair {s.name}</Button>{/if}
               <Button variant="secondary" onclick={() => editScreen(s)}>Edit {s.name}</Button>
               <Button variant="secondary" busy={busy === 'rs' + s.id} onclick={() => act('rs' + s.id, () => api.retireSharedScreen(group.groupId, s.id))}>Remove {s.name}</Button>
             </div>
@@ -425,6 +447,20 @@
     {#snippet actions()}
       <Button disabled={(screen?.name ?? '').trim() === ''} busy={busy === 'screen'} onclick={() => void saveScreen()}>Save screen</Button>
       <Button variant="secondary" onclick={() => (screen = null)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if pairing}
+  <Dialog open={true} title="Pair a screen to {pairing.name}" onclose={() => (pairing = null)}>
+    <p class="quiet">The screen shows a code of eight digits. Enter it here within 15 minutes. A screen that is already paired to {pairing.name} stops at once.</p>
+    <label class="f">Code on the screen
+      <input bind:value={code} inputmode="numeric" autocomplete="off" placeholder="1234 5678" />
+    </label>
+    {#if pairError}<Banner kind="error">{pairError}</Banner>{/if}
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (pairing = null)}>Cancel</Button>
+      <Button disabled={code.replace(/\D/g, '').length !== 8} busy={busy === 'pair'} onclick={() => void pairNow()}>Pair screen</Button>
     {/snippet}
   </Dialog>
 {/if}
