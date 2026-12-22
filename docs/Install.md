@@ -18,7 +18,7 @@ It needs Docker with the Compose plugin. It makes `~/famlogic`, makes a random s
 
 ## What you need
 
-- A computer or home server that stays on, with Docker Engine 24 or newer and the Docker Compose plugin (`docker compose version` works). x86-64 and ARM64 (a Raspberry Pi 4 or newer, or an ARM NAS) are both supported: the server is plain Go with no C code, CI builds it for ARM64 on every change, and the image builds on the machine it will run on. It has not been run on a real ARM64 machine yet.
+- A computer or home server that stays on, with Docker Engine 24 or newer and the Docker Compose plugin (`docker compose version` works). x86-64 and ARM64 (a Raspberry Pi 4 or newer, or an ARM NAS) are both supported: the server is plain Go with no C code, CI builds it for ARM64 on every change, runs its tests and the restore drill on a real ARM64 machine, and the published image has an ARM64 build. It has not been run on a Raspberry Pi or NAS of your own yet.
 - Git, to fetch the code and later to update it.
 - About 2 GB of free disk for the build, and room for your data.
 - A place away from that computer to keep backups and the recovery kit (another computer, a USB drive, a cloud drive you trust).
