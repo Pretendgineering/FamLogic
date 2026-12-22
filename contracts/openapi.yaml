@@ -1811,6 +1811,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/server/health:
+    get:
+      operationId: serverHealth
+      summary: One line on how the server is doing
+      description: For the server health Home tile. Server Admins only, and it does not need Server Admin Mode, because it says only whether something needs attention. Details are on /v1/server/status.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerHealth'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The account is not a Server Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/server/status:
     get:
       operationId: serverStatus
@@ -11836,6 +11863,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GrantRef'
+    ServerHealth:
+      type: object
+      required: [state, problemCount]
+      properties:
+        state: {type: string, enum: [ok, attention]}
+        problemCount: {type: integer, description: How many things need attention. The sentences are on the server status.}
+        newestBackupAt: {type: string, format: date-time}
     ServerStatus:
       type: object
       required: [version, startedAt, uptimeSeconds, schemaVersion, diskTotalBytes, diskFreeBytes, databaseBytes, backupsOn, backupsKept, backupCount, newestBackupBytes, lastCheckOk, kitSaved, outboundHeld, jobsFailed, jobsOverdue, oldestOverdueSeconds, undelivered7d, problems]

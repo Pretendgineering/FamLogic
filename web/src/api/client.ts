@@ -10,6 +10,7 @@ export type LoginResponse = components['schemas']['LoginResponse'];
 export type RecoveryKitStatus = components['schemas']['RecoveryKitStatus'];
 export type Elevation = components['schemas']['Elevation'];
 export type ServerStatus = components['schemas']['ServerStatus'];
+export type ServerHealth = components['schemas']['ServerHealth'];
 export type BackupDestination = components['schemas']['BackupDestination'];
 export type BackupDestinationInput = components['schemas']['BackupDestinationInput'];
 export type Me = components['schemas']['Me'];
@@ -162,6 +163,7 @@ export class Api {
   recoveryKitStatus = () => this.call<RecoveryKitStatus>('GET', '/v1/recovery-kit');
   exportRecoveryKit = (passphrase: string) => this.call<{ file: string }>('POST', '/v1/recovery-kit', { passphrase });
   confirmRecoveryKit = (file: string, passphrase: string) => this.call<RecoveryKitStatus>('POST', '/v1/recovery-kit/confirm', { file, passphrase });
+  serverHealth = () => this.call<ServerHealth>('GET', '/v1/server/health');
   serverStatus = () => this.call<ServerStatus>('GET', '/v1/server/status');
   checkNewestBackup = () => this.call<ServerStatus>('POST', '/v1/server/backups/check');
   releaseOutbound = () => this.call<ServerStatus>('POST', '/v1/server/outbound/release');
