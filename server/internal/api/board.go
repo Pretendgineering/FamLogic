@@ -22,6 +22,7 @@ type BoardService interface {
 	CreateNotice(ctx context.Context, a records.Actor, in board.NoticeInput) (board.Notice, error)
 	Notices(ctx context.Context, a records.Actor, boardID string) ([]board.Notice, error)
 	DeleteNotice(ctx context.Context, a records.Actor, id string) error
+	CanMake(ctx context.Context, a records.Actor) (shared, private bool, err error)
 }
 
 func apiBoard(b board.Board) Board {
@@ -30,11 +31,11 @@ func apiBoard(b board.Board) Board {
 		ids := b.Audience.IDs
 		aud.Ids = &ids
 	}
-	return Board{Id: b.ID, Revision: b.Revision, Name: b.Name, Owner: b.Owner, Private: b.Private, Audience: aud}
+	return Board{Id: b.ID, Revision: b.Revision, Name: b.Name, Owner: b.Owner, Private: b.Private, Audience: aud, CanPost: b.CanPost, CanRemove: b.CanRemove}
 }
 
 func apiNotice(n board.Notice) BoardNotice {
-	out := BoardNotice{Id: n.ID, Revision: n.Revision, BoardId: n.BoardID, Author: n.Author, Title: n.Title, Text: n.Text, Priority: BoardNoticePriority(n.Priority), Pinned: n.Pinned, Posted: n.Posted}
+	out := BoardNotice{Id: n.ID, Revision: n.Revision, BoardId: n.BoardID, Author: n.Author, Title: n.Title, Text: n.Text, Priority: BoardNoticePriority(n.Priority), Pinned: n.Pinned, Posted: n.Posted, CanRemove: n.CanRemove}
 	if n.Expires != "" {
 		if t, err := time.Parse(time.RFC3339, n.Expires); err == nil {
 			out.Expires = &t
@@ -111,7 +112,12 @@ func boardRoutes(mux *http.ServeMux, id Identity, gs Groups, bs BoardService) {
 			fail(w, err)
 			return
 		}
-		out := BoardList{Boards: make([]Board, 0, len(list))}
+		shared, private, err := bs.CanMake(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := BoardList{Boards: make([]Board, 0, len(list)), CanMakeShared: shared, CanMakePrivate: private}
 		for _, x := range list {
 			out.Boards = append(out.Boards, apiBoard(x))
 		}

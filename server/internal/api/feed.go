@@ -19,10 +19,11 @@ type FeedService interface {
 	CreatePost(ctx context.Context, a records.Actor, in feed.PostInput) (feed.Post, error)
 	Posts(ctx context.Context, a records.Actor, before time.Time, limit int) ([]feed.Post, error)
 	DeletePost(ctx context.Context, a records.Actor, id string) error
+	CanPost(ctx context.Context, a records.Actor) (bool, error)
 }
 
 func apiFeedPost(p feed.Post) FeedPost {
-	out := FeedPost{Id: p.ID, Revision: p.Revision, Author: p.Author, Text: p.Text, Pinned: p.Pinned, Posted: p.Posted}
+	out := FeedPost{Id: p.ID, Revision: p.Revision, Author: p.Author, Text: p.Text, Pinned: p.Pinned, Posted: p.Posted, CanRemove: p.CanRemove}
 	if p.Expires != "" {
 		if t, err := time.Parse(time.RFC3339, p.Expires); err == nil {
 			out.Expires = &t
@@ -100,7 +101,12 @@ func feedRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedService) {
 			fail(w, err)
 			return
 		}
-		out := FeedPostList{Posts: make([]FeedPost, 0, len(list))}
+		can, err := fs.CanPost(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := FeedPostList{Posts: make([]FeedPost, 0, len(list)), CanPost: can}
 		for _, p := range list {
 			out.Posts = append(out.Posts, apiFeedPost(p))
 		}

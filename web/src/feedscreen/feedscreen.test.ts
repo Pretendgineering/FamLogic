@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FeedPost } from '../api/client';
 import { dayHeading, grouped, pageBefore } from './feedscreen';
 
-const post = (id: string, posted: string, pinned = false): FeedPost => ({ id, revision: 1, author: 'm1', text: id, pinned, posted });
+const post = (id: string, posted: string, pinned = false): FeedPost => ({ id, revision: 1, author: 'm1', text: id, pinned, posted, canRemove: false });
 const now = new Date('2026-12-22T12:00:00');
 
 describe('feed screen', () => {

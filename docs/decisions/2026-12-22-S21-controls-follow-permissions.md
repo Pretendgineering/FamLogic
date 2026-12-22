@@ -1,0 +1,1 @@
+| 2026-12-22 | S21 task 5 (Proposed engineering choice): lists return what the viewer may do, so screens show only usable controls; the server still refuses everything else. Found in the operations walkthrough. | Spec 06M and 06O implementation notes; `contracts/openapi.yaml` |

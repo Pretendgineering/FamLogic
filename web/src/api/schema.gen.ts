@@ -6923,8 +6923,12 @@ export interface components {
             expires?: string;
             /** Format: date-time */
             posted: string;
+            /** @description Whether I may remove this post. The server still checks every request. */
+            canRemove: boolean;
         };
         FeedPostList: {
+            /** @description Whether I may post to the feed. */
+            canPost: boolean;
             posts: components["schemas"]["FeedPost"][];
         };
         CreateFeedPostRequest: {
@@ -6942,8 +6946,16 @@ export interface components {
             owner: string;
             private: boolean;
             audience: components["schemas"]["CalendarAudience"];
+            /** @description Whether I may post notices on this board. */
+            canPost: boolean;
+            /** @description Whether I may remove this board. */
+            canRemove: boolean;
         };
         BoardList: {
+            /** @description Whether I may make a board shared with others. */
+            canMakeShared: boolean;
+            /** @description Whether I may make a board for myself. */
+            canMakePrivate: boolean;
             boards: components["schemas"]["Board"][];
         };
         CreateBoardRequest: {
@@ -6966,6 +6978,8 @@ export interface components {
             expires?: string;
             /** Format: date-time */
             posted: string;
+            /** @description Whether I may remove this notice. */
+            canRemove: boolean;
         };
         BoardNoticeList: {
             notices: components["schemas"]["BoardNotice"][];

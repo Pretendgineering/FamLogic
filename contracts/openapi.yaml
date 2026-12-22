@@ -16815,7 +16815,7 @@ components:
           type: string
     FeedPost:
       type: object
-      required: [id, revision, author, text, pinned, posted]
+      required: [id, revision, author, text, pinned, posted, canRemove]
       properties:
         id:
           type: string
@@ -16834,10 +16834,16 @@ components:
         posted:
           type: string
           format: date-time
+        canRemove:
+          type: boolean
+          description: Whether I may remove this post. The server still checks every request.
     FeedPostList:
       type: object
-      required: [posts]
+      required: [posts, canPost]
       properties:
+        canPost:
+          type: boolean
+          description: Whether I may post to the feed.
         posts:
           type: array
           items:
@@ -16859,7 +16865,7 @@ components:
           type: string
     Board:
       type: object
-      required: [id, revision, name, owner, private, audience]
+      required: [id, revision, name, owner, private, audience, canPost, canRemove]
       properties:
         id:
           type: string
@@ -16874,10 +16880,22 @@ components:
           type: boolean
         audience:
           $ref: '#/components/schemas/CalendarAudience'
+        canPost:
+          type: boolean
+          description: Whether I may post notices on this board.
+        canRemove:
+          type: boolean
+          description: Whether I may remove this board.
     BoardList:
       type: object
-      required: [boards]
+      required: [boards, canMakeShared, canMakePrivate]
       properties:
+        canMakeShared:
+          type: boolean
+          description: Whether I may make a board shared with others.
+        canMakePrivate:
+          type: boolean
+          description: Whether I may make a board for myself.
         boards:
           type: array
           items:
@@ -16896,7 +16914,7 @@ components:
           type: string
     BoardNotice:
       type: object
-      required: [id, revision, boardId, author, title, text, priority, pinned, posted]
+      required: [id, revision, boardId, author, title, text, priority, pinned, posted, canRemove]
       properties:
         id:
           type: string
@@ -16922,6 +16940,9 @@ components:
         posted:
           type: string
           format: date-time
+        canRemove:
+          type: boolean
+          description: Whether I may remove this notice.
     BoardNoticeList:
       type: object
       required: [notices]

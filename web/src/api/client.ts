@@ -257,11 +257,11 @@ export class Api {
     if (before) q.set('before', before);
     if (limit) q.set('limit', String(limit));
     const qs = q.toString();
-    return this.call<{ posts: FeedPost[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
+    return this.call<{ posts: FeedPost[]; canPost: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
   };
   createFeedPost = (groupId: string, body: components['schemas']['CreateFeedPostRequest']) => this.call<FeedPost>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts`, body);
   deleteFeedPost = (groupId: string, postId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}`);
-  boards = (groupId: string) => this.call<{ boards: Board[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards`);
+  boards = (groupId: string) => this.call<{ boards: Board[]; canMakeShared: boolean; canMakePrivate: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards`);
   createBoard = (groupId: string, body: components['schemas']['CreateBoardRequest']) => this.call<Board>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards`, body);
   deleteBoard = (groupId: string, boardId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}`);
   boardNotices = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`);

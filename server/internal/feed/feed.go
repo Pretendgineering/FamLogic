@@ -53,6 +53,8 @@ type Post struct {
 	Pinned   bool
 	Expires  string // RFC 3339, empty when it does not expire
 	Posted   time.Time
+	// CanRemove says whether this member may remove the post: their own, or anyone's with delete_shared.
+	CanRemove bool
 }
 
 // PostInput is a new post. Pinned and Expires need the same permission as
@@ -86,10 +88,12 @@ func (s *Service) CreatePost(ctx context.Context, a Actor, in PostInput) (Post, 
 	if err != nil {
 		return Post{}, err
 	}
-	return postOf(res.Record, a, s.now()), nil
+	p := postOf(res.Record)
+	p.CanRemove = true // the author may always remove their own post
+	return p, nil
 }
 
-func postOf(r records.Record, _ Actor, _ time.Time) Post {
+func postOf(r records.Record) Post {
 	p := r.Payload
 	str := func(k string) string { v, _ := p[k].(string); return v }
 	pinned, _ := p["pinned"].(bool)
@@ -108,12 +112,25 @@ func (s *Service) Posts(ctx context.Context, a Actor, before time.Time, limit in
 		return nil, err
 	}
 	now := s.now()
+	me, err := s.Records.MembershipOf(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	own, err := s.Records.Allowed(ctx, a, Family, "delete_own")
+	if err != nil {
+		return nil, err
+	}
+	others, err := s.Records.Allowed(ctx, a, Family, "delete_shared")
+	if err != nil {
+		return nil, err
+	}
 	var out []Post
 	for _, r := range recs {
 		if k, _ := r.Payload["kind"].(string); k != "post" {
 			continue
 		}
-		p := postOf(r, a, now)
+		p := postOf(r)
+		p.CanRemove = (p.Author == me && own) || others
 		if p.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, p.Expires); err == nil && !t.After(now) {
 				continue
@@ -134,6 +151,11 @@ func (s *Service) Posts(ctx context.Context, a Actor, before time.Time, limit in
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// CanPost reports whether this member may post to the feed.
+func (s *Service) CanPost(ctx context.Context, a Actor) (bool, error) {
+	return s.Records.Allowed(ctx, a, Family, "create_shared")
 }
 
 // DeletePost removes a post. Its author can always remove it; anyone else
