@@ -14582,6 +14582,522 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/display-profiles:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listDisplayProfiles
+      summary: Display profiles
+      description: Needs view on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayProfileList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createDisplayProfile
+      summary: Make a display profile
+      description: Needs create_shared on display. Pages follow the same grid and catalog rules as a Home layout; personal and server tiles are refused.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveDisplayProfileRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayProfile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/display-profiles/{profileId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getDisplayProfile
+      summary: One display profile
+      description: Needs view on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayProfile'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateDisplayProfile
+      summary: Change a display profile
+      description: Needs edit_shared on display. Send the version you read.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveDisplayProfileRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayProfile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The profile changed since the version sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireDisplayProfile
+      summary: Remove a display profile
+      description: Needs edit_shared on display. Screens that used it show a neutral clock until another is chosen.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/display-profiles/{profileId}/duplicate:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: duplicateDisplayProfile
+      summary: Copy a display profile
+      description: Needs create_shared on display. The original stays as it was.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateDisplayProfileRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayProfile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/display-profiles/{profileId}/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: previewDisplayProfile
+      summary: Preview as an unidentified viewer
+      description: Shows the profile as one screen's own unidentified viewer would see it, never with the editor's rights. Tiles the screen may not show are listed with the reason. Without displayId the default viewer is used. Needs view on display.
+      tags: [display]
+      parameters:
+        - name: displayId
+          in: query
+          required: false
+          schema:
+            type: string
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayPreview'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/displays:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listDisplays
+      summary: Shared screens
+      description: Needs view on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createDisplay
+      summary: Register a shared screen
+      description: Needs manage_area on display. The screen's permissions for an unidentified viewer are its own, never an account's.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveDisplayRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Display'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/displays/{displayId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: displayId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getDisplay
+      summary: One shared screen
+      description: Needs view on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Display'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateDisplay
+      summary: Change a shared screen
+      description: Needs manage_area on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveDisplayRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Display'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The profile changed since the version sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireDisplay
+      summary: Remove a shared screen
+      description: Needs manage_area on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -19458,3 +19974,140 @@ components:
         name: {type: string, maxLength: 80}
         durationSecs: {type: integer, minimum: 1, maximum: 604800}
         sound: {type: string}
+    DisplayPage:
+      type: object
+      required: [id, name, columns, pageRows, items]
+      properties:
+        id: {type: string, maxLength: 64}
+        name: {type: string, maxLength: 40}
+        columns: {type: integer, minimum: 2, maximum: 8}
+        pageRows: {type: integer, minimum: 2, maximum: 12}
+        items: {type: array, items: {$ref: '#/components/schemas/HomeItem'}}
+    DisplayRotation:
+      type: object
+      required: [enabled, seconds]
+      properties:
+        enabled: {type: boolean}
+        seconds: {type: integer, minimum: 0, maximum: 600, description: 'Seconds on each page, 5 to 600 when rotation is on.'}
+    DisplayRule:
+      type: object
+      required: [id, days, start, end, pageId]
+      description: Shows a page on some weekdays and a span of the day. An end before the start runs overnight. The first matching rule wins.
+      properties:
+        id: {type: string}
+        days: {type: array, items: {type: integer, minimum: 0, maximum: 6}, description: '0 is Monday.'}
+        start: {type: integer, minimum: 0, maximum: 1439, description: Minutes after midnight.}
+        end: {type: integer, minimum: 0, maximum: 1439}
+        pageId: {type: string}
+    DisplayDimming:
+      type: object
+      required: [dimAfterMinutes, nightStart, nightEnd, nightMode]
+      properties:
+        dimAfterMinutes: {type: integer, minimum: 0, maximum: 240, description: 'Idle minutes before dimming; 0 is off.'}
+        nightStart: {type: integer, minimum: -1, maximum: 1439}
+        nightEnd: {type: integer, minimum: -1, maximum: 1439, description: 'Both night times -1 means no night mode.'}
+        nightMode: {type: string, description: 'dim, clock or off.'}
+    DisplayTimelineBar:
+      type: object
+      required: [enabled, edge, size, ticks]
+      description: The persistent daily bar. A clock showing time passing, never a measure of tasks done.
+      properties:
+        enabled: {type: boolean}
+        timelineId: {type: string, description: A Timeline shared with the group. Private ones are refused.}
+        edge: {type: string, description: 'top, bottom, left or right.'}
+        size: {type: string, description: 'small, medium or large.'}
+        ticks: {type: boolean}
+    DisplayProfile:
+      type: object
+      required: [id, name, version, canEdit, orientation, textScale, pages, rotation, schedule, dimming, timeline]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        version: {type: integer, format: int64}
+        canEdit: {type: boolean}
+        orientation: {type: string}
+        textScale: {type: integer}
+        pages: {type: array, items: {$ref: '#/components/schemas/DisplayPage'}}
+        rotation: {$ref: '#/components/schemas/DisplayRotation'}
+        schedule: {type: array, items: {$ref: '#/components/schemas/DisplayRule'}}
+        dimming: {$ref: '#/components/schemas/DisplayDimming'}
+        timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
+    DisplayProfileList:
+      type: object
+      required: [profiles]
+      properties:
+        profiles: {type: array, items: {$ref: '#/components/schemas/DisplayProfile'}}
+    SaveDisplayProfileRequest:
+      type: object
+      required: [name, orientation, textScale, pages, rotation, schedule, dimming, timeline]
+      properties:
+        name: {type: string, maxLength: 60}
+        version: {type: integer, format: int64, description: 'The version read. Required when changing a profile, ignored when making one.'}
+        orientation: {type: string}
+        textScale: {type: integer}
+        pages: {type: array, items: {$ref: '#/components/schemas/DisplayPage'}}
+        rotation: {$ref: '#/components/schemas/DisplayRotation'}
+        schedule: {type: array, items: {$ref: '#/components/schemas/DisplayRule'}}
+        dimming: {$ref: '#/components/schemas/DisplayDimming'}
+        timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
+    DuplicateDisplayProfileRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 60}
+    DisplayViewer:
+      type: object
+      required: [modules, addGroceries, timers]
+      description: What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
+      properties:
+        modules: {type: array, items: {type: string}, description: 'Tile modules the screen may show, such as calendar, meals, board.'}
+        addGroceries: {type: boolean}
+        timers: {type: boolean}
+    Display:
+      type: object
+      required: [id, name, room, viewer, canEdit]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        room: {type: string}
+        profileId: {type: string}
+        viewer: {$ref: '#/components/schemas/DisplayViewer'}
+        canEdit: {type: boolean}
+    DisplayList:
+      type: object
+      required: [displays]
+      properties:
+        displays: {type: array, items: {$ref: '#/components/schemas/Display'}}
+    SaveDisplayRequest:
+      type: object
+      required: [name, viewer]
+      properties:
+        name: {type: string, maxLength: 60}
+        room: {type: string, maxLength: 60}
+        profileId: {type: string}
+        viewer: {$ref: '#/components/schemas/DisplayViewer'}
+    DisplayHiddenTile:
+      type: object
+      required: [itemId, tile, reason]
+      properties:
+        itemId: {type: string}
+        tile: {type: string}
+        reason: {type: string}
+    DisplayPreviewPage:
+      type: object
+      required: [id, name, columns, pageRows, items, hidden]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        columns: {type: integer}
+        pageRows: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/HomeItem'}}
+        hidden: {type: array, items: {$ref: '#/components/schemas/DisplayHiddenTile'}}
+    DisplayPreview:
+      type: object
+      required: [viewer, profile, pages]
+      properties:
+        displayId: {type: string}
+        viewer: {$ref: '#/components/schemas/DisplayViewer'}
+        profile: {$ref: '#/components/schemas/DisplayProfile'}
+        pages: {type: array, items: {$ref: '#/components/schemas/DisplayPreviewPage'}}
