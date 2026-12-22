@@ -128,6 +128,24 @@ func TestMaintenanceAPI(t *testing.T) {
 	if len(d.Rules) != 1 {
 		t.Fatalf("rules = %d, want 1 series", len(d.Rules))
 	}
+	// A schedule change over HTTP: a child may not, an adult may, and it never rewrites the past.
+	first := d.Rules[0]
+	chg := base + "/" + house.Id + "/rules/" + first.Id + "/change"
+	if rec := do(h, "POST", chg, ct.Token, map[string]any{"baseRevision": first.Revision, "everyDays": 90, "effectiveFrom": "2999-01-01", "changeId": "k0"}); rec.Code != 403 {
+		t.Fatalf("child changes a schedule: %d", rec.Code)
+	}
+	if rec := do(h, "POST", chg, rt.Token, map[string]any{"baseRevision": first.Revision, "everyDays": 90, "effectiveFrom": "2001-01-01", "changeId": "k1"}); rec.Code != 400 {
+		t.Fatalf("change in the past: %d", rec.Code)
+	}
+	var nr MaintenanceRule
+	rec = do(h, "POST", chg, rt.Token, map[string]any{"baseRevision": first.Revision, "everyDays": 90, "effectiveFrom": "2999-01-01", "changeId": "k2"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &nr)
+	if rec.Code != 201 || nr.Replaces != first.Id || nr.EffectiveFrom != "2999-01-01" {
+		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", chg, rt.Token, map[string]any{"baseRevision": first.Revision + 1, "everyDays": 60, "effectiveFrom": "2999-06-01", "changeId": "k3"}); rec.Code != 409 {
+		t.Fatalf("change of an ended schedule: %d", rec.Code)
+	}
 	if rec := do(h, "PUT", base+"/"+house.Id+"/home-features/gutters", ct.Token, map[string]any{"ticked": false, "changeId": "c3"}); rec.Code != 403 {
 		t.Fatalf("child unticks: %d", rec.Code)
 	}
