@@ -1811,6 +1811,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/recovery-kit:
+    get:
+      operationId: recoveryKitStatus
+      summary: Whether the recovery kit has been saved
+      description: Any signed-in person may ask. It says nothing about the keys.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryKitStatus'
+    post:
+      operationId: exportRecoveryKit
+      summary: Make the recovery kit file
+      description: >-
+        Needs Server Admin Mode. Returns the kit, sealed under the passphrase
+        (at least 12 characters). The kit holds the keys that open backups, so
+        it is shown only to the person who asked, never logged, and never
+        stored on the server.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRecoveryKitRequest'
+      responses:
+        '200':
+          description: The kit file text. Save it exactly as it is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryKitFile'
+        '400':
+          description: The passphrase is too short.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/recovery-kit/confirm:
+    post:
+      operationId: confirmRecoveryKit
+      summary: Prove the saved kit is the right one
+      description: >-
+        Needs Server Admin Mode. The person gives back the saved file and its
+        passphrase; the server opens it and checks it holds this server's keys
+        before it records the kit as saved.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRecoveryKitRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryKitStatus'
+        '400':
+          description: The file or passphrase does not open, or it is not this server's kit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/session/elevate:
     post:
       operationId: elevateSession
@@ -7412,6 +7511,653 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRoutines
+      summary: The routine bank
+      description: Anyone who can view tasks. Banked routines only with retired=true.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: retired
+          in: query
+          description: Include banked routines.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createRoutine
+      summary: Add a routine to the bank
+      description: Needs the assign grant. A step with no picture gets one from its words. A routine with a start is run on schedule for each person listed.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/{routineId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: routineId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getRoutine
+      summary: One routine
+      description: Anyone who can view tasks.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateRoutine
+      summary: Replace a routine
+      description: Needs the assign grant. Runs already started keep their own copy of the steps.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineInput'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireRoutine
+      summary: Bank a routine
+      description: Needs the assign grant. It keeps its history and starts no more runs.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Banked.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/{routineId}/start:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: routineId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: startRoutine
+      summary: Start a run by hand
+      description: A person starts their own with the complete grant; for someone else needs assign. once marks a run of a routine that is not their usual one and changes nothing about the original.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRoutineRequest'
+      responses:
+        '201':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRun'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/runs:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRoutineRuns
+      summary: Runs
+      description: Your own runs, newest first. all=true needs assign and shows the whole group.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: all
+          in: query
+          description: Everyone in the group.
+          schema:
+            type: boolean
+        - name: open
+          in: query
+          description: Only runs still going.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRunList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/runs/{runId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getRoutineRun
+      summary: One run
+      description: Your own, or anyone in the group with assign.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRun'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/runs/{runId}/steps/{position}/complete:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      operationId: completeRoutineStep
+      summary: Tick a step
+      description: Ticking again changes nothing. The last step ends the run when the routine ends when done.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRun'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That run has finished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/runs/{runId}/steps/{position}/undo:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      operationId: undoRoutineStep
+      summary: Untick a step
+      description: Only while the run is open.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRun'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That run has finished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/runs/{runId}/end:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: endRoutineRun
+      summary: End a run
+      description: Unfinished steps stay incomplete with no penalty. Ending never grants completion.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRun'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/runs/{runId}/steps/{position}/help:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      operationId: requestRoutineHelp
+      summary: Ask for more time or help on a step
+      description: A repeat of an open request is the same request. A timer running out never completes or penalises a step.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineHelpRequest'
+      responses:
+        '201':
+          description: Asked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineHelp'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That run has finished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/help:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRoutineHelp
+      summary: Requests waiting for a grown-up
+      description: Needs the assign grant.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineHelpList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/help/{helpId}/answer:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: helpId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: answerRoutineHelp
+      summary: Answer a request
+      description: Needs the assign grant. Extra time (up to an hour) adds to the step allowance; it never completes the step.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRoutineHelpRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineHelp'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -8076,6 +8822,39 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GrantRef'
+    RecoveryKitStatus:
+      type: object
+      required: [saved]
+      properties:
+        saved:
+          type: boolean
+        savedAt:
+          type: string
+          format: date-time
+    ExportRecoveryKitRequest:
+      type: object
+      required: [passphrase]
+      properties:
+        passphrase:
+          type: string
+          format: password
+          description: At least 12 characters. Nobody can recover it for you.
+    RecoveryKitFile:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          description: The exact text of the kit file.
+    ConfirmRecoveryKitRequest:
+      type: object
+      required: [file, passphrase]
+      properties:
+        file:
+          type: string
+        passphrase:
+          type: string
+          format: password
     ElevateRequest:
       type: object
       required: [password, groupId]
@@ -9972,3 +10751,141 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ChoreShare'
+    RoutineStep:
+      type: object
+      required: [text]
+      properties:
+        id: {type: string}
+        text: {type: string, maxLength: 200}
+        picture: {type: string, description: An emoji. Left empty it is picked from the words.}
+        durationKind: {type: string, enum: [none, suggested, minimum]}
+        durationSecs: {type: integer, minimum: 0, maximum: 86400}
+    RoutineInput:
+      type: object
+      required: [title, kind, steps]
+      properties:
+        id: {type: string, description: Leave out to create.}
+        title: {type: string, maxLength: 100}
+        emoji: {type: string}
+        kind: {type: string, enum: [routine, reference]}
+        members: {type: array, items: {type: string}}
+        start: {type: string, description: Local date and time of the first start. Empty for a routine started by hand only.}
+        zone: {type: string}
+        rule: {type: string, description: Repeat rule. Empty for a single start.}
+        endsAfterMin: {type: integer, minimum: 0, maximum: 10080, description: 0 means until the next start or closed by hand.}
+        endWhenDone: {type: boolean}
+        carryover: {type: boolean}
+        guided: {type: boolean}
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineStep'
+    Routine:
+      type: object
+      required: [id, title, kind, members, endsAfterMin, endWhenDone, carryover, guided, retired, steps]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        emoji: {type: string}
+        kind: {type: string, enum: [routine, reference]}
+        members: {type: array, items: {type: string}}
+        start: {type: string}
+        zone: {type: string}
+        rule: {type: string}
+        endsAfterMin: {type: integer}
+        endWhenDone: {type: boolean}
+        carryover: {type: boolean}
+        guided: {type: boolean}
+        retired: {type: boolean}
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineStep'
+    RoutineList:
+      type: object
+      required: [routines]
+      properties:
+        routines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Routine'
+    StartRoutineRequest:
+      type: object
+      properties:
+        memberId: {type: string, description: Default is you.}
+        once: {type: boolean}
+    RoutineRunStep:
+      type: object
+      required: [position, text, durationKind, durationSecs, extraSecs, carried, missedBefore]
+      properties:
+        position: {type: integer}
+        text: {type: string}
+        picture: {type: string}
+        durationKind: {type: string, enum: [none, suggested, minimum]}
+        durationSecs: {type: integer}
+        extraSecs: {type: integer}
+        carried: {type: boolean}
+        missedBefore: {type: boolean}
+        doneAt: {type: string}
+        doneBy: {type: string}
+    RoutineHelp:
+      type: object
+      required: [id, runId, position, memberId, kind, createdAt]
+      properties:
+        id: {type: string}
+        runId: {type: string}
+        position: {type: integer}
+        memberId: {type: string}
+        kind: {type: string, enum: [more_time, help]}
+        createdAt: {type: string}
+        answeredBy: {type: string}
+        answeredAt: {type: string}
+        extraSecs: {type: integer}
+    RoutineHelpList:
+      type: object
+      required: [help]
+      properties:
+        help:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineHelp'
+    RoutineHelpRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [more_time, help]}
+    AnswerRoutineHelpRequest:
+      type: object
+      properties:
+        extraSecs: {type: integer, minimum: 0, maximum: 3600}
+    RoutineRun:
+      type: object
+      required: [id, routineId, memberId, source, title, startedAt, complete, steps]
+      properties:
+        id: {type: string}
+        routineId: {type: string}
+        memberId: {type: string}
+        source: {type: string, enum: [scheduled, manual, once]}
+        title: {type: string}
+        emoji: {type: string}
+        startedAt: {type: string}
+        endsAt: {type: string}
+        closedAt: {type: string}
+        closeReason: {type: string, enum: [scheduled_end, all_done, next_start, manual, left_place]}
+        complete: {type: boolean, description: Every step is ticked.}
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineRunStep'
+        help:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineHelp'
+    RoutineRunList:
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineRun'

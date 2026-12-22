@@ -103,6 +103,8 @@ type Deps struct {
 	Profiles ProfileService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
+	// Routines serves the routine bank and runs. Nil leaves them off.
+	Routines RoutineService
 	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
 	Rewards RewardService
 	// Calendar serves calendars and events. Nil leaves them off.
@@ -111,6 +113,8 @@ type Deps struct {
 	CalDAV interface{ Register(*http.ServeMux) }
 	// Unread serves the group switcher's counters. Nil leaves them off.
 	Unread Unread
+	// RecoveryKit makes the recovery kit. Nil leaves it off.
+	RecoveryKit RecoveryKit
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
 	Web http.Handler
 	// Push serves Web Push registration. Nil leaves it off.
@@ -147,6 +151,9 @@ func Handler(d Deps) http.Handler {
 	})
 	if d.Identity != nil {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy)
+		if d.RecoveryKit != nil {
+			recoveryKitRoutes(mux, d.Identity, d.RecoveryKit)
+		}
 		if d.Changes != nil {
 			changeRoutes(mux, d.Identity, d.Changes)
 		}
@@ -161,6 +168,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)
+		}
+		if d.Routines != nil && d.Groups != nil {
+			routineRoutes(mux, d.Identity, d.Groups, d.Routines)
 		}
 		if d.Rewards != nil && d.Groups != nil {
 			rewardRoutes(mux, d.Identity, d.Groups, d.Rewards)

@@ -52,10 +52,21 @@ func CreateInDir(ctx context.Context, db *sql.DB, key crypto.Key, dir string, no
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, "famlogic-"+now.UTC().Format("20060102T150405Z")+".flbk")
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return "", err
+	// The name carries milliseconds so two backups in the same second (the
+	// daily one at start and a manual one) do not meet. If a name is still
+	// taken, the time moves on by a millisecond; a backup is never overwritten.
+	var path string
+	var f *os.File
+	for i := 0; ; i++ {
+		path = filepath.Join(dir, filePrefix+now.UTC().Add(time.Duration(i)*time.Millisecond).Format("20060102T150405.000Z")+fileSuffix)
+		var err error
+		f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			break
+		}
+		if !os.IsExist(err) || i >= 1000 {
+			return "", err
+		}
 	}
 	if err := Create(ctx, db, key, f); err != nil {
 		f.Close()
