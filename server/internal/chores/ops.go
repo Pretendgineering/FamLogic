@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
+	"github.com/pretendgineering/famlogic/server/internal/rewards"
 )
 
 // CompleteInput is a completion request. Performers are the people who did the
@@ -222,9 +223,31 @@ func (s *Service) Complete(ctx context.Context, a Actor, occID string, in Comple
 	if cur.set.Mode == ModeOpen {
 		bonus = bonusFor(cur.set, cur.bonusLocked, cur.StartsAt, now)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO chore_completions (id, occurrence_id, performers, recorded_by, note, change_id, completed_at, bonus_stars) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		ids.New("cc", now), occID, string(pj), me, in.Note, in.ChangeID, ts(now), bonus); err != nil {
+	cid := ids.New("cc", now)
+	starsState, bonusState, stars := "none", "none", 0
+	if s.Rewards != nil && cur.set.Stars > 0 {
+		stars, starsState = cur.set.Stars, "pending"
+		if !cur.set.RequiresApproval {
+			starsState = "paid"
+		} else if ok, err := s.Allow(ctx, a.AccountID, a.GroupID, rewards.Area, "approve"); err != nil {
+			return Occurrence{}, err
+		} else if ok {
+			starsState = "paid" // an adult who does or records it has verified it
+		}
+	}
+	if s.Rewards != nil && bonus > 0 {
+		bonusState = "pending" // a bonus always waits for an adult
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO chore_completions (id, occurrence_id, performers, recorded_by, note, change_id, completed_at, bonus_stars, stars, stars_state, bonus_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		cid, occID, string(pj), me, in.Note, in.ChangeID, ts(now), bonus, stars, starsState, bonusState); err != nil {
 		return Occurrence{}, err
+	}
+	if starsState == "paid" {
+		for _, p := range perf {
+			if err := s.Rewards.Earn(ctx, tx, a.GroupID, p, "completion:"+cid+":"+p+":earn", stars, rewards.KindEarn, o.Title+" done"); err != nil {
+				return Occurrence{}, err
+			}
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE chore_occurrences SET status = 'completed', status_at = ? WHERE id = ?`, ts(now), occID); err != nil {
 		return Occurrence{}, err
@@ -326,6 +349,11 @@ func (s *Service) Undo(ctx context.Context, a Actor, occID string) (Occurrence, 
 	if err != nil {
 		return Occurrence{}, err
 	}
+	if s.Rewards != nil {
+		if err := s.Rewards.ReverseEvent(ctx, tx, a.GroupID, "completion:"+cid+":", me, "the chore was undone"); err != nil {
+			return Occurrence{}, err
+		}
+	}
 	if cur.set.Mode == ModeRotating && cur.set.Advance == "completion" && cur.rotMember != "" && contains(perf, cur.rotMember) {
 		if _, err := tx.ExecContext(ctx, `UPDATE chore_settings SET rotation_pos = ? WHERE chore_id = ? AND rotation_pos = ?`, cur.rotBefore, cur.ChoreID, cur.rotAfter); err != nil {
 			return Occurrence{}, err
@@ -416,8 +444,8 @@ func (s *Service) Get(ctx context.Context, a Actor, occID string) (Occurrence, e
 func (s *Service) hydrate(ctx context.Context, o Occurrence, history bool) (Occurrence, error) {
 	var c Completion
 	var pj string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, performers, recorded_by, note, completed_at, bonus_stars FROM chore_completions WHERE occurrence_id = ? AND undone_at IS NULL`, o.ID).
-		Scan(&c.ID, &pj, &c.RecordedBy, &c.Note, &c.At, &c.BonusStars)
+	err := s.DB.QueryRowContext(ctx, `SELECT id, performers, recorded_by, note, completed_at, bonus_stars, stars, stars_state, bonus_state FROM chore_completions WHERE occurrence_id = ? AND undone_at IS NULL`, o.ID).
+		Scan(&c.ID, &pj, &c.RecordedBy, &c.Note, &c.At, &c.BonusStars, &c.Stars, &c.StarsState, &c.BonusState)
 	switch {
 	case err == nil:
 		_ = json.Unmarshal([]byte(pj), &c.Performers)
