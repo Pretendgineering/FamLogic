@@ -1,0 +1,138 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/profiles"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/store"
+)
+
+// QA-PROFILES: a gift idea about Robin leaves no trace for Robin, and a health
+// section stays out of reach of a child.
+func TestProfilesAPI(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	robin, _ := svc.CreateAccount(ctx, "Robin", pw)
+	casey, _ := svc.CreateAccount(ctx, "Casey", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := policy.Load()
+	pol := policy.NewService(db, cat, time.Now)
+	mem := map[string]string{}
+	for _, who := range []struct{ id, name, preset string }{{robin.ID, "Robin", "adult"}, {casey.ID, "Casey", "younger_child"}} {
+		inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+		m, err := gs.Accept(ctx, who.id, inv.Token, who.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mem[who.name] = m.MembershipID
+		if err := pol.SetPreset(ctx, jules.ID, cedar.GroupID, m.MembershipID, who.preset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Robin is also a Group Admin: the gift rule holds for admins too.
+	if _, err := db.Exec(`UPDATE memberships SET is_group_admin = 1 WHERE id = ?`, mem["Robin"]); err != nil {
+		t.Fatal(err)
+	}
+	master, _ := crypto.NewKey()
+	kr, err := crypto.NewKeyring(ctx, db, master, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allow := func(ctx context.Context, acc, grp, area, action string) (bool, error) {
+		d, err := pol.Check(ctx, acc, grp, area, action)
+		return d.Allowed, err
+	}
+	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Profiles: &profiles.Service{DB: db, Records: rs, Allow: allow}})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
+	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
+	base := "/v1/groups/" + cedar.GroupID
+	read := func(b []byte, v any) { _ = json.Unmarshal(b, v) }
+
+	if rec := do(h, "GET", base+"/profiles", "", nil); rec.Code != 401 {
+		t.Fatalf("no sign-in: %d", rec.Code)
+	}
+	var card Profile
+	rec := do(h, "POST", base+"/profiles", jt.Token, map[string]any{"name": "Robin", "member": mem["Robin"], "changeId": "a1"})
+	read(rec.Body.Bytes(), &card)
+	if rec.Code != 201 || card.Member != mem["Robin"] || card.Mine {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	// A child cannot write a card; a bad birthday is refused.
+	if rec := do(h, "POST", base+"/profiles", ct.Token, map[string]any{"name": "Pip", "changeId": "a2"}); rec.Code != 403 {
+		t.Fatalf("child create: %d", rec.Code)
+	}
+	if rec := do(h, "PATCH", base+"/profiles/"+card.Id, jt.Token, map[string]any{"baseRevision": 1, "birthday": "soon", "changeId": "a3"}); rec.Code != 400 {
+		t.Fatalf("bad birthday: %d", rec.Code)
+	}
+	// Gift ideas for Robin, and a health section.
+	var gifts, health ProfileSection
+	rec = do(h, "POST", base+"/profiles/"+card.Id+"/sections", jt.Token, map[string]any{"kind": "gifts", "fields": []map[string]any{{"label": "Idea", "value": "a very good kettle"}}, "changeId": "a4"})
+	read(rec.Body.Bytes(), &gifts)
+	if rec.Code != 201 {
+		t.Fatalf("gifts: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", base+"/profiles/"+card.Id+"/sections", jt.Token, map[string]any{"kind": "health", "fields": []map[string]any{{"label": "Allergies", "value": "none known"}}, "changeId": "a5"})
+	read(rec.Body.Bytes(), &health)
+	if rec.Code != 201 || !health.Sensitive {
+		t.Fatalf("health: %d %s", rec.Code, rec.Body.String())
+	}
+	// Robin: a Group Admin and the subject. Nothing of the gift list anywhere.
+	for _, path := range []string{"/profiles/" + card.Id, "/profiles", "/profile-sections/" + gifts.Id} {
+		rec := do(h, "GET", base+path, rt.Token, nil)
+		if strings.Contains(rec.Body.String(), "kettle") || strings.Contains(rec.Body.String(), gifts.Id) {
+			t.Fatalf("%s leaks the gift list: %s", path, rec.Body.String())
+		}
+	}
+	var d ProfileDetail
+	read(do(h, "GET", base+"/profiles/"+card.Id, rt.Token, nil).Body.Bytes(), &d)
+	if len(d.Sections) != 1 || d.Sections[0].Kind != "health" {
+		t.Fatalf("Robin sees %+v", d.Sections)
+	}
+	if rec := do(h, "PATCH", base+"/profile-sections/"+gifts.Id, rt.Token, map[string]any{"baseRevision": 1, "title": "x", "changeId": "a6"}); rec.Code != 404 {
+		t.Fatalf("subject edits the list: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base+"/changes?after=0", rt.Token, nil); strings.Contains(rec.Body.String(), gifts.Id) {
+		t.Fatalf("change feed names the list: %s", rec.Body.String())
+	}
+	// Casey (a child) reads the card, not the health section.
+	read(do(h, "GET", base+"/profiles/"+card.Id, ct.Token, nil).Body.Bytes(), &d)
+	for _, s := range d.Sections {
+		if s.Kind == "health" {
+			t.Fatal("a child reads the health section")
+		}
+	}
+	// Putting the subject in the list's audience is refused.
+	rec = do(h, "PUT", base+"/profile-sections/"+gifts.Id+"/audience", jt.Token, map[string]any{"audience": map[string]any{"kind": "everyone"}})
+	if rec.Code != 400 {
+		t.Fatalf("audience everyone: %d %s", rec.Code, rec.Body.String())
+	}
+	// Delete the section.
+	if rec := do(h, "DELETE", base+"/profile-sections/"+gifts.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("delete: %d", rec.Code)
+	}
+}

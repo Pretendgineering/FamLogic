@@ -2,7 +2,7 @@
 
 This is where the build stands, kept in the repository so a new session or agent can pick up with no chat history. Update it in the same pull request as any change to the facts below, and merge `main` first so two edits don't collide. Decisions with dates are in [`Decisions.md`](Decisions.md); the plan is spec [§12.9](FamLogic-Rebuild.md#slices); rules are in [`../AGENTS.md`](../AGENTS.md) and [`agents/Workflow.md`](agents/Workflow.md). If this file and GitHub disagree, GitHub issues and `main` win; fix this file.
 
-**Last updated:** 21 December 2026, during S13.
+**Last updated:** 22 December 2026, during S23.
 
 ## Where we are
 
@@ -25,7 +25,8 @@ This is where the build stands, kept in the repository so a new session or agent
 | S13 Recurrence | Approved by Taylor 21 December 2026, done (issue 133): task 1 RRULE engine in named time zones (PR 142) done; task 2 job table, leases, catch-up and the scheduler loop (PR 145) done; task 3 TIME-01 simulations through the engine (this PR). Nothing uses the engine yet: chores (S14), routines (S15), tools (S16) and calendar (S17) register handlers | |
 | S17 Calendar | Approved by Taylor 21 December 2026 (issue 151; the go-ahead came through the project coordinator from Taylor's build-order message): task 1 calendars, events, exceptions and splits on the server (PR 152) done; task 2 API, contract and layer preferences, migration 0027 (PR 163) done; task 3 web calendar screens and the event colour tokens (PR 166) done; task 4 per-calendar sharing at View, Contribute, Edit and Manage, with a Sharing dialog, migration 0030 (PR 168) done; task 5 invitations and RSVP, migration 0033 (PR 170) done; task 6 reminders on the job engine, migration 0035 (PR 173) done; task 7 .ics download and private feed links, migration 0039 (PR 177) done; task 8 outside calendars by link, migration 0041 (this PR); next: two-way CalDAV with app passwords, guest event pages (06R) | |
 | Joining a group (follow-up to S04, spec 06B) | A second person can get an account and join: invite link from the web People card, Join screen, `POST /v1/invitations/join`, role change per member; an invitation can set the starting role and require admin approval (migration 0041). QR picture and Android screens still to come | Android thread |
-| S12, S15, S16, S18 to S37 | not started | |
+| S23 Profiles | Started 22 December 2026 on the go-ahead that came through the project coordinator from Taylor's "continue with whatever is next" message (issue to be opened with the first pull request): task 1 profile cards and sections on the server, API and capability area (this PR); next: task 2 web screens, then Care Cards, pets, contacts, photos | Taylor to confirm or stop; `profiles` preset values are Proposed |
+| S12, S15, S16, S18 to S22, S24 to S37 | not started | |
 
 Nothing is released. The only server is the test build; no end user can install it yet.
 
@@ -41,7 +42,7 @@ Partly. The container serves the web app, and in a browser you can already do fi
 
 ## What exists in the server (`server/internal`)
 
-`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, migrations 0001 to 0041 (0041 is calendar sources; 0028, 0029 and 0031 are chores, 0030 is record shares, 0033 is calendar invitations, 0034 is rewards, 0035 is calendar reminders, 0036 is habits, 0037 is chore trades, 0038 is seasons and fairness, 0039 is calendar feeds, 0040 is invitation role and approval; 0032 is skipped on purpose and stays unused, because the migrator only applies versions above a database's highest); **next free number is 0042. Check `main` and open pull requests before using one**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `rewards` (S14: star ledger, catalog, redemptions), `calendar` (S17: calendars, events, occurrences), `jobs` (S13: RRULE engine, durable job table, leases, catch-up), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
+`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, migrations 0001 to 0041 (0041 is calendar sources; 0028, 0029 and 0031 are chores, 0030 is record shares, 0033 is calendar invitations, 0034 is rewards, 0035 is calendar reminders, 0036 is habits, 0037 is chore trades, 0038 is seasons and fairness, 0039 is calendar feeds, 0040 is invitation role and approval; 0032 is skipped on purpose and stays unused, because the migrator only applies versions above a database's highest); **next free number is 0042. Check `main` and open pull requests before using one**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `rewards` (S14: star ledger, catalog, redemptions), `calendar` (S17: calendars, events, occurrences), `profiles` (S23: cards and sections), `jobs` (S13: RRULE engine, durable job table, leases, catch-up), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
 
 ## Priorities and order (Taylor, 21 December 2026)
 

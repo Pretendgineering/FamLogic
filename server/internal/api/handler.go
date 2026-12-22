@@ -96,6 +96,8 @@ type Deps struct {
 	Home Home
 	// Tasks serves tasks. Nil leaves them off.
 	Tasks TaskService
+	// Profiles serves profile cards and their sections. Nil leaves them off.
+	Profiles ProfileService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
 	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
@@ -148,6 +150,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks)
+		}
+		if d.Profiles != nil && d.Groups != nil {
+			profileRoutes(mux, d.Identity, d.Groups, d.Profiles)
 		}
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)

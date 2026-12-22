@@ -136,3 +136,41 @@ func (s *Service) AddReaders(ctx context.Context, group, id string, members []st
 		return err
 	})
 }
+
+// ReplaceAudience sets who may read a record, for server-side modules that
+// keep their own rule about it (a profile section hidden from its subject). The
+// caller has already checked that the person may change sharing, and never
+// takes the audience from a client unchecked. The owner always keeps access.
+// A record that was private becomes shared.
+func (s *Service) ReplaceAudience(ctx context.Context, group, id string, aud policy.Audience) error {
+	return s.write(ctx, group, func(tx *sql.Tx) error {
+		c, err := s.loadRow(ctx, tx, id)
+		if err != nil || c.group != group || c.deleted.Valid {
+			return ErrNotFound
+		}
+		el, err := s.eligible(ctx, tx, group)
+		if err != nil {
+			return err
+		}
+		known := map[string]bool{}
+		for _, e := range el {
+			known[e] = true
+		}
+		if err := aud.Validate(known); err != nil {
+			return err
+		}
+		class := c.class
+		if class == ClassPrivate {
+			class = ClassShared
+			if err := s.reclass(ctx, tx, c, class); err != nil {
+				return err
+			}
+		}
+		blob, _ := json.Marshal(aud)
+		if _, err := tx.ExecContext(ctx, `UPDATE records SET class = ?, audience = ?, updated_at = ? WHERE id = ?`, class, string(blob), stamp(s.now()), id); err != nil {
+			return err
+		}
+		_, err = journal.Append(ctx, tx, group, c.family+".shared", id, s.now())
+		return err
+	})
+}

@@ -80,6 +80,12 @@ areas:
   - id: tasks
     label: "Tasks"
     actions: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
+  # Profiles (S23, spec 06AP). Preset values follow the prototype (everyone sees
+  # profiles; adults change anyone's; older children and grandparents their own)
+  # and are Proposed until Taylor approves them.
+  - id: profiles
+    label: "Profiles"
+    actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share, manage_area]
   - id: rewards
     label: "Rewards and stars"
     actions: [view, view_all, request, approve, adjust, manage_catalog, manage_area]
@@ -105,6 +111,7 @@ presets:
       calendar: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, restore]
       board: [view, interact, create_shared, edit_own, edit_shared, delete_own, restore]
       tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
+      profiles: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
       rewards: [view, view_all, request, approve, adjust, manage_catalog]
       chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       shopping: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, restore]
@@ -117,6 +124,7 @@ presets:
       calendar: [view, interact, create_personal, edit_own, delete_own, restore]
       board: [view, interact, edit_own, delete_own, restore]
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
+      profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete, edit_own, delete_own, restore]
       shopping: [view, interact, edit_own, delete_own, restore]
@@ -129,6 +137,7 @@ presets:
       calendar: [view, interact, create_personal, edit_own]
       board: [view, interact]
       tasks: [view, complete]
+      profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]
@@ -141,6 +150,7 @@ presets:
       calendar: [view]
       board: [view]
       tasks: [view, complete]
+      profiles: [view]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view]
@@ -151,6 +161,7 @@ presets:
       calendar: [view, interact]
       board: [view, interact]
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
+      profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]
