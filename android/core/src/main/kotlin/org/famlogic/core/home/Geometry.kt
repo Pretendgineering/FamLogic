@@ -23,7 +23,8 @@ enum class Surface(val id: String) {
 }
 
 /** One tile on the Home grid. Columns and rows count from zero. */
-data class TileItem(val id: String, val tile: String, val w: Int, val h: Int, val col: Int, val row: Int)
+/** [settings] are this tile's own settings (as the catalog declares them); kept as they are so a client never drops what another set. */
+data class TileItem(val id: String, val tile: String, val w: Int, val h: Int, val col: Int, val row: Int, val settings: Map<String, Any> = emptyMap())
 
 data class HomeGrid(val columns: Int, val pageRows: Int, val items: List<TileItem>) {
     /** Pages that hold a tile (at least one). */

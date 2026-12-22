@@ -84,6 +84,25 @@ class HomeEditorTest {
         assertEquals("clock", b.saves.single().second.items.single().tile)
     }
 
+    @Test fun settingsSetElsewhereSurviveMovingAndCanBeChangedHere() {
+        val src = mapOf<String, Any>("mode" to "groups", "groups" to listOf("g1"))
+        val grid = HomeGrid(4, 6, listOf(TileItem("a", "clock", 2, 1, 0, 0, mapOf("hour24" to true)), TileItem("t", "tasks.mine", 2, 2, 0, 1, mapOf("source" to src))))
+        val b = Backend(SavedHome(2, false, grid))
+        val e = editor(b)
+        e.load("g", Surface.Phone, UiMode.Standard)
+        e.arrange(true)
+        e.nudge("t", 2, 0)
+        // Moving keeps every setting, including ones this client has no screen for.
+        assertEquals(mapOf("source" to src), b.saves.last().second.items.first { it.id == "t" }.settings)
+        e.setSetting("a", "hour24", false)
+        assertEquals(mapOf("hour24" to false), b.saves.last().second.items.first { it.id == "a" }.settings)
+        assertEquals("Clock changed.", e.ready().announce)
+        // Back to the default removes the key, and leaves the other tiles alone.
+        e.setSetting("a", "hour24", null)
+        assertEquals(emptyMap<String, Any>(), b.saves.last().second.items.first { it.id == "a" }.settings)
+        assertEquals(mapOf("source" to src), b.saves.last().second.items.first { it.id == "t" }.settings)
+    }
+
     @Test fun movingSavesWithTheRightVersionAndUndoRestoresExactly() {
         val b = Backend(SavedHome(3, false, two))
         val e = editor(b)
