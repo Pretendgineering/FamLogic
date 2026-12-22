@@ -14,6 +14,11 @@ import org.famlogic.core.api.models.AddMaintenanceReadingRequest
 import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
 import org.famlogic.core.api.models.CreateMaintenanceRuleRequest
 import org.famlogic.core.api.models.HomeFeature
+import org.famlogic.core.api.models.MaintenanceDocument
+import org.famlogic.core.api.models.MaintenanceRenewal
+import org.famlogic.core.api.models.AddMaintenanceDocumentRequest
+import org.famlogic.core.api.models.RenewMaintenanceRenewalRequest
+import org.famlogic.core.api.models.AddMaintenanceRenewalRequest
 import org.famlogic.core.api.models.LogMaintenanceServiceRequest
 import org.famlogic.core.api.models.SetHomeFeatureRequest
 import org.famlogic.core.api.models.MaintenanceAsset
@@ -77,6 +82,11 @@ interface MaintenanceBackend {
     suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest)
     suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest)
     suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest)
+    suspend fun renewals(groupId: String, assetId: String): List<MaintenanceRenewal> = emptyList()
+    suspend fun addRenewal(groupId: String, assetId: String, request: AddMaintenanceRenewalRequest): Unit = error("no server")
+    suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest): Unit = error("no server")
+    suspend fun documents(groupId: String, assetId: String, query: String): List<MaintenanceDocument> = emptyList()
+    suspend fun addDocument(groupId: String, assetId: String, request: AddMaintenanceDocumentRequest): Unit = error("no server")
     suspend fun homeFeatures(groupId: String, assetId: String): List<HomeFeature> = emptyList()
     suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String): List<HomeFeature> = error("no server")
 }
@@ -92,6 +102,11 @@ object NoMaintenanceBackend : MaintenanceBackend {
 
 class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : MaintenanceBackend {
     private val api = MaintenanceApi(baseUrl, client)
+    override suspend fun renewals(groupId: String, assetId: String) = guarded { api.listMaintenanceRenewals(groupId, assetId).renewals }
+    override suspend fun addRenewal(groupId: String, assetId: String, request: AddMaintenanceRenewalRequest) { guarded { api.addMaintenanceRenewal(groupId, assetId, request) } }
+    override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest) { guarded { api.renewMaintenanceRenewal(groupId, assetId, renewalId, request) } }
+    override suspend fun documents(groupId: String, assetId: String, query: String) = guarded { api.listMaintenanceDocuments(groupId, assetId, query.ifBlank { null }).documents }
+    override suspend fun addDocument(groupId: String, assetId: String, request: AddMaintenanceDocumentRequest) { guarded { api.addMaintenanceDocument(groupId, assetId, request) } }
     override suspend fun homeFeatures(groupId: String, assetId: String) = guarded { api.listHomeFeatures(groupId, assetId).features }
     override suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String) =
         guarded { api.setHomeFeature(groupId, assetId, featureId, SetHomeFeatureRequest(ticked, changeId)).features }
@@ -120,6 +135,9 @@ sealed interface MaintenanceForm {
     data class Service(val title: String = "", val date: String = "", val meterId: String = "", val reading: String = "", val cost: String = "", val estimate: Boolean = false, val notes: String = "") : MaintenanceForm
     data class Reading(val meterId: String = "", val value: String = "", val baseline: Boolean = false) : MaintenanceForm
     data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "") : MaintenanceForm
+    data class Renewal(val kind: AddMaintenanceRenewalRequest.Kind = AddMaintenanceRenewalRequest.Kind.registration, val title: String = "", val expires: String = "") : MaintenanceForm
+    data class Renew(val renewal: MaintenanceRenewal, val expires: String = "") : MaintenanceForm
+    data class Document(val category: AddMaintenanceDocumentRequest.Category = AddMaintenanceDocumentRequest.Category.manual, val title: String = "", val url: String = "") : MaintenanceForm
 }
 
 data class MaintenanceState(
@@ -128,6 +146,10 @@ data class MaintenanceState(
     val detail: MaintenanceAssetDetail? = null,
     /** What a home may have, with what this one has ticked. Empty for other kinds of asset. */
     val features: List<HomeFeature> = emptyList(),
+    /** Things that expire (registration, insurance, an inspection) and the documents kept for this asset. */
+    val renewals: List<MaintenanceRenewal> = emptyList(),
+    val documents: List<MaintenanceDocument> = emptyList(),
+    val docQuery: String = "",
     val form: MaintenanceForm? = null,
     val busy: Boolean = false,
     val error: String = "",
@@ -162,8 +184,11 @@ class MaintenanceModel(
         val g = groupId ?: return
         try {
             val list = b.assets(g)
-            val open = _state.value.detail?.asset?.id?.let { b.detail(g, it) }
-            _state.update { it.copy(loading = false, assets = list, detail = open, error = "") }
+            val openId = _state.value.detail?.asset?.id
+            val open = openId?.let { b.detail(g, it) }
+            val rn = openId?.let { b.renewals(g, it) } ?: emptyList()
+            val dc = openId?.let { b.documents(g, it, _state.value.docQuery.trim()) } ?: emptyList()
+            _state.update { it.copy(loading = false, assets = list, detail = open, renewals = rn, documents = dc, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loading = false) }
             problem(e, "Could not load maintenance.")
@@ -177,13 +202,15 @@ class MaintenanceModel(
             try {
                 val d = b.detail(g, a.id)
                 val f = if (d.asset.kind == MaintenanceAsset.Kind.home) b.homeFeatures(g, a.id) else emptyList()
-                _state.update { it.copy(detail = d, features = f, error = "") }
+                val rn = b.renewals(g, a.id)
+                val dc = b.documents(g, a.id, "")
+                _state.update { it.copy(detail = d, features = f, renewals = rn, documents = dc, docQuery = "", error = "") }
             } catch (e: ShellProblem) { problem(e, "Could not open this.") }
         }
     }
 
     fun allAssets() {
-        _state.update { it.copy(detail = null, features = emptyList()) }
+        _state.update { it.copy(detail = null, features = emptyList(), renewals = emptyList(), documents = emptyList(), docQuery = "") }
         scope.launch { load() }
     }
 
@@ -206,6 +233,22 @@ class MaintenanceModel(
     fun startService() = _state.update { it.copy(form = MaintenanceForm.Service(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
     fun startReading() = _state.update { it.copy(form = MaintenanceForm.Reading(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
     fun startRule() = _state.update { it.copy(form = MaintenanceForm.Rule(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
+    fun startRenewal() = _state.update { it.copy(form = MaintenanceForm.Renewal()) }
+    fun startRenew(r: MaintenanceRenewal) = _state.update { it.copy(form = MaintenanceForm.Renew(r)) }
+    fun startDocument() = _state.update { it.copy(form = MaintenanceForm.Document()) }
+    fun typeDocQuery(q: String) = _state.update { it.copy(docQuery = q) }
+
+    /** Searches this asset's documents by what the server matches (title, tags, notes). */
+    fun searchDocuments() {
+        val g = groupId ?: return
+        val id = _state.value.detail?.asset?.id ?: return
+        val q = _state.value.docQuery.trim()
+        scope.launch {
+            val b = backend() ?: return@launch
+            try { _state.update { it.copy(documents = b.documents(g, id, q), error = "") } } catch (e: ShellProblem) { problem(e, "Could not search documents.") }
+        }
+    }
+
     fun cancel() = _state.update { it.copy(form = null) }
     fun edit(form: MaintenanceForm) = _state.update { it.copy(form = form) }
 
@@ -214,6 +257,9 @@ class MaintenanceModel(
         is MaintenanceForm.Asset -> f.name.isNotBlank()
         is MaintenanceForm.Service -> f.title.isNotBlank()
         is MaintenanceForm.Reading -> f.value.trim().toDoubleOrNull() != null
+        is MaintenanceForm.Renewal -> f.title.isNotBlank() && f.expires.isNotBlank()
+        is MaintenanceForm.Renew -> f.expires.isNotBlank()
+        is MaintenanceForm.Document -> f.title.isNotBlank() && f.url.isNotBlank()
         is MaintenanceForm.Rule -> f.title.isNotBlank() && (f.everyDays.trim().toIntOrNull() != null || f.everyMeter.trim().toDoubleOrNull() != null)
         null -> false
     }
@@ -244,6 +290,9 @@ class MaintenanceModel(
                         ))
                     }
                     is MaintenanceForm.Reading -> b.addReading(g, assetId ?: return@launch, AddMaintenanceReadingRequest(f.meterId, f.value.trim().toDouble(), newChangeId(), if (f.baseline) true else null))
+                    is MaintenanceForm.Renewal -> b.addRenewal(g, assetId ?: return@launch, AddMaintenanceRenewalRequest(f.kind, f.title.trim(), f.expires.trim(), newChangeId()))
+                    is MaintenanceForm.Renew -> b.renew(g, assetId ?: return@launch, f.renewal.id, RenewMaintenanceRenewalRequest(f.renewal.revision, f.expires.trim(), newChangeId()))
+                    is MaintenanceForm.Document -> b.addDocument(g, assetId ?: return@launch, AddMaintenanceDocumentRequest(f.title.trim(), newChangeId(), f.category, url = f.url.trim()))
                     is MaintenanceForm.Rule -> b.addRule(g, assetId ?: return@launch, CreateMaintenanceRuleRequest(
                         title = f.title.trim(), changeId = newChangeId(), everyDays = f.everyDays.trim().toIntOrNull(),
                         meter = if (f.everyMeter.trim().toDoubleOrNull() != null) f.meterId else null, everyMeter = f.everyMeter.trim().toDoubleOrNull(),

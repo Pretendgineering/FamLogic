@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,13 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
         org.famlogic.core.api.models.HomeFeature("gutters", "Gutters", false, emptyList()),
         org.famlogic.core.api.models.HomeFeature("smoke", "Smoke alarms", true, emptyList()),
     )
+    val renewals = mutableListOf(org.famlogic.core.api.models.MaintenanceRenewal("rn1", 1, "a1", org.famlogic.core.api.models.MaintenanceRenewal.Kind.insurance, "Car insurance", "2027-03-01", 30, "", "", emptyList()))
+    val documents = mutableListOf(org.famlogic.core.api.models.MaintenanceDocument("d1", 1, listOf("a1"), "Owner manual", org.famlogic.core.api.models.MaintenanceDocument.Category.manual, emptyList(), "https://example.test/manual", "", "", false))
+    override suspend fun renewals(groupId: String, assetId: String) = renewals.toList()
+    override suspend fun addRenewal(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddMaintenanceRenewalRequest) { log += "renewal ${request.kind.value} ${request.title} ${request.expires}" }
+    override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: org.famlogic.core.api.models.RenewMaintenanceRenewalRequest) { log += "renew $renewalId rev=${request.baseRevision} ${request.expires}" }
+    override suspend fun documents(groupId: String, assetId: String, query: String) = documents.filter { query.isBlank() || it.title.contains(query, true) }.also { if (query.isNotBlank()) log += "documents q=$query" }
+    override suspend fun addDocument(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddMaintenanceDocumentRequest) { log += "document ${request.category?.value} ${request.title} ${request.url}" }
     override suspend fun homeFeatures(groupId: String, assetId: String) = features.toList()
     override suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String): List<org.famlogic.core.api.models.HomeFeature> {
         log += "tick $featureId $ticked"
@@ -117,6 +125,32 @@ class MaintenanceTest {
         rule.onNodeWithContentDescription("Gutters").performClick()
         assertEquals(listOf("tick gutters true"), b.log)
         assertTrue(m.state.value.features.first { it.id == "gutters" }.ticked)
+    }
+
+    @Test fun expiringThingsAndDocumentsShowAndCanBeAdded() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Car insurance: 2027-03-01").assertExists()
+        rule.onNodeWithText("Owner manual (manual)").assertExists()
+        rule.onNodeWithContentDescription("Renew Car insurance").performClick()
+        rule.onNodeWithContentDescription("New expiry").performTextReplacement("2028-03-01")
+        rule.onNodeWithText("Renew", useUnmergedTree = true).assertExists()
+        m.save()
+        assertTrue(b.log.contains("renew rn1 rev=1 2028-03-01"))
+        m.startRenewal()
+        m.edit(MaintenanceForm.Renewal(title = "MOT", expires = "2027-05-01"))
+        m.save()
+        assertTrue(b.log.contains("renewal registration MOT 2027-05-01"))
+        m.startDocument()
+        assertFalse(m.canSave(m.state.value.form))
+        m.edit(MaintenanceForm.Document(title = "Warranty", url = "https://example.test/w"))
+        m.save()
+        assertTrue(b.log.contains("document manual Warranty https://example.test/w"))
+        m.typeDocQuery("manual")
+        m.searchDocuments()
+        assertEquals(listOf("Owner manual"), m.state.value.documents.map { it.title })
     }
 
     @Test fun aVehicleHasNoHomeList() {

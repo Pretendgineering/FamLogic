@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
@@ -57,6 +60,23 @@ fun MaintenanceCard(model: MaintenanceModel) {
                         FamText(f.label, modifier = Modifier.weight(1f))
                     }
                 }
+                FamText("Expires", weight = FontWeight.SemiBold)
+                if (s.renewals.isEmpty()) FamText("Nothing recorded. Add registration, insurance or an inspection to be reminded before it runs out.", style = FamTextStyle.Hint, color = c.muted)
+                for (r in s.renewals) {
+                    FamText("${r.title}: ${r.expires}")
+                    FamButton("Renew", { model.startRenew(r) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Renew ${r.title}" })
+                }
+                FamButton("Add something that expires", { model.startRenewal() }, kind = ButtonKind.Secondary)
+                FamText("Documents", weight = FontWeight.SemiBold)
+                FamField("Search documents", s.docQuery, model::typeDocQuery)
+                FamButton("Search", { model.searchDocuments() }, kind = ButtonKind.Secondary)
+                if (s.documents.isEmpty()) FamText("Keep manuals, warranties, receipts and links here.", style = FamTextStyle.Hint, color = c.muted)
+                val links = LocalUriHandler.current
+                for (doc in s.documents) {
+                    FamText("${doc.title} (${doc.category.value})")
+                    if (doc.url.isNotEmpty()) FamButton("Open", { runCatching { links.openUri(doc.url) } }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Open ${doc.title}" })
+                }
+                FamButton("Add a document", { model.startDocument() }, kind = ButtonKind.Secondary)
                 FamText("History", weight = FontWeight.SemiBold)
                 if (d.history.isEmpty()) FamText("No service logged yet.", style = FamTextStyle.Hint, color = c.muted)
                 for (e in d.history) FamText(MaintenanceWords.historyLine(e))
@@ -126,6 +146,31 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
             FamField("Reading", form.value, { model.edit(form.copy(value = it)) }, keyboardType = KeyboardType.Decimal)
             FamChoice("The meter was replaced or corrected (adds no use)", selected = form.baseline, onSelect = { model.edit(form.copy(baseline = !form.baseline)) })
             Buttons(model, "Save", ok, busy)
+        }
+        is MaintenanceForm.Renewal -> {
+            FamText("Add something that expires", style = FamTextStyle.Card)
+            FamText("Kind", weight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for (k in org.famlogic.core.api.models.AddMaintenanceRenewalRequest.Kind.values()) FamButton(k.value.replaceFirstChar(Char::uppercase), { model.edit(form.copy(kind = k)) }, kind = if (form.kind == k) ButtonKind.Primary else ButtonKind.Secondary)
+            }
+            FamField("Name", form.title, { model.edit(form.copy(title = it.take(200))) })
+            FamDateTimeField("Expires", form.expires, { model.edit(form.copy(expires = it)) }, dateOnly = true)
+            Buttons(model, "Add", ok, busy)
+        }
+        is MaintenanceForm.Renew -> {
+            FamText("Renew ${form.renewal.title}", style = FamTextStyle.Card)
+            FamDateTimeField("New expiry", form.expires, { model.edit(form.copy(expires = it)) }, dateOnly = true)
+            Buttons(model, "Renew", ok, busy)
+        }
+        is MaintenanceForm.Document -> {
+            FamText("Add a document", style = FamTextStyle.Card)
+            FamText("Kind", weight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for (k in org.famlogic.core.api.models.AddMaintenanceDocumentRequest.Category.values()) FamButton(k.value.replaceFirstChar(Char::uppercase), { model.edit(form.copy(category = k)) }, kind = if (form.category == k) ButtonKind.Primary else ButtonKind.Secondary)
+            }
+            FamField("Name", form.title, { model.edit(form.copy(title = it.take(200))) })
+            FamField("A web address", form.url, { model.edit(form.copy(url = it.trim())) }, keyboardType = KeyboardType.Uri)
+            Buttons(model, "Keep", ok, busy)
         }
         is MaintenanceForm.Rule -> {
             FamText("Plan a job", style = FamTextStyle.Card)
