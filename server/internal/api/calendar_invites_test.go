@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -84,5 +85,61 @@ func TestCalendarRemindersAPI(t *testing.T) {
 	_ = json.Unmarshal(do(h, "GET", g+"/events/"+e.Id, fx.rt.Token, nil).Body.Bytes(), &got)
 	if len(got.Reminders) != 1 || got.Reminders[0] != 15 {
 		t.Fatalf("%+v", got.Reminders)
+	}
+}
+
+func TestCalendarFeedsAndDownloadsAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	var e CalendarEvent
+	_ = json.Unmarshal(do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Dentist", "start": "2026-12-28T10:00:00", "zone": "UTC", "changeId": "e1"}).Body.Bytes(), &e)
+
+	rec := do(h, "GET", g+"/events/"+e.Id+"/ics", fx.rt.Token, nil)
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "text/calendar; charset=utf-8" || !strings.Contains(rec.Body.String(), "SUMMARY:Dentist") {
+		t.Fatalf("download: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/events/"+e.Id+"/ics", fx.jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("someone else downloaded a private event: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/calendars/"+cal.Id+"/ics", fx.jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("someone else downloaded a private calendar: %d", rec.Code)
+	}
+
+	var made CalendarFeedCreated
+	rec = do(h, "POST", g+"/calendar/feeds", fx.rt.Token, map[string]any{"name": "Phone"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &made)
+	if rec.Code != 201 || !strings.HasPrefix(made.Path, "/v1/feeds/calendar/cf_") {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/calendar/feeds", fx.rt.Token, map[string]any{"name": ""}); rec.Code != 400 {
+		t.Fatalf("unnamed feed: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/calendar/feeds", fx.jt.Token, map[string]any{"name": "x", "calendarId": cal.Id}); rec.Code != 404 {
+		t.Fatalf("a feed of someone else's private calendar: %d", rec.Code)
+	}
+	// The secret is the credential: no sign-in, and it reads as Robin.
+	rec = do(h, "GET", made.Path, "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "SUMMARY:Dentist") {
+		t.Fatalf("fetch: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", "/v1/feeds/calendar/cf_wrong", "", nil); rec.Code != 404 {
+		t.Fatalf("wrong secret: %d", rec.Code)
+	}
+	var list CalendarFeedList
+	rec = do(h, "GET", g+"/calendar/feeds", fx.rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if rec.Code != 200 || len(list.Feeds) != 1 || list.Feeds[0].LastUsedAt == nil || strings.Contains(rec.Body.String(), "cf_") {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", g+"/calendar/feeds/"+list.Feeds[0].Id, fx.jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("someone else revoked it: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/calendar/feeds/"+list.Feeds[0].Id, fx.rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("revoke: %d", rec.Code)
+	}
+	if rec := do(h, "GET", made.Path, "", nil); rec.Code != 404 {
+		t.Fatalf("a revoked feed still answers: %d", rec.Code)
 	}
 }

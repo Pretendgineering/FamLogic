@@ -3,6 +3,7 @@
   // much to change: this date, this and the ones after it, or all of them.
   import { untrack } from 'svelte';
   import { Api, ApiError, type Calendar, type CalendarEvent, type CalendarOccurrence } from '../api/client';
+  import { fileNameOf, saveText } from '../lib/download';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -170,6 +171,13 @@
       busy = false;
     }
   }
+  async function downloadEvent() {
+    try {
+      saveText(fileNameOf(loaded!.title, 'ics'), await api.eventIcs(groupId, loaded!.id));
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not download that event.';
+    }
+  }
   async function remove() {
     if (!confirmDelete) return void (confirmDelete = true);
     busy = true;
@@ -255,6 +263,7 @@
   {#snippet actions()}
     <Button {busy} onclick={() => save(warn !== '')}>{warn ? 'Save anyway' : init ? 'Save' : 'Add event'}</Button>
     {#if loaded && recurring && key}<Button variant="secondary" {busy} onclick={cancelDate}>Cancel this date</Button>{/if}
+    {#if loaded}<Button variant="secondary" onclick={downloadEvent}>Download .ics</Button>{/if}
     {#if loaded}<Button variant="danger" {busy} onclick={remove}>{confirmDelete ? 'Delete all dates. Sure?' : recurring ? 'Delete all' : 'Delete'}</Button>{/if}
     <Button variant="secondary" onclick={onclose}>Close</Button>
   {/snippet}

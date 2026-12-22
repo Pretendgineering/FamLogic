@@ -3480,6 +3480,223 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/ics:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: downloadCalendarEventIcs
+      summary: Download one event as an .ics file
+      description: Only what I can read in the calendar is written; guest lists and sharing are never included. Works without any outside server.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: An iCalendar file (RFC 5545).
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendars/{calendarId}/ics:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: downloadCalendarIcs
+      summary: Download a calendar's events as an .ics file
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: An iCalendar file (RFC 5545).
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/feeds:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarFeeds
+      summary: My private calendar feeds
+      description: Without their secrets, which are shown once when a feed is made.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My live feeds.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createCalendarFeed
+      summary: Make a private, read-only feed link
+      description: A secret link for another calendar app. It reads as me each time it is fetched, so what I can no longer see leaves it, and it stops when I leave the group. The secret is returned once.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCalendarFeedRequest'
+      responses:
+        '201':
+          description: The feed and its secret path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedCreated'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/feeds/{feedId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: feedId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: revokeCalendarFeed
+      summary: Stop a feed
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Revoked; its link stops working at once.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/feeds/calendar/{secret}:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: fetchCalendarFeed
+      summary: A private calendar feed, for calendar apps
+      description: The secret in the path is the credential. A wrong, revoked or expired secret is a 404 whatever the reason.
+      tags: [calendar]
+      security: []
+      responses:
+        '200':
+          description: An iCalendar file (RFC 5545).
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '404':
+          description: No such group, calendar or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/layers:
     parameters:
       - name: groupId
@@ -7577,6 +7794,49 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarInvitation'
+    CalendarFeed:
+      type: object
+      required: [id, name, calendarId, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        calendarId:
+          type: string
+          description: Empty for everything I can read.
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    CalendarFeedList:
+      type: object
+      required: [feeds]
+      properties:
+        feeds:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarFeed'
+    CreateCalendarFeedRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        calendarId:
+          type: string
+          description: Limit the feed to one calendar; omit for everything I can read.
+    CalendarFeedCreated:
+      type: object
+      required: [feed, path]
+      properties:
+        feed:
+          $ref: '#/components/schemas/CalendarFeed'
+        path:
+          type: string
+          description: The secret path on this server (for example /v1/feeds/calendar/cf_...). Shown once; put the server's own address in front of it.
     CalendarShareRule:
       type: object
       required: [member]
