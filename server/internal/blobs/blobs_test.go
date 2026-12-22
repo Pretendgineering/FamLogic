@@ -371,3 +371,35 @@ func TestSweepRemovesWhatNobodyCanReach(t *testing.T) {
 		t.Fatalf("closed group sweep: %d %v", n, err)
 	}
 }
+
+// A record removed for good, by the bin or by the retention purge, takes its
+// files with it: the sweep removes any attached file whose record is gone, so
+// no module has to remember to do it.
+func TestSweepRemovesFilesOfRecordsRemovedForGood(t *testing.T) {
+	f, ctx := newFx(t)
+	b, err := f.s.Put(ctx, f.jules, "document", "a.png", bytes.NewReader(png))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Attach(ctx, f.jules, b.ID, f.shared); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.s.Sweep(ctx); err != nil || n != 0 {
+		t.Fatalf("sweep with the record alive: %d %v", n, err)
+	}
+	if err := f.rs.Delete(ctx, f.jules, f.shared); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.s.Sweep(ctx); n != 0 {
+		t.Fatalf("a record in the bin keeps its file: swept %d", n)
+	}
+	if err := f.rs.PermanentDelete(ctx, f.jules, f.shared, true); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.s.Sweep(ctx); err != nil || n != 1 {
+		t.Fatalf("sweep after removal for good: %d %v", n, err)
+	}
+	if _, _, err := f.s.Open(ctx, f.jules, b.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("file still readable: %v", err)
+	}
+}

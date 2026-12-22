@@ -374,4 +374,17 @@ func TestDocumentsLinkSearchAndReceiptsFollowCosts(t *testing.T) {
 	if err != nil || len(ds) != 1 || ds[0].Receipt {
 		t.Fatalf("teen sees %+v %v", ds, err)
 	}
+	// Removing: the adult may, the teen may not; it leaves the list.
+	if err := f.t.RemoveDocument(ctx, f.mo, man.ID); err == nil {
+		t.Fatal("a teen removed a document")
+	}
+	if err := f.t.RemoveDocument(ctx, f.robin, man.ID); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if ds, _ := f.t.Documents(ctx, f.robin, a1.ID, ""); len(ds) != 1 {
+		t.Fatalf("after removing: %d documents", len(ds))
+	}
+	if err := f.t.RemoveDocument(ctx, f.robin, a1.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("removing an asset as a document: %v", err)
+	}
 }

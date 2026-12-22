@@ -176,3 +176,14 @@ func (s *Service) Documents(ctx context.Context, a Actor, asset, query string) (
 	})
 	return out, nil
 }
+
+// RemoveDocument puts a document in the recycle bin, where it can be restored.
+// Its file goes only when the bin is emptied for good (the file sweep removes
+// files whose record is gone). Receipts need the cost permission to remove.
+func (s *Service) RemoveDocument(ctx context.Context, a Actor, docID string) error {
+	r, err := s.Records.Get(ctx, a, docID)
+	if err != nil || str(r.Payload, "type") != typeDocument {
+		return ErrNotFound
+	}
+	return s.Records.Delete(ctx, a, docID)
+}

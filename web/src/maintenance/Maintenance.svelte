@@ -165,6 +165,7 @@
       error = e instanceof ApiError ? e.message : 'Could not open this document.';
     }
   }
+  const removeDocument = (d: MaintenanceDocument) => run(() => api.removeMaintenanceDocument(group.groupId, detail!.asset.id, d.id), 'Could not remove this document.');
   async function searchDocuments() {
     try {
       docs = (await api.maintenanceDocuments(group.groupId, detail!.asset.id, docQuery.trim())).documents;
@@ -224,7 +225,7 @@
     {:else}
       <ul>
         {#each docs as d (d.id)}
-          <li>{d.title} ({d.category}) <Button variant="secondary" onclick={() => openDocument(d)}>Open</Button></li>
+          <li>{d.title} ({d.category}) <Button variant="secondary" onclick={() => openDocument(d)}>Open</Button> <Button variant="secondary" onclick={() => removeDocument(d)}>Remove</Button></li>
         {/each}
       </ul>
     {/if}
