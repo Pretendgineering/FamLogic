@@ -1,0 +1,1 @@
+| S09 Design system | Approved by Taylor 21 December 2026, in progress (issue 108): task 1 design tokens (PR 114) done; task 2 web components (PR 115) done; task 3 web shell on the design system (PR 116) done; task 4 Android tokens done with task 1; task 5 accessibility checks (this PR) | Taylor's review of the proposed token values; S10 needs a go-ahead |
