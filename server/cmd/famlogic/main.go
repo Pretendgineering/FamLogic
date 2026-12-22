@@ -28,6 +28,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -39,6 +40,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/push"
+	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/recoverykit"
 	"github.com/pretendgineering/famlogic/server/internal/retention"
@@ -196,6 +198,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		fetcher = &safefetch.Fetcher{}
 	}
 	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: fetcher} // Notify is set below, once the outbox exists
+	feedSvc := &feed.Service{Records: recordsSvc}
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
@@ -217,6 +220,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
+	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
 		if toolID == timers.Tool {
@@ -263,7 +267,40 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go vaultRunner.Run(ctx)
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Maintenance: maintSvc, Blobs: blobSvc, Vault: vaultEngine, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: console, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal(), Demo: cfg.Demo}),
+		Handler: api.Handler(api.Deps{
+			Version:            version.Version,
+			Checks:             checks(db, layout),
+			Identity:           ids,
+			Groups:             groupSvc,
+			Policy:             policySvc,
+			Live:               live.Source{DB: db},
+			Push:               pushSvc,
+			Unread:             outbox,
+			Changes:            recordsSvc,
+			Home:               homeSvc,
+			Tasks:              taskSvc,
+			Profiles:           profileSvc,
+			Maintenance:        maintSvc,
+			Blobs:              blobSvc,
+			Vault:              vaultEngine,
+			Chores:             choreSvc,
+			Rewards:            rewardSvc,
+			Timers:             timerSvc,
+			Recipes:            recipeSvc,
+			Timelines:          timelineSvc,
+			WakeClock:          wakeSvc,
+			Routines:           routineSvc,
+			Tools:              toolSvc,
+			Calendar:           calendarSvc,
+			Feed:               feedSvc,
+			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
+			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},
+			BackupDestinations: destSvc,
+			Console:            console,
+			Web:                webui.Handler(),
+			SetupPassword:      cfg.SetupPassword.Reveal(),
+			Demo:               cfg.Demo,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)
