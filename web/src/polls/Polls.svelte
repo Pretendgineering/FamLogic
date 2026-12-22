@@ -112,15 +112,13 @@
         <p class="quiet">{whenText(p)}{p.multiple ? ' · Choose as many as you like' : ''}</p>
         <ul>
           {#each p.options as o (o.id)}
-            {@const mine = p.myChoices.includes(o.id)}
-            {@const pct = percent(o.votes, p.voterCount)}
-            <li class:mine>
-              <button class="opt" type="button" role={p.multiple ? 'checkbox' : 'radio'} aria-checked={mine} disabled={!p.canVote || busy === p.id} onclick={() => choose(p, o.id)}>
-                <span class="mark" aria-hidden="true">{mine ? (p.multiple ? '\u2611' : '\u25C9') : p.multiple ? '\u2610' : '\u25CB'}</span>
+            <li class={p.myChoices.includes(o.id) ? 'mine' : ''}>
+              <button class="opt" type="button" role={p.multiple ? 'checkbox' : 'radio'} aria-checked={p.myChoices.includes(o.id)} disabled={!p.canVote || busy === p.id} onclick={() => choose(p, o.id)}>
+                <span class="mark" aria-hidden="true">{p.myChoices.includes(o.id) ? (p.multiple ? '\u2611' : '\u25C9') : p.multiple ? '\u2610' : '\u25CB'}</span>
                 <span class="text">{o.text}</span>
-                {#if p.resultsVisible}<span class="count">{o.votes ?? 0} · {pct}%</span>{/if}
+                {#if p.resultsVisible}<span class="count">{o.votes ?? 0} · {percent(o.votes, p.voterCount)}%</span>{/if}
               </button>
-              {#if p.resultsVisible}<div class="bar" aria-hidden="true"><span style={`width:${pct}%`}></span></div>{/if}
+              {#if p.resultsVisible}<div class="bar" aria-hidden="true"><span style={`width:${percent(o.votes, p.voterCount)}%`}></span></div>{/if}
               {#if o.voters && o.voters.length > 0}<p class="quiet who">{o.voters.map(nameOf).join(', ')}</p>{/if}
             </li>
           {/each}
