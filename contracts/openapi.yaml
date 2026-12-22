@@ -3681,6 +3681,132 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/sources:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: followOutsideCalendar
+      summary: Follow an outside calendar by link
+      description: Reads an .ics or webcal:// address once to check it, then keeps a private read-only calendar up to date from it (about every three hours, keeping the last good copy). The server refuses addresses that lead to private or local places. Share the new calendar like any other.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FollowCalendarRequest'
+      responses:
+        '201':
+          description: The new calendar and how its source is doing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowedCalendar'
+        '400':
+          description: Not valid, or the address could not be used.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendars/{calendarId}/source:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendarSource
+      summary: How an outside calendar is doing
+      description: The address itself is given only to people who manage the calendar.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarSource'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such calendar, or it has no outside source, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: refreshCalendarSource
+      summary: Check an outside calendar now
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The source after checking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarSource'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such calendar, or it has no outside source, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/feeds/{feedId}:
     parameters:
       - name: groupId
@@ -8041,6 +8167,53 @@ components:
         path:
           type: string
           description: The secret path on this server (for example /v1/feeds/calendar/cf_...). Shown once; put the server's own address in front of it.
+    FollowCalendarRequest:
+      type: object
+      required: [name, url, changeId]
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+          description: An https:// or webcal:// address of an iCalendar file.
+        color:
+          type: string
+          enum: [red, orange, yellow, green, teal, blue, indigo, purple, pink, brown, gray]
+        changeId:
+          type: string
+    CalendarSource:
+      type: object
+      required: [calendarId, host, events, skipped, lastError]
+      properties:
+        calendarId:
+          type: string
+        host:
+          type: string
+        url:
+          type: string
+          description: The full address, only for people who manage the calendar.
+        lastCheckedAt:
+          type: string
+          format: date-time
+        lastOkAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+          description: Empty when the last check worked.
+        events:
+          type: integer
+        skipped:
+          type: integer
+          description: Entries in the file that could not be carried over.
+    FollowedCalendar:
+      type: object
+      required: [calendar, source]
+      properties:
+        calendar:
+          $ref: '#/components/schemas/Calendar'
+        source:
+          $ref: '#/components/schemas/CalendarSource'
     CalendarShareRule:
       type: object
       required: [member]

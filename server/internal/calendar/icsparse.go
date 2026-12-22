@@ -1,0 +1,338 @@
+package calendar
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/jobs"
+)
+
+// Imported is one event read from an outside iCalendar file, ready to be
+// stored as an event on a read-only calendar.
+type Imported struct {
+	UID        string
+	Title      string
+	Notes      string
+	Location   string
+	Start, End string
+	Zone       string
+	Rule       string
+	ExDates    []string
+	RDates     []string
+}
+
+// ParseResult is what reading an outside calendar produced. Skipped counts
+// components that were not stored, so a person can be told.
+type ParseResult struct {
+	Events  []Imported
+	Skipped int
+}
+
+// Limits keep one outside calendar from filling the database.
+const (
+	MaxImportBytes  = 5 << 20
+	MaxImportEvents = 5000
+)
+
+type icsProp struct {
+	name   string
+	params map[string]string
+	value  string
+}
+
+func unfoldICS(data string) []string {
+	data = strings.ReplaceAll(strings.ReplaceAll(data, "\r\n", "\n"), "\r", "\n")
+	var out []string
+	for _, l := range strings.Split(data, "\n") {
+		if (strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")) && len(out) > 0 {
+			out[len(out)-1] += l[1:]
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+func parseProp(l string) (icsProp, bool) {
+	// The name and parameters end at the first colon outside quotes.
+	inQ, cut := false, -1
+	for i := 0; i < len(l); i++ {
+		switch l[i] {
+		case '"':
+			inQ = !inQ
+		case ':':
+			if !inQ {
+				cut = i
+			}
+		}
+		if cut >= 0 {
+			break
+		}
+	}
+	if cut <= 0 {
+		return icsProp{}, false
+	}
+	head, value := l[:cut], l[cut+1:]
+	parts := splitParams(head)
+	p := icsProp{name: strings.ToUpper(parts[0]), params: map[string]string{}, value: value}
+	for _, kv := range parts[1:] {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			p.params[strings.ToUpper(k)] = strings.Trim(v, `"`)
+		}
+	}
+	return p, true
+}
+
+func splitParams(s string) []string {
+	var out []string
+	inQ, start := false, 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '"':
+			inQ = !inQ
+		case ';':
+			if !inQ {
+				out = append(out, s[start:i])
+				start = i + 1
+			}
+		}
+	}
+	return append(out, s[start:])
+}
+
+func unescapeText(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) {
+			i++
+			switch s[i] {
+			case 'n', 'N':
+				b.WriteByte('\n')
+			default:
+				b.WriteByte(s[i])
+			}
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+// icsValue turns an iCalendar date or date-time into a wall-clock string in
+// the zone the event will use. A time in UTC is kept in UTC; a floating time
+// takes fallback.
+func icsValue(p icsProp, fallback string) (local, zone string, err error) {
+	v := strings.TrimSpace(p.value)
+	if p.params["VALUE"] == "DATE" || len(v) == 8 {
+		t, e := time.Parse("20060102", v)
+		if e != nil {
+			return "", "", fmt.Errorf("bad date %q", v)
+		}
+		return t.Format("2006-01-02"), "", nil
+	}
+	utc := strings.HasSuffix(v, "Z")
+	t, e := time.Parse("20060102T150405", strings.TrimSuffix(v, "Z"))
+	if e != nil {
+		return "", "", fmt.Errorf("bad time %q", v)
+	}
+	switch {
+	case utc:
+		zone = "UTC"
+	case p.params["TZID"] != "":
+		zone = p.params["TZID"]
+		if _, e := jobs.LoadZone(zone); e != nil {
+			return "", "", fmt.Errorf("unknown time zone %q", zone)
+		}
+	default:
+		zone = fallback
+	}
+	return t.Format("2006-01-02T15:04:05"), zone, nil
+}
+
+func icsDuration(v string) (time.Duration, bool) {
+	v = strings.TrimSpace(v)
+	neg := strings.HasPrefix(v, "-")
+	v = strings.TrimLeft(v, "+-")
+	if !strings.HasPrefix(v, "P") {
+		return 0, false
+	}
+	v = v[1:]
+	var d time.Duration
+	num := ""
+	inTime := false
+	for _, c := range v {
+		switch {
+		case c == 'T':
+			inTime = true
+		case c >= '0' && c <= '9':
+			num += string(c)
+		default:
+			n, err := strconv.Atoi(num)
+			if err != nil {
+				return 0, false
+			}
+			num = ""
+			switch {
+			case c == 'W':
+				d += time.Duration(n) * 7 * 24 * time.Hour
+			case c == 'D':
+				d += time.Duration(n) * 24 * time.Hour
+			case c == 'H' && inTime:
+				d += time.Duration(n) * time.Hour
+			case c == 'M' && inTime:
+				d += time.Duration(n) * time.Minute
+			case c == 'S' && inTime:
+				d += time.Duration(n) * time.Second
+			default:
+				return 0, false
+			}
+		}
+	}
+	if neg {
+		d = -d
+	}
+	return d, true
+}
+
+// ParseICS reads the events of an outside iCalendar file. fallbackZone is
+// used for times with no zone. Components it cannot represent (changed single
+// dates, unknown zones, broken rules) are counted, not guessed.
+func ParseICS(data []byte, fallbackZone string) (ParseResult, error) {
+	if len(data) > MaxImportBytes {
+		return ParseResult{}, fmt.Errorf("%w: the calendar is larger than %d MB", ErrBad, MaxImportBytes>>20)
+	}
+	lines := unfoldICS(string(data))
+	if len(lines) == 0 || !strings.EqualFold(strings.TrimSpace(lines[0]), "BEGIN:VCALENDAR") {
+		return ParseResult{}, fmt.Errorf("%w: that address did not return an iCalendar file", ErrBad)
+	}
+	var res ParseResult
+	var cur []icsProp
+	in := false
+	depth := 0
+	for _, l := range lines {
+		l = strings.TrimRight(l, " ")
+		u := strings.ToUpper(l)
+		switch {
+		case u == "BEGIN:VEVENT" && !in:
+			in, cur, depth = true, nil, 0
+		case in && strings.HasPrefix(u, "BEGIN:"):
+			depth++
+		case in && strings.HasPrefix(u, "END:") && depth > 0:
+			depth--
+		case u == "END:VEVENT" && in:
+			in = false
+			if len(res.Events) >= MaxImportEvents {
+				res.Skipped++
+				continue
+			}
+			ev, ok := buildImported(cur, fallbackZone)
+			if !ok {
+				res.Skipped++
+				continue
+			}
+			res.Events = append(res.Events, ev)
+		case in && depth == 0:
+			if p, ok := parseProp(l); ok {
+				cur = append(cur, p)
+			}
+		}
+	}
+	return res, nil
+}
+
+func buildImported(props []icsProp, fallback string) (Imported, bool) {
+	var ev Imported
+	var dtstart, dtend, dur *icsProp
+	for i := range props {
+		p := props[i]
+		switch p.name {
+		case "UID":
+			ev.UID = strings.TrimSpace(p.value)
+		case "SUMMARY":
+			ev.Title = strings.TrimSpace(unescapeText(p.value))
+		case "DESCRIPTION":
+			ev.Notes = unescapeText(p.value)
+		case "LOCATION":
+			ev.Location = unescapeText(p.value)
+		case "DTSTART":
+			dtstart = &props[i]
+		case "DTEND":
+			dtend = &props[i]
+		case "DURATION":
+			dur = &props[i]
+		case "RRULE":
+			ev.Rule = strings.TrimSpace(p.value)
+		case "RECURRENCE-ID":
+			return Imported{}, false // a changed single date is not carried over yet
+		}
+	}
+	if dtstart == nil || ev.UID == "" {
+		return Imported{}, false
+	}
+	if ev.Title == "" {
+		ev.Title = "Untitled"
+	}
+	if len([]rune(ev.Title)) > 200 {
+		ev.Title = string([]rune(ev.Title)[:200])
+	}
+	if len(ev.Notes) > 20000 {
+		ev.Notes = ev.Notes[:20000]
+	}
+	if len(ev.Location) > 300 {
+		ev.Location = ev.Location[:300]
+	}
+	start, zone, err := icsValue(*dtstart, fallback)
+	if err != nil {
+		return Imported{}, false
+	}
+	ev.Start, ev.Zone = start, zone
+	switch {
+	case dtend != nil:
+		end, _, err := icsValue(*dtend, fallback)
+		if err != nil {
+			return Imported{}, false
+		}
+		ev.End = end
+	case dur != nil:
+		d, ok := icsDuration(dur.value)
+		if !ok {
+			return Imported{}, false
+		}
+		if len(start) == 10 {
+			t, _ := time.Parse("2006-01-02", start)
+			ev.End = t.Add(d).Format("2006-01-02")
+		} else {
+			t, _ := time.Parse("2006-01-02T15:04:05", start)
+			ev.End = t.Add(d).Format("2006-01-02T15:04:05")
+		}
+	}
+	if len(ev.Start) == 10 {
+		ev.Zone = fallback
+	}
+	for _, p := range props {
+		if p.name != "EXDATE" && p.name != "RDATE" {
+			continue
+		}
+		for _, one := range strings.Split(p.value, ",") {
+			q := icsProp{params: p.params, value: one}
+			if strings.Contains(one, "/") { // a period: not supported
+				continue
+			}
+			v, _, err := icsValue(q, ev.Zone)
+			if err != nil {
+				return Imported{}, false
+			}
+			if p.name == "EXDATE" {
+				ev.ExDates = append(ev.ExDates, v)
+			} else {
+				ev.RDates = append(ev.RDates, v)
+			}
+		}
+	}
+	if _, err := checkTimes(ev.Start, ev.End, ev.Zone, ev.Rule, ev.ExDates, ev.RDates); err != nil {
+		return Imported{}, false
+	}
+	return ev, true
+}

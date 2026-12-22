@@ -23,6 +23,7 @@ type calFx struct {
 	jt, rt, ct identity.Session
 	mem        map[string]string
 	g          string
+	cal        *calendar.Service
 }
 
 func newCalFx(t *testing.T) *calFx {
@@ -64,12 +65,13 @@ func newCalFx(t *testing.T) *calFx {
 		return d.Allowed, err
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Calendar: &calendar.Service{DB: db, Records: rs}})
+	calSvc := &calendar.Service{DB: db, Records: rs}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Calendar: calSvc})
 	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	g := "/v1/groups/" + cedar.GroupID
-	return &calFx{h: h, jt: jt, rt: rt, ct: ct, mem: mem, g: g}
+	return &calFx{h: h, jt: jt, rt: rt, ct: ct, mem: mem, g: g, cal: calSvc}
 }
 
 func TestCalendarSharingAPI(t *testing.T) {

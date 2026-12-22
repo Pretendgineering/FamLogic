@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/safefetch"
 	"regexp"
 	"strings"
 	"time"
@@ -53,6 +54,8 @@ type Service struct {
 	Now     func() time.Time
 	// Notify sends reminders; nil turns them off.
 	Notify Notifier
+	// Fetch reads outside calendars; nil turns subscribing off.
+	Fetch *safefetch.Fetcher
 }
 
 func (s *Service) now() time.Time {

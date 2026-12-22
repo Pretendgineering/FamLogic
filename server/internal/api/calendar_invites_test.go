@@ -2,6 +2,9 @@ package api
 
 import (
 	"encoding/json"
+	"github.com/pretendgineering/famlogic/server/internal/safefetch"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -141,5 +144,34 @@ func TestCalendarFeedsAndDownloadsAPI(t *testing.T) {
 	}
 	if rec := do(h, "GET", made.Path, "", nil); rec.Code != 404 {
 		t.Fatalf("a revoked feed still answers: %d", rec.Code)
+	}
+}
+
+func TestFollowOutsideCalendarAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	ics := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:o1@town\r\nSUMMARY:Market\r\nDTSTART;VALUE=DATE:20261230\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(ics)) }))
+	defer srv.Close()
+	fx.cal.Fetch = &safefetch.Fetcher{AllowPrivate: true}
+
+	var made FollowedCalendar
+	rec := do(h, "POST", g+"/calendar/sources", fx.rt.Token, map[string]any{"name": "Town", "url": srv.URL + "/t.ics", "changeId": "f1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &made)
+	if rec.Code != 201 || !made.Calendar.ReadOnly || made.Calendar.Source != "ics" || made.Source.Events != 1 || made.Source.Url == nil {
+		t.Fatalf("follow: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/calendar/sources", fx.rt.Token, map[string]any{"name": "Bad", "url": "file:///etc/passwd", "changeId": "f2"}); rec.Code != 400 {
+		t.Fatalf("bad scheme: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/calendars/"+made.Calendar.Id+"/source", fx.jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("a stranger saw it: %d", rec.Code)
+	}
+	rec = do(h, "POST", g+"/calendars/"+made.Calendar.Id+"/source", fx.rt.Token, nil)
+	if rec.Code != 200 {
+		t.Fatalf("refresh: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", g+"/calendars/"+made.Calendar.Id, fx.rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("unfollow: %d %s", rec.Code, rec.Body.String())
 	}
 }

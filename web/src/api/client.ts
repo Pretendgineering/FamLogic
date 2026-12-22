@@ -29,6 +29,7 @@ export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
+export type CalendarSource = components['schemas']['CalendarSource'];
 export type CalendarFeed = components['schemas']['CalendarFeed'];
 export type CalendarShareRule = components['schemas']['CalendarShareRule'];
 export type CalendarColor = Calendar['color'];
@@ -139,6 +140,11 @@ export class Api {
   calendarInvitations = (groupId: string) => this.call<{ invitations: CalendarInvitation[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/invitations`);
   eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
   calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
+  deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
+  followCalendar = (groupId: string, body: { name: string; url: string; color?: string; changeId: string }) =>
+    this.call<{ calendar: Calendar; source: CalendarSource }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendar/sources`, body);
+  calendarSource = (groupId: string, calendarId: string) => this.call<CalendarSource>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`);
+  refreshCalendarSource = (groupId: string, calendarId: string) => this.call<CalendarSource>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`);
   calendarFeeds = (groupId: string) => this.call<{ feeds: CalendarFeed[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`);
   createCalendarFeed = (groupId: string, name: string, calendarId?: string) =>
     this.call<{ feed: CalendarFeed; path: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`, { name, ...(calendarId ? { calendarId } : {}) });
