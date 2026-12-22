@@ -232,7 +232,7 @@
       </div>
     {/each}
     {#if chores.length > 0}
-      <div class="send">
+      <div class="cooks">
         <h3 class="dayname">Cooks</h3>
         <label class="f">Take turns using the rotation of
           <select bind:value={cookChore} onchange={() => void linkCooks()}>
@@ -332,7 +332,7 @@
   .chip { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-text); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); touch-action: pan-y; user-select: none; cursor: grab; max-width: 100%; overflow-wrap: anywhere; }
   .chip.lifted { opacity: 0.7; cursor: grabbing; }
   .plain { margin: 0; padding-left: var(--s4); overflow-wrap: anywhere; }
-  .send { display: grid; gap: var(--s2); min-width: 0; }
+  .send, .cooks { display: grid; gap: var(--s2); min-width: 0; }
   .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
   .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
