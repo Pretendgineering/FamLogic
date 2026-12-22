@@ -4106,8 +4106,8 @@ export interface components {
             /** @description Vet, Plumber, Neighbour. */
             relationship: string;
             emergency: boolean;
-            /** @enum {string} */
-            preferred: "" | "call" | "text" | "email";
+            /** @description Call, text or email; empty for no preference. */
+            preferred: string;
             birthday: string;
             /** @description A linked account (membership id), or empty. */
             member: string;
@@ -4132,8 +4132,8 @@ export interface components {
             /** @description Vet, Plumber, Neighbour. */
             relationship?: string;
             emergency?: boolean;
-            /** @enum {string} */
-            preferred?: "" | "call" | "text" | "email";
+            /** @description Call, text or email; empty for no preference. */
+            preferred?: string;
             birthday?: string;
             /** @description A linked account (membership id), or empty. */
             member?: string;

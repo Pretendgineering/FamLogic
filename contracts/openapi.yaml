@@ -10104,7 +10104,7 @@ components:
           type: boolean
         preferred:
           type: string
-          enum: ['', call, text, email]
+          description: Call, text or email; empty for no preference.
         birthday:
           type: string
         member:
@@ -10157,7 +10157,7 @@ components:
           type: boolean
         preferred:
           type: string
-          enum: ['', call, text, email]
+          description: Call, text or email; empty for no preference.
         birthday:
           type: string
         member:

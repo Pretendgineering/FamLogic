@@ -571,30 +571,6 @@ func (e ChoreTradeStatus) Valid() bool {
 	}
 }
 
-// Defines values for ContactPreferred.
-const (
-	ContactPreferredCall  ContactPreferred = "call"
-	ContactPreferredEmail ContactPreferred = "email"
-	ContactPreferredEmpty ContactPreferred = ""
-	ContactPreferredText  ContactPreferred = "text"
-)
-
-// Valid indicates whether the value is a known member of the ContactPreferred enum.
-func (e ContactPreferred) Valid() bool {
-	switch e {
-	case ContactPreferredCall:
-		return true
-	case ContactPreferredEmail:
-		return true
-	case ContactPreferredEmpty:
-		return true
-	case ContactPreferredText:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ContactDetailKind.
 const (
 	ContactDetailKindAddress ContactDetailKind = "address"
@@ -613,30 +589,6 @@ func (e ContactDetailKind) Valid() bool {
 	case ContactDetailKindOther:
 		return true
 	case ContactDetailKindPhone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ContactRequestPreferred.
-const (
-	ContactRequestPreferredCall  ContactRequestPreferred = "call"
-	ContactRequestPreferredEmail ContactRequestPreferred = "email"
-	ContactRequestPreferredEmpty ContactRequestPreferred = ""
-	ContactRequestPreferredText  ContactRequestPreferred = "text"
-)
-
-// Valid indicates whether the value is a known member of the ContactRequestPreferred enum.
-func (e ContactRequestPreferred) Valid() bool {
-	switch e {
-	case ContactRequestPreferredCall:
-		return true
-	case ContactRequestPreferredEmail:
-		return true
-	case ContactRequestPreferredEmpty:
-		return true
-	case ContactRequestPreferredText:
 		return true
 	default:
 		return false
@@ -2393,10 +2345,12 @@ type Contact struct {
 	Nickname string `json:"nickname"`
 
 	// Notes Private to whoever wrote them; never shown to other readers.
-	Notes        string           `json:"notes"`
-	Organization string           `json:"organization"`
-	Owner        string           `json:"owner"`
-	Preferred    ContactPreferred `json:"preferred"`
+	Notes        string `json:"notes"`
+	Organization string `json:"organization"`
+	Owner        string `json:"owner"`
+
+	// Preferred Call, text or email; empty for no preference.
+	Preferred string `json:"preferred"`
 
 	// Relationship Vet, Plumber, Neighbour.
 	Relationship string `json:"relationship"`
@@ -2404,9 +2358,6 @@ type Contact struct {
 	Shared       bool   `json:"shared"`
 	Title        string `json:"title"`
 }
-
-// ContactPreferred defines model for Contact.Preferred.
-type ContactPreferred string
 
 // ContactDetail defines model for ContactDetail.
 type ContactDetail struct {
@@ -2469,9 +2420,11 @@ type ContactRequest struct {
 	Nickname *string `json:"nickname,omitempty"`
 
 	// Notes Private to whoever wrote them; never shown to other readers.
-	Notes        *string                  `json:"notes,omitempty"`
-	Organization *string                  `json:"organization,omitempty"`
-	Preferred    *ContactRequestPreferred `json:"preferred,omitempty"`
+	Notes        *string `json:"notes,omitempty"`
+	Organization *string `json:"organization,omitempty"`
+
+	// Preferred Call, text or email; empty for no preference.
+	Preferred *string `json:"preferred,omitempty"`
 
 	// Relationship Vet, Plumber, Neighbour.
 	Relationship *string `json:"relationship,omitempty"`
@@ -2480,9 +2433,6 @@ type ContactRequest struct {
 	Shared *bool   `json:"shared,omitempty"`
 	Title  *string `json:"title,omitempty"`
 }
-
-// ContactRequestPreferred defines model for ContactRequest.Preferred.
-type ContactRequestPreferred string
 
 // ConvertPlan defines model for ConvertPlan.
 type ConvertPlan struct {

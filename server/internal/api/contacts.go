@@ -14,7 +14,7 @@ import (
 
 func apiContact(c profiles.Contact) Contact {
 	out := Contact{Id: c.ID, Revision: c.Revision, Name: c.Name, Nickname: c.Nickname, Organization: c.Organization, Title: c.Title,
-		Relationship: c.Relationship, Emergency: c.Emergency, Preferred: ContactPreferred(c.Preferred), Birthday: c.Birthday, Member: c.Member,
+		Relationship: c.Relationship, Emergency: c.Emergency, Preferred: c.Preferred, Birthday: c.Birthday, Member: c.Member,
 		Shared: c.Shared, Owner: c.Owner, Notes: c.Notes, HasNotes: c.HasNotes, Details: make([]ContactDetail, 0, len(c.Details)),
 		Links: nonNil(c.Links)}
 	for _, d := range c.Details {
@@ -52,9 +52,7 @@ func contactInput(in ContactRequest) profiles.ContactInput {
 	set(&c.Birthday, in.Birthday)
 	set(&c.Member, in.Member)
 	set(&c.Notes, in.Notes)
-	if in.Preferred != nil {
-		c.Preferred = string(*in.Preferred)
-	}
+	set(&c.Preferred, in.Preferred)
 	if in.Emergency != nil {
 		c.Emergency = *in.Emergency
 	}
