@@ -4,6 +4,11 @@ import kotlinx.coroutines.runBlocking
 import org.famlogic.core.home.HomeEditor
 import org.famlogic.core.home.HomeGrid
 import org.famlogic.core.home.Surface
+import org.famlogic.core.api.models.Task
+import org.famlogic.core.tasks.DraftItem
+import org.famlogic.core.tasks.TaskDraft
+import org.famlogic.core.tasks.TaskTab
+import org.famlogic.core.tasks.TaskTime
 import org.famlogic.core.ui.UiMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -70,6 +75,24 @@ class ServerRoundTripTest {
         // Other surfaces and viewing modes are separate Homes.
         assertNull(b.home(gid, Surface.Tablet, UiMode.Standard))
         assertNull(b.home(gid, Surface.Phone, UiMode.Easy))
+
+        // Tasks: make, tick, change, list per tab, delete.
+        val t = b.tasks
+        val made = t.create(gid, TaskDraft(title = "  Book the dentist ", priority = Task.Priority.high, due = TaskTime.toServer("2026-12-23 09:00")!!))
+        assertEquals("Book the dentist", made.title)
+        val list = t.create(gid, TaskDraft(title = "Pack for the lake", items = listOf(DraftItem(null, "Towels", false), DraftItem(null, "Sunscreen", false))))
+        assertEquals(2, list.items.size)
+        assertEquals(listOf("Book the dentist"), t.list(gid, TaskTab.Tasks).map { it.title })
+        assertEquals(listOf("Pack for the lake"), t.list(gid, TaskTab.Checklists).map { it.title })
+        assertTrue(t.members(gid).any { it.isGroupAdmin })
+        val done = t.setDone(gid, made, true)
+        assertEquals(Task.Status.done, done.status)
+        val ticked = t.setItem(gid, list, list.items.first().id, true)
+        assertTrue(ticked.items.first().done)
+        val changed = t.edit(gid, done, TaskDraft.of(done).copy(notes = "Ask about the cleaning"))
+        assertEquals("Ask about the cleaning", changed.notes)
+        t.delete(gid, made.id)
+        assertTrue(t.list(gid, TaskTab.Tasks).isEmpty())
 
         // Sign out, then sign in again; a wrong password is refused in plain words.
         b.signOut()

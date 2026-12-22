@@ -118,6 +118,7 @@ fun FamField(
     error: String = "",
     keyboardType: KeyboardType = KeyboardType.Text,
     placeholder: String = "",
+    singleLine: Boolean = true,
 ) {
     val c = Fam.colors
     val s = Fam.sizes
@@ -127,7 +128,8 @@ fun FamField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            singleLine = true,
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else 3,
             textStyle = TextStyle(color = c.text, fontSize = s.fontBody, fontFamily = Fam.sans),
             cursorBrush = SolidColor(c.accent),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -145,8 +147,8 @@ fun FamField(
                         .defaultMinSize(minHeight = s.controlMin)
                         .background(c.surface, shape)
                         .edge(2f, if (error.isEmpty()) c.line else c.danger, 12f, dashed = error.isNotEmpty())
-                        .padding(horizontal = Fam.space(3)),
-                    contentAlignment = Alignment.CenterStart,
+                        .padding(horizontal = Fam.space(3), vertical = if (singleLine) 0.dp else Fam.space(2)),
+                    contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
                 ) {
                     if (value.isEmpty() && placeholder.isNotEmpty()) FamText(placeholder, color = c.muted)
                     inner()

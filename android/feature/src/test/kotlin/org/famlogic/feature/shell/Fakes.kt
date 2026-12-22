@@ -11,6 +11,7 @@ import org.famlogic.core.session.SavedHome
 import org.famlogic.core.session.ShellBackend
 import org.famlogic.core.session.StartState
 import org.famlogic.core.session.StarterOffer
+import org.famlogic.core.tasks.TasksBackend
 import org.famlogic.core.ui.UiMode
 
 /** Made-up people only: the Cedar group. */
@@ -44,6 +45,7 @@ class FakeBackend(
     var saved: SavedHome? = null,
     var offer: StarterOffer? = null,
 ) : ShellBackend {
+    override val tasks: TasksBackend = FakeTasks()
     val saves = mutableListOf<HomeGrid>()
     val opened = mutableListOf<String>()
     val signIns = mutableListOf<Pair<String, String>>()

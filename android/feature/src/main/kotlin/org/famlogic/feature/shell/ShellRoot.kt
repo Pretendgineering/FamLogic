@@ -37,6 +37,7 @@ import org.famlogic.core.api.models.GroupMembership
 import org.famlogic.core.home.HomeState
 import org.famlogic.core.home.Surface
 import org.famlogic.core.session.GroupRules
+import org.famlogic.core.session.Section
 import org.famlogic.core.session.Screen
 import org.famlogic.core.session.ShellModel
 import org.famlogic.core.session.ShellState
@@ -53,6 +54,9 @@ import org.famlogic.core.ui.FamTheme
 import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.FamBanner
 import org.famlogic.feature.home.HomeView
+import org.famlogic.feature.tasks.TasksScreen
+import org.famlogic.core.ui.FamBottomBar
+import org.famlogic.core.ui.NavItem
 
 /** The whole app: the look chosen on this device, a header, and whichever screen the model says. */
 @Composable
@@ -73,31 +77,42 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
         Modifier.fillMaxSize().background(Fam.colors.bg).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Fam.space(4)),
-            verticalArrangement = Arrangement.spacedBy(Fam.space(4)),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Fam.space(4), vertical = Fam.space(3)),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 FamText("FamLogic", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
                 FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
             }
-            if (showAppearance) AppearanceCard(state.prefs, systemDark, model::setPrefs)
-            when (val s = state.screen) {
-                Screen.Loading -> FamSkeleton(lines = 3)
-                Screen.NeedsServer -> ServerScreen(state.serverUrl.orEmpty(), state.error, model::connect)
-                is Screen.Unreachable -> UnreachableScreen(s.message, model::start, model::changeServer)
-                Screen.SetupOff -> SetupOffScreen(model::start, model::changeServer)
-                Screen.Setup -> SetupScreen(state.busy, state.error, model::setup)
-                Screen.SignIn -> SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
-                is Screen.Main -> MainScreen(state, home, model, surface)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Fam.space(4)),
+                verticalArrangement = Arrangement.spacedBy(Fam.space(4)),
+            ) {
+                if (showAppearance) AppearanceCard(state.prefs, systemDark, model::setPrefs)
+                when (val s = state.screen) {
+                    Screen.Loading -> FamSkeleton(lines = 3)
+                    Screen.NeedsServer -> ServerScreen(state.serverUrl.orEmpty(), state.error, model::connect)
+                    is Screen.Unreachable -> UnreachableScreen(s.message, model::start, model::changeServer)
+                    Screen.SetupOff -> SetupOffScreen(model::start, model::changeServer)
+                    Screen.Setup -> SetupScreen(state.busy, state.error, model::setup)
+                    Screen.SignIn -> SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
+                    is Screen.Main -> MainScreen(state, home, model, surface)
+                }
+            }
+            if (state.screen is Screen.Main) {
+                FamBottomBar(sectionItems, state.section.name, { id -> model.go(Section.valueOf(id)) })
             }
         }
     }
 }
+
+private val sectionItems = listOf(
+    NavItem(Section.Home.name, "Home", listOf("M3 11l9-8 9 8v10h-6v-6H9v6H3V11z")),
+    NavItem(Section.Tasks.name, "Tasks", listOf("M5 13l4 4L19 7")),
+    NavItem(Section.Groups.name, "Groups", listOf("M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5")),
+)
 
 @Composable
 private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, surface: Surface) {
@@ -106,24 +121,49 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
     val mode = state.prefs.mode
     // Load Home again when the group, the kind of screen or the viewing mode changes.
     LaunchedEffect(state.activeGroupId, surface, mode) { if (state.activeGroupId != null) model.loadHome(surface, mode) }
+    // Load tasks when they are shown, and again when the group changes.
+    LaunchedEffect(state.activeGroupId, state.section) {
+        val id = state.activeGroupId
+        if (id != null && state.section == Section.Tasks) model.tasks.open(id)
+    }
+    when (state.section) {
+        Section.Home -> HomeSection(state, home, model, me.username, active)
+        Section.Tasks -> {
+            if (active == null) NoGroupYet() else {
+                val tasks by model.tasks.state.collectAsState()
+                TasksScreen(tasks, model.tasks, active.groupName)
+            }
+        }
+        Section.Groups -> GroupsSection(state, model, me.username)
+    }
+}
 
-    FamCard(title = "Hello, ${me.username}") {
+@Composable
+private fun NoGroupYet() = FamText("You are not in a usable group yet. Open Groups to create one, or ask a group admin for an invitation.", color = Fam.colors.muted)
+
+@Composable
+private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, username: String, active: GroupMembership?) {
+    FamCard(title = "Hello, $username") {
         when {
             state.groupsLoading && state.groups.isEmpty() -> FamSkeleton(lines = 2)
             active != null -> FamText("Viewing ${active.groupName}", weight = androidx.compose.ui.text.font.FontWeight.Bold)
-            else -> FamText("You are not in a usable group yet. Create one below, or ask a group admin for an invitation.", color = Fam.colors.muted)
+            else -> FamText("You are not in a usable group yet. Open Groups to create one, or ask a group admin for an invitation.", color = Fam.colors.muted)
         }
     }
     if (active != null) HomeView(home, model.home, active, state.unread[active.groupId] ?: 0)
+    if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
+}
 
+@Composable
+private fun GroupsSection(state: ShellState, model: ShellModel, username: String) {
+    FamText("Groups", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
     if (state.groups.isNotEmpty()) {
-        FamText("Your groups", color = Fam.colors.muted)
         Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
         }
     }
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
-    if (state.creatingGroup) NewGroupCard(state, model, me.username) else {
+    if (state.creatingGroup) NewGroupCard(state, model, username) else {
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             FamButton("New group", onClick = { model.showCreateGroup(true) })
             FamButton("Sign out", onClick = model::signOut, kind = ButtonKind.Secondary)

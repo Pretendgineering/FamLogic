@@ -1,0 +1,134 @@
+package org.famlogic.core.tasks
+
+import java.io.IOException
+import java.util.UUID
+import okhttp3.Call
+import org.famlogic.core.api.apis.GroupsApi
+import org.famlogic.core.api.apis.TasksApi
+import org.famlogic.core.api.infrastructure.ApiClient
+import org.famlogic.core.api.infrastructure.ClientException
+import org.famlogic.core.api.models.AssignTaskRequest
+import org.famlogic.core.api.models.CreateTaskRequest
+import org.famlogic.core.api.models.EditTaskRequest
+import org.famlogic.core.api.models.Member
+import org.famlogic.core.api.models.SetPrerequisitesRequest
+import org.famlogic.core.api.models.SetTaskItemRequest
+import org.famlogic.core.api.models.Task
+import org.famlogic.core.api.models.TaskChangeRequest
+import org.famlogic.core.api.models.TaskItemInput
+import org.famlogic.core.session.ApiProblem
+import org.famlogic.core.session.ShellProblem
+
+/** The four tabs, in the order the spec fixes (06T). */
+enum class TaskTab(val id: String, val label: String, val kind: Task.Kind) {
+    Tasks("tasks", "Tasks", Task.Kind.single),
+    Checklists("checklists", "Checklists", Task.Kind.checklist),
+    Chores("chores", "Chores", Task.Kind.chore),
+    Routines("routines", "Routines", Task.Kind.routine);
+
+    companion object {
+        fun of(kind: Task.Kind) = entries.first { it.kind == kind }
+    }
+}
+
+data class DraftItem(val id: String?, val text: String, val done: Boolean)
+
+/** What the editor holds. Times are already in the server's form (empty for none). */
+data class TaskDraft(
+    val title: String = "",
+    val notes: String = "",
+    val priority: Task.Priority = Task.Priority.normal,
+    val due: String = "",
+    val items: List<DraftItem> = emptyList(),
+    val assignees: List<String> = emptyList(),
+    val prerequisites: List<String> = emptyList(),
+) {
+    companion object {
+        fun of(t: Task) = TaskDraft(t.title, t.notes, t.priority, t.due, t.items.map { DraftItem(it.id, it.text, it.done) }, t.assignees, t.prerequisites)
+    }
+}
+
+/** What the tasks screens need from the server. */
+interface TasksBackend {
+    suspend fun list(groupId: String, tab: TaskTab): List<Task>
+    suspend fun members(groupId: String): List<Member>
+    suspend fun create(groupId: String, draft: TaskDraft): Task
+    suspend fun edit(groupId: String, current: Task, draft: TaskDraft): Task
+    suspend fun setDone(groupId: String, task: Task, done: Boolean): Task
+    suspend fun setItem(groupId: String, task: Task, itemId: String, done: Boolean): Task
+    suspend fun delete(groupId: String, taskId: String)
+}
+
+fun newChangeId(): String = UUID.randomUUID().toString()
+
+/** The real thing, over the generated client. Every change carries a fresh change id so a repeated send is applied once. */
+class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : TasksBackend {
+    private val api = TasksApi(baseUrl, client)
+    private val groups = GroupsApi(baseUrl, client)
+
+    override suspend fun list(groupId: String, tab: TaskTab) =
+        guarded { api.listTasks(groupId, TasksApi.TabListTasks.entries.first { it.value == tab.id }).tasks }
+
+    override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
+
+    override suspend fun create(groupId: String, draft: TaskDraft): Task = guarded {
+        val items = draft.items.map { it.text.trim() }.filter { it.isNotEmpty() }
+        var t = api.createTask(
+            groupId,
+            CreateTaskRequest(
+                title = draft.title.trim(),
+                changeId = newChangeId(),
+                notes = draft.notes.ifEmpty { null },
+                priority = draft.priority.takeIf { it != Task.Priority.normal }?.let { p -> CreateTaskRequest.Priority.entries.first { it.value == p.value } },
+                due = draft.due.ifEmpty { null },
+                assignees = draft.assignees.ifEmpty { null },
+                items = items.ifEmpty { null },
+            ),
+        )
+        if (draft.prerequisites.isNotEmpty()) t = api.setTaskPrerequisites(groupId, t.id, SetPrerequisitesRequest(t.revision, newChangeId(), draft.prerequisites))
+        t
+    }
+
+    override suspend fun edit(groupId: String, current: Task, draft: TaskDraft): Task = guarded {
+        var cur = current
+        val next = draft.items.filter { it.text.isNotBlank() }.map { TaskItemInput(text = it.text.trim(), done = it.done, id = it.id) }
+        val itemsChanged = next.map { Triple(it.id, it.text, it.done) } != cur.items.map { Triple<String?, String, Boolean>(it.id, it.text, it.done) }
+        val title = draft.title.trim()
+        val changed = title != cur.title || draft.notes != cur.notes || draft.priority != cur.priority || draft.due != cur.due || itemsChanged
+        if (changed) {
+            cur = api.editTask(
+                groupId, cur.id,
+                EditTaskRequest(
+                    baseRevision = cur.revision, changeId = newChangeId(),
+                    title = title.takeIf { it != cur.title },
+                    notes = draft.notes.takeIf { it != cur.notes },
+                    priority = draft.priority.takeIf { it != cur.priority }?.let { p -> EditTaskRequest.Priority.entries.first { it.value == p.value } },
+                    due = draft.due.takeIf { it != cur.due },
+                    items = next.takeIf { itemsChanged },
+                ),
+            )
+        }
+        if (draft.assignees.sorted() != cur.assignees.sorted()) cur = api.assignTask(groupId, cur.id, AssignTaskRequest(cur.revision, newChangeId(), draft.assignees))
+        if (draft.prerequisites.sorted() != cur.prerequisites.sorted()) cur = api.setTaskPrerequisites(groupId, cur.id, SetPrerequisitesRequest(cur.revision, newChangeId(), draft.prerequisites))
+        cur
+    }
+
+    override suspend fun setDone(groupId: String, task: Task, done: Boolean): Task = guarded {
+        val req = TaskChangeRequest(task.revision, newChangeId())
+        if (done) api.completeTask(groupId, task.id, req) else api.reopenTask(groupId, task.id, req)
+    }
+
+    override suspend fun setItem(groupId: String, task: Task, itemId: String, done: Boolean) =
+        guarded { api.setTaskItem(groupId, task.id, itemId, SetTaskItemRequest(task.revision, newChangeId(), done)) }
+
+    override suspend fun delete(groupId: String, taskId: String) = guarded { api.deleteTask(groupId, taskId) }
+
+    private suspend fun <T> guarded(block: suspend () -> T): T = try {
+        block()
+    } catch (e: ClientException) {
+        throw if (e.statusCode == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true)
+        else ShellProblem(ApiProblem.message(e), conflict = e.statusCode == 409)
+    } catch (e: IOException) {
+        throw ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
+    }
+}

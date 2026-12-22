@@ -21,6 +21,7 @@ import org.junit.Test
 
 class HomeEditorTest {
     private class Backend(var saved: SavedHome? = null, var offer: StarterOffer? = null) : ShellBackend {
+        override val tasks: org.famlogic.core.tasks.TasksBackend = org.famlogic.core.tasks.NoTasks
         val saves = mutableListOf<Pair<Long, HomeGrid>>()
         var saveError: ShellProblem? = null
         override suspend fun start(): StartState = StartState.NeedsSignIn
