@@ -16,6 +16,7 @@
   import Tasks from '../tasks/Tasks.svelte';
   import Calendar from '../calendar/Calendar.svelte';
   import Nav from '../shell/Nav.svelte';
+  import FamilyFeed from '../feedscreen/FamilyFeed.svelte';
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
   import ServerConsole from '../server/ServerConsole.svelte';
@@ -53,7 +54,13 @@
   // Where in the app the person is: the location hash names it, so the back button,
   // a bookmark and a shared link all work. With no usable group the only place is Groups.
   let section = $state<Section>(fromHash(location.hash));
-  const onHash = () => (section = fromHash(location.hash));
+  // The Family Feed opens from its Home tile at #/feed; it is not a bottom-bar place.
+  const isFeed = (h: string) => /^#\/feed(\/|\?|$)/.test(h);
+  let feedOpen = $state(isFeed(location.hash));
+  const onHash = () => {
+    section = fromHash(location.hash);
+    feedOpen = isFeed(location.hash);
+  };
   function go(s: Section) {
     location.hash = toHash(s);
   }
@@ -174,7 +181,9 @@
 {#if !loading}<Nav current={shown} onselect={go} />{/if}
 
 {#if !loading && active}
-  {#if shown === 'home'}
+  {#if shown === 'home' && feedOpen}
+    {#key active.groupId}<FamilyFeed {api} group={active} refresh={changesSeen} />{/key}
+  {:else if shown === 'home'}
     <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} serverAdmin={me.serverAdmin === true} />
     {#if active.isGroupAdmin}
       <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
