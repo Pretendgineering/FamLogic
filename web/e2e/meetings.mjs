@@ -53,6 +53,7 @@ await page.route('**/v1/**', (route) => {
   if (p === '/v1/groups/g1/home/starters') return route.abort();
   if (p === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, suspended: false }, { membershipId: 'm2', displayName: 'Mo', isGroupAdmin: false, suspended: false }] });
   if (p === '/v1/groups/g1/tools') return json({ tools: [{ id: 'meeting', label: 'Family meetings', description: 'An agenda.', available: true, enabled: true, hidden: false }] });
+  if (p === '/v1/groups/g1/polls') return json({ polls: [], canMake: true });
   const base = '/v1/groups/g1/meetings';
   const can = () => (meeting && meeting.state === 'ended' ? [] : ['run', 'volunteer']);
   const out = () => ({ ...meeting, revision: rev, can: can() });
@@ -93,6 +94,7 @@ await box.locator('li:has-text("Wash the car")').waitFor();
 await box.locator('li:has-text("Wash the car") button:has-text("I\'ll do it")').click();
 await box.locator('li:has-text("Wash the car"):has-text("Robin")').waitFor();
 check(calls.includes('volunteer true'), `calls: ${calls}`);
+await box.locator('button:has-text("Make a poll")').waitFor();
 if (shots) await box.screenshot({ path: path.join(shots, 'meetings-run-phone.png') });
 await box.locator('button:has-text("Next topic")').click();
 await box.locator('h3:text("Money for the trip")').waitFor();

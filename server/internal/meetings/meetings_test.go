@@ -3,6 +3,7 @@ package meetings
 import (
 	"context"
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 	"sync"
 	"testing"
 )
@@ -123,3 +124,22 @@ func contains(l []string, s string) bool {
 	return false
 }
 func ptr(s string) *string { return &s }
+
+// A meeting hosts shared polls as a plain record host: whoever may make meetings
+// may make a poll on one, and a younger child, who may not, can still be given a
+// vote through the polls grant but cannot add one.
+func TestMeetingVotesUseSharedPolls(t *testing.T) {
+	f, ctx := newFx(t)
+	m, _ := f.t.Create(ctx, f.robin, Input{Title: "Weekly", ChangeID: "m1"})
+	ps := &polls.Service{Records: f.rs, DB: f.rs.DB}
+	p, err := ps.Create(ctx, f.robin, polls.Input{HostID: m.ID, Question: "Pizza or tacos?", Options: []string{"Pizza", "Tacos"}, ChangeID: "p1"})
+	if err != nil {
+		t.Fatalf("a poll on a meeting: %v", err)
+	}
+	if _, err := ps.Create(ctx, f.casey, polls.Input{HostID: m.ID, Question: "Bedtime later?", Options: []string{"Yes", "No"}, ChangeID: "p2"}); !errors.Is(err, polls.ErrNotAllowed) {
+		t.Fatalf("a younger child making a poll on a meeting: %v", err)
+	}
+	if got, err := ps.OnHost(ctx, f.mo, "", m.ID); err != nil || len(got) != 1 || got[0].ID != p.ID {
+		t.Fatalf("polls on the meeting: %+v %v", got, err)
+	}
+}
