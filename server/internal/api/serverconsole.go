@@ -1,0 +1,57 @@
+package api
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
+)
+
+// ServerConsole is the server administration page's side (spec 06BD).
+type ServerConsole interface {
+	Status(ctx context.Context) (serverstatus.Status, error)
+	VerifyNewest(ctx context.Context) (bool, string, error)
+	ReleaseOutbound(ctx context.Context, accountID string) error
+}
+
+func serverConsoleRoutes(mux *http.ServeMux, id Identity, c ServerConsole) {
+	send := func(w http.ResponseWriter, r *http.Request) {
+		st, err := c.Status(r.Context())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		out := ServerStatus{
+			Version: st.Version, StartedAt: st.StartedAt, UptimeSeconds: st.UptimeSeconds, SchemaVersion: st.SchemaVersion,
+			DiskTotalBytes: int64(st.DiskTotalBytes), DiskFreeBytes: int64(st.DiskFreeBytes), DatabaseBytes: st.DatabaseBytes,
+			BackupsOn: st.BackupsOn, BackupsKept: st.BackupsKept, BackupCount: st.BackupCount,
+			NewestBackupAt: st.NewestBackupAt, NewestBackupBytes: st.NewestBackupBytes,
+			LastCheckAt: st.LastVerifiedAt, LastCheckOk: st.LastVerifiedOK,
+			KitSaved: st.KitSaved, OutboundHeld: st.OutboundHeld,
+			JobsFailed: st.JobsFailed, JobsOverdue: st.JobsOverdue, OldestOverdueSeconds: st.OldestOverdueSecs,
+			Undelivered7d: st.Undelivered7d, Problems: append([]string{}, st.Problems...),
+		}
+		if st.LastVerifiedNote != "" {
+			out.LastCheckNote = &st.LastVerifiedNote
+		}
+		writeJSON(w, http.StatusOK, out)
+	}
+	mux.HandleFunc("GET /v1/server/status", elevatedOnly(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		send(w, r)
+	}))
+	mux.HandleFunc("POST /v1/server/backups/check", elevatedOnly(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		if _, _, err := c.VerifyNewest(r.Context()); err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		send(w, r)
+	}))
+	mux.HandleFunc("POST /v1/server/outbound/release", elevatedOnly(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		if err := c.ReleaseOutbound(r.Context(), p.AccountID); err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		send(w, r)
+	}))
+}

@@ -54,7 +54,7 @@ val taskTabs = listOf(
 /** Tasks, Checklists, Chores and Routines: four views of the same records. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksScreen(state: TasksState, model: TasksModel, groupName: String) {
+fun TasksScreen(state: TasksState, model: TasksModel, groupName: String, chores: (@Composable () -> Unit)? = null) {
     val converting = state.converting
     if (converting != null) {
         ConvertCard(converting, model)
@@ -71,6 +71,10 @@ fun TasksScreen(state: TasksState, model: TasksModel, groupName: String) {
         FamTabs(taskTabs, state.tab.id, { id -> model.selectTab(TaskTab.entries.first { it.id == id }) })
         if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
         state.confirmDelete?.let { DeleteConfirm(it, model) }
+        if (state.tab == TaskTab.Chores && chores != null) {
+            chores()
+            return@Column
+        }
         QuickAdd(state, model)
         when {
             state.loading -> FamSkeleton(lines = 3)

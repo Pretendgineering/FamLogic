@@ -3015,7 +3015,10 @@ type LogoutOthersResponse struct {
 type Me struct {
 	AccountId string `json:"accountId"`
 	DeviceId  string `json:"deviceId"`
-	Username  string `json:"username"`
+
+	// ServerAdmin Whether this person is a Server Admin (absent means no). It only decides which screens are offered; the server checks Server Admin Mode on every action.
+	ServerAdmin *bool  `json:"serverAdmin,omitempty"`
+	Username    string `json:"username"`
 }
 
 // Member defines model for Member.
@@ -3607,6 +3610,44 @@ type SaveTimerPresetRequest struct {
 // SaveTimerResultRequest defines model for SaveTimerResultRequest.
 type SaveTimerResultRequest struct {
 	Note *string `json:"note,omitempty"`
+}
+
+// ServerStatus defines model for ServerStatus.
+type ServerStatus struct {
+	BackupCount int `json:"backupCount"`
+
+	// BackupsKept How many daily backups are kept.
+	BackupsKept int `json:"backupsKept"`
+
+	// BackupsOn Whether the daily backup is turned on.
+	BackupsOn      bool  `json:"backupsOn"`
+	DatabaseBytes  int64 `json:"databaseBytes"`
+	DiskFreeBytes  int64 `json:"diskFreeBytes"`
+	DiskTotalBytes int64 `json:"diskTotalBytes"`
+	JobsFailed     int   `json:"jobsFailed"`
+	JobsOverdue    int   `json:"jobsOverdue"`
+	KitSaved       bool  `json:"kitSaved"`
+
+	// LastCheckAt When a backup was last opened and checked.
+	LastCheckAt *time.Time `json:"lastCheckAt,omitempty"`
+
+	// LastCheckNote Why the last check failed.
+	LastCheckNote        *string    `json:"lastCheckNote,omitempty"`
+	LastCheckOk          bool       `json:"lastCheckOk"`
+	NewestBackupAt       *time.Time `json:"newestBackupAt,omitempty"`
+	NewestBackupBytes    int64      `json:"newestBackupBytes"`
+	OldestOverdueSeconds int64      `json:"oldestOverdueSeconds"`
+
+	// OutboundHeld Reminders and notifications are held after a restore.
+	OutboundHeld  bool      `json:"outboundHeld"`
+	Problems      []string  `json:"problems"`
+	SchemaVersion int       `json:"schemaVersion"`
+	StartedAt     time.Time `json:"startedAt"`
+
+	// Undelivered7d Notifications that expired undelivered in the last week.
+	Undelivered7d int    `json:"undelivered7d"`
+	UptimeSeconds int64  `json:"uptimeSeconds"`
+	Version       string `json:"version"`
 }
 
 // SetCalendarInvitesRequest defines model for SetCalendarInvitesRequest.

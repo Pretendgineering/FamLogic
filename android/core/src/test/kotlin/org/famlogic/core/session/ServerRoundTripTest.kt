@@ -43,6 +43,14 @@ class ServerRoundTripTest {
         assertEquals(listOf("Cedar family"), groups.map { it.groupName })
         assertTrue(groups.single().isGroupAdmin && GroupRules.usable(groups.single()))
         val gid = groups.single().groupId
+        // The recovery kit: not saved yet; a short passphrase is refused; a made kit confirms and then counts as saved.
+        assertEquals(false, b.kitSaved())
+        assertTrue(runCatching { b.makeKit("a long enough password", gid, "short") }.isFailure)
+        val kitFile = b.makeKit("a long enough password", gid, "a long kit passphrase")
+        assertTrue(kitFile.isNotBlank())
+        assertTrue(runCatching { b.confirmKit(kitFile, "the wrong passphrase!") }.isFailure)
+        b.confirmKit(kitFile, "a long kit passphrase")
+        assertEquals(true, b.kitSaved())
         b.openGroup(gid)
         assertEquals(0, b.unread()[gid] ?: 0)
 
@@ -190,6 +198,19 @@ class ServerRoundTripTest {
         val answered = cal.invites(gid, party.id).single()
         assertEquals("attending", answered.response.value)
         assertEquals(2, answered.guests)
+        // Stars: a reward is added by a grown-up, shows in the book with the right powers, and can be removed.
+        val rw = b.rewards
+        val reward = rw.add(gid, "Movie night", 5, needsApproval = true)
+        val book = rw.book(gid, groups.single().membershipId)
+        assertTrue(book.items.any { it.id == reward.id && it.cost == 5 })
+        assertEquals(0, book.balance)
+        assertTrue(book.powers.manage)
+        assertTrue(runCatching { rw.ask(gid, reward.id) }.isFailure)
+        rw.remove(gid, reward.id)
+        assertTrue(rw.book(gid, groups.single().membershipId).items.none { it.id == reward.id })
+        val chores = b.chores
+        assertTrue(chores.occurrences(gid, false).isEmpty())
+        assertTrue(chores.trades(gid).isEmpty())
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
             org.famlogic.core.api.models.CalendarShareRule("*", level = org.famlogic.core.api.models.CalendarShareRule.Level.view),

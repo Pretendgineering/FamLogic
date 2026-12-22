@@ -1,0 +1,106 @@
+package serverstatus
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/backup"
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/store"
+)
+
+func fixture(t *testing.T) (*Service, string) {
+	t.Helper()
+	root := filepath.Join(t.TempDir(), "data")
+	l, err := datadir.Prepare(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(filepath.Join(l.DB, "famlogic.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, filepath.Join(l.DB, "recovery"), time.Now); err != nil {
+		t.Fatal(err)
+	}
+	key, _ := crypto.NewKey()
+	return &Service{DB: db, Layout: l, Backup: key, Keep: 14, Version: "test", Started: time.Now().Add(-time.Hour)}, root
+}
+
+func has(ps []string, sub string) bool {
+	for _, p := range ps {
+		if strings.Contains(p, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestFreshServerTellsWhatIsMissing(t *testing.T) {
+	s, _ := fixture(t)
+	st, err := s.Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.SchemaVersion == 0 || st.UptimeSeconds < 3500 || st.DatabaseBytes == 0 || st.DiskTotalBytes == 0 {
+		t.Fatalf("facts missing: %+v", st)
+	}
+	if !has(st.Problems, "no backup yet") || !has(st.Problems, "recovery kit has not been saved") {
+		t.Fatalf("problems: %v", st.Problems)
+	}
+}
+
+func TestBackupCheckAndRestoreHold(t *testing.T) {
+	ctx := context.Background()
+	s, _ := fixture(t)
+	if ok, note, _ := s.VerifyNewest(ctx); ok || note == "" {
+		t.Fatal("checked a backup that does not exist")
+	}
+	p, err := backup.CreateInDir(ctx, s.DB, s.Backup, s.Layout.Backups, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, note, err := s.VerifyNewest(ctx); err != nil || !ok {
+		t.Fatalf("good backup: %v %q %v", ok, note, err)
+	}
+	st, _ := s.Status(ctx)
+	if st.BackupCount != 1 || st.NewestBackupAt == nil || st.LastVerifiedAt == nil || !st.LastVerifiedOK || has(st.Problems, "opened and checked") {
+		t.Fatalf("after a good check: %+v", st)
+	}
+	// Damage it: the check must fail and say so.
+	b, _ := os.ReadFile(p)
+	b[len(b)/2] ^= 0xff
+	os.WriteFile(p, b, 0o600)
+	if ok, _, _ := s.VerifyNewest(ctx); ok {
+		t.Fatal("a damaged backup passed")
+	}
+	st, _ = s.Status(ctx)
+	if st.LastVerifiedOK || !has(st.Problems, "last backup check failed") {
+		t.Fatalf("damage not reported: %+v", st.Problems)
+	}
+	// A wrong key is a failure too, not a crash.
+	other, _ := crypto.NewKey()
+	s.Backup = other
+	if ok, _, _ := s.VerifyNewest(ctx); ok {
+		t.Fatal("passed with the wrong key")
+	}
+	// The hold shows and releases.
+	s.DB.Exec(`INSERT INTO instance_state (key, value, changed_at) VALUES ('outbound_hold','restored','2026-12-22T00:00:00Z')`)
+	if st, _ = s.Status(ctx); !st.OutboundHeld || !has(st.Problems, "on hold") {
+		t.Fatalf("hold: %+v", st)
+	}
+	if err := s.ReleaseOutbound(ctx, "acc1"); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ = s.Status(ctx); st.OutboundHeld {
+		t.Fatal("still held")
+	}
+}

@@ -25,6 +25,11 @@ sealed interface Screen {
     data object SetupOff : Screen
     data object Setup : Screen
     data object SignIn : Screen
+    /**
+     * The last step of first-run setup: save the recovery kit and give the saved file back so the server can check it.
+     * [file] is the kit once made; [passphrase] is kept only in memory until the file has been checked.
+     */
+    data class Kit(val me: Me, val groupId: String, val file: String? = null, val passphrase: String = "", val saved: Boolean = false) : Screen
     data class Main(val me: Me) : Screen
     /** Joining a group from an invitation. [returnTo] is where Not now goes back to. */
     data class Invitation(
@@ -79,6 +84,8 @@ class ShellModel(
 
     /** Tasks of the group in view. */
     val tasks = TasksModel({ backend?.tasks }, scope, onSignedOut = { signedOutElsewhere() })
+    val chores = org.famlogic.core.chores.ChoresModel({ backend?.chores }, scope, onSignedOut = { signedOutElsewhere() })
+    val rewards = org.famlogic.core.chores.RewardsModel({ backend?.rewards }, { chores.state.value.names }, scope, onSignedOut = { signedOutElsewhere() })
     val people = org.famlogic.core.people.PeopleModel({ backend?.people }, scope, { state.value.serverUrl }, onSignedOut = { signedOutElsewhere() })
     val calendar = CalendarModel(
         { backend?.calendar }, scope,
@@ -121,13 +128,48 @@ class ShellModel(
             settings.activeGroupId = null
             backend = null
             home.reset()
-            tasks.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
 
+    /** First-run setup ends with the recovery kit: the person is held there until the saved file has been checked. */
     fun setup(setupPassword: String, username: String, password: String, groupName: String) =
-        submit { signedIn(it.setup(setupPassword, username, password, groupName)) }
+        submit {
+            val me = it.setup(setupPassword, username, password, groupName)
+            val group = runCatching { it.groups().firstOrNull()?.groupId }.getOrNull()
+            val needed = group != null && !runCatching { it.kitSaved() }.getOrDefault(true)
+            if (needed) _state.update { s -> s.copy(screen = Screen.Kit(me, group!!), busy = false, error = "") } else signedIn(me)
+        }
+
+    /** The passphrase must be typed twice the same; the server checks its length and the account password. */
+    fun makeKit(accountPassword: String, passphrase: String, again: String) {
+        val k = _state.value.screen as? Screen.Kit ?: return
+        if (passphrase != again) {
+            _state.update { it.copy(error = "The two passphrases are not the same.") }
+            return
+        }
+        submit { b ->
+            val file = b.makeKit(accountPassword, k.groupId, passphrase)
+            _state.update { it.copy(screen = k.copy(file = file, passphrase = passphrase), busy = false, error = "") }
+        }
+    }
+
+    /** The kit file reached the person's storage; now they choose it again to prove it was saved. */
+    fun kitFileSaved() {
+        val k = _state.value.screen as? Screen.Kit ?: return
+        _state.update { it.copy(screen = k.copy(saved = true), error = "") }
+    }
+
+    fun confirmKit(file: String) {
+        val k = _state.value.screen as? Screen.Kit ?: return
+        submit { b ->
+            b.confirmKit(file, k.passphrase)
+            signedIn(k.me)
+        }
+    }
+
+    fun kitFileProblem(message: String) = _state.update { it.copy(error = message) }
 
     fun signIn(username: String, password: String) = submit { signedIn(it.signIn(username, password)) }
 
@@ -150,7 +192,7 @@ class ShellModel(
             settings.serverUrl = server
             settings.activeGroupId = null
             backend = backendFor(server)
-            home.reset(); tasks.clear(); calendar.clear(); people.clear()
+            home.reset(); tasks.clear(); chores.clear(); rewards.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = server, screen = Screen.SignIn) }
         }
         if (backend == null) {
@@ -197,7 +239,7 @@ class ShellModel(
 
     private fun joined(j: Joined) {
         settings.activeGroupId = j.membership.groupId
-        home.reset(); tasks.clear(); calendar.clear(); people.clear()
+        home.reset(); tasks.clear(); chores.clear(); rewards.clear(); calendar.clear(); people.clear()
         val waiting = j.membership.suspended
         signedIn(j.me)
         _state.update {
@@ -213,7 +255,7 @@ class ShellModel(
         scope.launch {
             b.signOut()
             home.reset()
-            tasks.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }
         }
     }
@@ -309,7 +351,7 @@ class ShellModel(
 
     private fun signedOutElsewhere() {
         home.reset()
-        tasks.clear(); calendar.clear(); people.clear()
+        tasks.clear(); chores.clear(); rewards.clear(); calendar.clear(); people.clear()
         _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
         }

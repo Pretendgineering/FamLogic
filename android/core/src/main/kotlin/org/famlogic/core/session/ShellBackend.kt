@@ -23,8 +23,16 @@ interface ShellBackend {
     val tasks: org.famlogic.core.tasks.TasksBackend
     val calendar: org.famlogic.core.calendar.CalendarBackend
     val people: org.famlogic.core.people.PeopleBackend
+    val chores: org.famlogic.core.chores.ChoresBackend get() = org.famlogic.core.chores.NoChoresBackend
+    val rewards: org.famlogic.core.chores.RewardsBackend get() = org.famlogic.core.chores.NoRewardsBackend
 
     suspend fun start(): StartState
+    /** Whether this server's recovery kit has been saved. True by default so a backend with no kit never holds anyone back. */
+    suspend fun kitSaved(): Boolean = true
+    /** Makes the kit, sealed under [passphrase]; the account password confirms it is the person. Returns the file text. */
+    suspend fun makeKit(accountPassword: String, groupId: String, passphrase: String): String = error("not available")
+    /** Gives the saved file back so the server can check it opens. */
+    suspend fun confirmKit(file: String, passphrase: String) {}
     suspend fun setup(setupPassword: String, username: String, password: String, groupName: String): Me
     suspend fun signIn(username: String, password: String): Me
     suspend fun signOut()
@@ -68,8 +76,21 @@ class ApiBackend(
     override val tasks = org.famlogic.core.tasks.ApiTasksBackend(baseUrl, client)
     override val calendar = org.famlogic.core.calendar.ApiCalendarBackend(baseUrl, client)
     override val people = org.famlogic.core.people.ApiPeopleBackend(baseUrl, client)
+    override val chores = org.famlogic.core.chores.ApiChoresBackend(baseUrl, client)
+    override val rewards = org.famlogic.core.chores.ApiRewardsBackend(baseUrl, client)
+
+    private val identityApi = org.famlogic.core.api.apis.IdentityApi(baseUrl, client)
+    private val operationsApi = org.famlogic.core.api.apis.OperationsApi(baseUrl, client)
 
     override suspend fun start() = session.start()
+    override suspend fun kitSaved() = guarded { operationsApi.recoveryKitStatus().saved }
+    override suspend fun makeKit(accountPassword: String, groupId: String, passphrase: String) = guarded {
+        identityApi.elevateSession(org.famlogic.core.api.models.ElevateRequest(accountPassword, groupId))
+        operationsApi.exportRecoveryKit(org.famlogic.core.api.models.ExportRecoveryKitRequest(passphrase)).file
+    }
+    override suspend fun confirmKit(file: String, passphrase: String) {
+        guarded { operationsApi.confirmRecoveryKit(org.famlogic.core.api.models.ConfirmRecoveryKitRequest(file, passphrase)) }
+    }
     override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) =
         session.setup(setupPassword, username, password, groupName)
     override suspend fun signIn(username: String, password: String) = session.signIn(username, password)

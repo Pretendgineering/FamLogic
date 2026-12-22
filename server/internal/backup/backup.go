@@ -80,6 +80,42 @@ func CreateInDir(ctx context.Context, db *sql.DB, key crypto.Key, dir string, no
 	return path, nil
 }
 
+// Verify opens an archive with the key and runs SQLite's integrity check on
+// the database inside. It writes nothing outside a temporary folder.
+func Verify(ctx context.Context, src io.Reader, key crypto.Key) error {
+	r, err := crypto.NewSealedReader(src, key)
+	if err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp("", "famlogic-verify-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "check.db")
+	tmp, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(tmp, r); err != nil {
+		tmp.Close()
+		return fmt.Errorf("the archive is damaged: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	db, err := store.Open(path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var res string
+	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&res); err != nil || res != "ok" {
+		return fmt.Errorf("the database inside failed its integrity check: %s %v", res, err)
+	}
+	return nil
+}
+
 // Restore opens an archive and installs it as the database at dbPath, which
 // must not exist. The archive is checked (it opens, and SQLite's own integrity
 // check passes) before it is moved into place, and outbound channels are held

@@ -1811,6 +1811,87 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/server/status:
+    get:
+      operationId: serverStatus
+      summary: How the server is doing
+      description: Needs Server Admin Mode. Facts about the server only, never family records. Problems are plain sentences.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/backups/check:
+    post:
+      operationId: checkNewestBackup
+      summary: Open the newest backup and check it
+      description: Needs Server Admin Mode. Opens the newest backup with the backup key and runs the database's integrity check on a temporary copy. Changes no data. The result is recorded and shown in the status.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The status after the check.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/outbound/release:
+    post:
+      operationId: releaseOutbound
+      summary: End the hold on reminders and notifications after a restore
+      description: Needs Server Admin Mode. Do it once the restored data has been reviewed.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The status after the release.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/recovery-kit:
     get:
       operationId: recoveryKitStatus
@@ -9675,6 +9756,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GrantRef'
+    ServerStatus:
+      type: object
+      required: [version, startedAt, uptimeSeconds, schemaVersion, diskTotalBytes, diskFreeBytes, databaseBytes, backupsOn, backupsKept, backupCount, newestBackupBytes, lastCheckOk, kitSaved, outboundHeld, jobsFailed, jobsOverdue, oldestOverdueSeconds, undelivered7d, problems]
+      properties:
+        version: {type: string}
+        startedAt: {type: string, format: date-time}
+        uptimeSeconds: {type: integer, format: int64}
+        schemaVersion: {type: integer}
+        diskTotalBytes: {type: integer, format: int64}
+        diskFreeBytes: {type: integer, format: int64}
+        databaseBytes: {type: integer, format: int64}
+        backupsOn: {type: boolean, description: Whether the daily backup is turned on.}
+        backupsKept: {type: integer, description: How many daily backups are kept.}
+        backupCount: {type: integer}
+        newestBackupAt: {type: string, format: date-time}
+        newestBackupBytes: {type: integer, format: int64}
+        lastCheckAt: {type: string, format: date-time, description: When a backup was last opened and checked.}
+        lastCheckOk: {type: boolean}
+        lastCheckNote: {type: string, description: Why the last check failed.}
+        kitSaved: {type: boolean}
+        outboundHeld: {type: boolean, description: Reminders and notifications are held after a restore.}
+        jobsFailed: {type: integer}
+        jobsOverdue: {type: integer}
+        oldestOverdueSeconds: {type: integer, format: int64}
+        undelivered7d: {type: integer, description: Notifications that expired undelivered in the last week.}
+        problems:
+          type: array
+          items: {type: string}
     RecoveryKitStatus:
       type: object
       required: [saved]
@@ -9824,6 +9933,9 @@ components:
           type: string
         deviceId:
           type: string
+        serverAdmin:
+          type: boolean
+          description: Whether this person is a Server Admin (absent means no). It only decides which screens are offered; the server checks Server Admin Mode on every action.
     Health:
       type: object
       required: [status]

@@ -233,3 +233,11 @@ func (s *Service) PrivateAccessLog(ctx context.Context, subjectAccountID string)
 	}
 	return out, rows.Err()
 }
+
+// IsServerAdmin reports whether the account is a Server Admin. It only says
+// which screens to offer; every server action still needs Server Admin Mode.
+func (s *Service) IsServerAdmin(ctx context.Context, accountID string) (bool, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM server_admins WHERE account_id = ? AND removed_at IS NULL`, accountID).Scan(&n)
+	return n > 0, err
+}
