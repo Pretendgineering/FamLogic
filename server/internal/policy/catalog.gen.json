@@ -123,6 +123,20 @@
       ]
     },
     {
+      "id": "feed",
+      "label": "Family Feed",
+      "actions": [
+        "view",
+        "interact",
+        "create_shared",
+        "edit_own",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "board",
       "label": "Bulletin board",
       "actions": [
@@ -283,6 +297,17 @@
       ]
     },
     {
+      "id": "recipes",
+      "label": "Recipes",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -314,6 +339,14 @@
           "edit_shared",
           "assign",
           "share",
+          "delete_own",
+          "restore"
+        ],
+        "feed": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
           "delete_own",
           "restore"
         ],
@@ -410,6 +443,12 @@
           "create_shared",
           "edit_shared"
         ],
+        "recipes": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
+        ],
         "steward": [
           "interact"
         ],
@@ -431,6 +470,13 @@
           "delete_own",
           "restore"
         ],
+        "feed": [
+          "view",
+          "interact",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "board": [
           "view",
           "interact",
@@ -486,6 +532,10 @@
         ],
         "wakeclock": [
           "view"
+        ],
+        "recipes": [
+          "view",
+          "create_personal"
         ],
         "steward": [
           "interact"
@@ -506,6 +556,10 @@
           "create_personal",
           "edit_own"
         ],
+        "feed": [
+          "view",
+          "interact"
+        ],
         "board": [
           "view",
           "interact"
@@ -548,6 +602,9 @@
         "wakeclock": [
           "view"
         ],
+        "recipes": [
+          "view"
+        ],
         "steward": [
           "interact"
         ],
@@ -562,6 +619,9 @@
       "proposed": false,
       "grants": {
         "calendar": [
+          "view"
+        ],
+        "feed": [
           "view"
         ],
         "board": [
@@ -600,6 +660,9 @@
         ],
         "wakeclock": [
           "view"
+        ],
+        "recipes": [
+          "view"
         ]
       }
     },
@@ -609,6 +672,10 @@
       "proposed": false,
       "grants": {
         "calendar": [
+          "view",
+          "interact"
+        ],
+        "feed": [
           "view",
           "interact"
         ],
@@ -658,6 +725,10 @@
         ],
         "wakeclock": [
           "view"
+        ],
+        "recipes": [
+          "view",
+          "create_personal"
         ]
       }
     },
