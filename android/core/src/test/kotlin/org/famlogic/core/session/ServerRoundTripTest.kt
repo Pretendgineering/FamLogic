@@ -211,6 +211,9 @@ class ServerRoundTripTest {
         val chores = b.chores
         assertTrue(chores.occurrences(gid, false).isEmpty())
         assertTrue(chores.trades(gid).isEmpty())
+        // Making a chore: a repeating task plus its settings, in one go.
+        chores.makeChore(gid, org.famlogic.core.chores.NewChoreSpec("Water the plants", org.famlogic.core.api.models.ChoreSettings.Mode.shared, emptyList(), "FREQ=WEEKLY", "2026-12-30T09:00:00", "UTC", 1440, 2, false))
+        assertTrue(b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Chores).any { it.title == "Water the plants" })
         val routineBook = b.routines.book(gid, groups.single().membershipId)
         assertTrue(routineBook.runs.isEmpty() && routineBook.bank.isEmpty())
         assertTrue(routineBook.canManage)

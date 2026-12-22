@@ -27,6 +27,7 @@ import org.famlogic.core.ui.FamTheme
 import org.famlogic.core.ui.UiPrefs
 import org.famlogic.feature.shell.cedarMembers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +68,7 @@ class FakeChores : ChoresBackend by NoChoresBackend {
     override suspend fun offer(groupId: String, occurrenceId: String, recipient: String, amount: Int): ChoreTrade { check(); log += "offer $occurrenceId $recipient $amount"; return trade("t1") }
     override suspend fun answer(groupId: String, tradeId: String, answer: TradeAnswer): ChoreTrade { check(); log += "$answer $tradeId"; return trade(tradeId) }
     override suspend fun approveCredit(groupId: String, occurrenceId: String): ChoreOccurrence { check(); log += "approve $occurrenceId"; return occurrence(occurrenceId, "x") }
+    override suspend fun makeChore(groupId: String, spec: org.famlogic.core.chores.NewChoreSpec) { check(); log += "make ${spec.title} ${spec.mode.value} ${spec.members} ${spec.rule} ${spec.start} ${spec.dueAfterMinutes} ${spec.stars} ${spec.requiresApproval}" }
     override suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String): ChoreOccurrence { check(); log += "decline $occurrenceId $reason"; return occurrence(occurrenceId, "x") }
 }
 
@@ -150,5 +152,30 @@ class ChoresTest {
         assertEquals("You cannot finish that chore.", m.state.value.error)
         rule.onNodeWithText("You cannot finish that chore.").assertExists()
         assertEquals(1, m.state.value.occurrences.count { it.id == "o1" })
+    }
+
+    @Test fun `a chore is made with who does it, how often and what it pays`() {
+        val b = FakeChores()
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("New chore").performClick()
+        rule.onNodeWithContentDescription("What needs doing").performTextInput("Water the plants")
+        rule.onNodeWithText("One person").performClick()
+        rule.onNodeWithContentDescription("Ada").performClick()
+        rule.onNodeWithText("Every week").performClick()
+        rule.onNodeWithContentDescription("Stars for doing it (0 for none)").performTextInput("3")
+        rule.onNodeWithText("Make the chore").performClick()
+        rule.waitForIdle()
+        assertTrue(b.log.last().startsWith("make Water the plants fixed [m-3] FREQ=WEEKLY "))
+        assertTrue(b.log.last().endsWith(" 1440 3 false"))
+    }
+
+    @Test fun `making a chore needs people when it is for named people and one person when fixed`() {
+        val c = org.famlogic.core.chores.NewChore(title = "Bins", start = "2026-12-23 09:00", mode = org.famlogic.core.api.models.ChoreSettings.Mode.fixed)
+        assertEquals(false, c.valid)
+        assertEquals(true, c.copy(who = listOf("m-2")).valid)
+        assertEquals(false, c.copy(who = listOf("m-2", "m-3")).valid)
+        assertEquals(true, c.copy(mode = org.famlogic.core.api.models.ChoreSettings.Mode.shared).valid)
     }
 }
