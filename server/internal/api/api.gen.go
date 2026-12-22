@@ -2043,9 +2043,9 @@ type AddHabitRequestKind string
 type AddMaintenanceReadingRequest struct {
 	Baseline *bool   `json:"baseline,omitempty"`
 	ChangeId string  `json:"changeId"`
+	Date     *string `json:"date,omitempty"`
 	Meter    string  `json:"meter"`
 	Note     *string `json:"note,omitempty"`
-	On       *string `json:"on,omitempty"`
 	Value    float64 `json:"value"`
 }
 
@@ -3575,9 +3575,9 @@ type LinkProfileRequest struct {
 type LogMaintenanceServiceRequest struct {
 	ChangeId string                             `json:"changeId"`
 	Cost     *MaintenanceCostInput              `json:"cost,omitempty"`
+	Date     *string                            `json:"date,omitempty"`
 	Meter    *string                            `json:"meter,omitempty"`
 	Notes    *string                            `json:"notes,omitempty"`
-	On       *string                            `json:"on,omitempty"`
 	Reading  *float64                           `json:"reading,omitempty"`
 	Rule     *string                            `json:"rule,omitempty"`
 	State    *LogMaintenanceServiceRequestState `json:"state,omitempty"`
@@ -3696,10 +3696,10 @@ type MaintenanceEntry struct {
 
 	// Cost Absent when I may not see costs, whether or not one exists.
 	Cost    *MaintenanceCost      `json:"cost,omitempty"`
+	Date    string                `json:"date"`
 	Id      string                `json:"id"`
 	Meter   *string               `json:"meter,omitempty"`
 	Notes   string                `json:"notes"`
-	On      string                `json:"on"`
 	Reading *float64              `json:"reading,omitempty"`
 	Rule    string                `json:"rule"`
 	State   MaintenanceEntryState `json:"state"`
@@ -3738,10 +3738,10 @@ type MaintenanceMeterInputUnit string
 type MaintenanceReading struct {
 	Asset    string  `json:"asset"`
 	Baseline bool    `json:"baseline"`
+	Date     string  `json:"date"`
 	Id       string  `json:"id"`
 	Meter    string  `json:"meter"`
 	Note     *string `json:"note,omitempty"`
-	On       string  `json:"on"`
 	Total    float64 `json:"total"`
 	Value    float64 `json:"value"`
 }

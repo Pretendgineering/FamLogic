@@ -11702,7 +11702,7 @@ components:
           type: string
     MaintenanceEntry:
       type: object
-      required: [id, asset, rule, state, title, on, notes]
+      required: [id, asset, rule, state, title, date, notes]
       properties:
         id:
           type: string
@@ -11715,7 +11715,7 @@ components:
           enum: [planned, done]
         title:
           type: string
-        on:
+        date:
           type: string
         meter:
           type: string
@@ -11781,7 +11781,7 @@ components:
           $ref: '#/components/schemas/MaintenanceSpend'
     MaintenanceReading:
       type: object
-      required: [id, asset, meter, value, total, baseline, on]
+      required: [id, asset, meter, value, total, baseline, date]
       properties:
         id:
           type: string
@@ -11797,7 +11797,7 @@ components:
           format: double
         baseline:
           type: boolean
-        on:
+        date:
           type: string
         note:
           type: string
@@ -11904,7 +11904,7 @@ components:
           format: double
         baseline:
           type: boolean
-        on:
+        date:
           type: string
         note:
           type: string
@@ -11936,7 +11936,7 @@ components:
           enum: [planned, done]
         rule:
           type: string
-        on:
+        date:
           type: string
         notes:
           type: string

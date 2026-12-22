@@ -58,7 +58,7 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/a1' && req.method() === 'GET') {
     return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
   }
-  if (p === base + '/a1/services') { calls.push(`service ${body.title} ${body.cost?.cents}`); history = [{ id: 'e1', asset: 'a1', rule: '', state: 'done', title: body.title, on: '2026-12-22', notes: '', cost: { id: 'c1', cents: body.cost.cents, currency: 'USD', kind: 'actual', note: '' } }]; return json(history[0], 201); }
+  if (p === base + '/a1/services') { calls.push(`service ${body.title} ${body.cost?.cents}`); history = [{ id: 'e1', asset: 'a1', rule: '', state: 'done', title: body.title, date: '2026-12-22', notes: '', cost: { id: 'c1', cents: body.cost.cents, currency: 'USD', kind: 'actual', note: '' } }]; return json(history[0], 201); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
 await page.goto(base + '#/groups');

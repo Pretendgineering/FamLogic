@@ -4854,7 +4854,7 @@ export interface components {
             /** @enum {string} */
             state: "planned" | "done";
             title: string;
-            on: string;
+            date: string;
             meter?: string;
             /** Format: double */
             reading?: number;
@@ -4895,7 +4895,7 @@ export interface components {
             /** Format: double */
             total: number;
             baseline: boolean;
-            on: string;
+            date: string;
             note?: string;
         };
         CreateMaintenanceAssetRequest: {
@@ -4945,7 +4945,7 @@ export interface components {
             /** Format: double */
             value: number;
             baseline?: boolean;
-            on?: string;
+            date?: string;
             note?: string;
             changeId: string;
         };
@@ -4962,7 +4962,7 @@ export interface components {
             /** @enum {string} */
             state?: "planned" | "done";
             rule?: string;
-            on?: string;
+            date?: string;
             notes?: string;
             meter?: string;
             /** Format: double */

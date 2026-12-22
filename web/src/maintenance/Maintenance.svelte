@@ -106,13 +106,13 @@
       const id = detail!.asset.id;
       const cents = String(amount).trim() ? Math.round(parseFloat(String(amount)) * 100) : NaN;
       return api.logMaintenanceService(group.groupId, id, {
-        title: title.trim(), on: on || undefined, notes: notes || undefined,
+        title: title.trim(), date: on || undefined, notes: notes || undefined,
         meter: String(reading).trim() ? meterId : undefined, reading: String(reading).trim() ? parseFloat(String(reading)) : undefined,
         cost: Number.isFinite(cents) ? { cents, currency, kind: costKind } : undefined, changeId: newChangeId(),
       });
     }, 'Could not log this.');
   const addReading = () =>
-    run(() => api.addMaintenanceReading(group.groupId, detail!.asset.id, { meter: meterId, value: parseFloat(String(reading)), baseline: baseline || undefined, on: on || undefined, changeId: newChangeId() }), 'Could not record this.');
+    run(() => api.addMaintenanceReading(group.groupId, detail!.asset.id, { meter: meterId, value: parseFloat(String(reading)), baseline: baseline || undefined, date: on || undefined, changeId: newChangeId() }), 'Could not record this.');
   const addRule = () =>
     run(() =>
       api.createMaintenanceRule(group.groupId, detail!.asset.id, {
@@ -149,7 +149,7 @@
     {:else}
       <ul>
         {#each detail.history as e (e.id)}
-          <li>{e.on} · {e.title}{e.state === 'planned' ? ' (planned)' : ''}{#if e.cost} · {e.cost.kind === 'estimate' ? 'estimate ' : ''}{money(e.cost.cents, e.cost.currency)}{/if}</li>
+          <li>{e.date} · {e.title}{e.state === 'planned' ? ' (planned)' : ''}{#if e.cost} · {e.cost.kind === 'estimate' ? 'estimate ' : ''}{money(e.cost.cents, e.cost.currency)}{/if}</li>
         {/each}
       </ul>
     {/if}

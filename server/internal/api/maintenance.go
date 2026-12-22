@@ -42,7 +42,7 @@ func apiMaintRule(r maintenance.Rule) MaintenanceRule {
 }
 
 func apiMaintEntry(e maintenance.Entry) MaintenanceEntry {
-	out := MaintenanceEntry{Id: e.ID, Asset: e.Asset, Rule: e.Rule, State: MaintenanceEntryState(e.State), Title: e.Title, On: e.On, Notes: e.Notes}
+	out := MaintenanceEntry{Id: e.ID, Asset: e.Asset, Rule: e.Rule, State: MaintenanceEntryState(e.State), Title: e.Title, Date: e.On, Notes: e.Notes}
 	if e.HasMeter {
 		m, rd := e.Meter, e.Reading
 		out.Meter, out.Reading = &m, &rd
@@ -261,8 +261,8 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 		if in.Baseline != nil {
 			c.Baseline = *in.Baseline
 		}
-		if in.On != nil {
-			c.On = *in.On
+		if in.Date != nil {
+			c.On = *in.Date
 		}
 		if in.Note != nil {
 			c.Note = *in.Note
@@ -272,7 +272,7 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			fail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, MaintenanceReading{Id: rd.ID, Asset: rd.Asset, Meter: rd.Meter, Value: rd.Value, Total: rd.Total, Baseline: rd.Baseline, On: rd.On, Note: &rd.Note})
+		writeJSON(w, http.StatusCreated, MaintenanceReading{Id: rd.ID, Asset: rd.Asset, Meter: rd.Meter, Value: rd.Value, Total: rd.Total, Baseline: rd.Baseline, Date: rd.On, Note: &rd.Note})
 	}))
 	mux.HandleFunc("POST "+base+"/{assetId}/services", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)
@@ -290,8 +290,8 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 		if in.Rule != nil {
 			c.Rule = *in.Rule
 		}
-		if in.On != nil {
-			c.On = *in.On
+		if in.Date != nil {
+			c.On = *in.Date
 		}
 		if in.Notes != nil {
 			c.Notes = *in.Notes
