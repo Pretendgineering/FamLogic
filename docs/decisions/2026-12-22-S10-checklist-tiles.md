@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 11 (Proposed engineering choices): the shopping tile reads an ordinary checklist (chosen in the tile's settings, else the first that looks like shopping); no separate shopping list exists. | Spec 06D implementation notes; `contracts/tiles.yaml` |

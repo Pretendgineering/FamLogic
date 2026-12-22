@@ -24,8 +24,9 @@
 
   // The dialog is opened fresh for one tile, so its starting values are read once.
   const init = untrack(() => ({ tile, groups, settings, group }));
-  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board');
+  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board' && d.key !== 'list');
   const hasBoard = (init.tile.settings ?? []).some((d) => d.key === 'board');
+  const hasList = (init.tile.settings ?? []).some((d) => d.key === 'list');
   const live = init.groups.filter(usable);
 
   const start = sourceOf(init.settings);
@@ -33,9 +34,14 @@
   let chosen = $state<string[]>(start.groups ?? [init.group.groupId]);
   let values = $state<Record<string, unknown>>({ ...(init.settings ?? {}) });
   let boards = $state<Board[]>([]);
+  let checklists = $state<{ id: string; title: string }[]>([]);
 
   $effect(() => {
     if (hasBoard && mode === 'active') void api.boards(group.groupId).then((r) => (boards = r.boards)).catch(() => (boards = []));
+  });
+
+  $effect(() => {
+    if (hasList) void api.tasks(group.groupId, 'checklists').then((r) => (checklists = r.tasks.filter((t) => t.kind === 'checklist' && t.status === 'open').map((t) => ({ id: t.id, title: t.title })))).catch(() => (checklists = []));
   });
 
   const valueOf = (d: Def) => (d.key in values ? values[d.key] : d.default);
@@ -55,6 +61,8 @@
     }
     const b = values.board;
     if (hasBoard && mode === 'active' && typeof b === 'string' && b) out.board = b;
+    const l = values.list;
+    if (hasList && typeof l === 'string' && l) out.list = l;
     out = Object.keys(out).length ? out : undefined;
     if (tile.source) out = withSource(out, mode === 'groups' ? { mode, groups: chosen } : { mode });
     onsave(out);
@@ -98,6 +106,15 @@
         <label class="check"><input type="radio" name="source" checked={mode === 'all'} onchange={() => (mode = 'all')} /> All my groups</label>
         <p class="hint">Each item shows which group it comes from. A group you lose access to drops out at once.</p>
       </fieldset>
+    {/if}
+
+    {#if hasList && checklists.length > 1}
+      <label>Checklist
+        <select value={String(values.list ?? '')} onchange={(e) => set('list', e.currentTarget.value)}>
+          <option value="">The first one that looks like shopping</option>
+          {#each checklists as c (c.id)}<option value={c.id}>{c.title}</option>{/each}
+        </select>
+      </label>
     {/if}
 
     {#if hasBoard && mode === 'active' && boards.length > 1}
