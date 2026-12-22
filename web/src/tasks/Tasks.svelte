@@ -10,6 +10,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import ConvertDialog from './ConvertDialog.svelte';
   import TaskEditor from './TaskEditor.svelte';
+  import Routines from '../routines/Routines.svelte';
   import Chores from '../chores/Chores.svelte';
   import { kindTab, showTime, tabs } from './kinds';
 
@@ -126,23 +127,21 @@
 
   {#if tab === 'chores'}
     <Chores {api} {group} {members} {refresh} {onchanged} />
+  {:else if tab === 'routines'}
+    <Routines {api} {group} {members} {refresh} />
   {:else}
   <form class="quick" onsubmit={addQuick}>
     <label class="f">{tab === 'checklists' ? 'New checklist' : 'Add a task'}
-      <input bind:value={quick} placeholder={tab === 'checklists' ? 'List name' : 'What needs doing?'} maxlength="200" disabled={tab === 'routines'} />
+      <input bind:value={quick} placeholder={tab === 'checklists' ? 'List name' : 'What needs doing?'} maxlength="200" />
     </label>
     {#if tab === 'checklists'}
       <label class="f">First item
         <input bind:value={firstItem} maxlength="300" />
       </label>
     {/if}
-    <Button type="submit" busy={adding} disabled={!canAdd || !quick.trim() || tab === 'routines'}>Add</Button>
+    <Button type="submit" busy={adding} disabled={!canAdd || !quick.trim()}>Add</Button>
     <Button variant="secondary" onclick={() => (editing = 'new')}>More options</Button>
   </form>
-  {#if tab === 'routines'}
-    <p class="hint">Routines are still being built. Convert a task to see how they will work.</p>
-  {/if}
-
   {#if loading}
     <Skeleton lines={3} />
   {:else if shown.length === 0}
@@ -229,7 +228,6 @@
     padding: 0 var(--s2);
   }
   input[type='checkbox'] { width: var(--control-min); height: var(--control-min); flex: none; }
-  .hint { color: var(--c-muted); font-size: var(--font-hint); }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
   .card {
     display: flex;
