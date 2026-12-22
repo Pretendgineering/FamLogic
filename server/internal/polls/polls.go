@@ -59,6 +59,10 @@ const HostKindRecord = "record"
 // HostInfo is what a poll needs to know about a host that is not a record: who
 // owns it and who may see it, so the poll can follow the same audience.
 type HostInfo struct {
+	// Area is the permission area people post in on this host ("board",
+	// "feed", "meals"). Making a poll needs the same posting permission there,
+	// so a poll is never a way around who may write to a place.
+	Area     string
 	Owner    string // the owner's membership id
 	Class    string // records.ClassShared, ClassPrivate or ClassSensitive
 	Audience policy.Audience
@@ -355,7 +359,7 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (Poll, error) {
 		if err != nil {
 			return Poll{}, ErrNotFound
 		}
-		info = HostInfo{Owner: host.OwnerID, Class: host.Class, Audience: host.Audience}
+		info = HostInfo{Area: host.Family, Owner: host.OwnerID, Class: host.Class, Audience: host.Audience}
 	} else {
 		res, ok := s.Hosts[kind]
 		if !ok {
@@ -364,6 +368,17 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (Poll, error) {
 		var err error
 		if info, err = res.Host(ctx, a, in.HostID); err != nil {
 			return Poll{}, ErrNotFound
+		}
+	}
+	if info.Area != "" {
+		action := "create_shared"
+		if info.Class == records.ClassPrivate {
+			action = "create_personal"
+		}
+		if ok, err := s.Records.Allowed(ctx, a, info.Area, action); err != nil {
+			return Poll{}, err
+		} else if !ok {
+			return Poll{}, ErrNotAllowed
 		}
 	}
 	class, aud := records.FollowAudience(info.Owner, info.Class, info.Audience, me)
