@@ -1,0 +1,103 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/maintenance"
+	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/store"
+)
+
+// QA-MAINT over HTTP: an adult logs a service with a cost; a child sees the
+// service and never an amount, in the detail or anywhere else.
+func TestMaintenanceAPI(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	robin, _ := svc.CreateAccount(ctx, "Robin", pw)
+	casey, _ := svc.CreateAccount(ctx, "Casey", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := policy.Load()
+	pol := policy.NewService(db, cat, time.Now)
+	for _, who := range []struct{ id, name, preset string }{{robin.ID, "Robin", "adult"}, {casey.ID, "Casey", "younger_child"}} {
+		inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+		m, err := gs.Accept(ctx, who.id, inv.Token, who.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pol.SetPreset(ctx, jules.ID, cedar.GroupID, m.MembershipID, who.preset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	master, _ := crypto.NewKey()
+	kr, _ := crypto.NewKeyring(ctx, db, master, nil, time.Now)
+	allow := func(ctx context.Context, acc, grp, area, action string) (bool, error) {
+		d, err := pol.Check(ctx, acc, grp, area, action)
+		return d.Allowed, err
+	}
+	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Maintenance: &maintenance.Service{Records: rs, Allow: allow}})
+	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
+	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
+	base := "/v1/groups/" + cedar.GroupID + "/maintenance/assets"
+
+	if rec := do(h, "GET", base, "", nil); rec.Code != 401 {
+		t.Fatalf("no sign-in: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base, ct.Token, map[string]any{"kind": "vehicle", "name": "Wagon", "changeId": "a0"}); rec.Code != 403 {
+		t.Fatalf("child create: %d", rec.Code)
+	}
+	var car MaintenanceAsset
+	rec := do(h, "POST", base, rt.Token, map[string]any{"kind": "vehicle", "name": "Cedar wagon", "meters": []map[string]any{{"name": "Odometer", "unit": "km"}}, "changeId": "a1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &car)
+	if rec.Code != 201 || len(car.Meters) != 1 {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base, rt.Token, map[string]any{"kind": "boat-ish", "name": "x", "changeId": "a2"}); rec.Code != 400 {
+		t.Fatalf("bad kind: %d", rec.Code)
+	}
+	rec = do(h, "POST", base+"/"+car.Id+"/services", rt.Token, map[string]any{"title": "New tyres", "meter": car.Meters[0].Id, "reading": 42000,
+		"cost": map[string]any{"cents": 62000, "currency": "USD", "kind": "actual"}, "changeId": "s1"})
+	if rec.Code != 201 || !strings.Contains(rec.Body.String(), "62000") {
+		t.Fatalf("service: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/"+car.Id+"/readings", rt.Token, map[string]any{"meter": car.Meters[0].Id, "value": 10, "changeId": "m1"}); rec.Code != 400 {
+		t.Fatalf("lower reading: %d", rec.Code)
+	}
+	// The adult sees the amount; the child sees the service and no amount at all.
+	rec = do(h, "GET", base+"/"+car.Id, rt.Token, nil)
+	var d MaintenanceAssetDetail
+	_ = json.Unmarshal(rec.Body.Bytes(), &d)
+	if rec.Code != 200 || len(d.History) != 1 || !d.Spend.Visible || d.Spend.ByCurrency["USD"] != 62000 {
+		t.Fatalf("adult detail: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "GET", base+"/"+car.Id, ct.Token, nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "New tyres") || strings.Contains(rec.Body.String(), "62000") || strings.Contains(rec.Body.String(), "USD") {
+		t.Fatalf("child detail leaks a cost: %d %s", rec.Code, rec.Body.String())
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &d)
+	if d.Spend.Visible {
+		t.Fatalf("child sees spend: %+v", d.Spend)
+	}
+}
