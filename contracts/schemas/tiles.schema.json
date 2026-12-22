@@ -38,6 +38,10 @@
           "module": {
             "type": "string"
           },
+          "tool": {
+            "type": "string",
+            "description": "The tool (Tools area) this tile belongs to. A starter leaves the tile out for a group that has switched the tool off."
+          },
           "sizes": {
             "type": "array",
             "minItems": 1,

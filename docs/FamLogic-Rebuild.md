@@ -1399,6 +1399,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Built in S10 task 15 (Proposed engineering choices):** the **Add a tile** gallery replaces the two drop-downs: every tile that can be added is listed by name with each size drawn to scale on this device's grid, with the catalog's own words for what it shows at that size, and choosing a size adds it. The previews show the catalog's descriptions rather than live sample data. The **Today** starter is an optional template built from ordinary tiles (summary, calendar, my tasks, chores, routines, meals, board); it is never a forced landing screen and leaves out tiles for modules that are off.
 
+**Built in S10 task 16 (Proposed engineering choices):** starters leave out tiles of a tool the group has switched off. A catalog tile can name its `tool` (today the Wake Up Clock tile names `wake`), and a starter asks the group's tool switch before placing it. Tiles of modules a person has no view access to are still placed and show their own refusal; filtering those too is left to a later task.
+
 
 
 [Decision finder](#decisions)
