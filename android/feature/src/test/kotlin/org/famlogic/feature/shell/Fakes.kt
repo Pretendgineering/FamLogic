@@ -1,5 +1,6 @@
 package org.famlogic.feature.shell
 
+import org.famlogic.core.session.SignInFailed
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.famlogic.core.api.models.GroupMembership
@@ -55,6 +56,20 @@ class FakeBackend(
     var signInError: Exception? = null
 
     override suspend fun start() = start
+    var kitIsSaved = true
+    var kitError: SignInFailed? = null
+    val madeKits = mutableListOf<List<String>>()
+    val confirmedKits = mutableListOf<Pair<String, String>>()
+    override suspend fun kitSaved() = kitIsSaved
+    override suspend fun makeKit(accountPassword: String, groupId: String, passphrase: String): String {
+        kitError?.let { throw org.famlogic.core.session.ShellProblem(it.message ?: "") }
+        madeKits += listOf(accountPassword, groupId, passphrase)
+        return "{\"kit\":\"sealed\"}"
+    }
+    override suspend fun confirmKit(file: String, passphrase: String) {
+        kitError?.let { throw org.famlogic.core.session.ShellProblem(it.message ?: "") }
+        confirmedKits += file to passphrase
+    }
     override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) = cedarMe
     override suspend fun signIn(username: String, password: String): Me {
         signIns += username to password

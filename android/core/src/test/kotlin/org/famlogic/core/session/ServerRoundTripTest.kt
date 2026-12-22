@@ -43,6 +43,14 @@ class ServerRoundTripTest {
         assertEquals(listOf("Cedar family"), groups.map { it.groupName })
         assertTrue(groups.single().isGroupAdmin && GroupRules.usable(groups.single()))
         val gid = groups.single().groupId
+        // The recovery kit: not saved yet; a short passphrase is refused; a made kit confirms and then counts as saved.
+        assertEquals(false, b.kitSaved())
+        assertTrue(runCatching { b.makeKit("a long enough password", gid, "short") }.isFailure)
+        val kitFile = b.makeKit("a long enough password", gid, "a long kit passphrase")
+        assertTrue(kitFile.isNotBlank())
+        assertTrue(runCatching { b.confirmKit(kitFile, "the wrong passphrase!") }.isFailure)
+        b.confirmKit(kitFile, "a long kit passphrase")
+        assertEquals(true, b.kitSaved())
         b.openGroup(gid)
         assertEquals(0, b.unread()[gid] ?: 0)
 
