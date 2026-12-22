@@ -2189,8 +2189,11 @@ type CalendarList struct {
 
 // CalendarOccurrence defines model for CalendarOccurrence.
 type CalendarOccurrence struct {
-	AllDay        bool      `json:"allDay"`
-	CalendarId    string    `json:"calendarId"`
+	AllDay     bool   `json:"allDay"`
+	CalendarId string `json:"calendarId"`
+
+	// Derived Computed from another source (birthdays), not a stored event. It has no event id and cannot be opened, edited, invited to or exported.
+	Derived       *bool     `json:"derived,omitempty"`
 	End           time.Time `json:"end"`
 	EventId       string    `json:"eventId"`
 	Location      string    `json:"location"`
