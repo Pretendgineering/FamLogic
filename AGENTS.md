@@ -55,4 +55,5 @@ This repository is the clean v1.0 rebuild of FamLogic. The prototype, `Pretendgi
 
 - Present features as they are now. No "this has moved" notices, migration warnings or apologetic copy unless asked. Keep real safety and operational warnings.
 - Plain words. Say "still being built" only for what truly isn't built.
+- Empty, error, loading and no-connection lines follow [`docs/agents/Copy.md`](docs/agents/Copy.md), the same on web and Android; a web test enforces what it can.
 - No emoji in interface text; emoji are for people's own icons and nudges.

@@ -700,3 +700,21 @@ func TestCardPhotoReplaceRemoveAndWhoMaySeeIt(t *testing.T) {
 		t.Fatal("a refused change left the upload attached")
 	}
 }
+
+func TestAScreenSeesOnlyTheNameEmojiAndColourOfSharedCards(t *testing.T) {
+	f, ctx := newFx(t)
+	pip, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip", Birthday: "2026-03-02", Emoji: "🐣", Pronouns: "they/them"}, ChangeID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.t.ScreenPeople(ctx, f.group)
+	if err != nil || len(got) != 1 || got[0].ID != pip.ID || got[0].Name != "Pip" || got[0].Emoji != "🐣" {
+		t.Fatalf("a screen sees the card: %+v %v", got, err)
+	}
+	if got[0].Birthday != "" || got[0].Pronouns != "" || got[0].Member != "" || got[0].Photo != "" {
+		t.Fatalf("birthday, pronouns, account link and photo stay off the wall: %+v", got[0])
+	}
+	if other, _ := f.t.ScreenPeople(ctx, "grp_other"); len(other) != 0 {
+		t.Fatalf("another group's cards are never shown: %+v", other)
+	}
+}

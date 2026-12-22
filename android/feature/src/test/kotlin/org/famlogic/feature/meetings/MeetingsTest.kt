@@ -1,6 +1,7 @@
 package org.famlogic.feature.meetings
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -15,6 +16,8 @@ import org.famlogic.core.api.models.MeetingItemInput
 import org.famlogic.core.api.models.MeetingJob
 import org.famlogic.core.api.models.MeetingPlanned
 import org.famlogic.core.api.models.MeetingPreview
+import org.famlogic.core.api.models.MeetingSettings
+import org.famlogic.core.api.models.MeetingStanding
 import org.famlogic.core.meetings.MeetingsBackend
 import org.famlogic.core.meetings.MeetingsModel
 import org.famlogic.core.meetings.NoMeetingsBackend
@@ -69,6 +72,14 @@ class FakeMeetings(var can: List<String> = listOf("run", "volunteer")) : Meeting
     }
     override suspend fun end(groupId: String, meetingId: String, accept: List<String>) = meeting!!.copy(state = Meeting.State.ended).also { meeting = it; log += "end $accept" }
     override suspend fun delete(groupId: String, meetingId: String) { log += "delete"; meeting = null }
+    var settings = MeetingSettings(revision = 3, chairChore = "", standing = listOf(MeetingStanding(title = "Calendar check", id = "s1")))
+    override suspend fun setChair(groupId: String, meeting: Meeting, chair: String) = meeting.copy(revision = meeting.revision + 1, chair = chair).also { this.meeting = it; log += "chair $chair" }
+    override suspend fun settings(groupId: String) = settings
+    override suspend fun saveSettings(groupId: String, base: MeetingSettings, chairChore: String, standing: List<MeetingStanding>): MeetingSettings {
+        log += "settings rev=${base.revision} chore=$chairChore standing=${standing.map { it.title + ":" + it.id }}"
+        return base.copy(revision = base.revision + 1, chairChore = chairChore, standing = standing).also { settings = it }
+    }
+    override suspend fun choreChoices(groupId: String) = listOf("c1" to "Dishes")
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -154,5 +165,52 @@ class MeetingsTest {
         rule.waitForIdle()
         val out = java.io.File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots"); out.mkdirs()
         rule.onRoot().captureRoboImage(java.io.File(out, "meetings-running-phone.png").path)
+    }
+
+    @Test fun theChairShowsAndAPlannerCanChangeIt() {
+        val fake = FakeMeetings()
+        fake.meeting = meeting("Weekend plans", Meeting.State.planned, listOf(item("i0", "Chores")), fake.can)
+        val model = MeetingsModel({ fake }, CoroutineScope(Dispatchers.Unconfined))
+        model.open("g1")
+        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { androidx.compose.foundation.layout.Column { MeetingsPanel(model, "m1", listOf("m1" to "Mira Cedar", "m2" to "Joss Cedar")) } } }
+        rule.onNodeWithText("Weekend plans").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Chair: Mira Cedar").assertExists()
+        rule.onNodeWithText("Change the chair").assertExists()
+        // The first Joss Cedar choice is the chair list; a second one below picks who does a job.
+        rule.onAllNodesWithText("Joss Cedar")[0].performClick()
+        rule.waitForIdle()
+        assertEquals("chair m2", fake.log.last())
+        rule.onNodeWithText("Chair: Joss Cedar").assertExists()
+    }
+
+    @Test fun standingTopicsAndTheChairChoreAreSetUpAndKeepTheirIds() {
+        val fake = FakeMeetings()
+        val model = MeetingsModel({ fake }, CoroutineScope(Dispatchers.Unconfined))
+        model.open("g1")
+        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { androidx.compose.foundation.layout.Column { MeetingsPanel(model, "m1") } } }
+        rule.onNodeWithText("Set up").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Set up meetings").assertExists()
+        rule.onNodeWithContentDescription("Topics for every meeting, one on each line").performTextReplacement("Calendar check\nWho needs a lift")
+        rule.onNodeWithText("Dishes").performClick()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        assertEquals("settings rev=3 chore=c1 standing=[Calendar check:s1, Who needs a lift:null]", fake.log.last())
+        rule.onNodeWithText("Family meetings").assertExists()
+    }
+
+    @Test fun standingAndCarriedTopicsAreLabelled() {
+        val fake = FakeMeetings()
+        fake.meeting = meeting("Weekend plans", Meeting.State.planned, listOf(item("i0", "Calendar check").copy(standing = "s1"), item("i1", "Holiday").copy(carried = true)), fake.can)
+        val model = MeetingsModel({ fake }, CoroutineScope(Dispatchers.Unconfined))
+        model.open("g1")
+        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { androidx.compose.foundation.layout.Column { MeetingsPanel(model, "m1") } } }
+        rule.onNodeWithText("Weekend plans").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Every meeting").assertExists()
+        rule.onNodeWithText("Next topic").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("From the last meeting").assertExists()
     }
 }

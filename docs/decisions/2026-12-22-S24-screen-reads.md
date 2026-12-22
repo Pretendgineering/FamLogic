@@ -6,4 +6,7 @@ Date: 22 December 2026. Status: **Proposed** (engineering choices under 06AX and
 - **Module first.** A route answers only if the screen's viewer permissions include its module, and the module is not one a screen can never show. Otherwise it is not found.
 - **Calendar: the household's own calendar, title and time only.** Only events whose audience is everyone and that are not private appear. Notes and place are always empty. Events shared with selected people never appear. Windows are at most 62 days. Easy to widen later, one place: `calendar.ScreenInstances`.
 - **Meals: day, slot, title and servings.** Cooks and recipe links are left out.
-- **Not built yet:** board, feed, checklists, shopping, maintenance, family members and the Wake Up Clock (in that order, as asked by the calendar thread), and Timeline blocks on the day bar.
+- **Bulletin Board: shared boards only.** Boards and notices shared with the whole group; private boards never appear. Makers, authors, acknowledgements, required-reading flags and removal rights are left out, and expired notices are not listed.
+- **Family members: name, preferred name, emoji, colour, pet species and memorial.** Only cards shared with the whole group. Birthday, pronouns, account link and photo stay off the wall.
+- **Wake Up Clock: every clock of the group, without its owner.** A wake clock is made to be read from across a room. Who it belongs to, one-day exceptions and edit rights are left out. A group that does not want a child's clock on a wall leaves Wake Up Clock out of that screen's permissions.
+- **Not built yet:** feed, checklists, shopping, maintenance, and Timeline blocks on the day bar.
