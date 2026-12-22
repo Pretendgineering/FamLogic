@@ -47,6 +47,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
+	"github.com/pretendgineering/famlogic/server/internal/tools"
 	"github.com/pretendgineering/famlogic/server/internal/version"
 	"github.com/pretendgineering/famlogic/server/internal/webui"
 )
@@ -179,6 +180,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	// with the outbound channels until a Server Admin has reviewed the data.
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
+	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow}
 	routineSvc.Register()
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
@@ -198,7 +200,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Routines: routineSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, Console: &serverstatus.Service{DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, Console: &serverstatus.Service{DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

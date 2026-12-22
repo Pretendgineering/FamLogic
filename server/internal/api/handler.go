@@ -104,6 +104,8 @@ type Deps struct {
 	Profiles ProfileService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
+	// Tools serves the tool catalog and shortcuts. Nil leaves them off.
+	Tools ToolService
 	// Routines serves the routine bank and runs. Nil leaves them off.
 	Routines RoutineService
 	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
@@ -174,6 +176,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)
+		}
+		if d.Tools != nil && d.Groups != nil {
+			toolRoutes(mux, d.Identity, d.Groups, d.Tools)
 		}
 		if d.Routines != nil && d.Groups != nil {
 			routineRoutes(mux, d.Identity, d.Groups, d.Routines)

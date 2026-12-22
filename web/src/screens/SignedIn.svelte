@@ -19,6 +19,7 @@
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
   import ServerConsole from '../server/ServerConsole.svelte';
+  import Tools from '../tools/Tools.svelte';
   import Profiles from '../profiles/Profiles.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
@@ -180,6 +181,7 @@
     {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
   {:else}
     {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
+    {#key active.groupId}<Tools {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
   {/if}
 {/if}

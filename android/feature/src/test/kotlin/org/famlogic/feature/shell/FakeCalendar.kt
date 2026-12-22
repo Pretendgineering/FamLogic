@@ -90,6 +90,13 @@ class FakeCalendar(
         check(); rsvps += listOf(response, guests, occurrence)
         inviteList = inviteList.map { if (it.member == "m-g1") it.copy(response = org.famlogic.core.api.models.CalendarInvite.Response.valueOf(response.name), guests = guests) else it }
     }
+    var rules: List<org.famlogic.core.api.models.CalendarShareRule> = emptyList()
+    val savedRules = mutableListOf<List<org.famlogic.core.api.models.CalendarShareRule>>()
+    override suspend fun sharing(groupId: String, calendarId: String) = rules.also { check() }
+    override suspend fun setSharing(groupId: String, calendarId: String, rules: List<org.famlogic.core.api.models.CalendarShareRule>, changeId: String): org.famlogic.core.api.models.Calendar {
+        check(); savedRules += rules; this.rules = rules
+        return calendars.first { it.id == calendarId }
+    }
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent { check(); created += request; return event }
     override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent { check(); edits += request; return event }
     override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest) = droppedDates
