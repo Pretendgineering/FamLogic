@@ -101,6 +101,9 @@ areas:
   - id: timelines
     label: "Timelines"
     actions: [view, create_personal, create_shared, assign, manage_area]
+  - id: wakeclock
+    label: "Wake Up Clock"
+    actions: [view, create_shared, edit_shared, manage_area]
   - id: steward
     label: "Steward"
     actions: [interact, manage_area]
@@ -123,6 +126,7 @@ presets:
       tools: [view]
       timers: [view, create_personal, create_shared, edit_shared]
       timelines: [view, create_personal, create_shared, assign]
+      wakeclock: [view, create_shared, edit_shared]
       profiles: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
       rewards: [view, view_all, request, approve, adjust, manage_catalog]
       chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
@@ -139,6 +143,7 @@ presets:
       tools: [view]
       timers: [view, create_personal]
       timelines: [view, create_personal]
+      wakeclock: [view]
       profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete, edit_own, delete_own, restore]
@@ -155,6 +160,7 @@ presets:
       tools: [view]
       timers: [view, create_personal]
       timelines: [view]
+      wakeclock: [view]
       profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete]
@@ -171,6 +177,7 @@ presets:
       tools: [view]
       timers: [view, create_personal]
       timelines: [view]
+      wakeclock: [view]
       profiles: [view]
       rewards: [view, request]
       chores: [view, complete]
@@ -185,6 +192,7 @@ presets:
       tools: [view]
       timers: [view, create_personal]
       timelines: [view, create_personal]
+      wakeclock: [view]
       profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete]

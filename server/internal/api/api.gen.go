@@ -1708,6 +1708,48 @@ func (e TimerState) Valid() bool {
 	}
 }
 
+// Defines values for WakeStateState.
+const (
+	Nearly WakeStateState = "nearly"
+	Stay   WakeStateState = "stay"
+	Up     WakeStateState = "up"
+)
+
+// Valid indicates whether the value is a known member of the WakeStateState enum.
+func (e WakeStateState) Valid() bool {
+	switch e {
+	case Nearly:
+		return true
+	case Stay:
+		return true
+	case Up:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeStateSymbol.
+const (
+	Moon    WakeStateSymbol = "moon"
+	Sun     WakeStateSymbol = "sun"
+	Sunrise WakeStateSymbol = "sunrise"
+)
+
+// Valid indicates whether the value is a known member of the WakeStateSymbol enum.
+func (e WakeStateSymbol) Valid() bool {
+	switch e {
+	case Moon:
+		return true
+	case Sun:
+		return true
+	case Sunrise:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetChoreFairnessParamsMeasure.
 const (
 	GetChoreFairnessParamsMeasureCount   GetChoreFairnessParamsMeasure = "count"
@@ -3639,6 +3681,19 @@ type SaveTimerResultRequest struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// SaveWakeScheduleRequest defines model for SaveWakeScheduleRequest.
+type SaveWakeScheduleRequest struct {
+	Color     string             `json:"color"`
+	Days      map[string]WakeDay `json:"days"`
+	HomeZone  string             `json:"homeZone"`
+	Icon      string             `json:"icon"`
+	Label     string             `json:"label"`
+	SubjectId string             `json:"subjectId"`
+
+	// TravelZone Empty turns travel mode off
+	TravelZone *string `json:"travelZone,omitempty"`
+}
+
 // ServerStatus defines model for ServerStatus.
 type ServerStatus struct {
 	BackupCount int `json:"backupCount"`
@@ -4111,6 +4166,56 @@ type UnreadCounts struct {
 	Counts map[string]int `json:"counts"`
 }
 
+// WakeDay defines model for WakeDay.
+type WakeDay struct {
+	Bedtime int `json:"bedtime"`
+
+	// Nearly Minutes after midnight
+	Nearly int `json:"nearly"`
+	Wake   int `json:"wake"`
+}
+
+// WakeSchedule defines model for WakeSchedule.
+type WakeSchedule struct {
+	CanEdit bool   `json:"canEdit"`
+	Color   string `json:"color"`
+
+	// Days Keys 0 for Monday to 6 for Sunday.
+	Days       map[string]WakeDay  `json:"days"`
+	Exceptions *map[string]WakeDay `json:"exceptions,omitempty"`
+	HomeZone   string              `json:"homeZone"`
+	Icon       string              `json:"icon"`
+	Id         string              `json:"id"`
+	Label      string              `json:"label"`
+	SubjectId  string              `json:"subjectId"`
+	TravelZone *string             `json:"travelZone,omitempty"`
+}
+
+// WakeScheduleList defines model for WakeScheduleList.
+type WakeScheduleList struct {
+	Schedules []WakeSchedule `json:"schedules"`
+}
+
+// WakeState defines model for WakeState.
+type WakeState struct {
+	ChangeAt   time.Time       `json:"changeAt"`
+	Color      string          `json:"color"`
+	Icon       string          `json:"icon"`
+	Label      string          `json:"label"`
+	Minute     int             `json:"minute"`
+	ScheduleId string          `json:"scheduleId"`
+	State      WakeStateState  `json:"state"`
+	Symbol     WakeStateSymbol `json:"symbol"`
+	Words      string          `json:"words"`
+	Zone       string          `json:"zone"`
+}
+
+// WakeStateState defines model for WakeState.State.
+type WakeStateState string
+
+// WakeStateSymbol defines model for WakeState.Symbol.
+type WakeStateSymbol string
+
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
 type ListCalendarOccurrencesParams struct {
 	// From Start of the window, inclusive.
@@ -4471,6 +4576,15 @@ type SetToolEnabledJSONRequestBody = SetToolEnabledRequest
 
 // SetToolShortcutHiddenJSONRequestBody defines body for SetToolShortcutHidden for application/json ContentType.
 type SetToolShortcutHiddenJSONRequestBody = SetToolShortcutRequest
+
+// CreateWakeScheduleJSONRequestBody defines body for CreateWakeSchedule for application/json ContentType.
+type CreateWakeScheduleJSONRequestBody = SaveWakeScheduleRequest
+
+// SaveWakeScheduleJSONRequestBody defines body for SaveWakeSchedule for application/json ContentType.
+type SaveWakeScheduleJSONRequestBody = SaveWakeScheduleRequest
+
+// OverrideWakeDayJSONRequestBody defines body for OverrideWakeDay for application/json ContentType.
+type OverrideWakeDayJSONRequestBody = WakeDay
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest

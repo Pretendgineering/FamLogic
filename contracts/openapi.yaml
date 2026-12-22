@@ -8544,6 +8544,335 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/wake-schedules:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listWakeSchedules
+      summary: Wake clocks I can see
+      description: A child sees their own. Editors see all. Needs view on wakeclock.
+      tags: [wakeclock]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WakeScheduleList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The Wake Up Clock is switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createWakeSchedule
+      summary: Set up a child clock
+      description: Needs create_shared.
+      tags: [wakeclock]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveWakeScheduleRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WakeSchedule'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The Wake Up Clock is switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/wake-schedules/{scheduleId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: scheduleId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getWakeSchedule
+      summary: One clock
+      description: Needs view on wakeclock.
+      tags: [wakeclock]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WakeSchedule'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The Wake Up Clock is switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: saveWakeSchedule
+      summary: Change a clock
+      description: Needs create_shared.
+      tags: [wakeclock]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveWakeScheduleRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WakeSchedule'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The Wake Up Clock is switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireWakeSchedule
+      summary: Retire a clock
+      description: Needs create_shared.
+      tags: [wakeclock]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The Wake Up Clock is switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/wake-schedules/{scheduleId}/now:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: scheduleId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: wakeClockNow
+      summary: What the clock shows now
+      description: Stay in bed, nearly time or time to get up, each with a symbol that does not rely on colour.
+      tags: [wakeclock]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WakeState'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The Wake Up Clock is switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/wake-schedules/{scheduleId}/exceptions/{day}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: scheduleId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: day
+        in: path
+        required: true
+        description: A local date such as 2026-12-25.
+        schema:
+          type: string
+    put:
+      operationId: overrideWakeDay
+      summary: Override one day
+      description: Today or a later day. Needs edit_shared.
+      tags: [wakeclock]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WakeDay'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WakeSchedule'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The Wake Up Clock is switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/timelines:
     parameters:
       - name: groupId
@@ -12335,6 +12664,64 @@ components:
         n: {type: integer}
         atMs: {type: integer, format: int64}
         splitMs: {type: integer, format: int64}
+    WakeDay:
+      type: object
+      required: [nearly, wake, bedtime]
+      properties:
+        nearly: {type: integer, description: Minutes after midnight}
+        wake: {type: integer}
+        bedtime: {type: integer}
+    WakeSchedule:
+      type: object
+      required: [id, subjectId, label, icon, color, homeZone, days, canEdit]
+      properties:
+        id: {type: string}
+        subjectId: {type: string}
+        label: {type: string}
+        icon: {type: string}
+        color: {type: string}
+        homeZone: {type: string}
+        travelZone: {type: string}
+        days:
+          type: object
+          description: Keys 0 for Monday to 6 for Sunday.
+          additionalProperties: {$ref: '#/components/schemas/WakeDay'}
+        exceptions:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/WakeDay'}
+        canEdit: {type: boolean}
+    WakeScheduleList:
+      type: object
+      required: [schedules]
+      properties:
+        schedules: {type: array, items: {$ref: '#/components/schemas/WakeSchedule'}}
+    SaveWakeScheduleRequest:
+      type: object
+      required: [subjectId, label, icon, color, homeZone, days]
+      properties:
+        subjectId: {type: string}
+        label: {type: string}
+        icon: {type: string}
+        color: {type: string}
+        homeZone: {type: string}
+        travelZone: {type: string, description: Empty turns travel mode off}
+        days:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/WakeDay'}
+    WakeState:
+      type: object
+      required: [scheduleId, label, icon, color, state, symbol, words, zone, minute, changeAt]
+      properties:
+        scheduleId: {type: string}
+        label: {type: string}
+        icon: {type: string}
+        color: {type: string}
+        state: {type: string, enum: [stay, nearly, up]}
+        symbol: {type: string, enum: [moon, sunrise, sun]}
+        words: {type: string}
+        zone: {type: string}
+        minute: {type: integer}
+        changeAt: {type: string, format: date-time}
     TimelineBlock:
       type: object
       required: [start, end, label]

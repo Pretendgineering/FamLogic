@@ -1,0 +1,397 @@
+// Package wakeclock is the Wake Up Clock (spec 06AN): "can I get up yet?" for a
+// child. An adult sets the times; the server says which of three states it is
+// (stay in bed, nearly time, get up). Every state carries a symbol as well as a
+// colour, and the home time zone is used unless travel mode is on.
+package wakeclock
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/ids"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// Area is the permission area; Tool the Tools catalog id.
+const (
+	Area = "wakeclock"
+	Tool = "wake"
+)
+
+// Errors, safe to show.
+var (
+	ErrBad        = errors.New("that wake schedule is not valid")
+	ErrNotAllowed = records.ErrNotAllowed
+	ErrNotFound   = records.ErrNotFound
+	ErrOff        = errors.New("the Wake Up Clock is switched off for this group")
+)
+
+var colorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// Day is one weekday's times, in minutes after midnight.
+type Day struct {
+	Nearly  int `json:"nearly"`
+	Wake    int `json:"wake"`
+	Bedtime int `json:"bedtime"`
+}
+
+// Schedule is one child's wake clock.
+type Schedule struct {
+	ID         string         `json:"id"`
+	SubjectID  string         `json:"subjectId"`
+	Label      string         `json:"label"`
+	Icon       string         `json:"icon"`
+	Color      string         `json:"color"`
+	HomeZone   string         `json:"homeZone"`
+	TravelZone string         `json:"travelZone,omitempty"`
+	Days       map[int]Day    `json:"days"`
+	Exceptions map[string]Day `json:"exceptions,omitempty"`
+	CanEdit    bool           `json:"canEdit"`
+}
+
+// Input saves a schedule.
+type Input struct {
+	ID         string
+	SubjectID  string
+	Label      string
+	Icon       string
+	Color      string
+	HomeZone   string
+	TravelZone string
+	Days       map[int]Day
+}
+
+// State is what the clock says at an instant.
+type State struct {
+	ScheduleID string `json:"scheduleId"`
+	Label      string `json:"label"`
+	Icon       string `json:"icon"`
+	Color      string `json:"color"`
+	// State is stay (stay in bed), nearly or up (time to get up).
+	State string `json:"state"`
+	// Symbol is a shape or word that does not rely on colour: a moon, a sun
+	// rising, or a sun.
+	Symbol string `json:"symbol"`
+	// Words say it plainly for a screen reader or a small child's helper.
+	Words    string `json:"words"`
+	Zone     string `json:"zone"`
+	Minute   int    `json:"minute"`
+	ChangeAt string `json:"changeAt"`
+}
+
+func check(d Day) error {
+	if d.Nearly < 0 || d.Nearly >= d.Wake || d.Wake >= d.Bedtime || d.Bedtime > 1439 {
+		return fmt.Errorf("%w: each day needs nearly time, then wake time, then bedtime, within one day", ErrBad)
+	}
+	return nil
+}
+
+// Compute is the state of a schedule at an instant. It is pure, so clients
+// that hold the last schedule can run the same rule offline.
+func Compute(s Schedule, at time.Time) (State, error) {
+	zone := s.HomeZone
+	if s.TravelZone != "" {
+		zone = s.TravelZone
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return State{}, ErrBad
+	}
+	local := at.In(loc)
+	day := (int(local.Weekday()) + 6) % 7
+	d, ok := s.Days[day]
+	if x, has := s.Exceptions[local.Format("2006-01-02")]; has {
+		d, ok = x, true
+	}
+	if !ok {
+		return State{}, ErrNotFound
+	}
+	min := local.Hour()*60 + local.Minute()
+	st := State{ScheduleID: s.ID, Label: s.Label, Icon: s.Icon, Zone: zone, Minute: min, Color: s.Color}
+	var next int
+	switch {
+	case min < d.Nearly:
+		st.State, st.Symbol, st.Words, next = "stay", "moon", "Stay in bed", d.Nearly
+	case min < d.Wake:
+		st.State, st.Symbol, st.Words, next = "nearly", "sunrise", "Nearly time", d.Wake
+	case min < d.Bedtime:
+		st.State, st.Symbol, st.Words, next = "up", "sun", "Time to get up", d.Bedtime
+	default:
+		st.State, st.Symbol, st.Words, next = "stay", "moon", "Stay in bed", 1440
+	}
+	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	st.ChangeAt = midnight.Add(time.Duration(next) * time.Minute).UTC().Format(time.RFC3339)
+	return st, nil
+}
+
+// Service runs the Wake Up Clock.
+type Service struct {
+	DB      *sql.DB
+	Allow   records.Authorize
+	Enabled func(ctx context.Context, groupID, toolID string) (bool, error)
+	Clock   func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Clock != nil {
+		return s.Clock()
+	}
+	return time.Now()
+}
+
+func (s *Service) may(ctx context.Context, a records.Actor, action string) bool {
+	ok, err := s.Allow(ctx, a.AccountID, a.GroupID, Area, action)
+	return err == nil && ok
+}
+
+func (s *Service) gate(ctx context.Context, a records.Actor) (string, error) {
+	if s.Enabled != nil {
+		on, err := s.Enabled(ctx, a.GroupID, Tool)
+		if err != nil {
+			return "", err
+		}
+		if !on {
+			return "", ErrOff
+		}
+	}
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT id FROM memberships WHERE group_id = ? AND account_id = ? AND removed_at IS NULL`, a.GroupID, a.AccountID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
+// Save makes or changes a child's schedule. Needs create_shared.
+func (s *Service) Save(ctx context.Context, a records.Actor, in Input) (Schedule, error) {
+	if _, err := s.gate(ctx, a); err != nil {
+		return Schedule{}, err
+	}
+	if !s.may(ctx, a, "create_shared") {
+		return Schedule{}, ErrNotAllowed
+	}
+	in.Label = strings.TrimSpace(in.Label)
+	if in.Label == "" || len(in.Label) > 40 || in.Icon == "" || len(in.Icon) > 16 || !colorRe.MatchString(in.Color) {
+		return Schedule{}, fmt.Errorf("%w: a label, an icon and a colour such as #3366aa are needed", ErrBad)
+	}
+	for _, z := range []string{in.HomeZone, in.TravelZone} {
+		if z == "" {
+			continue
+		}
+		if _, err := time.LoadLocation(z); err != nil {
+			return Schedule{}, fmt.Errorf("%w: unknown time zone", ErrBad)
+		}
+	}
+	if in.HomeZone == "" || len(in.Days) == 0 {
+		return Schedule{}, fmt.Errorf("%w: a home time zone and at least one day are needed", ErrBad)
+	}
+	for wd, d := range in.Days {
+		if wd < 0 || wd > 6 {
+			return Schedule{}, fmt.Errorf("%w: days are 0 for Monday to 6 for Sunday", ErrBad)
+		}
+		if err := check(d); err != nil {
+			return Schedule{}, err
+		}
+	}
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, in.SubjectID, a.GroupID).Scan(&n); err != nil || n != 1 {
+		return Schedule{}, ErrNotFound
+	}
+	me, _ := s.gate(ctx, a)
+	now := s.now()
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Schedule{}, err
+	}
+	defer tx.Rollback()
+	if in.ID == "" {
+		in.ID = ids.New("wk", now)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO wake_schedules (id, group_id, subject_id, label, icon, color, home_zone, travel_zone, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			in.ID, a.GroupID, in.SubjectID, in.Label, in.Icon, in.Color, in.HomeZone, in.TravelZone, me, now.UTC().Format(time.RFC3339)); err != nil {
+			return Schedule{}, err
+		}
+	} else {
+		res, err := tx.ExecContext(ctx, `UPDATE wake_schedules SET subject_id = ?, label = ?, icon = ?, color = ?, home_zone = ?, travel_zone = ? WHERE id = ? AND group_id = ? AND retired_at IS NULL`,
+			in.SubjectID, in.Label, in.Icon, in.Color, in.HomeZone, in.TravelZone, in.ID, a.GroupID)
+		if err != nil {
+			return Schedule{}, err
+		}
+		if k, _ := res.RowsAffected(); k != 1 {
+			return Schedule{}, ErrNotFound
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM wake_days WHERE schedule_id = ?`, in.ID); err != nil {
+			return Schedule{}, err
+		}
+	}
+	for wd, d := range in.Days {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO wake_days (schedule_id, weekday, nearly, wake, bedtime) VALUES (?, ?, ?, ?, ?)`, in.ID, wd, d.Nearly, d.Wake, d.Bedtime); err != nil {
+			return Schedule{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return Schedule{}, err
+	}
+	return s.Get(ctx, a, in.ID)
+}
+
+func (s *Service) load(ctx context.Context, groupID, id string) (Schedule, error) {
+	var sc Schedule
+	var retired sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT id, subject_id, label, icon, color, home_zone, travel_zone, retired_at FROM wake_schedules WHERE id = ? AND group_id = ?`, id, groupID).
+		Scan(&sc.ID, &sc.SubjectID, &sc.Label, &sc.Icon, &sc.Color, &sc.HomeZone, &sc.TravelZone, &retired)
+	if errors.Is(err, sql.ErrNoRows) || retired.Valid {
+		return Schedule{}, ErrNotFound
+	}
+	if err != nil {
+		return Schedule{}, err
+	}
+	sc.Days, sc.Exceptions = map[int]Day{}, map[string]Day{}
+	rows, err := s.DB.QueryContext(ctx, `SELECT weekday, nearly, wake, bedtime FROM wake_days WHERE schedule_id = ?`, id)
+	if err != nil {
+		return Schedule{}, err
+	}
+	for rows.Next() {
+		var wd int
+		var d Day
+		if err := rows.Scan(&wd, &d.Nearly, &d.Wake, &d.Bedtime); err != nil {
+			rows.Close()
+			return Schedule{}, err
+		}
+		sc.Days[wd] = d
+	}
+	rows.Close()
+	rows, err = s.DB.QueryContext(ctx, `SELECT day, nearly, wake, bedtime FROM wake_exceptions WHERE schedule_id = ?`, id)
+	if err != nil {
+		return Schedule{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var day string
+		var d Day
+		if err := rows.Scan(&day, &d.Nearly, &d.Wake, &d.Bedtime); err != nil {
+			return Schedule{}, err
+		}
+		sc.Exceptions[day] = d
+	}
+	return sc, rows.Err()
+}
+
+// Get returns one schedule. A child sees only their own; editors see all.
+func (s *Service) Get(ctx context.Context, a records.Actor, id string) (Schedule, error) {
+	me, err := s.gate(ctx, a)
+	if err != nil {
+		return Schedule{}, err
+	}
+	if !s.may(ctx, a, "view") {
+		return Schedule{}, ErrNotAllowed
+	}
+	sc, err := s.load(ctx, a.GroupID, id)
+	if err != nil {
+		return Schedule{}, err
+	}
+	sc.CanEdit = s.may(ctx, a, "create_shared")
+	if sc.SubjectID != me && !sc.CanEdit {
+		return Schedule{}, ErrNotFound
+	}
+	return sc, nil
+}
+
+// List shows the schedules I may see.
+func (s *Service) List(ctx context.Context, a records.Actor) ([]Schedule, error) {
+	if _, err := s.gate(ctx, a); err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM wake_schedules WHERE group_id = ? AND retired_at IS NULL ORDER BY created_at, id`, a.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	var idl []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		idl = append(idl, id)
+	}
+	rows.Close()
+	out := []Schedule{}
+	for _, id := range idl {
+		sc, err := s.Get(ctx, a, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sc)
+	}
+	return out, nil
+}
+
+// Retire removes a schedule from use. Needs create_shared.
+func (s *Service) Retire(ctx context.Context, a records.Actor, id string) error {
+	if _, err := s.gate(ctx, a); err != nil {
+		return err
+	}
+	if !s.may(ctx, a, "create_shared") {
+		return ErrNotAllowed
+	}
+	res, err := s.DB.ExecContext(ctx, `UPDATE wake_schedules SET retired_at = ? WHERE id = ? AND group_id = ? AND retired_at IS NULL`, s.now().UTC().Format(time.RFC3339), id, a.GroupID)
+	if err != nil {
+		return err
+	}
+	if k, _ := res.RowsAffected(); k != 1 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// Override sets a one-day exception for a local date (YYYY-MM-DD, today or
+// later). Needs edit_shared.
+func (s *Service) Override(ctx context.Context, a records.Actor, id, day string, d Day) (Schedule, error) {
+	if _, err := s.gate(ctx, a); err != nil {
+		return Schedule{}, err
+	}
+	if !s.may(ctx, a, "edit_shared") {
+		return Schedule{}, ErrNotAllowed
+	}
+	if err := check(d); err != nil {
+		return Schedule{}, err
+	}
+	sc, err := s.load(ctx, a.GroupID, id)
+	if err != nil {
+		return Schedule{}, err
+	}
+	if _, err := time.Parse("2006-01-02", day); err != nil {
+		return Schedule{}, fmt.Errorf("%w: the day is written 2026-12-25", ErrBad)
+	}
+	zone := sc.HomeZone
+	if sc.TravelZone != "" {
+		zone = sc.TravelZone
+	}
+	loc, _ := time.LoadLocation(zone)
+	if day < s.now().In(loc).Format("2006-01-02") {
+		return Schedule{}, fmt.Errorf("%w: an exception is for today or a later day", ErrBad)
+	}
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO wake_exceptions (schedule_id, day, nearly, wake, bedtime) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (schedule_id, day) DO UPDATE SET nearly = excluded.nearly, wake = excluded.wake, bedtime = excluded.bedtime`, id, day, d.Nearly, d.Wake, d.Bedtime); err != nil {
+		return Schedule{}, err
+	}
+	return s.Get(ctx, a, id)
+}
+
+// Now says what the clock shows. A child may ask for their own; asking for
+// another's needs create_shared.
+func (s *Service) Now(ctx context.Context, a records.Actor, id string) (State, error) {
+	sc, err := s.Get(ctx, a, id)
+	if err != nil {
+		return State{}, err
+	}
+	return Compute(sc, s.now())
+}

@@ -246,6 +246,16 @@
       ]
     },
     {
+      "id": "wakeclock",
+      "label": "Wake Up Clock",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -314,6 +324,11 @@
           "create_personal",
           "create_shared",
           "assign"
+        ],
+        "wakeclock": [
+          "view",
+          "create_shared",
+          "edit_shared"
         ],
         "profiles": [
           "view",
@@ -400,6 +415,9 @@
           "view",
           "create_personal"
         ],
+        "wakeclock": [
+          "view"
+        ],
         "profiles": [
           "view",
           "edit_own"
@@ -459,6 +477,9 @@
         "timelines": [
           "view"
         ],
+        "wakeclock": [
+          "view"
+        ],
         "profiles": [
           "view",
           "edit_own"
@@ -508,6 +529,9 @@
         "timelines": [
           "view"
         ],
+        "wakeclock": [
+          "view"
+        ],
         "profiles": [
           "view"
         ],
@@ -555,6 +579,9 @@
         "timelines": [
           "view",
           "create_personal"
+        ],
+        "wakeclock": [
+          "view"
         ],
         "profiles": [
           "view",

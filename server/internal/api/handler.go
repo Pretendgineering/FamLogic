@@ -108,6 +108,8 @@ type Deps struct {
 	Timers TimerService
 	// Timelines serves timelines. Nil leaves them off.
 	Timelines TimelineService
+	// WakeClock serves the Wake Up Clock. Nil leaves it off.
+	WakeClock WakeClockService
 	// Tools serves the tool catalog and shortcuts. Nil leaves them off.
 	Tools ToolService
 	// Routines serves the routine bank and runs. Nil leaves them off.
@@ -186,6 +188,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Timelines != nil && d.Groups != nil {
 			timelineRoutes(mux, d.Identity, d.Groups, d.Timelines)
+		}
+		if d.WakeClock != nil && d.Groups != nil {
+			wakeRoutes(mux, d.Identity, d.Groups, d.WakeClock)
 		}
 		if d.Tools != nil && d.Groups != nil {
 			toolRoutes(mux, d.Identity, d.Groups, d.Tools)
