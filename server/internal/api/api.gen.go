@@ -5541,9 +5541,34 @@ type MealCookChore struct {
 	ChoreId string `json:"choreId"`
 }
 
+// MealCookable defines model for MealCookable.
+type MealCookable struct {
+	Missing  []MealMissingLine `json:"missing"`
+	RecipeId string            `json:"recipeId"`
+	Servings int               `json:"servings"`
+	Title    string            `json:"title"`
+	Total    int               `json:"total"`
+	Unsure   int               `json:"unsure"`
+}
+
+// MealCookableList defines model for MealCookableList.
+type MealCookableList struct {
+	Recipes []MealCookable `json:"recipes"`
+}
+
 // MealList defines model for MealList.
 type MealList struct {
 	Meals []Meal `json:"meals"`
+}
+
+// MealMissingLine defines model for MealMissingLine.
+type MealMissingLine struct {
+	Have     float64  `json:"have"`
+	Name     string   `json:"name"`
+	Quantity *float64 `json:"quantity,omitempty"`
+	ToTaste  *bool    `json:"toTaste,omitempty"`
+	Unit     *string  `json:"unit,omitempty"`
+	Unsure   *bool    `json:"unsure,omitempty"`
 }
 
 // MealPreviewLine defines model for MealPreviewLine.
@@ -7329,6 +7354,12 @@ type PreviewMealShoppingParams struct {
 
 	// Days How many days
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// WhatCanIMakeParams defines parameters for WhatCanIMake.
+type WhatCanIMakeParams struct {
+	// Servings Work out every recipe for this many servings. Left out means each recipe as saved.
+	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
 }
 
 // GetMemberHomeParams defines parameters for GetMemberHome.

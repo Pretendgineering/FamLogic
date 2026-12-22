@@ -16631,6 +16631,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/what-can-i-make:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: whatCanIMake
+      summary: Recipes against the pantry
+      description: Every recipe I may see, whole ones first and then those missing the fewest lines. Nothing is converted between units by guesswork, so stock held in another unit is marked unsure. Nothing is changed.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: servings
+          in: query
+          required: false
+          description: Work out every recipe for this many servings. Left out means each recipe as saved.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealCookableList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -22146,3 +22199,28 @@ components:
       required: [approve]
       properties:
         approve: {type: boolean}
+    MealMissingLine:
+      type: object
+      required: [name, have]
+      properties:
+        name: {type: string}
+        quantity: {type: number, format: double}
+        unit: {type: string}
+        toTaste: {type: boolean}
+        have: {type: number, format: double}
+        unsure: {type: boolean}
+    MealCookable:
+      type: object
+      required: [recipeId, title, servings, total, missing, unsure]
+      properties:
+        recipeId: {type: string}
+        title: {type: string}
+        servings: {type: integer}
+        total: {type: integer}
+        missing: {type: array, items: {$ref: '#/components/schemas/MealMissingLine'}}
+        unsure: {type: integer}
+    MealCookableList:
+      type: object
+      required: [recipes]
+      properties:
+        recipes: {type: array, items: {$ref: '#/components/schemas/MealCookable'}}
