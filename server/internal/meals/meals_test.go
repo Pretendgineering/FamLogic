@@ -1,12 +1,14 @@
 package meals
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/pantry"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
@@ -158,5 +160,45 @@ func TestSendToChecklistAddsEachIngredientOnceAndOnlyWhatIsShort(t *testing.T) {
 	items, _ := stock.Items(ctx, f.robin)
 	if items[0].Quantity != 500 {
 		t.Fatalf("sending to a list never changes stock: %+v", items)
+	}
+}
+
+type fakeRota struct{ order []string }
+
+func (r fakeRota) PreviewTurns(_ context.Context, _ records.Actor, _ string, dates []string) ([]string, error) {
+	out := make([]string, 0, len(dates))
+	for i := range dates {
+		out = append(out, r.order[i%len(r.order)])
+	}
+	return out, nil
+}
+
+func TestCooksFollowTheLinkedRotationAndKeepHandChoices(t *testing.T) {
+	f, ctx := newFx(t)
+	f.c.Rotation = fakeRota{order: []string{f.robinMem, f.julesMem}}
+	if _, err := f.c.FillCooks(ctx, f.robin, "2026-12-21", 7); !errors.Is(err, ErrBad) {
+		t.Fatalf("filling before linking is refused: %v", err)
+	}
+	if err := f.c.LinkCookChore(ctx, f.casey, "chore1"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a child links a rotation: %v", err)
+	}
+	if err := f.c.LinkCookChore(ctx, f.robin, "chore1"); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-22", Slot: "Dinner", Title: "Soup", Servings: 4})
+	b, _ := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-23", Slot: "Dinner", Title: "Pasta", Servings: 4})
+	c, _ := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-24", Slot: "Dinner", Title: "Rice", Servings: 4})
+	if _, err := f.c.AssignCook(ctx, f.robin, b.ID, f.caseyMem); err != nil {
+		t.Fatal(err)
+	}
+	n, err := f.c.FillCooks(ctx, f.robin, "2026-12-21", 7)
+	if err != nil || n != 2 {
+		t.Fatalf("two meals had no cook: %d %v", n, err)
+	}
+	for id, want := range map[string]string{a.ID: f.robinMem, b.ID: f.caseyMem, c.ID: f.julesMem} {
+		got, _ := f.c.entry(ctx, f.group, id)
+		if got.CookID != want {
+			t.Fatalf("meal %s cook %s, want %s", id, got.CookID, want)
+		}
 	}
 }

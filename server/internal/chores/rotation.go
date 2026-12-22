@@ -422,3 +422,35 @@ func (s *Service) Absences(ctx context.Context, a Actor) ([]Absence, error) {
 	sort.SliceStable(out, func(i, j int) bool { return out[i].From < out[j].From })
 	return out, rows.Err()
 }
+
+// PreviewTurns says who the rotation of a chore would pick for each date, in order,
+// without moving the turn. Another feature that wants to share this rotation (the meal
+// plan's cooks) asks here, so there is one rotation and one place to edit it. The chore
+// must be one the actor can read in their group, and not retired.
+func (s *Service) PreviewTurns(ctx context.Context, a Actor, choreID string, dates []string) ([]string, error) {
+	if _, err := s.Tasks.Get(ctx, a, choreID); err != nil {
+		return nil, ErrNotFound
+	}
+	set, err := s.load(ctx, s.DB, choreID)
+	if err != nil {
+		return nil, err
+	}
+	if set.Retired {
+		return nil, fmt.Errorf("%w: that chore is retired", ErrBad)
+	}
+	var pos int
+	if err := s.DB.QueryRowContext(ctx, `SELECT rotation_pos FROM chore_settings WHERE chore_id = ?`, choreID).Scan(&pos); err != nil {
+		return nil, err
+	}
+	absent, err := s.absences(ctx, s.DB, a.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(dates))
+	for _, d := range dates {
+		who, after := pick(set, choreID+"|"+d, pos, absent)
+		out = append(out, who)
+		pos = after
+	}
+	return out, nil
+}

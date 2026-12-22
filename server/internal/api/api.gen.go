@@ -4096,6 +4096,17 @@ type FeedReaction struct {
 // FeedReactionKind defines model for FeedReaction.Kind.
 type FeedReactionKind string
 
+// FillMealCooksRequest defines model for FillMealCooksRequest.
+type FillMealCooksRequest struct {
+	Days *int   `json:"days,omitempty"`
+	From string `json:"from"`
+}
+
+// FillMealCooksResult defines model for FillMealCooksResult.
+type FillMealCooksResult struct {
+	Set int `json:"set"`
+}
+
 // FillUp defines model for FillUp.
 type FillUp struct {
 	Asset      string     `json:"asset"`
@@ -4736,6 +4747,11 @@ type Meal struct {
 	Servings  int     `json:"servings"`
 	Slot      string  `json:"slot"`
 	Title     string  `json:"title"`
+}
+
+// MealCookChore defines model for MealCookChore.
+type MealCookChore struct {
+	ChoreId string `json:"choreId"`
 }
 
 // MealList defines model for MealList.
@@ -6538,6 +6554,12 @@ type LogMaintenanceServiceJSONRequestBody = LogMaintenanceServiceRequest
 
 // PlanMealJSONRequestBody defines body for PlanMeal for application/json ContentType.
 type PlanMealJSONRequestBody = PlanMealRequest
+
+// SetMealCookChoreJSONRequestBody defines body for SetMealCookChore for application/json ContentType.
+type SetMealCookChoreJSONRequestBody = MealCookChore
+
+// FillMealCooksJSONRequestBody defines body for FillMealCooks for application/json ContentType.
+type FillMealCooksJSONRequestBody = FillMealCooksRequest
 
 // SendMealsToChecklistJSONRequestBody defines body for SendMealsToChecklist for application/json ContentType.
 type SendMealsToChecklistJSONRequestBody = SendToChecklistRequest
