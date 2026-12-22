@@ -6,7 +6,7 @@ This guide takes you from a computer with Docker to a running FamLogic server th
 
 ## What you need
 
-- A computer or home server that stays on, with Docker Engine 24 or newer and the Docker Compose plugin (`docker compose version` works). x86-64 and ARM64 both work.
+- A computer or home server that stays on, with Docker Engine 24 or newer and the Docker Compose plugin (`docker compose version` works). x86-64 and ARM64 (a Raspberry Pi 4 or newer, or an ARM NAS) are both supported: the server is plain Go with no C code, CI builds it for ARM64 on every change, and the image builds on the machine it will run on. It has not been run on a real ARM64 machine yet.
 - Git, to fetch the code and later to update it.
 - About 2 GB of free disk for the build, and room for your data.
 - A place away from that computer to keep backups and the recovery kit (another computer, a USB drive, a cloud drive you trust).
@@ -129,9 +129,13 @@ The server upgrades its database on start and takes a recovery point first (kept
 
 ## 10. Reaching it from outside the house
 
-By default FamLogic speaks plain `http` on your home network, which is fine for a browser and for debug builds of the Android app on that network. Anything outside the house, and every Android release build, needs `https`. Put a reverse proxy that handles certificates (Caddy, Traefik, nginx Proxy Manager, or a tunnel you trust) in front of port 8090, bind FamLogic to the computer only (`ports: ["127.0.0.1:8090:8090"]` in `deploy/docker-compose.yml`), and set `FAMLOGIC_PUBLIC_URL` to the public address, for example `https://famlogic.example.test`. A step-by-step remote access guide is planned with the rest of the operations slice and is not written yet.
+By default FamLogic speaks plain `http` on your home network, which is fine for a browser and for debug builds of the Android app on that network. Anything outside the house, and every Android release build, needs `https`. Put a reverse proxy that handles certificates (Caddy, Traefik, nginx Proxy Manager, or a tunnel you trust) in front of port 8090, bind FamLogic to the computer only (`ports: ["127.0.0.1:8090:8090"]` in `deploy/docker-compose.yml`), and set `FAMLOGIC_PUBLIC_URL` to the public address, for example `https://famlogic.example.test`. The step-by-step guide is [`RemoteAccess.md`](RemoteAccess.md).
 
 Never forward port 8090 straight from your router without `https`.
+
+## TrueNAS and other NAS systems
+
+Anything that runs Docker Compose can run FamLogic from `deploy/docker-compose.yml`. On TrueNAS SCALE, use its Custom App (YAML) screen with the same service, with these changes: build the image on a computer with Docker (`docker compose -f deploy/docker-compose.yml build`) and push it to your own private registry, or load it with `docker save` and `docker load`, because the Custom App screen cannot build from the repository; replace the two named volumes with host paths on two **separate** datasets (one for `/data`, one for `/keys`), so a snapshot or replication of the data dataset never carries the keys; and make both folders writable by user 65532, which is who the server runs as. Other NAS software with a Compose or container screen works the same way. This has not been tried on a real TrueNAS machine, so treat the steps as a starting point and tell us what differs.
 
 ## Day to day
 
