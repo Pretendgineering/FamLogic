@@ -3300,6 +3300,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFuelLog
+      summary: Fill-ups and fuel economy for a vehicle
+      description: "Needs the fuel permission, separate from maintenance. Economy is worked out only between two full fills with meter readings, counting every fill between them once; with too little history the note says what is missing and no figure is given."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The log and economy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuelLog'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or vehicle, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: logFillUp
+      summary: Log a fill-up
+      description: "A reading joins the vehicle's one meter history when the person may add readings. A reading lower than the last is refused. Quantity keeps the unit it was entered in."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogFillUpRequest'
+      responses:
+        '201':
+          description: The fill-up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FillUp'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or vehicle, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/card:
     parameters:
       - name: groupId
@@ -14862,6 +14956,106 @@ components:
           type: string
         changeId:
           type: string
+    FillUp:
+      type: object
+      required: [id, revision, asset, date, meter, reading, quantity, unit, totalCents, currency, full, notes]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        asset:
+          type: string
+        date:
+          type: string
+        meter:
+          type: string
+        reading:
+          type: number
+          format: double
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+          enum: [l, gal_us, gal_uk]
+        totalCents:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        full:
+          type: boolean
+        notes:
+          type: string
+    LogFillUpRequest:
+      type: object
+      required: [quantity, unit, full, changeId]
+      properties:
+        date:
+          type: string
+        meter:
+          type: string
+        reading:
+          type: number
+          format: double
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+          enum: [l, gal_us, gal_uk]
+        totalCents:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        full:
+          type: boolean
+        notes:
+          type: string
+        changeId:
+          type: string
+    FuelInterval:
+      type: object
+      required: [from, to, distance, unit, litres, fills, rate]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        distance:
+          type: number
+          format: double
+          description: Kilometres, or hours when the meter counts hours.
+        unit:
+          type: string
+          enum: [km, h]
+        litres:
+          type: number
+          format: double
+        fills:
+          type: integer
+          description: Fills counted, partial ones included.
+        rate:
+          type: number
+          format: double
+          description: Litres per 100 km, or litres per hour when the unit is h.
+    FuelLog:
+      type: object
+      required: [fills, intervals, note]
+      properties:
+        fills:
+          type: array
+          items:
+            $ref: '#/components/schemas/FillUp'
+        intervals:
+          type: array
+          items:
+            $ref: '#/components/schemas/FuelInterval'
+        note:
+          type: string
+          description: Why there is no figure yet, in plain words. Empty when there is one.
     VehicleCardField:
       type: object
       required: [id, label, value, sensitive, onCard, onSheet]

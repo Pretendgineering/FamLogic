@@ -1048,6 +1048,27 @@ func (e FairnessMeasureMeasure) Valid() bool {
 	}
 }
 
+// Defines values for FillUpUnit.
+const (
+	FillUpUnitGalUk FillUpUnit = "gal_uk"
+	FillUpUnitGalUs FillUpUnit = "gal_us"
+	FillUpUnitL     FillUpUnit = "l"
+)
+
+// Valid indicates whether the value is a known member of the FillUpUnit enum.
+func (e FillUpUnit) Valid() bool {
+	switch e {
+	case FillUpUnitGalUk:
+		return true
+	case FillUpUnitGalUs:
+		return true
+	case FillUpUnitL:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FollowCalendarRequestColor.
 const (
 	FollowCalendarRequestColorBlue   FollowCalendarRequestColor = "blue"
@@ -1087,6 +1108,24 @@ func (e FollowCalendarRequestColor) Valid() bool {
 	case FollowCalendarRequestColorTeal:
 		return true
 	case FollowCalendarRequestColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FuelIntervalUnit.
+const (
+	FuelIntervalUnitH  FuelIntervalUnit = "h"
+	FuelIntervalUnitKm FuelIntervalUnit = "km"
+)
+
+// Valid indicates whether the value is a known member of the FuelIntervalUnit enum.
+func (e FuelIntervalUnit) Valid() bool {
+	switch e {
+	case FuelIntervalUnitH:
+		return true
+	case FuelIntervalUnitKm:
 		return true
 	default:
 		return false
@@ -1213,6 +1252,27 @@ func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
 	case JoinDeviceKindTablet:
 		return true
 	case JoinDeviceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogFillUpRequestUnit.
+const (
+	LogFillUpRequestUnitGalUk LogFillUpRequestUnit = "gal_uk"
+	LogFillUpRequestUnitGalUs LogFillUpRequestUnit = "gal_us"
+	LogFillUpRequestUnitL     LogFillUpRequestUnit = "l"
+)
+
+// Valid indicates whether the value is a known member of the LogFillUpRequestUnit enum.
+func (e LogFillUpRequestUnit) Valid() bool {
+	switch e {
+	case LogFillUpRequestUnitGalUk:
+		return true
+	case LogFillUpRequestUnitGalUs:
+		return true
+	case LogFillUpRequestUnitL:
 		return true
 	default:
 		return false
@@ -3765,6 +3825,25 @@ type FeedPostList struct {
 	Posts []FeedPost `json:"posts"`
 }
 
+// FillUp defines model for FillUp.
+type FillUp struct {
+	Asset      string     `json:"asset"`
+	Currency   string     `json:"currency"`
+	Date       string     `json:"date"`
+	Full       bool       `json:"full"`
+	Id         string     `json:"id"`
+	Meter      string     `json:"meter"`
+	Notes      string     `json:"notes"`
+	Quantity   float64    `json:"quantity"`
+	Reading    float64    `json:"reading"`
+	Revision   int        `json:"revision"`
+	TotalCents int64      `json:"totalCents"`
+	Unit       FillUpUnit `json:"unit"`
+}
+
+// FillUpUnit defines model for FillUp.Unit.
+type FillUpUnit string
+
 // FollowCalendarRequest defines model for FollowCalendarRequest.
 type FollowCalendarRequest struct {
 	ChangeId string                      `json:"changeId"`
@@ -3785,6 +3864,34 @@ type FollowCalendarRequestColor string
 type FollowedCalendar struct {
 	Calendar Calendar       `json:"calendar"`
 	Source   CalendarSource `json:"source"`
+}
+
+// FuelInterval defines model for FuelInterval.
+type FuelInterval struct {
+	// Distance Kilometres, or hours when the meter counts hours.
+	Distance float64 `json:"distance"`
+
+	// Fills Fills counted, partial ones included.
+	Fills  int     `json:"fills"`
+	From   string  `json:"from"`
+	Litres float64 `json:"litres"`
+
+	// Rate Litres per 100 km, or litres per hour when the unit is h.
+	Rate float64          `json:"rate"`
+	To   string           `json:"to"`
+	Unit FuelIntervalUnit `json:"unit"`
+}
+
+// FuelIntervalUnit defines model for FuelInterval.Unit.
+type FuelIntervalUnit string
+
+// FuelLog defines model for FuelLog.
+type FuelLog struct {
+	Fills     []FillUp       `json:"fills"`
+	Intervals []FuelInterval `json:"intervals"`
+
+	// Note Why there is no figure yet, in plain words. Empty when there is one.
+	Note string `json:"note"`
 }
 
 // GrantChange defines model for GrantChange.
@@ -4076,6 +4183,23 @@ type LinkProfileRequest struct {
 	// Member The membership to link, or empty to unlink.
 	Member string `json:"member"`
 }
+
+// LogFillUpRequest defines model for LogFillUpRequest.
+type LogFillUpRequest struct {
+	ChangeId   string               `json:"changeId"`
+	Currency   *string              `json:"currency,omitempty"`
+	Date       *string              `json:"date,omitempty"`
+	Full       bool                 `json:"full"`
+	Meter      *string              `json:"meter,omitempty"`
+	Notes      *string              `json:"notes,omitempty"`
+	Quantity   float64              `json:"quantity"`
+	Reading    *float64             `json:"reading,omitempty"`
+	TotalCents *int64               `json:"totalCents,omitempty"`
+	Unit       LogFillUpRequestUnit `json:"unit"`
+}
+
+// LogFillUpRequestUnit defines model for LogFillUpRequest.Unit.
+type LogFillUpRequestUnit string
 
 // LogMaintenanceServiceRequest defines model for LogMaintenanceServiceRequest.
 type LogMaintenanceServiceRequest struct {
@@ -6010,6 +6134,9 @@ type AddMaintenanceDocumentJSONRequestBody = AddMaintenanceDocumentRequest
 
 // LinkMaintenanceDocumentJSONRequestBody defines body for LinkMaintenanceDocument for application/json ContentType.
 type LinkMaintenanceDocumentJSONRequestBody = LinkMaintenanceDocumentRequest
+
+// LogFillUpJSONRequestBody defines body for LogFillUp for application/json ContentType.
+type LogFillUpJSONRequestBody = LogFillUpRequest
 
 // SetHomeFeatureJSONRequestBody defines body for SetHomeFeature for application/json ContentType.
 type SetHomeFeatureJSONRequestBody = SetHomeFeatureRequest

@@ -205,4 +205,30 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec := do(h, "PUT", base+"/"+car.Id+"/card", ct.Token, map[string]any{"baseRevision": 1, "changeId": "k3", "fields": []map[string]any{}}); rec.Code != 404 {
 		t.Fatalf("child saves card (cannot even see it): %d", rec.Code)
 	}
+	// Fuel over HTTP: log fills, see economy, the child sees nothing.
+	odo := car.Meters[0].Id
+	fill := func(tok, date string, reading, qty float64, full bool, cid string) int {
+		return do(h, "POST", base+"/"+car.Id+"/fuel", tok, map[string]any{"date": date, "meter": odo, "reading": reading, "quantity": qty, "unit": "l", "totalCents": 5000, "currency": "USD", "full": full, "changeId": cid}).Code
+	}
+	if c := fill(rt.Token, "2026-12-01", 50000, 40, true, "f1"); c != 201 {
+		t.Fatalf("first fill: %d", c)
+	}
+	if c := fill(rt.Token, "2026-12-10", 50500, 40, true, "f2"); c != 201 {
+		t.Fatalf("second fill: %d", c)
+	}
+	if c := fill(rt.Token, "2026-12-11", 40000, 10, true, "f3"); c != 400 {
+		t.Fatalf("lower reading: %d", c)
+	}
+	if c := fill(ct.Token, "2026-12-12", 50600, 10, false, "f4"); c != 403 {
+		t.Fatalf("child logs: %d", c)
+	}
+	var fuel FuelLog
+	rec = do(h, "GET", base+"/"+car.Id+"/fuel", rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &fuel)
+	if rec.Code != 200 || len(fuel.Fills) != 2 || len(fuel.Intervals) != 1 || fuel.Intervals[0].Rate < 7.99 || fuel.Intervals[0].Rate > 8.01 {
+		t.Fatalf("fuel log: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", base+"/"+car.Id+"/fuel", ct.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "5000") {
+		t.Fatalf("child sees fuel: %d %s", rec.Code, rec.Body.String())
+	}
 }

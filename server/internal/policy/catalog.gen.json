@@ -242,6 +242,20 @@
       ]
     },
     {
+      "id": "fuel",
+      "label": "Fuel and mileage",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "rewards",
       "label": "Rewards and stars",
       "actions": [
@@ -450,6 +464,14 @@
           "delete_own",
           "restore"
         ],
+        "fuel": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
         "rewards": [
           "view",
           "view_all",
@@ -567,6 +589,12 @@
         "vehicle_card": [
           "view"
         ],
+        "fuel": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
+        ],
         "rewards": [
           "view",
           "request"
@@ -644,6 +672,9 @@
           "delete_own"
         ],
         "maintenance": [
+          "view"
+        ],
+        "fuel": [
           "view"
         ],
         "rewards": [
@@ -782,6 +813,9 @@
           "view"
         ],
         "vehicle_card": [
+          "view"
+        ],
+        "fuel": [
           "view"
         ],
         "rewards": [
