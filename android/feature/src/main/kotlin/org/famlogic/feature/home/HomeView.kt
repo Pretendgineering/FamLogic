@@ -103,13 +103,15 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalTileData provides tiles) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
             is HomeState.Failed -> FamBanner(BannerKind.Error, state.message)
             is HomeState.Ready -> ReadyHome(state, editor, group, unread, mine, feed, onOpenFeed, board, onOpenBoard)
         }
+    }
     }
 }
 
@@ -162,7 +164,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "feed" || it.id == "board" }
+private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "feed" || it.id == "board" }
 
 /** The settings of the tiles on this Home, as the catalog declares them. The Data source setting is kept as it is but not offered here yet. */
 @Composable
@@ -367,6 +369,11 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "clock" -> ClockTile(item)
             "group.summary" -> GroupTile(item, group, unread)
             "tasks.mine" -> MineTile(item, mine, TileCatalog.find(item.tile)?.empty ?: "")
+            "chores" -> ChoresTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "rewards" -> StarsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "meals" -> MealsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "routines" -> RoutinesTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "calendar" -> EventsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "feed" -> FeedTile(item, feed, TileCatalog.find(item.tile)?.empty ?: "", onOpenFeed)
             "board" -> BoardTile(item, board, TileCatalog.find(item.tile)?.empty ?: "", onOpenBoard)
             "note" -> (item.settings["text"] as? String)?.takeIf { it.isNotBlank() }?.let { NoteTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")

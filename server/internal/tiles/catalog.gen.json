@@ -179,6 +179,49 @@
       "source": true
     },
     {
+      "id": "checklists",
+      "label": "Checklists",
+      "module": "tasks",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "How many checklist lines are still open",
+        "2x2": "Each open checklist with its open lines"
+      },
+      "empty": "No open checklists",
+      "denied": "You cannot see checklists in this group",
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "shopping",
+      "label": "Shopping list",
+      "module": "tasks",
+      "sizes": [
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x2",
+      "essential": {
+        "2x2": "The first open lines of the shopping checklist",
+        "4x2": "The first open lines, in two columns"
+      },
+      "empty": "Nothing to buy",
+      "denied": "You cannot see checklists in this group",
+      "easy": true,
+      "settings": [
+        {
+          "key": "list",
+          "label": "Checklist",
+          "type": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
       "id": "server.health",
       "label": "This server",
       "module": "server",
