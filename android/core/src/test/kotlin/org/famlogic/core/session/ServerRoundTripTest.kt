@@ -214,6 +214,7 @@ class ServerRoundTripTest {
         // Making a chore: a repeating task plus its settings, in one go.
         chores.makeChore(gid, org.famlogic.core.chores.NewChoreSpec("Water the plants", org.famlogic.core.api.models.ChoreSettings.Mode.shared, emptyList(), "FREQ=WEEKLY", "2026-12-30T09:00:00", "UTC", 1440, 2, false))
         assertTrue(b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Chores).any { it.title == "Water the plants" })
+        fairnessAndHabits(b, gid, groups.single().membershipId)
         val routineBook = b.routines.book(gid, groups.single().membershipId)
         assertTrue(routineBook.runs.isEmpty() && routineBook.bank.isEmpty())
         assertTrue(routineBook.canManage)
@@ -237,5 +238,25 @@ class ServerRoundTripTest {
         assertEquals(ruleSet.toSet(), cal.sharing(gid, newCal.id).toSet())
         people.decline(gid, waiting.membershipId)
         assertTrue(people.members(gid).none { it.displayName == "Noor" })
+    }
+
+    private suspend fun fairnessAndHabits(b: ApiBackend, gid: String, mine: String) {
+        val chores = b.chores
+        val rw = b.rewards
+        // Fairness: an organiser may see it, and the measure the group picks is remembered.
+        assertTrue(chores.canSeeFairness(gid, mine))
+        chores.setMeasure(gid, "minutes")
+        val week = org.famlogic.core.chores.FairnessLabels.mondayOf(java.time.LocalDate.now()).toString()
+        assertEquals("minutes", chores.fairness(gid, week, "").measure.value)
+        assertTrue(chores.fairness(gid, week, "count").members.isNotEmpty())
+        // Habits: off at first; switching them on, adding one and recording it shows in the history; it can then be removed.
+        assertTrue(!rw.book(gid, mine).habitSettings.enabled)
+        rw.setHabits(gid, org.famlogic.core.api.models.HabitSettings(true, false))
+        rw.addHabit(gid, "Make your bed", deduct = false, points = 2)
+        val habit = rw.book(gid, mine).habits.single()
+        rw.recordHabit(gid, habit.id, mine, "")
+        assertEquals(2, rw.book(gid, mine).balance)
+        rw.retireHabit(gid, habit.id)
+        assertTrue(rw.book(gid, mine).habits.isEmpty())
     }
 }
