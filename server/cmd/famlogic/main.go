@@ -261,7 +261,37 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go vaultRunner.Run(ctx)
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Maintenance: maintSvc, Vault: vaultEngine, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: console, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal(), Demo: cfg.Demo}),
+		Handler: api.Handler(api.Deps{
+			Version:            version.Version,
+			Checks:             checks(db, layout),
+			Identity:           ids,
+			Groups:             groupSvc,
+			Policy:             policySvc,
+			Live:               live.Source{DB: db},
+			Push:               pushSvc,
+			Unread:             outbox,
+			Changes:            recordsSvc,
+			Home:               homeSvc,
+			Tasks:              taskSvc,
+			Profiles:           profileSvc,
+			Maintenance:        maintSvc,
+			Vault:              vaultEngine,
+			Chores:             choreSvc,
+			Rewards:            rewardSvc,
+			Timers:             timerSvc,
+			Timelines:          timelineSvc,
+			WakeClock:          wakeSvc,
+			Routines:           routineSvc,
+			Tools:              toolSvc,
+			Calendar:           calendarSvc,
+			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
+			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},
+			BackupDestinations: destSvc,
+			Console:            console,
+			Web:                webui.Handler(),
+			SetupPassword:      cfg.SetupPassword.Reveal(),
+			Demo:               cfg.Demo,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)
