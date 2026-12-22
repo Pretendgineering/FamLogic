@@ -10,6 +10,8 @@ import org.famlogic.core.api.models.Me
 import org.famlogic.core.home.HomeEditor
 import org.famlogic.core.home.HomeState
 import org.famlogic.core.home.Surface
+import org.famlogic.core.calendar.CalView
+import org.famlogic.core.calendar.CalendarModel
 import org.famlogic.core.tasks.TasksModel
 import org.famlogic.core.ui.UiMode
 import org.famlogic.core.ui.UiPrefs
@@ -27,7 +29,7 @@ sealed interface Screen {
 }
 
 /** The three places the bottom bar leads to. Calendar joins them when its screens are built. */
-enum class Section(val label: String) { Home("Home"), Tasks("Tasks"), Groups("Groups") }
+enum class Section(val label: String) { Home("Home"), Calendar("Calendar"), Tasks("Tasks"), Groups("Groups") }
 
 data class ShellState(
     val section: Section = Section.Home,
@@ -67,6 +69,12 @@ class ShellModel(
 
     /** Tasks of the group in view. */
     val tasks = TasksModel({ backend?.tasks }, scope, onSignedOut = { signedOutElsewhere() })
+    val calendar = CalendarModel(
+        { backend?.calendar }, scope,
+        initialView = CalView.of(settings.calendarView),
+        onViewChosen = { settings.calendarView = it.id },
+        onSignedOut = { signedOutElsewhere() },
+    )
 
     fun go(section: Section) = _state.update { it.copy(section = section, error = "") }
 
@@ -102,7 +110,7 @@ class ShellModel(
             settings.activeGroupId = null
             backend = null
             home.reset()
-            tasks.clear()
+            tasks.clear(); calendar.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
@@ -117,7 +125,7 @@ class ShellModel(
         scope.launch {
             b.signOut()
             home.reset()
-            tasks.clear()
+            tasks.clear(); calendar.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }
         }
     }
@@ -213,7 +221,7 @@ class ShellModel(
 
     private fun signedOutElsewhere() {
         home.reset()
-        tasks.clear()
+        tasks.clear(); calendar.clear()
         _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
         }
