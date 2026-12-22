@@ -80,6 +80,10 @@ fun TasksScreen(state: TasksState, model: TasksModel, groupName: String, chores:
             return@Column
         }
         QuickAdd(state, model)
+        if (state.tab == TaskTab.Tasks || state.tab == TaskTab.Checklists) for (title in state.waitingNew) {
+            FamText(title, weight = androidx.compose.ui.text.font.FontWeight.Bold)
+            FamText("Waiting to send", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        }
         when {
             state.loading -> FamSkeleton(lines = 3)
             state.shown.isEmpty() -> FamText(

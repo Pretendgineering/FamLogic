@@ -143,6 +143,15 @@ class SyncModel(
         refreshPending()
     }
 
+    /** Keeps a change on this device until the connection returns, and says so in the pending count. */
+    fun queue(kind: String, groupId: String, payload: Map<String, Any?>, recordId: String?, expectedRevision: Int?): String {
+        val id = outbox.enqueue(kind, groupId, payload, recordId, expectedRevision)
+        refreshPending()
+        return id
+    }
+
+    fun waiting(groupId: String) = outbox.list().filter { it.command.state == "pending" && it.command.groupId == groupId }.map { it.command }
+
     fun dismiss(key: String) { outbox.dismiss(key); refreshPending() }
     fun rejectedChanges() = outbox.list().filter { it.command.state == "rejected" }
 

@@ -87,14 +87,33 @@ class ShellModel(
     val homeState: StateFlow<HomeState> get() = home.state
 
     /** Tasks of the group in view. */
-    val tasks = TasksModel({ backend?.tasks }, scope, onSignedOut = { signedOutElsewhere() })
+    val tasks = TasksModel({ backend?.tasks }, scope, onSignedOut = { signedOutElsewhere() }, queue = object : org.famlogic.core.tasks.TaskQueue {
+        override val offline get() = sync.state.value.offline
+        override fun add(groupId: String, change: org.famlogic.core.tasks.TaskChange) = sync.queue(
+            org.famlogic.core.tasks.TaskQueueCodec.kind(change), groupId, org.famlogic.core.tasks.TaskQueueCodec.payload(change),
+            org.famlogic.core.tasks.TaskQueueCodec.record(change), org.famlogic.core.tasks.TaskQueueCodec.revision(change),
+        )
+        override fun waiting(groupId: String) = sync.waiting(groupId).mapNotNull { c -> org.famlogic.core.tasks.TaskQueueCodec.read(c)?.let { c.requestId to it } }
+    })
     val tileData = org.famlogic.core.home.TileDataModel({ backend?.chores }, { backend?.rewards }, { backend?.meals }, { backend?.routines }, { backend?.calendar }, { backend?.tasks }, { backend?.profiles }, { backend?.maintenance }, { backend?.wake }, scope, onSignedOut = { signedOutElsewhere() })
-    val chores = org.famlogic.core.chores.ChoresModel({ backend?.chores }, scope, onSignedOut = { signedOutElsewhere() })
+    val chores = org.famlogic.core.chores.ChoresModel({ backend?.chores }, scope, onSignedOut = { signedOutElsewhere() }, queue = object : org.famlogic.core.chores.ChoreQueue {
+        override val offline get() = sync.state.value.offline
+        override fun add(groupId: String, occurrenceId: String) = sync.queue(org.famlogic.core.chores.CHORE_COMPLETE, groupId, emptyMap(), occurrenceId, null)
+        override fun waiting(groupId: String) = sync.waiting(groupId).filter { it.kind == org.famlogic.core.chores.CHORE_COMPLETE }.mapNotNull { it.recordId }.toSet()
+    })
     val routines = org.famlogic.core.routines.RoutinesModel({ backend?.routines }, scope, onSignedOut = { signedOutElsewhere() })
     val careCards = org.famlogic.core.profiles.CareCardsModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })
     val timers = org.famlogic.core.timers.TimersModel({ backend?.timers }, scope, onSignedOut = { signedOutElsewhere() })
     val tools = org.famlogic.core.tools.ToolsModel({ backend?.tools }, scope, onSignedOut = { signedOutElsewhere() })
-    val sync = org.famlogic.core.sync.SyncModel({ backend?.sync }, outbox, cursors, scope, onSignedOut = { signedOutElsewhere() })
+    val sync: org.famlogic.core.sync.SyncModel = org.famlogic.core.sync.SyncModel({ backend?.sync }, outbox, cursors, scope, onSignedOut = { signedOutElsewhere() }, sender = { c -> sendQueued(c) })
+
+    /** Sends one change that waited on the device, to the part of the server it belongs to. */
+    private suspend fun sendQueued(c: org.famlogic.core.sync.Command): org.famlogic.core.sync.SendResult {
+        val b = backend ?: return org.famlogic.core.sync.SendResult.Retry
+        return if (c.kind.startsWith("task.")) org.famlogic.core.tasks.sendTaskChange(b.tasks, c)
+        else if (c.kind == org.famlogic.core.chores.CHORE_COMPLETE) org.famlogic.core.chores.sendChoreCompletion(b.chores, c)
+        else org.famlogic.core.sync.SendResult.Refused("This change could not be sent from this device.")
+    }
     val dietary = org.famlogic.core.dietary.DietaryModel({ backend?.dietary }, scope, onSignedOut = { signedOutElsewhere() })
     val meetings = org.famlogic.core.meetings.MeetingsModel({ backend?.meetings }, scope, onSignedOut = { signedOutElsewhere() })
     val timelines = org.famlogic.core.timelines.TimelinesModel({ backend?.timelines }, scope, onSignedOut = { signedOutElsewhere() })

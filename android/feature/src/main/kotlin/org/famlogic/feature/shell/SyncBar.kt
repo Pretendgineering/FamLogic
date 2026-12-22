@@ -28,10 +28,10 @@ import org.famlogic.core.ui.FamTextStyle
 
 /**
  * What still works with no connection and what waits, the web's offline banner words (spec 04D, 12.7).
- * The first line differs on purpose: Android screens do not queue their own writes yet, so it does not promise that they do.
+ * The first line names what waits today (Tasks and Chores); it grows as more screens keep their changes.
  */
 val OFFLINE_NOTES = listOf(
-    "Changes you make while offline are still being built to wait on this device. For now, try again when the connection returns.",
+    "Adding a task, ticking tasks or checklist items and marking a chore done are kept on this device and sent when the connection returns. Other changes need a connection.",
     "Things that need a connection, such as permission changes, say so before you try them.",
     "Messages you write stay marked pending until the server confirms them.",
     "Locations are the last ones received, with their time, not live positions.",
@@ -64,4 +64,24 @@ fun OfflineBanner(pending: Int, modifier: Modifier = Modifier) {
 fun LiveLine(sync: SyncState, modifier: Modifier = Modifier) {
     val seen = sync.changesWords()
     FamText("Live updates: ${sync.liveWords}" + if (seen.isNotEmpty()) " \u00B7 $seen" else "", style = FamTextStyle.Hint, color = Fam.colors.muted, modifier = modifier)
+}
+
+/** What a waiting change was, in words, for the review list. */
+fun describeChange(kind: String) = when (kind) {
+    "task.create" -> "Adding a task"
+    "task.complete" -> "Ticking a task"
+    "task.item" -> "Ticking a checklist item"
+    "chore.complete" -> "Marking a chore done"
+    else -> "A change"
+}
+
+/** Changes the server did not accept after they waited on the device, each with its reason, until the person has seen it. */
+@Composable
+fun RejectedChanges(rows: List<org.famlogic.core.sync.Outbox.Row>, onDismiss: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        for (r in rows) {
+            org.famlogic.core.ui.FamBanner(org.famlogic.core.ui.BannerKind.Error, "${describeChange(r.command.kind)} was not accepted. ${r.command.reason.orEmpty()}")
+            org.famlogic.core.ui.FamButton("Dismiss", { onDismiss(r.key) }, kind = org.famlogic.core.ui.ButtonKind.Secondary)
+        }
+    }
 }

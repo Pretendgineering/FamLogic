@@ -34,6 +34,8 @@ interface ChoresBackend {
     /** What waits for a grown-up. Only people who may approve can read it; for everyone else it is simply empty. */
     suspend fun pending(groupId: String): List<PendingChoreCredit>
     suspend fun complete(groupId: String, occurrenceId: String): ChoreOccurrence
+    /** Sends a completion that waited on the device; [changeId] is the id it was queued with, so a repeat is applied once. */
+    suspend fun applyCompletion(groupId: String, occurrenceId: String, changeId: String) { throw ShellProblem("This cannot be sent yet.") }
     suspend fun undo(groupId: String, occurrenceId: String): ChoreOccurrence
     suspend fun claim(groupId: String, occurrenceId: String): ChoreOccurrence
     suspend fun release(groupId: String, occurrenceId: String): ChoreOccurrence
@@ -84,6 +86,7 @@ class ApiChoresBackend(private val baseUrl: String, private val client: Call.Fac
     override suspend fun trades(groupId: String) = guarded { api.listChoreTrades(groupId).trades }
     override suspend fun pending(groupId: String) = runCatching { guarded { rewards.listPendingChoreCredits(groupId).credits } }.getOrDefault(emptyList())
     override suspend fun complete(groupId: String, occurrenceId: String) = guarded { api.completeChoreOccurrence(groupId, occurrenceId, CompleteChoreRequest(newChangeId())) }
+    override suspend fun applyCompletion(groupId: String, occurrenceId: String, changeId: String) { guarded { api.completeChoreOccurrence(groupId, occurrenceId, CompleteChoreRequest(changeId)) } }
     override suspend fun undo(groupId: String, occurrenceId: String) = guarded { api.undoChoreCompletion(groupId, occurrenceId) }
     override suspend fun claim(groupId: String, occurrenceId: String) = guarded { api.claimChoreOccurrence(groupId, occurrenceId) }
     override suspend fun release(groupId: String, occurrenceId: String) = guarded { api.releaseChoreOccurrence(groupId, occurrenceId) }
