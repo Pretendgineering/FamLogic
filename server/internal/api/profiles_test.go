@@ -164,6 +164,36 @@ func TestProfilesAPI(t *testing.T) {
 	if rec := do(h, "POST", "/v1/care-cards/open", "", map[string]any{"secret": created.Secret}); rec.Code != 404 {
 		t.Fatalf("revoked card opens: %d", rec.Code)
 	}
+	// A pet: shared feeding with a double-feed warning, then a memorial.
+	var pet Profile
+	rec = do(h, "POST", base+"/profiles", jt.Token, map[string]any{"name": "Rex", "species": "Dog", "changeId": "p1"})
+	read(rec.Body.Bytes(), &pet)
+	if rec.Code != 201 || pet.Species != "Dog" || pet.Memorial {
+		t.Fatalf("pet: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/care-log", ct.Token, map[string]any{"kind": "fed", "note": "one scoop", "changeId": "f1"}); rec.Code != 201 {
+		t.Fatalf("child feeds: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", base+"/profiles/"+pet.Id+"/care-log", jt.Token, map[string]any{"kind": "fed", "changeId": "f2"})
+	var conflict PetCareConflict
+	read(rec.Body.Bytes(), &conflict)
+	if rec.Code != 409 || conflict.Recent == nil || conflict.Recent.Note != "one scoop" {
+		t.Fatalf("double feed: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/care-log", jt.Token, map[string]any{"kind": "fed", "confirm": true, "changeId": "f2"}); rec.Code != 201 {
+		t.Fatalf("confirmed: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/profiles/"+pet.Id+"/memorial", jt.Token, map[string]any{"baseRevision": 1, "memorial": true, "changeId": "m1"}); rec.Code != 200 {
+		t.Fatalf("memorial: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/care-log", jt.Token, map[string]any{"kind": "walked", "changeId": "w1"}); rec.Code != 400 {
+		t.Fatalf("care after memorial: %d", rec.Code)
+	}
+	var plog PetCareList
+	read(do(h, "GET", base+"/profiles/"+pet.Id+"/care-log", ct.Token, nil).Body.Bytes(), &plog)
+	if len(plog.Entries) != 2 {
+		t.Fatalf("history: %+v", plog)
+	}
 	// Delete the section.
 	if rec := do(h, "DELETE", base+"/profile-sections/"+gifts.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("delete: %d", rec.Code)

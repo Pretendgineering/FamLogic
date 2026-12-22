@@ -1312,6 +1312,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/profiles/{profileId}/memorial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn a pet into a memorial, or back
+         * @description History and details stay; no more care can be logged. Only pets.
+         */
+        put: operations["setProfileMemorial"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/profiles/{profileId}/care-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A pet's recent care
+         * @description Anyone who can see the card sees the log.
+         */
+        get: operations["listPetCare"];
+        put?: never;
+        /**
+         * Log care given to a pet
+         * @description A repeat of fed or medicine inside its window answers 409 with the earlier entry; send again with confirm to log it anyway. A retry with the same changeId is logged once.
+         */
+        post: operations["logPetCare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks": {
         parameters: {
             query?: never;
@@ -3698,7 +3748,7 @@ export interface components {
             note?: string;
         };
         /** @enum {string} */
-        ProfileKind: "contact" | "family" | "health" | "school" | "likes" | "routines" | "sizes" | "gifts" | "custom";
+        ProfileKind: "contact" | "family" | "health" | "school" | "likes" | "routines" | "sizes" | "gifts" | "custom" | "identity" | "feeding" | "vet";
         Profile: {
             id: string;
             revision: number;
@@ -3712,6 +3762,10 @@ export interface components {
             color: string;
             /** @description The linked membership id, or empty for a card with no account. */
             member: string;
+            /** @description Empty for a person; set for a pet (Dog, Cat, Hens). */
+            species: string;
+            /** @description A pet remembered. History stays; care and reminders stop. */
+            memorial: boolean;
             mine: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -3755,6 +3809,8 @@ export interface components {
             birthday?: string;
             emoji?: string;
             color?: string;
+            /** @description Makes the card a pet. Empty for a person. */
+            species?: string;
             /** @description Link an account at once. Leave out for someone without one. */
             member?: string;
             changeId: string;
@@ -3768,6 +3824,8 @@ export interface components {
             birthday?: string;
             emoji?: string;
             color?: string;
+            /** @description Makes the card a pet. Empty for a person. */
+            species?: string;
         };
         LinkProfileRequest: {
             baseRevision: number;
@@ -3856,6 +3914,36 @@ export interface components {
         };
         CareCardAccessList: {
             openings: string[];
+        };
+        PetCareEntry: {
+            id: string;
+            /** @enum {string} */
+            kind: "fed" | "walked" | "medicine" | "groomed" | "other";
+            note: string;
+            /** @description Membership id. */
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        PetCareList: {
+            entries: components["schemas"]["PetCareEntry"][];
+        };
+        PetCareConflict: {
+            error: string;
+            recent?: components["schemas"]["PetCareEntry"];
+        };
+        LogPetCareRequest: {
+            /** @enum {string} */
+            kind: "fed" | "walked" | "medicine" | "groomed" | "other";
+            note?: string;
+            /** @description Log it even though the same care was logged a moment ago. */
+            confirm?: boolean;
+            changeId: string;
+        };
+        ProfileMemorialRequest: {
+            baseRevision: number;
+            memorial: boolean;
+            changeId: string;
         };
         TaskAudience: {
             /** @enum {string} */
@@ -8483,6 +8571,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setProfileMemorial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileMemorialRequest"];
+            };
+        };
+        responses: {
+            /** @description The card after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPetCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetCareList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    logPetCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogPetCareRequest"];
+            };
+        };
+        responses: {
+            /** @description The entry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetCareEntry"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged a moment ago by someone else, or the group is archived. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetCareConflict"];
                 };
             };
         };

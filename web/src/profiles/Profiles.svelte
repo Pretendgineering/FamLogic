@@ -10,6 +10,8 @@
   import ProfileEditor from './ProfileEditor.svelte';
   import SectionEditor from './SectionEditor.svelte';
   import CareCards from './CareCards.svelte';
+  import PetCare from './PetCare.svelte';
+  import { newChangeId } from '../lib/ids';
   import { ageOn, birthdayText, missingKinds, sectionTitle, shownName, updatedAgo, type SectionKind } from './kinds';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -24,6 +26,8 @@
   let adding = $state(false);
 
   const who = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
+  const people = $derived(list.filter((p) => !p.species));
+  const pets = $derived(list.filter((p) => p.species));
   const taken = $derived(list.map((p) => p.member).filter(Boolean));
   const now = new Date();
 
@@ -88,6 +92,14 @@
 
   // Only read inside the branch where a card is open.
   const p = $derived(open?.profile as Profile);
+  async function remember(pet: Profile) {
+    try {
+      await api.setProfileMemorial(group.groupId, pet.id, pet.revision, !pet.memorial, newChangeId());
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not change this profile.';
+    }
+  }
   const age = (p: Profile) => ageOn(p.birthday, now);
 </script>
 
@@ -99,19 +111,22 @@
     <div class="head">
       <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
       <div class="who">
-        <h3>{shownName(p)}{#if p.mine} <span class="tag">You</span>{/if}</h3>
+        <h3>{shownName(p)}{#if p.species} <span class="tag">{p.species}</span>{/if}{#if p.memorial} <span class="tag">In memory</span>{/if}{#if p.mine} <span class="tag">You</span>{/if}</h3>
         <p class="hint">
           {#if p.preferredName}{p.name}{/if}
           {#if p.pronouns}{p.preferredName ? ' · ' : ''}{p.pronouns}{/if}
           {#if p.birthday}{p.preferredName || p.pronouns ? ' · ' : ''}Born {birthdayText(p.birthday)}{#if age(p) !== null}{' '}(age {age(p)}){/if}{/if}
         </p>
-        <p class="hint">{p.member ? `Signs in as ${who.get(p.member) ?? 'a member'}` : 'No account'}</p>
+        {#if !p.species}<p class="hint">{p.member ? `Signs in as ${who.get(p.member) ?? 'a member'}` : 'No account'}</p>{/if}
       </div>
     </div>
     <div class="row">
       <Button variant="secondary" onclick={() => (editingCard = p)}>Change</Button>
+      {#if p.species}<Button variant="secondary" onclick={() => void remember(p)}>{p.memorial ? 'Bring back from memorial' : 'Make a memorial'}</Button>{/if}
       <Button variant="secondary" onclick={() => (open = null)}>All profiles</Button>
     </div>
+
+    {#if p.species}{#key p.id}<PetCare {api} groupId={group.groupId} pet={p} {members} {refresh} />{/key}{/if}
 
     {#each open.sections as s (s.id)}
       <section class="sec">
@@ -142,7 +157,7 @@
 
     {#if adding}
       <div class="kinds" role="group" aria-label="Add a section">
-        {#each missingKinds(open.sections.map((s) => s.kind)) as k (k.id)}
+        {#each missingKinds(open.sections.map((s) => s.kind), !!p.species) as k (k.id)}
           <Button variant="secondary" onclick={() => { adding = false; editingSection = { section: null, kind: k.id }; }}>{k.label}</Button>
         {/each}
         <Button variant="secondary" onclick={() => (adding = false)}>Cancel</Button>
@@ -155,8 +170,8 @@
       {#snippet add()}<Button onclick={() => (editingCard = 'new')}>New profile</Button>{/snippet}
     </EmptyState>
   {:else}
-    <ul class="people">
-      {#each list as p (p.id)}
+    <ul class="people" aria-label="People">
+      {#each people as p (p.id)}
         <li>
           <button type="button" class="person" onclick={() => void show(p)}>
             <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
@@ -167,6 +182,21 @@
         </li>
       {/each}
     </ul>
+    {#if pets.length > 0}
+      <h3 class="sub">Pets</h3>
+      <ul class="people" aria-label="Pets">
+        {#each pets as p (p.id)}
+          <li>
+            <button type="button" class="person" onclick={() => void show(p)}>
+              <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
+              <span class="name">{shownName(p)}</span>
+              <span class="tag">{p.species}</span>
+              {#if p.memorial}<span class="tag">In memory</span>{/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     <Button onclick={() => (editingCard = 'new')}>New profile</Button>
   {/if}
 </Card>
@@ -199,6 +229,7 @@
 
 <style>
   h3 { margin: 0; font-size: var(--font-card); }
+  h3 .tag { margin-left: var(--s2); font-size: var(--font-hint); }
   h4 { margin: 0; font-size: var(--font-body); }
   .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .head { display: flex; gap: var(--s3); align-items: center; margin-bottom: var(--s3); }
@@ -229,6 +260,7 @@
     padding: var(--s2) var(--s3);
     cursor: pointer;
   }
+  .sub { margin: var(--s3) 0 var(--s2); font-size: var(--font-body); color: var(--c-muted); }
   .name { font-weight: 700; overflow-wrap: anywhere; }
   .tag {
     font-size: var(--font-hint);
