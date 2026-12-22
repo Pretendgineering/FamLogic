@@ -382,6 +382,74 @@ class ServerRoundTripTest {
         calendarConnectionsRoundTrip(b, gid)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
+        maintenanceRoundTrip(b, gid)
+        timelinesAndWakeRoundTrip(b, gid, mine)
+        recipesRoundTrip(b, gid)
+    }
+
+    private suspend fun recipesRoundTrip(b: ApiBackend, gid: String) {
+        val r = b.recipes
+        val g = org.famlogic.core.api.models.RecipeIngredient("Pasta", quantity = 200.0, unit = "g")
+        val salt = org.famlogic.core.api.models.RecipeIngredient("Salt", toTaste = true)
+        r.save(gid, null, org.famlogic.core.api.models.SaveRecipeRequest("Tomato pasta", 4, listOf(g, salt), listOf("Boil.", "Sauce."), true))
+        val made = r.list(gid).single { it.title == "Tomato pasta" }
+        assertEquals(4, made.servings)
+        val scaled = r.scale(gid, made.id, 8)
+        assertEquals(400.0, scaled.first { it.name == "Pasta" }.quantity!!, 0.001)
+        assertEquals(true, scaled.first { it.name == "Salt" }.toTaste)
+        assertEquals(4, r.list(gid).single { it.id == made.id }.servings) // scaling never saves
+        r.save(gid, made, org.famlogic.core.api.models.SaveRecipeRequest("Tomato pasta", 6, listOf(g, salt), listOf("Boil."), true))
+        val revised = r.list(gid).single { it.id == made.id }
+        assertEquals(6, revised.servings)
+        assertTrue(revised.rev > made.rev)
+        r.retire(gid, made.id)
+        assertTrue(r.list(gid).none { it.id == made.id })
+    }
+
+    private suspend fun timelinesAndWakeRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        b.tools.setEnabled(gid, "timelines", true)
+        b.tools.setEnabled(gid, "wake", true)
+        val tl = b.timelines
+        val blocks = listOf(org.famlogic.core.api.models.TimelineBlock(420, 480, "Breakfast"), org.famlogic.core.api.models.TimelineBlock(1260, 360, "Sleep"))
+        tl.save(gid, null, org.famlogic.core.api.models.SaveTimelineRequest("School day", "Europe/London", blocks, true))
+        val made = tl.list(gid).single { it.name == "School day" }
+        assertEquals(2, made.blocks.size)
+        assertEquals(1260, made.blocks[1].start)
+        assertEquals(360, made.blocks[1].end)
+        tl.assign(gid, made.id, mine, listOf(0, 1, 2, 3, 4))
+        assertEquals(listOf(0, 1, 2, 3, 4), tl.assignments(gid, made.id)[mine])
+        tl.retire(gid, made.id)
+        assertTrue(tl.list(gid).none { it.id == made.id })
+
+        val w = b.wake
+        val day = org.famlogic.core.api.models.WakeDay(390, 420, 1170)
+        w.save(gid, null, org.famlogic.core.api.models.SaveWakeScheduleRequest(mine, "Ada", "\u2B50", "#3366aa", "Europe/London", (0..6).associate { it.toString() to day }))
+        val sch = w.list(gid).single { it.label == "Ada" }
+        val now = java.time.Instant.now()
+        val mine0 = org.famlogic.core.wake.WakeClock.now(sch, now)!!
+        // The same rule the server runs: the answer on this device and from the server agree.
+        val server = org.famlogic.core.api.apis.WakeclockApi(System.getenv("FAMLOGIC_E2E_URL")!!, org.famlogic.core.api.infrastructure.ApiClient.defaultClient).wakeClockNow(gid, sch.id)
+        assertEquals(server.state.value, mine0.state.name)
+        assertEquals(server.words, mine0.words)
+        w.override(gid, sch.id, java.time.LocalDate.now(java.time.ZoneId.of("Europe/London")).plusDays(1).toString(), org.famlogic.core.api.models.WakeDay(300, 360, 1200))
+        assertEquals(1, w.list(gid).single { it.id == sch.id }.exceptions?.size)
+        w.retire(gid, sch.id)
+        assertTrue(w.list(gid).none { it.id == sch.id })
+    }
+
+    private suspend fun maintenanceRoundTrip(b: ApiBackend, gid: String) {
+        val m = b.maintenance
+        val car = m.addAsset(gid, org.famlogic.core.api.models.CreateMaintenanceAssetRequest.Kind.vehicle, "Cedar car", "Driveway", org.famlogic.core.api.models.MaintenanceMeterInput("Odometer", org.famlogic.core.api.models.MaintenanceMeterInput.Unit.km))
+        assertTrue(m.assets(gid).any { it.id == car.id })
+        val meter = m.detail(gid, car.id).asset.meters.single()
+        m.addReading(gid, car.id, org.famlogic.core.api.models.AddMaintenanceReadingRequest(meter.id, 41000.0, org.famlogic.core.tasks.newChangeId(), true))
+        m.addRule(gid, car.id, org.famlogic.core.api.models.CreateMaintenanceRuleRequest("Oil change", org.famlogic.core.tasks.newChangeId(), 365, meter.id, 10000.0))
+        m.logService(gid, car.id, org.famlogic.core.api.models.LogMaintenanceServiceRequest("Brake pads", org.famlogic.core.tasks.newChangeId(), cost = org.famlogic.core.api.models.MaintenanceCostInput(1250, "USD", org.famlogic.core.api.models.MaintenanceCostInput.Kind.actual)))
+        val d = m.detail(gid, car.id)
+        assertEquals("Oil change", d.due.single().rule.title)
+        assertTrue(d.history.any { it.title == "Brake pads" })
+        assertTrue(d.spend.visible)
+        assertTrue(org.famlogic.core.maintenance.MaintenanceWords.spend(d)!!.contains("12.50 USD"))
     }
 
     private suspend fun vaultRoundTrip(b: ApiBackend, gid: String, mine: String) {

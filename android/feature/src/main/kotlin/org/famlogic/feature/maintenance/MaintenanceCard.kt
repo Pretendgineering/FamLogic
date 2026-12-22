@@ -1,0 +1,138 @@
+package org.famlogic.feature.maintenance
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
+import org.famlogic.core.api.models.MaintenanceMeter
+import org.famlogic.core.api.models.MaintenanceMeterInput
+import org.famlogic.core.maintenance.MaintenanceForm
+import org.famlogic.core.maintenance.MaintenanceModel
+import org.famlogic.core.maintenance.MaintenanceWords
+import org.famlogic.core.ui.BannerKind
+import org.famlogic.core.ui.ButtonKind
+import org.famlogic.core.ui.Fam
+import org.famlogic.core.ui.FamBanner
+import org.famlogic.core.ui.FamButton
+import org.famlogic.core.ui.FamCard
+import org.famlogic.core.ui.FamChoice
+import org.famlogic.core.ui.FamDateTimeField
+import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamText
+import org.famlogic.core.ui.FamTextStyle
+
+/** Maintenance, in the Groups tab as on the web: assets, what is due, what was done. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MaintenanceCard(model: MaintenanceModel) {
+    val s by model.state.collectAsState()
+    val c = Fam.colors
+    FamCard(title = "Maintenance") {
+        if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+        val d = s.detail
+        when {
+            s.loading -> FamSkeleton(lines = 3)
+            s.form != null -> MaintenanceFormView(model, s.form!!, d?.asset?.meters ?: emptyList(), s.busy, d?.spend?.visible == true)
+            d != null -> {
+                FamText(d.asset.name, style = FamTextStyle.Card)
+                FamText(MaintenanceWords.assetLine(d.asset), style = FamTextStyle.Hint, color = c.muted)
+                FamText("Due", weight = FontWeight.SemiBold)
+                if (d.due.isEmpty()) FamText("Nothing planned yet.", style = FamTextStyle.Hint, color = c.muted)
+                for (x in d.due) FamText(MaintenanceWords.dueLine(x, d.asset.meters), weight = if (x.overdue) FontWeight.Bold else FontWeight.Normal)
+                FamText("History", weight = FontWeight.SemiBold)
+                if (d.history.isEmpty()) FamText("No service logged yet.", style = FamTextStyle.Hint, color = c.muted)
+                for (e in d.history) FamText(MaintenanceWords.historyLine(e))
+                MaintenanceWords.spend(d)?.let { FamText(it, style = FamTextStyle.Hint, color = c.muted) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Log a service", { model.startService() }, kind = ButtonKind.Secondary)
+                    if (d.asset.meters.isNotEmpty()) FamButton("Record a reading", { model.startReading() }, kind = ButtonKind.Secondary)
+                    FamButton("Plan a job", { model.startRule() }, kind = ButtonKind.Secondary)
+                    FamButton("All assets", { model.allAssets() }, kind = ButtonKind.Secondary)
+                }
+            }
+            s.assets.isEmpty() -> {
+                FamText("Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.", color = c.muted)
+                FamButton("Add an asset", { model.startAsset() })
+            }
+            else -> {
+                for (a in s.assets) FamChoice(a.name, selected = false, onSelect = { model.openAsset(a) }, hint = MaintenanceWords.assetLine(a))
+                FamButton("Add an asset", { model.startAsset() }, kind = ButtonKind.Secondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeterChoice(meters: List<MaintenanceMeter>, chosen: String, onChoose: (String) -> Unit) {
+    FamText("Meter", weight = FontWeight.SemiBold)
+    for (m in meters) FamChoice("${m.name} (${m.unit.value})", selected = chosen == m.id, onSelect = { onChoose(m.id) })
+}
+
+@Composable
+private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, meters: List<MaintenanceMeter>, busy: Boolean, canSeeCosts: Boolean) {
+    val ok = model.canSave(form)
+    when (form) {
+        is MaintenanceForm.Asset -> {
+            FamText("Add an asset", style = FamTextStyle.Card)
+            FamText("Kind", weight = FontWeight.SemiBold)
+            for (k in CreateMaintenanceAssetRequest.Kind.entries) FamChoice(k.value.replaceFirstChar { it.uppercase() }, selected = form.kind == k, onSelect = { model.edit(form.copy(kind = k)) })
+            FamField("Name", form.name, { model.edit(form.copy(name = it.take(100))) })
+            FamField("Where it is", form.location, { model.edit(form.copy(location = it.take(100))) })
+            FamField("Meter, if it has one (odometer, engine hours)", form.meterName, { model.edit(form.copy(meterName = it.take(60))) })
+            if (form.meterName.isNotBlank()) {
+                FamText("Counts in", weight = FontWeight.SemiBold)
+                for (u in MaintenanceMeterInput.Unit.entries) FamChoice(MaintenanceWords.unitLabel(u), selected = form.unit == u, onSelect = { model.edit(form.copy(unit = u)) })
+            }
+            Buttons(model, "Add", ok, busy)
+        }
+        is MaintenanceForm.Service -> {
+            FamText("Log a service", style = FamTextStyle.Card)
+            FamField("What was done", form.title, { model.edit(form.copy(title = it.take(200))) })
+            FamDateTimeField("Date (blank for today)", form.date, { model.edit(form.copy(date = it)) }, dateOnly = true)
+            if (meters.isNotEmpty()) {
+                MeterChoice(meters, form.meterId) { model.edit(form.copy(meterId = it)) }
+                FamField("Reading, if you have it", form.reading, { model.edit(form.copy(reading = it)) }, keyboardType = KeyboardType.Decimal)
+            }
+            if (canSeeCosts) {
+                FamField("Cost", form.cost, { model.edit(form.copy(cost = it)) }, keyboardType = KeyboardType.Decimal)
+                FamText("This is an", weight = FontWeight.SemiBold)
+                FamChoice("expense that was paid", selected = !form.estimate, onSelect = { model.edit(form.copy(estimate = false)) })
+                FamChoice("estimate", selected = form.estimate, onSelect = { model.edit(form.copy(estimate = true)) })
+            }
+            FamField("Notes", form.notes, { model.edit(form.copy(notes = it.take(1000))) })
+            Buttons(model, "Save", ok, busy)
+        }
+        is MaintenanceForm.Reading -> {
+            FamText("Record a reading", style = FamTextStyle.Card)
+            MeterChoice(meters, form.meterId) { model.edit(form.copy(meterId = it)) }
+            FamField("Reading", form.value, { model.edit(form.copy(value = it)) }, keyboardType = KeyboardType.Decimal)
+            FamChoice("The meter was replaced or corrected (adds no use)", selected = form.baseline, onSelect = { model.edit(form.copy(baseline = !form.baseline)) })
+            Buttons(model, "Save", ok, busy)
+        }
+        is MaintenanceForm.Rule -> {
+            FamText("Plan a job", style = FamTextStyle.Card)
+            FamField("Job (oil change, filter, service)", form.title, { model.edit(form.copy(title = it.take(200))) })
+            FamField("Every how many days", form.everyDays, { model.edit(form.copy(everyDays = it.filter(Char::isDigit).take(5))) }, keyboardType = KeyboardType.Number)
+            if (meters.isNotEmpty()) {
+                MeterChoice(meters, form.meterId) { model.edit(form.copy(meterId = it)) }
+                FamField("Or every how much use", form.everyMeter, { model.edit(form.copy(everyMeter = it)) }, keyboardType = KeyboardType.Decimal)
+            }
+            Buttons(model, "Save", ok, busy)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Buttons(model: MaintenanceModel, save: String, ok: Boolean, busy: Boolean) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamButton("Cancel", { model.cancel() }, kind = ButtonKind.Secondary)
+        FamButton(save, { model.save() }, busy = busy, enabled = ok && !busy)
+    }
+}

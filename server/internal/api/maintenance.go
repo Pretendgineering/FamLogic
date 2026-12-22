@@ -22,6 +22,20 @@ type MaintenanceService interface {
 	EnableRule(ctx context.Context, a records.Actor, id string, base int, on bool, changeID string) (maintenance.Rule, error)
 	AddReading(ctx context.Context, a records.Actor, in maintenance.ReadingInput) (maintenance.Reading, error)
 	LogService(ctx context.Context, a records.Actor, in maintenance.ServiceInput) (maintenance.Entry, error)
+	HomeFeatures(ctx context.Context, a records.Actor, assetID string) ([]maintenance.HomeFeatureState, error)
+	SetHomeFeature(ctx context.Context, a records.Actor, assetID, feature string, on bool, changeID string) error
+}
+
+func apiHomeFeatures(fs []maintenance.HomeFeatureState) HomeFeatureList {
+	out := HomeFeatureList{Features: make([]HomeFeature, 0, len(fs))}
+	for _, f := range fs {
+		hf := HomeFeature{Id: f.ID, Label: f.Label, Ticked: f.On, Jobs: make([]HomeFeatureJob, 0, len(f.Jobs))}
+		for _, j := range f.Jobs {
+			hf.Jobs = append(hf.Jobs, HomeFeatureJob{Title: j.Title, EveryDays: j.EveryDays})
+		}
+		out.Features = append(out.Features, hf)
+	}
+	return out
 }
 
 func apiMaintAsset(a maintenance.Asset) MaintenanceAsset {
@@ -312,5 +326,37 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiMaintEntry(e))
+	}))
+	mux.HandleFunc("GET "+base+"/{assetId}/home-features", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		fs, err := ms.HomeFeatures(r.Context(), a, r.PathValue("assetId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiHomeFeatures(fs))
+	}))
+	mux.HandleFunc("PUT "+base+"/{assetId}/home-features/{featureId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SetHomeFeatureRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := ms.SetHomeFeature(r.Context(), a, r.PathValue("assetId"), r.PathValue("featureId"), in.Ticked, in.ChangeId); err != nil {
+			fail(w, err)
+			return
+		}
+		fs, err := ms.HomeFeatures(r.Context(), a, r.PathValue("assetId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiHomeFeatures(fs))
 	}))
 }

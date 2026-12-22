@@ -47,6 +47,7 @@ const screens = {
   'routine-setup': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Routines")', after: '.routines .run', then: 'button:has-text("New routine")', afterThen: 'dialog[open]' },
   timelines: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', click: 'button:has-text("Open Timelines")', after: '.timelines .card' },
   recipes: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', click: 'button:has-text("Open Pasta")', after: '.recipes .body' },
+  meals: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', after: '.meals .cell' },
   timers: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', click: 'button:has-text("Open Timers")', after: '.timers .card' },
   'reward-add': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card', then: 'button:has-text("Stars")', afterThen: '.stars .balance', then2: 'button:has-text("Add a reward")', afterThen2: 'dialog[open]' },
   'chore-setup': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card', then: 'button:has-text("New chore")', afterThen: 'dialog[open]' },
@@ -97,6 +98,9 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
     if (u === '/v1/groups/g1/timelines') return json(route, { timelines: [{ id: 'tl1', ownerId: 'm1', name: 'School day', zone: 'UTC', audience: 'group', rev: 1, canEdit: true, blocks: [{ start: 420, end: 480, label: 'Breakfast' }, { start: 1320, end: 360, label: 'Sleep' }] }] });
     if (u === '/v1/groups/g1/timelines/now') return json(route, { minute: 450, zone: 'UTC', timelineId: 'tl1', name: 'School day', current: { start: 420, end: 480, label: 'Breakfast' } });
     if (u === '/v1/groups/g1/recipes') return json(route, { recipes: [{ id: 'rc1', ownerId: 'm1', audience: 'group', rev: 1, latestRev: 1, title: 'Pasta', servings: 2, canEdit: true, ingredients: [{ name: 'Pasta', quantity: 200, unit: 'g' }, { name: 'Salt', toTaste: true }], steps: ['Boil the water.', 'Cook the pasta.'] }] });
+    if (u === '/v1/groups/g1/meals') return json(route, { meals: [{ id: 'ml1', day: new Date().toISOString().slice(0, 10), slot: 'Dinner', title: 'Pasta', servings: 4, recipeId: 'rc1', recipeRev: 1 }] });
+    if (u === '/v1/groups/g1/meals/slots') return json(route, { slots: ['Breakfast', 'Lunch', 'Dinner'] });
+    if (u === '/v1/groups/g1/meals/shopping-preview') return json(route, { lines: [{ name: 'Pasta', quantity: 400, unit: 'g', meals: ['Pasta'] }, { name: 'Salt', toTaste: true, meals: ['Pasta'] }] });
     if (u === '/v1/groups/g1/timers/presets') return json(route, { presets: [{ id: 'p1', name: 'Teeth', durationSecs: 120 }] });
     if (u === '/v1/groups/g1/tools') return json(route, { tools: [{ id: 'timers', label: 'Timers and stopwatches', description: 'Named timers and stopwatches.', available: true, enabled: true, hidden: false }, { id: 'timelines', label: 'Timelines', description: 'The day in blocks.', available: true, enabled: true, hidden: false }] });
     if (u === '/v1/groups/g1/rewards/ledger') return json(route, { memberId: 'm1', balance: 6, entries: [{ id: 'e1', memberId: 'm1', amount: 3, kind: 'earn', reason: 'Do the dishes', actor: 'm1', at: '2026-12-22T09:00:00Z' }, { id: 'e2', memberId: 'm1', amount: -2, kind: 'adjust', habitTitle: 'Toys left out', reason: 'on the stairs', actor: 'm2', at: '2026-12-22T10:00:00Z' }] });

@@ -2702,6 +2702,16 @@ type ChangeList struct {
 	Next    int64    `json:"next"`
 }
 
+// ChangeMealRequest defines model for ChangeMealRequest.
+type ChangeMealRequest struct {
+	// CookId Empty clears the cook
+	CookId          *string `json:"cookId,omitempty"`
+	Day             *string `json:"day,omitempty"`
+	Servings        *int    `json:"servings,omitempty"`
+	Slot            *string `json:"slot,omitempty"`
+	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
+}
+
 // ChoreAbsence defines model for ChoreAbsence.
 type ChoreAbsence struct {
 	// From First day away, such as 2026-12-24.
@@ -3671,6 +3681,25 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HomeFeature defines model for HomeFeature.
+type HomeFeature struct {
+	Id     string           `json:"id"`
+	Jobs   []HomeFeatureJob `json:"jobs"`
+	Label  string           `json:"label"`
+	Ticked bool             `json:"ticked"`
+}
+
+// HomeFeatureJob defines model for HomeFeatureJob.
+type HomeFeatureJob struct {
+	EveryDays int    `json:"everyDays"`
+	Title     string `json:"title"`
+}
+
+// HomeFeatureList defines model for HomeFeatureList.
+type HomeFeatureList struct {
+	Features []HomeFeature `json:"features"`
+}
+
 // HomeItem defines model for HomeItem.
 type HomeItem struct {
 	Col int `json:"col"`
@@ -4000,6 +4029,46 @@ type Me struct {
 	Username    string `json:"username"`
 }
 
+// Meal defines model for Meal.
+type Meal struct {
+	CookId     *string `json:"cookId,omitempty"`
+	Day        string  `json:"day"`
+	Id         string  `json:"id"`
+	LeftoverOf *string `json:"leftoverOf,omitempty"`
+
+	// NewerRev A later revision of the recipe exists
+	NewerRev  *int    `json:"newerRev,omitempty"`
+	RecipeId  *string `json:"recipeId,omitempty"`
+	RecipeRev *int    `json:"recipeRev,omitempty"`
+	Servings  int     `json:"servings"`
+	Slot      string  `json:"slot"`
+	Title     string  `json:"title"`
+}
+
+// MealList defines model for MealList.
+type MealList struct {
+	Meals []Meal `json:"meals"`
+}
+
+// MealPreviewLine defines model for MealPreviewLine.
+type MealPreviewLine struct {
+	Meals    []string `json:"meals"`
+	Name     string   `json:"name"`
+	Quantity *float64 `json:"quantity,omitempty"`
+	ToTaste  *bool    `json:"toTaste,omitempty"`
+	Unit     *string  `json:"unit,omitempty"`
+}
+
+// MealShoppingPreview defines model for MealShoppingPreview.
+type MealShoppingPreview struct {
+	Lines []MealPreviewLine `json:"lines"`
+}
+
+// MealSlots defines model for MealSlots.
+type MealSlots struct {
+	Slots []string `json:"slots"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// AwaitingApproval True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
@@ -4122,6 +4191,16 @@ type Ping struct {
 
 // PingStatus defines model for Ping.Status.
 type PingStatus string
+
+// PlanMealRequest defines model for PlanMealRequest.
+type PlanMealRequest struct {
+	Day        string  `json:"day"`
+	LeftoverOf *string `json:"leftoverOf,omitempty"`
+	RecipeId   *string `json:"recipeId,omitempty"`
+	Servings   *int    `json:"servings,omitempty"`
+	Slot       string  `json:"slot"`
+	Title      *string `json:"title,omitempty"`
+}
 
 // PolicyCatalog defines model for PolicyCatalog.
 type PolicyCatalog struct {
@@ -4728,6 +4807,12 @@ type SetGroupAdminRequest struct {
 	IsGroupAdmin bool `json:"isGroupAdmin"`
 }
 
+// SetHomeFeatureRequest defines model for SetHomeFeatureRequest.
+type SetHomeFeatureRequest struct {
+	ChangeId string `json:"changeId"`
+	Ticked   bool   `json:"ticked"`
+}
+
 // SetMaintenanceRuleEnabledRequest defines model for SetMaintenanceRuleEnabledRequest.
 type SetMaintenanceRuleEnabledRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -5297,6 +5382,24 @@ type PutHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// ListMealsParams defines parameters for ListMeals.
+type ListMealsParams struct {
+	// From First day, 2026-12-21
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// Days How many days
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// PreviewMealShoppingParams defines parameters for PreviewMealShopping.
+type PreviewMealShoppingParams struct {
+	// From First day, 2026-12-21
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// Days How many days
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // GetMemberHomeParams defines parameters for GetMemberHome.
 type GetMemberHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -5499,6 +5602,9 @@ type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
 // EditMaintenanceAssetJSONRequestBody defines body for EditMaintenanceAsset for application/json ContentType.
 type EditMaintenanceAssetJSONRequestBody = EditMaintenanceAssetRequest
 
+// SetHomeFeatureJSONRequestBody defines body for SetHomeFeature for application/json ContentType.
+type SetHomeFeatureJSONRequestBody = SetHomeFeatureRequest
+
 // AddMaintenanceReadingJSONRequestBody defines body for AddMaintenanceReading for application/json ContentType.
 type AddMaintenanceReadingJSONRequestBody = AddMaintenanceReadingRequest
 
@@ -5510,6 +5616,15 @@ type SetMaintenanceRuleEnabledJSONRequestBody = SetMaintenanceRuleEnabledRequest
 
 // LogMaintenanceServiceJSONRequestBody defines body for LogMaintenanceService for application/json ContentType.
 type LogMaintenanceServiceJSONRequestBody = LogMaintenanceServiceRequest
+
+// PlanMealJSONRequestBody defines body for PlanMeal for application/json ContentType.
+type PlanMealJSONRequestBody = PlanMealRequest
+
+// SetMealSlotsJSONRequestBody defines body for SetMealSlots for application/json ContentType.
+type SetMealSlotsJSONRequestBody = MealSlots
+
+// ChangeMealJSONRequestBody defines body for ChangeMeal for application/json ContentType.
+type ChangeMealJSONRequestBody = ChangeMealRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest

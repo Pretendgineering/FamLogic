@@ -1,0 +1,175 @@
+package org.famlogic.feature.maintenance
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.famlogic.core.api.models.AddMaintenanceReadingRequest
+import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
+import org.famlogic.core.api.models.CreateMaintenanceRuleRequest
+import org.famlogic.core.api.models.LogMaintenanceServiceRequest
+import org.famlogic.core.api.models.MaintenanceAsset
+import org.famlogic.core.api.models.MaintenanceAssetDetail
+import org.famlogic.core.api.models.MaintenanceCost
+import org.famlogic.core.api.models.MaintenanceDue
+import org.famlogic.core.api.models.MaintenanceEntry
+import org.famlogic.core.api.models.MaintenanceMeter
+import org.famlogic.core.api.models.MaintenanceMeterInput
+import org.famlogic.core.api.models.MaintenanceRule
+import org.famlogic.core.api.models.MaintenanceSpend
+import org.famlogic.core.maintenance.MaintenanceBackend
+import org.famlogic.core.maintenance.MaintenanceForm
+import org.famlogic.core.maintenance.MaintenanceModel
+import org.famlogic.core.maintenance.MaintenanceWords
+import org.famlogic.core.maintenance.NoMaintenanceBackend
+import org.famlogic.core.session.ShellProblem
+import org.famlogic.core.ui.FamTheme
+import org.famlogic.core.ui.UiPrefs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private val car = MaintenanceAsset("a1", 1, MaintenanceAsset.Kind.vehicle, "Cedar family car", "Driveway", "", emptyList(), listOf(MaintenanceMeter("mt1", "Odometer", MaintenanceMeter.Unit.km)), false)
+private val boiler = MaintenanceAsset("a2", 1, MaintenanceAsset.Kind.appliance, "Boiler", "Cellar", "", emptyList(), emptyList(), false)
+
+class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = false) : MaintenanceBackend by NoMaintenanceBackend {
+    val log = mutableListOf<String>()
+    var assets = mutableListOf(car, boiler)
+    override suspend fun assets(groupId: String): List<MaintenanceAsset> {
+        if (offline) throw ShellProblem("Cannot reach the server.", offline = true)
+        return assets.toList()
+    }
+    override suspend fun detail(groupId: String, assetId: String): MaintenanceAssetDetail {
+        val a = assets.first { it.id == assetId }
+        val rule = MaintenanceRule("r1", 1, a.id, "Oil change", 0, "mt1", 10000.0, 0, 0.0, true, emptyList())
+        val due = if (a.id == "a1") listOf(
+            MaintenanceDue(rule, overdue = false, soon = true, dueOn = null, remaining = 800.0),
+            MaintenanceDue(MaintenanceRule("r2", 1, a.id, "MOT", 365, "", 0.0, 0, 0.0, true, emptyList()), overdue = true, soon = false, dueOn = "2026-12-01"),
+        ) else emptyList()
+        val history = if (a.id == "a1") listOf(MaintenanceEntry("e1", a.id, "r1", MaintenanceEntry.State.done, "New tyres", "2026-11-02", "", "mt1", 41200.0, MaintenanceCost("c1", 24000, "USD", MaintenanceCost.Kind.actual, ""))) else emptyList()
+        return MaintenanceAssetDetail(a, emptyList(), history, due, MaintenanceSpend(costsVisible, if (costsVisible && a.id == "a1") mapOf("USD" to 24000L) else emptyMap()))
+    }
+    override suspend fun addAsset(groupId: String, kind: CreateMaintenanceAssetRequest.Kind, name: String, location: String, meter: MaintenanceMeterInput?): MaintenanceAsset {
+        log += "asset ${kind.value} $name $location ${meter?.name}"
+        return MaintenanceAsset("a9", 1, MaintenanceAsset.Kind.valueOf(kind.value), name, location, "", emptyList(), emptyList(), false).also { assets += it }
+    }
+    override suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest) { log += "service ${request.title} cost=${request.cost?.cents}${request.cost?.kind?.value} reading=${request.reading}" }
+    override suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest) { log += "reading ${request.value} baseline=${request.baseline}" }
+    override suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest) { log += "rule ${request.title} days=${request.everyDays} meter=${request.everyMeter}" }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
+class MaintenanceTest {
+    @get:Rule val rule = createComposeRule()
+    private fun model(b: MaintenanceBackend) = MaintenanceModel({ b }, CoroutineScope(Dispatchers.Unconfined)).also { it.open("g1") }
+
+    @Test fun wordsMatchTheWeb() {
+        val d = FakeMaintenance()
+        val detail = kotlinx.coroutines.runBlocking { d.detail("g1", "a1") }
+        assertEquals("Oil change: 800 km left", MaintenanceWords.dueLine(detail.due[0], detail.asset.meters))
+        assertEquals("MOT: was due 2026-12-01", MaintenanceWords.dueLine(detail.due[1], detail.asset.meters))
+        assertEquals("2026-11-02 \u00b7 New tyres \u00b7 240.00 USD", MaintenanceWords.historyLine(detail.history[0]))
+        assertEquals("Spent: 240.00 USD", MaintenanceWords.spend(detail))
+        assertEquals("Vehicle \u00b7 Driveway", MaintenanceWords.assetLine(car))
+    }
+
+    @Test fun anAssetOpensShowingWhatIsDueAndDone() {
+        val m = model(FakeMaintenance())
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Oil change: 800 km left").assertExists()
+        rule.onNodeWithText("MOT: was due 2026-12-01").assertExists()
+        rule.onNodeWithText("2026-11-02 \u00b7 New tyres \u00b7 240.00 USD").assertExists()
+        rule.onNodeWithText("Record a reading").assertExists()
+        rule.onNodeWithText("All assets").performClick()
+        rule.onNodeWithText("Boiler").assertExists()
+    }
+
+    @Test fun anAssetWithoutAMeterOffersNoReading() {
+        val m = model(FakeMaintenance())
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Boiler").performClick()
+        rule.onNodeWithText("Nothing planned yet.").assertExists()
+        rule.onNodeWithText("No service logged yet.").assertExists()
+        assertTrue(rule.onAllNodesWithTextCount("Record a reading") == 0)
+    }
+
+    @Test fun addingAnAsset() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Add an asset").performClick()
+        assertFalse(m.canSave(m.state.value.form))
+        rule.onNodeWithContentDescription("Name").performTextInput("Garden shed")
+        rule.onNodeWithText("Add").performClick()
+        assertEquals(listOf("asset home Garden shed  null"), b.log)
+        rule.onNodeWithText("Garden shed").assertExists()
+    }
+
+    @Test fun loggingAServiceWithACost() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Log a service").performClick()
+        rule.onNodeWithContentDescription("What was done").performTextInput("Brake pads")
+        rule.onNodeWithContentDescription("Cost").performTextInput("12.50")
+        rule.onNodeWithText("estimate").performClick()
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf("service Brake pads cost=1250estimate reading=null"), b.log)
+    }
+
+    @Test fun costsAreNotOfferedToSomeoneWhoCannotSeeThem() {
+        val m = model(FakeMaintenance(costsVisible = false))
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Log a service").performClick()
+        assertTrue(rule.onAllNodesWithTextCount("Cost") == 0)
+    }
+
+    @Test fun aRuleNeedsDaysOrUse() {
+        val m = model(FakeMaintenance())
+        m.edit(MaintenanceForm.Rule(title = "Filter"))
+        assertFalse(m.canSave(m.state.value.form))
+        m.edit(MaintenanceForm.Rule(title = "Filter", everyDays = "90"))
+        assertTrue(m.canSave(m.state.value.form))
+        m.edit(MaintenanceForm.Rule(title = "Filter", meterId = "mt1", everyMeter = "5000"))
+        assertTrue(m.canSave(m.state.value.form))
+    }
+
+    @Test fun planningAJobAndRecordingAReading() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Plan a job").performClick()
+        rule.onNodeWithContentDescription("Job (oil change, filter, service)").performTextInput("Air filter")
+        rule.onNodeWithContentDescription("Every how many days").performTextInput("180")
+        rule.onNodeWithText("Save").performClick()
+        rule.onNodeWithText("Record a reading").performClick()
+        rule.onNodeWithContentDescription("Reading").performTextInput("41800")
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf("rule Air filter days=180 meter=null", "reading 41800.0 baseline=null"), b.log)
+    }
+
+    @Test fun aFailedLoadSaysSoAndOffersNoFalseEmptyState() {
+        val m = model(FakeMaintenance(offline = true))
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cannot reach the server.").assertExists()
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(t: String) =
+        onAllNodesWithText(t, substring = true).fetchSemanticsNodes().size
+}

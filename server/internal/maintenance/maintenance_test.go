@@ -224,3 +224,59 @@ func TestSweepMakesOneRealTask(t *testing.T) {
 		t.Fatalf("Mo's tasks = %+v %v", list, err)
 	}
 }
+
+// QA-HOUSE: ticking the same feature again never makes a second series;
+// unticking stops new reminders and leaves a hand-made rule and history alone.
+func TestHomeFeaturesPlanOnceAndUntickKeepsHistory(t *testing.T) {
+	f, ctx := newFx(t)
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "a2"})
+	if err := f.t.SetHomeFeature(ctx, f.robin, car.ID, "furnace", true, "h0"); !errors.Is(err, ErrBad) {
+		t.Fatalf("home care on a car: %v", err)
+	}
+	if err := f.t.SetHomeFeature(ctx, f.robin, home.ID, "nonsense", true, "h0"); !errors.Is(err, ErrBad) {
+		t.Fatalf("unknown feature: %v", err)
+	}
+	mine, _ := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Check the shed roof", EveryDays: 180, ChangeID: "r1"})
+	for i := 0; i < 3; i++ {
+		if err := f.t.SetHomeFeature(ctx, f.robin, home.ID, "furnace", true, "h"+string(rune('a'+i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rules, _ := f.t.rows(ctx, f.robin, typeRule)
+	if len(rules) != 3 { // two furnace jobs and the hand-made rule
+		t.Fatalf("rules after ticking three times = %d", len(rules))
+	}
+	st, _ := f.t.HomeFeatures(ctx, f.robin, home.ID)
+	for _, x := range st {
+		if x.On != (x.ID == "furnace") {
+			t.Fatalf("ticked state wrong: %+v", x)
+		}
+	}
+	// A done service is history; unticking must not touch it or the other rule.
+	d, _ := f.t.DueFor(ctx, f.robin, home.ID)
+	var filter Rule
+	for _, x := range d {
+		if x.Rule.Title == "Replace furnace filter" {
+			filter = x.Rule
+		}
+	}
+	f.t.LogService(ctx, f.robin, ServiceInput{Asset: home.ID, Rule: filter.ID, Title: "Filter replaced", ChangeID: "s1"})
+	if err := f.t.SetHomeFeature(ctx, f.robin, home.ID, "furnace", false, "hz"); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = f.t.DueFor(ctx, f.robin, home.ID)
+	if len(d) != 1 || d[0].Rule.ID != mine.ID {
+		t.Fatalf("after unticking: %+v", d)
+	}
+	if h, _ := f.t.History(ctx, f.robin, home.ID); len(h) != 1 {
+		t.Fatalf("history lost: %v", h)
+	}
+	// Ticking again brings back the same rules.
+	if err := f.t.SetHomeFeature(ctx, f.robin, home.ID, "furnace", true, "hy"); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ = f.t.rows(ctx, f.robin, typeRule); len(rules) != 3 {
+		t.Fatalf("a second series appeared: %d", len(rules))
+	}
+}

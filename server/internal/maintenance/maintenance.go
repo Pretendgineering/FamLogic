@@ -340,6 +340,7 @@ type Rule struct {
 // RuleInput is a new rule.
 type RuleInput struct {
 	Asset, Title string
+	Source       string // set by a feature that planned the rule, so it is planned only once
 	EveryDays    int
 	Meter        string
 	EveryMeter   float64
@@ -408,7 +409,7 @@ func (s *Service) SetRule(ctx context.Context, a Actor, in RuleInput) (Rule, err
 	}
 	r, err := s.create(ctx, a, Family, map[string]any{"type": typeRule, "asset": in.Asset, "title": in.Title, "every_days": in.EveryDays,
 		"meter": in.Meter, "every_meter": in.EveryMeter, "lead_days": in.LeadDays, "lead_meter": in.LeadMeter, "enabled": true,
-		"assignees": append([]string{}, in.Assignees...)}, in.ChangeID)
+		"assignees": append([]string{}, in.Assignees...), "source": in.Source}, in.ChangeID)
 	if err != nil {
 		return Rule{}, err
 	}

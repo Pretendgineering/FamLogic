@@ -1,7 +1,7 @@
 <script lang="ts">
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -21,6 +21,7 @@
   let loading = $state(true);
   let error = $state('');
   let busy = $state(false);
+  let features = $state<HomeFeatureList['features']>([]);
   let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | null>(null);
 
   let name = $state('');
@@ -68,6 +69,7 @@
     try {
       detail = await api.maintenanceAsset(group.groupId, a.id);
       meterId = detail.asset.meters[0]?.id ?? '';
+      features = detail.asset.kind === 'home' ? (await api.homeFeatures(group.groupId, a.id)).features : [];
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not open this.';
@@ -119,6 +121,15 @@
         title: title.trim(), everyDays: String(everyDays) ? parseInt(String(everyDays), 10) : undefined,
         meter: String(everyMeter) ? meterId : undefined, everyMeter: String(everyMeter) ? parseFloat(String(everyMeter)) : undefined, changeId: newChangeId(),
       }), 'Could not plan this.');
+  async function tick(id: string, ticked: boolean) {
+    try {
+      features = (await api.setHomeFeature(group.groupId, detail!.asset.id, id, ticked, newChangeId())).features;
+      detail = await api.maintenanceAsset(group.groupId, detail!.asset.id);
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not change this.';
+    }
+  }
   const money = (cents: number, cur: string) => `${(cents / 100).toFixed(2)} ${cur}`;
 </script>
 
@@ -143,6 +154,15 @@
         {/each}
       </ul>
     {/if}
+    {#if detail.asset.kind === 'home'}
+      <h4>What the home has</h4>
+      <p class="hint">Ticking something plans its upkeep once. Unticking stops new reminders and keeps the history.</p>
+      <ul>
+        {#each features as f (f.id)}
+          <li><label class="check"><input type="checkbox" checked={f.ticked} onchange={(e) => void tick(f.id, e.currentTarget.checked)} /> {f.label}</label></li>
+        {/each}
+      </ul>
+    {/if}
     <h4>History</h4>
     {#if detail.history.length === 0}
       <p class="hint">No service logged yet.</p>
@@ -160,7 +180,7 @@
       <Button variant="secondary" onclick={() => (dialog = 'service')}>Log a service</Button>
       {#if meters.length}<Button variant="secondary" onclick={() => (dialog = 'reading')}>Record a reading</Button>{/if}
       <Button variant="secondary" onclick={() => (dialog = 'rule')}>Plan a job</Button>
-      <Button variant="secondary" onclick={() => (detail = null)}>All assets</Button>
+      <Button variant="secondary" onclick={() => { detail = null; void load(); }}>All assets</Button>
     </div>
   {:else if assets.length === 0}
     <EmptyState what="Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.">
