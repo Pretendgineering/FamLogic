@@ -195,6 +195,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	routineSvc.Register()
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	calendarSvc.Notify = outbox
+	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
+	profileSvc.Register(jobEngine) // size reminders; before the loop starts
+	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
+		return fail(1, "profile size reminders: %s", err)
+	}
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
 	if err := calendarSvc.EnsureSourceSweep(ctx, jobEngine); err != nil {
 		return fail(1, "calendar sources: %s", err)

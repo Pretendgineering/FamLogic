@@ -1,11 +1,14 @@
 package profiles
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/settings"
 )
 
 func sp(s string) *string { return &s }
@@ -497,5 +500,65 @@ func TestVCard(t *testing.T) {
 	out, err := f.t.ExportVCard(ctx, f.robin, added[0].ID, false)
 	if err != nil || !contains([]byte(out), "FN:Pat Lee") || !contains([]byte(out), "TEL;TYPE=WORK:555 0142") || contains([]byte(out), "NOTE") {
 		t.Fatalf("export: %q %v", out, err)
+	}
+}
+
+type fakeNotify struct{ sent map[string][]string }
+
+func (n *fakeNotify) Notify(_ context.Context, x notify.Notice) (notify.Outcome, int, error) {
+	if n.sent == nil {
+		n.sent = map[string][]string{}
+	}
+	n.sent[x.AccountID] = append(n.sent[x.AccountID], x.RecordRef)
+	return notify.Alert, 1, nil
+}
+
+// IDEA-142: an out-of-date size is called out to the people who look after the
+// card, once, never with the size in it, and not to anyone who turned it off.
+func TestSizeReminders(t *testing.T) {
+	f, ctx := newFx(t)
+	pip, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip"}, ChangeID: "z0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindSizes, Fields: []FieldInput{{Label: "Shoe", Value: "5"}}, ChangeID: "z1"}); err != nil {
+		t.Fatal(err)
+	}
+	fn := &fakeNotify{}
+	cat, _ := settings.Load()
+	st := &settings.Service{DB: f.t.DB, Cat: cat}
+	f.t.Notify, f.t.Settings = fn, st
+	now := *f.now
+	// Fresh sizes: nothing to say.
+	if n, err := f.t.SweepSizes(ctx, now.Add(30*24*time.Hour)); err != nil || n != 0 {
+		t.Fatalf("fresh: %d %v", n, err)
+	}
+	// Robin turns reminders off; a teenager and a child may not change anyone's card.
+	if err := st.Set(ctx, SizeSetting, f.group, f.robinMem, "acc_robin", false); err != nil {
+		t.Fatal(err)
+	}
+	late := now.Add(200 * 24 * time.Hour)
+	n, err := f.t.SweepSizes(ctx, late)
+	if err != nil || n != 1 || len(fn.sent["acc_jules"]) != 1 || len(fn.sent["acc_robin"]) != 0 || len(fn.sent["acc_casey"]) != 0 || len(fn.sent["acc_mo"]) != 0 {
+		t.Fatalf("first sweep: %d %v %v", n, err, fn.sent)
+	}
+	if fn.sent["acc_jules"][0] != pip.ID {
+		t.Fatalf("notice names %q", fn.sent["acc_jules"][0])
+	}
+	// A second sweep, or a restart, tells nobody twice; after the repeat period it does again.
+	if n, _ := f.t.SweepSizes(ctx, late.Add(24*time.Hour)); n != 0 {
+		t.Fatalf("repeat: %d", n)
+	}
+	if n, _ := f.t.SweepSizes(ctx, late.Add(SizeRepeat+time.Hour)); n != 1 {
+		t.Fatalf("after the period: %d", n)
+	}
+	// Changing the size makes it fresh again.
+	*f.now = late.Add(SizeRepeat + 2*time.Hour)
+	d, _ := f.t.Get(ctx, f.jules, pip.ID)
+	if _, err := f.t.EditSection(ctx, f.jules, d.Sections[0].ID, d.Sections[0].Revision, SectionEdit{Fields: &[]FieldInput{{ID: d.Sections[0].Fields[0].ID, Label: "Shoe", Value: "6"}}}, "z2"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.t.SweepSizes(ctx, *f.now); n != 0 {
+		t.Fatalf("after an update: %d", n)
 	}
 }
