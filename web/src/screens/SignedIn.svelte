@@ -20,6 +20,7 @@
   import People from '../people/People.svelte';
   import ServerConsole from '../server/ServerConsole.svelte';
   import Tools from '../tools/Tools.svelte';
+  import Recipes from '../recipes/Recipes.svelte';
   import Profiles from '../profiles/Profiles.svelte';
   import Contacts from '../profiles/Contacts.svelte';
   import Vault from '../profiles/Vault.svelte';
@@ -184,6 +185,7 @@
   {:else}
     {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Tools {api} group={active} refresh={changesSeen} />{/key}
+    {#key active.groupId}<Recipes {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
     {#if active.isGroupAdmin}{#key active.groupId}<Vault {api} group={active} refresh={changesSeen} />{/key}{/if}
