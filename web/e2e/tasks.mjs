@@ -151,14 +151,14 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   check(db.find((t) => t.title === 'Groceries').items.length === 0, 'a confirmed conversion did not apply');
 
   // Chores has its own screen (a chore is made with New chore, not the task quick add);
-  // Routines has no quick add and says honestly that it is still being built.
+  // Routines has its own screen too.
   await tasksIn(page).locator('[role=tab]', { hasText: 'Chores' }).click();
   await page.waitForSelector('.chores');
   check(await tasksIn(page).locator('.quick').count() === 0, 'the task quick add showed on Chores');
   check(await page.locator('.chores button:has-text("New chore")').count() === 1, 'Chores did not offer New chore');
   await tasksIn(page).locator('[role=tab]', { hasText: 'Routines' }).click();
-  check(await tasksIn(page).locator('.quick input').first().isDisabled(), 'quick add was open on Routines');
-  check((await tasksIn(page).innerText()).includes('still being built'), 'Routines did not say it is still being built');
+  await page.waitForSelector('.routines');
+  check(await tasksIn(page).locator('.quick').count() === 0, 'the task quick add showed on Routines');
 
   // Delete from the editor.
   await tasksIn(page).locator('[role=tab]', { hasText: 'Tasks' }).click();
