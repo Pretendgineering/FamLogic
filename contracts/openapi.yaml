@@ -5472,6 +5472,227 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/guests:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listGuestLinks
+      summary: Guest links on an event
+      description: For someone who may change the event. Shows what each guest answered; the secrets are never shown again.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Live guest links.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestLinkList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createGuestLink
+      summary: Make a guest link
+      description: A private page for one guest, who needs no account. It shows the title and time, and the notes and place only if chosen, never who else is coming. It stops when it expires, is stopped, the event is deleted, or the person who made it can no longer see the event. The secret is returned once.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGuestLinkRequest'
+      responses:
+        '201':
+          description: The link and its secret path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestLinkCreated'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/guests/{linkId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: linkId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: revokeGuestLink
+      summary: Stop a guest link
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Stopped.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/guest/{secret}:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getGuestPage
+      summary: A guest's page
+      description: Needs no sign-in; the secret in the address is the key. Every failure answers the same 404.
+      tags: [calendar]
+      security: []
+      responses:
+        '200':
+          description: What the guest may see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPage'
+        '404':
+          description: No such invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/guest/{secret}/rsvp:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: answerGuestInvitation
+      summary: A guest answers
+      tags: [calendar]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestRsvpRequest'
+      responses:
+        '200':
+          description: The page with the new answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPage'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/guest/{secret}/ics:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: downloadGuestIcs
+      summary: Add the event to a calendar
+      description: Only what the guest may see is written.
+      tags: [calendar]
+      security: []
+      responses:
+        '200':
+          description: An iCalendar file.
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '404':
+          description: No such invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/sources:
     parameters:
       - name: groupId
@@ -12088,6 +12309,129 @@ components:
         davPath:
           type: string
           description: The calendar address on this server (put the server's own address in front of it).
+    CreateGuestLinkRequest:
+      type: object
+      required: [label, days]
+      properties:
+        label:
+          type: string
+          description: Who it is for. Only the organiser sees it.
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: How many days the link works.
+        showNotes:
+          type: boolean
+        showPlace:
+          type: boolean
+        extraMax:
+          type: integer
+          minimum: 0
+          maximum: 10
+        ask:
+          type: string
+          description: An optional question for the guest, such as dietary needs.
+    GuestLink:
+      type: object
+      required: [id, label, createdAt, expiresAt, expired, showNotes, showPlace, extraMax, ask, response, extra, answer]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        expired:
+          type: boolean
+        showNotes:
+          type: boolean
+        showPlace:
+          type: boolean
+        extraMax:
+          type: integer
+        ask:
+          type: string
+        response:
+          type: string
+          description: Empty until the guest answers, then attending, not_attending or maybe.
+        extra:
+          type: integer
+        answer:
+          type: string
+        respondedAt:
+          type: string
+          format: date-time
+        openedAt:
+          type: string
+          format: date-time
+    GuestLinkList:
+      type: object
+      required: [links]
+      properties:
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuestLink'
+    GuestLinkCreated:
+      type: object
+      required: [link, path]
+      properties:
+        link:
+          $ref: '#/components/schemas/GuestLink'
+        path:
+          type: string
+          description: The guest's page on this server (for example /#/guest/gl_...). Shown once; put the server's own address in front of it.
+    GuestPage:
+      type: object
+      required: [title, start, end, zone, allDay, recurring, ask, extraMax, response, extra, answer, expiresAt]
+      properties:
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        zone:
+          type: string
+        allDay:
+          type: boolean
+        recurring:
+          type: boolean
+        notes:
+          type: string
+        place:
+          type: string
+        ask:
+          type: string
+        extraMax:
+          type: integer
+        response:
+          type: string
+        extra:
+          type: integer
+        answer:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    GuestRsvpRequest:
+      type: object
+      required: [response]
+      properties:
+        response:
+          type: string
+          enum: [attending, not_attending, maybe]
+        extra:
+          type: integer
+        answer:
+          type: string
     CalendarShareRule:
       type: object
       required: [member]
