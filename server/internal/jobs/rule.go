@@ -509,3 +509,14 @@ func (r *Rule) EndedBefore(l Local) *Rule {
 	cp.Until = &Until{c: prev.c, dateOnly: l.dateOnly}
 	return &cp
 }
+
+// ICalString is String for use beside a DTSTART with a TZID: iCalendar wants
+// such a rule's UNTIL in UTC, so a wall-clock UNTIL is converted using zone.
+func (r *Rule) ICalString(zone *time.Location) string {
+	if r.Until == nil || r.Until.dateOnly || r.Until.UTC {
+		return r.String()
+	}
+	cp := *r
+	cp.Until = &Until{c: fromT(resolve(r.Until.c, zone).UTC()), UTC: true}
+	return cp.String()
+}

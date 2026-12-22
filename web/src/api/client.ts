@@ -25,6 +25,7 @@ export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
+export type CalendarFeed = components['schemas']['CalendarFeed'];
 export type CalendarShareRule = components['schemas']['CalendarShareRule'];
 export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
@@ -76,6 +77,28 @@ export class Api {
     return data as T;
   }
 
+  private async fetchText(path: string): Promise<string> {
+    const headers: Record<string, string> = {};
+    const t = this.token();
+    if (t) headers['Authorization'] = `Bearer ${t}`;
+    let res: Response;
+    try {
+      res = await this.fetcher(path, { method: 'GET', headers });
+    } catch {
+      throw new ApiError('Cannot reach the server. Check the connection and try again.', 0);
+    }
+    if (!res.ok) {
+      let msg = 'Something went wrong.';
+      try {
+        msg = ((await res.json()) as { error?: string }).error ?? msg;
+      } catch {
+        /* no body */
+      }
+      throw new ApiError(msg, res.status);
+    }
+    return res.text();
+  }
+
   setupStatus = () => this.call<SetupStatus>('GET', '/v1/setup');
   setup = (r: SetupRequest) => this.call<SetupResponse>('POST', '/v1/setup', r);
   login = (r: LoginRequest) => this.call<LoginResponse>('POST', '/v1/session', r);
@@ -110,6 +133,12 @@ export class Api {
   answerInvite = (groupId: string, eventId: string, body: { response: CalendarInvite['response']; guests?: number; occurrence?: string }) =>
     this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp`, body);
   calendarInvitations = (groupId: string) => this.call<{ invitations: CalendarInvitation[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/invitations`);
+  eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
+  calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
+  calendarFeeds = (groupId: string) => this.call<{ feeds: CalendarFeed[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`);
+  createCalendarFeed = (groupId: string, name: string, calendarId?: string) =>
+    this.call<{ feed: CalendarFeed; path: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`, { name, ...(calendarId ? { calendarId } : {}) });
+  revokeCalendarFeed = (groupId: string, feedId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds/${encodeURIComponent(feedId)}`);
   calendarLayers = (groupId: string) => this.call<{ hidden: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`);
   setCalendarLayers = (groupId: string, hidden: string[]) => this.call<{ hidden: string[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`, { hidden });
   calendarEvent = (groupId: string, eventId: string) => this.call<CalendarEvent>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);
