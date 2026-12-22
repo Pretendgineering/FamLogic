@@ -23,6 +23,8 @@ type ChoreService interface {
 	Complete(ctx context.Context, a records.Actor, id string, in chores.CompleteInput) (chores.Occurrence, error)
 	Undo(ctx context.Context, a records.Actor, id string) (chores.Occurrence, error)
 	Skip(ctx context.Context, a records.Actor, id, reason string) (chores.Occurrence, error)
+	Claim(ctx context.Context, a records.Actor, id string) (chores.Occurrence, error)
+	Release(ctx context.Context, a records.Actor, id string) (chores.Occurrence, error)
 	Preview(ctx context.Context, a records.Actor, taskID string, count int) ([]chores.PreviewEntry, error)
 	Substitute(ctx context.Context, a records.Actor, taskID, key, member string) error
 	AddAbsence(ctx context.Context, a records.Actor, member, from, until, reason string) (chores.Absence, error)
@@ -42,6 +44,12 @@ func apiChoreSettings(s chores.Settings) ChoreSettings {
 	adv := ChoreSettingsAdvance(s.Advance)
 	out := ChoreSettings{ChoreId: &s.ChoreID, Mode: ChoreSettingsMode(s.Mode), Members: nonNil(s.Members), Zone: s.Zone, Start: s.Start, Rule: s.Rule,
 		OpensBeforeMinutes: &open, DueAfterMinutes: &due, Retired: &retired, UpdatedAt: &s.UpdatedAt, Advance: &adv, SkipUnavailable: &skip}
+	if s.BonusBase > 0 || s.BonusStep > 0 || s.BonusMax > 0 {
+		b := ChoreBonus{Base: &s.BonusBase, Step: &s.BonusStep, EveryMinutes: &s.BonusEveryMin, Max: &s.BonusMax}
+		out.Bonus = &b
+	}
+	fb := s.FallbackAfterMin
+	out.FallbackAfterMinutes = &fb
 	if len(s.Weights) > 0 {
 		w := s.Weights
 		out.Weights = &w
@@ -49,12 +57,27 @@ func apiChoreSettings(s chores.Settings) ChoreSettings {
 	return out
 }
 
+func bonusPtr(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}
+
+func assignedVia(v string) *ChoreOccurrenceAssignedVia {
+	if v == "" {
+		return nil
+	}
+	a := ChoreOccurrenceAssignedVia(v)
+	return &a
+}
+
 func apiOccurrence(o chores.Occurrence) ChoreOccurrence {
-	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), SubstituteFor: optional(o.SubstituteFor), Status: ChoreOccurrenceStatus(o.Status),
+	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), Bonus: bonusPtr(o.Bonus), AssignedVia: assignedVia(o.AssignedVia), SubstituteFor: optional(o.SubstituteFor), Status: ChoreOccurrenceStatus(o.Status),
 		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt}
 	if o.Completion != nil {
 		c := o.Completion
-		out.Completion = &ChoreCompletion{Id: c.ID, Performers: nonNil(c.Performers), RecordedBy: c.RecordedBy, OnBehalf: c.OnBehalf, Note: optional(c.Note), At: c.At}
+		out.Completion = &ChoreCompletion{Id: c.ID, Performers: nonNil(c.Performers), RecordedBy: c.RecordedBy, OnBehalf: c.OnBehalf, Note: optional(c.Note), At: c.At, BonusStars: bonusPtr(c.BonusStars)}
 	}
 	if len(o.History) > 0 {
 		h := make([]ChoreEntry, 0, len(o.History))
@@ -134,6 +157,23 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			set.Advance = string(*in.Advance)
 		}
 		set.SkipUnavailable = in.SkipUnavailable == nil || *in.SkipUnavailable
+		if b := in.Bonus; b != nil {
+			if b.Base != nil {
+				set.BonusBase = *b.Base
+			}
+			if b.Step != nil {
+				set.BonusStep = *b.Step
+			}
+			if b.EveryMinutes != nil {
+				set.BonusEveryMin = *b.EveryMinutes
+			}
+			if b.Max != nil {
+				set.BonusMax = *b.Max
+			}
+		}
+		if in.FallbackAfterMinutes != nil {
+			set.FallbackAfterMin = *in.FallbackAfterMinutes
+		}
 		s, err := cs.Configure(r.Context(), a, r.PathValue("taskId"), set)
 		if err != nil {
 			fail(w, err)
@@ -201,6 +241,22 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			return
 		}
 		o, err := cs.Undo(r.Context(), a, r.PathValue("occurrenceId"))
+		reply(w, o, err)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		o, err := cs.Claim(r.Context(), a, r.PathValue("occurrenceId"))
+		reply(w, o, err)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/release", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		o, err := cs.Release(r.Context(), a, r.PathValue("occurrenceId"))
 		reply(w, o, err)
 	}))
 	mux.HandleFunc("POST /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/skip", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {

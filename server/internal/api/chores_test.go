@@ -217,4 +217,64 @@ func TestChoresAPI(t *testing.T) {
 	if rec := do(h, "DELETE", g+"/chores/absences/"+made.Id, rt.Token, nil); rec.Code != 404 {
 		t.Fatalf("remove twice: %d", rec.Code)
 	}
+
+	// Open chores: claim, release and a bonus.
+	var ot Task
+	rec = do(h, "POST", g+"/tasks", jt.Token, map[string]any{"title": "Wash the car", "changeId": "k3", "audience": map[string]any{"kind": "everyone"}, "repeat": map[string]any{"rule": "FREQ=DAILY"}})
+	read(rec.Body.Bytes(), &ot)
+	oc := map[string]any{"mode": "open", "members": []string{}, "zone": "UTC", "start": "2026-12-21T09:00:00", "rule": "FREQ=DAILY",
+		"bonus": map[string]any{"base": 2, "step": 1, "everyMinutes": 60, "max": 5}}
+	bad = map[string]any{"mode": "shared", "members": []string{}, "zone": "UTC", "start": "2026-12-21T09:00:00", "rule": "FREQ=DAILY", "bonus": map[string]any{"base": 2}}
+	if rec := do(h, "PUT", g+"/tasks/"+ot.Id+"/chore", jt.Token, bad); rec.Code != 400 {
+		t.Fatalf("a bonus on a shared chore: %d", rec.Code)
+	}
+	rec = do(h, "PUT", g+"/tasks/"+ot.Id+"/chore", jt.Token, oc)
+	var os2 ChoreSettings
+	read(rec.Body.Bytes(), &os2)
+	if rec.Code != 200 || os2.Bonus == nil || *os2.Bonus.Base != 2 || *os2.Bonus.Max != 5 {
+		t.Fatalf("open settings: %d %s", rec.Code, rec.Body.String())
+	}
+	clock = time.Date(2026, 12, 21, 10, 30, 0, 0, time.UTC)
+	if _, err := eng.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var car ChoreOccurrence
+	rec = do(h, "GET", g+"/chores/occurrences?tab=open", ct.Token, nil)
+	read(rec.Body.Bytes(), &list)
+	for _, o := range list.Occurrences {
+		if o.Title == "Wash the car" {
+			car = o
+		}
+	}
+	if car.Id == "" || car.Bonus == nil || *car.Bonus != 3 {
+		t.Fatalf("the open chore: %s", rec.Body.String())
+	}
+	cp := g + "/chores/occurrences/" + car.Id
+	if rec := do(h, "POST", cp+"/claim", "", nil); rec.Code != 401 {
+		t.Fatalf("claim signed out: %d", rec.Code)
+	}
+	var claimed ChoreOccurrence
+	rec = do(h, "POST", cp+"/claim", ct.Token, nil)
+	read(rec.Body.Bytes(), &claimed)
+	if rec.Code != 200 || claimed.Assignee == nil || claimed.AssignedVia == nil || string(*claimed.AssignedVia) != "claim" {
+		t.Fatalf("claim: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", cp+"/claim", ct.Token, nil); rec.Code != 200 {
+		t.Fatalf("claiming your own again: %d", rec.Code)
+	}
+	if rec := do(h, "POST", cp+"/claim", rt.Token, nil); rec.Code != 409 {
+		t.Fatalf("a second claimant: %d", rec.Code)
+	}
+	if rec := do(h, "POST", cp+"/release", rt.Token, nil); rec.Code != 200 {
+		t.Fatalf("an adult released it: %d", rec.Code)
+	}
+	if rec := do(h, "POST", cp+"/claim", rt.Token, nil); rec.Code != 200 {
+		t.Fatalf("claim after release: %d", rec.Code)
+	}
+	rec = do(h, "POST", cp+"/complete", rt.Token, map[string]any{"changeId": "car1"})
+	var washed ChoreOccurrence
+	read(rec.Body.Bytes(), &washed)
+	if rec.Code != 200 || washed.Completion == nil || washed.Completion.BonusStars == nil || *washed.Completion.BonusStars != 3 {
+		t.Fatalf("complete with bonus: %d %s", rec.Code, rec.Body.String())
+	}
 }

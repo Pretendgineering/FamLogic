@@ -27,12 +27,13 @@ type occRow struct {
 	set                 Settings
 	rotMember           string
 	rotBefore, rotAfter int
+	bonusLocked         sql.NullInt64
 }
 
 func (s *Service) loadOcc(ctx context.Context, q queryer, id string) (occRow, error) {
 	var o occRow
-	err := q.QueryRowContext(ctx, `SELECT id, chore_id, occurrence_key, assignee, status, starts_at, due_at, rot_member, rot_before, rot_after FROM chore_occurrences WHERE id = ?`, id).
-		Scan(&o.ID, &o.ChoreID, &o.Key, &o.Assignee, &o.Status, &o.StartsAt, &o.DueAt, &o.rotMember, &o.rotBefore, &o.rotAfter)
+	err := q.QueryRowContext(ctx, `SELECT id, chore_id, occurrence_key, assignee, status, starts_at, due_at, rot_member, rot_before, rot_after, assigned_via, bonus_locked FROM chore_occurrences WHERE id = ?`, id).
+		Scan(&o.ID, &o.ChoreID, &o.Key, &o.Assignee, &o.Status, &o.StartsAt, &o.DueAt, &o.rotMember, &o.rotBefore, &o.rotAfter, &o.AssignedVia, &o.bonusLocked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return o, ErrNotFound
 	}
@@ -162,6 +163,9 @@ func (s *Service) Complete(ctx context.Context, a Actor, occID string, in Comple
 		if len(perf) != 1 {
 			return Occurrence{}, fmt.Errorf("%w: one person does this one", ErrBad)
 		}
+		if o.set.Mode == ModeOpen && o.Assignee != "" && perf[0] != o.Assignee {
+			return Occurrence{}, fmt.Errorf("%w: someone has claimed this one", ErrNotAllowed)
+		}
 	}
 	for _, p := range perf {
 		if !s.eligible(o.set, p) && p != o.Assignee {
@@ -214,8 +218,12 @@ func (s *Service) Complete(ctx context.Context, a Actor, occID string, in Comple
 		return Occurrence{}, ErrNotYet
 	}
 	pj, _ := json.Marshal(perf)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO chore_completions (id, occurrence_id, performers, recorded_by, note, change_id, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		ids.New("cc", now), occID, string(pj), me, in.Note, in.ChangeID, ts(now)); err != nil {
+	bonus := 0
+	if cur.set.Mode == ModeOpen {
+		bonus = bonusFor(cur.set, cur.bonusLocked, cur.StartsAt, now)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO chore_completions (id, occurrence_id, performers, recorded_by, note, change_id, completed_at, bonus_stars) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		ids.New("cc", now), occID, string(pj), me, in.Note, in.ChangeID, ts(now), bonus); err != nil {
 		return Occurrence{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE chore_occurrences SET status = 'completed', status_at = ? WHERE id = ?`, ts(now), occID); err != nil {
@@ -395,6 +403,9 @@ func (s *Service) Skip(ctx context.Context, a Actor, occID, reason string) (Occu
 
 // Get returns one occurrence with its counting completion and history.
 func (s *Service) Get(ctx context.Context, a Actor, occID string) (Occurrence, error) {
+	if err := s.Sweep(ctx); err != nil {
+		return Occurrence{}, err
+	}
 	o, _, err := s.open(ctx, a, occID)
 	if err != nil {
 		return Occurrence{}, err
@@ -405,8 +416,8 @@ func (s *Service) Get(ctx context.Context, a Actor, occID string) (Occurrence, e
 func (s *Service) hydrate(ctx context.Context, o Occurrence, history bool) (Occurrence, error) {
 	var c Completion
 	var pj string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, performers, recorded_by, note, completed_at FROM chore_completions WHERE occurrence_id = ? AND undone_at IS NULL`, o.ID).
-		Scan(&c.ID, &pj, &c.RecordedBy, &c.Note, &c.At)
+	err := s.DB.QueryRowContext(ctx, `SELECT id, performers, recorded_by, note, completed_at, bonus_stars FROM chore_completions WHERE occurrence_id = ? AND undone_at IS NULL`, o.ID).
+		Scan(&c.ID, &pj, &c.RecordedBy, &c.Note, &c.At, &c.BonusStars)
 	switch {
 	case err == nil:
 		_ = json.Unmarshal([]byte(pj), &c.Performers)
@@ -437,6 +448,16 @@ func (s *Service) hydrate(ctx context.Context, o Occurrence, history bool) (Occu
 		_ = s.DB.QueryRowContext(ctx, `SELECT opens_before_min FROM chore_settings WHERE chore_id = ?`, o.ChoreID).Scan(&before)
 		o.OpensAt = ts(st.Add(-time.Duration(before) * time.Minute))
 	}
+	if set, err := s.load(ctx, s.DB, o.ChoreID); err == nil && set.Mode == ModeOpen {
+		var locked sql.NullInt64
+		_ = s.DB.QueryRowContext(ctx, `SELECT bonus_locked FROM chore_occurrences WHERE id = ?`, o.ID).Scan(&locked)
+		switch {
+		case o.Completion != nil:
+			o.Bonus = o.Completion.BonusStars
+		case o.Status == StatusOpen:
+			o.Bonus = bonusFor(set, locked, o.StartsAt, s.now())
+		}
+	}
 	return o, nil
 }
 
@@ -454,7 +475,7 @@ func (s *Service) List(ctx context.Context, a Actor, tab string, mine bool) ([]O
 	if err := s.Sweep(ctx); err != nil {
 		return nil, err
 	}
-	q := `SELECT o.id, o.chore_id, o.occurrence_key, o.assignee, o.status, o.starts_at, o.due_at, s.members, o.rot_member
+	q := `SELECT o.id, o.chore_id, o.occurrence_key, o.assignee, o.status, o.starts_at, o.due_at, s.members, o.rot_member, o.assigned_via
 		FROM chore_occurrences o JOIN chore_settings s ON s.chore_id = o.chore_id WHERE o.group_id = ? `
 	if tab == "open" {
 		q += `AND o.status = 'open' ORDER BY o.due_at, o.id LIMIT 500`
@@ -468,17 +489,19 @@ func (s *Service) List(ctx context.Context, a Actor, tab string, mine bool) ([]O
 	type cand struct {
 		o       Occurrence
 		rot     string
+		via     string
 		members []string
 	}
 	var cands []cand
 	for rows.Next() {
 		var c cand
 		var mj string
-		if err := rows.Scan(&c.o.ID, &c.o.ChoreID, &c.o.Key, &c.o.Assignee, &c.o.Status, &c.o.StartsAt, &c.o.DueAt, &mj, &c.rot); err != nil {
+		if err := rows.Scan(&c.o.ID, &c.o.ChoreID, &c.o.Key, &c.o.Assignee, &c.o.Status, &c.o.StartsAt, &c.o.DueAt, &mj, &c.rot, &c.via); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(mj), &c.members)
+		c.o.AssignedVia = c.via
 		if c.rot != "" && c.rot != c.o.Assignee {
 			c.o.SubstituteFor = c.rot
 		}
