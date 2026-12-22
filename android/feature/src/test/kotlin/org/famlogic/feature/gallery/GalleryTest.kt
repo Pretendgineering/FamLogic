@@ -109,6 +109,12 @@ class GalleryTest {
         gallery("tools") { ToolsCard(m) }
     }
 
+    @Test fun vault() {
+        val b = org.famlogic.feature.vault.FakeVault(editor = "m-g1")
+        val m = org.famlogic.core.vault.VaultModel({ b }, scope).also { it.open("g1", true) }
+        gallery("vault") { org.famlogic.feature.vault.VaultCard(m) }
+    }
+
     @Test fun timers() {
         val b = org.famlogic.feature.timers.FakeTimers()
         val m = TimersModel({ b }, scope).also { it.open("g1", "m-g1") }
