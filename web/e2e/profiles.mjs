@@ -29,14 +29,15 @@ const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 
 const ago = (d) => new Date(Date.now() - d * 86400000).toISOString();
 let n = 0;
-const card = (o) => ({ id: `p${++n}`, revision: 1, name: '', preferredName: '', pronouns: '', birthday: '', emoji: '', color: '', member: '', mine: false, createdAt: ago(10), updatedAt: ago(1), ...o });
+const card = (o) => ({ id: `p${++n}`, revision: 1, name: '', preferredName: '', pronouns: '', birthday: '', emoji: '', color: '', member: '', species: '', memorial: false, mine: false, createdAt: ago(10), updatedAt: ago(1), ...o });
 const sec = (profileId, o) => ({ id: `s${++n}`, profileId, revision: 1, kind: 'likes', title: '', fields: [], audience: { kind: 'everyone' }, sensitive: false, owner: 'm1', updatedAt: ago(1), ...o });
 
 async function start(width, scheme) {
   n = 0;
   const ctx = await browser.newContext({ viewport: { width, height: 1100 }, deviceScaleFactor: 2, colorScheme: scheme });
   const page = await ctx.newPage();
-  const db = [card({ name: 'Robin', member: 'm1', mine: true, emoji: '🌲', color: '#bcd9c4', pronouns: 'she/her', birthday: '1988-05-14' }), card({ name: 'Casey', member: 'm2', emoji: '🚲', color: '#f3d9a4', birthday: '2016-04-09' }), card({ name: 'Pip', emoji: '🐣', color: '#f4c6c6', birthday: '2026-03-02' })];
+  const db = [card({ name: 'Robin', member: 'm1', mine: true, emoji: '🌲', color: '#bcd9c4', pronouns: 'she/her', birthday: '1988-05-14' }), card({ name: 'Casey', member: 'm2', emoji: '🚲', color: '#f3d9a4', birthday: '2016-04-09' }), card({ name: 'Pip', emoji: '🐣', color: '#f4c6c6', birthday: '2026-03-02' }), card({ name: 'Rex', species: 'Dog', emoji: '🐕', color: '#d9c7a8' })];
+  const care = [];
   const secs = [
     sec('p2', { kind: 'sizes', fields: [{ id: 'f1', label: 'Shoe size', value: '3', updatedAt: ago(70) }, { id: 'f2', label: 'Shirt size', value: '10', updatedAt: ago(3) }] }),
     sec('p2', { kind: 'health', sensitive: true, audience: { kind: 'selected', ids: ['m1'] }, fields: [{ id: 'f3', label: 'Allergies', value: 'Peanuts', updatedAt: ago(30) }] }),
@@ -96,6 +97,16 @@ async function start(width, scheme) {
     }
     const p = db.find((x) => x.id === id);
     if (!p) return json({ error: 'no such profile' }, 404);
+    if (sub === 'care-log') {
+      if (req.method() === 'GET') return json({ entries: [...care].reverse() });
+      const recent = care.find((e) => e.kind === body.kind && body.kind === 'fed');
+      if (recent && !body.confirm) return json({ error: 'this was already logged a moment ago', recent }, 409);
+      const e = { id: `pc${care.length + 1}`, kind: body.kind, note: body.note ?? '', by: 'm2', at: new Date().toISOString() };
+      if (!recent) { e.by = 'm2'; }
+      care.push(e);
+      return json(e, 201);
+    }
+    if (sub === 'memorial') { p.memorial = body.memorial; p.revision++; return json(p); }
     if (sub === 'care-cards') {
       if (req.method() === 'GET') return json({ cards: cc.filter((x) => x.profileId === id) });
       const c = { id: `cc${cc.length + 1}`, profileId: id, recipient: body.recipient, template: body.template ?? '', picks: body.picks, allowPrint: !!body.allowPrint, createdBy: 'm1', createdAt: new Date().toISOString(), expiresAt: body.expiresAt, revokedAt: '', live: true, opened: 0, lastOpened: '', secret: 'cc_testsecret' + cc.length };
@@ -124,7 +135,9 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
 {
   const { ctx, page, db, secs } = await start(390, 'light');
   const names = await box(page).locator('.person .name').allInnerTexts();
-  check(names.join() === 'Robin,Casey,Pip', `people were ${names}`);
+  check(names.join() === 'Robin,Casey,Pip,Rex', `people and pets were ${names}`);
+  check((await box(page).locator('ul[aria-label=Pets]').innerText()).includes('Dog'), 'the pet list did not name the species');
+  check((await box(page).locator('ul[aria-label=People] .person').count()) === 3, 'a pet was listed with the people');
   const pip = box(page).locator('.person', { hasText: 'Pip' });
   check((await pip.innerText()).includes('No account'), 'a card with no account did not say so');
   check((await box(page).locator('.person', { hasText: 'Robin' }).innerText()).includes('You'), 'my own card was not marked');
@@ -179,10 +192,33 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   // New profile for someone without an account.
   await box(page).getByRole('button', { name: 'All profiles' }).click();
   await box(page).getByRole('button', { name: 'New profile' }).click();
-  await page.locator('dialog input').first().fill('Grandma Rae');
+  await page.locator('dialog input[maxlength="100"]').first().fill('Grandma Rae');
   await page.click('dialog button:has-text("Save")');
   await page.waitForFunction(() => document.body.innerText.includes('No account'));
   check(db.some((p) => p.name === 'Grandma Rae' && p.member === ''), 'a new card did not reach the server');
+  await ctx.close();
+}
+
+{
+  // Pets: one tap to say it is fed, a warning if someone just did, and a memorial.
+  const { ctx, page, db } = await start(390, 'light');
+  await box(page).locator('.person', { hasText: 'Rex' }).click();
+  await page.waitForSelector('.care');
+  await box(page).getByRole('button', { name: 'Fed', exact: true }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('Fed today by Casey'));
+  await box(page).getByRole('button', { name: 'Fed', exact: true }).click();
+  await page.waitForSelector('text=already logged', { state: 'attached' }).catch(() => {});
+  const warn = await box(page).innerText();
+  check(warn.includes('logged "fed"'), `no double-feed warning: ${warn}`);
+  if (shots) await box(page).screenshot({ path: path.join(shots, 'pet-care-phone.png') });
+  await box(page).getByRole('button', { name: 'Log it again' }).click();
+  await page.waitForFunction(() => !document.body.innerText.includes('Log it again'));
+  await box(page).getByRole('button', { name: 'Make a memorial' }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('memorial profile'));
+  check((await box(page).locator('.care .btns').count()) === 0, 'care buttons showed on a memorial');
+  check(db.find((p) => p.name === 'Rex').memorial === true, 'the memorial did not reach the server');
+  const kindsOffered = await (async () => { await box(page).getByRole('button', { name: 'Add a section' }).click(); return box(page).locator('.kinds').innerText(); })();
+  check(kindsOffered.includes('Feeding and walks') && !kindsOffered.includes('Sizes'), `a pet was offered: ${kindsOffered}`);
   await ctx.close();
 }
 
