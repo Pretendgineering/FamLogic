@@ -5,7 +5,7 @@
   import { iso } from '../../meals/weeks';
   import { featureHash } from '../../shell/features';
 
-  let { api, sources, h, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
+  let { api, sources, h, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   type Shown = Meal & { group: string };
   let list = $state<Shown[]>([]);
   let loaded = $state(false);
@@ -35,7 +35,7 @@
   const shown = $derived(list.slice(0, h >= 2 ? 4 : 1));
 </script>
 
-<a class="tile-meals" href={featureHash('meals')} aria-label="Open the meal plan">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-meals" href={readOnly ? undefined : featureHash('meals')} aria-label={readOnly ? undefined : "Open the meal plan"}>
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -48,7 +48,7 @@
       <div class="meal"><span class="slot">{m.slot}</span> <strong>{m.title}</strong>{#if many} <span class="slot">{m.group}</span>{/if}</div>
     {/each}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
