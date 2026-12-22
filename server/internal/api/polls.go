@@ -23,13 +23,21 @@ type PollService interface {
 	Vote(ctx context.Context, a records.Actor, pollID string, choices []string) (polls.Poll, error)
 	AddOption(ctx context.Context, a records.Actor, pollID, text, changeID string) (polls.Poll, error)
 	Close(ctx context.Context, a records.Actor, pollID, changeID string) (polls.Poll, error)
+	Send(ctx context.Context, a records.Actor, pollID, destination, optionID string, params polls.SendParams) (polls.Poll, error)
 	Delete(ctx context.Context, a records.Actor, id string) error
+}
+
+func sentTo(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
 }
 
 func apiPoll(p polls.Poll) Poll {
 	out := Poll{Id: p.ID, Revision: p.Revision, HostKind: p.HostKind, HostId: p.HostID, Owner: p.Owner, Question: p.Question, Multiple: p.Multiple, Anonymous: p.Anonymous,
 		Results: PollResults(p.Results), AllowAdd: p.AllowAdd, Closed: p.Closed, Created: p.Created, Voted: p.Voted, MyChoices: p.MyChoices,
-		ResultsVisible: p.ResultsVisible, VoterCount: p.VoterCount, CanVote: p.CanVote, CanClose: p.CanClose, Options: make([]PollOption, 0, len(p.Options))}
+		ResultsVisible: p.ResultsVisible, VoterCount: p.VoterCount, CanVote: p.CanVote, CanClose: p.CanClose, SentTo: sentTo(p.SentTo), Options: make([]PollOption, 0, len(p.Options))}
 	if out.MyChoices == nil {
 		out.MyChoices = []string{}
 	}
@@ -78,6 +86,8 @@ func pollRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PollService) {
 			writeError(w, http.StatusNotFound, "no such poll")
 		case errors.Is(err, polls.ErrNotAllowed):
 			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, polls.ErrAlreadySent):
+			writeError(w, http.StatusConflict, "this poll's result has already been sent there")
 		case errors.Is(err, polls.ErrClosed):
 			writeError(w, http.StatusConflict, "this poll has closed")
 		case errors.As(err, &res), errors.Is(err, polls.ErrBad), errors.Is(err, records.ErrBadInput), errors.Is(err, records.ErrReserved):
@@ -197,6 +207,25 @@ func pollRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PollService) {
 			return
 		}
 		p, err := ps.Close(r.Context(), a, r.PathValue("pollId"), in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiPoll(p))
+	})
+	route("POST "+g+"/polls/{pollId}/send", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SendPollRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		str := func(p *string) string {
+			if p == nil {
+				return ""
+			}
+			return *p
+		}
+		p, err := ps.Send(r.Context(), a, r.PathValue("pollId"), string(in.Destination), str(in.OptionId), polls.SendParams{
+			Day: str(in.Day), Slot: str(in.Slot), CalendarID: str(in.CalendarId), Start: str(in.Start), End: str(in.End), Zone: str(in.Zone)})
 		if err != nil {
 			fail(w, err)
 			return
