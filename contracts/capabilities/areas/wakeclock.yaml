@@ -1,0 +1,13 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+id: wakeclock
+label: "Wake Up Clock"
+order: 94
+actions: [view, create_shared, edit_shared, manage_area]
+grants:
+  adult: [view, create_shared, edit_shared]
+  teenager: [view]
+  older_child: [view]
+  younger_child: [view]
+  grandparent: [view]

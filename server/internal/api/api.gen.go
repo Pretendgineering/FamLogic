@@ -1882,6 +1882,24 @@ func (e TaskEntryAction) Valid() bool {
 	}
 }
 
+// Defines values for TimelineAudience.
+const (
+	TimelineAudienceGroup   TimelineAudience = "group"
+	TimelineAudiencePrivate TimelineAudience = "private"
+)
+
+// Valid indicates whether the value is a known member of the TimelineAudience enum.
+func (e TimelineAudience) Valid() bool {
+	switch e {
+	case TimelineAudienceGroup:
+		return true
+	case TimelineAudiencePrivate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimerAudience.
 const (
 	TimerAudienceGroup   TimerAudience = "group"
@@ -1960,6 +1978,48 @@ func (e TimerState) Valid() bool {
 	case TimerStatePaused:
 		return true
 	case TimerStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeStateState.
+const (
+	Nearly WakeStateState = "nearly"
+	Stay   WakeStateState = "stay"
+	Up     WakeStateState = "up"
+)
+
+// Valid indicates whether the value is a known member of the WakeStateState enum.
+func (e WakeStateState) Valid() bool {
+	switch e {
+	case Nearly:
+		return true
+	case Stay:
+		return true
+	case Up:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeStateSymbol.
+const (
+	Moon    WakeStateSymbol = "moon"
+	Sun     WakeStateSymbol = "sun"
+	Sunrise WakeStateSymbol = "sunrise"
+)
+
+// Valid indicates whether the value is a known member of the WakeStateSymbol enum.
+func (e WakeStateSymbol) Valid() bool {
+	switch e {
+	case Moon:
+		return true
+	case Sun:
+		return true
+	case Sunrise:
 		return true
 	default:
 		return false
@@ -4374,6 +4434,15 @@ type SaveMemberHomeRequest struct {
 	PageRows    int        `json:"pageRows"`
 }
 
+// SaveTimelineRequest defines model for SaveTimelineRequest.
+type SaveTimelineRequest struct {
+	ApplyNow *bool           `json:"applyNow,omitempty"`
+	Blocks   []TimelineBlock `json:"blocks"`
+	Name     string          `json:"name"`
+	Shared   *bool           `json:"shared,omitempty"`
+	Zone     string          `json:"zone"`
+}
+
 // SaveTimerPresetRequest defines model for SaveTimerPresetRequest.
 type SaveTimerPresetRequest struct {
 	DurationSecs int     `json:"durationSecs"`
@@ -4384,6 +4453,19 @@ type SaveTimerPresetRequest struct {
 // SaveTimerResultRequest defines model for SaveTimerResultRequest.
 type SaveTimerResultRequest struct {
 	Note *string `json:"note,omitempty"`
+}
+
+// SaveWakeScheduleRequest defines model for SaveWakeScheduleRequest.
+type SaveWakeScheduleRequest struct {
+	Color     string             `json:"color"`
+	Days      map[string]WakeDay `json:"days"`
+	HomeZone  string             `json:"homeZone"`
+	Icon      string             `json:"icon"`
+	Label     string             `json:"label"`
+	SubjectId string             `json:"subjectId"`
+
+	// TravelZone Empty turns travel mode off
+	TravelZone *string `json:"travelZone,omitempty"`
 }
 
 // ServerHealth defines model for ServerHealth.
@@ -4494,6 +4576,11 @@ type SetTaskItemRequest struct {
 	BaseRevision int    `json:"baseRevision"`
 	ChangeId     string `json:"changeId"`
 	Done         bool   `json:"done"`
+}
+
+// SetTimelineAssignmentRequest defines model for SetTimelineAssignmentRequest.
+type SetTimelineAssignmentRequest struct {
+	Weekdays []int `json:"weekdays"`
 }
 
 // SetToolEnabledRequest defines model for SetToolEnabledRequest.
@@ -4690,6 +4777,57 @@ type TaskWaiting struct {
 	Hidden int `json:"hidden"`
 }
 
+// Timeline defines model for Timeline.
+type Timeline struct {
+	Audience   TimelineAudience `json:"audience"`
+	Blocks     []TimelineBlock  `json:"blocks"`
+	CanEdit    bool             `json:"canEdit"`
+	Id         string           `json:"id"`
+	Name       string           `json:"name"`
+	NextBlocks *[]TimelineBlock `json:"nextBlocks,omitempty"`
+	NextFrom   *time.Time       `json:"nextFrom,omitempty"`
+	OwnerId    string           `json:"ownerId"`
+	Rev        int              `json:"rev"`
+	Zone       string           `json:"zone"`
+}
+
+// TimelineAudience defines model for Timeline.Audience.
+type TimelineAudience string
+
+// TimelineAssignments defines model for TimelineAssignments.
+type TimelineAssignments struct {
+	Assignments map[string][]int `json:"assignments"`
+}
+
+// TimelineBlock defines model for TimelineBlock.
+type TimelineBlock struct {
+	Color *string `json:"color,omitempty"`
+	Emoji *string `json:"emoji,omitempty"`
+
+	// End Minutes after midnight; at or before start runs overnight
+	End       int     `json:"end"`
+	Label     string  `json:"label"`
+	RoutineId *string `json:"routineId,omitempty"`
+
+	// Start Minutes after midnight
+	Start int `json:"start"`
+}
+
+// TimelineList defines model for TimelineList.
+type TimelineList struct {
+	Timelines []Timeline `json:"timelines"`
+}
+
+// TimelineNow defines model for TimelineNow.
+type TimelineNow struct {
+	Current    *TimelineBlock `json:"current,omitempty"`
+	Minute     int            `json:"minute"`
+	Name       *string        `json:"name,omitempty"`
+	Next       *TimelineBlock `json:"next,omitempty"`
+	TimelineId *string        `json:"timelineId,omitempty"`
+	Zone       string         `json:"zone"`
+}
+
 // Timer defines model for Timer.
 type Timer struct {
 	Audience     TimerAudience `json:"audience"`
@@ -4852,6 +4990,56 @@ type VcardRequest struct {
 	Vcard string `json:"vcard"`
 }
 
+// WakeDay defines model for WakeDay.
+type WakeDay struct {
+	Bedtime int `json:"bedtime"`
+
+	// Nearly Minutes after midnight
+	Nearly int `json:"nearly"`
+	Wake   int `json:"wake"`
+}
+
+// WakeSchedule defines model for WakeSchedule.
+type WakeSchedule struct {
+	CanEdit bool   `json:"canEdit"`
+	Color   string `json:"color"`
+
+	// Days Keys 0 for Monday to 6 for Sunday.
+	Days       map[string]WakeDay  `json:"days"`
+	Exceptions *map[string]WakeDay `json:"exceptions,omitempty"`
+	HomeZone   string              `json:"homeZone"`
+	Icon       string              `json:"icon"`
+	Id         string              `json:"id"`
+	Label      string              `json:"label"`
+	SubjectId  string              `json:"subjectId"`
+	TravelZone *string             `json:"travelZone,omitempty"`
+}
+
+// WakeScheduleList defines model for WakeScheduleList.
+type WakeScheduleList struct {
+	Schedules []WakeSchedule `json:"schedules"`
+}
+
+// WakeState defines model for WakeState.
+type WakeState struct {
+	ChangeAt   time.Time       `json:"changeAt"`
+	Color      string          `json:"color"`
+	Icon       string          `json:"icon"`
+	Label      string          `json:"label"`
+	Minute     int             `json:"minute"`
+	ScheduleId string          `json:"scheduleId"`
+	State      WakeStateState  `json:"state"`
+	Symbol     WakeStateSymbol `json:"symbol"`
+	Words      string          `json:"words"`
+	Zone       string          `json:"zone"`
+}
+
+// WakeStateState defines model for WakeState.State.
+type WakeStateState string
+
+// WakeStateSymbol defines model for WakeState.Symbol.
+type WakeStateSymbol string
+
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
 type ListCalendarOccurrencesParams struct {
 	// From Start of the window, inclusive.
@@ -4967,6 +5155,12 @@ type ListTasksParamsTab string
 // PreviewChoreParams defines parameters for PreviewChore.
 type PreviewChoreParams struct {
 	Count *int `form:"count,omitempty" json:"count,omitempty"`
+}
+
+// TimelineNowParams defines parameters for TimelineNow.
+type TimelineNowParams struct {
+	// Subject A member id or display and a name. Defaults to me.
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
 }
 
 // CreateAppPasswordJSONRequestBody defines body for CreateAppPassword for application/json ContentType.
@@ -5221,6 +5415,15 @@ type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
 // RestoreTaskVersionJSONRequestBody defines body for RestoreTaskVersion for application/json ContentType.
 type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
 
+// CreateTimelineJSONRequestBody defines body for CreateTimeline for application/json ContentType.
+type CreateTimelineJSONRequestBody = SaveTimelineRequest
+
+// SaveTimelineJSONRequestBody defines body for SaveTimeline for application/json ContentType.
+type SaveTimelineJSONRequestBody = SaveTimelineRequest
+
+// AssignTimelineJSONRequestBody defines body for AssignTimeline for application/json ContentType.
+type AssignTimelineJSONRequestBody = SetTimelineAssignmentRequest
+
 // CreateTimerJSONRequestBody defines body for CreateTimer for application/json ContentType.
 type CreateTimerJSONRequestBody = CreateTimerRequest
 
@@ -5241,6 +5444,15 @@ type SetToolShortcutHiddenJSONRequestBody = SetToolShortcutRequest
 
 // SetVaultEditorJSONRequestBody defines body for SetVaultEditor for application/json ContentType.
 type SetVaultEditorJSONRequestBody = VaultEditorRequest
+
+// CreateWakeScheduleJSONRequestBody defines body for CreateWakeSchedule for application/json ContentType.
+type CreateWakeScheduleJSONRequestBody = SaveWakeScheduleRequest
+
+// SaveWakeScheduleJSONRequestBody defines body for SaveWakeSchedule for application/json ContentType.
+type SaveWakeScheduleJSONRequestBody = SaveWakeScheduleRequest
+
+// OverrideWakeDayJSONRequestBody defines body for OverrideWakeDay for application/json ContentType.
+type OverrideWakeDayJSONRequestBody = WakeDay
 
 // AnswerGuestInvitationJSONRequestBody defines body for AnswerGuestInvitation for application/json ContentType.
 type AnswerGuestInvitationJSONRequestBody = GuestRsvpRequest
