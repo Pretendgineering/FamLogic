@@ -55,15 +55,18 @@ object FeedWords {
         posted.atZoneSameInstant(zone).format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
 }
 
+/** A page of posts, and whether this person may post. */
+data class FeedPage(val posts: List<FeedPost>, val canPost: Boolean)
+
 interface FeedBackend {
-    suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int): List<FeedPost>
+    suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int): FeedPage
     suspend fun names(groupId: String): Map<String, String>
     suspend fun create(groupId: String, text: String, pinned: Boolean, changeId: String)
     suspend fun delete(groupId: String, postId: String)
 }
 
 object NoFeedBackend : FeedBackend {
-    override suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int): List<FeedPost> = emptyList()
+    override suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int): FeedPage = FeedPage(emptyList(), false)
     override suspend fun names(groupId: String): Map<String, String> = emptyMap()
     override suspend fun create(groupId: String, text: String, pinned: Boolean, changeId: String) = error("no server")
     override suspend fun delete(groupId: String, postId: String) = error("no server")
@@ -72,7 +75,7 @@ object NoFeedBackend : FeedBackend {
 class ApiFeedBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : FeedBackend {
     private val api = FeedApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
-    override suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int) = guarded { api.listFeedPosts(groupId, before, limit).posts }
+    override suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int) = guarded { api.listFeedPosts(groupId, before, limit).let { FeedPage(it.posts, it.canPost) } }
     override suspend fun names(groupId: String) = guarded { groups.listMembers(groupId).members.associate { it.membershipId to it.displayName } }
     override suspend fun create(groupId: String, text: String, pinned: Boolean, changeId: String) {
         guarded { api.createFeedPost(groupId, CreateFeedPostRequest(text, changeId, if (pinned) true else null)) }
@@ -98,6 +101,7 @@ data class FeedState(
     val pinned: Boolean = false,
     val busy: Boolean = false,
     val failed: Boolean = false,
+    val canPost: Boolean = false,
     val error: String = "",
 ) {
     fun nameOf(id: String) = names[id] ?: "Someone"
@@ -133,9 +137,10 @@ class FeedModel(
         val b = backend() ?: return
         val g = groupId ?: return
         try {
-            val posts = b.posts(g, null, page)
+            val pageNow = b.posts(g, null, page)
+            val posts = pageNow.posts
             val names = runCatching { b.names(g) }.getOrDefault(_state.value.names)
-            _state.update { it.copy(loaded = true, failed = false, posts = posts, names = names, more = posts.count { p -> !p.pinned } >= page, error = "") }
+            _state.update { it.copy(loaded = true, failed = false, canPost = pageNow.canPost, posts = posts, names = names, more = posts.count { p -> !p.pinned } >= page, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loaded = true, failed = true) }
             problem(e, "Could not load the feed.")
@@ -148,7 +153,7 @@ class FeedModel(
         scope.launch {
             val b = backend() ?: return@launch
             try {
-                val more = b.posts(g, before, page)
+                val more = b.posts(g, before, page).posts
                 _state.update { s ->
                     val have = s.posts.map { it.id }.toSet()
                     s.copy(posts = s.posts + more.filter { it.id !in have }, more = more.size >= page)

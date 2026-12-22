@@ -38,13 +38,14 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit) {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (!s.loaded) { FamText("Loading", color = c.muted); return@Column }
         if (s.boards.isEmpty()) {
-            if (!s.failed) FamText("No boards yet. Make one below.", color = c.muted)
+            if (!s.failed) FamText(if (s.canMakeShared || s.canMakePrivate) "No boards yet. Make one below." else "No boards yet", color = c.muted)
         } else {
             FamText("Board", weight = FontWeight.SemiBold)
             for (b in s.boards) FamChoice(b.name, b.id == s.current, { model.pick(b.id) }, hint = BoardWords.audience(b))
-            FamButton("Remove this board", { model.removeBoard() }, kind = ButtonKind.Secondary)
+            if (s.board?.canRemove == true) FamButton("Remove this board", { model.removeBoard() }, kind = ButtonKind.Secondary)
         }
         if (s.board != null) {
+            if (s.board?.canPost == true) {
             FamField("Title (optional)", s.title, { v -> model.edit { it.copy(title = v.take(120)) } })
             FamField("Notice", s.text, { v -> model.edit { it.copy(text = v.take(4000)) } }, singleLine = false)
             FamText("Priority", weight = FontWeight.SemiBold)
@@ -54,6 +55,7 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit) {
             FamChoice("Pin to the top", s.pinned, { model.edit { it.copy(pinned = !it.pinned) } })
             FamDateTimeField("Take it down on (optional)", s.expires, { v -> model.edit { it.copy(expires = v) } }, dateOnly = true)
             FamButton("Post notice", { model.post() }, busy = s.busy, enabled = model.canPost(s) && !s.busy)
+            }
             if (s.notices.isEmpty()) FamText("No notices right now", color = c.muted)
             for (n in s.notices) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
@@ -64,12 +66,15 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit) {
                 FamText(n.text)
                 val until = BoardWords.until(n.expires)
                 FamText(s.nameOf(n.author) + if (until.isNotEmpty()) " \u00b7 $until" else "", style = FamTextStyle.Hint, color = c.muted)
-                FamButton("Remove", { model.remove(n) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove notice ${n.title.ifEmpty { n.text.take(30) }}" })
+                if (n.canRemove) FamButton("Remove", { model.remove(n) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove notice ${n.title.ifEmpty { n.text.take(30) }}" })
             }
         }
-        FamText("New board name", weight = FontWeight.SemiBold)
-        FamField("New board name", s.boardName, { v -> model.edit { it.copy(boardName = v.take(80)) } })
-        FamChoice("Share with everyone in the group", s.shared, { model.edit { it.copy(shared = !it.shared) } })
-        FamButton("Make board", { model.makeBoard() }, kind = ButtonKind.Secondary, enabled = s.boardName.isNotBlank() && !s.busy)
+        if (s.canMakeShared || s.canMakePrivate) {
+            FamText("New board name", weight = FontWeight.SemiBold)
+            FamField("New board name", s.boardName, { v -> model.edit { it.copy(boardName = v.take(80)) } })
+            if (s.canMakeShared && s.canMakePrivate) FamChoice("Share with everyone in the group", s.shared, { model.edit { it.copy(shared = !it.shared) } })
+            else if (s.canMakeShared) FamText("Shared with everyone in the group", color = c.muted)
+            FamButton("Make board", { model.makeBoard() }, kind = ButtonKind.Secondary, enabled = s.boardName.isNotBlank() && !s.busy)
+        }
     }
 }

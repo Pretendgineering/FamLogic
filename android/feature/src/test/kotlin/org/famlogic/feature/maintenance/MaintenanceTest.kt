@@ -51,6 +51,11 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
     )
     val renewals = mutableListOf(org.famlogic.core.api.models.MaintenanceRenewal("rn1", 1, "a1", org.famlogic.core.api.models.MaintenanceRenewal.Kind.insurance, "Car insurance", "2027-03-01", 30, "", "", emptyList()))
     val documents = mutableListOf(org.famlogic.core.api.models.MaintenanceDocument("d1", 1, listOf("a1"), "Owner manual", org.famlogic.core.api.models.MaintenanceDocument.Category.manual, emptyList(), "https://example.test/manual", "", "", false))
+    val bins = mutableListOf(org.famlogic.core.api.models.BinDay("bd1", 2, "a3", "Recycling", "2026-12-24", 2, "c1", "ev1", 360))
+    override suspend fun binDays(groupId: String, assetId: String) = if (assetId == "a3") bins.toList() else emptyList()
+    override suspend fun calendarChoices(groupId: String) = listOf(org.famlogic.core.maintenance.CalendarChoice("c1", "Family"), org.famlogic.core.maintenance.CalendarChoice("c2", "Mira's own"))
+    override suspend fun addBinDay(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddBinDayRequest) { log += "bin ${request.name} ${request.start} every=${request.everyWeeks} cal=${request.calendar} reminder=${request.reminderMinutes}" }
+    override suspend fun retireBinDay(groupId: String, assetId: String, binDay: org.famlogic.core.api.models.BinDay) { log += "stop ${binDay.id} rev=${binDay.revision}"; bins.removeAll { it.id == binDay.id } }
     var fuelAllowed = true
     var fuelLog = org.famlogic.core.api.models.FuelLog(
         listOf(org.famlogic.core.api.models.FillUp("f1", 1, "a1", "2026-12-20", "mt1", 41500.0, 42.0, org.famlogic.core.api.models.FillUp.Unit.l, 6500, "USD", true, "")),
@@ -221,6 +226,24 @@ class MaintenanceTest {
         assertTrue(m.canSave(m.state.value.form))
         m.save()
         assertTrue(b.log.contains("fill 38.5 l reading=41900.0 meter=mt1 cents=6120 full=false"))
+    }
+
+    @Test fun collectionDaysAreListedAddedAndStopped() {
+        val b = FakeMaintenance()
+        b.assets.add(MaintenanceAsset("a3", 1, MaintenanceAsset.Kind.home, "The house", "", "", emptyList(), emptyList(), false))
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("The house").performClick()
+        rule.onNodeWithText("Recycling: every 2 weeks, next 2026-12-24").assertExists()
+        m.startBinDay()
+        assertEquals("c1", (m.state.value.form as MaintenanceForm.Bin).calendar)
+        assertFalse(m.canSave(m.state.value.form))
+        m.edit(MaintenanceForm.Bin(name = "Trash", start = "2026-12-23", everyWeeks = 1, calendar = "c1", reminderMinutes = 720))
+        m.save()
+        assertTrue(b.log.contains("bin Trash 2026-12-23 every=1 cal=c1 reminder=720"))
+        m.stopBinDay(b.bins.first())
+        assertTrue(b.log.contains("stop bd1 rev=2"))
+        rule.onNodeWithText("Recycling: every 2 weeks, next 2026-12-24").assertDoesNotExist()
     }
 
     @Test fun noFuelPermissionShowsNoFuelSection() {

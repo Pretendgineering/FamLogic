@@ -38,9 +38,11 @@ fun FeedScreen(
         FamText("Family Feed", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
         FamButton("Back to Home", onBack, kind = ButtonKind.Secondary)
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
-        FamField("Write a post", s.text, model::type, singleLine = false)
-        FamChoice("Pin to the top", selected = s.pinned, onSelect = { model.pin(!s.pinned) })
-        FamButton("Post", { model.post() }, busy = s.busy, enabled = s.text.isNotBlank() && !s.busy)
+        if (s.canPost) {
+            FamField("Write a post", s.text, model::type, singleLine = false)
+            FamChoice("Pin to the top", selected = s.pinned, onSelect = { model.pin(!s.pinned) })
+            FamButton("Post", { model.post() }, busy = s.busy, enabled = s.text.isNotBlank() && !s.busy)
+        }
         when {
             !s.loaded -> FamText("Loading", color = c.muted)
             s.posts.isEmpty() && !s.failed -> FamText("No posts yet", color = c.muted)
@@ -50,7 +52,7 @@ fun FeedScreen(
                     for (p in d.posts) {
                         FamText("${s.nameOf(p.author)}  ${FeedWords.timeOf(p.posted, zone)}", weight = FontWeight.Bold)
                         FamText(p.text)
-                        FamButton("Remove", { model.remove(p) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove post by ${s.nameOf(p.author)}" })
+                        if (p.canRemove) FamButton("Remove", { model.remove(p) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove post by ${s.nameOf(p.author)}" })
                     }
                 }
                 if (s.more) FamButton("Older posts", { model.older() }, kind = ButtonKind.Secondary)
