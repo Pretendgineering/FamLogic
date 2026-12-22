@@ -20,7 +20,7 @@ This repository is the clean v1.0 rebuild of FamLogic. The prototype, `Pretendgi
 
 **The specification comes first**
 - Before changing behaviour, visual design, settings, permissions, storage, Steward, the API or a client, read the affected decision and the feature's workspace.
-- In the same pull request, update the affected rules, data contracts, UI states, Steward actions, schema-upgrade notes and `QA-…` checks, and add a review record line (spec §3).
+- In the same pull request, update the affected rules, data contracts, UI states, Steward actions, schema-upgrade notes and `QA-…` checks, and add a review record: one file in `docs/reviews/` named for the change ID (spec §3).
 - Never mark a check passed without a dated result tied to a commit and a client.
 - Never delete or reword owner notes or unchecked owner lines.
 - Some parts of the spec belong to the owner only (and a project manager agent, if one is ever added): the Orientation, §11 (audit, discrepancies, open choices, roadmap ideas), §13 (decision queue) and §14 (after v1.0). Propose changes to them in your pull request description instead.
