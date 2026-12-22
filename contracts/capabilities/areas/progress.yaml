@@ -1,0 +1,12 @@
+# Progress Tracker (S26). Values are Proposed: adults make shared trackers; everyone but friends makes
+# their own private ones; a younger child's own is theirs alone (02A).
+id: progress
+label: "Progress Tracker"
+order: 120
+actions: [view, create_personal, create_shared, edit_shared, manage_area]
+grants:
+  adult: [view, create_personal, create_shared, edit_shared]
+  teenager: [view, create_personal]
+  older_child: [view, create_personal]
+  younger_child: [view, create_personal]
+  grandparent: [view, create_personal]

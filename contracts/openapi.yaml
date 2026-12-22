@@ -14393,6 +14393,296 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/progress:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTrackers
+      summary: My trackers and the group trackers
+      description: Your private trackers and the group ones. Nobody else sees a private tracker. Needs view on progress.
+      tags: [progress]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createTracker
+      summary: Start a tracker
+      description: A private one needs create_personal, a group one create_shared.
+      tags: [progress]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracker'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/progress/{trackerId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: trackerId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateTracker
+      summary: Change a tracker
+      description: Words, unit, kind, target and deadline. Needs the right to edit it.
+      tags: [progress]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracker'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: archiveTracker
+      summary: Archive a tracker
+      description: Hides it and keeps its entries.
+      tags: [progress]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/progress/{trackerId}/entries:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: trackerId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addTrackerEntry
+      summary: Add a dated value
+      description: A day not in the future. A count only adds.
+      tags: [progress]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerEntryRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracker'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/progress/{trackerId}/entries/{entryId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: trackerId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeTrackerEntry
+      summary: Remove an entry
+      description: Needs the right to edit the tracker.
+      tags: [progress]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracker'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/timers:
     parameters:
       - name: groupId
@@ -20354,6 +20644,60 @@ components:
       properties:
         added: {type: integer}
         skipped: {type: integer}
+    TrackerEntry:
+      type: object
+      required: [id, day, value, by]
+      properties:
+        id: {type: string}
+        day: {type: string}
+        value: {type: number, format: double}
+        note: {type: string}
+        by: {type: string}
+    Tracker:
+      type: object
+      required: [id, ownerId, name, unit, kind, direction, audience, canAdd, canEdit, current, reached, streak, entries]
+      properties:
+        id: {type: string}
+        ownerId: {type: string}
+        name: {type: string}
+        unit: {type: string}
+        kind: {type: string, enum: [count, level]}
+        target: {type: number, format: double}
+        direction: {type: string, enum: [up, down]}
+        deadline: {type: string}
+        audience: {type: string, enum: [private, group]}
+        canAdd: {type: boolean}
+        canEdit: {type: boolean}
+        current: {type: number, format: double}
+        fraction: {type: number, format: double, description: "From 0 to 1 when there is a target."}
+        reached: {type: boolean}
+        streak: {type: integer, description: "Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss."}
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/TrackerEntry'}
+    TrackerList:
+      type: object
+      required: [trackers]
+      properties:
+        trackers: {type: array, items: {$ref: '#/components/schemas/Tracker'}}
+    TrackerRequest:
+      type: object
+      required: [name, kind]
+      properties:
+        name: {type: string}
+        unit: {type: string}
+        kind: {type: string, enum: [count, level]}
+        target: {type: number, format: double}
+        direction: {type: string, enum: [up, down]}
+        deadline: {type: string}
+        shared: {type: boolean}
+    TrackerEntryRequest:
+      type: object
+      required: [value]
+      properties:
+        day: {type: string}
+        value: {type: number, format: double}
+        note: {type: string}
     Timer:
       type: object
       required: [id, ownerId, name, kind, audience, durationSecs, state, remainingSecs, elapsedMs, targets, can]
