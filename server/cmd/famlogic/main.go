@@ -38,6 +38,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
+	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/pantry"
@@ -228,6 +229,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
+	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	displaySvc := &displays.Service{DB: db, Allow: taskSvc.Allow, Tiles: tileCatalog}
@@ -296,6 +298,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Tasks:              taskSvc,
 			Profiles:           profileSvc,
 			Maintenance:        maintSvc,
+			Meetings:           meetingSvc,
 			Blobs:              blobSvc,
 			Vault:              vaultEngine,
 			Chores:             choreSvc,
