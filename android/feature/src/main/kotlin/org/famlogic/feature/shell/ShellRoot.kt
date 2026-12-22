@@ -198,7 +198,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     }
     if (active != null && feedOpen) {
         LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
-        org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false })
+        org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false }, polls = model.feedPolls)
         return
     }
     if (active != null) {
