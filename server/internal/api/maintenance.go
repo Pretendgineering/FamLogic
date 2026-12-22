@@ -18,6 +18,7 @@ type MaintenanceService interface {
 	EditAsset(ctx context.Context, a records.Actor, id string, base int, in maintenance.AssetEdit, changeID string) (maintenance.Asset, error)
 	Assets(ctx context.Context, a records.Actor) ([]maintenance.Asset, error)
 	Detail(ctx context.Context, a records.Actor, id string) (maintenance.Detail, error)
+	DueAll(ctx context.Context, a records.Actor) ([]maintenance.DueItem, error)
 	SetRule(ctx context.Context, a records.Actor, in maintenance.RuleInput) (maintenance.Rule, error)
 	EnableRule(ctx context.Context, a records.Actor, id string, base int, on bool, changeID string) (maintenance.Rule, error)
 	ReplaceRule(ctx context.Context, a records.Actor, id string, base int, in maintenance.RuleChange) (maintenance.Rule, error)
@@ -260,6 +261,31 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		writeJSON(w, http.StatusOK, apiMaintAsset(as))
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/maintenance/due", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := ms.DueAll(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := make([]MaintenanceDueItem, 0, len(list))
+		for _, it := range list {
+			x := MaintenanceDueItem{AssetId: it.AssetID, AssetName: it.AssetName, RuleId: it.Due.Rule.ID, Title: it.Due.Rule.Title, Overdue: it.Due.Overdue, Soon: it.Due.Soon, Unit: it.Unit}
+			if it.Due.DueOn != "" {
+				d := it.Due.DueOn
+				x.DueOn = &d
+			}
+			if it.Due.DueAtTotal > 0 {
+				rem := it.Due.Remaining
+				x.Remaining = &rem
+			}
+			out = append(out, x)
+		}
+		writeJSON(w, http.StatusOK, MaintenanceDueList{Items: out})
 	}))
 	mux.HandleFunc("POST "+base+"/{assetId}/rules", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)

@@ -1446,6 +1446,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What is due or overdue across the assets I can see
+         * @description Overdue first, then by date, then by use. One read for a Home tile; the list for one asset is in its detail.
+         */
+        get: operations["listMaintenanceDue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets": {
         parameters: {
             query?: never;
@@ -6910,6 +6932,22 @@ export interface components {
             notes: string;
             /** @description Absent when I may not see costs, whether or not one exists. */
             cost?: components["schemas"]["MaintenanceCost"];
+        };
+        MaintenanceDueItem: {
+            assetId: string;
+            assetName: string;
+            ruleId: string;
+            title: string;
+            dueOn?: string;
+            /** Format: double */
+            remaining?: number;
+            /** @description The meter's unit for a job by use, else empty. */
+            unit: string;
+            overdue: boolean;
+            soon: boolean;
+        };
+        MaintenanceDueList: {
+            items: components["schemas"]["MaintenanceDueItem"][];
         };
         MaintenanceDue: {
             rule: components["schemas"]["MaintenanceRule"];
@@ -13273,6 +13311,55 @@ export interface operations {
                 };
             };
             /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMaintenanceDue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceDueList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
             404: {
                 headers: {
                     [name: string]: unknown;
