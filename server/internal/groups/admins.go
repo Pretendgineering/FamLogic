@@ -18,6 +18,7 @@ type Member struct {
 	DisplayName  string
 	IsGroupAdmin bool
 	Suspended    bool
+	Preset       string // shown to Group Admins only
 }
 
 // Members lists a group's active members. Only an active member may ask; a
@@ -31,7 +32,7 @@ func (s *Service) Members(ctx context.Context, accountID, groupID string) ([]Mem
 		return nil, ErrSuspended
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, display_name, is_group_admin,
-		(suspended_at IS NOT NULL AND (suspended_until IS NULL OR suspended_until > ?))
+		(suspended_at IS NOT NULL AND (suspended_until IS NULL OR suspended_until > ?)), preset
 		FROM memberships WHERE group_id = ? AND removed_at IS NULL ORDER BY created_at, id`, stamp(s.Now()), groupID)
 	if err != nil {
 		return nil, err
@@ -40,11 +41,12 @@ func (s *Service) Members(ctx context.Context, accountID, groupID string) ([]Mem
 	out := []Member{}
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.MembershipID, &m.DisplayName, &m.IsGroupAdmin, &m.Suspended); err != nil {
+		if err := rows.Scan(&m.MembershipID, &m.DisplayName, &m.IsGroupAdmin, &m.Suspended, &m.Preset); err != nil {
 			return nil, err
 		}
 		if !me.IsGroupAdmin {
 			m.Suspended = false // only Group Admins see who is suspended
+			m.Preset = ""
 		}
 		out = append(out, m)
 	}

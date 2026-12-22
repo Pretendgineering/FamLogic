@@ -15,6 +15,7 @@
   import Simulator from '../home/Simulator.svelte';
   import Tasks from '../tasks/Tasks.svelte';
   import Calendar from '../calendar/Calendar.svelte';
+  import People from '../people/People.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -152,6 +153,7 @@
   <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} />
   {#key active.groupId}<Calendar {api} group={active} refresh={changesSeen} />{/key}
   {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
+  {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
   {#if active.isGroupAdmin}
     <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
     {#if managing}<Simulator {api} group={active} />{/if}
