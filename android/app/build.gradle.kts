@@ -11,8 +11,9 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-alpha.0"
+        // A release build passes these (see .github/workflows/dev-release.yml); every update must raise versionCode.
+        versionCode = (project.findProperty("famlogic.versionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("famlogic.versionName") as String?) ?: "1.0.0-alpha.0"
     }
 
     buildFeatures {

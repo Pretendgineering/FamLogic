@@ -1,7 +1,7 @@
 # The FamLogic server image: ghcr.io/pretendgineering/famlogic-v1 (never famlogic:latest).
 # Build from the repository root: docker build -f server/Dockerfile .
 ARG GO_VERSION=1.26
-FROM node:22 AS web
+FROM --platform=$BUILDPLATFORM node:22 AS web
 # The same pnpm major the web CI job uses.
 RUN corepack enable && corepack prepare pnpm@10 --activate
 WORKDIR /web
@@ -10,13 +10,16 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 
-FROM golang:${GO_VERSION} AS build
+# The compiler runs on the build machine and cross-compiles, so an ARM64 image does not need emulation.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS build
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ .
 COPY --from=web /web/dist/ internal/webui/dist/
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/famlogic ./cmd/famlogic \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w" -o /out/famlogic ./cmd/famlogic \
  && mkdir /out/data /out/keys
 
 FROM gcr.io/distroless/static-debian12:nonroot
