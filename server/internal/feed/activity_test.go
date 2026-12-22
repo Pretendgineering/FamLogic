@@ -2,6 +2,7 @@ package feed
 
 import (
 	"testing"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
@@ -86,5 +87,25 @@ func TestActivityPagesNewestFirstAndOncePerRecord(t *testing.T) {
 	}
 	if len(page.Items) != 1 || page.Items[0].Kind != ActivityTask || page.Items[0].Title != "Task t3" {
 		t.Fatalf("%+v", page.Items)
+	}
+}
+
+func TestActivityAgesOutAfterRetentionButTheSourceStays(t *testing.T) {
+	f, ctx := newFx(t)
+	every := policy.Audience{Kind: policy.AudienceEveryone}
+	old := f.make(t, f.jules, "calendar", records.ClassShared, every, map[string]any{"kind": "event", "title": "Old picnic"}, "e1")
+	*f.now = f.now.Add(60 * 24 * time.Hour)
+	f.make(t, f.jules, "calendar", records.ClassShared, every, map[string]any{"kind": "event", "title": "Recent swim"}, "e2")
+	*f.now = f.now.Add(40 * 24 * time.Hour) // the picnic is now 100 days old, the swim 40
+	page, err := f.c.Activity(ctx, f.robin, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].Title != "Recent swim" || page.Next != 0 {
+		t.Fatalf("%+v", page)
+	}
+	// The source record is untouched.
+	if _, err := f.rs.Get(ctx, f.robin, old.ID); err != nil {
+		t.Fatalf("the source event went with its feed entry: %v", err)
 	}
 }

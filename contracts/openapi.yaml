@@ -6263,6 +6263,219 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/posts/{postId}/comments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listFeedComments
+      summary: Comments on a post, oldest first
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedCommentList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createFeedComment
+      summary: Comment on a post
+      description: Needs the interact permission on the feed.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedCommentRequest'
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedComment'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/posts/{postId}/reactions/{kind}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [like, love, laugh, wow, sad, thanks]
+    put:
+      operationId: addFeedReaction
+      summary: React to a post
+      description: Needs the interact permission on the feed. Reacting again with the same reaction changes nothing.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeFeedReaction
+      summary: Take my reaction back
+      description: Removing a reaction I did not give changes nothing.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/comments/{commentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteFeedComment
+      summary: Remove a comment
+      description: The author can remove their own comment (interact); removing someone else's needs delete_shared on the feed.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/feed/posts/{postId}:
     parameters:
       - name: groupId
@@ -16920,7 +17133,7 @@ components:
           type: string
     FeedPost:
       type: object
-      required: [id, revision, author, text, pinned, posted, canRemove]
+      required: [id, revision, author, text, pinned, posted, canRemove, comments, reactions]
       properties:
         id:
           type: string
@@ -16942,6 +17155,14 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this post. The server still checks every request.
+        comments:
+          type: integer
+          description: How many comments the post has.
+        reactions:
+          type: array
+          description: How many people left each reaction, in a fixed order, and whether I am one of them.
+          items:
+            $ref: '#/components/schemas/FeedReaction'
     FeedActivity:
       type: object
       required: [seq, at, kind, recordId, title, actor]
@@ -16977,15 +17198,65 @@ components:
           description: Pass as before for the next page. Absent when there is no more.
     FeedPostList:
       type: object
-      required: [posts, canPost]
+      required: [posts, canPost, canInteract]
       properties:
         canPost:
           type: boolean
           description: Whether I may post to the feed.
+        canInteract:
+          type: boolean
+          description: Whether I may comment and react.
         posts:
           type: array
           items:
             $ref: '#/components/schemas/FeedPost'
+    FeedComment:
+      type: object
+      required: [id, postId, author, text, posted, canRemove]
+      properties:
+        id:
+          type: string
+        postId:
+          type: string
+        author:
+          type: string
+          description: The author's membership id.
+        text:
+          type: string
+        posted:
+          type: string
+          format: date-time
+        canRemove:
+          type: boolean
+    FeedCommentList:
+      type: object
+      required: [comments]
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedComment'
+    CreateFeedCommentRequest:
+      type: object
+      required: [text, changeId]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        changeId:
+          type: string
+    FeedReaction:
+      type: object
+      required: [kind, count, mine]
+      properties:
+        kind:
+          type: string
+          enum: [like, love, laugh, wow, sad, thanks]
+        count:
+          type: integer
+        mine:
+          type: boolean
     CreateFeedPostRequest:
       type: object
       required: [text, changeId]

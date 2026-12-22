@@ -20,11 +20,24 @@ type FeedService interface {
 	Posts(ctx context.Context, a records.Actor, before time.Time, limit int) ([]feed.Post, error)
 	DeletePost(ctx context.Context, a records.Actor, id string) error
 	CanPost(ctx context.Context, a records.Actor) (bool, error)
+	CanInteract(ctx context.Context, a records.Actor) (bool, error)
 	Activity(ctx context.Context, a records.Actor, before int64, limit int) (feed.ActivityPage, error)
+	AddComment(ctx context.Context, a records.Actor, postID, text, changeID string) (feed.Comment, error)
+	Comments(ctx context.Context, a records.Actor, postID string) ([]feed.Comment, error)
+	DeleteComment(ctx context.Context, a records.Actor, id string) error
+	React(ctx context.Context, a records.Actor, postID, kind string) error
+	Unreact(ctx context.Context, a records.Actor, postID, kind string) error
+}
+
+func apiFeedComment(c feed.Comment) FeedComment {
+	return FeedComment{Id: c.ID, PostId: c.PostID, Author: c.Author, Text: c.Text, Posted: c.Posted, CanRemove: c.CanRemove}
 }
 
 func apiFeedPost(p feed.Post) FeedPost {
-	out := FeedPost{Id: p.ID, Revision: p.Revision, Author: p.Author, Text: p.Text, Pinned: p.Pinned, Posted: p.Posted, CanRemove: p.CanRemove}
+	out := FeedPost{Id: p.ID, Revision: p.Revision, Author: p.Author, Text: p.Text, Pinned: p.Pinned, Posted: p.Posted, CanRemove: p.CanRemove, Comments: p.Comments, Reactions: make([]FeedReaction, 0, len(p.Reactions))}
+	for _, r := range p.Reactions {
+		out.Reactions = append(out.Reactions, FeedReaction{Kind: FeedReactionKind(r.Kind), Count: r.Count, Mine: r.Mine})
+	}
 	if p.Expires != "" {
 		if t, err := time.Parse(time.RFC3339, p.Expires); err == nil {
 			out.Expires = &t
@@ -142,7 +155,12 @@ func feedRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedService) {
 			fail(w, err)
 			return
 		}
-		out := FeedPostList{Posts: make([]FeedPost, 0, len(list)), CanPost: can}
+		talk, err := fs.CanInteract(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := FeedPostList{Posts: make([]FeedPost, 0, len(list)), CanPost: can, CanInteract: talk}
 		for _, p := range list {
 			out.Posts = append(out.Posts, apiFeedPost(p))
 		}
@@ -167,6 +185,52 @@ func feedRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedService) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiFeedPost(p))
+	})
+	route("GET "+g+"/{postId}/comments", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := fs.Comments(r.Context(), a, r.PathValue("postId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := FeedCommentList{Comments: make([]FeedComment, 0, len(list))}
+		for _, c := range list {
+			out.Comments = append(out.Comments, apiFeedComment(c))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+g+"/{postId}/comments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CreateFeedCommentRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		c, err := fs.AddComment(r.Context(), a, r.PathValue("postId"), in.Text, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiFeedComment(c))
+	})
+	route("DELETE /v1/groups/{groupId}/feed/comments/{commentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := fs.DeleteComment(r.Context(), a, r.PathValue("commentId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("PUT "+g+"/{postId}/reactions/{kind}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := fs.React(r.Context(), a, r.PathValue("postId"), r.PathValue("kind")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("DELETE "+g+"/{postId}/reactions/{kind}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := fs.Unreact(r.Context(), a, r.PathValue("postId"), r.PathValue("kind")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("DELETE "+g+"/{postId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := fs.DeletePost(r.Context(), a, r.PathValue("postId")); err != nil {

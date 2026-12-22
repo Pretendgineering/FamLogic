@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FeedActivity, FeedPost } from '../api/client';
-import { activityHref, activityText, combined, dayHeading, grouped, pageBefore } from './feedscreen';
+import { activityHref, activityText, combined, dayHeading, grouped, pageBefore, withReaction } from './feedscreen';
 
-const post = (id: string, posted: string, pinned = false): FeedPost => ({ id, revision: 1, author: 'm1', text: id, pinned, posted, canRemove: false });
+const post = (id: string, posted: string, pinned = false): FeedPost => ({ id, revision: 1, author: 'm1', text: id, pinned, posted, canRemove: false, comments: 0, reactions: [] });
 const now = new Date('2026-12-22T12:00:00');
 
 describe('feed screen', () => {
@@ -37,5 +37,12 @@ describe('feed screen', () => {
       ['Pinned', ['p']],
       ['Today', ['a', 'activity', 'b']],
     ]);
+  });
+  it('adds and takes back a reaction in the right order', () => {
+    const base = [{ kind: 'love' as const, count: 2, mine: false }];
+    expect(withReaction(base, 'like', true)).toEqual([{ kind: 'like', count: 1, mine: true }, { kind: 'love', count: 2, mine: false }]);
+    expect(withReaction(withReaction(base, 'love', true), 'love', true)).toEqual([{ kind: 'love', count: 3, mine: true }]);
+    expect(withReaction([{ kind: 'like', count: 1, mine: true }], 'like', false)).toEqual([]);
+    expect(base).toEqual([{ kind: 'love', count: 2, mine: false }]);
   });
 });

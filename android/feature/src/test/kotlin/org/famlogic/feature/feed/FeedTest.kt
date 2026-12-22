@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private fun post(id: String, who: String, text: String, at: String, pinned: Boolean = false) =
-    FeedPost(id = id, revision = 1, author = who, text = text, pinned = pinned, posted = OffsetDateTime.parse(at), canRemove = true)
+    FeedPost(id = id, revision = 1, author = who, text = text, pinned = pinned, posted = OffsetDateTime.parse(at), canRemove = true, comments = 0, reactions = emptyList())
 
 class FakeFeed(var offline: Boolean = false) : FeedBackend by NoFeedBackend {
     val all = mutableListOf(

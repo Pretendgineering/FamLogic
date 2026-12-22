@@ -86,3 +86,62 @@ func TestFeedActivityAPI(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 }
+
+func TestFeedCommentsAndReactionsAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now), Feed: &feed.Service{Records: fx.cal.Records}})
+	g := fx.g
+	var p FeedPost
+	rec := do(h, "POST", g+"/feed/posts", fx.rt.Token, map[string]any{"text": "Pizza on Friday", "changeId": "p1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &p)
+	base := g + "/feed/posts/" + p.Id
+	if rec := do(h, "POST", base+"/comments", "", map[string]any{"text": "me too", "changeId": "c0"}); rec.Code != 401 {
+		t.Fatalf("%d", rec.Code)
+	}
+	var c FeedComment
+	rec = do(h, "POST", base+"/comments", fx.jt.Token, map[string]any{"text": "Count me in", "changeId": "c1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &c)
+	if rec.Code != 201 || c.Text != "Count me in" || !c.CanRemove {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// A younger child reads comments but cannot add, react or remove.
+	var cl FeedCommentList
+	rec = do(h, "GET", base+"/comments", fx.ct.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &cl)
+	if rec.Code != 200 || len(cl.Comments) != 1 || cl.Comments[0].CanRemove {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", base+"/comments", fx.ct.Token, map[string]any{"text": "hi", "changeId": "c2"}); rec.Code != 403 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/reactions/like", fx.ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/feed/comments/"+c.Id, fx.ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/reactions/shrug", fx.jt.Token, nil); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/reactions/like", fx.jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/reactions/like", fx.jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	var list FeedPostList
+	rec = do(h, "GET", g+"/feed/posts", fx.jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if len(list.Posts) != 1 || list.Posts[0].Comments != 1 || len(list.Posts[0].Reactions) != 1 || list.Posts[0].Reactions[0].Count != 1 || !list.Posts[0].Reactions[0].Mine {
+		t.Fatalf("%s", rec.Body)
+	}
+	if rec := do(h, "DELETE", base+"/reactions/like", fx.jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/feed/comments/"+c.Id, fx.jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/feed/posts/nope/comments", fx.jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("%d", rec.Code)
+	}
+}

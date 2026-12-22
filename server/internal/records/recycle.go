@@ -48,6 +48,20 @@ func (s *Service) binRow(ctx context.Context, tx *sql.Tx, a Actor, id string, ne
 // Delete moves a record to the recycle bin. Owners delete their own records;
 // others need the delete_shared grant and a shared (non-private) record.
 func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
+	return s.deleteAs(ctx, a, id, "delete_own")
+}
+
+// DeleteOwnGranted is Delete where a narrower grant than delete_own lets a
+// person take back what they added, such as un-reacting to a post. Removing
+// someone else's record still needs delete_shared.
+func (s *Service) DeleteOwnGranted(ctx context.Context, a Actor, id, ownAction string) error {
+	if ownAction == "" {
+		return ErrBadInput
+	}
+	return s.deleteAs(ctx, a, id, ownAction)
+}
+
+func (s *Service) deleteAs(ctx context.Context, a Actor, id, ownAction string) error {
 	now := s.now()
 	return s.write(ctx, a.GroupID, func(tx *sql.Tx) error {
 		m, r, err := s.binRow(ctx, tx, a, id, false)
@@ -56,7 +70,7 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		}
 		action := "delete_shared"
 		if r.owner == m.id {
-			action = "delete_own"
+			action = ownAction
 		}
 		if ok, err := s.allowed(ctx, a, r.family, action); err != nil || !ok {
 			if err != nil {
