@@ -173,7 +173,7 @@
   h3 { margin: 0; font-size: var(--font-body); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
   li { display: grid; gap: var(--s1); }
-  .opt { display: flex; align-items: center; gap: var(--s2); width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); min-height: 44px; cursor: pointer; }
+  .opt { display: flex; align-items: center; gap: var(--s2); width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); min-height: var(--control-min); cursor: pointer; }
   .opt:disabled { cursor: default; }
   li.mine .opt { border-color: var(--c-accent); background: var(--c-accent-soft); }
   .opt:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
