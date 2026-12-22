@@ -1,0 +1,154 @@
+package org.famlogic.feature.tasks
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.famlogic.core.api.models.ChoreCompletion
+import org.famlogic.core.api.models.ChoreOccurrence
+import org.famlogic.core.api.models.ChoreTrade
+import org.famlogic.core.api.models.PendingChoreCredit
+import org.famlogic.core.chores.ChoresBackend
+import org.famlogic.core.chores.ChoresModel
+import org.famlogic.core.chores.NoChoresBackend
+import org.famlogic.core.chores.TradeAnswer
+import org.famlogic.core.session.ShellProblem
+import org.famlogic.core.ui.FamTheme
+import org.famlogic.core.ui.UiPrefs
+import org.famlogic.feature.shell.cedarMembers
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+fun occurrence(
+    id: String, title: String, status: ChoreOccurrence.Status = ChoreOccurrence.Status.`open`, mode: ChoreOccurrence.Mode = ChoreOccurrence.Mode.shared,
+    assignee: String? = null, stars: Int? = null, completion: ChoreCompletion? = null,
+) = ChoreOccurrence(
+    id = id, choreId = "c-$id", title = title, key = "k-$id", status = status, startsAt = "2026-12-22T08:00:00Z", dueAt = "2026-12-22T18:00:00Z",
+    opensAt = "2026-12-22T06:00:00Z", mode = mode, stars = stars, assignee = assignee, completion = completion,
+)
+
+class FakeChores : ChoresBackend by NoChoresBackend {
+    var open = mutableListOf(
+        occurrence("o1", "Dishes", mode = ChoreOccurrence.Mode.shared, stars = 2),
+        occurrence("o2", "Feed the cat", mode = ChoreOccurrence.Mode.`open`),
+        occurrence("o3", "Take out the bins", mode = ChoreOccurrence.Mode.fixed, assignee = "m-g1"),
+    )
+    var tradeList = listOf<ChoreTrade>()
+    var credits = listOf<PendingChoreCredit>()
+    var failWith: ShellProblem? = null
+    val log = mutableListOf<String>()
+
+    private fun check() { failWith?.let { throw it } }
+    override suspend fun members(groupId: String) = cedarMembers
+    override suspend fun occurrences(groupId: String, done: Boolean) = if (done) emptyList() else open.toList()
+    override suspend fun trades(groupId: String) = tradeList
+    override suspend fun pending(groupId: String) = credits
+    override suspend fun complete(groupId: String, occurrenceId: String): ChoreOccurrence { check(); log += "done $occurrenceId"; open.removeAll { it.id == occurrenceId }; return occurrence(occurrenceId, "x") }
+    override suspend fun claim(groupId: String, occurrenceId: String): ChoreOccurrence {
+        check(); log += "claim $occurrenceId"
+        open = open.map { if (it.id == occurrenceId) it.copy(assignee = "m-g1") else it }.toMutableList()
+        return occurrence(occurrenceId, "x")
+    }
+    override suspend fun offer(groupId: String, occurrenceId: String, recipient: String, amount: Int): ChoreTrade { check(); log += "offer $occurrenceId $recipient $amount"; return trade("t1") }
+    override suspend fun answer(groupId: String, tradeId: String, answer: TradeAnswer): ChoreTrade { check(); log += "$answer $tradeId"; return trade(tradeId) }
+    override suspend fun approveCredit(groupId: String, occurrenceId: String): ChoreOccurrence { check(); log += "approve $occurrenceId"; return occurrence(occurrenceId, "x") }
+    override suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String): ChoreOccurrence { check(); log += "decline $occurrenceId $reason"; return occurrence(occurrenceId, "x") }
+}
+
+fun trade(id: String, status: ChoreTrade.Status = ChoreTrade.Status.offered, offerer: String = "m-2", recipient: String = "m-g1") = ChoreTrade(
+    id = id, occurrenceId = "o9", choreId = "c9", title = "Vacuum", offerer = offerer, recipient = recipient, status = status, needsGuardian = false,
+    createdAt = "2026-12-22T07:00:00Z", expiresAt = "2026-12-23T07:00:00Z", responsible = offerer, amount = 3,
+)
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w390dp-h1600dp-xxhdpi")
+class ChoresTest {
+    @get:Rule val rule = createComposeRule()
+
+    private fun model(b: FakeChores) = ChoresModel({ b }, CoroutineScope(Dispatchers.Unconfined)).also { it.open("g1", "m-g1") }
+    private fun show(m: ChoresModel) = rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChoresPanel(m) } } }
+
+    @Test fun `ticking a chore finishes it and it leaves the list`() {
+        val b = FakeChores()
+        show(model(b))
+        rule.waitForIdle()
+        rule.onNodeWithText("Dishes").assertExists()
+        rule.onNodeWithContentDescription("Done: Dishes").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("done o1"), b.log)
+        rule.onNodeWithText("Dishes").assertDoesNotExist()
+    }
+
+    @Test fun `an open chore can be claimed and one that is mine can be traded`() {
+        val b = FakeChores()
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Claim Feed the cat").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("claim o2"), b.log)
+        rule.onNodeWithContentDescription("Trade Take out the bins").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Jonas").performClick()
+        rule.onNodeWithContentDescription("Stars you pay them when it is done (0 for none)").performTextInput("2")
+        rule.onNodeWithText("Offer").performClick()
+        rule.waitForIdle()
+        assertEquals("offer o3 m-2 2", b.log.last())
+    }
+
+    @Test fun `a trade offered to me can be accepted`() {
+        val b = FakeChores().apply { tradeList = listOf(trade("t1")) }
+        show(model(b))
+        rule.waitForIdle()
+        rule.onNodeWithText("Jonas offers Vacuum for 3 stars to you").assertExists()
+        rule.onNodeWithContentDescription("Accept: Vacuum").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("Accept t1"), b.log)
+    }
+
+    @Test fun `a grown-up approves or declines stars with a reason`() {
+        val b = FakeChores().apply {
+            credits = listOf(PendingChoreCredit("o5", "c5", "Laundry", "cp1", listOf("m-3"), starsPending = true, bonusPending = false, at = "2026-12-22T09:00:00Z", stars = 4))
+        }
+        show(model(b))
+        rule.waitForIdle()
+        rule.onNodeWithText("Done by Ada \u00B7 4 stars").assertExists()
+        rule.onNodeWithContentDescription("Decline Laundry").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Send").assertExists()
+        rule.onNodeWithContentDescription("Reason").performTextInput("Not folded")
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("decline o5 Not folded"), b.log)
+        File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots").also { it.mkdirs() }.let { rule.onRoot().captureRoboImage(File(it, "chores-phone.png").path) }
+    }
+
+    @Test fun `a refusal is shown in the server's words`() {
+        val b = FakeChores().apply { failWith = null }
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        b.failWith = ShellProblem("You cannot finish that chore.")
+        rule.onNodeWithContentDescription("Done: Dishes").performClick()
+        rule.waitForIdle()
+        assertEquals("You cannot finish that chore.", m.state.value.error)
+        rule.onNodeWithText("You cannot finish that chore.").assertExists()
+        assertEquals(1, m.state.value.occurrences.count { it.id == "o1" })
+    }
+}
