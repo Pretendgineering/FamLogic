@@ -39,14 +39,14 @@ func TestBackupAndCleanRestore(t *testing.T) {
 	}
 	key, _ := crypto.NewKey()
 	var buf bytes.Buffer
-	if err := Create(ctx, db, key, &buf); err != nil {
+	if err := Create(ctx, db, key, &buf, Sources{}); err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(buf.Bytes(), []byte("acc_jules")) {
 		t.Fatal("the archive must be sealed")
 	}
 	dest := filepath.Join(t.TempDir(), "db", "famlogic.db")
-	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), key, dest, now); err != nil {
+	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), key, dest, Sources{}, now); err != nil {
 		t.Fatal(err)
 	}
 	r, err := store.Open(dest)
@@ -68,7 +68,7 @@ func TestBackupAndCleanRestore(t *testing.T) {
 		t.Fatal("release")
 	}
 	// Never over an existing database.
-	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), key, dest, now); err != ErrExists {
+	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), key, dest, Sources{}, now); err != ErrExists {
 		t.Fatalf("overwrite: %v", err)
 	}
 }
@@ -79,23 +79,23 @@ func TestRestoreRefusesWrongKeyAndDamage(t *testing.T) {
 	key, _ := crypto.NewKey()
 	other, _ := crypto.NewKey()
 	var buf bytes.Buffer
-	if err := Create(ctx, db, key, &buf); err != nil {
+	if err := Create(ctx, db, key, &buf, Sources{}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
 	d1 := filepath.Join(t.TempDir(), "a.db")
-	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), other, d1, now); err == nil {
+	if err := Restore(ctx, bytes.NewReader(buf.Bytes()), other, d1, Sources{}, now); err == nil {
 		t.Fatal("wrong key restored")
 	}
 	damaged := append([]byte(nil), buf.Bytes()...)
 	damaged[len(damaged)-5] ^= 0xff
 	d2 := filepath.Join(t.TempDir(), "b.db")
-	if err := Restore(ctx, bytes.NewReader(damaged), key, d2, now); err == nil {
+	if err := Restore(ctx, bytes.NewReader(damaged), key, d2, Sources{}, now); err == nil {
 		t.Fatal("damaged archive restored")
 	}
 	truncated := buf.Bytes()[:len(buf.Bytes())-40]
 	d3 := filepath.Join(t.TempDir(), "c.db")
-	if err := Restore(ctx, bytes.NewReader(truncated), key, d3, now); err == nil {
+	if err := Restore(ctx, bytes.NewReader(truncated), key, d3, Sources{}, now); err == nil {
 		t.Fatal("truncated archive restored")
 	}
 	for _, p := range []string{d1, d2, d3} {
@@ -108,7 +108,7 @@ func TestRestoreRefusesWrongKeyAndDamage(t *testing.T) {
 func TestCreateInDir(t *testing.T) {
 	db, _ := fresh(t)
 	key, _ := crypto.NewKey()
-	p, err := CreateInDir(context.Background(), db, key, filepath.Join(t.TempDir(), "backups"), time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
+	p, err := CreateInDir(context.Background(), db, key, filepath.Join(t.TempDir(), "backups"), time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC), Sources{})
 	if err != nil || filepath.Base(p) != "famlogic-20261220T120000.000Z.flbk" {
 		t.Fatalf("%q %v", p, err)
 	}

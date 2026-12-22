@@ -59,7 +59,7 @@ func Prune(dir string, keep int) (int, error) {
 
 // RunOnce takes a backup if the newest one in dir is older than Interval (or
 // there is none), then prunes to keep. It reports whether it took one.
-func RunOnce(ctx context.Context, db *sql.DB, key crypto.Key, dir string, keep int, now time.Time) (bool, error) {
+func RunOnce(ctx context.Context, db *sql.DB, key crypto.Key, dir string, keep int, now time.Time, src Sources) (bool, error) {
 	files, err := List(dir)
 	if err != nil {
 		return false, err
@@ -69,7 +69,7 @@ func RunOnce(ctx context.Context, db *sql.DB, key crypto.Key, dir string, keep i
 			return false, nil
 		}
 	}
-	if _, err := CreateInDir(ctx, db, key, dir, now); err != nil {
+	if _, err := CreateInDir(ctx, db, key, dir, now, src); err != nil {
 		return false, err
 	}
 	_, err = Prune(dir, keep)
@@ -78,11 +78,11 @@ func RunOnce(ctx context.Context, db *sql.DB, key crypto.Key, dir string, keep i
 
 // Loop runs RunOnce at start and then every hour (so a server that was off
 // overnight catches up), until ctx ends. Errors go to report.
-func Loop(ctx context.Context, db *sql.DB, key crypto.Key, dir string, keep int, report func(error)) {
+func Loop(ctx context.Context, db *sql.DB, key crypto.Key, dir string, keep int, src Sources, report func(error)) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
-		if _, err := RunOnce(ctx, db, key, dir, keep, time.Now()); err != nil && ctx.Err() == nil {
+		if _, err := RunOnce(ctx, db, key, dir, keep, time.Now(), src); err != nil && ctx.Err() == nil {
 			report(err)
 		}
 		select {
