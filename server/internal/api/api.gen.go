@@ -4273,6 +4273,31 @@ type UnreadCounts struct {
 	Counts map[string]int `json:"counts"`
 }
 
+// VaultEditorRequest defines model for VaultEditorRequest.
+type VaultEditorRequest struct {
+	MembershipId string `json:"membershipId"`
+}
+
+// VaultReview defines model for VaultReview.
+type VaultReview struct {
+	// CopyPath The kept copy of the edit, relative to the vault folder.
+	CopyPath  string `json:"copyPath"`
+	CreatedAt string `json:"createdAt"`
+	Family    string `json:"family"`
+	Id        string `json:"id"`
+
+	// Path The note, relative to the vault folder.
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// VaultStatus defines model for VaultStatus.
+type VaultStatus struct {
+	// EditorMembershipId Empty when vault edits are off.
+	EditorMembershipId string        `json:"editorMembershipId"`
+	Reviews            []VaultReview `json:"reviews"`
+}
+
 // VcardRequest defines model for VcardRequest.
 type VcardRequest struct {
 	// Vcard The text of a .vcf file.
@@ -4644,6 +4669,9 @@ type SetToolEnabledJSONRequestBody = SetToolEnabledRequest
 
 // SetToolShortcutHiddenJSONRequestBody defines body for SetToolShortcutHidden for application/json ContentType.
 type SetToolShortcutHiddenJSONRequestBody = SetToolShortcutRequest
+
+// SetVaultEditorJSONRequestBody defines body for SetVaultEditor for application/json ContentType.
+type SetVaultEditorJSONRequestBody = VaultEditorRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
