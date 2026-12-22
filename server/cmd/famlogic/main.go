@@ -194,7 +194,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
 	}
 	blobSvc := &blobs.Service{DB: db, Dir: layout.Blobs, Seal: keyring, Records: recordsSvc}
-	maintSvc := &maintenance.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
+	maintSvc := &maintenance.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Files: blobSvc}
 	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
 	var fetcher *safefetch.Fetcher
 	if !cfg.Demo { // the demo never reads outside calendars

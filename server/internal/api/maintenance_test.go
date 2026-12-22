@@ -147,4 +147,33 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec.Code != 200 || rn.Expires != "2028-03-31" || len(rn.History) != 1 {
 		t.Fatalf("renew: %d %s", rec.Code, rec.Body.String())
 	}
+	// Documents over HTTP: a link, a receipt hidden from the child, search.
+	var doc MaintenanceDocument
+	rec = do(h, "POST", base+"/"+car.Id+"/documents", rt.Token, map[string]any{"title": "Owner manual", "category": "manual", "tags": []string{"Tyres"}, "url": "https://cars.example/manual", "alsoFor": []string{house.Id}, "changeId": "d1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &doc)
+	if rec.Code != 201 || len(doc.Assets) != 2 || doc.Receipt {
+		t.Fatalf("document: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/"+car.Id+"/documents", rt.Token, map[string]any{"title": "Bad", "url": "javascript:alert(1)", "changeId": "d2"}); rec.Code != 400 {
+		t.Fatalf("script link: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/"+car.Id+"/documents", ct.Token, map[string]any{"title": "x", "url": "https://x.example", "changeId": "d3"}); rec.Code != 403 {
+		t.Fatalf("child adds a document: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/"+car.Id+"/documents", rt.Token, map[string]any{"title": "Tyre receipt", "category": "receipt", "url": "https://shop.example/r/9", "changeId": "d4"}); rec.Code != 201 {
+		t.Fatalf("receipt: %d %s", rec.Code, rec.Body.String())
+	}
+	var dl MaintenanceDocumentList
+	_ = json.Unmarshal(do(h, "GET", base+"/"+car.Id+"/documents", rt.Token, nil).Body.Bytes(), &dl)
+	if len(dl.Documents) != 2 {
+		t.Fatalf("adult sees %d documents", len(dl.Documents))
+	}
+	rec = do(h, "GET", base+"/"+car.Id+"/documents?q=tyres", ct.Token, nil)
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "Tyre receipt") || !strings.Contains(rec.Body.String(), "Owner manual") {
+		t.Fatalf("child documents: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "PUT", base+"/"+car.Id+"/documents/"+doc.Id+"/link", rt.Token, map[string]any{"baseRevision": doc.Revision, "changeId": "d5"})
+	if rec.Code != 200 {
+		t.Fatalf("link again: %d %s", rec.Code, rec.Body.String())
+	}
 }
