@@ -30,6 +30,8 @@ const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 1300 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
 const car = { id: 'a1', revision: 1, kind: 'vehicle', name: 'Cedar wagon', location: 'Driveway', parent: '', fields: [], meters: [{ id: 'mt1', name: 'Odometer', unit: 'km' }], archived: false };
+const house = { id: 'a2', revision: 1, kind: 'home', name: 'Cedar house', location: '', parent: '', fields: [], meters: [], archived: false };
+let ticked = false;
 let assets = [];
 let history = [];
 const calls = [];
@@ -58,6 +60,11 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/a1' && req.method() === 'GET') {
     return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
   }
+  if (p === base + '/a2' && req.method() === 'GET') return json({ asset: house, rules: [], history: [], due: [], spend: { visible: true, byCurrency: {} } });
+  if (p === base + '/a2/home-features' || p === base + '/a2/home-features/gutters') {
+    if (req.method() === 'PUT') { calls.push(`tick gutters ${body.ticked}`); ticked = body.ticked; }
+    return json({ features: [{ id: 'gutters', label: 'Gutters', ticked, jobs: [{ title: 'Clean the gutters', everyDays: 180 }] }, { id: 'furnace', label: 'Furnace or heat pump', ticked: false, jobs: [] }] });
+  }
   if (p === base + '/a1/services') { calls.push(`service ${body.title} ${body.cost?.cents}`); history = [{ id: 'e1', asset: 'a1', rule: '', state: 'done', title: body.title, date: '2026-12-22', notes: '', cost: { id: 'c1', cents: body.cost.cents, currency: 'USD', kind: 'actual', note: '' } }]; return json(history[0], 201); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
@@ -81,6 +88,15 @@ await box.locator('li:has-text("New tyres")').waitFor();
 check(calls.includes('service New tyres 62000'), `calls: ${calls}`);
 check((await box.innerText()).includes('620.00 USD'), 'the cost was not shown');
 if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-asset-phone.png') });
+assets = [car, house];
+await box.locator('button:has-text("All assets")').click();
+await box.locator('button:has-text("Cedar house")').click();
+await box.locator('h4:text("What the home has")').waitFor();
+await box.locator('label:has-text("Gutters") input').check();
+await page.waitForFunction(() => true);
+await box.locator('label:has-text("Gutters") input:checked').waitFor();
+check(calls.includes('tick gutters true'), `calls: ${calls}`);
+if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-home-phone.png') });
 
 await browser.close();
 server.close();

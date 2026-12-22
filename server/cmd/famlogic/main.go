@@ -21,6 +21,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/api"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
 	"github.com/pretendgineering/famlogic/server/internal/backupdest"
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/caldav"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/chores"
@@ -191,6 +192,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		}
 		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
 	}
+	blobSvc := &blobs.Service{DB: db, Dir: layout.Blobs, Seal: keyring, Records: recordsSvc}
 	maintSvc := &maintenance.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
 	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
 	var fetcher *safefetch.Fetcher
@@ -267,7 +269,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}}}
 	vaultRunner := &vault.Runner{Engine: vaultEngine, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }, Logf: func(f string, a ...any) { fmt.Fprintf(errOut, f+"\n", a...) }}
 	go vaultRunner.Run(ctx)
-	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
+	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
 	srv := &http.Server{
 		Handler: api.Handler(api.Deps{
 			Version:            version.Version,
@@ -283,6 +285,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Tasks:              taskSvc,
 			Profiles:           profileSvc,
 			Maintenance:        maintSvc,
+			Blobs:              blobSvc,
 			Vault:              vaultEngine,
 			Chores:             choreSvc,
 			Rewards:            rewardSvc,
@@ -388,7 +391,7 @@ func main() {
 // purgeLoop removes groups whose deletion recovery period has passed (06A) and
 // applies the retention settings (02N).
 // It runs once at start and then hourly, and stops with the server.
-func purgeLoop(ctx context.Context, g *groups.Service, r *retention.Service, errOut io.Writer) {
+func purgeLoop(ctx context.Context, g *groups.Service, r *retention.Service, b *blobs.Service, errOut io.Writer) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
@@ -397,6 +400,9 @@ func purgeLoop(ctx context.Context, g *groups.Service, r *retention.Service, err
 		}
 		if _, err := r.Purge(ctx); err != nil && ctx.Err() == nil {
 			fmt.Fprintf(errOut, "retention purge: %s\n", err)
+		}
+		if _, err := b.Sweep(ctx); err != nil && ctx.Err() == nil {
+			fmt.Fprintf(errOut, "file sweep: %s\n", err)
 		}
 		select {
 		case <-ctx.Done():

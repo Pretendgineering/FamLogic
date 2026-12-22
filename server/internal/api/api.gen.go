@@ -124,6 +124,24 @@ func (e BackupDestinationInputKind) Valid() bool {
 	}
 }
 
+// Defines values for BlobState.
+const (
+	BlobStateAttached BlobState = "attached"
+	BlobStatePending  BlobState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the BlobState enum.
+func (e BlobState) Valid() bool {
+	switch e {
+	case BlobStateAttached:
+		return true
+	case BlobStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarColor.
 const (
 	CalendarColorBlue   CalendarColor = "blue"
@@ -2339,6 +2357,27 @@ type BackupDestinationList struct {
 	Destinations []BackupDestination `json:"destinations"`
 }
 
+// Blob defines model for Blob.
+type Blob struct {
+	// ContentType Decided by the server from the bytes.
+	ContentType string    `json:"contentType"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Id          string    `json:"id"`
+	Name        string    `json:"name"`
+	Purpose     string    `json:"purpose"`
+
+	// RecordId The record it is attached to, once it is.
+	RecordId *string `json:"recordId,omitempty"`
+
+	// Sha256 Of the plain bytes.
+	Sha256 string    `json:"sha256"`
+	Size   int64     `json:"size"`
+	State  BlobState `json:"state"`
+}
+
+// BlobState defines model for Blob.State.
+type BlobState string
+
 // Calendar defines model for Calendar.
 type Calendar struct {
 	Audience CalendarAudience `json:"audience"`
@@ -3632,6 +3671,25 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HomeFeature defines model for HomeFeature.
+type HomeFeature struct {
+	Id     string           `json:"id"`
+	Jobs   []HomeFeatureJob `json:"jobs"`
+	Label  string           `json:"label"`
+	Ticked bool             `json:"ticked"`
+}
+
+// HomeFeatureJob defines model for HomeFeatureJob.
+type HomeFeatureJob struct {
+	EveryDays int    `json:"everyDays"`
+	Title     string `json:"title"`
+}
+
+// HomeFeatureList defines model for HomeFeatureList.
+type HomeFeatureList struct {
+	Features []HomeFeature `json:"features"`
+}
+
 // HomeItem defines model for HomeItem.
 type HomeItem struct {
 	Col int `json:"col"`
@@ -4792,6 +4850,12 @@ type SetGroupAdminRequest struct {
 	IsGroupAdmin bool `json:"isGroupAdmin"`
 }
 
+// SetHomeFeatureRequest defines model for SetHomeFeatureRequest.
+type SetHomeFeatureRequest struct {
+	ChangeId string `json:"changeId"`
+	Ticked   bool   `json:"ticked"`
+}
+
 // SetMaintenanceRuleEnabledRequest defines model for SetMaintenanceRuleEnabledRequest.
 type SetMaintenanceRuleEnabledRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -5302,6 +5366,15 @@ type WakeStateState string
 // WakeStateSymbol defines model for WakeState.Symbol.
 type WakeStateSymbol string
 
+// UploadBlobParams defines parameters for UploadBlob.
+type UploadBlobParams struct {
+	// Purpose What the owning module calls the file, such as profile_photo or document (lower case letters, digits and underscores).
+	Purpose string `form:"purpose" json:"purpose"`
+
+	// Name A display name for the file. Never used as a path.
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+}
+
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
 type ListCalendarOccurrencesParams struct {
 	// From Start of the window, inclusive.
@@ -5574,6 +5647,9 @@ type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
 
 // EditMaintenanceAssetJSONRequestBody defines body for EditMaintenanceAsset for application/json ContentType.
 type EditMaintenanceAssetJSONRequestBody = EditMaintenanceAssetRequest
+
+// SetHomeFeatureJSONRequestBody defines body for SetHomeFeature for application/json ContentType.
+type SetHomeFeatureJSONRequestBody = SetHomeFeatureRequest
 
 // AddMaintenanceReadingJSONRequestBody defines body for AddMaintenanceReading for application/json ContentType.
 type AddMaintenanceReadingJSONRequestBody = AddMaintenanceReadingRequest

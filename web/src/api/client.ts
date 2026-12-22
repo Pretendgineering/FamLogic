@@ -36,6 +36,7 @@ export type CreateMaintenanceAssetRequest = components['schemas']['CreateMainten
 export type CreateMaintenanceRuleRequest = components['schemas']['CreateMaintenanceRuleRequest'];
 export type LogMaintenanceServiceRequest = components['schemas']['LogMaintenanceServiceRequest'];
 export type AddMaintenanceReadingRequest = components['schemas']['AddMaintenanceReadingRequest'];
+export type HomeFeatureList = components['schemas']['HomeFeatureList'];
 export type VaultStatus = components['schemas']['VaultStatus'];
 export type VaultReview = components['schemas']['VaultReview'];
 export type Contact = components['schemas']['Contact'];
@@ -293,6 +294,8 @@ export class Api {
   createMaintenanceRule = (groupId: string, assetId: string, body: CreateMaintenanceRuleRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/rules`, body);
   addMaintenanceReading = (groupId: string, assetId: string, body: AddMaintenanceReadingRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/readings`, body);
   logMaintenanceService = (groupId: string, assetId: string, body: LogMaintenanceServiceRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/services`, body);
+  homeFeatures = (groupId: string, assetId: string) => this.call<HomeFeatureList>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features`);
+  setHomeFeature = (groupId: string, assetId: string, featureId: string, ticked: boolean, changeId: string) => this.call<HomeFeatureList>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features/${encodeURIComponent(featureId)}`, { ticked, changeId });
   vault = (groupId: string) => this.call<VaultStatus>('GET', `/v1/groups/${encodeURIComponent(groupId)}/vault`);
   setVaultEditor = (groupId: string, membershipId: string) => this.call<VaultStatus>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/vault/editor`, { membershipId });
   resolveVaultReview = (groupId: string, id: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/vault/reviews/${encodeURIComponent(id)}/resolve`);
