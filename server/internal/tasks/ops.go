@@ -325,3 +325,37 @@ func (s *Service) Restore(ctx context.Context, a Actor, id string) error {
 }
 
 var _ = records.ClassShared
+
+// ScreenChecklists lists the checklists a shared screen may show: open and done
+// checklists shared with the whole group, as a title, a due date and items with
+// their ticks. Owners, assignees, notes, history and who ticked what stay off the
+// wall. It runs with no account, so the caller must already have checked that
+// the screen may show tasks or shopping lists.
+func (s *Service) ScreenChecklists(ctx context.Context, groupID string) ([]Task, error) {
+	recs, err := s.Records.ListUnfiltered(ctx, groupID, Family)
+	if err != nil {
+		return nil, err
+	}
+	var open, done []Task
+	for _, r := range recs {
+		if r.Class == records.ClassPrivate || r.Audience.Kind != policy.AudienceEveryone {
+			continue
+		}
+		t := fromRecord(r)
+		if t.Kind != KindChecklist {
+			continue
+		}
+		items := make([]Item, 0, len(t.Items))
+		for _, i := range t.Items {
+			items = append(items, Item{ID: i.ID, Text: i.Text, Done: i.Done})
+		}
+		t = Task{ID: t.ID, Revision: t.Revision, Kind: t.Kind, Title: t.Title, Priority: t.Priority, Status: t.Status, Due: t.Due,
+			Items: items, Audience: t.Audience, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
+		if t.Status == StatusDone {
+			done = append(done, t)
+		} else {
+			open = append(open, t)
+		}
+	}
+	return append(open, done...), nil
+}

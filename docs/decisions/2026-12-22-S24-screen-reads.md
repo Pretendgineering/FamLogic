@@ -9,4 +9,6 @@ Date: 22 December 2026. Status: **Proposed** (engineering choices under 06AX and
 - **Bulletin Board: shared boards only.** Boards and notices shared with the whole group; private boards never appear. Makers, authors, acknowledgements, required-reading flags and removal rights are left out, and expired notices are not listed.
 - **Family members: name, preferred name, emoji, colour, pet species and memorial.** Only cards shared with the whole group. Birthday, pronouns, account link and photo stay off the wall.
 - **Wake Up Clock: every clock of the group, without its owner.** A wake clock is made to be read from across a room. Who it belongs to, one-day exceptions and edit rights are left out. A group that does not want a child's clock on a wall leaves Wake Up Clock out of that screen's permissions.
-- **Not built yet:** feed, checklists, shopping, maintenance, and Timeline blocks on the day bar.
+- **Checklists and shopping lists: shared checklists only.** One route serves both tiles and opens if the screen may show shared tasks or shopping lists. Title, due date and items with their ticks; owner, assignees, notes, history and who ticked what are left out. Tasks, chores and routines never go to a screen.
+- **Maintenance: jobs due soon or overdue on shared assets.** Asset, job and date or use left. Who made a rule, who is reminded, and all costs are left out.
+- **Not built yet:** feed (it needs a rule for naming authors on a wall; proposed: first name only, to be settled), and Timeline blocks on the day bar.
