@@ -11075,6 +11075,345 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMeals
+      summary: Planned meals from a day
+      description: Needs view on meals. from is a day such as 2026-12-21, days is 1 to 31 and defaults to 7.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: First day, 2026-12-21
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: false
+          description: How many days
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: planMeal
+      summary: Plan a meal
+      description: Needs create_shared. A recipe is pinned at its latest revision.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanMealRequest'
+      responses:
+        '201':
+          description: Planned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/slots:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getMealSlots
+      summary: The meal slots
+      description: Needs view on meals.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealSlots'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setMealSlots
+      summary: Choose the meal slots
+      description: Needs create_shared. One to eight distinct names.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealSlots'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealSlots'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/shopping-preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: previewMealShopping
+      summary: The ingredients the plan needs
+      description: Worked out from the plan each time. Leftovers add nothing. Nothing is changed and no stock is touched.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: First day, 2026-12-21
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: false
+          description: How many days
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealShoppingPreview'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/{mealId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: mealId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: changeMeal
+      summary: Move a meal, change servings, take the newest recipe or assign a cook
+      description: Needs edit_shared, and assign for the cook.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeMealRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeMeal
+      summary: Take a meal off the plan
+      description: Needs edit_shared.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/timers:
     parameters:
       - name: groupId
@@ -15470,6 +15809,62 @@ components:
       properties:
         servings: {type: integer}
         ingredients: {type: array, items: {$ref: '#/components/schemas/RecipeIngredient'}}
+    Meal:
+      type: object
+      required: [id, day, slot, title, servings]
+      properties:
+        id: {type: string}
+        day: {type: string}
+        slot: {type: string}
+        title: {type: string}
+        recipeId: {type: string}
+        recipeRev: {type: integer}
+        servings: {type: integer}
+        leftoverOf: {type: string}
+        cookId: {type: string}
+        newerRev: {type: integer, description: A later revision of the recipe exists}
+    MealList:
+      type: object
+      required: [meals]
+      properties:
+        meals: {type: array, items: {$ref: '#/components/schemas/Meal'}}
+    PlanMealRequest:
+      type: object
+      required: [day, slot]
+      properties:
+        day: {type: string}
+        slot: {type: string}
+        title: {type: string}
+        recipeId: {type: string}
+        servings: {type: integer}
+        leftoverOf: {type: string}
+    ChangeMealRequest:
+      type: object
+      properties:
+        day: {type: string}
+        slot: {type: string}
+        servings: {type: integer}
+        useLatestRecipe: {type: boolean}
+        cookId: {type: string, description: Empty clears the cook}
+    MealSlots:
+      type: object
+      required: [slots]
+      properties:
+        slots: {type: array, items: {type: string}}
+    MealPreviewLine:
+      type: object
+      required: [name, meals]
+      properties:
+        name: {type: string}
+        quantity: {type: number, format: double}
+        unit: {type: string}
+        toTaste: {type: boolean}
+        meals: {type: array, items: {type: string}}
+    MealShoppingPreview:
+      type: object
+      required: [lines]
+      properties:
+        lines: {type: array, items: {$ref: '#/components/schemas/MealPreviewLine'}}
     Timer:
       type: object
       required: [id, ownerId, name, kind, audience, durationSecs, state, remainingSecs, elapsedMs, targets, can]
