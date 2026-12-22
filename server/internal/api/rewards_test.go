@@ -204,4 +204,21 @@ func TestRewardsAPI(t *testing.T) {
 	if len(list.Habits) != 0 {
 		t.Fatalf("a child sees the deduction list: %+v", list)
 	}
+	// Trades: listed for everyone, decided by the right people.
+	cg := "/v1/groups/" + cedar.GroupID + "/chores/trades"
+	if rec := do(h, "GET", cg, ct.Token, nil); rec.Code != 200 {
+		t.Fatalf("trades: %d", rec.Code)
+	}
+	if rec := do(h, "POST", cg+"/nope/accept", ct.Token, nil); rec.Code != 404 {
+		t.Fatalf("unknown trade: %d", rec.Code)
+	}
+	if rec := do(h, "POST", cg+"/nope/approve", ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("a child approved a trade: %d", rec.Code)
+	}
+	if rec := do(h, "POST", cg+"/nope/reject", rt.Token, map[string]any{"reason": ""}); rec.Code != 400 {
+		t.Fatalf("reject without a reason: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/v1/groups/"+cedar.GroupID+"/chores/occurrences/nope/trade", ct.Token, map[string]any{"recipient": mem["Robin"], "changeId": "t1"}); rec.Code != 404 {
+		t.Fatalf("offer on nothing: %d", rec.Code)
+	}
 }

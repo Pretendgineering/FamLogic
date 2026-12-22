@@ -140,6 +140,9 @@ func (s *Service) ApproveCompletion(ctx context.Context, a Actor, occID string) 
 		if _, err := tx.ExecContext(ctx, `UPDATE chore_completions SET stars_state = 'paid' WHERE id = ?`, c.id); err != nil {
 			return Occurrence{}, err
 		}
+		if err := s.payTrade(ctx, tx, a.GroupID, occID, c.id, c.performers, o.Title); err != nil {
+			return Occurrence{}, err
+		}
 	}
 	if c.bs == "pending" {
 		if len(c.performers) > 0 {

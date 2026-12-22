@@ -32,6 +32,14 @@ type ChoreService interface {
 	RemoveAbsence(ctx context.Context, a records.Actor, id string) error
 	Absences(ctx context.Context, a records.Actor) ([]chores.Absence, error)
 	Pending(ctx context.Context, a records.Actor) ([]chores.PendingCredit, error)
+	Offer(ctx context.Context, a records.Actor, occID, recipient string, amount int, note, changeID string) (chores.Trade, error)
+	Trades(ctx context.Context, a records.Actor) ([]chores.Trade, error)
+	AcceptTrade(ctx context.Context, a records.Actor, id string) (chores.Trade, error)
+	DeclineTrade(ctx context.Context, a records.Actor, id string) (chores.Trade, error)
+	WithdrawTrade(ctx context.Context, a records.Actor, id string) (chores.Trade, error)
+	ApproveTrade(ctx context.Context, a records.Actor, id string) (chores.Trade, error)
+	RejectTrade(ctx context.Context, a records.Actor, id, reason string) (chores.Trade, error)
+	ReverseTrade(ctx context.Context, a records.Actor, id, reason string) (chores.Trade, error)
 	ApproveCompletion(ctx context.Context, a records.Actor, id string) (chores.Occurrence, error)
 	DeclineCompletion(ctx context.Context, a records.Actor, id, reason string) (chores.Occurrence, error)
 }
@@ -101,6 +109,12 @@ func apiOccurrence(o chores.Occurrence) ChoreOccurrence {
 		out.History = &h
 	}
 	return out
+}
+
+func apiTrade(t chores.Trade) ChoreTrade {
+	return ChoreTrade{Id: t.ID, OccurrenceId: t.OccurrenceID, ChoreId: t.ChoreID, Title: t.Title, Offerer: t.Offerer, Recipient: t.Recipient, Amount: bonusPtr(t.Amount),
+		Status: ChoreTradeStatus(t.Status), NeedsGuardian: t.NeedsGuardian, Note: optional(t.Note), CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt,
+		DecidedBy: optional(t.DecidedBy), DecidedAt: optional(t.DecidedAt), Responsible: t.Responsible}
 }
 
 func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
@@ -417,4 +431,76 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 		o, err := cs.DeclineCompletion(r.Context(), a, r.PathValue("occurrenceId"), in.Reason)
 		reply(w, o, err)
 	}))
+	tradeReply := func(w http.ResponseWriter, status int, t chores.Trade, err error) {
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, status, apiTrade(t))
+	}
+	mux.HandleFunc("GET /v1/groups/{groupId}/chores/trades", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := cs.Trades(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChoreTradeList{Trades: make([]ChoreTrade, 0, len(list))}
+		for _, t := range list {
+			out.Trades = append(out.Trades, apiTrade(t))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/trade", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in OfferChoreTradeRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		amount, note := 0, ""
+		if in.Amount != nil {
+			amount = *in.Amount
+		}
+		if in.Note != nil {
+			note = *in.Note
+		}
+		t, err := cs.Offer(r.Context(), a, r.PathValue("occurrenceId"), in.Recipient, amount, note, in.ChangeId)
+		tradeReply(w, http.StatusCreated, t, err)
+	}))
+	simple := func(action string, do func(ctx context.Context, a records.Actor, id string) (chores.Trade, error)) {
+		mux.HandleFunc("POST /v1/groups/{groupId}/chores/trades/{tradeId}/"+action, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, true)
+			if !ok {
+				return
+			}
+			t, err := do(r.Context(), a, r.PathValue("tradeId"))
+			tradeReply(w, http.StatusOK, t, err)
+		}))
+	}
+	simple("accept", cs.AcceptTrade)
+	simple("decline", cs.DeclineTrade)
+	simple("withdraw", cs.WithdrawTrade)
+	simple("approve", cs.ApproveTrade)
+	withReason := func(action string, do func(ctx context.Context, a records.Actor, id, reason string) (chores.Trade, error)) {
+		mux.HandleFunc("POST /v1/groups/{groupId}/chores/trades/{tradeId}/"+action, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, true)
+			if !ok {
+				return
+			}
+			var in ReasonRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			t, err := do(r.Context(), a, r.PathValue("tradeId"), in.Reason)
+			tradeReply(w, http.StatusOK, t, err)
+		}))
+	}
+	withReason("reject", cs.RejectTrade)
+	withReason("reverse", cs.ReverseTrade)
 }

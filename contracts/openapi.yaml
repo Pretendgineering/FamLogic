@@ -5639,6 +5639,455 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/trades:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChoreTrades
+      summary: List chore trades
+      description: Newest first. Everyone sees the trades they are part of; someone with the assign grant sees all.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTradeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/trade:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: offerChoreTrade
+      summary: Offer a chore I hold to someone
+      description: Only a chore with one named person can be traded, and only by the person holding it. The offer lasts 48 hours or until the deadline. The same change id gives the same offer back. Until the trade is effective the offerer stays responsible.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferChoreTradeRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTrade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No longer open, or already offered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/trades/{tradeId}/accept:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tradeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: acceptChoreTrade
+      summary: Accept a trade offered to me
+      description: Both agreeing is enough between adults. When either person is a managed child (has no assign grant) it waits for a guardian and the original assignment stands.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTrade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No longer open, or already offered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/trades/{tradeId}/decline:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tradeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: declineChoreTrade
+      summary: Decline a trade offered to me
+      description: The recipient only.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTrade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No longer open, or already offered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/trades/{tradeId}/withdraw:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tradeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: withdrawChoreTrade
+      summary: Withdraw my offer
+      description: The offerer, until it takes effect. An old screen cannot accept it afterwards.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTrade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No longer open, or already offered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/trades/{tradeId}/approve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tradeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: approveChoreTrade
+      summary: Approve an accepted trade
+      description: Needs the assign grant. The occurrence is checked again. If it is done, missed or no longer the offerer's, the trade is void and nothing moves.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTrade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No longer open, or already offered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/trades/{tradeId}/reject:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tradeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: rejectChoreTrade
+      summary: Reject an accepted trade
+      description: Needs the assign grant and a reason. The original assignment and all balances stand.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTrade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No longer open, or already offered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/trades/{tradeId}/reverse:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tradeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: reverseChoreTrade
+      summary: Give an effective trade back
+      description: Needs the assign grant and a reason. Only while the occurrence is still open.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreTrade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No longer open, or already offered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -7590,3 +8039,43 @@ components:
         memberId: {type: string}
         reason: {type: string, maxLength: 300, description: Required for a deduction.}
         changeId: {type: string}
+    ChoreTrade:
+      type: object
+      required: [id, occurrenceId, choreId, title, offerer, recipient, status, needsGuardian, createdAt, expiresAt, responsible]
+      properties:
+        id: {type: string}
+        occurrenceId: {type: string}
+        choreId: {type: string}
+        title: {type: string}
+        offerer: {type: string}
+        recipient: {type: string}
+        amount: {type: integer, description: Stars the offerer pays the person who does it. They move on a verified completion}
+        status: {type: string, enum: [offered, accepted, effective, declined, withdrawn, expired, rejected, void, reversed]}
+        needsGuardian: {type: boolean}
+        note: {type: string}
+        createdAt: {type: string}
+        expiresAt: {type: string}
+        decidedBy: {type: string}
+        decidedAt: {type: string}
+        responsible: {type: string, description: Who holds the occurrence now; the offerer until the trade is effective}
+    ChoreTradeList:
+      type: object
+      required: [trades]
+      properties:
+        trades:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoreTrade'
+    OfferChoreTradeRequest:
+      type: object
+      required: [recipient, changeId]
+      properties:
+        recipient: {type: string}
+        amount: {type: integer, minimum: 0, maximum: 1000}
+        note: {type: string, maxLength: 300}
+        changeId: {type: string}
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, maxLength: 300}

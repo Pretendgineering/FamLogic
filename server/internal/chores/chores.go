@@ -496,6 +496,9 @@ func (s *Service) Sweep(ctx context.Context) error {
 			}
 		}
 	}
+	if err := s.expireTrades(ctx); err != nil {
+		return err
+	}
 	return s.fallbacks(ctx)
 }
 
