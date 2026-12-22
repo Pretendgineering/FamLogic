@@ -1452,6 +1452,31 @@ type AdjustStarsRequest struct {
 	Reason   string `json:"reason"`
 }
 
+// AppPassword defines model for AppPassword.
+type AppPassword struct {
+	CreatedAt  time.Time  `json:"createdAt"`
+	Id         string     `json:"id"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	Name       string     `json:"name"`
+}
+
+// AppPasswordCreated defines model for AppPasswordCreated.
+type AppPasswordCreated struct {
+	AppPassword AppPassword `json:"appPassword"`
+
+	// DavPath The calendar address on this server (put the server's own address in front of it).
+	DavPath string `json:"davPath"`
+
+	// Secret Shown once. Use it as the password in the calendar app.
+	Secret   string `json:"secret"`
+	Username string `json:"username"`
+}
+
+// AppPasswordList defines model for AppPasswordList.
+type AppPasswordList struct {
+	AppPasswords []AppPassword `json:"appPasswords"`
+}
+
 // AssignTaskRequest defines model for AssignTaskRequest.
 type AssignTaskRequest struct {
 	Assignees    []string `json:"assignees"`
@@ -2074,6 +2099,12 @@ type ConvertTaskResult struct {
 	Applied bool        `json:"applied"`
 	Plan    ConvertPlan `json:"plan"`
 	Task    *Task       `json:"task,omitempty"`
+}
+
+// CreateAppPasswordRequest defines model for CreateAppPasswordRequest.
+type CreateAppPasswordRequest struct {
+	// Name The app it is for, such as "Phone calendar".
+	Name string `json:"name"`
 }
 
 // CreateCalendarEventRequest defines model for CreateCalendarEventRequest.
@@ -3312,6 +3343,9 @@ type ListTasksParamsTab string
 type PreviewChoreParams struct {
 	Count *int `form:"count,omitempty" json:"count,omitempty"`
 }
+
+// CreateAppPasswordJSONRequestBody defines body for CreateAppPassword for application/json ContentType.
+type CreateAppPasswordJSONRequestBody = CreateAppPasswordRequest
 
 // OpenCareCardJSONRequestBody defines body for OpenCareCard for application/json ContentType.
 type OpenCareCardJSONRequestBody = OpenCareCardRequest

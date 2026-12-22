@@ -133,6 +133,9 @@ func writeEvent(b *icsWriter, e Event, stamp time.Time) {
 	if e.Location != "" {
 		b.prop("LOCATION", e.Location)
 	}
+	for _, x := range e.Extra {
+		b.line(x)
+	}
 	writeAlarms(b, e)
 	b.line("END:VEVENT")
 

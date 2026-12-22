@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"github.com/pretendgineering/famlogic/server/internal/caldav"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -24,6 +25,7 @@ type calFx struct {
 	mem        map[string]string
 	g          string
 	cal        *calendar.Service
+	ids        *identity.Service
 }
 
 func newCalFx(t *testing.T) *calFx {
@@ -66,12 +68,12 @@ func newCalFx(t *testing.T) *calFx {
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
 	calSvc := &calendar.Service{DB: db, Records: rs}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Calendar: calSvc})
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Calendar: calSvc, CalDAV: &caldav.Handler{Cal: calSvc, Auth: svc}})
 	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	g := "/v1/groups/" + cedar.GroupID
-	return &calFx{h: h, jt: jt, rt: rt, ct: ct, mem: mem, g: g, cal: calSvc}
+	return &calFx{h: h, jt: jt, rt: rt, ct: ct, mem: mem, g: g, cal: calSvc, ids: svc}
 }
 
 func TestCalendarSharingAPI(t *testing.T) {
