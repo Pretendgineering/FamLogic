@@ -240,4 +240,18 @@ class ShellFlowTest {
         assertEquals("Enter the server address first, or paste the whole invitation link.", m.state.value.error)
         assertTrue(m.state.value.screen is Screen.NeedsServer)
     }
+
+    @Test
+    fun joiningAnInvitationThatNeedsApprovalSaysSoOnTheGroupsTab() {
+        val backend = FakeBackend(start = StartState.NeedsSignIn).apply { joinSuspended = true }
+        val (_, m) = signInScreen(backend)
+        m.openInvitation("abc123")
+        rule.waitForIdle()
+        m.joinNew("ada", "a long enough password", "Ada")
+        rule.waitForIdle()
+        assertEquals(Section.Groups, m.state.value.section)
+        rule.onNodeWithText("A group admin has to approve you", substring = true).assertExists()
+        // The waiting group cannot be opened yet.
+        assertEquals("g1", m.state.value.activeGroupId)
+    }
 }
