@@ -73,6 +73,11 @@ areas:
   - id: board
     label: "Bulletin board"
     actions: [view, interact, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+  # The feed area (Proposed, S21): view reads the feed, interact reacts and comments, create_shared posts,
+  # delete_shared removes anyone's post, manage_area sets retention and categories. Its presets copy the board's.
+  - id: feed
+    label: "Family Feed"
+    actions: [view, interact, create_shared, edit_own, delete_own, delete_shared, restore, manage_area]
   - id: chores
     label: "Chores"
     actions: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
@@ -116,6 +121,7 @@ presets:
     grants:
       calendar: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, restore]
       board: [view, interact, create_shared, edit_own, edit_shared, delete_own, restore]
+      feed: [view, interact, create_shared, edit_own, delete_own, restore]
       tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       tools: [view]
       timers: [view, create_personal, create_shared, edit_shared]
@@ -131,6 +137,7 @@ presets:
     grants:
       calendar: [view, interact, create_personal, edit_own, delete_own, restore]
       board: [view, interact, edit_own, delete_own, restore]
+      feed: [view, interact, edit_own, delete_own, restore]
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
@@ -146,6 +153,7 @@ presets:
     grants:
       calendar: [view, interact, create_personal, edit_own]
       board: [view, interact]
+      feed: [view, interact]
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
@@ -161,6 +169,7 @@ presets:
     grants:
       calendar: [view]
       board: [view]
+      feed: [view]
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
@@ -174,6 +183,7 @@ presets:
     grants:
       calendar: [view, interact]
       board: [view, interact]
+      feed: [view, interact]
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]

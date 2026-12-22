@@ -138,6 +138,20 @@
       ]
     },
     {
+      "id": "feed",
+      "label": "Family Feed",
+      "actions": [
+        "view",
+        "interact",
+        "create_shared",
+        "edit_own",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "chores",
       "label": "Chores",
       "actions": [
@@ -279,6 +293,14 @@
           "delete_own",
           "restore"
         ],
+        "feed": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "tasks": [
           "view",
           "complete",
@@ -366,6 +388,13 @@
           "delete_own",
           "restore"
         ],
+        "feed": [
+          "view",
+          "interact",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "tasks": [
           "view",
           "complete",
@@ -428,6 +457,10 @@
           "view",
           "interact"
         ],
+        "feed": [
+          "view",
+          "interact"
+        ],
         "tasks": [
           "view",
           "complete"
@@ -476,6 +509,9 @@
         "board": [
           "view"
         ],
+        "feed": [
+          "view"
+        ],
         "tasks": [
           "view",
           "complete"
@@ -513,6 +549,10 @@
           "interact"
         ],
         "board": [
+          "view",
+          "interact"
+        ],
+        "feed": [
           "view",
           "interact"
         ],
