@@ -106,6 +106,19 @@ func TestPantryAndHandoffAPI(t *testing.T) {
 	if rec := do(h, "POST", "/v1/groups/"+cedar.GroupID+"/meals/send-to-checklist", rt1.Token, map[string]any{"taskId": "nope", "from": "2026-12-21"}); rec.Code != 404 {
 		t.Fatalf("an unknown checklist: %d %s", rec.Code, rec.Body.String())
 	}
+	cooks := "/v1/groups/" + cedar.GroupID + "/meals/cooks"
+	if rec := do(h, "PUT", cooks, ct.Token, map[string]any{"choreId": ""}); rec.Code != 403 {
+		t.Fatalf("a child linked the cook rotation: %d", rec.Code)
+	}
+	if rec := do(h, "POST", cooks+"/fill", rt1.Token, map[string]any{"from": "2026-12-21"}); rec.Code != 400 {
+		t.Fatalf("filling cooks before linking a rotation: %d %s", rec.Code, rec.Body.String())
+	}
+	var cc MealCookChore
+	rec = do(h, "GET", cooks, ct.Token, nil)
+	read(rec.Body.Bytes(), &cc)
+	if rec.Code != 200 || cc.ChoreId != "" {
+		t.Fatalf("no rotation linked yet: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := do(h, "DELETE", g+"/"+it.Id, rt1.Token, nil); rec.Code != 204 {
 		t.Fatalf("retire: %d", rec.Code)
 	}

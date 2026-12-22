@@ -22,6 +22,9 @@
   let sendTo = $state('');
   let onlyShort = $state(true);
   let sent = $state('');
+  let chores = $state<Task[]>([]);
+  let cookChore = $state('');
+  let cooksSaid = $state('');
   let error = $state('');
   let busy = $state('');
   const days = $derived(weekDays(start));
@@ -51,7 +54,21 @@
     api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
     api.recipes(group.groupId).then((r) => (recipes = r.recipes)).catch(() => {});
     api.tasks(group.groupId, 'checklists').then((r) => (checklists = r.tasks)).catch(() => {});
+    api.tasks(group.groupId, 'chores').then((r) => (chores = r.tasks)).catch(() => {});
+    api.mealCookChore(group.groupId).then((r) => (cookChore = r.choreId)).catch(() => {});
   });
+
+  async function linkCooks() {
+    cooksSaid = '';
+    await act('cooklink', () => api.setMealCookChore(group.groupId, cookChore));
+  }
+  async function fillCooks() {
+    cooksSaid = '';
+    await act('cookfill', async () => {
+      const r = await api.fillMealCooks(group.groupId, days[0], 7);
+      cooksSaid = r.set === 0 ? 'Every meal this week already has a cook.' : `Chose a cook for ${r.set} ${r.set === 1 ? 'meal' : 'meals'}.`;
+    });
+  }
 
   async function send() {
     sent = '';
@@ -214,6 +231,22 @@
         {/each}
       </div>
     {/each}
+    {#if chores.length > 0}
+      <div class="send">
+        <h3 class="dayname">Cooks</h3>
+        <label class="f">Take turns using the rotation of
+          <select bind:value={cookChore} onchange={() => void linkCooks()}>
+            <option value="">No rotation, choose cooks by hand</option>
+            {#each chores as c (c.id)}<option value={c.id}>{c.title}</option>{/each}
+          </select>
+        </label>
+        {#if cookChore}
+          <Button variant="secondary" disabled={busy === 'cookfill'} onclick={() => void fillCooks()}>Choose cooks for this week</Button>
+          <p class="quiet">Meals that already have a cook keep it.</p>
+        {/if}
+        {#if cooksSaid}<p class="quiet" role="status">{cooksSaid}</p>{/if}
+      </div>
+    {/if}
     <h3 class="dayname">Shopping preview for the week</h3>
     {#if preview.length === 0}
       <p class="quiet">Nothing to buy yet. Plan a meal with a recipe to see what it needs.</p>

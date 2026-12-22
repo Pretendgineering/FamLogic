@@ -27,6 +27,7 @@ const lines = [];
 page.on('console', (m) => lines.push(m.text()));
 const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
 const dayOf = (n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let linked = '';
 let meals = [{ id: 'ml1', day: dayOf(1), slot: 'Dinner', title: 'Soup', servings: 4 }];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
@@ -43,6 +44,10 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/meals/slots') return json({ slots: ['Breakfast', 'Lunch', 'Dinner'] });
   if (u.pathname === '/v1/groups/g1/meals/shopping-preview') return json({ lines: [] });
   if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'GET') return json({ meals });
+  if (u.pathname === '/v1/groups/g1/tasks' && u.searchParams.get('tab') === 'chores') return json({ tasks: [{ id: 'ch1', title: 'Cooking' }] });
+  if (u.pathname === '/v1/groups/g1/meals/cooks' && req.method() === 'GET') return json({ choreId: linked });
+  if (u.pathname === '/v1/groups/g1/meals/cooks' && req.method() === 'PUT') { linked = req.postDataJSON().choreId; calls.push(`LINK ${linked}`); return json({ choreId: linked }); }
+  if (u.pathname === '/v1/groups/g1/meals/cooks/fill') { calls.push('FILL'); return json({ set: 1 }); }
   const m = u.pathname.match(/^\/v1\/groups\/g1\/meals\/(ml\d)$/);
   if (m && req.method() === 'PATCH') {
     const b = req.postDataJSON();
@@ -74,6 +79,12 @@ await page.locator('.meals .chip', { hasText: 'Soup' }).focus();
 await page.keyboard.press('Alt+ArrowLeft');
 await page.waitForTimeout(400);
 check(calls.includes(`PATCH ${dayOf(2)}|Dinner`), `Alt and an arrow moves the meal: ${calls.join(',')}`);
+await page.selectOption('.meals select >> nth=0', 'ch1');
+await page.waitForSelector('.meals button:has-text("Choose cooks for this week")');
+check(calls.includes('LINK ch1'), 'choosing a chore links its rotation');
+await page.click('.meals button:has-text("Choose cooks for this week")');
+await page.waitForSelector('.meals [role=status] >> text=Chose a cook for 1 meal');
+check(calls.includes('FILL'), 'filling cooks was sent');
 await browser.close();
 server.close();
 if (failures.length) { console.error(failures.join('\n') + '\n' + lines.join('\n')); process.exit(1); }

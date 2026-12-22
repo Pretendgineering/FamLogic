@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/pantry"
@@ -26,6 +27,9 @@ type PantryService interface {
 // MealHandoff sends the plan's ingredients to a checklist.
 type MealHandoff interface {
 	SendToChecklist(ctx context.Context, a records.Actor, taskID, from string, days int, onlyShort bool) (int, int, error)
+	CookChore(ctx context.Context, a records.Actor) (string, error)
+	LinkCookChore(ctx context.Context, a records.Actor, choreID string) error
+	FillCooks(ctx context.Context, a records.Actor, from string, days int) (int, error)
 }
 
 func apiPantryItem(i pantry.Item) PantryItem {
@@ -36,11 +40,11 @@ func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, 
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		switch {
-		case errors.Is(err, pantry.ErrNotFound), errors.Is(err, meals.ErrNotFound), errors.Is(err, tasks.ErrNotFound):
+		case errors.Is(err, pantry.ErrNotFound), errors.Is(err, meals.ErrNotFound), errors.Is(err, tasks.ErrNotFound), errors.Is(err, chores.ErrNotFound):
 			writeError(w, http.StatusNotFound, "not found")
 		case errors.Is(err, pantry.ErrNotAllowed), errors.Is(err, meals.ErrNotAllowed), errors.Is(err, tasks.ErrNotAllowed):
 			writeError(w, http.StatusForbidden, "you cannot do that here")
-		case errors.Is(err, pantry.ErrBad), errors.Is(err, meals.ErrBad), errors.Is(err, tasks.ErrBad), errors.Is(err, records.ErrBadInput):
+		case errors.Is(err, pantry.ErrBad), errors.Is(err, meals.ErrBad), errors.Is(err, tasks.ErrBad), errors.Is(err, chores.ErrBad), errors.Is(err, records.ErrBadInput):
 			writeError(w, http.StatusBadRequest, err.Error())
 		default:
 			writeError(w, http.StatusInternalServerError, "something went wrong")
@@ -159,6 +163,42 @@ func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, 
 		writeJSON(w, http.StatusOK, apiPantryItem(it))
 	})
 	if mh != nil {
+		cooks := "/v1/groups/{groupId}/meals/cooks"
+		route("GET "+cooks, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			c, err := mh.CookChore(r.Context(), a)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, MealCookChore{ChoreId: c})
+		})
+		route("PUT "+cooks, true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in MealCookChore
+			if !decode(w, r, &in) {
+				return
+			}
+			if err := mh.LinkCookChore(r.Context(), a, in.ChoreId); err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, in)
+		})
+		route("POST "+cooks+"/fill", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in FillMealCooksRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			days := 7
+			if in.Days != nil {
+				days = *in.Days
+			}
+			n, err := mh.FillCooks(r.Context(), a, in.From, days)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, FillMealCooksResult{Set: n})
+		})
 		route("POST /v1/groups/{groupId}/meals/send-to-checklist", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			var in SendToChecklistRequest
 			if !decode(w, r, &in) {
