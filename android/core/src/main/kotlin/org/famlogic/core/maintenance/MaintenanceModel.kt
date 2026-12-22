@@ -106,6 +106,8 @@ object MaintenanceWords {
 }
 
 interface MaintenanceBackend {
+    /** What is due or overdue across the assets this person can see, for the Maintenance due tile. */
+    suspend fun due(groupId: String): List<org.famlogic.core.api.models.MaintenanceDueItem> = emptyList()
     suspend fun assets(groupId: String): List<MaintenanceAsset>
     suspend fun detail(groupId: String, assetId: String): MaintenanceAssetDetail
     suspend fun addAsset(groupId: String, kind: CreateMaintenanceAssetRequest.Kind, name: String, location: String, meter: MaintenanceMeterInput?): MaintenanceAsset
@@ -145,6 +147,7 @@ object NoMaintenanceBackend : MaintenanceBackend {
 
 class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : MaintenanceBackend {
     private val api = MaintenanceApi(baseUrl, client)
+    override suspend fun due(groupId: String) = guarded { api.listMaintenanceDue(groupId).items }
     override suspend fun renewals(groupId: String, assetId: String) = guarded { api.listMaintenanceRenewals(groupId, assetId).renewals }
     override suspend fun addRenewal(groupId: String, assetId: String, request: AddMaintenanceRenewalRequest) { guarded { api.addMaintenanceRenewal(groupId, assetId, request) } }
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest) { guarded { api.renewMaintenanceRenewal(groupId, assetId, renewalId, request) } }
