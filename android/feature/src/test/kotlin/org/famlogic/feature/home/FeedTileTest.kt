@@ -31,7 +31,7 @@ class FeedTileTest {
     @get:Rule val rule = createComposeRule()
     private var opened = 0
 
-    private fun post(id: String, text: String) = FeedPost(id = id, revision = 1, author = "m1", text = text, pinned = false, posted = OffsetDateTime.parse("2026-12-22T10:00:00Z"), canRemove = true)
+    private fun post(id: String, text: String) = FeedPost(id = id, revision = 1, author = "m1", text = text, pinned = false, posted = OffsetDateTime.parse("2026-12-22T10:00:00Z"), canRemove = true, comments = 0, reactions = emptyList())
     private fun home(feed: FeedState, w: Int = 4) {
         val grid = HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, listOf(TileItem("a", "feed", w, 2, 0, 0)))
         val editor = HomeEditor({ null }, CoroutineScope(Dispatchers.Unconfined))

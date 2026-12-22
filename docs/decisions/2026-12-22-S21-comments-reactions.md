@@ -1,0 +1,1 @@
+| 2026-12-22 | S21 task 7 (Proposed engineering choices): comments and a fixed set of six reactions are records of the feed family shared like the post; they need the interact permission and people can always take back their own; Activity entries are kept 90 days. | Spec 06M and 06N implementation notes; `server/internal/feed/talk.go` |

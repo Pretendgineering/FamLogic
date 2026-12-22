@@ -49,6 +49,13 @@ type ActivityPage struct {
 	Next  int64
 }
 
+// ActivityRetention is how long automated activity stays in the Feed: 90 days
+// for everything shown today (spec 06N; its 30-day window for chore and routine
+// completions and 7 days for location apply when those join). Only the Feed
+// entry ages out; the source record is never touched. Proposed to be set per
+// group later.
+const ActivityRetention = 90 * 24 * time.Hour
+
 // MaxActivityPage bounds a page.
 const MaxActivityPage = 50
 
@@ -67,6 +74,7 @@ func (s *Service) Activity(ctx context.Context, a Actor, before int64, limit int
 	var page ActivityPage
 	seen := map[string]bool{}
 	cursor := before
+	cutoff := s.now().Add(-ActivityRetention)
 	for round := 0; round < 10 && len(page.Items) < limit; round++ {
 		changes, next, err := s.Records.ChangesBefore(ctx, a, cursor, limit*2)
 		if err != nil {
@@ -74,6 +82,11 @@ func (s *Service) Activity(ctx context.Context, a Actor, before int64, limit int
 		}
 		for _, c := range changes {
 			cursor = c.Seq
+			if c.At.Before(cutoff) {
+				// The journal runs in time order, so everything further back is older still.
+				page.Next = 0
+				return page, nil
+			}
 			if seen[c.RecordID] {
 				continue
 			}

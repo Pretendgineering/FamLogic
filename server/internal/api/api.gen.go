@@ -1096,6 +1096,36 @@ func (e FeedActivityKind) Valid() bool {
 	}
 }
 
+// Defines values for FeedReactionKind.
+const (
+	Laugh  FeedReactionKind = "laugh"
+	Like   FeedReactionKind = "like"
+	Love   FeedReactionKind = "love"
+	Sad    FeedReactionKind = "sad"
+	Thanks FeedReactionKind = "thanks"
+	Wow    FeedReactionKind = "wow"
+)
+
+// Valid indicates whether the value is a known member of the FeedReactionKind enum.
+func (e FeedReactionKind) Valid() bool {
+	switch e {
+	case Laugh:
+		return true
+	case Like:
+		return true
+	case Love:
+		return true
+	case Sad:
+		return true
+	case Thanks:
+		return true
+	case Wow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FillUpUnit.
 const (
 	FillUpUnitGalUk FillUpUnit = "gal_uk"
@@ -3636,6 +3666,12 @@ type CreateCareCardRequest struct {
 	Template   *string        `json:"template,omitempty"`
 }
 
+// CreateFeedCommentRequest defines model for CreateFeedCommentRequest.
+type CreateFeedCommentRequest struct {
+	ChangeId string `json:"changeId"`
+	Text     string `json:"text"`
+}
+
 // CreateFeedPostRequest defines model for CreateFeedPostRequest.
 type CreateFeedPostRequest struct {
 	ChangeId string     `json:"changeId"`
@@ -3986,27 +4022,62 @@ type FeedActivityList struct {
 	Next *int64 `json:"next,omitempty"`
 }
 
+// FeedComment defines model for FeedComment.
+type FeedComment struct {
+	// Author The author's membership id.
+	Author    string    `json:"author"`
+	CanRemove bool      `json:"canRemove"`
+	Id        string    `json:"id"`
+	PostId    string    `json:"postId"`
+	Posted    time.Time `json:"posted"`
+	Text      string    `json:"text"`
+}
+
+// FeedCommentList defines model for FeedCommentList.
+type FeedCommentList struct {
+	Comments []FeedComment `json:"comments"`
+}
+
 // FeedPost defines model for FeedPost.
 type FeedPost struct {
 	// Author The author's membership id.
 	Author string `json:"author"`
 
 	// CanRemove Whether I may remove this post. The server still checks every request.
-	CanRemove bool       `json:"canRemove"`
-	Expires   *time.Time `json:"expires,omitempty"`
-	Id        string     `json:"id"`
-	Pinned    bool       `json:"pinned"`
-	Posted    time.Time  `json:"posted"`
-	Revision  int        `json:"revision"`
-	Text      string     `json:"text"`
+	CanRemove bool `json:"canRemove"`
+
+	// Comments How many comments the post has.
+	Comments int        `json:"comments"`
+	Expires  *time.Time `json:"expires,omitempty"`
+	Id       string     `json:"id"`
+	Pinned   bool       `json:"pinned"`
+	Posted   time.Time  `json:"posted"`
+
+	// Reactions How many people left each reaction, in a fixed order, and whether I am one of them.
+	Reactions []FeedReaction `json:"reactions"`
+	Revision  int            `json:"revision"`
+	Text      string         `json:"text"`
 }
 
 // FeedPostList defines model for FeedPostList.
 type FeedPostList struct {
+	// CanInteract Whether I may comment and react.
+	CanInteract bool `json:"canInteract"`
+
 	// CanPost Whether I may post to the feed.
 	CanPost bool       `json:"canPost"`
 	Posts   []FeedPost `json:"posts"`
 }
+
+// FeedReaction defines model for FeedReaction.
+type FeedReaction struct {
+	Count int              `json:"count"`
+	Kind  FeedReactionKind `json:"kind"`
+	Mine  bool             `json:"mine"`
+}
+
+// FeedReactionKind defines model for FeedReaction.Kind.
+type FeedReactionKind string
 
 // FillMealCooksRequest defines model for FillMealCooksRequest.
 type FillMealCooksRequest struct {
@@ -6380,6 +6451,9 @@ type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
 
 // CreateFeedPostJSONRequestBody defines body for CreateFeedPost for application/json ContentType.
 type CreateFeedPostJSONRequestBody = CreateFeedPostRequest
+
+// CreateFeedCommentJSONRequestBody defines body for CreateFeedComment for application/json ContentType.
+type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest

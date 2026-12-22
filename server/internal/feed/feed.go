@@ -55,6 +55,9 @@ type Post struct {
 	Posted   time.Time
 	// CanRemove says whether this member may remove the post: their own, or anyone's with delete_shared.
 	CanRemove bool
+	// Comments is how many comments the post has; Reactions says how many people left each reaction.
+	Comments  int
+	Reactions []ReactionCount
 }
 
 // PostInput is a new post. Pinned and Expires need the same permission as
@@ -124,6 +127,7 @@ func (s *Service) Posts(ctx context.Context, a Actor, before time.Time, limit in
 	if err != nil {
 		return nil, err
 	}
+	comments, reactions := tally(recs, me)
 	var out []Post
 	for _, r := range recs {
 		if k, _ := r.Payload["kind"].(string); k != "post" {
@@ -131,6 +135,7 @@ func (s *Service) Posts(ctx context.Context, a Actor, before time.Time, limit in
 		}
 		p := postOf(r)
 		p.CanRemove = (p.Author == me && own) || others
+		p.Comments, p.Reactions = comments[p.ID], reactions[p.ID]
 		if p.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, p.Expires); err == nil && !t.After(now) {
 				continue

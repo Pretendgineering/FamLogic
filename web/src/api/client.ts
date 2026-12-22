@@ -105,6 +105,8 @@ export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
 export type FeedPost = components['schemas']['FeedPost'];
 export type FeedActivity = components['schemas']['FeedActivity'];
+export type FeedComment = components['schemas']['FeedComment'];
+export type FeedReactionKind = components['schemas']['FeedReaction']['kind'];
 export type Board = components['schemas']['Board'];
 export type BoardNotice = components['schemas']['BoardNotice'];
 export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
@@ -258,7 +260,7 @@ export class Api {
     if (before) q.set('before', before);
     if (limit) q.set('limit', String(limit));
     const qs = q.toString();
-    return this.call<{ posts: FeedPost[]; canPost: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
+    return this.call<{ posts: FeedPost[]; canPost: boolean; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
   };
   feedActivity = (groupId: string, before?: number, limit?: number) => {
     const q = new URLSearchParams();
@@ -267,6 +269,11 @@ export class Api {
     const qs = q.toString();
     return this.call<{ items: FeedActivity[]; next?: number }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/activity${qs ? `?${qs}` : ''}`);
   };
+  feedComments = (groupId: string, postId: string) => this.call<{ comments: FeedComment[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}/comments`);
+  createFeedComment = (groupId: string, postId: string, body: components['schemas']['CreateFeedCommentRequest']) => this.call<FeedComment>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}/comments`, body);
+  deleteFeedComment = (groupId: string, commentId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/comments/${encodeURIComponent(commentId)}`);
+  addFeedReaction = (groupId: string, postId: string, kind: FeedReactionKind) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}/reactions/${kind}`);
+  removeFeedReaction = (groupId: string, postId: string, kind: FeedReactionKind) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}/reactions/${kind}`);
   createFeedPost = (groupId: string, body: components['schemas']['CreateFeedPostRequest']) => this.call<FeedPost>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts`, body);
   deleteFeedPost = (groupId: string, postId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}`);
   boards = (groupId: string) => this.call<{ boards: Board[]; canMakeShared: boolean; canMakePrivate: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards`);
