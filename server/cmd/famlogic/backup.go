@@ -43,6 +43,7 @@ func backupCommand(ctx context.Context, in io.Reader, out, errOut io.Writer, arg
 		return fail("%s", err)
 	}
 	dbPath := filepath.Join(layout.DB, "famlogic.db")
+	src := backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}
 	if args[0] == "restore" {
 		if _, err := os.Stat(filepath.Join(cfg.KeyDir, crypto.BackupKeyFile)); err != nil {
 			return fail("the key mount has no backup key yet. On a new host run `famlogic kit import` with your recovery kit first")
@@ -87,12 +88,12 @@ func backupCommand(ctx context.Context, in io.Reader, out, errOut io.Writer, arg
 		if toStdout {
 			// The sealed archive goes to the caller (for an off-box copy); the
 			// message goes to stderr so the archive stays clean.
-			if err := backup.Create(ctx, db, key, out); err != nil {
+			if err := backup.Create(ctx, db, key, out, src); err != nil {
 				return fail("%s", err)
 			}
 			return 0, true
 		}
-		p, err := backup.CreateInDir(ctx, db, key, layout.Backups, time.Now())
+		p, err := backup.CreateInDir(ctx, db, key, layout.Backups, time.Now(), src)
 		if err != nil {
 			return fail("%s", err)
 		}
@@ -101,16 +102,16 @@ func backupCommand(ctx context.Context, in io.Reader, out, errOut io.Writer, arg
 		if len(args) != 2 {
 			return fail("usage: famlogic restore <archive file, or - to read it from standard input>")
 		}
-		src := in
+		in2 := in
 		if args[1] != "-" {
 			f, err := os.Open(args[1])
 			if err != nil {
 				return fail("%s", err)
 			}
 			defer f.Close()
-			src = f
+			in2 = f
 		}
-		if err := backup.Restore(ctx, src, key, dbPath, time.Now()); err != nil {
+		if err := backup.Restore(ctx, in2, key, dbPath, src, time.Now()); err != nil {
 			return fail("%s", err)
 		}
 		fmt.Fprintln(out, "restored. Outbound channels stay held until a Server Admin has reviewed the restore.")

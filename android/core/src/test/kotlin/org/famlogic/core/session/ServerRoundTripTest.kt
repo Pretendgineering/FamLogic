@@ -211,6 +211,9 @@ class ServerRoundTripTest {
         val chores = b.chores
         assertTrue(chores.occurrences(gid, false).isEmpty())
         assertTrue(chores.trades(gid).isEmpty())
+        val routineBook = b.routines.book(gid, groups.single().membershipId)
+        assertTrue(routineBook.runs.isEmpty() && routineBook.bank.isEmpty())
+        assertTrue(routineBook.canManage)
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
             org.famlogic.core.api.models.CalendarShareRule("*", level = org.famlogic.core.api.models.CalendarShareRule.Level.view),

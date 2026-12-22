@@ -1892,6 +1892,189 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/server/backup-destinations:
+    get:
+      operationId: listBackupDestinations
+      summary: Where backups are copied to
+      description: Needs Server Admin Mode. Every destination with the result of its last copy. Transfer and verification are separate outcomes.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestinationList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createBackupDestination
+      summary: Add a place to copy backups to
+      description: Needs Server Admin Mode. A folder on another disk, a mounted network share or a USB drive. The folder must already exist (a missing drive stays missing) and may not be inside the data or key folders.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupDestinationInput'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestination'
+        '400':
+          description: The folder or a number is not acceptable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/backup-destinations/{destinationId}:
+    parameters:
+      - name: destinationId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: updateBackupDestination
+      summary: Change a destination
+      description: Needs Server Admin Mode.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupDestinationInput'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestination'
+        '400':
+          description: Not acceptable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such destination.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteBackupDestination
+      summary: Forget a destination
+      description: Needs Server Admin Mode. The backups already there are left alone.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such destination.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/backup-destinations/{destinationId}/run:
+    parameters:
+      - name: destinationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: runBackupDestination
+      summary: Copy the newest backup there now
+      description: Needs Server Admin Mode. Copies, then opens the copy with the backup key. A copy that arrived but cannot be opened is reported as a failed verification.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestination'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such destination.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/recovery-kit:
     get:
       operationId: recoveryKitStatus
@@ -3240,6 +3423,448 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PetCareConflict'
+  /v1/groups/{groupId}/contacts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listContacts
+      summary: Contacts I can see
+      description: "Personal contacts of my own and those shared with me. Notes appear only on contacts I wrote."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Name order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createContact
+      summary: Add a contact
+      description: "Personal unless shared. A similar name, phone number or email already visible answers 409 with the matches."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactRequest'
+      responses:
+        '201':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: A similar contact is already visible; send again with confirm to add it anyway.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDuplicate'
+  /v1/groups/{groupId}/contacts/{contactId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getContact
+      summary: One contact
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editContact
+      summary: Change a contact
+      description: "Send the whole contact and the revision it was read at."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditContactRequest'
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Changed since you read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteContact
+      summary: Delete a contact
+      description: "Only its writer, or someone who may delete any."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts/{contactId}/audience:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setContactAudience
+      summary: Choose who sees a contact
+      description: "Only its writer or someone with the share grant. A contact is never made private again once others could see it."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileAudienceRequest'
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts/{contactId}/vcard:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: exportContactVcard
+      summary: Export a contact as a vCard
+      description: "Notes are left out unless notes=true."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: notes
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: A vCard 3.0.
+          content:
+            text/vcard:
+              schema:
+                type: string
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts-import/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: previewContactImport
+      summary: Read a vCard file
+      description: "Stores nothing. Lists the cards and which look like contacts already visible."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VcardRequest'
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactImportPreview'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts-import:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: importContacts
+      summary: Add chosen cards from a vCard file
+      description: "Cards that look like an existing contact are skipped unless addDuplicates. A retry with the same changeId adds each card once."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportContactsRequest'
+      responses:
+        '200':
+          description: What was added and what was skipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactImportResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks:
     parameters:
       - name: groupId
@@ -4843,6 +5468,227 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: No such app password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/guests:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listGuestLinks
+      summary: Guest links on an event
+      description: For someone who may change the event. Shows what each guest answered; the secrets are never shown again.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Live guest links.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestLinkList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createGuestLink
+      summary: Make a guest link
+      description: A private page for one guest, who needs no account. It shows the title and time, and the notes and place only if chosen, never who else is coming. It stops when it expires, is stopped, the event is deleted, or the person who made it can no longer see the event. The secret is returned once.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGuestLinkRequest'
+      responses:
+        '201':
+          description: The link and its secret path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestLinkCreated'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/guests/{linkId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: linkId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: revokeGuestLink
+      summary: Stop a guest link
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Stopped.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/guest/{secret}:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getGuestPage
+      summary: A guest's page
+      description: Needs no sign-in; the secret in the address is the key. Every failure answers the same 404.
+      tags: [calendar]
+      security: []
+      responses:
+        '200':
+          description: What the guest may see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPage'
+        '404':
+          description: No such invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/guest/{secret}/rsvp:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: answerGuestInvitation
+      summary: A guest answers
+      tags: [calendar]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestRsvpRequest'
+      responses:
+        '200':
+          description: The page with the new answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPage'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/guest/{secret}/ics:
+    parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: downloadGuestIcs
+      summary: Add the event to a calendar
+      description: Only what the guest may see is written.
+      tags: [calendar]
+      security: []
+      responses:
+        '200':
+          description: An iCalendar file.
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '404':
+          description: No such invitation.
           content:
             application/json:
               schema:
@@ -10489,6 +11335,48 @@ components:
         problems:
           type: array
           items: {type: string}
+    BackupDestinationInput:
+      type: object
+      required: [name, path]
+      properties:
+        name: {type: string}
+        kind: {type: string, enum: [directory], x-enum-varnames: [BackupDestinationKindDirectory], description: Only folders so far.}
+        path: {type: string, description: A full path such as /mnt/backup.}
+        keep: {type: integer, description: How many backups to keep there (1 to 365; 14 when left out).}
+        everyHours: {type: integer, description: Copy every this many hours (1 to 720; 24 when left out).}
+        enabled: {type: boolean}
+    BackupDestination:
+      type: object
+      required: [id, name, kind, path, keep, everyHours, enabled, lastState, lastError, lastFile, problem]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        path: {type: string}
+        keep: {type: integer}
+        everyHours: {type: integer}
+        enabled: {type: boolean}
+        lastAttemptAt: {type: string, format: date-time}
+        lastState:
+          type: string
+          enum: [never, ok, unavailable, transfer_failed, verify_failed, waiting]
+          x-enum-varnames: [BackupStateNever, BackupStateOk, BackupStateUnavailable, BackupStateTransferFailed, BackupStateVerifyFailed, BackupStateWaiting]
+        lastError: {type: string}
+        lastTransferAt: {type: string, format: date-time}
+        lastTransferOk: {type: boolean}
+        lastVerifyAt: {type: string, format: date-time}
+        lastVerifyOk: {type: boolean}
+        lastGoodAt: {type: string, format: date-time}
+        lastFile: {type: string}
+        problem: {type: string, description: "A plain sentence when this needs attention, empty otherwise."}
+    BackupDestinationList:
+      type: object
+      required: [destinations]
+      properties:
+        destinations:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupDestination'
     RecoveryKitStatus:
       type: object
       required: [saved]
@@ -11140,6 +12028,196 @@ components:
           type: boolean
         changeId:
           type: string
+    ContactDetail:
+      type: object
+      required: [kind, value]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [phone, email, address, other]
+        label:
+          type: string
+        value:
+          type: string
+    Contact:
+      type: object
+      required: [id, revision, name, nickname, organization, title, relationship, emergency, preferred, birthday, member, details, links, shared, audience, owner, notes, hasNotes]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        nickname:
+          type: string
+        organization:
+          type: string
+        title:
+          type: string
+        relationship:
+          type: string
+          description: Vet, Plumber, Neighbour.
+        emergency:
+          type: boolean
+        preferred:
+          type: string
+          description: Call, text or email; empty for no preference.
+        birthday:
+          type: string
+        member:
+          type: string
+          description: A linked account (membership id), or empty.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDetail'
+        links:
+          type: array
+          items:
+            type: string
+          description: Profile ids, such as the pet this vet looks after.
+        notes:
+          type: string
+          description: Private to whoever wrote them; never shown to other readers.
+        shared:
+          type: boolean
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        owner:
+          type: string
+        hasNotes:
+          type: boolean
+    ContactList:
+      type: object
+      required: [contacts]
+      properties:
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    ContactRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+        nickname:
+          type: string
+        organization:
+          type: string
+        title:
+          type: string
+        relationship:
+          type: string
+          description: Vet, Plumber, Neighbour.
+        emergency:
+          type: boolean
+        preferred:
+          type: string
+          description: Call, text or email; empty for no preference.
+        birthday:
+          type: string
+        member:
+          type: string
+          description: A linked account (membership id), or empty.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDetail'
+        links:
+          type: array
+          items:
+            type: string
+          description: Profile ids, such as the pet this vet looks after.
+        notes:
+          type: string
+          description: Private to whoever wrote them; never shown to other readers.
+        shared:
+          type: boolean
+          description: Visible to everyone in the group. Leave off to keep it personal.
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        confirm:
+          type: boolean
+          description: Add it although a similar contact is visible.
+        changeId:
+          type: string
+    EditContactRequest:
+      type: object
+      required: [baseRevision, contact]
+      properties:
+        baseRevision:
+          type: integer
+        contact:
+          $ref: '#/components/schemas/ContactRequest'
+    ContactDuplicate:
+      type: object
+      required: [error, similar]
+      properties:
+        error:
+          type: string
+        similar:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    VcardRequest:
+      type: object
+      required: [vcard]
+      properties:
+        vcard:
+          type: string
+          description: The text of a .vcf file.
+    ContactImportItem:
+      type: object
+      required: [contact, similar]
+      properties:
+        contact:
+          $ref: '#/components/schemas/ContactRequest'
+        similar:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    ContactImportPreview:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactImportItem'
+    ImportContactsRequest:
+      type: object
+      required: [vcard, picks, changeId]
+      properties:
+        vcard:
+          type: string
+        picks:
+          type: array
+          items:
+            type: integer
+          description: Positions in the file, from 0.
+        shared:
+          type: boolean
+        addDuplicates:
+          type: boolean
+        changeId:
+          type: string
+    ContactImportResult:
+      type: object
+      required: [added, skipped]
+      properties:
+        added:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        skipped:
+          type: array
+          items:
+            type: string
+          description: Names left out because a similar contact exists.
     TaskAudience:
       type: object
       required: [kind]
@@ -11936,6 +13014,129 @@ components:
         davPath:
           type: string
           description: The calendar address on this server (put the server's own address in front of it).
+    CreateGuestLinkRequest:
+      type: object
+      required: [label, days]
+      properties:
+        label:
+          type: string
+          description: Who it is for. Only the organiser sees it.
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: How many days the link works.
+        showNotes:
+          type: boolean
+        showPlace:
+          type: boolean
+        extraMax:
+          type: integer
+          minimum: 0
+          maximum: 10
+        ask:
+          type: string
+          description: An optional question for the guest, such as dietary needs.
+    GuestLink:
+      type: object
+      required: [id, label, createdAt, expiresAt, expired, showNotes, showPlace, extraMax, ask, response, extra, answer]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        expired:
+          type: boolean
+        showNotes:
+          type: boolean
+        showPlace:
+          type: boolean
+        extraMax:
+          type: integer
+        ask:
+          type: string
+        response:
+          type: string
+          description: Empty until the guest answers, then attending, not_attending or maybe.
+        extra:
+          type: integer
+        answer:
+          type: string
+        respondedAt:
+          type: string
+          format: date-time
+        openedAt:
+          type: string
+          format: date-time
+    GuestLinkList:
+      type: object
+      required: [links]
+      properties:
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuestLink'
+    GuestLinkCreated:
+      type: object
+      required: [link, path]
+      properties:
+        link:
+          $ref: '#/components/schemas/GuestLink'
+        path:
+          type: string
+          description: The guest's page on this server (for example /#/guest/gl_...). Shown once; put the server's own address in front of it.
+    GuestPage:
+      type: object
+      required: [title, start, end, zone, allDay, recurring, ask, extraMax, response, extra, answer, expiresAt]
+      properties:
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        zone:
+          type: string
+        allDay:
+          type: boolean
+        recurring:
+          type: boolean
+        notes:
+          type: string
+        place:
+          type: string
+        ask:
+          type: string
+        extraMax:
+          type: integer
+        response:
+          type: string
+        extra:
+          type: integer
+        answer:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    GuestRsvpRequest:
+      type: object
+      required: [response]
+      properties:
+        response:
+          type: string
+          enum: [attending, not_attending, maybe]
+        extra:
+          type: integer
+        answer:
+          type: string
     CalendarShareRule:
       type: object
       required: [member]
