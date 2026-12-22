@@ -3861,6 +3861,142 @@ type DeclineRequest struct {
 	Reason string `json:"reason"`
 }
 
+// Display defines model for Display.
+type Display struct {
+	CanEdit   bool    `json:"canEdit"`
+	Id        string  `json:"id"`
+	Name      string  `json:"name"`
+	ProfileId *string `json:"profileId,omitempty"`
+	Room      string  `json:"room"`
+
+	// Viewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
+	Viewer DisplayViewer `json:"viewer"`
+}
+
+// DisplayDimming defines model for DisplayDimming.
+type DisplayDimming struct {
+	// DimAfterMinutes Idle minutes before dimming; 0 is off.
+	DimAfterMinutes int `json:"dimAfterMinutes"`
+
+	// NightEnd Both night times -1 means no night mode.
+	NightEnd int `json:"nightEnd"`
+
+	// NightMode dim, clock or off.
+	NightMode  string `json:"nightMode"`
+	NightStart int    `json:"nightStart"`
+}
+
+// DisplayHiddenTile defines model for DisplayHiddenTile.
+type DisplayHiddenTile struct {
+	ItemId string `json:"itemId"`
+	Reason string `json:"reason"`
+	Tile   string `json:"tile"`
+}
+
+// DisplayList defines model for DisplayList.
+type DisplayList struct {
+	Displays []Display `json:"displays"`
+}
+
+// DisplayPage defines model for DisplayPage.
+type DisplayPage struct {
+	Columns  int        `json:"columns"`
+	Id       string     `json:"id"`
+	Items    []HomeItem `json:"items"`
+	Name     string     `json:"name"`
+	PageRows int        `json:"pageRows"`
+}
+
+// DisplayPreview defines model for DisplayPreview.
+type DisplayPreview struct {
+	DisplayId *string              `json:"displayId,omitempty"`
+	Pages     []DisplayPreviewPage `json:"pages"`
+	Profile   DisplayProfile       `json:"profile"`
+
+	// Viewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
+	Viewer DisplayViewer `json:"viewer"`
+}
+
+// DisplayPreviewPage defines model for DisplayPreviewPage.
+type DisplayPreviewPage struct {
+	Columns  int                 `json:"columns"`
+	Hidden   []DisplayHiddenTile `json:"hidden"`
+	Id       string              `json:"id"`
+	Items    []HomeItem          `json:"items"`
+	Name     string              `json:"name"`
+	PageRows int                 `json:"pageRows"`
+}
+
+// DisplayProfile defines model for DisplayProfile.
+type DisplayProfile struct {
+	CanEdit     bool            `json:"canEdit"`
+	Dimming     DisplayDimming  `json:"dimming"`
+	Id          string          `json:"id"`
+	Name        string          `json:"name"`
+	Orientation string          `json:"orientation"`
+	Pages       []DisplayPage   `json:"pages"`
+	Rotation    DisplayRotation `json:"rotation"`
+	Schedule    []DisplayRule   `json:"schedule"`
+	TextScale   int             `json:"textScale"`
+
+	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
+	Timeline DisplayTimelineBar `json:"timeline"`
+	Version  int64              `json:"version"`
+}
+
+// DisplayProfileList defines model for DisplayProfileList.
+type DisplayProfileList struct {
+	Profiles []DisplayProfile `json:"profiles"`
+}
+
+// DisplayRotation defines model for DisplayRotation.
+type DisplayRotation struct {
+	Enabled bool `json:"enabled"`
+
+	// Seconds Seconds on each page, 5 to 600 when rotation is on.
+	Seconds int `json:"seconds"`
+}
+
+// DisplayRule Shows a page on some weekdays and a span of the day. An end before the start runs overnight. The first matching rule wins.
+type DisplayRule struct {
+	// Days 0 is Monday.
+	Days   []int  `json:"days"`
+	End    int    `json:"end"`
+	Id     string `json:"id"`
+	PageId string `json:"pageId"`
+
+	// Start Minutes after midnight.
+	Start int `json:"start"`
+}
+
+// DisplayTimelineBar The persistent daily bar. A clock showing time passing, never a measure of tasks done.
+type DisplayTimelineBar struct {
+	// Edge top, bottom, left or right.
+	Edge    string `json:"edge"`
+	Enabled bool   `json:"enabled"`
+
+	// Size small, medium or large.
+	Size  string `json:"size"`
+	Ticks bool   `json:"ticks"`
+
+	// TimelineId A Timeline shared with the group. Private ones are refused.
+	TimelineId *string `json:"timelineId,omitempty"`
+}
+
+// DisplayViewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
+type DisplayViewer struct {
+	AddGroceries bool `json:"addGroceries"`
+
+	// Modules Tile modules the screen may show, such as calendar, meals, board.
+	Modules []string `json:"modules"`
+	Timers  bool     `json:"timers"`
+}
+
+// DuplicateDisplayProfileRequest defines model for DuplicateDisplayProfileRequest.
+type DuplicateDisplayProfileRequest struct {
+	Name string `json:"name"`
+}
+
 // EditCalendarEventRequest defines model for EditCalendarEventRequest.
 type EditCalendarEventRequest struct {
 	BaseRevision int     `json:"baseRevision"`
@@ -5488,6 +5624,33 @@ type RoutineStep struct {
 // RoutineStepDurationKind defines model for RoutineStep.DurationKind.
 type RoutineStepDurationKind string
 
+// SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
+type SaveDisplayProfileRequest struct {
+	Dimming     DisplayDimming  `json:"dimming"`
+	Name        string          `json:"name"`
+	Orientation string          `json:"orientation"`
+	Pages       []DisplayPage   `json:"pages"`
+	Rotation    DisplayRotation `json:"rotation"`
+	Schedule    []DisplayRule   `json:"schedule"`
+	TextScale   int             `json:"textScale"`
+
+	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
+	Timeline DisplayTimelineBar `json:"timeline"`
+
+	// Version The version read. Required when changing a profile, ignored when making one.
+	Version *int64 `json:"version,omitempty"`
+}
+
+// SaveDisplayRequest defines model for SaveDisplayRequest.
+type SaveDisplayRequest struct {
+	Name      string  `json:"name"`
+	ProfileId *string `json:"profileId,omitempty"`
+	Room      *string `json:"room,omitempty"`
+
+	// Viewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
+	Viewer DisplayViewer `json:"viewer"`
+}
+
 // SaveHomeRequest defines model for SaveHomeRequest.
 type SaveHomeRequest struct {
 	BaseVersion int64      `json:"baseVersion"`
@@ -6237,6 +6400,11 @@ type ExportContactVcardParams struct {
 	Notes *bool `form:"notes,omitempty" json:"notes,omitempty"`
 }
 
+// PreviewDisplayProfileParams defines parameters for PreviewDisplayProfile.
+type PreviewDisplayProfileParams struct {
+	DisplayId *string `form:"displayId,omitempty" json:"displayId,omitempty"`
+}
+
 // ListFeedActivityParams defines parameters for ListFeedActivity.
 type ListFeedActivityParams struct {
 	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
@@ -6460,6 +6628,21 @@ type ApproveGroupDeletionJSONRequestBody = ConfirmRequest
 
 // CancelGroupDeletionJSONRequestBody defines body for CancelGroupDeletion for application/json ContentType.
 type CancelGroupDeletionJSONRequestBody = ConfirmRequest
+
+// CreateDisplayProfileJSONRequestBody defines body for CreateDisplayProfile for application/json ContentType.
+type CreateDisplayProfileJSONRequestBody = SaveDisplayProfileRequest
+
+// UpdateDisplayProfileJSONRequestBody defines body for UpdateDisplayProfile for application/json ContentType.
+type UpdateDisplayProfileJSONRequestBody = SaveDisplayProfileRequest
+
+// DuplicateDisplayProfileJSONRequestBody defines body for DuplicateDisplayProfile for application/json ContentType.
+type DuplicateDisplayProfileJSONRequestBody = DuplicateDisplayProfileRequest
+
+// CreateDisplayJSONRequestBody defines body for CreateDisplay for application/json ContentType.
+type CreateDisplayJSONRequestBody = SaveDisplayRequest
+
+// UpdateDisplayJSONRequestBody defines body for UpdateDisplay for application/json ContentType.
+type UpdateDisplayJSONRequestBody = SaveDisplayRequest
 
 // CreateCalendarEventJSONRequestBody defines body for CreateCalendarEvent for application/json ContentType.
 type CreateCalendarEventJSONRequestBody = CreateCalendarEventRequest

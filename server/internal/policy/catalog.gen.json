@@ -353,6 +353,16 @@
       ]
     },
     {
+      "id": "display",
+      "label": "Family Display",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "meals",
       "label": "Meal plan",
       "actions": [
@@ -542,6 +552,11 @@
           "create_shared",
           "edit_shared"
         ],
+        "display": [
+          "view",
+          "create_shared",
+          "edit_shared"
+        ],
         "meals": [
           "view",
           "create_shared",
@@ -659,6 +674,9 @@
           "view",
           "create_personal"
         ],
+        "display": [
+          "view"
+        ],
         "meals": [
           "view"
         ],
@@ -740,6 +758,9 @@
         "recipes": [
           "view"
         ],
+        "display": [
+          "view"
+        ],
         "meals": [
           "view"
         ],
@@ -807,6 +828,9 @@
           "view"
         ],
         "recipes": [
+          "view"
+        ],
+        "display": [
           "view"
         ],
         "meals": [
@@ -890,6 +914,9 @@
         "recipes": [
           "view",
           "create_personal"
+        ],
+        "display": [
+          "view"
         ],
         "meals": [
           "view"
