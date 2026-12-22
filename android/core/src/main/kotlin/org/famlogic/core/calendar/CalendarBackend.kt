@@ -4,12 +4,17 @@ import java.io.IOException
 import java.time.OffsetDateTime
 import okhttp3.Call
 import org.famlogic.core.api.apis.CalendarApi
+import org.famlogic.core.api.apis.GroupsApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.Calendar
 import org.famlogic.core.api.models.CalendarAudience
 import org.famlogic.core.api.models.CalendarEvent
 import org.famlogic.core.api.models.CalendarInvitation
+import org.famlogic.core.api.models.CalendarInvite
+import org.famlogic.core.api.models.Member
+import org.famlogic.core.api.models.SetCalendarInvitesRequest
+import org.famlogic.core.api.models.SetCalendarInvitesRequestInvitesInner
 import org.famlogic.core.api.models.CalendarLayers
 import org.famlogic.core.api.models.CalendarOccurrence
 import org.famlogic.core.api.models.CalendarRsvpRequest
@@ -30,6 +35,11 @@ interface CalendarBackend {
     suspend fun invitations(groupId: String): List<CalendarInvitation>
     suspend fun answer(groupId: String, eventId: String, response: CalendarRsvpRequest.Response)
     suspend fun event(groupId: String, eventId: String): CalendarEvent
+    suspend fun members(groupId: String): List<Member>
+    suspend fun invites(groupId: String, eventId: String): List<CalendarInvite>
+    suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>): List<CalendarInvite>
+    /** One person's own answer, for the whole event or for one date. */
+    suspend fun rsvp(groupId: String, eventId: String, response: CalendarRsvpRequest.Response, guests: Int, occurrence: String?)
     suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent
     suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent
     /** The dates a whole-series change would send back to the series. */
@@ -38,7 +48,7 @@ interface CalendarBackend {
     suspend fun createCalendar(groupId: String, name: String, color: CreateCalendarRequest.Color, shared: Boolean): Calendar
 }
 
-class ApiCalendarBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : CalendarBackend {
+class ApiCalendarBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : CalendarBackend {
     private val api = CalendarApi(baseUrl, client)
 
     override suspend fun calendars(groupId: String) = guarded { api.listCalendars(groupId).calendars }
@@ -49,6 +59,13 @@ class ApiCalendarBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
     override suspend fun answer(groupId: String, eventId: String, response: CalendarRsvpRequest.Response) =
         guarded { api.answerCalendarEventInvite(groupId, eventId, CalendarRsvpRequest(response)) }
     override suspend fun event(groupId: String, eventId: String) = guarded { api.getCalendarEvent(groupId, eventId) }
+    override suspend fun members(groupId: String) = guarded { GroupsApi(baseUrl, client).listMembers(groupId).members }
+    override suspend fun invites(groupId: String, eventId: String) = guarded { api.getCalendarEventInvites(groupId, eventId).invites }
+    override suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>) = guarded {
+        api.setCalendarEventInvites(groupId, eventId, SetCalendarInvitesRequest(invites.map { (m, r) -> SetCalendarInvitesRequestInvitesInner(m, r) })).invites
+    }
+    override suspend fun rsvp(groupId: String, eventId: String, response: CalendarRsvpRequest.Response, guests: Int, occurrence: String?) =
+        guarded { api.answerCalendarEventInvite(groupId, eventId, CalendarRsvpRequest(response, guests, occurrence)) }
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest) = guarded { api.createCalendarEvent(groupId, request) }
     override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.editCalendarEvent(groupId, eventId, request).event }
     override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.previewCalendarEventEdit(groupId, eventId, request).dropped }

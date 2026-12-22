@@ -65,9 +65,14 @@ class EventEditorModel(
     day: LocalDate,
     private val viewer: ZoneId,
     now: () -> LocalDateTime = { LocalDateTime.now() },
+    private val me: String = "",
     private val onSignedOut: () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(EventForm())
+
+    /** Invitations for the event being changed; null for a new event, which is invited after it is saved. */
+    var invites: InvitesModel? = null
+        private set
     val state: StateFlow<EventForm> = _state
 
     private val key = occurrence?.occurrenceKey.orEmpty()
@@ -101,6 +106,8 @@ class EventEditorModel(
             val e = b.event(groupId, o.eventId)
             val recurring = e.rule.isNotEmpty() || e.rDates.isNotEmpty()
             val sc = if (recurring) ChangeScope.Occurrence else ChangeScope.Series
+            val canEdit = e.owner == me || (calendars.firstOrNull { c -> c.id == e.calendarId }?.can?.contains("edit_items") ?: false)
+            invites = InvitesModel(backend, scope, groupId, e.id, me, e.owner, canEdit, key.ifEmpty { null }, onSignedOut)
             _state.update {
                 it.copy(
                     loading = false, event = e, allDay = e.allDay, repeat = RepeatChoice.of(e.rule),

@@ -141,7 +141,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
     }
     LaunchedEffect(state.activeGroupId, state.section) {
         val id = state.activeGroupId
-        if (id != null && state.section == Section.Calendar) model.calendar.open(id)
+        if (id != null && state.section == Section.Calendar) model.calendar.open(id, state.active?.membershipId.orEmpty())
     }
     when (state.section) {
         Section.Calendar -> {
