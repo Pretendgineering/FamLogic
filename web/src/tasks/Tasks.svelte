@@ -10,6 +10,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import ConvertDialog from './ConvertDialog.svelte';
   import TaskEditor from './TaskEditor.svelte';
+  import Chores from '../chores/Chores.svelte';
   import { kindTab, showTime, tabs } from './kinds';
 
   let { api, group, refresh, onchanged }: { api: Api; group: GroupMembership; refresh: number; onchanged?: () => void } = $props();
@@ -123,26 +124,29 @@
   <Tabs {tabs} bind:selected={tab} />
   {#if error}<Banner kind="error">{error}</Banner>{/if}
 
+  {#if tab === 'chores'}
+    <Chores {api} {group} {members} {refresh} {onchanged} />
+  {:else}
   <form class="quick" onsubmit={addQuick}>
     <label class="f">{tab === 'checklists' ? 'New checklist' : 'Add a task'}
-      <input bind:value={quick} placeholder={tab === 'checklists' ? 'List name' : 'What needs doing?'} maxlength="200" disabled={tab === 'chores' || tab === 'routines'} />
+      <input bind:value={quick} placeholder={tab === 'checklists' ? 'List name' : 'What needs doing?'} maxlength="200" disabled={tab === 'routines'} />
     </label>
     {#if tab === 'checklists'}
       <label class="f">First item
         <input bind:value={firstItem} maxlength="300" />
       </label>
     {/if}
-    <Button type="submit" busy={adding} disabled={!canAdd || !quick.trim() || tab === 'chores' || tab === 'routines'}>Add</Button>
+    <Button type="submit" busy={adding} disabled={!canAdd || !quick.trim() || tab === 'routines'}>Add</Button>
     <Button variant="secondary" onclick={() => (editing = 'new')}>More options</Button>
   </form>
-  {#if tab === 'chores' || tab === 'routines'}
-    <p class="hint">Repeats are saved with a task, but new occurrences do not appear on their own yet. That part is still being built. Convert a task to see how it will work.</p>
+  {#if tab === 'routines'}
+    <p class="hint">Routines are still being built. Convert a task to see how they will work.</p>
   {/if}
 
   {#if loading}
     <Skeleton lines={3} />
   {:else if shown.length === 0}
-    <EmptyState what={tab === 'tasks' ? 'Nothing to do. Add a task above.' : tab === 'checklists' ? 'No checklists yet.' : tab === 'chores' ? 'No chores yet.' : 'No routines yet.'} />
+    <EmptyState what={tab === 'tasks' ? 'Nothing to do. Add a task above.' : tab === 'checklists' ? 'No checklists yet.' : 'No routines yet.'} />
   {:else}
     <ul class="list">
       {#each shown as t (t.id)}
@@ -187,6 +191,7 @@
         </li>
       {/each}
     </ul>
+  {/if}
   {/if}
 </section>
 

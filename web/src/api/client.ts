@@ -21,6 +21,10 @@ export type JoinResponse = components['schemas']['JoinWithInvitationResponse'];
 export type GroupPreset = components['schemas']['GroupPreset'];
 export type Member = components['schemas']['Member'];
 export type Task = components['schemas']['Task'];
+export type ChoreOccurrence = components['schemas']['ChoreOccurrence'];
+export type ChoreSettings = components['schemas']['ChoreSettings'];
+export type ChoreTrade = components['schemas']['ChoreTrade'];
+export type PendingChoreCredit = components['schemas']['PendingChoreCredit'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
@@ -181,5 +185,26 @@ export class Api {
   revokeInvitation = (invitationId: string) => this.call<void>('DELETE', `/v1/invitations/${encodeURIComponent(invitationId)}`);
   presets = (groupId: string) => this.call<{ presets: GroupPreset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/presets`);
   setMemberPreset = (groupId: string, membershipId: string, preset: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/preset`, { preset });
+  // Chores (S14): occurrences, settings, approvals and trades.
+  private chores = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/chores`;
+  choreOccurrences = (groupId: string, tab: 'open' | 'done', mine = false) =>
+    this.call<{ occurrences: ChoreOccurrence[] }>('GET', `${this.chores(groupId)}/occurrences?tab=${tab}${mine ? '&mine=true' : ''}`);
+  completeChore = (groupId: string, occId: string, changeId: string, note?: string) =>
+    this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/complete`, { changeId, note });
+  undoChore = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/undo`);
+  claimChore = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/claim`);
+  releaseChore = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/release`);
+  skipChore = (groupId: string, occId: string, reason: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/skip`, { reason });
+  choreSettings = (groupId: string, taskId: string) => this.call<ChoreSettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/chore`);
+  saveChoreSettings = (groupId: string, taskId: string, body: ChoreSettings) => this.call<ChoreSettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/chore`, body);
+  pendingChoreCredits = (groupId: string) => this.call<{ credits: PendingChoreCredit[] }>('GET', `${this.chores(groupId)}/pending`);
+  approveChoreCredit = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/approve`);
+  declineChoreCredit = (groupId: string, occId: string, reason: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/decline`, { reason });
+  choreTrades = (groupId: string) => this.call<{ trades: ChoreTrade[] }>('GET', `${this.chores(groupId)}/trades`);
+  offerChoreTrade = (groupId: string, occId: string, body: { recipient: string; amount?: number; note?: string; changeId: string }) =>
+    this.call<ChoreTrade>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/trade`, body);
+  answerChoreTrade = (groupId: string, tradeId: string, action: 'accept' | 'decline' | 'withdraw' | 'approve', ) =>
+    this.call<ChoreTrade>('POST', `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/${action}`);
+  rejectChoreTrade = (groupId: string, tradeId: string, reason: string) => this.call<ChoreTrade>('POST', `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/reject`, { reason });
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

@@ -3458,6 +3458,10 @@ export interface components {
             choreId: string;
             title: string;
             key: string;
+            /** @enum {string} */
+            mode?: "fixed" | "individual" | "shared" | "collaborative" | "open" | "random" | "rotating";
+            /** @description What each performer earns for it. */
+            stars?: number;
             assignee?: string;
             /** @description Whose turn it was, when someone else is doing it this time. */
             substituteFor?: string;

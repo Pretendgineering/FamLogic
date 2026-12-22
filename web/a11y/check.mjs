@@ -39,6 +39,8 @@ const screens = {
   'home-arrange': { signedIn: true, hash: '#/home', wait: 'nav[aria-label=Main]', click: 'button:has-text("Arrange")' },
   tasks: { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', after: '.tasks .card' },
   'task-editor': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '.tasks button:has-text("More options")', after: 'dialog[open]' },
+  chores: { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card' },
+  'chore-setup': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card', then: 'button:has-text("New chore")', afterThen: 'dialog[open]' },
   'home-manage': { signedIn: true, hash: '#/home', wait: 'nav[aria-label=Main]', click: 'button:has-text("Manage member Homes")', after: '.sim .frame' },
 };
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -73,6 +75,14 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
         t('t3', 'Water the plants', { status: 'done' }),
       ] : tab === 'checklists' ? [t('t4', 'Groceries', { kind: 'checklist', items: [{ id: 'i1', text: 'Milk', done: true, by: 'm1', at: '2026-12-21T10:00:00Z' }, { id: 'i2', text: 'Eggs', done: false }] })] : [] });
     }
+    if (u === '/v1/groups/g1/chores/occurrences') {
+      const o = (id, title, x = {}) => ({ id, choreId: 'c' + id, title, key: 'k' + id, mode: 'shared', status: 'open', startsAt: '2026-12-22T09:00:00Z', dueAt: '2026-12-23T09:00:00Z', opensAt: '2026-12-22T09:00:00Z', ...x });
+      return json(route, { occurrences: new URL(route.request().url()).searchParams.get('tab') === 'done'
+        ? [o('3', 'Feed the cat', { status: 'completed', completion: { id: 'cc', performers: ['m3'], recordedBy: 'm3', onBehalf: false, at: '2026-12-22T10:00:00Z', stars: 3, starsState: 'pending' } })]
+        : [o('1', 'Take out the bins', { mode: 'open', stars: 2, bonus: 1 }), o('2', 'Do the dishes', { mode: 'fixed', assignee: 'm1', stars: 1 })] });
+    }
+    if (u === '/v1/groups/g1/chores/trades') return json(route, { trades: [{ id: 't1', occurrenceId: '2', choreId: 'c2', title: 'Do the dishes', offerer: 'm3', recipient: 'm1', amount: 1, status: 'offered', needsGuardian: true, createdAt: '2026-12-22T09:00:00Z', expiresAt: '2026-12-24T09:00:00Z', responsible: 'm3' }] });
+    if (u === '/v1/groups/g1/chores/pending') return json(route, { credits: [{ occurrenceId: '3', choreId: 'c3', title: 'Feed the cat', completionId: 'cc', performers: ['m3'], stars: 3, starsPending: true, bonusPending: false, at: '2026-12-22T10:00:00Z' }] });
     if (u === '/v1/groups/g1/members') return json(route, { members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm3', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
     if (u.startsWith('/v1/groups/g1/members/') && u.endsWith('/home')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no saved layout"}' });
     if (u === '/v1/groups/g1/home') return route.request().method() === 'GET' ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no saved layout"}' }) : json(route, { version: 1, columns: 4, pageRows: 6, items: [] });
@@ -82,6 +92,7 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
   await page.waitForSelector(s.wait);
   if (s.after && !s.click) await page.waitForSelector(s.after);
   if (s.click) { await page.click(s.click); await page.waitForSelector(s.after ?? 'text=Compact'); }
+  if (s.then) { await page.click(s.then); await page.waitForSelector(s.afterThen); }
   if (selftest) await page.addStyleTag({ content: 'button,select,input{min-height:30px!important} main{min-width:700px}' });
   return { ctx, page };
 }
@@ -127,7 +138,8 @@ for (const [name, theme, scheme, mode, width] of jobs) {
   // Tabs share one Tab stop and move with the arrow keys, so only the selected tab counts here.
   const enabled = await page.$$eval(interactive, (els) => { const open = document.querySelector('dialog[open]'); return els.filter((e) => (!open || open.contains(e)) && !e.disabled && e.getAttribute('tabindex') !== '-1' && e.getBoundingClientRect().width > 0).length; });
   const reached = new Set();
-  for (let i = 0; i < enabled + 1; i++) {
+  // A date-and-time field takes several Tab presses (one per part), so allow for them.
+  for (let i = 0; i < enabled * 7 + 1; i++) {
     await page.keyboard.press('Tab');
     reached.add(await page.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? Array.from(document.querySelectorAll('*')).indexOf(a) : -1; }));
   }

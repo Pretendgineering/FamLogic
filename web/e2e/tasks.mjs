@@ -150,10 +150,15 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   await page.waitForSelector('dialog', { state: 'detached' });
   check(db.find((t) => t.title === 'Groceries').items.length === 0, 'a confirmed conversion did not apply');
 
-  // Chores and routines tabs: no quick add, and an honest note.
+  // Chores has its own screen (a chore is made with New chore, not the task quick add);
+  // Routines has no quick add and says honestly that it is still being built.
   await tasksIn(page).locator('[role=tab]', { hasText: 'Chores' }).click();
-  check(await tasksIn(page).locator('.quick input').first().isDisabled(), 'quick add was open on Chores');
-  check((await tasksIn(page).innerText()).includes('still being built'), 'Chores did not say repeats are still being built');
+  await page.waitForSelector('.chores');
+  check(await tasksIn(page).locator('.quick').count() === 0, 'the task quick add showed on Chores');
+  check(await page.locator('.chores button:has-text("New chore")').count() === 1, 'Chores did not offer New chore');
+  await tasksIn(page).locator('[role=tab]', { hasText: 'Routines' }).click();
+  check(await tasksIn(page).locator('.quick input').first().isDisabled(), 'quick add was open on Routines');
+  check((await tasksIn(page).innerText()).includes('still being built'), 'Routines did not say it is still being built');
 
   // Delete from the editor.
   await tasksIn(page).locator('[role=tab]', { hasText: 'Tasks' }).click();
@@ -170,4 +175,4 @@ if (failures.length) {
   console.error(`${failures.length} Tasks problems:\n` + failures.join('\n'));
   process.exit(1);
 }
-console.log('Tasks checks passed: tabs in order, quick add, complete, blocked reason, tick attribution, convert preview and confirm, chores note, delete');
+console.log('Tasks checks passed: tabs in order, quick add, complete, blocked reason, tick attribution, convert preview and confirm, chores and routines tabs, delete');

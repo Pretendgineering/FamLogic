@@ -481,14 +481,17 @@ func (s *Service) hydrate(ctx context.Context, o Occurrence, history bool) (Occu
 		_ = s.DB.QueryRowContext(ctx, `SELECT opens_before_min FROM chore_settings WHERE chore_id = ?`, o.ChoreID).Scan(&before)
 		o.OpensAt = ts(st.Add(-time.Duration(before) * time.Minute))
 	}
-	if set, err := s.load(ctx, s.DB, o.ChoreID); err == nil && set.Mode == ModeOpen {
-		var locked sql.NullInt64
-		_ = s.DB.QueryRowContext(ctx, `SELECT bonus_locked FROM chore_occurrences WHERE id = ?`, o.ID).Scan(&locked)
-		switch {
-		case o.Completion != nil:
-			o.Bonus = o.Completion.BonusStars
-		case o.Status == StatusOpen:
-			o.Bonus = bonusFor(set, locked, o.StartsAt, s.now())
+	if set, err := s.load(ctx, s.DB, o.ChoreID); err == nil {
+		o.Mode, o.Stars = set.Mode, set.Stars
+		if set.Mode == ModeOpen {
+			var locked sql.NullInt64
+			_ = s.DB.QueryRowContext(ctx, `SELECT bonus_locked FROM chore_occurrences WHERE id = ?`, o.ID).Scan(&locked)
+			switch {
+			case o.Completion != nil:
+				o.Bonus = o.Completion.BonusStars
+			case o.Status == StatusOpen:
+				o.Bonus = bonusFor(set, locked, o.StartsAt, s.now())
+			}
 		}
 	}
 	return o, nil
