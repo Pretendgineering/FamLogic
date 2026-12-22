@@ -458,16 +458,16 @@ class ServerRoundTripTest {
         syncRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
+        screenTimeRoundTrip(b, gid, mine)
     }
 
-    /** A chore completion that waited on the device is applied once even when it is sent twice. */
-    private suspend fun choreCompletionRoundTrip(b: ApiBackend, gid: String) {
-        val chores = b.chores
-        val due = chores.occurrences(gid, false).firstOrNull() ?: return
-        val cid = java.util.UUID.randomUUID().toString()
-        chores.applyCompletion(gid, due.id, cid)
-        chores.applyCompletion(gid, due.id, cid)
-        assertTrue(chores.occurrences(gid, true).any { it.id == due.id })
+    /** The device and request lists read; the server refuses a managed device the guardian would manage themselves, in plain words. (The test group has one person, so adding a device and its rules need a second account and are checked in unit tests only.) */
+    private suspend fun screenTimeRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val st = b.screenTime
+        assertTrue(runCatching { st.devices(gid) }.getOrElse { throw AssertionError("devices: " + it.message) }.isEmpty())
+        val own = runCatching { st.saveDevice(gid, null, org.famlogic.core.screentime.DeviceDraft(name = "Mine", subjectId = mine, zone = "UTC")) }.exceptionOrNull()
+        assertTrue("you cannot manage your own device", own is ShellProblem && own.message.orEmpty().contains("your own device"))
+        assertTrue(runCatching { st.requests(gid) }.getOrElse { throw AssertionError("requests: " + it.message) }.isEmpty())
     }
 
     /** A task change that waited on the device is applied once even when it is sent twice, and one made against an older revision is not an error. */
@@ -489,6 +489,16 @@ class ServerRoundTripTest {
         assertEquals(org.famlogic.core.api.models.Task.Status.done, after.status)
         // Made against an older revision, a reopen is accepted without an error and the server keeps the task done (its merge rule, not the phone's).
         t.apply(gid, org.famlogic.core.tasks.TaskChange.Complete(task.id, task.revision, false), java.util.UUID.randomUUID().toString())
+    }
+
+    /** A chore completion that waited on the device is applied once even when it is sent twice. */
+    private suspend fun choreCompletionRoundTrip(b: ApiBackend, gid: String) {
+        val chores = b.chores
+        val due = chores.occurrences(gid, false).firstOrNull() ?: return
+        val cid = java.util.UUID.randomUUID().toString()
+        chores.applyCompletion(gid, due.id, cid)
+        chores.applyCompletion(gid, due.id, cid)
+        assertTrue(chores.occurrences(gid, true).any { it.id == due.id })
     }
 
     /** The change feed catches up from nothing, a new record moves it on, and the live stream sends a hint for it. */

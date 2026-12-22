@@ -354,6 +354,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.ScreenTime -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.screenTime.open(active.groupId) }
+            org.famlogic.feature.screentime.ScreenTimeCard(model.screenTime, active.isGroupAdmin)
+        }
         GroupFeature.Vault -> {
             LaunchedEffect(active.groupId, active.isGroupAdmin, LocalChangesSeen.current) { model.vault.open(active.groupId, active.isGroupAdmin) }
             org.famlogic.feature.vault.VaultCard(model.vault)
