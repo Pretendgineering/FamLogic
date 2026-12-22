@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -338,7 +341,100 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 
 // displayScreenRoutes serves the screens themselves. They sign in with no
 // account: a code, then a token that reaches only GET /v1/display/screen.
-func displayScreenRoutes(mux *http.ServeMux, ds DisplayService) {
+func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, cal any, ml any) {
+	// screenOf resolves the screen's own token. Every refusal is the same one.
+	screenOf := func(w http.ResponseWriter, r *http.Request) (displays.Screen, bool) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "this screen is not paired")
+			return displays.Screen{}, false
+		}
+		sc, err := ds.Screen(r.Context(), strings.TrimSpace(token))
+		switch {
+		case errors.Is(err, displays.ErrNotPaired):
+			writeError(w, http.StatusUnauthorized, "this screen is not paired")
+			return displays.Screen{}, false
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return displays.Screen{}, false
+		}
+		return sc, true
+	}
+	// A screen's reads answer in the same shapes as the account routes, but only
+	// for a module the screen's viewer permissions include, and only the part a
+	// wall may show. A module the screen may not show is not found.
+	if c, ok := cal.(interface {
+		ScreenInstances(ctx context.Context, groupID string, from, to time.Time) ([]calendar.Instance, error)
+	}); ok {
+		mux.HandleFunc("GET /v1/display/calendar/occurrences", func(w http.ResponseWriter, r *http.Request) {
+			sc, ok := screenOf(w, r)
+			if !ok {
+				return
+			}
+			if !sc.Shows("calendar") {
+				writeError(w, http.StatusNotFound, "this screen does not show the calendar")
+				return
+			}
+			from, err1 := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
+			to, err2 := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
+			if err1 != nil || err2 != nil {
+				writeError(w, http.StatusBadRequest, "from and to must look like 2026-12-25T00:00:00Z")
+				return
+			}
+			list, err := c.ScreenInstances(r.Context(), sc.GroupID, from, to)
+			if err != nil {
+				if errors.Is(err, calendar.ErrBad) {
+					writeError(w, http.StatusBadRequest, err.Error())
+				} else {
+					writeError(w, http.StatusInternalServerError, "something went wrong")
+				}
+				return
+			}
+			out := CalendarOccurrences{Occurrences: make([]CalendarOccurrence, 0, len(list))}
+			for _, i := range list {
+				out.Occurrences = append(out.Occurrences, CalendarOccurrence{EventId: i.EventID, CalendarId: i.CalendarID, OccurrenceKey: i.OccurrenceKey, Title: i.Title, Notes: "",
+					Location: "", Zone: i.Zone, Start: i.Start, End: i.End, AllDay: i.AllDay, Recurring: i.Recurring, Moved: i.Moved})
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+	}
+	if m, ok := ml.(interface {
+		ScreenWeek(ctx context.Context, groupID, from string, days int) ([]meals.Entry, error)
+	}); ok {
+		mux.HandleFunc("GET /v1/display/meals", func(w http.ResponseWriter, r *http.Request) {
+			sc, ok := screenOf(w, r)
+			if !ok {
+				return
+			}
+			if !sc.Shows("meals") {
+				writeError(w, http.StatusNotFound, "this screen does not show the meal plan")
+				return
+			}
+			from := r.URL.Query().Get("from")
+			if from == "" {
+				from = time.Now().Format("2006-01-02")
+			}
+			days, err := strconv.Atoi(r.URL.Query().Get("days"))
+			if err != nil {
+				days = 7
+			}
+			list, err := m.ScreenWeek(r.Context(), sc.GroupID, from, days)
+			if err != nil {
+				if errors.Is(err, meals.ErrBad) {
+					writeError(w, http.StatusBadRequest, err.Error())
+				} else {
+					writeError(w, http.StatusInternalServerError, "something went wrong")
+				}
+				return
+			}
+			out := MealList{Meals: make([]Meal, 0, len(list))}
+			for _, e := range list {
+				out.Meals = append(out.Meals, apiMeal(e))
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+	}
+
 	mux.HandleFunc("POST /v1/display-pairing", func(w http.ResponseWriter, r *http.Request) {
 		p, err := ds.StartPairing(r.Context())
 		switch {

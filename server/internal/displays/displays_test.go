@@ -221,7 +221,7 @@ func TestSharedScheduleCases(t *testing.T) {
 		Night    struct{ Start, End int }
 		Cases    []struct {
 			About, Zone, At, Page string
-			Night, NoNight       bool
+			Night, NoNight        bool
 		} `json:"cases"`
 	}
 	if err := json.Unmarshal(raw, &fx); err != nil {

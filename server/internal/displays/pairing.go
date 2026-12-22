@@ -212,6 +212,8 @@ func (s *Service) pairedState(ctx context.Context, displayID string) (bool, stri
 // Screen is everything a paired screen is given: its own settings and the pages
 // it may show. It carries no account, no hidden-tile reasons and no secrets.
 type Screen struct {
+	// GroupID is the group the screen belongs to. It stays on the server.
+	GroupID string         `json:"-"`
 	Display Screened       `json:"display"`
 	Profile *ScreenProfile `json:"profile,omitempty"`
 	Viewer  Viewer         `json:"viewer"`
@@ -239,12 +241,12 @@ func (s *Service) Screen(ctx context.Context, token string) (Screen, error) {
 		return Screen{}, ErrNotPaired
 	}
 	now := s.now().UTC()
-	var pairID, displayID, name, room, viewer string
+	var pairID, displayID, groupID, name, room, viewer string
 	var profile sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT p.id, d.id, d.name, d.room, d.profile_id, d.viewer
+	err := s.DB.QueryRowContext(ctx, `SELECT p.id, d.id, d.group_id, d.name, d.room, d.profile_id, d.viewer
 		FROM display_pairings p JOIN displays d ON d.id = p.display_id
 		WHERE p.token_hash = ? AND p.revoked_at IS NULL AND d.retired_at IS NULL`, hash(token)).
-		Scan(&pairID, &displayID, &name, &room, &profile, &viewer)
+		Scan(&pairID, &displayID, &groupID, &name, &room, &profile, &viewer)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Screen{}, ErrNotPaired
 	}
@@ -252,7 +254,7 @@ func (s *Service) Screen(ctx context.Context, token string) (Screen, error) {
 		return Screen{}, err
 	}
 	_, _ = s.DB.ExecContext(ctx, `UPDATE display_pairings SET last_seen_at = ? WHERE id = ?`, now.Format(time.RFC3339Nano), pairID)
-	out := Screen{Display: Screened{ID: displayID, Name: name, Room: room}, At: now}
+	out := Screen{GroupID: groupID, Display: Screened{ID: displayID, Name: name, Room: room}, At: now}
 	if err := json.Unmarshal([]byte(viewer), &out.Viewer); err != nil {
 		return Screen{}, err
 	}
@@ -283,4 +285,18 @@ func (s *Service) Screen(ctx context.Context, token string) (Screen, error) {
 	}
 	out.Profile = &sp
 	return out, nil
+}
+
+// Shows says whether the screen's viewer permissions include a module, and the
+// module is one a shared screen may ever show.
+func (sc Screen) Shows(module string) bool {
+	if never[module] {
+		return false
+	}
+	for _, m := range sc.Viewer.Modules {
+		if m == module {
+			return true
+		}
+	}
+	return false
 }

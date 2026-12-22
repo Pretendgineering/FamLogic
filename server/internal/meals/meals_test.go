@@ -222,6 +222,30 @@ func TestAPlannedMealCanHostAPollForTheGroupOnly(t *testing.T) {
 	}
 }
 
+func TestAScreenSeesTheWeekWithoutRecipeLinksOrCooks(t *testing.T) {
+	f, ctx := newFx(t)
+	e, err := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-22", Slot: "Dinner", Title: "Soup", Servings: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.AssignCook(ctx, f.robin, e.ID, f.robinMem); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.c.ScreenWeek(ctx, f.group, "2026-12-22", 7)
+	if err != nil || len(got) != 1 || got[0].Title != "Soup" || got[0].Servings != 4 {
+		t.Fatalf("a screen sees the plan: %+v %v", got, err)
+	}
+	if got[0].CookID != "" || got[0].RecipeID != "" {
+		t.Fatalf("cooks and recipe links stay off the wall: %+v", got[0])
+	}
+	if _, err := f.c.ScreenWeek(ctx, f.group, "bad", 7); !errors.Is(err, ErrBad) {
+		t.Fatalf("a bad day is refused: %v", err)
+	}
+	if other, _ := f.c.ScreenWeek(ctx, "grp_other", "2026-12-22", 7); len(other) != 0 {
+		t.Fatalf("another group's plan is never shown: %+v", other)
+	}
+}
+
 func TestWhatCanIMakeRanksRecipesByWhatThePantryCovers(t *testing.T) {
 	f, ctx := newFx(t)
 	stock := &pantry.Service{DB: f.db, Allow: f.c.Allow, Clock: func() time.Time { return *f.now }}
