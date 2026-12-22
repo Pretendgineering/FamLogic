@@ -35,7 +35,7 @@ var Catalog = []struct {
 	ID, Label, Description string
 	Available              bool
 }{
-	{"timers", "Timers and stopwatches", "Named timers and stopwatches, shared with the people and screens that need them.", false},
+	{"timers", "Timers and stopwatches", "Named timers and stopwatches, shared with the people and screens that need them.", true},
 	{"timelines", "Timelines", "The day laid out in blocks, linked to routines and the calendar.", false},
 	{"wake", "Wake up clock", "An alarm clock with a gentle wake-up for each person.", false},
 	{"meeting", "Family meetings", "An agenda, notes and decisions for family meetings.", false},

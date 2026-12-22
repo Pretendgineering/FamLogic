@@ -688,6 +688,24 @@ func (e CreateTaskRequestPriority) Valid() bool {
 	}
 }
 
+// Defines values for CreateTimerRequestKind.
+const (
+	CreateTimerRequestKindStopwatch CreateTimerRequestKind = "stopwatch"
+	CreateTimerRequestKindTimer     CreateTimerRequestKind = "timer"
+)
+
+// Valid indicates whether the value is a known member of the CreateTimerRequestKind enum.
+func (e CreateTimerRequestKind) Valid() bool {
+	switch e {
+	case CreateTimerRequestKindStopwatch:
+		return true
+	case CreateTimerRequestKindTimer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EditCalendarEventRequestScope.
 const (
 	Following  EditCalendarEventRequestScope = "following"
@@ -1468,6 +1486,27 @@ func (e SetupRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for ShareTimerRequestLevel.
+const (
+	ShareTimerRequestLevelManage ShareTimerRequestLevel = "manage"
+	ShareTimerRequestLevelNone   ShareTimerRequestLevel = "none"
+	ShareTimerRequestLevelView   ShareTimerRequestLevel = "view"
+)
+
+// Valid indicates whether the value is a known member of the ShareTimerRequestLevel enum.
+func (e ShareTimerRequestLevel) Valid() bool {
+	switch e {
+	case ShareTimerRequestLevelManage:
+		return true
+	case ShareTimerRequestLevelNone:
+		return true
+	case ShareTimerRequestLevelView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaskKind.
 const (
 	TaskKindChecklist TaskKind = "checklist"
@@ -1585,6 +1624,90 @@ func (e TaskEntryAction) Valid() bool {
 	case TaskEntryActionReopened:
 		return true
 	case TaskEntryActionRestored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimerAudience.
+const (
+	TimerAudienceGroup   TimerAudience = "group"
+	TimerAudiencePrivate TimerAudience = "private"
+)
+
+// Valid indicates whether the value is a known member of the TimerAudience enum.
+func (e TimerAudience) Valid() bool {
+	switch e {
+	case TimerAudienceGroup:
+		return true
+	case TimerAudiencePrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimerCan.
+const (
+	TimerCanManage TimerCan = "manage"
+	TimerCanShare  TimerCan = "share"
+	TimerCanView   TimerCan = "view"
+)
+
+// Valid indicates whether the value is a known member of the TimerCan enum.
+func (e TimerCan) Valid() bool {
+	switch e {
+	case TimerCanManage:
+		return true
+	case TimerCanShare:
+		return true
+	case TimerCanView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimerKind.
+const (
+	TimerKindStopwatch TimerKind = "stopwatch"
+	TimerKindTimer     TimerKind = "timer"
+)
+
+// Valid indicates whether the value is a known member of the TimerKind enum.
+func (e TimerKind) Valid() bool {
+	switch e {
+	case TimerKindStopwatch:
+		return true
+	case TimerKindTimer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimerState.
+const (
+	TimerStateCancelled TimerState = "cancelled"
+	TimerStateDone      TimerState = "done"
+	TimerStateIdle      TimerState = "idle"
+	TimerStatePaused    TimerState = "paused"
+	TimerStateRunning   TimerState = "running"
+)
+
+// Valid indicates whether the value is a known member of the TimerState enum.
+func (e TimerState) Valid() bool {
+	switch e {
+	case TimerStateCancelled:
+		return true
+	case TimerStateDone:
+		return true
+	case TimerStateIdle:
+		return true
+	case TimerStatePaused:
+		return true
+	case TimerStateRunning:
 		return true
 	default:
 		return false
@@ -2593,6 +2716,23 @@ type CreateTaskRequest struct {
 
 // CreateTaskRequestPriority defines model for CreateTaskRequest.Priority.
 type CreateTaskRequestPriority string
+
+// CreateTimerRequest defines model for CreateTimerRequest.
+type CreateTimerRequest struct {
+	DurationSecs *int                   `json:"durationSecs,omitempty"`
+	Kind         CreateTimerRequestKind `json:"kind"`
+	Name         string                 `json:"name"`
+	NextId       *string                `json:"nextId,omitempty"`
+
+	// Shared Visible to everyone in the group with the view grant.
+	Shared    *bool     `json:"shared,omitempty"`
+	Sound     *string   `json:"sound,omitempty"`
+	SourceRef *string   `json:"sourceRef,omitempty"`
+	Targets   *[]string `json:"targets,omitempty"`
+}
+
+// CreateTimerRequestKind defines model for CreateTimerRequest.Kind.
+type CreateTimerRequestKind string
 
 // CreatedCareCard defines model for CreatedCareCard.
 type CreatedCareCard struct {
@@ -3608,6 +3748,18 @@ type SaveMemberHomeRequest struct {
 	PageRows    int        `json:"pageRows"`
 }
 
+// SaveTimerPresetRequest defines model for SaveTimerPresetRequest.
+type SaveTimerPresetRequest struct {
+	DurationSecs int     `json:"durationSecs"`
+	Name         string  `json:"name"`
+	Sound        *string `json:"sound,omitempty"`
+}
+
+// SaveTimerResultRequest defines model for SaveTimerResultRequest.
+type SaveTimerResultRequest struct {
+	Note *string `json:"note,omitempty"`
+}
+
 // ServerStatus defines model for ServerStatus.
 type ServerStatus struct {
 	BackupCount int `json:"backupCount"`
@@ -3744,6 +3896,14 @@ type SetupStatus struct {
 	// SetupEnabled False when the server has no setup password, so setup is turned off until its operator sets one. Clients show that instead of the setup form.
 	SetupEnabled bool `json:"setupEnabled"`
 }
+
+// ShareTimerRequest defines model for ShareTimerRequest.
+type ShareTimerRequest struct {
+	Level ShareTimerRequestLevel `json:"level"`
+}
+
+// ShareTimerRequestLevel defines model for ShareTimerRequest.Level.
+type ShareTimerRequestLevel string
 
 // SkipChoreRequest defines model for SkipChoreRequest.
 type SkipChoreRequest struct {
@@ -3883,6 +4043,94 @@ type TaskWaiting struct {
 
 	// Hidden How many open prerequisites I may not see. They are counted and never named.
 	Hidden int `json:"hidden"`
+}
+
+// Timer defines model for Timer.
+type Timer struct {
+	Audience     TimerAudience `json:"audience"`
+	Can          []TimerCan    `json:"can"`
+	DurationSecs int           `json:"durationSecs"`
+
+	// ElapsedMs A stopwatch's time before the current run.
+	ElapsedMs int64 `json:"elapsedMs"`
+
+	// EndsAt A running timer's end instant. Count down to this.
+	EndsAt     *string     `json:"endsAt,omitempty"`
+	FinishedAt *string     `json:"finishedAt,omitempty"`
+	Id         string      `json:"id"`
+	Kind       TimerKind   `json:"kind"`
+	Laps       *[]TimerLap `json:"laps,omitempty"`
+	Name       string      `json:"name"`
+
+	// NextId A timer that starts the moment this one ends.
+	NextId  *string `json:"nextId,omitempty"`
+	OwnerId string  `json:"ownerId"`
+
+	// RemainingSecs What is left while idle or paused.
+	RemainingSecs int     `json:"remainingSecs"`
+	Sound         *string `json:"sound,omitempty"`
+
+	// SourceRef Shown to the owner only.
+	SourceRef *string `json:"sourceRef,omitempty"`
+
+	// StartedAt When the current run began.
+	StartedAt *string    `json:"startedAt,omitempty"`
+	State     TimerState `json:"state"`
+
+	// Targets Who is alerted.
+	Targets []string `json:"targets"`
+}
+
+// TimerAudience defines model for Timer.Audience.
+type TimerAudience string
+
+// TimerCan defines model for Timer.Can.
+type TimerCan string
+
+// TimerKind defines model for Timer.Kind.
+type TimerKind string
+
+// TimerState defines model for Timer.State.
+type TimerState string
+
+// TimerLap defines model for TimerLap.
+type TimerLap struct {
+	AtMs    int64 `json:"atMs"`
+	N       int   `json:"n"`
+	SplitMs int64 `json:"splitMs"`
+}
+
+// TimerList defines model for TimerList.
+type TimerList struct {
+	Timers []Timer `json:"timers"`
+}
+
+// TimerPreset defines model for TimerPreset.
+type TimerPreset struct {
+	DurationSecs int     `json:"durationSecs"`
+	Id           string  `json:"id"`
+	Name         string  `json:"name"`
+	Sound        *string `json:"sound,omitempty"`
+}
+
+// TimerPresetList defines model for TimerPresetList.
+type TimerPresetList struct {
+	Presets []TimerPreset `json:"presets"`
+}
+
+// TimerResult defines model for TimerResult.
+type TimerResult struct {
+	Id      string     `json:"id"`
+	Laps    []TimerLap `json:"laps"`
+	Note    *string    `json:"note,omitempty"`
+	SavedAt string     `json:"savedAt"`
+	TimerId string     `json:"timerId"`
+	TotalMs int64      `json:"totalMs"`
+}
+
+// TimerResultList defines model for TimerResultList.
+type TimerResultList struct {
+	Results []TimerResult `json:"results"`
 }
 
 // Tool defines model for Tool.
@@ -4281,6 +4529,18 @@ type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
 
 // RestoreTaskVersionJSONRequestBody defines body for RestoreTaskVersion for application/json ContentType.
 type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
+
+// CreateTimerJSONRequestBody defines body for CreateTimer for application/json ContentType.
+type CreateTimerJSONRequestBody = CreateTimerRequest
+
+// SaveTimerPresetJSONRequestBody defines body for SaveTimerPreset for application/json ContentType.
+type SaveTimerPresetJSONRequestBody = SaveTimerPresetRequest
+
+// SaveTimerResultJSONRequestBody defines body for SaveTimerResult for application/json ContentType.
+type SaveTimerResultJSONRequestBody = SaveTimerResultRequest
+
+// ShareTimerJSONRequestBody defines body for ShareTimer for application/json ContentType.
+type ShareTimerJSONRequestBody = ShareTimerRequest
 
 // SetToolEnabledJSONRequestBody defines body for SetToolEnabled for application/json ContentType.
 type SetToolEnabledJSONRequestBody = SetToolEnabledRequest

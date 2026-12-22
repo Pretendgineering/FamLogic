@@ -225,6 +225,17 @@
       ]
     },
     {
+      "id": "timers",
+      "label": "Timers and stopwatches",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -281,6 +292,12 @@
         ],
         "tools": [
           "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
         ],
         "profiles": [
           "view",
@@ -360,6 +377,10 @@
         "tools": [
           "view"
         ],
+        "timers": [
+          "view",
+          "create_personal"
+        ],
         "profiles": [
           "view",
           "create_personal",
@@ -414,6 +435,10 @@
         "tools": [
           "view"
         ],
+        "timers": [
+          "view",
+          "create_personal"
+        ],
         "profiles": [
           "view",
           "create_personal",
@@ -458,6 +483,10 @@
         "tools": [
           "view"
         ],
+        "timers": [
+          "view",
+          "create_personal"
+        ],
         "profiles": [
           "view"
         ],
@@ -497,6 +526,10 @@
         ],
         "tools": [
           "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal"
         ],
         "profiles": [
           "view",

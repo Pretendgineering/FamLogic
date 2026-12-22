@@ -8986,6 +8986,554 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTimers
+      summary: My timers and those shared with me or the group
+      description: Running timers are restored from their instants, and timers that ended while nobody looked show as done. Clients count down from endsAt, never from a local start.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimerList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createTimer
+      summary: Make a timer or stopwatch
+      description: Personal needs create_personal; shared with the group needs create_shared. It starts idle.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTimerRequest'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timer'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers/{timerId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: timerId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getTimer
+      summary: One timer
+      description: A shared viewer sees the timer by its own name only, never its source.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timer'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers/{timerId}/actions/{action}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: timerId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: actOnTimer
+      summary: Start, pause, resume, reset or cancel
+      description: Needs the manage level. Repeating an action is harmless. Any device can pick a running timer up with no restart. Ending only marks the timer done and never completes a task, step, chore or check-in.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timer'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers/{timerId}/laps:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: timerId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: lapStopwatch
+      summary: Record a lap
+      description: Only on a running stopwatch.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timer'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers/{timerId}/results:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: timerId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTimerResults
+      summary: Saved stopwatch results
+      description: Needs the view grant on timers.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimerResultList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: saveTimerResult
+      summary: Save a stopwatch result
+      description: Keeps the time and laps; needs the manage level.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTimerResultRequest'
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimerResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers/{timerId}/shares/{memberId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: timerId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: shareTimer
+      summary: Share my timer to view or manage, or stop sharing
+      description: Only the owner shares. Viewing and managing are separate. level none removes the share.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareTimerRequest'
+      responses:
+        '204':
+          description: Saved.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers/presets:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTimerPresets
+      summary: My saved presets
+      description: Needs the view grant on timers.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimerPresetList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: saveTimerPreset
+      summary: Save a preset
+      description: Needs the view grant on timers.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTimerPresetRequest'
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimerPreset'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timers/presets/{presetId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: presetId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteTimerPreset
+      summary: Remove a preset
+      description: Needs the view grant on timers.
+      tags: [timers]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timers are switched off for this group, or that does not fit the timer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -12036,3 +12584,110 @@ components:
       required: [hidden]
       properties:
         hidden: {type: boolean}
+    TimerLap:
+      type: object
+      required: [n, atMs, splitMs]
+      properties:
+        n: {type: integer}
+        atMs: {type: integer, format: int64}
+        splitMs: {type: integer, format: int64}
+    Timer:
+      type: object
+      required: [id, ownerId, name, kind, audience, durationSecs, state, remainingSecs, elapsedMs, targets, can]
+      properties:
+        id: {type: string}
+        ownerId: {type: string}
+        name: {type: string}
+        kind: {type: string, enum: [timer, stopwatch]}
+        audience: {type: string, enum: [private, group]}
+        durationSecs: {type: integer}
+        sound: {type: string}
+        state: {type: string, enum: [idle, running, paused, done, cancelled]}
+        startedAt: {type: string, description: When the current run began.}
+        endsAt: {type: string, description: A running timer's end instant. Count down to this.}
+        remainingSecs: {type: integer, description: What is left while idle or paused.}
+        elapsedMs: {type: integer, format: int64, description: A stopwatch's time before the current run.}
+        targets: {type: array, items: {type: string}, description: Who is alerted.}
+        sourceRef: {type: string, description: Shown to the owner only.}
+        nextId: {type: string, description: A timer that starts the moment this one ends.}
+        finishedAt: {type: string}
+        laps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimerLap'
+        can:
+          type: array
+          items: {type: string, enum: [view, manage, share]}
+    TimerList:
+      type: object
+      required: [timers]
+      properties:
+        timers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Timer'
+    CreateTimerRequest:
+      type: object
+      required: [name, kind]
+      properties:
+        name: {type: string, maxLength: 80}
+        kind: {type: string, enum: [timer, stopwatch]}
+        durationSecs: {type: integer, minimum: 0, maximum: 604800}
+        shared: {type: boolean, description: Visible to everyone in the group with the view grant.}
+        sound: {type: string}
+        targets: {type: array, items: {type: string}}
+        sourceRef: {type: string, maxLength: 200}
+        nextId: {type: string}
+    SaveTimerResultRequest:
+      type: object
+      properties:
+        note: {type: string, maxLength: 200}
+    TimerResult:
+      type: object
+      required: [id, timerId, totalMs, laps, savedAt]
+      properties:
+        id: {type: string}
+        timerId: {type: string}
+        note: {type: string}
+        totalMs: {type: integer, format: int64}
+        savedAt: {type: string}
+        laps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimerLap'
+    TimerResultList:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimerResult'
+    ShareTimerRequest:
+      type: object
+      required: [level]
+      properties:
+        level: {type: string, enum: [view, manage, none]}
+    TimerPreset:
+      type: object
+      required: [id, name, durationSecs]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        durationSecs: {type: integer}
+        sound: {type: string}
+    TimerPresetList:
+      type: object
+      required: [presets]
+      properties:
+        presets:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimerPreset'
+    SaveTimerPresetRequest:
+      type: object
+      required: [name, durationSecs]
+      properties:
+        name: {type: string, maxLength: 80}
+        durationSecs: {type: integer, minimum: 1, maximum: 604800}
+        sound: {type: string}

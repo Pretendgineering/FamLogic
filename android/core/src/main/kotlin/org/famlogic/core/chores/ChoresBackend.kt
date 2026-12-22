@@ -1,0 +1,96 @@
+package org.famlogic.core.chores
+
+import okhttp3.Call
+import org.famlogic.core.api.apis.ChoresApi
+import org.famlogic.core.api.apis.GroupsApi
+import org.famlogic.core.api.infrastructure.ApiClient
+import org.famlogic.core.api.models.ChoreOccurrence
+import org.famlogic.core.api.models.ChoreTrade
+import org.famlogic.core.api.models.CompleteChoreRequest
+import org.famlogic.core.api.models.DeclineRequest
+import org.famlogic.core.api.models.Member
+import org.famlogic.core.api.models.OfferChoreTradeRequest
+import org.famlogic.core.api.models.PendingChoreCredit
+import org.famlogic.core.api.models.ReasonRequest
+import java.io.IOException
+import org.famlogic.core.api.infrastructure.ClientException
+import org.famlogic.core.session.ApiProblem
+import org.famlogic.core.session.ShellProblem
+import org.famlogic.core.tasks.newChangeId
+
+enum class TradeAnswer { Accept, Decline, Withdraw, Approve }
+
+/** What the Chores tab needs from the server. Every permission is decided there; a refusal comes back in plain words. */
+interface ChoresBackend {
+    suspend fun members(groupId: String): List<Member>
+    suspend fun occurrences(groupId: String, done: Boolean): List<ChoreOccurrence>
+    suspend fun trades(groupId: String): List<ChoreTrade>
+    /** What waits for a grown-up. Only people who may approve can read it; for everyone else it is simply empty. */
+    suspend fun pending(groupId: String): List<PendingChoreCredit>
+    suspend fun complete(groupId: String, occurrenceId: String): ChoreOccurrence
+    suspend fun undo(groupId: String, occurrenceId: String): ChoreOccurrence
+    suspend fun claim(groupId: String, occurrenceId: String): ChoreOccurrence
+    suspend fun release(groupId: String, occurrenceId: String): ChoreOccurrence
+    suspend fun offer(groupId: String, occurrenceId: String, recipient: String, amount: Int): ChoreTrade
+    suspend fun answer(groupId: String, tradeId: String, answer: TradeAnswer): ChoreTrade
+    suspend fun approveCredit(groupId: String, occurrenceId: String): ChoreOccurrence
+    suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String): ChoreOccurrence
+    suspend fun rejectTrade(groupId: String, tradeId: String, reason: String): ChoreTrade
+}
+
+/** Used when no backend is connected. */
+object NoChoresBackend : ChoresBackend {
+    private fun none(): Nothing = error("no server")
+    override suspend fun members(groupId: String): List<Member> = emptyList()
+    override suspend fun occurrences(groupId: String, done: Boolean): List<ChoreOccurrence> = emptyList()
+    override suspend fun trades(groupId: String): List<ChoreTrade> = emptyList()
+    override suspend fun pending(groupId: String): List<PendingChoreCredit> = emptyList()
+    override suspend fun complete(groupId: String, occurrenceId: String) = none()
+    override suspend fun undo(groupId: String, occurrenceId: String) = none()
+    override suspend fun claim(groupId: String, occurrenceId: String) = none()
+    override suspend fun release(groupId: String, occurrenceId: String) = none()
+    override suspend fun offer(groupId: String, occurrenceId: String, recipient: String, amount: Int) = none()
+    override suspend fun answer(groupId: String, tradeId: String, answer: TradeAnswer) = none()
+    override suspend fun approveCredit(groupId: String, occurrenceId: String) = none()
+    override suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String) = none()
+    override suspend fun rejectTrade(groupId: String, tradeId: String, reason: String) = none()
+}
+
+class ApiChoresBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : ChoresBackend {
+    private val api = ChoresApi(baseUrl, client)
+    private val rewards = org.famlogic.core.api.apis.RewardsApi(baseUrl, client)
+    private val groups = GroupsApi(baseUrl, client)
+
+    override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
+    override suspend fun occurrences(groupId: String, done: Boolean) = guarded {
+        api.listChoreOccurrences(groupId, if (done) ChoresApi.TabListChoreOccurrences.done else ChoresApi.TabListChoreOccurrences.`open`).occurrences
+    }
+    override suspend fun trades(groupId: String) = guarded { api.listChoreTrades(groupId).trades }
+    override suspend fun pending(groupId: String) = runCatching { guarded { rewards.listPendingChoreCredits(groupId).credits } }.getOrDefault(emptyList())
+    override suspend fun complete(groupId: String, occurrenceId: String) = guarded { api.completeChoreOccurrence(groupId, occurrenceId, CompleteChoreRequest(newChangeId())) }
+    override suspend fun undo(groupId: String, occurrenceId: String) = guarded { api.undoChoreCompletion(groupId, occurrenceId) }
+    override suspend fun claim(groupId: String, occurrenceId: String) = guarded { api.claimChoreOccurrence(groupId, occurrenceId) }
+    override suspend fun release(groupId: String, occurrenceId: String) = guarded { api.releaseChoreOccurrence(groupId, occurrenceId) }
+    override suspend fun offer(groupId: String, occurrenceId: String, recipient: String, amount: Int) =
+        guarded { api.offerChoreTrade(groupId, occurrenceId, OfferChoreTradeRequest(recipient, newChangeId(), amount)) }
+    override suspend fun answer(groupId: String, tradeId: String, answer: TradeAnswer) = guarded {
+        when (answer) {
+            TradeAnswer.Accept -> api.acceptChoreTrade(groupId, tradeId)
+            TradeAnswer.Decline -> api.declineChoreTrade(groupId, tradeId)
+            TradeAnswer.Withdraw -> api.withdrawChoreTrade(groupId, tradeId)
+            TradeAnswer.Approve -> api.approveChoreTrade(groupId, tradeId)
+        }
+    }
+    override suspend fun approveCredit(groupId: String, occurrenceId: String) = guarded { api.approveChoreCredit(groupId, occurrenceId) }
+    override suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String) = guarded { api.declineChoreCredit(groupId, occurrenceId, DeclineRequest(reason)) }
+    override suspend fun rejectTrade(groupId: String, tradeId: String, reason: String) = guarded { api.rejectChoreTrade(groupId, tradeId, ReasonRequest(reason)) }
+
+    private suspend fun <T> guarded(block: suspend () -> T): T = try {
+        block()
+    } catch (e: ClientException) {
+        throw if (e.statusCode == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true)
+        else ShellProblem(ApiProblem.message(e), conflict = e.statusCode == 409)
+    } catch (e: IOException) {
+        throw ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
+    }
+}
