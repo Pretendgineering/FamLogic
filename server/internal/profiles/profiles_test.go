@@ -220,3 +220,118 @@ func TestDeleteAndRestoreCard(t *testing.T) {
 		t.Fatalf("restored: %+v %v", d, err)
 	}
 }
+
+// QA-PROFILES: a weekend sitter sees the chosen allergies and bedtime routine,
+// not the insurance or unshared medical details; the card stops on expiry or
+// revocation and every opening is logged.
+func TestCareCards(t *testing.T) {
+	f, ctx := newFx(t)
+	pip, _ := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip", PreferredName: "Pippa"}, ChangeID: "c1"})
+	health, _ := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindHealth, Fields: []FieldInput{
+		{Label: "Allergies", Value: "peanuts"}, {Label: "Conditions", Value: "asthma"}}, ChangeID: "s1"})
+	routines, _ := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindRoutines, Fields: []FieldInput{{Label: "Bedtime", Value: "7:30, one story"}}, ChangeID: "s2"})
+	ins, _ := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindCustom, Title: "Insurance", Fields: []FieldInput{{Label: "Policy", Value: "XJ-0042"}}, ChangeID: "s3"})
+	gifts, _ := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindGifts, Fields: []FieldInput{{Label: "Idea", Value: "blocks"}}, ChangeID: "s4"})
+	soon := f.now.Add(48 * time.Hour)
+
+	if _, _, err := f.t.CreateCareCard(ctx, f.casey, pip.ID, CareInput{Recipient: "Sam", ExpiresAt: soon, Picks: []Pick{{Section: routines.ID, Fields: []string{routines.Fields[0].ID}}}}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("child makes a card: %v", err)
+	}
+	bad := []CareInput{
+		{Recipient: "Sam", ExpiresAt: soon, Picks: []Pick{{Section: gifts.ID, Fields: []string{gifts.Fields[0].ID}}}},                        // gift ideas
+		{Recipient: "Sam", ExpiresAt: f.now.Add(-time.Hour), Picks: []Pick{{Section: routines.ID, Fields: []string{routines.Fields[0].ID}}}}, // already expired
+		{Recipient: "Sam", ExpiresAt: f.now.Add(200 * 24 * time.Hour), Picks: []Pick{{Section: routines.ID, Fields: []string{routines.Fields[0].ID}}}},
+		{Recipient: "Sam", ExpiresAt: soon, Picks: []Pick{{Section: routines.ID, Fields: []string{"nope"}}}},
+		{Recipient: " ", ExpiresAt: soon, Picks: []Pick{{Section: routines.ID, Fields: []string{routines.Fields[0].ID}}}},
+	}
+	for i, in := range bad {
+		if _, _, err := f.t.CreateCareCard(ctx, f.robin, pip.ID, in); !errors.Is(err, ErrBad) {
+			t.Fatalf("bad input %d: %v", i, err)
+		}
+	}
+	card, secret, err := f.t.CreateCareCard(ctx, f.robin, pip.ID, CareInput{Recipient: "Sam the sitter", Template: "babysitter", ExpiresAt: soon, Picks: []Pick{
+		{Section: health.ID, Fields: []string{health.Fields[0].ID}}, {Section: routines.ID, Fields: []string{routines.Fields[0].ID}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored string
+	_ = f.t.DB.QueryRow(`SELECT token_hash FROM care_cards WHERE id = ?`, card.ID).Scan(&stored)
+	if stored == secret || stored == "" {
+		t.Fatal("the secret is stored in the clear")
+	}
+	v, err := f.t.OpenCareCard(ctx, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := ""
+	for _, s := range v.Sections {
+		for _, fl := range s.Fields {
+			flat += fl.Label + "=" + fl.Value + ";"
+		}
+	}
+	if v.Name != "Pippa" || flat != "Allergies=peanuts;Bedtime=7:30, one story;" {
+		t.Fatalf("sitter sees %q for %q", flat, v.Name)
+	}
+	for _, leak := range []string{"asthma", "XJ-0042", "blocks"} {
+		if contains([]byte(flat), leak) {
+			t.Fatalf("leaked %s", leak)
+		}
+	}
+	_ = ins
+	// Live: a change to a chosen detail shows; the preview matches and is not logged.
+	if _, err := f.t.EditSection(ctx, f.robin, routines.ID, 1, SectionEdit{Fields: &[]FieldInput{{ID: routines.Fields[0].ID, Label: "Bedtime", Value: "8:00"}}}, "e1"); err != nil {
+		t.Fatal(err)
+	}
+	pv, err := f.t.PreviewCareCard(ctx, f.robin, card.ID)
+	if err != nil || pv.Sections[1].Fields[0].Value != "8:00" {
+		t.Fatalf("preview: %+v %v", pv, err)
+	}
+	if log, _ := f.t.CareCardAccess(ctx, f.robin, card.ID); len(log) != 1 {
+		t.Fatalf("log has %d entries", len(log))
+	}
+	list, _ := f.t.CareCards(ctx, f.robin, pip.ID)
+	if len(list) != 1 || list[0].Opened != 1 || !list[0].Live(*f.now) {
+		t.Fatalf("list: %+v", list)
+	}
+	// Garbage and unknown secrets look like expired ones.
+	for _, s := range []string{"", "cc_nope", "x"} {
+		if _, err := f.t.OpenCareCard(ctx, s); !errors.Is(err, ErrGone) {
+			t.Fatalf("secret %q: %v", s, err)
+		}
+	}
+	// Revoke at once.
+	if _, err := f.t.RevokeCareCard(ctx, f.robin, card.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.OpenCareCard(ctx, secret); !errors.Is(err, ErrGone) {
+		t.Fatalf("after revoke: %v", err)
+	}
+	// Expiry on its own.
+	c2, s2, _ := f.t.CreateCareCard(ctx, f.robin, pip.ID, CareInput{Recipient: "Lee", ExpiresAt: soon, Picks: []Pick{{Section: routines.ID, Fields: []string{routines.Fields[0].ID}}}})
+	if _, err := f.t.OpenCareCard(ctx, s2); err != nil {
+		t.Fatal(err)
+	}
+	*f.now = f.now.Add(49 * time.Hour)
+	if _, err := f.t.OpenCareCard(ctx, s2); !errors.Is(err, ErrGone) {
+		t.Fatalf("after expiry: %v", err)
+	}
+	// A deleted profile closes its cards too.
+	*f.now = f.now.Add(-49 * time.Hour)
+	_ = c2
+	_, s3, err := f.t.CreateCareCard(ctx, f.robin, pip.ID, CareInput{Recipient: "x", ExpiresAt: soon, Picks: []Pick{{Section: routines.ID, Fields: []string{routines.Fields[0].ID}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.t.Delete(ctx, f.robin, pip.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.OpenCareCard(ctx, s3); !errors.Is(err, ErrGone) {
+		t.Fatalf("deleted profile: %v", err)
+	}
+	if err := f.t.Restore(ctx, f.robin, pip.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.OpenCareCard(ctx, s3); err != nil {
+		t.Fatalf("restored profile: %v", err)
+	}
+}
