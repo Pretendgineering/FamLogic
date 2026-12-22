@@ -3,6 +3,7 @@ package org.famlogic.core.session
 import kotlinx.coroutines.runBlocking
 import org.famlogic.core.home.HomeEditor
 import org.famlogic.core.home.HomeGrid
+import org.famlogic.core.home.TileItem
 import org.famlogic.core.home.Surface
 import org.famlogic.core.api.models.Task
 import org.famlogic.core.tasks.DraftItem
@@ -73,8 +74,10 @@ class ServerRoundTripTest {
         assertEquals(grid.items.sortedBy { it.id }, back.grid.items.sortedBy { it.id })
 
         // A blank Home is kept as blank, not as "none".
-        b.saveHome(gid, Surface.Phone, UiMode.Standard, v1, HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, emptyList()))
+        val v2 = b.saveHome(gid, Surface.Phone, UiMode.Standard, v1, HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, emptyList()))
         assertTrue(b.home(gid, Surface.Phone, UiMode.Standard)!!.grid.items.isEmpty())
+
+        homeSettingsRoundTrip(b, gid, v2)
 
         // Saving on a stale version is a conflict, which the editor turns into a reload.
         val stale = runCatching { b.saveHome(gid, Surface.Phone, UiMode.Standard, v1, grid) }.exceptionOrNull()
@@ -571,6 +574,21 @@ class ServerRoundTripTest {
         assertTrue(bd.notices(gid, board.id).isEmpty())
         bd.deleteBoard(gid, board.id)
         assertTrue(bd.boards(gid).boards.isEmpty())
+    }
+
+    private suspend fun homeSettingsRoundTrip(b: ApiBackend, gid: String, v2: Long) {
+        // A tile's own settings are kept and read back: a boolean, a choice, a note's text and a data source.
+        val withSettings = HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, listOf(
+            TileItem("c", "clock", 2, 1, 0, 0, mapOf("hour24" to true)),
+            TileItem("e", "calendar", 2, 2, 2, 0, mapOf("days" to "30", "source" to mapOf("mode" to "all"))),
+            TileItem("n", "note", 2, 1, 0, 1, mapOf("text" to "Bins on Tuesday")),
+        ))
+        b.saveHome(gid, Surface.Phone, UiMode.Standard, v2, withSettings)
+        val got = b.home(gid, Surface.Phone, UiMode.Standard)!!.grid.items.associateBy { it.id }
+        assertEquals(mapOf<String, Any>("hour24" to true), got.getValue("c").settings)
+        assertEquals("30", got.getValue("e").settings["days"])
+        assertEquals(mapOf("mode" to "all"), got.getValue("e").settings["source"])
+        assertEquals("Bins on Tuesday", got.getValue("n").settings["text"])
     }
 
     private suspend fun managedHomeRoundTrip(b: ApiBackend, gid: String, mine: String) {
