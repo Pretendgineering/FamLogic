@@ -37,6 +37,7 @@ export type Profile = components['schemas']['Profile'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
+export type MaintenanceDueItem = components['schemas']['MaintenanceDueItem'];
 export type MaintenanceAssetDetail = components['schemas']['MaintenanceAssetDetail'];
 export type CreateMaintenanceAssetRequest = components['schemas']['CreateMaintenanceAssetRequest'];
 export type ChangeMaintenanceRuleRequest = components['schemas']['ChangeMaintenanceRuleRequest'];
@@ -363,6 +364,7 @@ export class Api {
   careCardAccess = (groupId: string, cardId: string) => this.call<{ openings: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/access`);
   revokeCareCard = (groupId: string, cardId: string) => this.call<CareCard>('POST', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/revoke`);
   openCareCard = (secret: string) => this.call<CareCardView>('POST', '/v1/care-cards/open', { secret });
+  maintenanceDue = (groupId: string) => this.call<{ items: MaintenanceDueItem[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/due`);
   maintenanceAssets = (groupId: string) => this.call<{ assets: MaintenanceAsset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`);
   createMaintenanceAsset = (groupId: string, body: CreateMaintenanceAssetRequest) => this.call<MaintenanceAsset>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`, body);
   maintenanceAsset = (groupId: string, id: string) => this.call<MaintenanceAssetDetail>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(id)}`);
