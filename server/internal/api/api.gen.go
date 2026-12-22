@@ -2724,8 +2724,8 @@ type Me struct {
 	AccountId string `json:"accountId"`
 	DeviceId  string `json:"deviceId"`
 
-	// ServerAdmin Whether this person is a Server Admin. It only decides which screens are offered; the server checks Server Admin Mode on every action.
-	ServerAdmin bool   `json:"serverAdmin"`
+	// ServerAdmin Whether this person is a Server Admin (absent means no). It only decides which screens are offered; the server checks Server Admin Mode on every action.
+	ServerAdmin *bool  `json:"serverAdmin,omitempty"`
 	Username    string `json:"username"`
 }
 

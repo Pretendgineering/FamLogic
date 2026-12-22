@@ -36,7 +36,7 @@ test("login posts the credentials and returns the typed session", async () => {
 test("the bearer token is sent when there is one", async () => {
   const seen: { req?: { path: string; init: RequestInit } } = {};
   const api = new Api(
-    fake(200, { accountId: "a", username: "u", deviceId: "d", serverAdmin: false }, seen),
+    fake(200, { accountId: "a", username: "u", deviceId: "d" }, seen),
     () => "fls_tok",
   );
   await api.me();

@@ -8797,7 +8797,7 @@ components:
           type: string
     Me:
       type: object
-      required: [accountId, username, deviceId, serverAdmin]
+      required: [accountId, username, deviceId]
       properties:
         accountId:
           type: string
@@ -8807,7 +8807,7 @@ components:
           type: string
         serverAdmin:
           type: boolean
-          description: Whether this person is a Server Admin. It only decides which screens are offered; the server checks Server Admin Mode on every action.
+          description: Whether this person is a Server Admin (absent means no). It only decides which screens are offered; the server checks Server Admin Mode on every action.
     Health:
       type: object
       required: [status]

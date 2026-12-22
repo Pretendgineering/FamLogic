@@ -3629,8 +3629,8 @@ export interface components {
             accountId: string;
             username: string;
             deviceId: string;
-            /** @description Whether this person is a Server Admin. It only decides which screens are offered; the server checks Server Admin Mode on every action. */
-            serverAdmin: boolean;
+            /** @description Whether this person is a Server Admin (absent means no). It only decides which screens are offered; the server checks Server Admin Mode on every action. */
+            serverAdmin?: boolean;
         };
         Health: {
             /** @enum {string} */

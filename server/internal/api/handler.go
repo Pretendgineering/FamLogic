@@ -835,7 +835,7 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}
-		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID, ServerAdmin: admin})
+		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID, ServerAdmin: &admin})
 	}))
 }
 
