@@ -132,4 +132,19 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec := do(h, "PUT", base+"/"+car.Id+"/home-features/gutters", rt.Token, map[string]any{"ticked": true, "changeId": "c4"}); rec.Code != 400 {
 		t.Fatalf("home care on a car: %d", rec.Code)
 	}
+	// Renewals over HTTP: add, list, renew with history.
+	var rn MaintenanceRenewal
+	rec = do(h, "POST", base+"/"+car.Id+"/renewals", rt.Token, map[string]any{"kind": "insurance", "title": "Car insurance", "expires": "2027-03-31", "changeId": "n1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &rn)
+	if rec.Code != 201 || rn.LeadDays != 30 {
+		t.Fatalf("renewal: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/"+car.Id+"/renewals", ct.Token, map[string]any{"kind": "insurance", "title": "x", "expires": "2027-03-31", "changeId": "n2"}); rec.Code != 403 {
+		t.Fatalf("child adds: %d", rec.Code)
+	}
+	rec = do(h, "PUT", base+"/"+car.Id+"/renewals/"+rn.Id+"/renew", rt.Token, map[string]any{"baseRevision": rn.Revision, "expires": "2028-03-31", "changeId": "n3"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &rn)
+	if rec.Code != 200 || rn.Expires != "2028-03-31" || len(rn.History) != 1 {
+		t.Fatalf("renew: %d %s", rec.Code, rec.Body.String())
+	}
 }
