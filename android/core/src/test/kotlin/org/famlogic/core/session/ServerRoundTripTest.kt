@@ -391,6 +391,7 @@ class ServerRoundTripTest {
         renewalsAndDocumentsRoundTrip(b, gid)
         boardRoundTrip(b, gid, mine)
         pantryRoundTrip(b, gid)
+        managedHomeRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -553,6 +554,23 @@ class ServerRoundTripTest {
         assertTrue(bd.notices(gid, board.id).isEmpty())
         bd.deleteBoard(gid, board.id)
         assertTrue(bd.boards(gid).boards.isEmpty())
+    }
+
+    private suspend fun managedHomeRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        // A Group Admin arranges and locks a member's Home, then reads it back; a change on a stale version is refused.
+        val m = b.managedHome
+        assertTrue(m.members(gid).any { it.first == mine })
+        val grid = org.famlogic.core.home.HomeGrid(4, 6, listOf(org.famlogic.core.home.TileItem("c1", "clock", 2, 1, 0, 0)))
+        val phone = org.famlogic.core.home.Surface.Phone
+        val std = org.famlogic.core.ui.UiMode.Standard
+        val before = m.home(gid, mine, phone, std)?.version ?: 0
+        val v = m.save(gid, mine, phone, std, before, grid, true)
+        val back = m.home(gid, mine, phone, std)!!
+        assertEquals(v, back.version)
+        assertTrue(back.locked)
+        assertEquals(listOf("clock"), back.grid.items.map { it.tile })
+        val stale = try { m.save(gid, mine, phone, std, before, grid, false); null } catch (e: org.famlogic.core.session.ShellProblem) { e }
+        assertTrue(stale?.conflict == true)
     }
 
     private suspend fun pantryRoundTrip(b: ApiBackend, gid: String) {
