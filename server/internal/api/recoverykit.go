@@ -32,21 +32,8 @@ func recoveryKitRoutes(mux *http.ServeMux, id Identity, k RecoveryKit) {
 		}
 		writeJSON(w, code, out)
 	}
-	// The kit holds the keys that open every backup, so it needs Server Admin
-	// Mode on every call, not only a signed-in session.
 	elevated := func(h func(http.ResponseWriter, *http.Request, identity.Principal)) http.HandlerFunc {
-		return authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
-			_, ok, err := id.Elevated(r.Context(), p)
-			if err != nil {
-				writeError(w, http.StatusInternalServerError, "something went wrong")
-				return
-			}
-			if !ok {
-				writeError(w, http.StatusForbidden, "turn on Server Admin Mode first (it asks for your password again)")
-				return
-			}
-			h(w, r, p)
-		})
+		return elevatedOnly(id, h)
 	}
 	mux.HandleFunc("GET /v1/recovery-kit", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		status(w, r, http.StatusOK)
@@ -85,4 +72,22 @@ func recoveryKitRoutes(mux *http.ServeMux, id Identity, k RecoveryKit) {
 			status(w, r, http.StatusOK)
 		}
 	}))
+}
+
+// elevatedOnly runs h for a signed-in person who has turned on Server Admin
+// Mode (their password again). Everything the server console does goes through
+// it, so the permission is checked on the server, not by a hidden screen.
+func elevatedOnly(id Identity, h func(http.ResponseWriter, *http.Request, identity.Principal)) http.HandlerFunc {
+	return authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		_, ok, err := id.Elevated(r.Context(), p)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		if !ok {
+			writeError(w, http.StatusForbidden, "turn on Server Admin Mode first (it asks for your password again)")
+			return
+		}
+		h(w, r, p)
+	})
 }

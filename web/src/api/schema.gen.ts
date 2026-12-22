@@ -777,6 +777,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/server/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the server is doing
+         * @description Needs Server Admin Mode. Facts about the server only, never family records. Problems are plain sentences.
+         */
+        get: operations["serverStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/server/backups/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the newest backup and check it
+         * @description Needs Server Admin Mode. Opens the newest backup with the backup key and runs the database's integrity check on a temporary copy. Changes no data. The result is recorded and shown in the status.
+         */
+        post: operations["checkNewestBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/server/outbound/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the hold on reminders and notifications after a restore
+         * @description Needs Server Admin Mode. Do it once the restored data has been reviewed.
+         */
+        post: operations["releaseOutbound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recovery-kit": {
         parameters: {
             query?: never;
@@ -3681,6 +3741,47 @@ export interface components {
         ResetOverridesRequest: {
             grants: components["schemas"]["GrantRef"][];
         };
+        ServerStatus: {
+            version: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: int64 */
+            uptimeSeconds: number;
+            schemaVersion: number;
+            /** Format: int64 */
+            diskTotalBytes: number;
+            /** Format: int64 */
+            diskFreeBytes: number;
+            /** Format: int64 */
+            databaseBytes: number;
+            /** @description Whether the daily backup is turned on. */
+            backupsOn: boolean;
+            /** @description How many daily backups are kept. */
+            backupsKept: number;
+            backupCount: number;
+            /** Format: date-time */
+            newestBackupAt?: string;
+            /** Format: int64 */
+            newestBackupBytes: number;
+            /**
+             * Format: date-time
+             * @description When a backup was last opened and checked.
+             */
+            lastCheckAt?: string;
+            lastCheckOk: boolean;
+            /** @description Why the last check failed. */
+            lastCheckNote?: string;
+            kitSaved: boolean;
+            /** @description Reminders and notifications are held after a restore. */
+            outboundHeld: boolean;
+            jobsFailed: number;
+            jobsOverdue: number;
+            /** Format: int64 */
+            oldestOverdueSeconds: number;
+            /** @description Notifications that expired undelivered in the last week. */
+            undelivered7d: number;
+            problems: string[];
+        };
         RecoveryKitStatus: {
             saved: boolean;
             /** Format: date-time */
@@ -3759,6 +3860,8 @@ export interface components {
             accountId: string;
             username: string;
             deviceId: string;
+            /** @description Whether this person is a Server Admin (absent means no). It only decides which screens are offered; the server checks Server Admin Mode on every action. */
+            serverAdmin?: boolean;
         };
         Health: {
             /** @enum {string} */
@@ -7102,6 +7205,120 @@ export interface operations {
             };
             /** @description No such member. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    serverStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStatus"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server Admin Mode is not on. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkNewestBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status after the check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStatus"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server Admin Mode is not on. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    releaseOutbound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status after the release. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStatus"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server Admin Mode is not on. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
