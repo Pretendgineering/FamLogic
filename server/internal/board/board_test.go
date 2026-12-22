@@ -25,8 +25,17 @@ func TestNoticesFollowTheirBoardAndThePermissions(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	bs, _ := f.c.Boards(ctx, f.casey)
-	if len(bs) != 1 || bs[0].ID != fam.ID {
-		t.Fatalf("%+v", bs)
+	if len(bs) != 1 || bs[0].ID != fam.ID || bs[0].CanPost || bs[0].CanRemove {
+		t.Fatalf("a child is told they may act: %+v", bs)
+	}
+	if sh, pr, _ := f.c.CanMake(ctx, f.casey); sh || pr {
+		t.Fatal("a child may make boards")
+	}
+	if sh, pr, _ := f.c.CanMake(ctx, f.robin); !sh || !pr {
+		t.Fatalf("an adult may not make boards: %v %v", sh, pr)
+	}
+	if rb, _ := f.c.Boards(ctx, f.robin); len(rb) != 1 || !rb[0].CanPost || !rb[0].CanRemove {
+		t.Fatalf("the maker is not told they may act: %+v", rb)
 	}
 	// Priority and pinning order the board; an expired notice drops out.
 	mk := func(in NoticeInput) Notice {

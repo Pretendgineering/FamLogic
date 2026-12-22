@@ -13,6 +13,7 @@
 
   const PAGE = 30;
   let posts = $state<FeedPost[]>([]);
+  let canPost = $state(false);
   let members = $state<Member[]>([]);
   let loaded = $state(false);
   let more = $state(false);
@@ -30,6 +31,7 @@
     try {
       const [p, m] = await Promise.all([api.feedPosts(group.groupId, undefined, PAGE), api.members(group.groupId)]);
       posts = p.posts;
+      canPost = p.canPost;
       members = m.members;
       more = p.posts.filter((x) => !x.pinned).length >= PAGE;
       error = '';
@@ -91,12 +93,12 @@
     <a href="#/home">Back to Home</a>
   </div>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
-  <form onsubmit={post}>
+  {#if canPost}<form onsubmit={post}>
     <label for="feed-text">Write a post</label>
     <textarea id="feed-text" rows="3" maxlength="4000" bind:value={text}></textarea>
     <label class="check"><input type="checkbox" bind:checked={pinned} /> Pin to the top</label>
     <Button type="submit" disabled={busy || !text.trim()}>Post</Button>
-  </form>
+  </form>{/if}
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if posts.length === 0}
@@ -109,7 +111,7 @@
           <li>
             <div class="meta"><strong>{nameOf(p.author)}</strong> <span class="quiet">{when(p.posted)}</span></div>
             <p class="body">{p.text}</p>
-            <button class="link" type="button" onclick={() => remove(p)} aria-label={`Remove post by ${nameOf(p.author)}`}>Remove</button>
+            {#if p.canRemove}<button class="link" type="button" onclick={() => remove(p)} aria-label={`Remove post by ${nameOf(p.author)}`}>Remove</button>{/if}
           </li>
         {/each}
       </ul>
