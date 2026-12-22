@@ -56,6 +56,8 @@ type Service struct {
 	Notify Notifier
 	// Fetch reads outside calendars; nil turns subscribing off.
 	Fetch *safefetch.Fetcher
+	// Dates supplies birthdays and other yearly dates; nil leaves that layer empty.
+	Dates DateSource
 }
 
 func (s *Service) now() time.Time {
