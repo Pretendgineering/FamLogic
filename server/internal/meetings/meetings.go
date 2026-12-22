@@ -75,17 +75,18 @@ type Item struct {
 
 // Meeting is a meeting as a person sees it.
 type Meeting struct {
-	ID        string   `json:"id"`
-	Revision  int      `json:"revision"`
-	Title     string   `json:"title"`
-	Scheduled string   `json:"scheduled"` // a date or empty
-	State     string   `json:"state"`
-	Organizer string   `json:"organizer"` // membership id
-	Chair     string   `json:"chair"`     // membership id; runs the meeting with the organizer
-	Items     []Item   `json:"items"`
-	Minutes   string   `json:"minutes"`
-	EndedAt   string   `json:"endedAt"`
-	Can       []string `json:"can"` // run, volunteer
+	ID        string      `json:"id"`
+	Revision  int         `json:"revision"`
+	Title     string      `json:"title"`
+	Scheduled string      `json:"scheduled"` // a date or empty
+	State     string      `json:"state"`
+	Organizer string      `json:"organizer"` // membership id
+	Chair     string      `json:"chair"`     // membership id; runs the meeting with the organizer
+	Items     []Item      `json:"items"`
+	Minutes   string      `json:"minutes"`
+	EndedAt   string      `json:"endedAt"`
+	Stars     []StarAward `json:"stars"`
+	Can       []string    `json:"can"` // run, volunteer
 }
 
 // ItemInput is a topic being written.
@@ -128,7 +129,9 @@ type Service struct {
 	Tasks TaskMaker
 	// Rotation lets the chair follow a chore's rotation. Without it the chair is the organizer.
 	Rotation Rotations
-	Now      func() time.Time
+	// Stars posts the stars a meeting gives. Nil means a meeting cannot give any.
+	Stars StarAwarder
+	Now   func() time.Time
 }
 
 // Rotations is the chore rotation a meeting's chair can share: one rotation, one
@@ -279,7 +282,7 @@ func itemsOf(v any) []Item {
 
 func (s *Service) meetingOf(ctx context.Context, a records.Actor, r records.Record) Meeting {
 	m := Meeting{ID: r.ID, Revision: r.Revision, Title: str(r.Payload, "title"), Scheduled: str(r.Payload, "scheduled"), State: str(r.Payload, "state"),
-		Organizer: str(r.Payload, "organizer"), Chair: str(r.Payload, "chair"), Items: itemsOf(r.Payload["items"]), Minutes: str(r.Payload, "minutes"), EndedAt: str(r.Payload, "ended_at"), Can: []string{}}
+		Organizer: str(r.Payload, "organizer"), Chair: str(r.Payload, "chair"), Items: itemsOf(r.Payload["items"]), Minutes: str(r.Payload, "minutes"), EndedAt: str(r.Payload, "ended_at"), Stars: starsOf(r.Payload["stars"]), Can: []string{}}
 	if s.canRun(ctx, a, r) {
 		m.Can = append(m.Can, "run")
 	}
@@ -676,5 +679,5 @@ func ForNote(r records.Record) (Meeting, bool) {
 		return Meeting{}, false
 	}
 	return Meeting{ID: r.ID, Revision: r.Revision, Title: str(r.Payload, "title"), Scheduled: str(r.Payload, "scheduled"), State: str(r.Payload, "state"),
-		Organizer: str(r.Payload, "organizer"), Chair: str(r.Payload, "chair"), Items: itemsOf(r.Payload["items"]), Minutes: str(r.Payload, "minutes"), EndedAt: str(r.Payload, "ended_at"), Can: []string{}}, true
+		Organizer: str(r.Payload, "organizer"), Chair: str(r.Payload, "chair"), Items: itemsOf(r.Payload["items"]), Minutes: str(r.Payload, "minutes"), EndedAt: str(r.Payload, "ended_at"), Stars: starsOf(r.Payload["stars"]), Can: []string{}}, true
 }

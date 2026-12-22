@@ -3243,6 +3243,14 @@ type AssignTaskRequest struct {
 	ChangeId     string   `json:"changeId"`
 }
 
+// AwardMeetingStarsRequest defines model for AwardMeetingStarsRequest.
+type AwardMeetingStarsRequest struct {
+	Amount   int    `json:"amount"`
+	ChangeId string `json:"changeId"`
+	Member   string `json:"member"`
+	Reason   string `json:"reason"`
+}
+
 // BackupDestination defines model for BackupDestination.
 type BackupDestination struct {
 	Bucket     *string `json:"bucket,omitempty"`
@@ -6080,8 +6088,11 @@ type Meeting struct {
 	Organizer string        `json:"organizer"`
 	Revision  int           `json:"revision"`
 	Scheduled string        `json:"scheduled"`
-	State     MeetingState  `json:"state"`
-	Title     string        `json:"title"`
+
+	// Stars Stars given in this meeting, one per member at most.
+	Stars *[]MeetingStarAward `json:"stars,omitempty"`
+	State MeetingState        `json:"state"`
+	Title string              `json:"title"`
 }
 
 // MeetingState defines model for Meeting.State.
@@ -6173,6 +6184,15 @@ type MeetingStanding struct {
 	Title string  `json:"title"`
 }
 
+// MeetingStarAward defines model for MeetingStarAward.
+type MeetingStarAward struct {
+	Amount int `json:"amount"`
+
+	// Member Membership id.
+	Member string `json:"member"`
+	Reason string `json:"reason"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// AwaitingApproval True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
@@ -6191,6 +6211,11 @@ type Member struct {
 // MemberList defines model for MemberList.
 type MemberList struct {
 	Members []Member `json:"members"`
+}
+
+// NextMeeting defines model for NextMeeting.
+type NextMeeting struct {
+	Meeting *Meeting `json:"meeting,omitempty"`
 }
 
 // NotReady defines model for NotReady.
@@ -8349,6 +8374,9 @@ type EndMeetingJSONRequestBody = EndMeetingRequest
 
 // VolunteerForMeetingJobJSONRequestBody defines body for VolunteerForMeetingJob for application/json ContentType.
 type VolunteerForMeetingJobJSONRequestBody = VolunteerRequest
+
+// AwardMeetingStarsJSONRequestBody defines body for AwardMeetingStars for application/json ContentType.
+type AwardMeetingStarsJSONRequestBody = AwardMeetingStarsRequest
 
 // StartMeetingJSONRequestBody defines body for StartMeeting for application/json ContentType.
 type StartMeetingJSONRequestBody = MeetingChangeRequest
