@@ -83,7 +83,7 @@ await page.route('**/v1/**', (route) => {
 });
 await page.goto(base + '#/tasks');
 await page.getByRole('tab', { name: 'Chores' }).click();
-await page.waitForSelector('.card');
+await page.waitForSelector('.chores .card >> text=Take out the bins');
 const chores = page.locator('section[aria-label=Chores]');
 
 check((await chores.innerText()).includes('Nobody yet. Claim it'), 'an open chore did not say it can be claimed');
