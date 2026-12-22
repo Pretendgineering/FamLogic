@@ -192,7 +192,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	var st HomeStarters
 	rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", jt.Token, nil)
 	json.Unmarshal(rec.Body.Bytes(), &st)
-	if rec.Code != 200 || st.Suggested != "family-overview" || len(st.Templates) != 9 {
+	if rec.Code != 200 || st.Suggested != "family-overview" || len(st.Templates) != 10 {
 		t.Fatalf("adult starters: %d %s", rec.Code, rec.Body.String())
 	}
 	// A new family's starter includes the Family Feed and the Bulletin Board, so nobody has to find Add tile.
