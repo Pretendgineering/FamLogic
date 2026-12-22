@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
@@ -253,137 +252,19 @@ type Due struct {
 	DueAtTotal float64 // by use: meter total at which it falls due, 0 if none
 	Remaining  float64 // use left before due, negative when past
 	Overdue    bool
-	Soon       bool // inside the lead time
+	Creator    string // membership that made the rule
+	Soon       bool   // inside the lead time
 }
 
-// DueFor computes the due state of every enabled rule on an asset. A rule with
-// no service yet counts from the day it was made (by date) or from the first
-// reading (by use).
+// DueFor computes the due state of every enabled rule on an asset the actor can
+// read. See dueFromRecords for how a rule counts.
 func (s *Service) DueFor(ctx context.Context, a Actor, asset string) ([]Due, error) {
-	rs, err := s.rows(ctx, a, typeRule)
+	recs, err := s.Records.List(ctx, a, Family)
 	if err != nil {
 		return nil, err
 	}
-	svc, err := s.rows(ctx, a, typeService)
-	if err != nil {
-		return nil, err
-	}
-	today := s.now().Format("2006-01-02")
-	out := []Due{}
-	for _, rr := range rs {
-		rule := ruleOf(rr)
-		if rule.Asset != asset || !rule.Enabled {
-			continue
-		}
-		last, lastTotal, haveTotal := "", 0.0, false
-		for _, sr := range svc {
-			if str(sr.Payload, "rule") != rule.ID || str(sr.Payload, "state") != StateDone {
-				continue
-			}
-			if on := str(sr.Payload, "on"); on >= last {
-				last = on
-				if str(sr.Payload, "meter") == rule.Meter && rule.Meter != "" {
-					lastTotal, haveTotal = num(sr.Payload, "total"), true
-				}
-			}
-		}
-		d := Due{Rule: rule, Asset: asset, LastOn: last}
-		if rule.EveryDays > 0 {
-			from := last
-			if from == "" {
-				from = rr.CreatedAt.Format("2006-01-02")
-			}
-			t, _ := day(from)
-			d.DueOn = t.AddDate(0, 0, rule.EveryDays).Format("2006-01-02")
-			now, _ := day(today)
-			due, _ := day(d.DueOn)
-			if now.After(due) {
-				d.Overdue = true
-			}
-			if !now.Before(due.AddDate(0, 0, -rule.LeadDays)) {
-				d.Soon = true
-			}
-		}
-		if rule.EveryMeter > 0 && rule.Meter != "" {
-			rds, err := s.readingsOf(ctx, a, asset, rule.Meter)
-			if err != nil {
-				return nil, err
-			}
-			if len(rds) > 0 {
-				if !haveTotal {
-					lastTotal = rds[0].Total
-				}
-				d.DueAtTotal = lastTotal + rule.EveryMeter
-				d.Remaining = d.DueAtTotal - rds[len(rds)-1].Total
-				if d.Remaining < 0 {
-					d.Overdue = true
-				}
-				if d.Remaining <= rule.LeadMeter {
-					d.Soon = true
-				}
-			}
-		}
-		out = append(out, d)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Overdue != out[j].Overdue {
-			return out[i].Overdue
-		}
-		if out[i].DueOn != out[j].DueOn {
-			return out[i].DueOn < out[j].DueOn
-		}
-		return out[i].Rule.ID < out[j].Rule.ID
-	})
-	return out, nil
+	return dueFromRecords(recs, asset, s.now().Format("2006-01-02")), nil
 }
-
-// TaskMaker makes a reminder task. The change id makes a repeat call a no-op.
-type TaskMaker interface {
-	MakeTask(ctx context.Context, groupID, title, notes, due string, assignees []string, changeID string) error
-}
-
-// Remind makes one reminder task for each rule that has come inside its lead
-// time, once per due occurrence: the change id carries the rule and what it is
-// due on, so running it again, or editing the rule, never makes a second task
-// and never touches earlier tasks or history. A switched-off rule makes none.
-// Reminders are made as the group, with the permissions of the actor given.
-func (s *Service) Remind(ctx context.Context, a Actor, tm TaskMaker) (int, error) {
-	assets, err := s.Assets(ctx, a)
-	if err != nil {
-		return 0, err
-	}
-	made := 0
-	for _, as := range assets {
-		if as.Archived {
-			continue
-		}
-		dues, err := s.DueFor(ctx, a, as.ID)
-		if err != nil {
-			return made, err
-		}
-		for _, d := range dues {
-			if !d.Soon && !d.Overdue {
-				continue
-			}
-			key := d.DueOn
-			if d.DueAtTotal > 0 {
-				key += fmt.Sprintf("@%g", d.DueAtTotal)
-			}
-			title := d.Rule.Title + ": " + as.Name
-			due := ""
-			if d.DueOn != "" {
-				due = d.DueOn + "T09:00:00Z"
-			}
-			if err := tm.MakeTask(ctx, a.GroupID, title, "From Maintenance: "+as.Name, due, d.Rule.Assignees, "maint:"+d.Rule.ID+":"+key); err != nil {
-				return made, err
-			}
-			made++
-		}
-	}
-	return made, nil
-}
-
-var _ = time.Second
 
 // Detail is one asset with everything shown beside it.
 type Detail struct {
