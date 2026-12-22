@@ -139,7 +139,13 @@
           {#each presets as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
         </select>
       </label>
-      <label class="check"><input type="checkbox" bind:checked={needsApproval} /> I approve them before they get in</label>
+      <label class="pick">
+        <span>Getting in</span>
+        <select bind:value={needsApproval}>
+          <option value={false}>Straight away</option>
+          <option value={true}>After I approve them</option>
+        </select>
+      </label>
       <div class="row"><Button onclick={invite} busy={busy}>Make invitation link</Button></div>
     </div>
     {#if link}
@@ -191,9 +197,15 @@
   }
   .role {
     margin-left: auto;
+    max-width: 100%;
+  }
+  .pending li span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   select,
   input {
+    max-width: 100%;
     font: inherit;
     min-height: var(--control-min);
     color: var(--c-text);
@@ -215,23 +227,25 @@
   }
   .invite {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s3);
   }
   .pick {
     display: grid;
+    min-width: 0;
     gap: var(--s1);
-  }
-  .check input {
-    min-height: auto;
-    width: auto;
   }
   .actions {
     display: flex;
     gap: var(--s2);
     margin-left: auto;
   }
+  .pick select {
+    width: 100%;
+  }
   .link {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s2);
     margin-top: var(--s3);
   }
