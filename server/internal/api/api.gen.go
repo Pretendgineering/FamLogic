@@ -4271,13 +4271,17 @@ type CreateCareCardRequest struct {
 
 // CreateDietaryTagRequest defines model for CreateDietaryTagRequest.
 type CreateDietaryTagRequest struct {
-	ChangeId string                         `json:"changeId"`
-	Kind     CreateDietaryTagRequestKind    `json:"kind"`
-	Label    string                         `json:"label"`
-	Level    CreateDietaryTagRequestLevel   `json:"level"`
-	Person   string                         `json:"person"`
-	Source   *CreateDietaryTagRequestSource `json:"source,omitempty"`
-	Until    *string                        `json:"until,omitempty"`
+	ChangeId string `json:"changeId"`
+
+	// Event Tag a guest of this event instead of a person: send person empty and give guest. Needs the right to change the event and to edit shared tags; the tag ends on the event's last day.
+	Event  *string                        `json:"event,omitempty"`
+	Guest  *string                        `json:"guest,omitempty"`
+	Kind   CreateDietaryTagRequestKind    `json:"kind"`
+	Label  string                         `json:"label"`
+	Level  CreateDietaryTagRequestLevel   `json:"level"`
+	Person string                         `json:"person"`
+	Source *CreateDietaryTagRequestSource `json:"source,omitempty"`
+	Until  *string                        `json:"until,omitempty"`
 }
 
 // CreateDietaryTagRequestKind defines model for CreateDietaryTagRequest.Kind.
@@ -4505,6 +4509,11 @@ type DietaryConflict struct {
 
 // DietaryTag defines model for DietaryTag.
 type DietaryTag struct {
+	// Event A guest's tag: the event it is for. Person is then empty.
+	Event *string `json:"event,omitempty"`
+
+	// Guest A guest's tag: the guest's name.
+	Guest *string         `json:"guest,omitempty"`
 	Id    string          `json:"id"`
 	Kind  DietaryTagKind  `json:"kind"`
 	Label string          `json:"label"`

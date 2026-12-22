@@ -7440,6 +7440,10 @@ export interface components {
             until: string;
             /** @enum {string} */
             source: "self" | "planner" | "rsvp";
+            /** @description A guest's tag: the event it is for. Person is then empty. */
+            event?: string;
+            /** @description A guest's tag: the guest's name. */
+            guest?: string;
         };
         DietaryTagList: {
             tags: components["schemas"]["DietaryTag"][];
@@ -7454,6 +7458,9 @@ export interface components {
             until?: string;
             /** @enum {string} */
             source?: "self" | "planner" | "rsvp";
+            /** @description Tag a guest of this event instead of a person: send person empty and give guest. Needs the right to change the event and to edit shared tags; the tag ends on the event's last day. */
+            event?: string;
+            guest?: string;
             changeId: string;
         };
         UpdateDietaryTagRequest: {

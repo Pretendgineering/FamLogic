@@ -48,6 +48,10 @@ type Tag struct {
 	Level    string `json:"level"`
 	Until    string `json:"until"` // a date for a temporary tag such as a guest's, else empty
 	Source   string `json:"source"`
+	// Event and Guest are set on a temporary tag for a guest at one event (source rsvp).
+	// Person is then empty and the tag ends with the event.
+	Event string `json:"event"`
+	Guest string `json:"guest"`
 }
 
 // Input makes a tag.
@@ -58,7 +62,15 @@ type Input struct {
 	Level    string
 	Until    string
 	Source   string // self, planner or rsvp; informational
+	Event    string // a guest's tag: the event it is for (needs Guest, not Person)
+	Guest    string
 	ChangeID string
+}
+
+// EventGate lets the service ask the calendar whether the actor may change an event
+// and on which day it ends, so a guest's tag stops with the event.
+type EventGate interface {
+	LastDay(ctx context.Context, a records.Actor, eventID string) (string, error)
 }
 
 // Service keeps dietary tags.
@@ -66,6 +78,7 @@ type Service struct {
 	Records *records.Service
 	Allow   records.Authorize
 	Now     func() time.Time
+	Events  EventGate // optional: lets a planner tag a guest of an event
 }
 
 func (s *Service) now() time.Time {
@@ -79,7 +92,8 @@ func str(p map[string]any, k string) string { v, _ := p[k].(string); return v }
 
 func tagOf(r records.Record) Tag {
 	return Tag{ID: r.ID, Revision: r.Revision, Person: str(r.Payload, "person"), Kind: str(r.Payload, "kind"), Label: str(r.Payload, "label"),
-		Level: str(r.Payload, "level"), Until: str(r.Payload, "until"), Source: str(r.Payload, "source")}
+		Level: str(r.Payload, "level"), Until: str(r.Payload, "until"), Source: str(r.Payload, "source"),
+		Event: str(r.Payload, "event"), Guest: str(r.Payload, "guest")}
 }
 
 func (in *Input) check() error {
@@ -132,6 +146,9 @@ func (s *Service) person(ctx context.Context, a records.Actor, id string) (own b
 // Add tags a person. Someone who may edit shared tags can tag anyone; anyone else
 // may tag only their own card, which is how a person shares their own restriction.
 func (s *Service) Add(ctx context.Context, a records.Actor, in Input) (Tag, error) {
+	if in.Event != "" {
+		return s.addGuest(ctx, a, in)
+	}
 	if err := in.check(); err != nil {
 		return Tag{}, err
 	}
@@ -262,12 +279,16 @@ func (s *Service) Check(ctx context.Context, a records.Actor, diners, ingredient
 		}
 		hit, known := false, knownFood(name)
 		for _, t := range tags {
-			if !want[t.Person] {
+			if !want[t.Person] && !(t.Event != "" && want["event:"+t.Event]) {
 				continue
+			}
+			who := t.Person
+			if t.Event != "" {
+				who = t.Guest
 			}
 			if matches(name, t.Label) {
 				hit = true
-				res.Conflicts = append(res.Conflicts, Conflict{Ingredient: name, Person: t.Person, Tag: t.ID, Label: t.Label, Kind: t.Kind, Level: t.Level})
+				res.Conflicts = append(res.Conflicts, Conflict{Ingredient: name, Person: who, Tag: t.ID, Label: t.Label, Kind: t.Kind, Level: t.Level})
 			}
 		}
 		if !hit && !known {
@@ -276,4 +297,35 @@ func (s *Service) Check(ctx context.Context, a records.Actor, diners, ingredient
 	}
 	sort.SliceStable(res.Conflicts, func(i, j int) bool { return levels[res.Conflicts[i].Level] > levels[res.Conflicts[j].Level] })
 	return res, nil
+}
+
+// addGuest tags a guest of one event (an RSVP answer turned into a note the planner can
+// use). It needs the right to change that event and to edit shared tags, and the tag
+// ends on the event's last day, so it never outlives the party.
+func (s *Service) addGuest(ctx context.Context, a records.Actor, in Input) (Tag, error) {
+	guest := strings.TrimSpace(in.Guest)
+	if in.Person != "" || guest == "" || len([]rune(guest)) > 80 {
+		return Tag{}, fmt.Errorf("%w: name the guest, up to 80 characters, and leave the person empty", ErrBad)
+	}
+	if s.Events == nil {
+		return Tag{}, fmt.Errorf("%w: guest tags are not available here", ErrBad)
+	}
+	if !s.may(ctx, a, "create_shared") || !s.may(ctx, a, "edit_shared") {
+		return Tag{}, ErrNotAllowed
+	}
+	day, err := s.Events.LastDay(ctx, a, in.Event)
+	if err != nil {
+		return Tag{}, err
+	}
+	in.Source, in.Until = "rsvp", day
+	if err := in.check(); err != nil {
+		return Tag{}, err
+	}
+	res, err := s.Records.CreateGranted(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassSensitive,
+		Audience: policy.Audience{Kind: policy.AudienceEveryone}, ChangeID: in.ChangeID,
+		Payload: map[string]any{"person": "", "kind": in.Kind, "label": in.Label, "level": in.Level, "until": in.Until, "source": "rsvp", "event": in.Event, "guest": guest}}, "-")
+	if err != nil {
+		return Tag{}, err
+	}
+	return tagOf(res.Record), nil
 }

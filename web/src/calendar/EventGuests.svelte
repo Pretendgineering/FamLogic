@@ -2,7 +2,8 @@
   // Guests without an account: one private link each, for a party or a visit.
   // The organiser chooses what the page shows and sees what each guest said.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GuestLink } from '../api/client';
+  import { Api, ApiError, type DietaryTag, type GuestLink } from '../api/client';
+  import { newChangeId } from '../lib/ids';
   import { guestUrl } from '../lib/guest';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -24,6 +25,12 @@
   let ask = $state('');
   let fresh = $state<{ label: string; url: string } | null>(null);
   let copied = $state(false);
+  // A guest's answer can become a temporary food note that ends with the event.
+  let noting = $state<string | null>(null);
+  let noted = $state<Record<string, boolean>>({});
+  let foodKind = $state<DietaryTag['kind']>('allergy');
+  let foodLabel = $state('');
+  let foodLevel = $state<DietaryTag['level']>('required');
 
   const answers: Record<string, string> = { attending: 'Coming', maybe: 'Maybe', not_attending: 'Not coming', '': 'No answer yet' };
 
@@ -55,6 +62,21 @@
       busy = false;
     }
   }
+  async function noteFood(l: GuestLink) {
+    busy = true;
+    try {
+      await api.addDietaryTag(groupId, { person: '', event: eventId, guest: l.label, kind: foodKind, label: foodLabel.trim(), level: foodLevel, changeId: newChangeId() });
+      noted[l.id] = true;
+      noting = null;
+      foodLabel = '';
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not save the food note.';
+    } finally {
+      busy = false;
+    }
+  }
+
   async function stop(id: string) {
     error = '';
     try {
@@ -116,8 +138,36 @@
               <span class="quiet">{answers[l.response] ?? l.response}{l.extra > 0 ? `, plus ${l.extra}` : ''}{l.expired ? ', expired' : ''}</span>
               {#if l.answer}<br /><span class="quiet">{l.answer}</span>{/if}
             </span>
+            {#if l.answer && noting !== l.id}
+              <Button variant="secondary" onclick={() => { noting = l.id; foodLabel = ''; }}>{noted[l.id] ? 'Note another' : 'Note a food need'}</Button>
+            {/if}
             <Button variant="danger" onclick={() => stop(l.id)}>Stop</Button>
           </li>
+          {#if noting === l.id}
+            <li class="note">
+              <p class="quiet">A food note for {l.label}, only until this event ends. Meal planning uses it; it is not shown on any screen.</p>
+              <label class="f">Kind
+                <select bind:value={foodKind}>
+                  <option value="allergy">Allergy</option>
+                  <option value="intolerance">Intolerance</option>
+                  <option value="religious">Religious</option>
+                  <option value="ethical">Ethical</option>
+                  <option value="dislike">Dislike</option>
+                  <option value="custom">Other</option>
+                </select>
+              </label>
+              <Field label="What to avoid" bind:value={foodLabel} />
+              <label class="f">How strict
+                <select bind:value={foodLevel}>
+                  <option value="required">Must avoid</option>
+                  <option value="strong">Strongly prefer to avoid</option>
+                  <option value="ordinary">Prefer to avoid</option>
+                </select>
+              </label>
+              <Button disabled={busy || !foodLabel.trim()} onclick={() => noteFood(l)}>Save the note</Button>
+              <Button variant="secondary" onclick={() => (noting = null)}>Cancel</Button>
+            </li>
+          {/if}
         {/each}
       </ul>
     {/if}
@@ -128,6 +178,7 @@
 </Dialog>
 
 <style>
+  .note { display: flex; flex-direction: column; gap: var(--s2); }
   form {
     display: flex;
     flex-direction: column;

@@ -1,0 +1,1 @@
+| 2026-12-22 | Proposed: a guest's answer becomes a food note only when someone who may change the event and edit shared dietary tags makes it, never by automatic reading of the text; the note ends on the event's last day and is used by the meal check when the event is named | `docs/FamLogic-Rebuild.md` Dietary integration, S22 task 3 |

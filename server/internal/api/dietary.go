@@ -22,7 +22,7 @@ type DietaryService interface {
 }
 
 func apiDietaryTag(t dietary.Tag) DietaryTag {
-	return DietaryTag{Id: t.ID, Revision: t.Revision, Person: t.Person, Kind: DietaryTagKind(t.Kind), Label: t.Label, Level: DietaryTagLevel(t.Level), Until: t.Until, Source: DietaryTagSource(t.Source)}
+	return DietaryTag{Id: t.ID, Revision: t.Revision, Person: t.Person, Kind: DietaryTagKind(t.Kind), Label: t.Label, Level: DietaryTagLevel(t.Level), Until: t.Until, Source: DietaryTagSource(t.Source), Event: strp(t.Event), Guest: strp(t.Guest)}
 }
 
 func dietaryRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DietaryService) {
@@ -74,6 +74,12 @@ func dietaryRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DietaryService
 			return
 		}
 		c := dietary.Input{Person: in.Person, Kind: string(in.Kind), Label: in.Label, Level: string(in.Level), ChangeID: in.ChangeId}
+		if in.Event != nil {
+			c.Event = *in.Event
+		}
+		if in.Guest != nil {
+			c.Guest = *in.Guest
+		}
 		if in.Until != nil {
 			c.Until = *in.Until
 		}
