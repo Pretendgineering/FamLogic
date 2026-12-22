@@ -2634,6 +2634,427 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMeetings
+      summary: List meetings
+      description: "The meetings I may see, newest first."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The meetings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createMeeting
+      summary: Make a meeting
+      description: "A title, an optional date and a short agenda."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMeetingRequest'
+      responses:
+        '201':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/{meetingId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getMeeting
+      summary: Read a meeting
+      description: "One meeting."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateMeeting
+      summary: Change a meeting
+      description: "Title, date, agenda or minutes. Presenter authority only; an ended meeting is closed."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeetingRequest'
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The meeting has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteMeeting
+      summary: Move a meeting to the recycle bin
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Moved to the recycle bin.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/{meetingId}/start:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: startMeeting
+      summary: Start a meeting
+      description: "Starting a running meeting does nothing."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingChangeRequest'
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '409':
+          description: The meeting has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/{meetingId}/jobs/{jobId}/volunteer:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: volunteerForMeetingJob
+      summary: Take or give up a job
+      description: "Needs only the interact grant. A job someone holds cannot be taken."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolunteerRequest'
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '409':
+          description: Taken already, or the meeting has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/{meetingId}/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: previewMeetingEnd
+      summary: Preview closing
+      description: "What closing would create; changes nothing."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingPreview'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/{meetingId}/end:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: endMeeting
+      summary: Close a meeting
+      description: "Makes one task for each accepted job that someone holds, once however often it is repeated. A task that fails leaves the meeting open to close again."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndMeetingRequest'
+      responses:
+        '200':
+          description: The closed meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '409':
+          description: Some tasks could not be made; close again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meeting, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets:
     parameters:
       - name: groupId
@@ -16896,6 +17317,143 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MaintenanceAsset'
+    MeetingJob:
+      type: object
+      required: [id, text, assignee, due, task]
+      properties:
+        id: {type: string}
+        text: {type: string}
+        assignee: {type: string, description: "Membership id, empty while the job is open."}
+        due: {type: string}
+        task: {type: boolean, description: True once the task exists.}
+    MeetingItem:
+      type: object
+      required: [id, title, text, notes, jobs]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        text: {type: string}
+        notes: {type: string}
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingJob'
+    Meeting:
+      type: object
+      required: [id, revision, title, scheduled, state, organizer, items, minutes, endedAt, can]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        title: {type: string}
+        scheduled: {type: string}
+        state:
+          type: string
+          enum: [planned, running, ended]
+        organizer: {type: string}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingItem'
+        minutes: {type: string}
+        endedAt: {type: string}
+        can:
+          type: array
+          items: {type: string}
+    MeetingList:
+      type: object
+      required: [meetings]
+      properties:
+        meetings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Meeting'
+    MeetingJobInput:
+      type: object
+      required: [text]
+      properties:
+        id: {type: string}
+        text: {type: string}
+        assignee: {type: string}
+        due: {type: string}
+    MeetingItemInput:
+      type: object
+      required: [title]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        text: {type: string}
+        notes: {type: string}
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingJobInput'
+    CreateMeetingRequest:
+      type: object
+      required: [title, changeId]
+      properties:
+        title: {type: string}
+        scheduled: {type: string}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingItemInput'
+        changeId: {type: string}
+    UpdateMeetingRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision: {type: integer, minimum: 1}
+        title: {type: string}
+        scheduled: {type: string}
+        minutes: {type: string}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingItemInput'
+        changeId: {type: string}
+    MeetingChangeRequest:
+      type: object
+      required: [changeId]
+      properties:
+        changeId: {type: string}
+    VolunteerRequest:
+      type: object
+      required: [take, changeId]
+      properties:
+        take: {type: boolean}
+        changeId: {type: string}
+    EndMeetingRequest:
+      type: object
+      required: [accept, changeId]
+      properties:
+        accept:
+          type: array
+          items: {type: string}
+          description: Ids of the jobs to turn into tasks.
+        changeId: {type: string}
+    MeetingPlanned:
+      type: object
+      required: [item, job, text, assignee, due, done]
+      properties:
+        item: {type: string}
+        job: {type: string}
+        text: {type: string}
+        assignee: {type: string}
+        due: {type: string}
+        done: {type: boolean}
+    MeetingPreview:
+      type: object
+      required: [planned, unassigned, minutes]
+      properties:
+        planned:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingPlanned'
+        unassigned:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingPlanned'
+        minutes: {type: string}
     MaintenanceRule:
       type: object
       required: [id, revision, asset, title, everyDays, meter, everyMeter, leadDays, leadMeter, enabled, assignees, effectiveFrom, effectiveUntil, replaces]

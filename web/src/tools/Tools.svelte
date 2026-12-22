@@ -5,6 +5,7 @@
   import { Api, ApiError, type GroupMembership, type Member, type Tool } from '../api/client';
   import Timers from '../timers/Timers.svelte';
   import Timelines from '../timelines/Timelines.svelte';
+  import Meetings from '../meetings/Meetings.svelte';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -69,7 +70,7 @@
           {#if group.isGroupAdmin && t.available}
             <Button busy={busy === 'e' + t.id} variant={t.enabled ? 'secondary' : 'primary'} onclick={() => act('e' + t.id, () => api.setToolEnabled(group.groupId, t.id, !t.enabled))}>{t.enabled ? `Switch off ${t.label}` : `Switch on ${t.label}`}</Button>
           {/if}
-          {#if t.enabled && (t.id === 'timers' || t.id === 'timelines')}
+          {#if t.enabled && (t.id === 'timers' || t.id === 'timelines' || t.id === 'meeting')}
             <Button onclick={() => (open = open === t.id ? '' : t.id)}>{open === t.id ? `Close ${t.label}` : `Open ${t.label}`}</Button>
           {/if}
           {#if t.available}
@@ -78,6 +79,8 @@
         </div>
         {#if open === t.id && t.id === 'timers'}
           <div class="space"><Timers {api} {group} {members} {refresh} /></div>
+        {:else if open === t.id && t.id === 'meeting'}
+          <div class="space"><Meetings {api} {group} {members} {refresh} /></div>
         {:else if open === t.id && t.id === 'timelines'}
           <div class="space"><Timelines {api} {group} {members} {refresh} /></div>
         {/if}

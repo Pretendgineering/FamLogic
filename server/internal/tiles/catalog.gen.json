@@ -65,6 +65,104 @@
       "source": true
     },
     {
+      "id": "calendar",
+      "label": "Upcoming events",
+      "module": "calendar",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The next event and when it starts",
+        "2x2": "The next three events with their days and times",
+        "4x2": "The next five events with their days and times"
+      },
+      "empty": "No events coming up",
+      "denied": "You cannot see the calendar in this group",
+      "easy": true,
+      "source": true,
+      "settings": [
+        {
+          "key": "days",
+          "label": "Look ahead",
+          "type": "choice",
+          "default": "14",
+          "options": [
+            {
+              "value": "7",
+              "label": "A week"
+            },
+            {
+              "value": "14",
+              "label": "Two weeks"
+            },
+            {
+              "value": "30",
+              "label": "A month"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chores",
+      "label": "My chores",
+      "module": "chores",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "How many chores are open for you and the first one",
+        "2x2": "Up to four open chores for you, with their stars",
+        "4x2": "Up to four open chores for you, with their stars"
+      },
+      "empty": "No chores to do right now",
+      "denied": "You cannot see chores in this group",
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "rewards",
+      "label": "My stars",
+      "module": "rewards",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "How many stars you have",
+        "2x2": "How many stars you have and the latest change"
+      },
+      "empty": "No stars yet",
+      "denied": "You cannot see stars in this group",
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "meals",
+      "label": "Meals today",
+      "module": "meals",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The first meal planned for today",
+        "2x2": "Today's meals by slot"
+      },
+      "empty": "Nothing planned for today",
+      "denied": "You cannot see the meal plan in this group",
+      "easy": true,
+      "source": true
+    },
+    {
       "id": "server.health",
       "label": "This server",
       "module": "server",

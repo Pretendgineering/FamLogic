@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 9 (Proposed engineering choices): Home tiles `chores`, `rewards` and `meals` use the catalog ids the starter templates already name, and read the existing module APIs per group. | Spec 06D implementation notes; `contracts/tiles.yaml` |

@@ -1618,6 +1618,27 @@ func (e MaintenanceRenewalKind) Valid() bool {
 	}
 }
 
+// Defines values for MeetingState.
+const (
+	MeetingStateEnded   MeetingState = "ended"
+	MeetingStatePlanned MeetingState = "planned"
+	MeetingStateRunning MeetingState = "running"
+)
+
+// Valid indicates whether the value is a known member of the MeetingState enum.
+func (e MeetingState) Valid() bool {
+	switch e {
+	case MeetingStateEnded:
+		return true
+	case MeetingStatePlanned:
+		return true
+	case MeetingStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotReadyStatus.
 const (
 	NotReadyStatusNotReady NotReadyStatus = "not_ready"
@@ -3780,6 +3801,14 @@ type CreateMaintenanceRuleRequest struct {
 	Title      string    `json:"title"`
 }
 
+// CreateMeetingRequest defines model for CreateMeetingRequest.
+type CreateMeetingRequest struct {
+	ChangeId  string              `json:"changeId"`
+	Items     *[]MeetingItemInput `json:"items,omitempty"`
+	Scheduled *string             `json:"scheduled,omitempty"`
+	Title     string              `json:"title"`
+}
+
 // CreatePairingCodeRequest defines model for CreatePairingCodeRequest.
 type CreatePairingCodeRequest struct {
 	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
@@ -4158,6 +4187,13 @@ type ElevationStatus struct {
 	Elevated  bool       `json:"elevated"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	GroupId   *string    `json:"groupId,omitempty"`
+}
+
+// EndMeetingRequest defines model for EndMeetingRequest.
+type EndMeetingRequest struct {
+	// Accept Ids of the jobs to turn into tasks.
+	Accept   []string `json:"accept"`
+	ChangeId string   `json:"changeId"`
 }
 
 // Error defines model for Error.
@@ -5177,6 +5213,88 @@ type MealShoppingPreview struct {
 // MealSlots defines model for MealSlots.
 type MealSlots struct {
 	Slots []string `json:"slots"`
+}
+
+// Meeting defines model for Meeting.
+type Meeting struct {
+	Can       []string      `json:"can"`
+	EndedAt   string        `json:"endedAt"`
+	Id        string        `json:"id"`
+	Items     []MeetingItem `json:"items"`
+	Minutes   string        `json:"minutes"`
+	Organizer string        `json:"organizer"`
+	Revision  int           `json:"revision"`
+	Scheduled string        `json:"scheduled"`
+	State     MeetingState  `json:"state"`
+	Title     string        `json:"title"`
+}
+
+// MeetingState defines model for Meeting.State.
+type MeetingState string
+
+// MeetingChangeRequest defines model for MeetingChangeRequest.
+type MeetingChangeRequest struct {
+	ChangeId string `json:"changeId"`
+}
+
+// MeetingItem defines model for MeetingItem.
+type MeetingItem struct {
+	Id    string       `json:"id"`
+	Jobs  []MeetingJob `json:"jobs"`
+	Notes string       `json:"notes"`
+	Text  string       `json:"text"`
+	Title string       `json:"title"`
+}
+
+// MeetingItemInput defines model for MeetingItemInput.
+type MeetingItemInput struct {
+	Id    *string            `json:"id,omitempty"`
+	Jobs  *[]MeetingJobInput `json:"jobs,omitempty"`
+	Notes *string            `json:"notes,omitempty"`
+	Text  *string            `json:"text,omitempty"`
+	Title string             `json:"title"`
+}
+
+// MeetingJob defines model for MeetingJob.
+type MeetingJob struct {
+	// Assignee Membership id, empty while the job is open.
+	Assignee string `json:"assignee"`
+	Due      string `json:"due"`
+	Id       string `json:"id"`
+
+	// Task True once the task exists.
+	Task bool   `json:"task"`
+	Text string `json:"text"`
+}
+
+// MeetingJobInput defines model for MeetingJobInput.
+type MeetingJobInput struct {
+	Assignee *string `json:"assignee,omitempty"`
+	Due      *string `json:"due,omitempty"`
+	Id       *string `json:"id,omitempty"`
+	Text     string  `json:"text"`
+}
+
+// MeetingList defines model for MeetingList.
+type MeetingList struct {
+	Meetings []Meeting `json:"meetings"`
+}
+
+// MeetingPlanned defines model for MeetingPlanned.
+type MeetingPlanned struct {
+	Assignee string `json:"assignee"`
+	Done     bool   `json:"done"`
+	Due      string `json:"due"`
+	Item     string `json:"item"`
+	Job      string `json:"job"`
+	Text     string `json:"text"`
+}
+
+// MeetingPreview defines model for MeetingPreview.
+type MeetingPreview struct {
+	Minutes    string           `json:"minutes"`
+	Planned    []MeetingPlanned `json:"planned"`
+	Unassigned []MeetingPlanned `json:"unassigned"`
 }
 
 // Member defines model for Member.
@@ -6545,6 +6663,16 @@ type UnreadCounts struct {
 	Counts map[string]int `json:"counts"`
 }
 
+// UpdateMeetingRequest defines model for UpdateMeetingRequest.
+type UpdateMeetingRequest struct {
+	BaseRevision int                 `json:"baseRevision"`
+	ChangeId     string              `json:"changeId"`
+	Items        *[]MeetingItemInput `json:"items,omitempty"`
+	Minutes      *string             `json:"minutes,omitempty"`
+	Scheduled    *string             `json:"scheduled,omitempty"`
+	Title        *string             `json:"title,omitempty"`
+}
+
 // VaultEditorRequest defines model for VaultEditorRequest.
 type VaultEditorRequest struct {
 	MembershipId string `json:"membershipId"`
@@ -6595,6 +6723,12 @@ type VehicleCardField struct {
 	// Sensitive Marks a line such as the VIN; shown only where chosen.
 	Sensitive bool   `json:"sensitive"`
 	Value     string `json:"value"`
+}
+
+// VolunteerRequest defines model for VolunteerRequest.
+type VolunteerRequest struct {
+	ChangeId string `json:"changeId"`
+	Take     bool   `json:"take"`
 }
 
 // WakeDay defines model for WakeDay.
@@ -7067,6 +7201,21 @@ type SetMealSlotsJSONRequestBody = MealSlots
 
 // ChangeMealJSONRequestBody defines body for ChangeMeal for application/json ContentType.
 type ChangeMealJSONRequestBody = ChangeMealRequest
+
+// CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
+type CreateMeetingJSONRequestBody = CreateMeetingRequest
+
+// UpdateMeetingJSONRequestBody defines body for UpdateMeeting for application/json ContentType.
+type UpdateMeetingJSONRequestBody = UpdateMeetingRequest
+
+// EndMeetingJSONRequestBody defines body for EndMeeting for application/json ContentType.
+type EndMeetingJSONRequestBody = EndMeetingRequest
+
+// VolunteerForMeetingJobJSONRequestBody defines body for VolunteerForMeetingJob for application/json ContentType.
+type VolunteerForMeetingJobJSONRequestBody = VolunteerRequest
+
+// StartMeetingJSONRequestBody defines body for StartMeeting for application/json ContentType.
+type StartMeetingJSONRequestBody = MeetingChangeRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
