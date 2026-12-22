@@ -633,3 +633,29 @@ func TestScheduleChangeIsProspective(t *testing.T) {
 		t.Fatalf("sweep after the change made %d, tasks %v", n, log.keys)
 	}
 }
+
+// One read of what is due across assets: overdue first, then by date; an archived
+// asset and a job that is not near yet are left out.
+func TestDueAcrossAssets(t *testing.T) {
+	f, ctx := newFx(t)
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "a2"})
+	old, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "other", Name: "Old mower", ChangeID: "a3"})
+	for i, r := range []struct {
+		asset, title string
+		days         int
+	}{{home.ID, "Clean gutters", 30}, {car.ID, "MOT", 24}, {car.ID, "Wash", 400}, {old.ID, "Sharpen", 10}} {
+		if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: r.asset, Title: r.title, EveryDays: r.days, LeadDays: 7, ChangeID: fmt.Sprintf("r%d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yes := true
+	if _, err := f.t.EditAsset(ctx, f.robin, old.ID, 1, AssetEdit{Archived: &yes}, "arch"); err != nil {
+		t.Fatal(err)
+	}
+	*f.now = f.now.AddDate(0, 0, 26) // MOT was due 2 days ago, gutters due in 4
+	got, err := f.t.DueAll(ctx, f.casey)
+	if err != nil || len(got) != 2 || got[0].Due.Rule.Title != "MOT" || !got[0].Due.Overdue || got[0].AssetName != "Wagon" || got[1].Due.Rule.Title != "Clean gutters" || got[1].Due.Overdue {
+		t.Fatalf("due across assets = %+v %v", got, err)
+	}
+}

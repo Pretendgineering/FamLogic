@@ -128,6 +128,16 @@ func TestMaintenanceAPI(t *testing.T) {
 	if len(d.Rules) != 1 {
 		t.Fatalf("rules = %d, want 1 series", len(d.Rules))
 	}
+	// What is due across assets, in one read.
+	var due MaintenanceDueList
+	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/maintenance/due", ct.Token, nil); rec.Code != 200 {
+		t.Fatalf("due: %d %s", rec.Code, rec.Body.String())
+	} else {
+		_ = json.Unmarshal(rec.Body.Bytes(), &due)
+	}
+	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/maintenance/due", "", nil); rec.Code != 401 {
+		t.Fatalf("due without sign-in: %d", rec.Code)
+	}
 	// A schedule change over HTTP: a child may not, an adult may, and it never rewrites the past.
 	first := d.Rules[0]
 	chg := base + "/" + house.Id + "/rules/" + first.Id + "/change"
