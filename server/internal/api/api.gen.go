@@ -76,12 +76,18 @@ func (e BackupDestinationLastState) Valid() bool {
 // Defines values for BackupDestinationInputKind.
 const (
 	BackupDestinationKindDirectory BackupDestinationInputKind = "directory"
+	BackupDestinationKindS3        BackupDestinationInputKind = "s3"
+	BackupDestinationKindSftp      BackupDestinationInputKind = "sftp"
 )
 
 // Valid indicates whether the value is a known member of the BackupDestinationInputKind enum.
 func (e BackupDestinationInputKind) Valid() bool {
 	switch e {
 	case BackupDestinationKindDirectory:
+		return true
+	case BackupDestinationKindS3:
+		return true
+	case BackupDestinationKindSftp:
 		return true
 	default:
 		return false
@@ -1884,25 +1890,37 @@ type AssignTaskRequest struct {
 
 // BackupDestination defines model for BackupDestination.
 type BackupDestination struct {
-	Enabled        bool                       `json:"enabled"`
-	EveryHours     int                        `json:"everyHours"`
-	Id             string                     `json:"id"`
-	Keep           int                        `json:"keep"`
-	Kind           string                     `json:"kind"`
-	LastAttemptAt  *time.Time                 `json:"lastAttemptAt,omitempty"`
-	LastError      string                     `json:"lastError"`
-	LastFile       string                     `json:"lastFile"`
-	LastGoodAt     *time.Time                 `json:"lastGoodAt,omitempty"`
-	LastState      BackupDestinationLastState `json:"lastState"`
-	LastTransferAt *time.Time                 `json:"lastTransferAt,omitempty"`
-	LastTransferOk *bool                      `json:"lastTransferOk,omitempty"`
-	LastVerifyAt   *time.Time                 `json:"lastVerifyAt,omitempty"`
-	LastVerifyOk   *bool                      `json:"lastVerifyOk,omitempty"`
-	Name           string                     `json:"name"`
-	Path           string                     `json:"path"`
+	Bucket     *string `json:"bucket,omitempty"`
+	Enabled    bool    `json:"enabled"`
+	Endpoint   *string `json:"endpoint,omitempty"`
+	EveryHours int     `json:"everyHours"`
+
+	// HasSecret Whether a password, key or access key is stored. The secret itself is never sent.
+	HasSecret bool    `json:"hasSecret"`
+	Host      *string `json:"host,omitempty"`
+
+	// HostKeyFingerprint The SFTP server's host key, recorded when the destination was added. Check it matches your server.
+	HostKeyFingerprint *string                    `json:"hostKeyFingerprint,omitempty"`
+	Id                 string                     `json:"id"`
+	Keep               int                        `json:"keep"`
+	Kind               string                     `json:"kind"`
+	LastAttemptAt      *time.Time                 `json:"lastAttemptAt,omitempty"`
+	LastError          string                     `json:"lastError"`
+	LastFile           string                     `json:"lastFile"`
+	LastGoodAt         *time.Time                 `json:"lastGoodAt,omitempty"`
+	LastState          BackupDestinationLastState `json:"lastState"`
+	LastTransferAt     *time.Time                 `json:"lastTransferAt,omitempty"`
+	LastTransferOk     *bool                      `json:"lastTransferOk,omitempty"`
+	LastVerifyAt       *time.Time                 `json:"lastVerifyAt,omitempty"`
+	LastVerifyOk       *bool                      `json:"lastVerifyOk,omitempty"`
+	Name               string                     `json:"name"`
+	Path               string                     `json:"path"`
+	Port               *int                       `json:"port,omitempty"`
 
 	// Problem A plain sentence when this needs attention, empty otherwise.
-	Problem string `json:"problem"`
+	Problem  string  `json:"problem"`
+	Region   *string `json:"region,omitempty"`
+	Username *string `json:"username,omitempty"`
 }
 
 // BackupDestinationLastState defines model for BackupDestination.LastState.
@@ -1910,23 +1928,49 @@ type BackupDestinationLastState string
 
 // BackupDestinationInput defines model for BackupDestinationInput.
 type BackupDestinationInput struct {
-	Enabled *bool `json:"enabled,omitempty"`
+	AccessKeyId *string `json:"accessKeyId,omitempty"`
+
+	// Bucket S3 bucket name.
+	Bucket  *string `json:"bucket,omitempty"`
+	Enabled *bool   `json:"enabled,omitempty"`
+
+	// Endpoint S3 service address such as https://s3.example.test (plain http only for a server on your own network).
+	Endpoint *string `json:"endpoint,omitempty"`
 
 	// EveryHours Copy every this many hours (1 to 720; 24 when left out).
 	EveryHours *int `json:"everyHours,omitempty"`
 
+	// Host SFTP server name or address.
+	Host *string `json:"host,omitempty"`
+
 	// Keep How many backups to keep there (1 to 365; 14 when left out).
 	Keep *int `json:"keep,omitempty"`
 
-	// Kind Only folders so far.
+	// Kind A folder (a second disk, a mounted share or a USB drive), an SFTP server, or S3-compatible storage. A change cannot alter the kind.
 	Kind *BackupDestinationInputKind `json:"kind,omitempty"`
 	Name string                      `json:"name"`
 
-	// Path A full path such as /mnt/backup.
+	// Password SFTP password. Stored sealed; never sent back. Left out on a change it is kept.
+	Password *string `json:"password,omitempty"`
+
+	// Path A directory: the full folder, such as /mnt/backup. SFTP: the folder on the server. S3: an optional prefix inside the bucket.
 	Path string `json:"path"`
+
+	// Port SFTP port (22 when left out).
+	Port *int `json:"port,omitempty"`
+
+	// PrivateKey SFTP private key (unencrypted OpenSSH or PEM). Stored sealed; never sent back.
+	PrivateKey *string `json:"privateKey,omitempty"`
+
+	// Region S3 region (us-east-1 when left out).
+	Region          *string `json:"region,omitempty"`
+	SecretAccessKey *string `json:"secretAccessKey,omitempty"`
+
+	// Username SFTP user name.
+	Username *string `json:"username,omitempty"`
 }
 
-// BackupDestinationInputKind Only folders so far.
+// BackupDestinationInputKind A folder (a second disk, a mounted share or a USB drive), an SFTP server, or S3-compatible storage. A change cannot alter the kind.
 type BackupDestinationInputKind string
 
 // BackupDestinationList defines model for BackupDestinationList.
