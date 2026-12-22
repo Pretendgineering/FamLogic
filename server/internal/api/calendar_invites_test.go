@@ -51,3 +51,38 @@ func TestCalendarInvitesAPI(t *testing.T) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestCalendarRemindersAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	mk := func(rem []int, id string) (CalendarEvent, int) {
+		var e CalendarEvent
+		rec := do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Walk", "start": "2026-12-28T10:00:00", "zone": "UTC", "reminders": rem, "changeId": id})
+		_ = json.Unmarshal(rec.Body.Bytes(), &e)
+		return e, rec.Code
+	}
+	e, code := mk([]int{60, 0}, "e1")
+	if code != 201 || len(e.Reminders) != 2 {
+		t.Fatalf("%d %+v", code, e.Reminders)
+	}
+	if _, code := mk([]int{5, 5}, "e2"); code != 400 {
+		t.Fatalf("duplicate reminders: %d", code)
+	}
+	var plain CalendarEvent
+	rec := do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Plain", "start": "2026-12-28T10:00:00", "zone": "UTC", "changeId": "e3"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &plain)
+	if rec.Code != 201 || plain.Reminders == nil || len(plain.Reminders) != 0 {
+		t.Fatalf("no reminders is an empty list: %d %s", rec.Code, rec.Body.String())
+	}
+	edit := map[string]any{"scope": "series", "baseRevision": e.Revision, "changeId": "x1", "reminders": []int{15}}
+	if rec := do(h, "PATCH", g+"/events/"+e.Id, fx.rt.Token, edit); rec.Code != 200 {
+		t.Fatalf("edit: %d %s", rec.Code, rec.Body.String())
+	}
+	var got CalendarEvent
+	_ = json.Unmarshal(do(h, "GET", g+"/events/"+e.Id, fx.rt.Token, nil).Body.Bytes(), &got)
+	if len(got.Reminders) != 1 || got.Reminders[0] != 15 {
+		t.Fatalf("%+v", got.Reminders)
+	}
+}

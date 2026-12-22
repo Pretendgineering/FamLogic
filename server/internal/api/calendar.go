@@ -115,7 +115,14 @@ func apiEvent(e calendar.Event) CalendarEvent {
 	}
 	return CalendarEvent{Id: e.ID, Revision: e.Revision, Uid: e.UID, CalendarId: e.CalendarID, Title: e.Title, Notes: e.Notes, Location: e.Location, Start: e.Start, End: e.End,
 		Zone: e.Zone, AllDay: e.AllDay, Rule: e.Rule, ExDates: nonNil(e.ExDates), RDates: nonNil(e.RDates), Overrides: ov, SplitFrom: e.SplitFrom, Owner: e.Owner,
-		Private: e.Private, Audience: apiAudience(e.Audience)}
+		Private: e.Private, Audience: apiAudience(e.Audience), Reminders: nonNilInts(e.Reminders)}
+}
+
+func nonNilInts(l []int) []int {
+	if l == nil {
+		return []int{}
+	}
+	return l
 }
 
 func apiInvites(in []calendar.Invite) CalendarInviteList {
@@ -349,6 +356,9 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		if in.RDates != nil {
 			e.RDates = *in.RDates
 		}
+		if in.Reminders != nil {
+			e.Reminders = *in.Reminders
+		}
 		out, err := cs.CreateEvent(r.Context(), a, e)
 		if err != nil {
 			fail(w, err)
@@ -365,7 +375,7 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		writeJSON(w, http.StatusOK, apiEvent(e))
 	})
 	patchOf := func(in EditCalendarEventRequest) calendar.Patch {
-		return calendar.Patch{CalendarID: in.CalendarId, Title: in.Title, Notes: in.Notes, Location: in.Location, Start: in.Start, End: in.End, Zone: in.Zone, Rule: in.Rule}
+		return calendar.Patch{CalendarID: in.CalendarId, Title: in.Title, Notes: in.Notes, Location: in.Location, Start: in.Start, End: in.End, Zone: in.Zone, Rule: in.Rule, Reminders: in.Reminders}
 	}
 	route("PATCH "+g+"/events/{eventId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in EditCalendarEventRequest

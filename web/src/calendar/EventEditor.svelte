@@ -9,7 +9,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EventInvites from './EventInvites.svelte';
   import { localZone } from './dates';
-  import { fromInput, plusHour, repeatIdOf, repeats, ruleOf, toInput } from './rules';
+  import { fromInput, plusHour, reminderChoices, reminderLabel, repeatIdOf, repeats, ruleOf, toggleReminder, toInput } from './rules';
 
   let { api, groupId, me, calendars, occurrence, day, onsaved, onclose }: {
     api: Api;
@@ -25,6 +25,7 @@
   const init = untrack(() => occurrence);
   const writable = $derived(calendars.filter((c) => !c.readOnly && (c.can.includes('add_items') || c.id === init?.calendarId)));
   let loaded = $state<CalendarEvent | null>(null);
+  let reminders = $state<number[]>([]);
   let loadError = $state('');
   let title = $state(init?.title ?? '');
   let notes = $state(init?.notes ?? '');
@@ -55,6 +56,7 @@
           allDay = e.allDay;
           repeat = repeatIdOf(e.rule);
           customRule = e.rule;
+          reminders = [...e.reminders];
           scope = e.rule || e.rDates.length ? 'occurrence' : 'series';
           fillTimes(e);
         } catch (err) {
@@ -109,6 +111,7 @@
   function patchBody(scopeName: 'series' | 'occurrence' | 'following') {
     const body: Record<string, unknown> = { scope: scopeName, baseRevision: loaded!.revision, changeId: newChangeId(), title: title.trim(), notes, location, start: fromInput(start, allDay), end: endOut };
     if (scopeName !== 'occurrence') {
+      body.reminders = reminders;
       body.rule = ruleOf(repeat, customRule);
       body.calendarId = calendarId;
     }
@@ -133,6 +136,7 @@
           end: endOut,
           zone,
           rule: ruleOf(repeat, customRule) || undefined,
+          reminders: reminders.length ? reminders : undefined,
           audience: share === 'follow' ? undefined : { kind: share === 'me' ? 'private' : 'everyone' },
           changeId: newChangeId(),
         });
@@ -220,6 +224,15 @@
             {#if repeat === 'custom'}<option value="custom">A custom repeat ({customRule})</option>{/if}
           </select>
         </label>
+      {/if}
+      {#if !recurring || scope !== 'occurrence'}
+        <fieldset class="rem">
+          <legend>Remind</legend>
+          {#each [...reminderChoices.map((c) => c.minutes), ...reminders.filter((m) => !reminderChoices.some((c) => c.minutes === m))].sort((a, b) => a - b) as m (m)}
+            <label><input type="checkbox" checked={reminders.includes(m)} onchange={(e) => (reminders = toggleReminder(reminders, m, e.currentTarget.checked))} /> {reminderLabel(m)}</label>
+          {/each}
+          <p class="hint">Goes to you and to invited people who have not said no, within five minutes of the time.</p>
+        </fieldset>
       {/if}
       <label class="f">Place<input bind:value={location} maxlength="300" /></label>
       <label class="f">Notes<textarea bind:value={notes} rows="3"></textarea></label>

@@ -18,6 +18,32 @@ export function ruleOf(id: string, current = ''): string {
   return repeats.find((x) => x.id === id)?.rule ?? '';
 }
 
+/** The reminder times the editor offers, as minutes before the event starts. */
+export const reminderChoices = [
+  { minutes: 0, label: 'When it starts' },
+  { minutes: 5, label: '5 minutes before' },
+  { minutes: 15, label: '15 minutes before' },
+  { minutes: 30, label: '30 minutes before' },
+  { minutes: 60, label: '1 hour before' },
+  { minutes: 1440, label: '1 day before' },
+  { minutes: 10080, label: '1 week before' },
+] as const;
+
+/** A stored reminder that is not one of the choices, in words, so it is never hidden or lost. */
+export function reminderLabel(minutes: number): string {
+  const known = reminderChoices.find((c) => c.minutes === minutes);
+  if (known) return known.label;
+  if (minutes % 1440 === 0) return `${minutes / 1440} days before`;
+  if (minutes % 60 === 0) return `${minutes / 60} hours before`;
+  return `${minutes} minutes before`;
+}
+
+/** Turn one reminder on or off, keeping the list sorted and without repeats. */
+export function toggleReminder(list: number[], minutes: number, on: boolean): number[] {
+  const rest = list.filter((m) => m !== minutes);
+  return (on ? [...rest, minutes] : rest).sort((a, b) => a - b);
+}
+
 /** "2026-12-25T09:00:00" or "2026-12-25" to what a date or datetime-local input holds. */
 export function toInput(wall: string, allDay: boolean): string {
   return allDay ? wall.slice(0, 10) : wall.slice(0, 16);

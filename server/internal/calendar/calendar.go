@@ -51,6 +51,8 @@ type Service struct {
 	DB      *sql.DB
 	Records *records.Service
 	Now     func() time.Time
+	// Notify sends reminders; nil turns them off.
+	Notify Notifier
 }
 
 func (s *Service) now() time.Time {
@@ -294,6 +296,8 @@ type Event struct {
 	Owner     string
 	Private   bool
 	Audience  policy.Audience
+	// Reminders are how many minutes before it starts each reminder goes out.
+	Reminders []int
 	// Follows is true while the event has no audience of its own and so
 	// goes wherever its calendar's sharing goes.
 	Follows bool
@@ -312,10 +316,14 @@ type EventInput struct {
 	ExDates    []string
 	RDates     []string
 	Audience   *policy.Audience
+	Reminders  []int
 	ChangeID   string
 }
 
 func (in EventInput) check() (allDay bool, err error) {
+	if err := checkReminders(in.Reminders); err != nil {
+		return false, err
+	}
 	if t := strings.TrimSpace(in.Title); t == "" || !validText(t, 200) {
 		return false, fmt.Errorf("%w: give the event a title of up to 200 characters", ErrBad)
 	}
@@ -404,7 +412,7 @@ func (s *Service) CreateEvent(ctx context.Context, a Actor, in EventInput) (Even
 func eventPayload(in EventInput, allDay bool, uid string) map[string]any {
 	return map[string]any{"kind": kindEvent, "uid": uid, "calendar": in.CalendarID, "title": strings.TrimSpace(in.Title), "notes": in.Notes, "location": in.Location,
 		"start": in.Start, "end": in.End, "zone": in.Zone, "allday": allDay, "rule": strings.TrimSpace(in.Rule),
-		"exdates": strList(in.ExDates), "rdates": strList(in.RDates), "overrides": map[string]any{}, "follows": in.Audience == nil}
+		"exdates": strList(in.ExDates), "rdates": strList(in.RDates), "overrides": map[string]any{}, "follows": in.Audience == nil, "reminders": intsAny(in.Reminders)}
 }
 
 func strList(in []string) []any {
@@ -458,6 +466,7 @@ func eventOf(r records.Record) Event {
 		SplitFrom: str(p, "split_from"), Owner: r.OwnerID, Private: r.Class == records.ClassPrivate, Audience: r.Audience, Overrides: map[string]Override{}}
 	e.AllDay, _ = p["allday"].(bool)
 	e.Follows, _ = p["follows"].(bool)
+	e.Reminders = ints(p, "reminders")
 	if e.Private {
 		e.Audience = policy.Audience{Kind: policy.AudiencePrivate}
 	}
@@ -473,6 +482,26 @@ func eventOf(r records.Record) Event {
 }
 
 func str(m map[string]any, k string) string { v, _ := m[k].(string); return v }
+
+func ints(m map[string]any, k string) []int {
+	var out []int
+	if l, ok := m[k].([]any); ok {
+		for _, x := range l {
+			if f, ok := x.(float64); ok {
+				out = append(out, int(f))
+			}
+		}
+	}
+	return out
+}
+
+func intsAny(in []int) []any {
+	out := make([]any, 0, len(in))
+	for _, x := range in {
+		out = append(out, x)
+	}
+	return out
+}
 
 func strs(m map[string]any, k string) []string {
 	var out []string
