@@ -1,0 +1,253 @@
+<script lang="ts">
+  // Profiles: a card for each person in the family, with or without an account.
+  import { onMount, untrack } from 'svelte';
+  import { Api, ApiError, type GroupMembership, type Member, type Profile, type ProfileDetail, type ProfileSection } from '../api/client';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Card from '../ui/Card.svelte';
+  import EmptyState from '../ui/EmptyState.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
+  import ProfileEditor from './ProfileEditor.svelte';
+  import SectionEditor from './SectionEditor.svelte';
+  import { ageOn, birthdayText, missingKinds, sectionTitle, shownName, updatedAgo, type SectionKind } from './kinds';
+
+  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+
+  let list = $state<Profile[]>([]);
+  let members = $state<Member[]>([]);
+  let open = $state<ProfileDetail | null>(null);
+  let loading = $state(true);
+  let error = $state('');
+  let editingCard = $state<Profile | 'new' | null>(null);
+  let editingSection = $state<{ section: ProfileSection | null; kind: SectionKind } | null>(null);
+  let adding = $state(false);
+
+  const who = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
+  const taken = $derived(list.map((p) => p.member).filter(Boolean));
+  const now = new Date();
+
+  async function load() {
+    try {
+      list = (await api.profiles(group.groupId)).profiles;
+      if (open) open = await api.profile(group.groupId, open.profile.id).catch(() => null);
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not load profiles.';
+    } finally {
+      loading = false;
+    }
+  }
+  onMount(async () => {
+    try {
+      members = (await api.members(group.groupId)).members;
+    } catch {
+      /* naming people is optional; the cards still work */
+    }
+    await load();
+  });
+  let seen = untrack(() => refresh);
+  $effect(() => {
+    if (refresh !== seen) {
+      seen = refresh;
+      void load();
+    }
+  });
+
+  async function show(p: Profile) {
+    try {
+      open = await api.profile(group.groupId, p.id);
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not open this profile.';
+    }
+  }
+
+  async function removeCard(p: Profile) {
+    try {
+      await api.deleteProfile(group.groupId, p.id);
+      editingCard = null;
+      open = null;
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not delete this profile.';
+      editingCard = null;
+    }
+  }
+
+  async function removeSection(s: ProfileSection) {
+    try {
+      await api.deleteProfileSection(group.groupId, s.id);
+      editingSection = null;
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not delete this section.';
+      editingSection = null;
+    }
+  }
+
+  // Only read inside the branch where a card is open.
+  const p = $derived(open?.profile as Profile);
+  const age = (p: Profile) => ageOn(p.birthday, now);
+</script>
+
+<Card title="Profiles">
+  {#if error}<Banner kind="error">{error}</Banner>{/if}
+  {#if loading}
+    <Skeleton lines={3} />
+  {:else if open}
+    <div class="head">
+      <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
+      <div class="who">
+        <h3>{shownName(p)}{#if p.mine} <span class="tag">You</span>{/if}</h3>
+        <p class="hint">
+          {#if p.preferredName}{p.name}{/if}
+          {#if p.pronouns}{p.preferredName ? ' · ' : ''}{p.pronouns}{/if}
+          {#if p.birthday}{p.preferredName || p.pronouns ? ' · ' : ''}Born {birthdayText(p.birthday)}{#if age(p) !== null}{' '}(age {age(p)}){/if}{/if}
+        </p>
+        <p class="hint">{p.member ? `Signs in as ${who.get(p.member) ?? 'a member'}` : 'No account'}</p>
+      </div>
+    </div>
+    <div class="row">
+      <Button variant="secondary" onclick={() => (editingCard = p)}>Change</Button>
+      <Button variant="secondary" onclick={() => (open = null)}>All profiles</Button>
+    </div>
+
+    {#each open.sections as s (s.id)}
+      <section class="sec">
+        <div class="sechead">
+          <h4>{sectionTitle(s)}</h4>
+          <button type="button" class="link" onclick={() => (editingSection = { section: s, kind: s.kind })}>Change<span class="sr"> {sectionTitle(s)}</span></button>
+        </div>
+        <p class="hint">
+          {s.sensitive ? 'Kept sealed. ' : ''}{s.audience.kind === 'everyone' ? 'Everyone in the group can see this.' : `Seen by ${s.audience.ids?.length ?? 0} ${(s.audience.ids?.length ?? 0) === 1 ? 'person' : 'people'}.`}
+        </p>
+        {#if s.fields.length === 0}
+          <p class="hint">Nothing here yet.</p>
+        {:else}
+          <dl>
+            {#each s.fields as f (f.id)}
+              <dt>{f.label}</dt>
+              <dd>
+                {f.value || '—'}
+                {#if s.kind === 'sizes' && f.updatedAt}<span class="hint"> · updated {updatedAgo(f.updatedAt, now)}</span>{/if}
+              </dd>
+            {/each}
+          </dl>
+        {/if}
+      </section>
+    {/each}
+
+    {#if adding}
+      <div class="kinds" role="group" aria-label="Add a section">
+        {#each missingKinds(open.sections.map((s) => s.kind)) as k (k.id)}
+          <Button variant="secondary" onclick={() => { adding = false; editingSection = { section: null, kind: k.id }; }}>{k.label}</Button>
+        {/each}
+        <Button variant="secondary" onclick={() => (adding = false)}>Cancel</Button>
+      </div>
+    {:else}
+      <Button onclick={() => (adding = true)}>Add a section</Button>
+    {/if}
+  {:else if list.length === 0}
+    <EmptyState what="No profiles yet. Add one for each person, including anyone who does not use the app.">
+      {#snippet add()}<Button onclick={() => (editingCard = 'new')}>New profile</Button>{/snippet}
+    </EmptyState>
+  {:else}
+    <ul class="people">
+      {#each list as p (p.id)}
+        <li>
+          <button type="button" class="person" onclick={() => void show(p)}>
+            <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
+            <span class="name">{shownName(p)}</span>
+            {#if p.mine}<span class="tag">You</span>{/if}
+            {#if !p.member}<span class="tag">No account</span>{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+    <Button onclick={() => (editingCard = 'new')}>New profile</Button>
+  {/if}
+</Card>
+
+{#if editingCard}
+  <ProfileEditor
+    {api}
+    groupId={group.groupId}
+    profile={editingCard === 'new' ? null : editingCard}
+    {members}
+    {taken}
+    onsaved={(p) => { editingCard = null; void load().then(() => show(p)); }}
+    ondelete={(p) => void removeCard(p)}
+    onclose={() => (editingCard = null)}
+  />
+{/if}
+{#if editingSection && open}
+  <SectionEditor
+    {api}
+    groupId={group.groupId}
+    profile={open.profile}
+    section={editingSection.section}
+    kind={editingSection.kind}
+    {members}
+    onsaved={() => { editingSection = null; void load(); }}
+    ondelete={(s) => void removeSection(s)}
+    onclose={() => (editingSection = null)}
+  />
+{/if}
+
+<style>
+  h3 { margin: 0; font-size: var(--font-card); }
+  h4 { margin: 0; font-size: var(--font-body); }
+  .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
+  .head { display: flex; gap: var(--s3); align-items: center; margin-bottom: var(--s3); }
+  .who { min-width: 0; }
+  .icon {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 1.5rem;
+    color: var(--c-text);
+  }
+  .people { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s2); }
+  .person {
+    font: inherit;
+    width: 100%;
+    min-height: var(--control-min);
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    text-align: left;
+    background: var(--c-surface);
+    color: var(--c-text);
+    border: 2px solid var(--c-line);
+    border-radius: var(--r-tile);
+    padding: var(--s2) var(--s3);
+    cursor: pointer;
+  }
+  .name { font-weight: 700; overflow-wrap: anywhere; }
+  .tag {
+    font-size: var(--font-hint);
+    color: var(--c-muted);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-badge);
+    padding: 0 var(--s2);
+  }
+  .row, .kinds { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0 var(--s3); }
+  .sec { border-top: 1px solid var(--c-line); padding: var(--s3) 0; }
+  .sechead { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+  dl { margin: var(--s2) 0 0; display: grid; grid-template-columns: minmax(6rem, max-content) 1fr; gap: var(--s1) var(--s3); }
+  dt { color: var(--c-muted); }
+  dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+  .link {
+    font: inherit;
+    min-height: var(--control-min);
+    background: transparent;
+    border: 0;
+    color: var(--c-accent);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
