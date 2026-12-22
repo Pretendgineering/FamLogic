@@ -1716,6 +1716,59 @@ type CalendarSource struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// CareCard defines model for CareCard.
+type CareCard struct {
+	AllowPrint bool      `json:"allowPrint"`
+	CreatedAt  time.Time `json:"createdAt"`
+	CreatedBy  string    `json:"createdBy"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+	Id         string    `json:"id"`
+
+	// LastOpened Empty if never opened.
+	LastOpened string         `json:"lastOpened"`
+	Live       bool           `json:"live"`
+	Opened     int            `json:"opened"`
+	Picks      []CareCardPick `json:"picks"`
+	ProfileId  string         `json:"profileId"`
+	Recipient  string         `json:"recipient"`
+
+	// RevokedAt Empty while the card is not revoked.
+	RevokedAt string `json:"revokedAt"`
+	Template  string `json:"template"`
+}
+
+// CareCardAccessList defines model for CareCardAccessList.
+type CareCardAccessList struct {
+	Openings []time.Time `json:"openings"`
+}
+
+// CareCardList defines model for CareCardList.
+type CareCardList struct {
+	Cards []CareCard `json:"cards"`
+}
+
+// CareCardPick defines model for CareCardPick.
+type CareCardPick struct {
+	Fields  []string `json:"fields"`
+	Section string   `json:"section"`
+}
+
+// CareCardView defines model for CareCardView.
+type CareCardView struct {
+	AllowPrint bool      `json:"allowPrint"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+	Name       string    `json:"name"`
+	Recipient  string    `json:"recipient"`
+	Sections   []struct {
+		Fields []struct {
+			Label string `json:"label"`
+			Value string `json:"value"`
+		} `json:"fields"`
+		Kind  ProfileKind `json:"kind"`
+		Title string      `json:"title"`
+	} `json:"sections"`
+}
+
 // Change defines model for Change.
 type Change struct {
 	At time.Time `json:"at"`
@@ -2062,6 +2115,15 @@ type CreateCalendarRequest struct {
 // CreateCalendarRequestColor defines model for CreateCalendarRequest.Color.
 type CreateCalendarRequestColor string
 
+// CreateCareCardRequest defines model for CreateCareCardRequest.
+type CreateCareCardRequest struct {
+	AllowPrint *bool          `json:"allowPrint,omitempty"`
+	ExpiresAt  time.Time      `json:"expiresAt"`
+	Picks      []CareCardPick `json:"picks"`
+	Recipient  string         `json:"recipient"`
+	Template   *string        `json:"template,omitempty"`
+}
+
 // CreateGroupRequest defines model for CreateGroupRequest.
 type CreateGroupRequest struct {
 	// DisplayName What this group calls me.
@@ -2130,6 +2192,14 @@ type CreateTaskRequest struct {
 
 // CreateTaskRequestPriority defines model for CreateTaskRequest.Priority.
 type CreateTaskRequestPriority string
+
+// CreatedCareCard defines model for CreatedCareCard.
+type CreatedCareCard struct {
+	Card CareCard `json:"card"`
+
+	// Secret Shown once. The link is the web address with
+	Secret string `json:"secret"`
+}
 
 // CreatedPreset defines model for CreatedPreset.
 type CreatedPreset struct {
@@ -2551,6 +2621,11 @@ type OfferChoreTradeRequest struct {
 	ChangeId  string  `json:"changeId"`
 	Note      *string `json:"note,omitempty"`
 	Recipient string  `json:"recipient"`
+}
+
+// OpenCareCardRequest defines model for OpenCareCardRequest.
+type OpenCareCardRequest struct {
+	Secret string `json:"secret"`
 }
 
 // PairingCode defines model for PairingCode.
@@ -3238,6 +3313,9 @@ type PreviewChoreParams struct {
 	Count *int `form:"count,omitempty" json:"count,omitempty"`
 }
 
+// OpenCareCardJSONRequestBody defines body for OpenCareCard for application/json ContentType.
+type OpenCareCardJSONRequestBody = OpenCareCardRequest
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -3354,6 +3432,9 @@ type CreateProfileJSONRequestBody = CreateProfileRequest
 
 // EditProfileJSONRequestBody defines body for EditProfile for application/json ContentType.
 type EditProfileJSONRequestBody = EditProfileRequest
+
+// CreateCareCardJSONRequestBody defines body for CreateCareCard for application/json ContentType.
+type CreateCareCardJSONRequestBody = CreateCareCardRequest
 
 // LinkProfileJSONRequestBody defines body for LinkProfile for application/json ContentType.
 type LinkProfileJSONRequestBody = LinkProfileRequest

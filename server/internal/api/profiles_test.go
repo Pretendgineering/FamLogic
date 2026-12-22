@@ -131,6 +131,39 @@ func TestProfilesAPI(t *testing.T) {
 	if rec.Code != 400 {
 		t.Fatalf("audience everyone: %d %s", rec.Code, rec.Body.String())
 	}
+	// A sitter card: chosen details only, no sign-in, logged, and revocable.
+	var created CreatedCareCard
+	pick := []map[string]any{{"section": health.Id, "fields": []string{health.Fields[0].Id}}}
+	exp := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
+	if rec := do(h, "POST", base+"/profiles/"+card.Id+"/care-cards", ct.Token, map[string]any{"recipient": "Sam", "picks": pick, "expiresAt": exp}); rec.Code != 403 {
+		t.Fatalf("child makes a care card: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/profiles/"+card.Id+"/care-cards", jt.Token, map[string]any{"recipient": "Sam", "picks": []map[string]any{{"section": gifts.Id, "fields": []string{gifts.Fields[0].Id}}}, "expiresAt": exp}); rec.Code != 400 {
+		t.Fatalf("gift ideas on a care card: %d", rec.Code)
+	}
+	rec = do(h, "POST", base+"/profiles/"+card.Id+"/care-cards", jt.Token, map[string]any{"recipient": "Sam", "template": "babysitter", "picks": pick, "expiresAt": exp})
+	read(rec.Body.Bytes(), &created)
+	if rec.Code != 201 || !strings.HasPrefix(created.Secret, "cc_") {
+		t.Fatalf("care card: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", "/v1/care-cards/open", "", map[string]any{"secret": created.Secret})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "none known") || strings.Contains(rec.Body.String(), "kettle") {
+		t.Fatalf("open: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", "/v1/care-cards/open", "", map[string]any{"secret": "cc_guess"}); rec.Code != 404 {
+		t.Fatalf("unknown secret: %d", rec.Code)
+	}
+	var log CareCardAccessList
+	read(do(h, "GET", base+"/care-cards/"+created.Card.Id+"/access", jt.Token, nil).Body.Bytes(), &log)
+	if len(log.Openings) != 1 {
+		t.Fatalf("log: %+v", log)
+	}
+	if rec := do(h, "POST", base+"/care-cards/"+created.Card.Id+"/revoke", jt.Token, nil); rec.Code != 200 {
+		t.Fatalf("revoke: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/v1/care-cards/open", "", map[string]any{"secret": created.Secret}); rec.Code != 404 {
+		t.Fatalf("revoked card opens: %d", rec.Code)
+	}
 	// Delete the section.
 	if rec := do(h, "DELETE", base+"/profile-sections/"+gifts.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("delete: %d", rec.Code)
