@@ -104,3 +104,56 @@ func TestBackupCheckAndRestoreHold(t *testing.T) {
 		t.Fatal("still held")
 	}
 }
+
+func TestMonthlyCheckRunsWhenDueOnly(t *testing.T) {
+	ctx := context.Background()
+	s, _ := fixture(t)
+	now := time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	// No backup yet: nothing to do and no error.
+	if err := s.verifyIfDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := backup.CreateInDir(ctx, s.DB, s.Backup, s.Layout.Backups, now, backup.Sources{}); err != nil {
+		t.Fatal(err)
+	}
+	// Never checked: it runs and records the time.
+	if err := s.verifyIfDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := s.Status(ctx)
+	if st.LastVerifiedAt == nil || !st.LastVerifiedOK || !st.LastVerifiedAt.Equal(now) {
+		t.Fatalf("first check: %+v", st)
+	}
+	// Twenty days later it is not due, so the record does not move.
+	later := now.Add(20 * 24 * time.Hour)
+	s.Now = func() time.Time { return later }
+	if err := s.verifyIfDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ = s.Status(ctx); !st.LastVerifiedAt.Equal(now) {
+		t.Fatalf("ran when not due: %v", st.LastVerifiedAt)
+	}
+	// Thirty-one days later it is due and runs again.
+	later = now.Add(31 * 24 * time.Hour)
+	if err := s.verifyIfDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ = s.Status(ctx); !st.LastVerifiedAt.Equal(later) {
+		t.Fatalf("did not run when due: %v", st.LastVerifiedAt)
+	}
+	// A check that is long overdue shows in the problems list.
+	s.Now = func() time.Time { return later.Add(45 * 24 * time.Hour) }
+	if st, _ = s.Status(ctx); !has(st.Problems, "for 45 days") {
+		t.Fatalf("stale check not reported: %v", st.Problems)
+	}
+	// A damaged backup is reported as an error from the loop.
+	s.Now = func() time.Time { return later.Add(90 * 24 * time.Hour) }
+	files, _ := backup.List(s.Layout.Backups)
+	b, _ := os.ReadFile(files[len(files)-1])
+	b[len(b)/2] ^= 0xff
+	os.WriteFile(files[len(files)-1], b, 0o600)
+	if err := s.verifyIfDue(ctx); err == nil {
+		t.Fatal("damaged backup raised no error")
+	}
+}
