@@ -213,6 +213,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	feedSvc := &feed.Service{Records: recordsSvc}
 	boardSvc := &board.Service{Records: recordsSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
+	calendarSvc.Polls = pollSvc
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	maintSvc.Events = binEvents{calendarSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}

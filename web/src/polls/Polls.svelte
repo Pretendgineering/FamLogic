@@ -12,7 +12,7 @@
   import Field from '../ui/Field.svelte';
   import { hiddenText, nextChoices, percent, sentText, votersText, whenText, winnerOf } from './polls';
 
-  let { api, group, hostId, hostKind = '', members = [] }: { api: Api; group: GroupMembership; hostId: string; hostKind?: string; members?: Member[] } = $props();
+  let { api, group, hostId, hostKind = '', members = [] }: { api: Api; group: { groupId: string }; hostId: string; hostKind?: string; members?: Member[] } = $props();
 
   let list = $state<Poll[]>([]);
   let canMake = $state(false);
