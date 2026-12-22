@@ -26,9 +26,12 @@ import org.famlogic.core.ui.Fam
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
-/** What still works with no connection and what waits, the same words as the web's offline banner (spec 04D, 12.7). */
+/**
+ * What still works with no connection and what waits, the web's offline banner words (spec 04D, 12.7).
+ * The first line differs on purpose: Android screens do not queue their own writes yet, so it does not promise that they do.
+ */
 val OFFLINE_NOTES = listOf(
-    "Changes you make are kept on this device and sent when the connection returns.",
+    "Changes you make while offline are still being built to wait on this device. For now, try again when the connection returns.",
     "Things that need a connection, such as permission changes, say so before you try them.",
     "Messages you write stay marked pending until the server confirms them.",
     "Locations are the last ones received, with their time, not live positions.",
