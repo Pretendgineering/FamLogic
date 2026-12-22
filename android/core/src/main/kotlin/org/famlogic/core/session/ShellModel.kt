@@ -89,6 +89,8 @@ class ShellModel(
     val careCards = org.famlogic.core.profiles.CareCardsModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })
     val timers = org.famlogic.core.timers.TimersModel({ backend?.timers }, scope, onSignedOut = { signedOutElsewhere() })
     val tools = org.famlogic.core.tools.ToolsModel({ backend?.tools }, scope, onSignedOut = { signedOutElsewhere() })
+    val timelines = org.famlogic.core.timelines.TimelinesModel({ backend?.timelines }, scope, onSignedOut = { signedOutElsewhere() })
+    val wake = org.famlogic.core.wake.WakeModel({ backend?.wake }, scope, onSignedOut = { signedOutElsewhere() })
     val vault = org.famlogic.core.vault.VaultModel({ backend?.vault }, scope, onSignedOut = { signedOutElsewhere() })
     val contacts = org.famlogic.core.profiles.ContactsModel({ backend?.contacts }, scope, onSignedOut = { signedOutElsewhere() })
     val profiles = org.famlogic.core.profiles.ProfilesModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })

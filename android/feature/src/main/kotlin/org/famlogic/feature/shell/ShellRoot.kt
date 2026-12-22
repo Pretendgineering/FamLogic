@@ -210,7 +210,8 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         org.famlogic.feature.profiles.ContactsCard(model.contacts)
         LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
         LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
-        org.famlogic.feature.tools.ToolsCard(model.tools, model.timers)
+        LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId) }
+        org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, active.membershipId)
         LaunchedEffect(active.groupId, active.isGroupAdmin) { model.vault.open(active.groupId, active.isGroupAdmin) }
         if (active.isGroupAdmin) org.famlogic.feature.vault.VaultCard(model.vault)
     }
