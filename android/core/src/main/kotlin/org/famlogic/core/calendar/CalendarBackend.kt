@@ -12,6 +12,8 @@ import org.famlogic.core.api.models.CalendarAudience
 import org.famlogic.core.api.models.CalendarEvent
 import org.famlogic.core.api.models.CalendarInvitation
 import org.famlogic.core.api.models.CalendarInvite
+import org.famlogic.core.api.models.CalendarShareRule
+import org.famlogic.core.api.models.CalendarSharing
 import org.famlogic.core.api.models.Member
 import org.famlogic.core.api.models.SetCalendarInvitesRequest
 import org.famlogic.core.api.models.SetCalendarInvitesRequestInvitesInner
@@ -36,6 +38,8 @@ interface CalendarBackend {
     suspend fun answer(groupId: String, eventId: String, response: CalendarRsvpRequest.Response)
     suspend fun event(groupId: String, eventId: String): CalendarEvent
     suspend fun members(groupId: String): List<Member>
+    suspend fun sharing(groupId: String, calendarId: String): List<CalendarShareRule>
+    suspend fun setSharing(groupId: String, calendarId: String, rules: List<CalendarShareRule>, changeId: String): Calendar
     suspend fun invites(groupId: String, eventId: String): List<CalendarInvite>
     suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>): List<CalendarInvite>
     /** One person's own answer, for the whole event or for one date. */
@@ -59,6 +63,9 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
     override suspend fun answer(groupId: String, eventId: String, response: CalendarRsvpRequest.Response) =
         guarded { api.answerCalendarEventInvite(groupId, eventId, CalendarRsvpRequest(response)) }
     override suspend fun event(groupId: String, eventId: String) = guarded { api.getCalendarEvent(groupId, eventId) }
+    override suspend fun sharing(groupId: String, calendarId: String) = guarded { api.getCalendarSharing(groupId, calendarId).rules }
+    override suspend fun setSharing(groupId: String, calendarId: String, rules: List<CalendarShareRule>, changeId: String) =
+        guarded { api.setCalendarSharing(groupId, calendarId, CalendarSharing(rules, changeId)) }
     override suspend fun members(groupId: String) = guarded { GroupsApi(baseUrl, client).listMembers(groupId).members }
     override suspend fun invites(groupId: String, eventId: String) = guarded { api.getCalendarEventInvites(groupId, eventId).invites }
     override suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>) = guarded {

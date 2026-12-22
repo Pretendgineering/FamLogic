@@ -190,6 +190,13 @@ class ServerRoundTripTest {
         val answered = cal.invites(gid, party.id).single()
         assertEquals("attending", answered.response.value)
         assertEquals(2, answered.guests)
+        // Sharing: everyone can view, Noor can edit; the rules read back the same.
+        val ruleSet = listOf(
+            org.famlogic.core.api.models.CalendarShareRule("*", level = org.famlogic.core.api.models.CalendarShareRule.Level.view),
+            org.famlogic.core.api.models.CalendarShareRule(waiting.membershipId, level = org.famlogic.core.api.models.CalendarShareRule.Level.edit),
+        )
+        cal.setSharing(gid, newCal.id, ruleSet, org.famlogic.core.tasks.newChangeId())
+        assertEquals(ruleSet.toSet(), cal.sharing(gid, newCal.id).toSet())
         people.decline(gid, waiting.membershipId)
         assertTrue(people.members(gid).none { it.displayName == "Noor" })
     }
