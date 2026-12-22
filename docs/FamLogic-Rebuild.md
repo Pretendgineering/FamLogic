@@ -1403,6 +1403,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Built in S10 task 17 (Proposed engineering choices):** web Home uses a tablet's and a desktop's width, as Android does. Once signed in the page is up to 56rem wide from 600 px and 72rem from 960 px; Home and the calendar use all of it (Home's grid already has 6 columns on a tablet and 8 on a desktop), and other screens such as lists and forms keep a readable 40rem. Setup, sign-in and the recovery kit stay narrow. This is one change to the shared page shell, not a Home-only exception.
 
+**Built in S10 task 18 (Proposed engineering choices):** starter layouts leave out a tile when the person cannot view the capability area its module reads (routines read the tasks area; the group summary and the server tile have no area and stay), so the first Home has no tile that cannot load. The check runs on the server per person; the Add a tile gallery shows each size's description under the size instead of clipped inside it.
+
 
 
 [Decision finder](#decisions)

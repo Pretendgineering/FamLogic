@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 18 (Proposed engineering choices): starters leave out a tile when the person cannot view the capability area its module reads (routines read the tasks area; the group summary and server tiles have no area and stay). | Spec 06D implementation notes; `server/internal/homelayout/starters.go` |
