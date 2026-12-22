@@ -70,6 +70,9 @@ export type RoutineHelp = components['schemas']['RoutineHelp'];
 export type Tool = components['schemas']['Tool'];
 export type Timer = components['schemas']['Timer'];
 export type TimerPreset = components['schemas']['TimerPreset'];
+export type Timeline = components['schemas']['Timeline'];
+export type TimelineBlock = components['schemas']['TimelineBlock'];
+export type TimelineNow = components['schemas']['TimelineNow'];
 export type TimerResult = components['schemas']['TimerResult'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
@@ -375,6 +378,15 @@ export class Api {
   lapTimer = (groupId: string, id: string) => this.call<Timer>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/laps`);
   saveTimerResult = (groupId: string, id: string, note = '') => this.call<TimerResult>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/results`, { note });
   shareTimer = (groupId: string, id: string, memberId: string, level: 'view' | 'manage' | 'none') => this.call<void>('PUT', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/shares/${encodeURIComponent(memberId)}`, { level });
+  private timelinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timelines`;
+  timelines = (groupId: string) => this.call<{ timelines: Timeline[] }>('GET', this.timelinePath(groupId));
+  saveTimeline = (groupId: string, id: string | null, body: { name: string; zone: string; shared: boolean; applyNow: boolean; blocks: TimelineBlock[] }) =>
+    id ? this.call<Timeline>('PUT', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}`, body) : this.call<Timeline>('POST', this.timelinePath(groupId), body);
+  retireTimeline = (groupId: string, id: string) => this.call<void>('DELETE', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}`);
+  timelineNow = (groupId: string) => this.call<TimelineNow>('GET', `${this.timelinePath(groupId)}/now`);
+  timelineAssignments = (groupId: string, id: string) => this.call<{ assignments: Record<string, number[]> }>('GET', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/assignments`);
+  assignTimeline = (groupId: string, id: string, subject: string, weekdays: number[]) =>
+    this.call<void>('PUT', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/assignments/${encodeURIComponent(subject)}`, { weekdays });
   timerPresets = (groupId: string) => this.call<{ presets: TimerPreset[] }>('GET', `${this.timerPath(groupId)}/presets`);
   saveTimerPreset = (groupId: string, name: string, durationSecs: number) => this.call<TimerPreset>('POST', `${this.timerPath(groupId)}/presets`, { name, durationSecs });
   deleteTimerPreset = (groupId: string, id: string) => this.call<void>('DELETE', `${this.timerPath(groupId)}/presets/${encodeURIComponent(id)}`);

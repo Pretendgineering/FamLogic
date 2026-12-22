@@ -107,6 +107,12 @@ areas:
   - id: timers
     label: "Timers and stopwatches"
     actions: [view, create_personal, create_shared, edit_shared, manage_area]
+  - id: timelines
+    label: "Timelines"
+    actions: [view, create_personal, create_shared, assign, manage_area]
+  - id: wakeclock
+    label: "Wake Up Clock"
+    actions: [view, create_shared, edit_shared, manage_area]
   - id: steward
     label: "Steward"
     actions: [interact, manage_area]
@@ -128,6 +134,8 @@ presets:
       tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       tools: [view]
       timers: [view, create_personal, create_shared, edit_shared]
+      timelines: [view, create_personal, create_shared, assign]
+      wakeclock: [view, create_shared, edit_shared]
       profiles: [view, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
       maintenance: [view, create_shared, edit_own, edit_shared, delete_own, restore]
       maintenance_costs: [view, create_shared, edit_shared, restore]
@@ -145,6 +153,8 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view, create_personal]
+      wakeclock: [view]
       profiles: [view, create_personal, edit_own, delete_own]
       maintenance: [view]
       rewards: [view, request]
@@ -161,6 +171,8 @@ presets:
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view]
+      wakeclock: [view]
       profiles: [view, create_personal, edit_own, delete_own]
       maintenance: [view]
       rewards: [view, request]
@@ -177,6 +189,8 @@ presets:
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view]
+      wakeclock: [view]
       profiles: [view]
       maintenance: [view]
       rewards: [view, request]
@@ -191,6 +205,8 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view, create_personal]
+      wakeclock: [view]
       profiles: [view, create_personal, edit_own, delete_own]
       maintenance: [view]
       rewards: [view, request]

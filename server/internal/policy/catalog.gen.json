@@ -262,6 +262,27 @@
       ]
     },
     {
+      "id": "timelines",
+      "label": "Timelines",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "assign",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "wakeclock",
+      "label": "Wake Up Clock",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -322,6 +343,17 @@
         "timers": [
           "view",
           "create_personal",
+          "create_shared",
+          "edit_shared"
+        ],
+        "timelines": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "assign"
+        ],
+        "wakeclock": [
+          "view",
           "create_shared",
           "edit_shared"
         ],
@@ -421,6 +453,13 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view",
+          "create_personal"
+        ],
+        "wakeclock": [
+          "view"
+        ],
         "profiles": [
           "view",
           "create_personal",
@@ -482,6 +521,12 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view"
+        ],
+        "wakeclock": [
+          "view"
+        ],
         "profiles": [
           "view",
           "create_personal",
@@ -533,6 +578,12 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view"
+        ],
+        "wakeclock": [
+          "view"
+        ],
         "profiles": [
           "view"
         ],
@@ -579,6 +630,13 @@
         "timers": [
           "view",
           "create_personal"
+        ],
+        "timelines": [
+          "view",
+          "create_personal"
+        ],
+        "wakeclock": [
+          "view"
         ],
         "profiles": [
           "view",
