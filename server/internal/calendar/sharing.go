@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"fmt"
 	"sort"
 
 	"github.com/pretendgineering/famlogic/server/internal/policy"
@@ -109,7 +110,17 @@ func (s *Service) SetSharing(ctx context.Context, a Actor, calendarID string, ru
 		return err
 	}
 	if cal.ReadOnly {
-		return ErrNotAllowed
+		// A generated calendar cannot be changed by anyone. An outside one can be
+		// shown to others, but only to look at: what the file says is not theirs
+		// to edit.
+		if cal.Source != SourceName {
+			return ErrNotAllowed
+		}
+		for _, r := range rules {
+			if !r.NoAccess && r.Level != "view" {
+				return fmt.Errorf("%w: an outside calendar can only be shared to view", ErrBad)
+			}
+		}
 	}
 	if err := s.Records.SetShares(ctx, a, calendarID, rules, changeID); err != nil {
 		return err

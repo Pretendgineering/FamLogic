@@ -745,6 +745,51 @@ func (e FairnessMeasureMeasure) Valid() bool {
 	}
 }
 
+// Defines values for FollowCalendarRequestColor.
+const (
+	FollowCalendarRequestColorBlue   FollowCalendarRequestColor = "blue"
+	FollowCalendarRequestColorBrown  FollowCalendarRequestColor = "brown"
+	FollowCalendarRequestColorGray   FollowCalendarRequestColor = "gray"
+	FollowCalendarRequestColorGreen  FollowCalendarRequestColor = "green"
+	FollowCalendarRequestColorIndigo FollowCalendarRequestColor = "indigo"
+	FollowCalendarRequestColorOrange FollowCalendarRequestColor = "orange"
+	FollowCalendarRequestColorPink   FollowCalendarRequestColor = "pink"
+	FollowCalendarRequestColorPurple FollowCalendarRequestColor = "purple"
+	FollowCalendarRequestColorRed    FollowCalendarRequestColor = "red"
+	FollowCalendarRequestColorTeal   FollowCalendarRequestColor = "teal"
+	FollowCalendarRequestColorYellow FollowCalendarRequestColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the FollowCalendarRequestColor enum.
+func (e FollowCalendarRequestColor) Valid() bool {
+	switch e {
+	case FollowCalendarRequestColorBlue:
+		return true
+	case FollowCalendarRequestColorBrown:
+		return true
+	case FollowCalendarRequestColorGray:
+		return true
+	case FollowCalendarRequestColorGreen:
+		return true
+	case FollowCalendarRequestColorIndigo:
+		return true
+	case FollowCalendarRequestColorOrange:
+		return true
+	case FollowCalendarRequestColorPink:
+		return true
+	case FollowCalendarRequestColorPurple:
+		return true
+	case FollowCalendarRequestColorRed:
+		return true
+	case FollowCalendarRequestColorTeal:
+		return true
+	case FollowCalendarRequestColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GroupMembershipDeletionState.
 const (
 	DeletionNone       GroupMembershipDeletionState = ""
@@ -1581,6 +1626,24 @@ type CalendarSharing struct {
 	Rules    []CalendarShareRule `json:"rules"`
 }
 
+// CalendarSource defines model for CalendarSource.
+type CalendarSource struct {
+	CalendarId    string     `json:"calendarId"`
+	Events        int        `json:"events"`
+	Host          string     `json:"host"`
+	LastCheckedAt *time.Time `json:"lastCheckedAt,omitempty"`
+
+	// LastError Empty when the last check worked.
+	LastError string     `json:"lastError"`
+	LastOkAt  *time.Time `json:"lastOkAt,omitempty"`
+
+	// Skipped Entries in the file that could not be carried over.
+	Skipped int `json:"skipped"`
+
+	// Url The full address, only for people who manage the calendar.
+	Url *string `json:"url,omitempty"`
+}
+
 // Change defines model for Change.
 type Change struct {
 	At time.Time `json:"at"`
@@ -2073,6 +2136,25 @@ type FairnessMeasure struct {
 
 // FairnessMeasureMeasure defines model for FairnessMeasure.Measure.
 type FairnessMeasureMeasure string
+
+// FollowCalendarRequest defines model for FollowCalendarRequest.
+type FollowCalendarRequest struct {
+	ChangeId string                      `json:"changeId"`
+	Color    *FollowCalendarRequestColor `json:"color,omitempty"`
+	Name     string                      `json:"name"`
+
+	// Url An https:// or webcal:// address of an iCalendar file.
+	Url string `json:"url"`
+}
+
+// FollowCalendarRequestColor defines model for FollowCalendarRequest.Color.
+type FollowCalendarRequestColor string
+
+// FollowedCalendar defines model for FollowedCalendar.
+type FollowedCalendar struct {
+	Calendar Calendar       `json:"calendar"`
+	Source   CalendarSource `json:"source"`
+}
 
 // GrantChange defines model for GrantChange.
 type GrantChange struct {
@@ -2942,6 +3024,9 @@ type CreateCalendarFeedJSONRequestBody = CreateCalendarFeedRequest
 
 // SetCalendarLayersJSONRequestBody defines body for SetCalendarLayers for application/json ContentType.
 type SetCalendarLayersJSONRequestBody = CalendarLayers
+
+// FollowOutsideCalendarJSONRequestBody defines body for FollowOutsideCalendar for application/json ContentType.
+type FollowOutsideCalendarJSONRequestBody = FollowCalendarRequest
 
 // CreateCalendarJSONRequestBody defines body for CreateCalendar for application/json ContentType.
 type CreateCalendarJSONRequestBody = CreateCalendarRequest

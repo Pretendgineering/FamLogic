@@ -1514,6 +1514,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/calendar/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow an outside calendar by link
+         * @description Reads an .ics or webcal:// address once to check it, then keeps a private read-only calendar up to date from it (about every three hours, keeping the last good copy). The server refuses addresses that lead to private or local places. Share the new calendar like any other.
+         */
+        post: operations["followOutsideCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/calendars/{calendarId}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * How an outside calendar is doing
+         * @description The address itself is given only to people who manage the calendar.
+         */
+        get: operations["getCalendarSource"];
+        put?: never;
+        /** Check an outside calendar now */
+        post: operations["refreshCalendarSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/calendar/feeds/{feedId}": {
         parameters: {
             query?: never;
@@ -3344,6 +3390,33 @@ export interface components {
             feed: components["schemas"]["CalendarFeed"];
             /** @description The secret path on this server (for example /v1/feeds/calendar/cf_...). Shown once; put the server's own address in front of it. */
             path: string;
+        };
+        FollowCalendarRequest: {
+            name: string;
+            /** @description An https:// or webcal:// address of an iCalendar file. */
+            url: string;
+            /** @enum {string} */
+            color?: "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "indigo" | "purple" | "pink" | "brown" | "gray";
+            changeId: string;
+        };
+        CalendarSource: {
+            calendarId: string;
+            host: string;
+            /** @description The full address, only for people who manage the calendar. */
+            url?: string;
+            /** Format: date-time */
+            lastCheckedAt?: string;
+            /** Format: date-time */
+            lastOkAt?: string;
+            /** @description Empty when the last check worked. */
+            lastError: string;
+            events: number;
+            /** @description Entries in the file that could not be carried over. */
+            skipped: number;
+        };
+        FollowedCalendar: {
+            calendar: components["schemas"]["Calendar"];
+            source: components["schemas"]["CalendarSource"];
         };
         CalendarShareRule: {
             /** @description A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule. */
@@ -8272,6 +8345,168 @@ export interface operations {
                 };
             };
             /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    followOutsideCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description The new calendar and how its source is doing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedCalendar"];
+                };
+            };
+            /** @description Not valid, or the address could not be used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCalendarSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSource"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such calendar, or it has no outside source, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    refreshCalendarSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source after checking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSource"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such calendar, or it has no outside source, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
