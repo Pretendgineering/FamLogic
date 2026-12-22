@@ -83,6 +83,7 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
     }
     override suspend fun renewals(groupId: String, assetId: String) = renewals.toList()
     override suspend fun addRenewal(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddMaintenanceRenewalRequest) { log += "renewal ${request.kind.value} ${request.title} ${request.expires}" }
+    override suspend fun changeRule(groupId: String, assetId: String, ruleId: String, request: org.famlogic.core.api.models.ChangeMaintenanceRuleRequest) { log += "change $ruleId rev=${request.baseRevision} days=${request.everyDays} use=${request.everyMeter} from ${request.effectiveFrom}" }
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: org.famlogic.core.api.models.RenewMaintenanceRenewalRequest) { log += "renew $renewalId rev=${request.baseRevision} ${request.expires}" }
     override suspend fun documents(groupId: String, assetId: String, query: String) = documents.filter { query.isBlank() || it.title.contains(query, true) }.also { if (query.isNotBlank()) log += "documents q=$query" }
     override suspend fun addDocument(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddMaintenanceDocumentRequest) { log += "document ${request.category?.value} ${request.title} ${request.url}" }
@@ -144,6 +145,25 @@ class MaintenanceTest {
         rule.onNodeWithText("All assets").performClick()
         rule.onNodeWithText("Boiler").assertExists()
     }
+
+    @Test fun aScheduleChangesFromADateAndShowsWhenItStarts() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithContentDescription("Change schedule of MOT").performClick()
+        rule.onNodeWithContentDescription("Every how many days").performTextReplacement("180")
+        rule.onNodeWithContentDescription("Starts on").performTextReplacement("2027-01-15")
+        m.save()
+        assertTrue(b.log.contains("change r2 rev=1 days=180 use=null from 2027-01-15"))
+        val later = detailRule(effectiveFrom = "2027-01-15")
+        assertEquals("MOT: due 2027-01-15 (starts 2027-01-15)", MaintenanceWords.dueLine(MaintenanceDue(later, overdue = false, soon = false, dueOn = "2027-01-15"), emptyList(), today = "2026-12-22"))
+        val old = detailRule(effectiveUntil = "2027-01-14")
+        assertEquals("MOT: due 2027-01-14 (until 2027-01-14)", MaintenanceWords.dueLine(MaintenanceDue(old, overdue = false, soon = false, dueOn = "2027-01-14"), emptyList(), today = "2026-12-22"))
+    }
+
+    private fun detailRule(effectiveFrom: String = "", effectiveUntil: String = "") =
+        MaintenanceRule(id = "r3", revision = 1, asset = "a1", title = "MOT", everyDays = 180, meter = "", everyMeter = 0.0, leadDays = 0, leadMeter = 0.0, enabled = true, assignees = emptyList(), effectiveFrom = effectiveFrom, effectiveUntil = effectiveUntil, replaces = "")
 
     @Test fun tickingWhatTheHomeHasPlansItsUpkeep() {
         val b = FakeMaintenance()
