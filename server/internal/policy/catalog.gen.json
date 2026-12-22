@@ -228,6 +228,20 @@
       ]
     },
     {
+      "id": "vehicle_card",
+      "label": "Vehicle cards",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "rewards",
       "label": "Rewards and stars",
       "actions": [
@@ -428,6 +442,14 @@
           "edit_shared",
           "restore"
         ],
+        "vehicle_card": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
         "rewards": [
           "view",
           "view_all",
@@ -540,6 +562,9 @@
           "delete_own"
         ],
         "maintenance": [
+          "view"
+        ],
+        "vehicle_card": [
           "view"
         ],
         "rewards": [
@@ -754,6 +779,9 @@
           "delete_own"
         ],
         "maintenance": [
+          "view"
+        ],
+        "vehicle_card": [
           "view"
         ],
         "rewards": [

@@ -186,4 +186,23 @@ func TestMaintenanceAPI(t *testing.T) {
 	if len(dl.Documents) != 1 {
 		t.Fatalf("after removing: %d", len(dl.Documents))
 	}
+	// Vehicle card over HTTP: the adult keeps it, the child sees nothing.
+	var vc VehicleCard
+	rec = do(h, "PUT", base+"/"+car.Id+"/card", rt.Token, map[string]any{"baseRevision": 0, "changeId": "k1", "fields": []map[string]any{
+		{"id": "", "label": "Plate", "value": "CDR 123", "sensitive": false, "onCard": true, "onSheet": true},
+		{"id": "", "label": "VIN", "value": "1HGBH41JXMN109186", "sensitive": true, "onCard": false, "onSheet": false}}})
+	_ = json.Unmarshal(rec.Body.Bytes(), &vc)
+	if rec.Code != 200 || len(vc.Fields) != 2 || vc.Revision != 1 {
+		t.Fatalf("save card: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", base+"/"+house.Id+"/card", rt.Token, map[string]any{"baseRevision": 0, "changeId": "k2", "fields": []map[string]any{}}); rec.Code != 400 {
+		t.Fatalf("card for a house: %d", rec.Code)
+	}
+	rec = do(h, "GET", base+"/"+car.Id+"/card", ct.Token, nil)
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "CDR 123") || strings.Contains(rec.Body.String(), "1HGBH") {
+		t.Fatalf("child sees the card: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", base+"/"+car.Id+"/card", ct.Token, map[string]any{"baseRevision": 1, "changeId": "k3", "fields": []map[string]any{}}); rec.Code != 404 {
+		t.Fatalf("child saves card (cannot even see it): %d", rec.Code)
+	}
 }

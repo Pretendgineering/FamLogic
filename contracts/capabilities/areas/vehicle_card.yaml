@@ -1,0 +1,15 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Vehicle cards (S27, 06AG, IDEA-203): the lines on a vehicle's offline driver card and printable glovebox
+# sheet (plate, VIN, insurer, roadside, tyre pressures). Access is separate from driving and from maintenance,
+# and the lines are stored sealed. Preset values are Proposed: adults keep the card; teenagers, who may drive,
+# and grandparents can view it; younger children and friends cannot.
+id: vehicle_card
+label: "Vehicle cards"
+order: 57
+actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, create_shared, edit_own, edit_shared, delete_own, restore]
+  teenager: [view]
+  grandparent: [view]

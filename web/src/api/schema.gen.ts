@@ -1471,6 +1471,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A vehicle's card
+         * @description The lines of the offline driver card (onCard) and the printable glovebox sheet (onSheet). Needs the vehicle_card permission, which is separate from maintenance. A vehicle with no card returns revision 0 and no lines.
+         */
+        get: operations["getVehicleCard"];
+        /**
+         * Replace a vehicle's card lines
+         * @description Give baseRevision 0 for a new card, or the revision being replaced. A line is on neither the card nor the sheet until chosen.
+         */
+        put: operations["saveVehicleCard"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets/{assetId}/documents": {
         parameters: {
             query?: never;
@@ -5962,6 +5989,27 @@ export interface components {
         RenewMaintenanceRenewalRequest: {
             baseRevision: number;
             expires: string;
+            changeId: string;
+        };
+        VehicleCardField: {
+            /** @description Leave empty on a new line; the server numbers it. */
+            id: string;
+            label: string;
+            value: string;
+            /** @description Marks a line such as the VIN; shown only where chosen. */
+            sensitive: boolean;
+            onCard: boolean;
+            onSheet: boolean;
+        };
+        VehicleCard: {
+            id?: string;
+            revision: number;
+            asset: string;
+            fields: components["schemas"]["VehicleCardField"][];
+        };
+        SaveVehicleCardRequest: {
+            baseRevision: number;
+            fields: components["schemas"]["VehicleCardField"][];
             changeId: string;
         };
         MaintenanceDocument: {
@@ -11702,6 +11750,128 @@ export interface operations {
                 };
             };
             /** @description No such group, asset or renewal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getVehicleCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The card. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleCard"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or vehicle, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveVehicleCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVehicleCardRequest"];
+            };
+        };
+        responses: {
+            /** @description The card. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleCard"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or vehicle, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

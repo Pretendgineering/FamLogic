@@ -31,6 +31,19 @@ type MaintenanceService interface {
 	LinkDocument(ctx context.Context, a records.Actor, docID, assetID string, base int, changeID string) (maintenance.Document, error)
 	Documents(ctx context.Context, a records.Actor, asset, query string) ([]maintenance.Document, error)
 	RemoveDocument(ctx context.Context, a records.Actor, docID string) error
+	Card(ctx context.Context, a records.Actor, asset string) (maintenance.Card, error)
+	SaveCard(ctx context.Context, a records.Actor, asset string, fields []maintenance.CardField, base int, changeID string) (maintenance.Card, error)
+}
+
+func apiCard(c maintenance.Card) VehicleCard {
+	out := VehicleCard{Revision: c.Revision, Asset: c.Asset, Fields: make([]VehicleCardField, 0, len(c.Fields))}
+	if c.ID != "" {
+		out.Id = &c.ID
+	}
+	for _, f := range c.Fields {
+		out.Fields = append(out.Fields, VehicleCardField{Id: f.ID, Label: f.Label, Value: f.Value, Sensitive: f.Sensitive, OnCard: f.OnCard, OnSheet: f.OnSheet})
+	}
+	return out
 }
 
 func apiDocument(d maintenance.Document) MaintenanceDocument {
@@ -511,5 +524,37 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("GET "+base+"/{assetId}/card", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		c, err := ms.Card(r.Context(), a, r.PathValue("assetId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCard(c))
+	}))
+	mux.HandleFunc("PUT "+base+"/{assetId}/card", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SaveVehicleCardRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		fs := make([]maintenance.CardField, 0, len(in.Fields))
+		for _, f := range in.Fields {
+			fs = append(fs, maintenance.CardField{ID: f.Id, Label: f.Label, Value: f.Value, Sensitive: f.Sensitive, OnCard: f.OnCard, OnSheet: f.OnSheet})
+		}
+		c, err := ms.SaveCard(r.Context(), a, r.PathValue("assetId"), fs, in.BaseRevision, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCard(c))
 	}))
 }

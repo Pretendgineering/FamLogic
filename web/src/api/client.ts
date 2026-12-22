@@ -40,6 +40,8 @@ export type HomeFeatureList = components['schemas']['HomeFeatureList'];
 export type MaintenanceRenewal = components['schemas']['MaintenanceRenewal'];
 export type MaintenanceDocument = components['schemas']['MaintenanceDocument'];
 export type AddMaintenanceDocumentRequest = components['schemas']['AddMaintenanceDocumentRequest'];
+export type VehicleCard = components['schemas']['VehicleCard'];
+export type VehicleCardField = components['schemas']['VehicleCardField'];
 export type VaultStatus = components['schemas']['VaultStatus'];
 export type VaultReview = components['schemas']['VaultReview'];
 export type Contact = components['schemas']['Contact'];
@@ -308,6 +310,8 @@ export class Api {
   logMaintenanceService = (groupId: string, assetId: string, body: LogMaintenanceServiceRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/services`, body);
   homeFeatures = (groupId: string, assetId: string) => this.call<HomeFeatureList>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features`);
   setHomeFeature = (groupId: string, assetId: string, featureId: string, ticked: boolean, changeId: string) => this.call<HomeFeatureList>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features/${encodeURIComponent(featureId)}`, { ticked, changeId });
+  vehicleCard = (groupId: string, assetId: string) => this.call<VehicleCard>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/card`);
+  saveVehicleCard = (groupId: string, assetId: string, baseRevision: number, fields: VehicleCardField[], changeId: string) => this.call<VehicleCard>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/card`, { baseRevision, fields, changeId });
   maintenanceDocuments = (groupId: string, assetId: string, q = '') => this.call<{ documents: MaintenanceDocument[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents${q ? `?q=${encodeURIComponent(q)}` : ''}`);
   addMaintenanceDocument = (groupId: string, assetId: string, body: AddMaintenanceDocumentRequest) => this.call<MaintenanceDocument>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents`, body);
   removeMaintenanceDocument = (groupId: string, assetId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents/${encodeURIComponent(id)}`);
