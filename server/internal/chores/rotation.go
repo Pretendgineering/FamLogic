@@ -96,11 +96,16 @@ func pick(set Settings, key string, pos int, absent map[string][][2]string) (mem
 		// Deterministic from the chore and the occurrence, so a retried handler
 		// makes the same choice.
 		sum := sha256.Sum256([]byte(set.ChoreID + "|" + key))
-		start := int(binary.BigEndian.Uint64(sum[:8]) % uint64(len(seq)))
-		for i := 0; i < len(seq); i++ {
-			if m := seq[(start+i)%len(seq)]; ok(m) {
-				return m, pos
+		// Choose among the people who are available, so someone away does not double the
+		// chance of whoever comes next in the list.
+		var avail []string
+		for _, m := range seq {
+			if ok(m) {
+				avail = append(avail, m)
 			}
+		}
+		if len(avail) > 0 {
+			return avail[int(binary.BigEndian.Uint64(sum[:8])%uint64(len(avail)))], pos
 		}
 		return "", pos
 	}
