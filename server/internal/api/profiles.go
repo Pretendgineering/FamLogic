@@ -15,6 +15,7 @@ import (
 
 // ProfileService is the profile service the routes use.
 type ProfileService interface {
+	ContactService
 	List(ctx context.Context, a records.Actor) ([]profiles.Person, error)
 	Get(ctx context.Context, a records.Actor, id string) (profiles.Detail, error)
 	Create(ctx context.Context, a records.Actor, in profiles.CreateInput) (profiles.Person, error)

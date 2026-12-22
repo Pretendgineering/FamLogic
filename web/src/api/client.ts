@@ -29,6 +29,9 @@ export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
+export type Contact = components['schemas']['Contact'];
+export type ContactRequest = components['schemas']['ContactRequest'];
+export type ContactImportItem = components['schemas']['ContactImportItem'];
 export type PetCareEntry = components['schemas']['PetCareEntry'];
 export type CareCard = components['schemas']['CareCard'];
 export type CareCardView = components['schemas']['CareCardView'];
@@ -60,6 +63,8 @@ export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
 export type AppPassword = components['schemas']['AppPassword'];
+export type GuestLink = components['schemas']['GuestLink'];
+export type GuestPage = components['schemas']['GuestPage'];
 export type CalendarSource = components['schemas']['CalendarSource'];
 export type CalendarFeed = components['schemas']['CalendarFeed'];
 export type CalendarShareRule = components['schemas']['CalendarShareRule'];
@@ -186,6 +191,13 @@ export class Api {
   eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
   calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
   deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
+  guestLinks = (groupId: string, eventId: string) => this.call<{ links: GuestLink[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`);
+  createGuestLink = (groupId: string, eventId: string, body: { label: string; days: number; showNotes?: boolean; showPlace?: boolean; extraMax?: number; ask?: string }) =>
+    this.call<{ link: GuestLink; path: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`, body);
+  revokeGuestLink = (groupId: string, eventId: string, linkId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(linkId)}`);
+  guestPage = (secret: string) => this.call<GuestPage>('GET', `/v1/guest/${encodeURIComponent(secret)}`);
+  answerGuest = (secret: string, body: { response: 'attending' | 'not_attending' | 'maybe'; extra?: number; answer?: string }) =>
+    this.call<GuestPage>('PUT', `/v1/guest/${encodeURIComponent(secret)}/rsvp`, body);
   appPasswords = () => this.call<{ appPasswords: AppPassword[] }>('GET', '/v1/app-passwords');
   createAppPassword = (name: string) => this.call<{ appPassword: AppPassword; secret: string; username: string; davPath: string }>('POST', '/v1/app-passwords', { name });
   revokeAppPassword = (id: string) => this.call<void>('DELETE', `/v1/app-passwords/${encodeURIComponent(id)}`);
@@ -245,6 +257,20 @@ export class Api {
   careCardAccess = (groupId: string, cardId: string) => this.call<{ openings: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/access`);
   revokeCareCard = (groupId: string, cardId: string) => this.call<CareCard>('POST', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/revoke`);
   openCareCard = (secret: string) => this.call<CareCardView>('POST', '/v1/care-cards/open', { secret });
+  contacts = (groupId: string) => this.call<{ contacts: Contact[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/contacts`);
+  createContact = (groupId: string, body: ContactRequest) => this.call<Contact>('POST', `/v1/groups/${encodeURIComponent(groupId)}/contacts`, body);
+  editContact = (groupId: string, id: string, baseRevision: number, contact: ContactRequest) => this.call<Contact>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}`, { baseRevision, contact });
+  deleteContact = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}`);
+  setContactAudience = (groupId: string, id: string, audience: components['schemas']['TaskAudience']) => this.call<Contact>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}/audience`, { audience });
+  previewContactImport = (groupId: string, vcard: string) => this.call<{ items: ContactImportItem[] }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/contacts-import/preview`, { vcard });
+  importContacts = (groupId: string, body: { vcard: string; picks: number[]; shared?: boolean; addDuplicates?: boolean; changeId: string }) => this.call<{ added: Contact[]; skipped: string[] }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/contacts-import`, body);
+  /** The vCard text for one contact, for the person to save as a file. */
+  async contactVcard(groupId: string, id: string, notes: boolean): Promise<string> {
+    const t = this.token();
+    const res = await this.fetcher(`/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}/vcard${notes ? '?notes=true' : ''}`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+    if (!res.ok) throw new ApiError('Could not export this contact.', res.status);
+    return res.text();
+  }
   petCare = (groupId: string, profileId: string) => this.call<{ entries: PetCareEntry[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`);
   logPetCare = (groupId: string, profileId: string, body: components['schemas']['LogPetCareRequest']) => this.call<PetCareEntry>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`, body);
   setProfileMemorial = (groupId: string, profileId: string, baseRevision: number, memorial: boolean, changeId: string) => this.call<Profile>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/memorial`, { baseRevision, memorial, changeId });
