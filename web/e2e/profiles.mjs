@@ -51,6 +51,8 @@ async function start(width, scheme) {
     const u = new URL(req.url());
     const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     const body = req.method() === 'GET' || req.method() === 'DELETE' || u.pathname.endsWith('/blobs') ? {} : req.postDataJSON?.() ?? {};
+    if (u.pathname === '/v1/groups/g1/calendars') return json({ calendars: [{ id: 'cal1', revision: 1, name: 'Family', color: 'blue', icon: '', description: '', source: 'local', readOnly: false, owner: 'm1', private: false, audience: { kind: 'everyone' }, can: ['edit'] }] });
+    if (u.pathname === '/v1/groups/g1/contacts') return json({ contacts: [] });
     if (u.pathname === '/v1/groups/g1/blobs' && req.method() === 'POST') { calls.push(`upload ${u.search}`); return json({ id: 'blob1', purpose: 'profile_photo', contentType: 'image/jpeg', name: 'photo.jpg', size: 100 }, 201); }
     if (u.pathname === '/v1/groups/g1/blobs/blob1') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAZElEQVR4nO3PUQkAIBTAwJfTTAYzliH8OITBAtxm7fN1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY8dgEbrCktpP2nuQAAAABJRU5ErkJggg==', 'base64') });
     if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
@@ -112,6 +114,12 @@ async function start(width, scheme) {
       if (!recent) { e.by = 'm2'; }
       care.push(e);
       return json(e, 201);
+    }
+    if (sub === 'vet-visits') {
+      calls.push(`visit ${body.note} next=${body.next ? body.next.date + '/' + body.next.calendar : 'none'}`);
+      const e = { id: `pc${care.length + 1}`, kind: 'other', note: `Vet visit · ${body.note}`, by: 'm2', at: new Date().toISOString() };
+      care.push(e);
+      return json({ entry: e, event: body.next ? 'ev1' : undefined }, 201);
     }
     if (sub === 'photo') { calls.push(`photo ${body.blobId}`); p.photo = body.blobId; p.photoRevision = (p.photoRevision ?? 0) + 1; p.revision++; return json(p); }
     if (sub === 'memorial') { p.memorial = body.memorial; p.revision++; return json(p); }
@@ -241,7 +249,7 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
 
 {
   // Pets: one tap to say it is fed, a warning if someone just did, and a memorial.
-  const { ctx, page, db } = await start(390, 'light');
+  const { ctx, page, db, calls } = await start(390, 'light');
   await box(page).locator('.person', { hasText: 'Rex' }).click();
   await page.waitForSelector('.care');
   await box(page).getByRole('button', { name: 'Fed', exact: true }).click();
@@ -253,6 +261,16 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   if (shots) await box(page).screenshot({ path: path.join(shots, 'pet-care-phone.png') });
   await box(page).getByRole('button', { name: 'Log it again' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Log it again'));
+  await box(page).getByRole('button', { name: 'Vet visit' }).click();
+  const vdlg = page.locator('dialog[open]');
+  await vdlg.getByLabel('What happened').fill('Booster given');
+  await vdlg.getByLabel('Put the next appointment on the calendar').check();
+  await vdlg.getByLabel('Date').fill('2027-01-12');
+  await vdlg.locator('text=One entry will be added to Family on 2027-01-12').waitFor();
+  if (shots) await vdlg.screenshot({ path: path.join(shots, 'pet-vet-visit-phone.png') });
+  await vdlg.getByRole('button', { name: 'Record the visit' }).click();
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+  check(calls.includes('visit Booster given next=2027-01-12/cal1'), `calls: ${calls}`);
   await box(page).getByRole('button', { name: 'Make a memorial' }).click();
   await page.waitForFunction(() => document.body.innerText.includes('memorial profile'));
   check((await box(page).locator('.care .btns').count()) === 0, 'care buttons showed on a memorial');
