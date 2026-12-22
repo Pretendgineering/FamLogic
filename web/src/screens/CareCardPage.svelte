@@ -19,7 +19,7 @@
       view = await api.openCareCard(secret);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 400)) gone = true;
-      else error = e instanceof Error ? e.message : 'Cannot reach the server.';
+      else error = e instanceof Error ? e.message : 'Cannot reach the server. Check the connection and try again.';
     }
   });
 </script>
