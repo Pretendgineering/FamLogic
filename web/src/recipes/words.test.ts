@@ -20,3 +20,18 @@ describe('recipe words', () => {
     expect(stepsFrom('Boil\n\n  Drain  \n')).toEqual(['Boil', 'Drain']);
   });
 });
+
+import { durationsIn, spokenDuration } from './words';
+
+describe('Cooking mode words', () => {
+  it('finds the durations a step mentions', () => {
+    expect(durationsIn('Simmer for 10 minutes, then rest 1 hour.')).toEqual([600, 3600]);
+    expect(durationsIn('Stir 30 sec and add 2 cups of rice')).toEqual([30]);
+    expect(durationsIn('Bake at 180 degrees')).toEqual([]);
+  });
+  it('says a duration out loud', () => {
+    expect(spokenDuration(600)).toBe('10 minutes');
+    expect(spokenDuration(5400)).toBe('1 hour 30 minutes');
+    expect(spokenDuration(45)).toBe('45 seconds');
+  });
+});

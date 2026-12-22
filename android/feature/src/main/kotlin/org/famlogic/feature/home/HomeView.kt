@@ -47,6 +47,7 @@ import org.famlogic.core.ui.ButtonKind
 import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamChoice
+import org.famlogic.core.ui.FamField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -134,6 +135,7 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
     if (state.arranging) {
         FamText(HOLD_HINT, style = FamTextStyle.Hint, color = Fam.colors.muted)
         AddTile(editor)
+        TileSettings(state, editor)
     }
     if (state.shown.items.isEmpty() && !state.choosing) {
         FamText("Your Home is empty on purpose. Choose Arrange to add tiles.", color = Fam.colors.muted)
@@ -161,6 +163,36 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
 private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "feed" || it.id == "board" }
+
+/** The settings of the tiles on this Home, as the catalog declares them. The Data source setting is kept as it is but not offered here yet. */
+@Composable
+private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
+    val withSettings = state.grid.items.mapNotNull { i -> TileCatalog.find(i.tile)?.settings?.filter { it.key != "board" }?.takeIf { it.isNotEmpty() }?.let { i to it } }
+    if (withSettings.isEmpty()) return
+    FamCard(title = "Tile settings") {
+        for ((item, settings) in withSettings) {
+            val label = HomeEditor.labelOf(item.tile)
+            val n = withSettings.count { it.first.tile == item.tile }
+            val which = if (n > 1) withSettings.filter { it.first.tile == item.tile }.indexOfFirst { it.first.id == item.id } + 1 else 0
+            FamText(if (which > 0) "$label $which" else label, weight = FontWeight.SemiBold)
+            for (st in settings) {
+                val current = item.settings[st.key]
+                when (st.type) {
+                    "boolean" -> {
+                        val on = (current as? Boolean) ?: (st.default == "true")
+                        FamChoice(st.label, on, { editor.setSetting(item.id, st.key, !on) })
+                    }
+                    "choice" -> {
+                        val now = (current as? String) ?: st.default
+                        FamText(st.label, style = FamTextStyle.Hint, color = Fam.colors.muted)
+                        for ((v, l) in st.options) FamChoice(l, v == now, { editor.setSetting(item.id, st.key, if (v == st.default) null else v) })
+                    }
+                    else -> FamField(st.label, (current as? String) ?: st.default, { editor.setSetting(item.id, st.key, it.takeIf { v -> v != st.default }) })
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun AddTile(editor: HomeEditor) {
@@ -337,6 +369,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "tasks.mine" -> MineTile(item, mine, TileCatalog.find(item.tile)?.empty ?: "")
             "feed" -> FeedTile(item, feed, TileCatalog.find(item.tile)?.empty ?: "", onOpenFeed)
             "board" -> BoardTile(item, board, TileCatalog.find(item.tile)?.empty ?: "", onOpenBoard)
+            "note" -> (item.settings["text"] as? String)?.takeIf { it.isNotBlank() }?.let { NoteTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
             else -> EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
         }
     }
@@ -351,7 +384,8 @@ private fun ClockTile(item: TileItem) {
     }
     val t = now.value
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        FamText(t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = FamTextStyle.Card)
+        val hour24 = item.settings["hour24"] == true
+        FamText(t.format(if (hour24) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = FamTextStyle.Card)
         if (item.w >= 2) FamText(t.format(DateTimeFormatter.ofPattern("MMMM d")), style = FamTextStyle.Hint, color = Fam.colors.muted)
         if (item.w >= 2 && item.h >= 2) FamText(t.format(DateTimeFormatter.ofPattern("EEEE")), style = FamTextStyle.Hint, color = Fam.colors.muted)
     }
@@ -363,6 +397,14 @@ private fun GroupTile(item: TileItem, group: GroupMembership, unread: Int) {
         FamText(group.groupName, style = FamTextStyle.Card)
         FamText("You are ${group.displayName}", style = FamTextStyle.Hint, color = Fam.colors.muted)
         if (item.w >= 2 && item.h >= 2) FamText(if (unread == 0) "Nothing unread" else "$unread unread", style = FamTextStyle.Hint, color = Fam.colors.muted)
+    }
+}
+
+/** A note: the first line on a small tile, the whole text wrapped on a tall one. */
+@Composable
+private fun NoteTile(item: TileItem, text: String) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        FamText(if (item.h >= 2) text else text.lineSequence().first(), maxLines = if (item.h >= 2) Int.MAX_VALUE else 1)
     }
 }
 
