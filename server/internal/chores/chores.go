@@ -135,6 +135,9 @@ type Occurrence struct {
 	Title    string `json:"title"`
 	Key      string `json:"key"`
 	Assignee string `json:"assignee,omitempty"`
+	// Mode is how the chore is assigned, and Stars what each performer earns.
+	Mode  string `json:"mode"`
+	Stars int    `json:"stars,omitempty"`
 	// Bonus is the bonus on offer now, or the amount locked in by a claim.
 	Bonus int `json:"bonus,omitempty"`
 	// AssignedVia is "claim" or "fallback" when the assignee did not come from the settings.

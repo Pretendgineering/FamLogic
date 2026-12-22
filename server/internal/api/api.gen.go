@@ -397,6 +397,39 @@ func (e ChoreOccurrenceAssignedVia) Valid() bool {
 	}
 }
 
+// Defines values for ChoreOccurrenceMode.
+const (
+	ChoreOccurrenceModeCollaborative ChoreOccurrenceMode = "collaborative"
+	ChoreOccurrenceModeFixed         ChoreOccurrenceMode = "fixed"
+	ChoreOccurrenceModeIndividual    ChoreOccurrenceMode = "individual"
+	ChoreOccurrenceModeOpen          ChoreOccurrenceMode = "open"
+	ChoreOccurrenceModeRandom        ChoreOccurrenceMode = "random"
+	ChoreOccurrenceModeRotating      ChoreOccurrenceMode = "rotating"
+	ChoreOccurrenceModeShared        ChoreOccurrenceMode = "shared"
+)
+
+// Valid indicates whether the value is a known member of the ChoreOccurrenceMode enum.
+func (e ChoreOccurrenceMode) Valid() bool {
+	switch e {
+	case ChoreOccurrenceModeCollaborative:
+		return true
+	case ChoreOccurrenceModeFixed:
+		return true
+	case ChoreOccurrenceModeIndividual:
+		return true
+	case ChoreOccurrenceModeOpen:
+		return true
+	case ChoreOccurrenceModeRandom:
+		return true
+	case ChoreOccurrenceModeRotating:
+		return true
+	case ChoreOccurrenceModeShared:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoreOccurrenceStatus.
 const (
 	ChoreOccurrenceStatusCompleted ChoreOccurrenceStatus = "completed"
@@ -1675,16 +1708,20 @@ type ChoreOccurrence struct {
 	Assignee    *string                     `json:"assignee,omitempty"`
 
 	// Bonus The bonus on offer now, or locked in by a claim, or earned.
-	Bonus      *int                  `json:"bonus,omitempty"`
-	ChoreId    string                `json:"choreId"`
-	Completion *ChoreCompletion      `json:"completion,omitempty"`
-	DueAt      string                `json:"dueAt"`
-	History    *[]ChoreEntry         `json:"history,omitempty"`
-	Id         string                `json:"id"`
-	Key        string                `json:"key"`
-	OpensAt    string                `json:"opensAt"`
-	StartsAt   string                `json:"startsAt"`
-	Status     ChoreOccurrenceStatus `json:"status"`
+	Bonus      *int                 `json:"bonus,omitempty"`
+	ChoreId    string               `json:"choreId"`
+	Completion *ChoreCompletion     `json:"completion,omitempty"`
+	DueAt      string               `json:"dueAt"`
+	History    *[]ChoreEntry        `json:"history,omitempty"`
+	Id         string               `json:"id"`
+	Key        string               `json:"key"`
+	Mode       *ChoreOccurrenceMode `json:"mode,omitempty"`
+	OpensAt    string               `json:"opensAt"`
+
+	// Stars What each performer earns for it.
+	Stars    *int                  `json:"stars,omitempty"`
+	StartsAt string                `json:"startsAt"`
+	Status   ChoreOccurrenceStatus `json:"status"`
 
 	// SubstituteFor Whose turn it was, when someone else is doing it this time.
 	SubstituteFor *string `json:"substituteFor,omitempty"`
@@ -1693,6 +1730,9 @@ type ChoreOccurrence struct {
 
 // ChoreOccurrenceAssignedVia defines model for ChoreOccurrence.AssignedVia.
 type ChoreOccurrenceAssignedVia string
+
+// ChoreOccurrenceMode defines model for ChoreOccurrence.Mode.
+type ChoreOccurrenceMode string
 
 // ChoreOccurrenceStatus defines model for ChoreOccurrence.Status.
 type ChoreOccurrenceStatus string

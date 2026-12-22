@@ -8220,6 +8220,12 @@ components:
           type: string
         key:
           type: string
+        mode:
+          type: string
+          enum: [fixed, individual, shared, collaborative, open, random, rotating]
+        stars:
+          type: integer
+          description: What each performer earns for it.
         assignee:
           type: string
         substituteFor:
