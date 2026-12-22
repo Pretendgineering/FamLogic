@@ -30,12 +30,17 @@ const (
 	keyReleased = "outbound_released_by"
 )
 
+// ErrDemo is returned when something asks a demo to send things out.
+var ErrDemo = errors.New("this is a demo: nothing is ever sent out")
+
 // Service reads the server's own state.
 type Service struct {
-	DB      *sql.DB
-	Layout  datadir.Layout
-	Backup  crypto.Key
-	Keep    int // daily backups kept; 0 means the daily backup is off
+	DB     *sql.DB
+	Layout datadir.Layout
+	Backup crypto.Key
+	Keep   int // daily backups kept; 0 means the daily backup is off
+	// Demo is demo mode: no backups, kit or release to talk about, and nothing may release the hold.
+	Demo    bool
 	Version string
 	Started time.Time
 	Now     func() time.Time
@@ -74,6 +79,7 @@ type Status struct {
 	OldestOverdueSecs int64
 	Undelivered7d     int
 	Problems          []string
+	Demo              bool
 }
 
 func (s *Service) state(ctx context.Context, key string) (string, time.Time, bool, error) {
@@ -143,6 +149,7 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox WHERE state = 'expired' AND created_at >= ?`, now.Add(-7*24*time.Hour).UTC().Format(time.RFC3339)).Scan(&st.Undelivered7d); err != nil {
 		return st, err
 	}
+	st.Demo = s.Demo
 	st.Problems = problems(st, now)
 	if s.Extra != nil {
 		st.Problems = append(st.Problems, s.Extra(ctx)...)
@@ -152,6 +159,13 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 
 func problems(st Status, now time.Time) []string {
 	var p []string
+	if st.Demo {
+		// A demo has no backups, kit or hold to worry about.
+		if st.DiskTotalBytes > 0 && st.DiskFreeBytes*10 < st.DiskTotalBytes {
+			p = append(p, "Less than a tenth of the disk is free.")
+		}
+		return p
+	}
 	switch {
 	case !st.BackupsOn && st.NewestBackupAt == nil:
 		p = append(p, "Daily backups are turned off and there is no backup yet.")
@@ -219,6 +233,9 @@ func (s *Service) VerifyNewest(ctx context.Context) (ok bool, note string, err e
 
 // ReleaseOutbound ends the post-restore hold and notes who did it.
 func (s *Service) ReleaseOutbound(ctx context.Context, accountID string) error {
+	if s.Demo {
+		return ErrDemo
+	}
 	if err := backup.ReleaseOutbound(ctx, s.DB); err != nil {
 		return err
 	}

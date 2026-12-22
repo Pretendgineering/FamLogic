@@ -24,6 +24,8 @@ const (
 	EnvPort          = "FAMLOGIC_PORT"
 	EnvPublicURL     = "FAMLOGIC_PUBLIC_URL"
 	EnvBackupKeep    = "FAMLOGIC_BACKUP_KEEP"
+	// EnvDemo turns on demo mode (spec 12.11): made-up family, wiped and rebuilt at every start, nothing sent out.
+	EnvDemo = "FAMLOGIC_DEMO"
 )
 
 // DefaultBackupKeep is how many daily backups stay in the data folder's
@@ -52,6 +54,8 @@ type Config struct {
 	PublicURL string // empty when not set
 	// SetupPassword guards first-run setup. Empty means setup is turned off.
 	SetupPassword Secret
+	// Demo is demo mode. It also turns the daily backup off.
+	Demo bool
 	// BackupKeep is how many daily backups to keep; 0 means none are taken.
 	BackupKeep int
 }
@@ -100,6 +104,15 @@ func Load(getenv func(string) string) (Config, error) {
 		} else {
 			c.BackupKeep = n
 		}
+	}
+
+	switch strings.ToLower(strings.TrimSpace(getenv(EnvDemo))) {
+	case "", "0", "false", "no":
+	case "1", "true", "yes":
+		c.Demo = true
+		c.BackupKeep = 0
+	default:
+		problems = append(problems, fmt.Sprintf("%s is %q. Use 1 to turn demo mode on, or leave it out.", EnvDemo, getenv(EnvDemo)))
 	}
 
 	// Taken as typed: spaces are allowed, so it is not trimmed.

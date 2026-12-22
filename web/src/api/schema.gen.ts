@@ -4499,6 +4499,8 @@ export interface components {
             deviceKind?: "phone" | "tablet" | "web" | "display" | "other";
         };
         SetupStatus: {
+            /** @description True on a demo server (made-up family, wiped at every start, nothing sent out). The web app shows a banner. */
+            demo?: boolean;
             needsSetup: boolean;
             /** @description False when the server has no setup password, so setup is turned off until its operator sets one. Clients show that instead of the setup form. */
             setupEnabled: boolean;

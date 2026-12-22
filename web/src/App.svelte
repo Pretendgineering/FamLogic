@@ -29,6 +29,8 @@
     | { kind: 'signed-in'; me: Me };
 
   let view = $state<View>({ kind: 'loading' });
+  // A demo server says so on every screen (spec 12.11).
+  let demo = $state(false);
   let token = $state<string | null>(null);
   // An invitation link in the address takes over until it is used or set aside.
   // A Care Card link needs no account and shows only that card.
@@ -108,7 +110,10 @@
   }
 
   onMount(() => {
-    if (!guestToken && !careSecret) void start();
+    if (!guestToken && !careSecret) {
+      void start();
+      api.setupStatus().then((s) => (demo = s.demo === true)).catch(() => {});
+    }
   });
 </script>
 
@@ -122,6 +127,12 @@
     <h1>{appName}</h1>
     <Appearance />
   </header>
+
+  {#if demo}
+    <Banner kind="info">
+      This is a demo: a made-up family on a throwaway server. It starts fresh whenever the server restarts and sends nothing to anyone. Sign in as Jules (an adult), Sam (a teenager), Robin (a young child) or Pat (a grandparent) with the password <code>demo-password-cedar</code>.
+    </Banner>
+  {/if}
 
   {#if careSecret}
     <CareCardPage {api} secret={careSecret} />
