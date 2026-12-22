@@ -3,13 +3,17 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/store"
@@ -157,6 +161,25 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(h, "GET", "/v1/display/screen", jt.Token, nil); rec.Code != 401 {
 		t.Fatalf("an account's token is never a screen: %d", rec.Code)
 	}
+	// A screen's reads answer only for modules it may show, with the plain fields.
+	mux := http.NewServeMux()
+	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, fakeScreenCalendar{}, fakeScreenMeals{})
+	if rec := do(mux, "GET", "/v1/display/calendar/occurrences?from=2026-12-24T00:00:00Z&to=2026-12-25T00:00:00Z", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Pizza night") || strings.Contains(rec.Body.String(), "good plates") {
+		t.Fatalf("the screen's calendar: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(mux, "GET", "/v1/display/calendar/occurrences?from=2026-12-24T00:00:00Z&to=2026-12-25T00:00:00Z", jt.Token, nil); rec.Code != 401 {
+		t.Fatalf("an account token is no screen: %d", rec.Code)
+	}
+	if rec := do(mux, "GET", "/v1/display/meals?from=2026-12-24&days=1", *cl.Token, nil); rec.Code != 404 {
+		t.Fatalf("this screen may not show meals: %d %s", rec.Code, rec.Body.String())
+	}
+	sc["viewer"] = map[string]any{"modules": []string{"calendar", "meals"}, "addGroceries": false, "timers": false}
+	if rec := do(h, "PUT", g+"/displays/"+disp.Id, jt.Token, sc); rec.Code != 200 {
+		t.Fatalf("allow meals: %d", rec.Code)
+	}
+	if rec := do(mux, "GET", "/v1/display/meals?from=2026-12-24&days=1", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Soup") {
+		t.Fatalf("the screen's meals: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := do(h, "DELETE", g+"/displays/"+disp.Id+"/pairing", jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("unpair: %d", rec.Code)
 	}
@@ -169,4 +192,16 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(h, "GET", g+"/display-profiles/"+made.Id, rt.Token, nil); rec.Code != 404 {
 		t.Fatalf("retired profile is gone: %d", rec.Code)
 	}
+}
+
+type fakeScreenCalendar struct{}
+
+func (fakeScreenCalendar) ScreenInstances(_ context.Context, _ string, from, _ time.Time) ([]calendar.Instance, error) {
+	return []calendar.Instance{{EventID: "e1", CalendarID: "c1", Title: "Pizza night", Start: from.Add(18 * time.Hour), End: from.Add(19 * time.Hour)}}, nil
+}
+
+type fakeScreenMeals struct{}
+
+func (fakeScreenMeals) ScreenWeek(_ context.Context, _, from string, _ int) ([]meals.Entry, error) {
+	return []meals.Entry{{ID: "m1", Day: from, Slot: "Dinner", Title: "Soup", Servings: 4}}, nil
 }

@@ -396,6 +396,52 @@ func (s *Service) Week(ctx context.Context, a records.Actor, from string, days i
 	return out, nil
 }
 
+// ScreenWeek lists the planned meals for a shared screen. The plan belongs to
+// the whole group, so nothing is private; it runs with no account, so the
+// caller must already have checked that the screen may show meals.
+func (s *Service) ScreenWeek(ctx context.Context, groupID, from string, days int) ([]Entry, error) {
+	start, err := time.Parse("2006-01-02", from)
+	if err != nil || days < 1 || days > 31 {
+		return nil, fmt.Errorf("%w: a start day such as 2026-12-21 and 1 to 31 days", ErrBad)
+	}
+	end := start.AddDate(0, 0, days-1).Format("2006-01-02")
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM meal_entries WHERE group_id = ? AND day BETWEEN ? AND ? AND removed_at IS NULL`, groupID, from, end)
+	if err != nil {
+		return nil, err
+	}
+	var idl []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		idl = append(idl, id)
+	}
+	rows.Close()
+	order, _ := s.slots(ctx, groupID)
+	pos := map[string]int{}
+	for i, x := range order {
+		pos[x] = i
+	}
+	out := []Entry{}
+	for _, id := range idl {
+		e, err := s.entry(ctx, groupID, id)
+		if err != nil {
+			return nil, err
+		}
+		e.CookID, e.RecipeID, e.RecipeRev = "", "", 0
+		out = append(out, e)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Day != out[j].Day {
+			return out[i].Day < out[j].Day
+		}
+		return pos[out[i].Slot] < pos[out[j].Slot]
+	})
+	return out, nil
+}
+
 // Preview adds up the ingredients the planned meals need. Each meal uses the
 // recipe revision it pinned, scaled to its servings. Leftovers add nothing.
 // Nothing is changed and no stock is touched.

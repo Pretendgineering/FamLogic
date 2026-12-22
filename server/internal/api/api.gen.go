@@ -1498,6 +1498,132 @@ func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for LocationPersonState.
+const (
+	LocationPersonStateLive        LocationPersonState = "live"
+	LocationPersonStatePaused      LocationPersonState = "paused"
+	LocationPersonStateRecent      LocationPersonState = "recent"
+	LocationPersonStateStale       LocationPersonState = "stale"
+	LocationPersonStateUnavailable LocationPersonState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the LocationPersonState enum.
+func (e LocationPersonState) Valid() bool {
+	switch e {
+	case LocationPersonStateLive:
+		return true
+	case LocationPersonStatePaused:
+		return true
+	case LocationPersonStateRecent:
+		return true
+	case LocationPersonStateStale:
+		return true
+	case LocationPersonStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationSettingsAudience.
+const (
+	LocationSettingsAudienceEveryone LocationSettingsAudience = "everyone"
+	LocationSettingsAudienceSelected LocationSettingsAudience = "selected"
+)
+
+// Valid indicates whether the value is a known member of the LocationSettingsAudience enum.
+func (e LocationSettingsAudience) Valid() bool {
+	switch e {
+	case LocationSettingsAudienceEveryone:
+		return true
+	case LocationSettingsAudienceSelected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationSettingsMode.
+const (
+	Indefinite LocationSettingsMode = "indefinite"
+	Until      LocationSettingsMode = "until"
+)
+
+// Valid indicates whether the value is a known member of the LocationSettingsMode enum.
+func (e LocationSettingsMode) Valid() bool {
+	switch e {
+	case Indefinite:
+		return true
+	case Until:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationSettingsPrecision.
+const (
+	LocationSettingsPrecisionApproximate LocationSettingsPrecision = "approximate"
+	LocationSettingsPrecisionCity        LocationSettingsPrecision = "city"
+	LocationSettingsPrecisionExact       LocationSettingsPrecision = "exact"
+)
+
+// Valid indicates whether the value is a known member of the LocationSettingsPrecision enum.
+func (e LocationSettingsPrecision) Valid() bool {
+	switch e {
+	case LocationSettingsPrecisionApproximate:
+		return true
+	case LocationSettingsPrecisionCity:
+		return true
+	case LocationSettingsPrecisionExact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationShownPrecision.
+const (
+	LocationShownPrecisionApproximate LocationShownPrecision = "approximate"
+	LocationShownPrecisionCity        LocationShownPrecision = "city"
+	LocationShownPrecisionExact       LocationShownPrecision = "exact"
+)
+
+// Valid indicates whether the value is a known member of the LocationShownPrecision enum.
+func (e LocationShownPrecision) Valid() bool {
+	switch e {
+	case LocationShownPrecisionApproximate:
+		return true
+	case LocationShownPrecisionCity:
+		return true
+	case LocationShownPrecisionExact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationViewerPrecision.
+const (
+	LocationViewerPrecisionApproximate LocationViewerPrecision = "approximate"
+	LocationViewerPrecisionCity        LocationViewerPrecision = "city"
+	LocationViewerPrecisionExact       LocationViewerPrecision = "exact"
+)
+
+// Valid indicates whether the value is a known member of the LocationViewerPrecision enum.
+func (e LocationViewerPrecision) Valid() bool {
+	switch e {
+	case LocationViewerPrecisionApproximate:
+		return true
+	case LocationViewerPrecisionCity:
+		return true
+	case LocationViewerPrecisionExact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogFillUpRequestUnit.
 const (
 	LogFillUpRequestUnitGalUk LogFillUpRequestUnit = "gal_uk"
@@ -5441,6 +5567,90 @@ type LinkProfileRequest struct {
 	Member string `json:"member"`
 }
 
+// LocationPause defines model for LocationPause.
+type LocationPause struct {
+	Minutes int `json:"minutes"`
+}
+
+// LocationPeople defines model for LocationPeople.
+type LocationPeople struct {
+	People []LocationPerson `json:"people"`
+}
+
+// LocationPerson defines model for LocationPerson.
+type LocationPerson struct {
+	At           string              `json:"at"`
+	MembershipId string              `json:"membershipId"`
+	Position     *LocationShown      `json:"position,omitempty"`
+	State        LocationPersonState `json:"state"`
+}
+
+// LocationPersonState defines model for LocationPerson.State.
+type LocationPersonState string
+
+// LocationReading defines model for LocationReading.
+type LocationReading struct {
+	AccuracyM *float64 `json:"accuracyM,omitempty"`
+	Lat       float64  `json:"lat"`
+	Lng       float64  `json:"lng"`
+}
+
+// LocationReportResult defines model for LocationReportResult.
+type LocationReportResult struct {
+	Kept bool `json:"kept"`
+}
+
+// LocationSettings defines model for LocationSettings.
+type LocationSettings struct {
+	Audience    LocationSettingsAudience  `json:"audience"`
+	Enabled     bool                      `json:"enabled"`
+	History     bool                      `json:"history"`
+	Mode        LocationSettingsMode      `json:"mode"`
+	PausedUntil string                    `json:"pausedUntil"`
+	Precision   LocationSettingsPrecision `json:"precision"`
+
+	// Sharing True while a position is actually being kept and shown.
+	Sharing bool   `json:"sharing"`
+	Until   string `json:"until"`
+
+	// Viewers Membership ids when the audience is selected.
+	Viewers []string `json:"viewers"`
+}
+
+// LocationSettingsAudience defines model for LocationSettings.Audience.
+type LocationSettingsAudience string
+
+// LocationSettingsMode defines model for LocationSettings.Mode.
+type LocationSettingsMode string
+
+// LocationSettingsPrecision defines model for LocationSettings.Precision.
+type LocationSettingsPrecision string
+
+// LocationShown defines model for LocationShown.
+type LocationShown struct {
+	AccuracyM float64                `json:"accuracyM"`
+	Lat       float64                `json:"lat"`
+	Lng       float64                `json:"lng"`
+	Precision LocationShownPrecision `json:"precision"`
+}
+
+// LocationShownPrecision defines model for LocationShown.Precision.
+type LocationShownPrecision string
+
+// LocationViewer defines model for LocationViewer.
+type LocationViewer struct {
+	MembershipId string                  `json:"membershipId"`
+	Precision    LocationViewerPrecision `json:"precision"`
+}
+
+// LocationViewerPrecision defines model for LocationViewer.Precision.
+type LocationViewerPrecision string
+
+// LocationViewers defines model for LocationViewers.
+type LocationViewers struct {
+	Viewers []LocationViewer `json:"viewers"`
+}
+
 // LogFillUpRequest defines model for LogFillUpRequest.
 type LogFillUpRequest struct {
 	ChangeId   string               `json:"changeId"`
@@ -7593,6 +7803,18 @@ type WakeStateState string
 // WakeStateSymbol defines model for WakeState.Symbol.
 type WakeStateSymbol string
 
+// GetDisplayCalendarParams defines parameters for GetDisplayCalendar.
+type GetDisplayCalendarParams struct {
+	From time.Time `form:"from" json:"from"`
+	To   time.Time `form:"to" json:"to"`
+}
+
+// GetDisplayMealsParams defines parameters for GetDisplayMeals.
+type GetDisplayMealsParams struct {
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+	Days *int    `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // UploadBlobParams defines parameters for UploadBlob.
 type UploadBlobParams struct {
 	// Purpose What the owning module calls the file, such as profile_photo or document (lower case letters, digits and underscores).
@@ -7973,6 +8195,15 @@ type AskLauncherJSONRequestBody = AskLauncherRequest
 
 // AnswerLauncherRequestJSONRequestBody defines body for AnswerLauncherRequest for application/json ContentType.
 type AnswerLauncherRequestJSONRequestBody = AnswerLauncherRequest
+
+// PauseLocationSharingJSONRequestBody defines body for PauseLocationSharing for application/json ContentType.
+type PauseLocationSharingJSONRequestBody = LocationPause
+
+// ReportLocationJSONRequestBody defines body for ReportLocation for application/json ContentType.
+type ReportLocationJSONRequestBody = LocationReading
+
+// SetLocationSharingJSONRequestBody defines body for SetLocationSharing for application/json ContentType.
+type SetLocationSharingJSONRequestBody = LocationSettings
 
 // CreateMaintenanceAssetJSONRequestBody defines body for CreateMaintenanceAsset for application/json ContentType.
 type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest

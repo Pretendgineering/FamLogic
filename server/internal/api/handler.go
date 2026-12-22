@@ -120,6 +120,8 @@ type Deps struct {
 	Progress ProgressService
 	// Places serves saved places on the map. Nil leaves them off.
 	Places PlacesService
+	// Location serves location sharing. Nil leaves it off.
+	Location LocationService
 	// Blobs serves file uploads and downloads. Nil leaves them off.
 	Blobs BlobService
 	// BlobMaxBytes is the largest upload; 0 means the default.
@@ -248,6 +250,9 @@ func Handler(d Deps) http.Handler {
 		if d.Progress != nil && d.Groups != nil {
 			progressRoutes(mux, d.Identity, d.Groups, d.Progress)
 		}
+		if d.Location != nil && d.Groups != nil {
+			locationRoutes(mux, d.Identity, d.Groups, d.Location)
+		}
 		if d.Places != nil && d.Groups != nil {
 			placeRoutes(mux, d.Identity, d.Groups, d.Places)
 		}
@@ -267,7 +272,7 @@ func Handler(d Deps) http.Handler {
 			launcherRoutes(mux, d.Identity, d.Groups, d.Launcher)
 		}
 		if d.Displays != nil {
-			displayScreenRoutes(mux, d.Displays)
+			displayScreenRoutes(mux, d.Displays, d.Calendar, d.Meals)
 		}
 		if d.Displays != nil && d.Groups != nil {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)
