@@ -122,6 +122,8 @@ type Deps struct {
 	Routines RoutineService
 	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
 	Rewards RewardService
+	// Feed serves the Family Feed. Nil leaves it off.
+	Feed FeedService
 	// Calendar serves calendars and events. Nil leaves them off.
 	Calendar CalendarService
 	// CalDAV is the calendar-app door (/dav/ and /.well-known/caldav). Nil leaves it off.
@@ -223,6 +225,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Rewards != nil && d.Groups != nil {
 			rewardRoutes(mux, d.Identity, d.Groups, d.Rewards)
+		}
+		if d.Feed != nil && d.Groups != nil {
+			feedRoutes(mux, d.Identity, d.Groups, d.Feed)
 		}
 		if d.Calendar != nil && d.Groups != nil {
 			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar)
