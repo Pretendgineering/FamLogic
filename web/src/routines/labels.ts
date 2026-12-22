@@ -61,3 +61,27 @@ export function whenLine(r: Routine, names: Map<string, string>): string {
   const how = routineRepeats.find((x) => x.rule === r.rule)?.label ?? (r.rule ? 'On a repeat' : 'Once');
   return `${how} at ${t}${who ? ` for ${who}` : ''}`;
 }
+
+/** Seconds the person is given for a step, or 0 when it is untimed. Extra time they were given adds on. */
+export function allowedSecs(s: Pick<RoutineRunStep, 'durationKind' | 'durationSecs' | 'extraSecs'>): number {
+  return s.durationKind === 'none' || s.durationSecs <= 0 ? 0 : s.durationSecs + s.extraSecs;
+}
+
+/** How a step's clock reads: time left, or that the time is up. Time up never finishes or skips the step. */
+export function clockWords(allowed: number, elapsed: number): string {
+  if (allowed <= 0) return '';
+  const left = allowed - elapsed;
+  if (left <= 0) return 'The time is up. Finish when you are ready, or ask for more time.';
+  return `${duration(Math.ceil(left))} left`;
+}
+
+/** About how long the steps still to do are meant to take together, or an empty string when none are timed. */
+export function estimateLeft(run: RoutineRun): string {
+  const secs = run.steps.filter((s) => !s.doneAt).reduce((n, s) => n + allowedSecs(s), 0);
+  return secs > 0 ? `About ${duration(Math.ceil(secs / 60) * 60)} to go` : '';
+}
+
+/** The fraction of a step's time used, from 0 to 1. A step with no time stays at 0. */
+export function usedFraction(allowed: number, elapsed: number): number {
+  return allowed > 0 ? Math.min(1, Math.max(0, elapsed / allowed)) : 0;
+}
