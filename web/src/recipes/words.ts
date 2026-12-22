@@ -28,3 +28,25 @@ export function parseQuantity(text: string): number | undefined | -1 {
 export function stepsFrom(text: string): string[] {
   return text.split('\n').map((x) => x.trim()).filter(Boolean);
 }
+
+/** Durations a step mentions, in seconds: "simmer for 10 minutes", "rest 1 hour", "30 sec". */
+export function durationsIn(step: string): number[] {
+  const out: number[] = [];
+  const re = /(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/gi;
+  for (const m of step.matchAll(re)) {
+    const n = Number(m[1].replace(',', '.'));
+    const u = m[2].toLowerCase();
+    const secs = u.startsWith('h') ? n * 3600 : u.startsWith('m') ? n * 60 : n;
+    if (secs >= 1 && secs <= 86400) out.push(Math.round(secs));
+  }
+  return out;
+}
+
+/** "10 minutes", "1 hour 30 minutes", "45 seconds". */
+export function spokenDuration(secs: number): string {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  const parts = [h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '', m ? `${m} ${m === 1 ? 'minute' : 'minutes'}` : '', !h && s ? `${s} ${s === 1 ? 'second' : 'seconds'}` : ''].filter(Boolean);
+  return parts.join(' ') || '0 seconds';
+}
