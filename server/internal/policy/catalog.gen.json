@@ -123,6 +123,20 @@
       ]
     },
     {
+      "id": "feed",
+      "label": "Family Feed",
+      "actions": [
+        "view",
+        "interact",
+        "create_shared",
+        "edit_own",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "board",
       "label": "Bulletin board",
       "actions": [
@@ -339,6 +353,14 @@
           "delete_own",
           "restore"
         ],
+        "feed": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "board": [
           "view",
           "interact",
@@ -465,6 +487,13 @@
           "delete_own",
           "restore"
         ],
+        "feed": [
+          "view",
+          "interact",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "board": [
           "view",
           "interact",
@@ -547,6 +576,10 @@
           "create_personal",
           "edit_own"
         ],
+        "feed": [
+          "view",
+          "interact"
+        ],
         "board": [
           "view",
           "interact"
@@ -611,6 +644,9 @@
         "calendar": [
           "view"
         ],
+        "feed": [
+          "view"
+        ],
         "board": [
           "view"
         ],
@@ -662,6 +698,10 @@
       "proposed": false,
       "grants": {
         "calendar": [
+          "view",
+          "interact"
+        ],
+        "feed": [
           "view",
           "interact"
         ],

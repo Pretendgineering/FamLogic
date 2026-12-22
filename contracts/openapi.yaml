@@ -5250,6 +5250,143 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/feed/posts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listFeedPosts
+      summary: Posts in the Family Feed I may read
+      description: Pinned posts first, then newest first. Expired posts are left out. Pass the last post's time as before to page back.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: The posts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedPostList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createFeedPost
+      summary: Post to the Family Feed
+      description: The post is for the whole group. Posting needs the create_shared permission on the feed.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedPostRequest'
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedPost'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/posts/{postId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteFeedPost
+      summary: Remove a post
+      description: The author can remove their own post; removing someone else's needs delete_shared on the feed.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or post, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendars:
     parameters:
       - name: groupId
@@ -14733,6 +14870,50 @@ components:
         extra:
           type: integer
         answer:
+          type: string
+    FeedPost:
+      type: object
+      required: [id, revision, author, text, pinned, posted]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        author:
+          type: string
+          description: The author's membership id.
+        text:
+          type: string
+        pinned:
+          type: boolean
+        expires:
+          type: string
+          format: date-time
+        posted:
+          type: string
+          format: date-time
+    FeedPostList:
+      type: object
+      required: [posts]
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedPost'
+    CreateFeedPostRequest:
+      type: object
+      required: [text, changeId]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        pinned:
+          type: boolean
+        expires:
+          type: string
+          format: date-time
+        changeId:
           type: string
     CalendarShareRule:
       type: object

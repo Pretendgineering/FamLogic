@@ -1,0 +1,153 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/feed"
+	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// FeedService is the Family Feed service the routes use.
+type FeedService interface {
+	CreatePost(ctx context.Context, a records.Actor, in feed.PostInput) (feed.Post, error)
+	Posts(ctx context.Context, a records.Actor, before time.Time, limit int) ([]feed.Post, error)
+	DeletePost(ctx context.Context, a records.Actor, id string) error
+}
+
+func apiFeedPost(p feed.Post) FeedPost {
+	out := FeedPost{Id: p.ID, Revision: p.Revision, Author: p.Author, Text: p.Text, Pinned: p.Pinned, Posted: p.Posted}
+	if p.Expires != "" {
+		if t, err := time.Parse(time.RFC3339, p.Expires); err == nil {
+			out.Expires = &t
+		}
+	}
+	return out
+}
+
+func feedRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedService) {
+	resolve := func(w http.ResponseWriter, r *http.Request, p identity.Principal, write bool) (records.Actor, bool) {
+		sum, err := gs.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))
+		if errors.Is(err, groups.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "no such group")
+			return records.Actor{}, false
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return records.Actor{}, false
+		}
+		if sum.Suspended || sum.DeletionState != "" {
+			writeError(w, http.StatusForbidden, "you cannot use this group right now")
+			return records.Actor{}, false
+		}
+		if write && sum.Archived {
+			writeError(w, http.StatusConflict, "this group is archived and read-only")
+			return records.Actor{}, false
+		}
+		return records.Actor{AccountID: p.AccountID, GroupID: sum.GroupID}, true
+	}
+	fail := func(w http.ResponseWriter, err error) {
+		var res *policy.ResolutionError
+		switch {
+		case errors.Is(err, feed.ErrNotFound):
+			writeError(w, http.StatusNotFound, "no such post")
+		case errors.Is(err, feed.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.As(err, &res), errors.Is(err, feed.ErrBad), errors.Is(err, records.ErrBadInput), errors.Is(err, records.ErrReserved):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, write)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
+	const g = "/v1/groups/{groupId}/feed/posts"
+
+	route("GET "+g, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var before time.Time
+		if v := r.URL.Query().Get("before"); v != "" {
+			t, err := time.Parse(time.RFC3339Nano, v)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "before must be a date and time")
+				return
+			}
+			before = t
+		}
+		limit := 0
+		if v := r.URL.Query().Get("limit"); v != "" {
+			n, err := atoi(v)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "limit must be a number")
+				return
+			}
+			limit = n
+		}
+		list, err := fs.Posts(r.Context(), a, before, limit)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := FeedPostList{Posts: make([]FeedPost, 0, len(list))}
+		for _, p := range list {
+			out.Posts = append(out.Posts, apiFeedPost(p))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+g, true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CreateFeedPostRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		pi := feed.PostInput{Text: in.Text, ChangeID: in.ChangeId}
+		if in.Pinned != nil {
+			pi.Pinned = *in.Pinned
+		}
+		if in.Expires != nil {
+			pi.Expires = in.Expires.UTC().Format(time.RFC3339)
+		}
+		p, err := fs.CreatePost(r.Context(), a, pi)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiFeedPost(p))
+	})
+	route("DELETE "+g+"/{postId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := fs.DeletePost(r.Context(), a, r.PathValue("postId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+func atoi(s string) (int, error) {
+	n := 0
+	if s == "" {
+		return 0, errors.New("empty")
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, errors.New("not a number")
+		}
+		n = n*10 + int(c-'0')
+		if n > 1_000_000 {
+			return 0, errors.New("too large")
+		}
+	}
+	return n, nil
+}
