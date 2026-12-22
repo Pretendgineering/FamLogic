@@ -19,6 +19,8 @@ type LocationService interface {
 	Report(ctx context.Context, a records.Actor, p thereabouts.Position) (bool, error)
 	People(ctx context.Context, a records.Actor) ([]thereabouts.Person, error)
 	Viewers(ctx context.Context, a records.Actor) ([]thereabouts.Viewer, error)
+	History(ctx context.Context, a records.Actor, person, day string) ([]thereabouts.Point, error)
+	DeleteHistory(ctx context.Context, a records.Actor, from string) error
 }
 
 func apiLocationSettings(s thereabouts.Settings) LocationSettings {
@@ -26,8 +28,12 @@ func apiLocationSettings(s thereabouts.Settings) LocationSettings {
 	if v == nil {
 		v = []string{}
 	}
+	hv := s.HistoryViewers
+	if hv == nil {
+		hv = []string{}
+	}
 	return LocationSettings{Enabled: s.Enabled, Audience: LocationSettingsAudience(s.Audience), Viewers: v, Precision: LocationSettingsPrecision(s.Precision),
-		Mode: LocationSettingsMode(s.Mode), Until: s.Until, History: s.History, PausedUntil: s.PausedUntil, Sharing: s.Sharing}
+		Mode: LocationSettingsMode(s.Mode), Until: s.Until, History: s.History, HistoryViewers: &hv, PausedUntil: s.PausedUntil, Sharing: s.Sharing}
 }
 
 func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationService) {
@@ -78,7 +84,7 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 			return
 		}
 		s, err := ls.SetSettings(r.Context(), a, thereabouts.Settings{Enabled: in.Enabled, Audience: string(in.Audience), Viewers: in.Viewers, Precision: string(in.Precision),
-			Mode: string(in.Mode), Until: in.Until, History: in.History})
+			Mode: string(in.Mode), Until: in.Until, History: in.History, HistoryViewers: derefStrings(in.HistoryViewers)})
 		settings(w, s, err)
 	})
 	route("POST "+base+"/pause", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
@@ -125,6 +131,25 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	route("GET "+base+"/history", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		pts, err := ls.History(r.Context(), a, r.URL.Query().Get("person"), r.URL.Query().Get("day"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LocationHistory{Points: make([]LocationHistoryPoint, 0, len(pts))}
+		for _, p := range pts {
+			out.Points = append(out.Points, LocationHistoryPoint{At: p.At, Lat: p.Lat, Lng: p.Lng, AccuracyM: p.AccuracyM, Precision: LocationHistoryPointPrecision(p.Precision)})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("DELETE "+base+"/history", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ls.DeleteHistory(r.Context(), a, r.URL.Query().Get("from")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	route("GET "+base+"/viewers", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := ls.Viewers(r.Context(), a)
 		if err != nil {
@@ -137,4 +162,11 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+}
+
+func derefStrings(p *[]string) []string {
+	if p == nil {
+		return nil
+	}
+	return *p
 }
