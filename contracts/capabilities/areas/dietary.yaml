@@ -1,0 +1,17 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Dietary tags (S22, spec "Dietary integration"). Tags are sealed because allergies are sensitive, and
+# viewing them is separate from the Health section of a profile: a planner may use a restriction
+# without seeing the medical detail. Preset values are Proposed: adults see and manage every tag;
+# teenagers, older children and grandparents see them and can add or change tags on their own card;
+# younger children and friends see none.
+id: dietary
+label: "Dietary tags"
+order: 95
+actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore]
+  teenager: [view, create_shared, edit_own, delete_own]
+  older_child: [view, create_shared, edit_own, delete_own]
+  grandparent: [view, create_shared, edit_own, delete_own]
