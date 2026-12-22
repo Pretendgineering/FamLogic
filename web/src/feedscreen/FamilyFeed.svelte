@@ -7,6 +7,7 @@
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
+  import PostTalk from './PostTalk.svelte';
   import { activityHref, activityText, combined, grouped, pageBefore } from './feedscreen';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -14,6 +15,7 @@
   const PAGE = 30;
   let posts = $state<FeedPost[]>([]);
   let canPost = $state(false);
+  let canInteract = $state(false);
   type View = 'combined' | 'posts' | 'activity';
   let view = $state<View>('combined');
   let activity = $state<FeedActivity[]>([]);
@@ -40,6 +42,7 @@
       activity = a.items;
       activityNext = a.next;
       canPost = p.canPost;
+      canInteract = p.canInteract;
       members = m.members;
       more = p.posts.filter((x) => !x.pinned).length >= PAGE;
       error = '';
@@ -83,6 +86,9 @@
     } finally {
       busy = false;
     }
+  }
+  function changed(p: FeedPost) {
+    posts = posts.map((x) => (x.id === p.id ? p : x));
   }
   async function remove(p: FeedPost) {
     error = '';
@@ -146,6 +152,7 @@
           <li>
             <div class="meta"><strong>{nameOf(p.author)}</strong> <span class="quiet">{when(p.posted)}</span></div>
             <p class="body">{p.text}</p>
+            <PostTalk {api} {group} post={p} {canInteract} {nameOf} onchange={changed} />
             {#if p.canRemove}<button class="link" type="button" onclick={() => remove(p)} aria-label={`Remove post by ${nameOf(p.author)}`}>Remove</button>{/if}
           </li>
         {/each}
@@ -160,6 +167,7 @@
             {#if r.post}
               <div class="meta"><strong>{nameOf(r.post.author)}</strong> <span class="quiet">{when(r.post.posted)}</span></div>
               <p class="body">{r.post.text}</p>
+              <PostTalk {api} {group} post={r.post} {canInteract} {nameOf} onchange={changed} />
               {#if r.post.canRemove}<button class="link" type="button" onclick={() => remove(r.post!)} aria-label={`Remove post by ${nameOf(r.post.author)}`}>Remove</button>{/if}
             {:else if r.activity}
               <div class="meta"><span class="quiet">{when(r.activity.at)}</span></div>

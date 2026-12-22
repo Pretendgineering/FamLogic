@@ -1,5 +1,6 @@
 // What the Family Feed screen shows for a post, kept apart so it can be tested.
-import type { FeedActivity, FeedPost } from '../api/client';
+import type { FeedActivity, FeedPost, FeedReactionKind } from '../api/client';
+type FeedReaction = FeedPost['reactions'][number];
 
 /** The day heading a post sits under, such as "Tuesday, 22 December". */
 export function dayHeading(iso: string, now: Date = new Date()): string {
@@ -69,4 +70,31 @@ export function combined(posts: FeedPost[], activity: FeedActivity[], now: Date 
   for (const r of pinned) add('Pinned', r);
   for (const r of rest) add(dayHeading(r.at, now), r);
   return out;
+}
+
+/** The reactions in the order they are offered, with the emoji shown and a plain name for screen readers. */
+export const REACTIONS: { kind: FeedReactionKind; glyph: string; label: string }[] = [
+  { kind: 'like', glyph: '\u{1F44D}', label: 'Like' },
+  { kind: 'love', glyph: '\u2764\uFE0F', label: 'Love' },
+  { kind: 'laugh', glyph: '\u{1F602}', label: 'Funny' },
+  { kind: 'wow', glyph: '\u{1F62E}', label: 'Wow' },
+  { kind: 'sad', glyph: '\u{1F622}', label: 'Sad' },
+  { kind: 'thanks', glyph: '\u{1F64F}', label: 'Thanks' },
+];
+
+/** A post's reactions after I add or take back one, without asking the server again. */
+export function withReaction(list: FeedReaction[], kind: FeedReactionKind, on: boolean): FeedReaction[] {
+  const out = list.map((r) => ({ ...r }));
+  const i = out.findIndex((r) => r.kind === kind);
+  if (i < 0) {
+    if (on) out.push({ kind, count: 1, mine: true });
+  } else if (on && !out[i].mine) {
+    out[i].count += 1;
+    out[i].mine = true;
+  } else if (!on && out[i].mine) {
+    out[i].count -= 1;
+    out[i].mine = false;
+  }
+  const order = REACTIONS.map((r) => r.kind);
+  return out.filter((r) => r.count > 0).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
