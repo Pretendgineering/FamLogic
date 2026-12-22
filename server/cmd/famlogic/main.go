@@ -236,6 +236,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
+	homeSvc.ToolOn = toolSvc.Enabled
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
