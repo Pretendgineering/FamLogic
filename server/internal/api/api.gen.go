@@ -715,6 +715,30 @@ func (e CreateCalendarRequestColor) Valid() bool {
 	}
 }
 
+// Defines values for CreateMaintenanceAssetRequestKind.
+const (
+	CreateMaintenanceAssetRequestKindAppliance CreateMaintenanceAssetRequestKind = "appliance"
+	CreateMaintenanceAssetRequestKindHome      CreateMaintenanceAssetRequestKind = "home"
+	CreateMaintenanceAssetRequestKindOther     CreateMaintenanceAssetRequestKind = "other"
+	CreateMaintenanceAssetRequestKindVehicle   CreateMaintenanceAssetRequestKind = "vehicle"
+)
+
+// Valid indicates whether the value is a known member of the CreateMaintenanceAssetRequestKind enum.
+func (e CreateMaintenanceAssetRequestKind) Valid() bool {
+	switch e {
+	case CreateMaintenanceAssetRequestKindAppliance:
+		return true
+	case CreateMaintenanceAssetRequestKindHome:
+		return true
+	case CreateMaintenanceAssetRequestKindOther:
+		return true
+	case CreateMaintenanceAssetRequestKindVehicle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateTaskRequestPriority.
 const (
 	CreateTaskRequestPriorityHigh   CreateTaskRequestPriority = "high"
@@ -1042,6 +1066,24 @@ func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for LogMaintenanceServiceRequestState.
+const (
+	LogMaintenanceServiceRequestStateDone    LogMaintenanceServiceRequestState = "done"
+	LogMaintenanceServiceRequestStatePlanned LogMaintenanceServiceRequestState = "planned"
+)
+
+// Valid indicates whether the value is a known member of the LogMaintenanceServiceRequestState enum.
+func (e LogMaintenanceServiceRequestState) Valid() bool {
+	switch e {
+	case LogMaintenanceServiceRequestStateDone:
+		return true
+	case LogMaintenanceServiceRequestStatePlanned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogPetCareRequestKind.
 const (
 	LogPetCareRequestKindFed      LogPetCareRequestKind = "fed"
@@ -1090,6 +1132,126 @@ func (e LoginRequestDeviceKind) Valid() bool {
 	case DeviceKindTablet:
 		return true
 	case DeviceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaintenanceAssetKind.
+const (
+	MaintenanceAssetKindAppliance MaintenanceAssetKind = "appliance"
+	MaintenanceAssetKindHome      MaintenanceAssetKind = "home"
+	MaintenanceAssetKindOther     MaintenanceAssetKind = "other"
+	MaintenanceAssetKindVehicle   MaintenanceAssetKind = "vehicle"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceAssetKind enum.
+func (e MaintenanceAssetKind) Valid() bool {
+	switch e {
+	case MaintenanceAssetKindAppliance:
+		return true
+	case MaintenanceAssetKindHome:
+		return true
+	case MaintenanceAssetKindOther:
+		return true
+	case MaintenanceAssetKindVehicle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaintenanceCostKind.
+const (
+	MaintenanceCostKindActual   MaintenanceCostKind = "actual"
+	MaintenanceCostKindEstimate MaintenanceCostKind = "estimate"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceCostKind enum.
+func (e MaintenanceCostKind) Valid() bool {
+	switch e {
+	case MaintenanceCostKindActual:
+		return true
+	case MaintenanceCostKindEstimate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaintenanceCostInputKind.
+const (
+	MaintenanceCostInputKindActual   MaintenanceCostInputKind = "actual"
+	MaintenanceCostInputKindEstimate MaintenanceCostInputKind = "estimate"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceCostInputKind enum.
+func (e MaintenanceCostInputKind) Valid() bool {
+	switch e {
+	case MaintenanceCostInputKindActual:
+		return true
+	case MaintenanceCostInputKindEstimate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaintenanceEntryState.
+const (
+	MaintenanceEntryStateDone    MaintenanceEntryState = "done"
+	MaintenanceEntryStatePlanned MaintenanceEntryState = "planned"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceEntryState enum.
+func (e MaintenanceEntryState) Valid() bool {
+	switch e {
+	case MaintenanceEntryStateDone:
+		return true
+	case MaintenanceEntryStatePlanned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaintenanceMeterUnit.
+const (
+	MaintenanceMeterUnitH  MaintenanceMeterUnit = "h"
+	MaintenanceMeterUnitKm MaintenanceMeterUnit = "km"
+	MaintenanceMeterUnitMi MaintenanceMeterUnit = "mi"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceMeterUnit enum.
+func (e MaintenanceMeterUnit) Valid() bool {
+	switch e {
+	case MaintenanceMeterUnitH:
+		return true
+	case MaintenanceMeterUnitKm:
+		return true
+	case MaintenanceMeterUnitMi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaintenanceMeterInputUnit.
+const (
+	MaintenanceMeterInputUnitH  MaintenanceMeterInputUnit = "h"
+	MaintenanceMeterInputUnitKm MaintenanceMeterInputUnit = "km"
+	MaintenanceMeterInputUnitMi MaintenanceMeterInputUnit = "mi"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceMeterInputUnit enum.
+func (e MaintenanceMeterInputUnit) Valid() bool {
+	switch e {
+	case MaintenanceMeterInputUnitH:
+		return true
+	case MaintenanceMeterInputUnitKm:
+		return true
+	case MaintenanceMeterInputUnitMi:
 		return true
 	default:
 		return false
@@ -1528,6 +1690,24 @@ func (e RoutineStepDurationKind) Valid() bool {
 	}
 }
 
+// Defines values for ServerHealthState.
+const (
+	Attention ServerHealthState = "attention"
+	Ok        ServerHealthState = "ok"
+)
+
+// Valid indicates whether the value is a known member of the ServerHealthState enum.
+func (e ServerHealthState) Valid() bool {
+	switch e {
+	case Attention:
+		return true
+	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetOverrideRequestState.
 const (
 	OverrideAllow   SetOverrideRequestState = "allow"
@@ -1720,6 +1900,24 @@ func (e TaskEntryAction) Valid() bool {
 	}
 }
 
+// Defines values for TimelineAudience.
+const (
+	TimelineAudienceGroup   TimelineAudience = "group"
+	TimelineAudiencePrivate TimelineAudience = "private"
+)
+
+// Valid indicates whether the value is a known member of the TimelineAudience enum.
+func (e TimelineAudience) Valid() bool {
+	switch e {
+	case TimelineAudienceGroup:
+		return true
+	case TimelineAudiencePrivate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimerAudience.
 const (
 	TimerAudienceGroup   TimerAudience = "group"
@@ -1798,6 +1996,48 @@ func (e TimerState) Valid() bool {
 	case TimerStatePaused:
 		return true
 	case TimerStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeStateState.
+const (
+	Nearly WakeStateState = "nearly"
+	Stay   WakeStateState = "stay"
+	Up     WakeStateState = "up"
+)
+
+// Valid indicates whether the value is a known member of the WakeStateState enum.
+func (e WakeStateState) Valid() bool {
+	switch e {
+	case Nearly:
+		return true
+	case Stay:
+		return true
+	case Up:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeStateSymbol.
+const (
+	Moon    WakeStateSymbol = "moon"
+	Sun     WakeStateSymbol = "sun"
+	Sunrise WakeStateSymbol = "sunrise"
+)
+
+// Valid indicates whether the value is a known member of the WakeStateSymbol enum.
+func (e WakeStateSymbol) Valid() bool {
+	switch e {
+	case Moon:
+		return true
+	case Sun:
+		return true
+	case Sunrise:
 		return true
 	default:
 		return false
@@ -1894,6 +2134,16 @@ type AddHabitRequest struct {
 
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
+
+// AddMaintenanceReadingRequest defines model for AddMaintenanceReadingRequest.
+type AddMaintenanceReadingRequest struct {
+	Baseline *bool   `json:"baseline,omitempty"`
+	ChangeId string  `json:"changeId"`
+	Date     *string `json:"date,omitempty"`
+	Meter    string  `json:"meter"`
+	Note     *string `json:"note,omitempty"`
+	Value    float64 `json:"value"`
+}
 
 // AddRewardRequest defines model for AddRewardRequest.
 type AddRewardRequest struct {
@@ -2207,8 +2457,11 @@ type CalendarList struct {
 
 // CalendarOccurrence defines model for CalendarOccurrence.
 type CalendarOccurrence struct {
-	AllDay        bool      `json:"allDay"`
-	CalendarId    string    `json:"calendarId"`
+	AllDay     bool   `json:"allDay"`
+	CalendarId string `json:"calendarId"`
+
+	// Derived Computed from another source (birthdays), not a stored event. It has no event id and cannot be opened, edited, invited to or exported.
+	Derived       *bool     `json:"derived,omitempty"`
 	End           time.Time `json:"end"`
 	EventId       string    `json:"eventId"`
 	Location      string    `json:"location"`
@@ -2856,6 +3109,32 @@ type CreateInvitationRequest struct {
 	Preset *string `json:"preset,omitempty"`
 }
 
+// CreateMaintenanceAssetRequest defines model for CreateMaintenanceAssetRequest.
+type CreateMaintenanceAssetRequest struct {
+	ChangeId string                            `json:"changeId"`
+	Fields   *[]MaintenanceField               `json:"fields,omitempty"`
+	Kind     CreateMaintenanceAssetRequestKind `json:"kind"`
+	Location *string                           `json:"location,omitempty"`
+	Meters   *[]MaintenanceMeterInput          `json:"meters,omitempty"`
+	Name     string                            `json:"name"`
+	Parent   *string                           `json:"parent,omitempty"`
+}
+
+// CreateMaintenanceAssetRequestKind defines model for CreateMaintenanceAssetRequest.Kind.
+type CreateMaintenanceAssetRequestKind string
+
+// CreateMaintenanceRuleRequest defines model for CreateMaintenanceRuleRequest.
+type CreateMaintenanceRuleRequest struct {
+	Assignees  *[]string `json:"assignees,omitempty"`
+	ChangeId   string    `json:"changeId"`
+	EveryDays  *int      `json:"everyDays,omitempty"`
+	EveryMeter *float64  `json:"everyMeter,omitempty"`
+	LeadDays   *int      `json:"leadDays,omitempty"`
+	LeadMeter  *float64  `json:"leadMeter,omitempty"`
+	Meter      *string   `json:"meter,omitempty"`
+	Title      string    `json:"title"`
+}
+
 // CreatePairingCodeRequest defines model for CreatePairingCodeRequest.
 type CreatePairingCodeRequest struct {
 	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
@@ -2996,6 +3275,18 @@ type EditCalendarRequestColor string
 type EditContactRequest struct {
 	BaseRevision int            `json:"baseRevision"`
 	Contact      ContactRequest `json:"contact"`
+}
+
+// EditMaintenanceAssetRequest defines model for EditMaintenanceAssetRequest.
+type EditMaintenanceAssetRequest struct {
+	AddMeters    *[]MaintenanceMeterInput `json:"addMeters,omitempty"`
+	Archived     *bool                    `json:"archived,omitempty"`
+	BaseRevision int                      `json:"baseRevision"`
+	ChangeId     string                   `json:"changeId"`
+	Fields       *[]MaintenanceField      `json:"fields,omitempty"`
+	Location     *string                  `json:"location,omitempty"`
+	Name         *string                  `json:"name,omitempty"`
+	Parent       *string                  `json:"parent,omitempty"`
 }
 
 // EditProfileRequest defines model for EditProfileRequest.
@@ -3376,6 +3667,22 @@ type LinkProfileRequest struct {
 	Member string `json:"member"`
 }
 
+// LogMaintenanceServiceRequest defines model for LogMaintenanceServiceRequest.
+type LogMaintenanceServiceRequest struct {
+	ChangeId string                             `json:"changeId"`
+	Cost     *MaintenanceCostInput              `json:"cost,omitempty"`
+	Date     *string                            `json:"date,omitempty"`
+	Meter    *string                            `json:"meter,omitempty"`
+	Notes    *string                            `json:"notes,omitempty"`
+	Reading  *float64                           `json:"reading,omitempty"`
+	Rule     *string                            `json:"rule,omitempty"`
+	State    *LogMaintenanceServiceRequestState `json:"state,omitempty"`
+	Title    string                             `json:"title"`
+}
+
+// LogMaintenanceServiceRequestState defines model for LogMaintenanceServiceRequest.State.
+type LogMaintenanceServiceRequestState string
+
 // LogPetCareRequest defines model for LogPetCareRequest.
 type LogPetCareRequest struct {
 	ChangeId string `json:"changeId"`
@@ -3413,6 +3720,147 @@ type LoginResponse struct {
 // LogoutOthersResponse defines model for LogoutOthersResponse.
 type LogoutOthersResponse struct {
 	Revoked int `json:"revoked"`
+}
+
+// MaintenanceAsset defines model for MaintenanceAsset.
+type MaintenanceAsset struct {
+	Archived bool                 `json:"archived"`
+	Fields   []MaintenanceField   `json:"fields"`
+	Id       string               `json:"id"`
+	Kind     MaintenanceAssetKind `json:"kind"`
+	Location string               `json:"location"`
+	Meters   []MaintenanceMeter   `json:"meters"`
+	Name     string               `json:"name"`
+	Parent   string               `json:"parent"`
+	Revision int                  `json:"revision"`
+}
+
+// MaintenanceAssetKind defines model for MaintenanceAsset.Kind.
+type MaintenanceAssetKind string
+
+// MaintenanceAssetDetail defines model for MaintenanceAssetDetail.
+type MaintenanceAssetDetail struct {
+	Asset   MaintenanceAsset   `json:"asset"`
+	Due     []MaintenanceDue   `json:"due"`
+	History []MaintenanceEntry `json:"history"`
+	Rules   []MaintenanceRule  `json:"rules"`
+	Spend   MaintenanceSpend   `json:"spend"`
+}
+
+// MaintenanceAssetList defines model for MaintenanceAssetList.
+type MaintenanceAssetList struct {
+	Assets []MaintenanceAsset `json:"assets"`
+}
+
+// MaintenanceCost defines model for MaintenanceCost.
+type MaintenanceCost struct {
+	Cents    int64               `json:"cents"`
+	Currency string              `json:"currency"`
+	Id       string              `json:"id"`
+	Kind     MaintenanceCostKind `json:"kind"`
+	Note     string              `json:"note"`
+}
+
+// MaintenanceCostKind defines model for MaintenanceCost.Kind.
+type MaintenanceCostKind string
+
+// MaintenanceCostInput defines model for MaintenanceCostInput.
+type MaintenanceCostInput struct {
+	Cents    int64                    `json:"cents"`
+	Currency string                   `json:"currency"`
+	Kind     MaintenanceCostInputKind `json:"kind"`
+	Note     *string                  `json:"note,omitempty"`
+}
+
+// MaintenanceCostInputKind defines model for MaintenanceCostInput.Kind.
+type MaintenanceCostInputKind string
+
+// MaintenanceDue defines model for MaintenanceDue.
+type MaintenanceDue struct {
+	DueAtTotal *float64        `json:"dueAtTotal,omitempty"`
+	DueOn      *string         `json:"dueOn,omitempty"`
+	LastOn     *string         `json:"lastOn,omitempty"`
+	Overdue    bool            `json:"overdue"`
+	Remaining  *float64        `json:"remaining,omitempty"`
+	Rule       MaintenanceRule `json:"rule"`
+	Soon       bool            `json:"soon"`
+}
+
+// MaintenanceEntry defines model for MaintenanceEntry.
+type MaintenanceEntry struct {
+	Asset string `json:"asset"`
+
+	// Cost Absent when I may not see costs, whether or not one exists.
+	Cost    *MaintenanceCost      `json:"cost,omitempty"`
+	Date    string                `json:"date"`
+	Id      string                `json:"id"`
+	Meter   *string               `json:"meter,omitempty"`
+	Notes   string                `json:"notes"`
+	Reading *float64              `json:"reading,omitempty"`
+	Rule    string                `json:"rule"`
+	State   MaintenanceEntryState `json:"state"`
+	Title   string                `json:"title"`
+}
+
+// MaintenanceEntryState defines model for MaintenanceEntry.State.
+type MaintenanceEntryState string
+
+// MaintenanceField defines model for MaintenanceField.
+type MaintenanceField struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// MaintenanceMeter defines model for MaintenanceMeter.
+type MaintenanceMeter struct {
+	Id   string               `json:"id"`
+	Name string               `json:"name"`
+	Unit MaintenanceMeterUnit `json:"unit"`
+}
+
+// MaintenanceMeterUnit defines model for MaintenanceMeter.Unit.
+type MaintenanceMeterUnit string
+
+// MaintenanceMeterInput defines model for MaintenanceMeterInput.
+type MaintenanceMeterInput struct {
+	Name string                    `json:"name"`
+	Unit MaintenanceMeterInputUnit `json:"unit"`
+}
+
+// MaintenanceMeterInputUnit defines model for MaintenanceMeterInput.Unit.
+type MaintenanceMeterInputUnit string
+
+// MaintenanceReading defines model for MaintenanceReading.
+type MaintenanceReading struct {
+	Asset    string  `json:"asset"`
+	Baseline bool    `json:"baseline"`
+	Date     string  `json:"date"`
+	Id       string  `json:"id"`
+	Meter    string  `json:"meter"`
+	Note     *string `json:"note,omitempty"`
+	Total    float64 `json:"total"`
+	Value    float64 `json:"value"`
+}
+
+// MaintenanceRule defines model for MaintenanceRule.
+type MaintenanceRule struct {
+	Asset      string   `json:"asset"`
+	Assignees  []string `json:"assignees"`
+	Enabled    bool     `json:"enabled"`
+	EveryDays  int      `json:"everyDays"`
+	EveryMeter float64  `json:"everyMeter"`
+	Id         string   `json:"id"`
+	LeadDays   int      `json:"leadDays"`
+	LeadMeter  float64  `json:"leadMeter"`
+	Meter      string   `json:"meter"`
+	Revision   int      `json:"revision"`
+	Title      string   `json:"title"`
+}
+
+// MaintenanceSpend defines model for MaintenanceSpend.
+type MaintenanceSpend struct {
+	ByCurrency map[string]int64 `json:"byCurrency"`
+	Visible    bool             `json:"visible"`
 }
 
 // Me defines model for Me.
@@ -4049,6 +4497,15 @@ type SaveRecipeRequest struct {
 	Title       string             `json:"title"`
 }
 
+// SaveTimelineRequest defines model for SaveTimelineRequest.
+type SaveTimelineRequest struct {
+	ApplyNow *bool           `json:"applyNow,omitempty"`
+	Blocks   []TimelineBlock `json:"blocks"`
+	Name     string          `json:"name"`
+	Shared   *bool           `json:"shared,omitempty"`
+	Zone     string          `json:"zone"`
+}
+
 // SaveTimerPresetRequest defines model for SaveTimerPresetRequest.
 type SaveTimerPresetRequest struct {
 	DurationSecs int     `json:"durationSecs"`
@@ -4061,11 +4518,36 @@ type SaveTimerResultRequest struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// SaveWakeScheduleRequest defines model for SaveWakeScheduleRequest.
+type SaveWakeScheduleRequest struct {
+	Color     string             `json:"color"`
+	Days      map[string]WakeDay `json:"days"`
+	HomeZone  string             `json:"homeZone"`
+	Icon      string             `json:"icon"`
+	Label     string             `json:"label"`
+	SubjectId string             `json:"subjectId"`
+
+	// TravelZone Empty turns travel mode off
+	TravelZone *string `json:"travelZone,omitempty"`
+}
+
 // ScaledIngredients defines model for ScaledIngredients.
 type ScaledIngredients struct {
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Servings    int                `json:"servings"`
 }
+
+// ServerHealth defines model for ServerHealth.
+type ServerHealth struct {
+	NewestBackupAt *time.Time `json:"newestBackupAt,omitempty"`
+
+	// ProblemCount How many things need attention. The sentences are on the server status.
+	ProblemCount int               `json:"problemCount"`
+	State        ServerHealthState `json:"state"`
+}
+
+// ServerHealthState defines model for ServerHealth.State.
+type ServerHealthState string
 
 // ServerStatus defines model for ServerStatus.
 type ServerStatus struct {
@@ -4119,6 +4601,13 @@ type SetGroupAdminRequest struct {
 	IsGroupAdmin bool `json:"isGroupAdmin"`
 }
 
+// SetMaintenanceRuleEnabledRequest defines model for SetMaintenanceRuleEnabledRequest.
+type SetMaintenanceRuleEnabledRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+	Enabled      bool   `json:"enabled"`
+}
+
 // SetOverrideRequest defines model for SetOverrideRequest.
 type SetOverrideRequest struct {
 	Action string                  `json:"action"`
@@ -4156,6 +4645,11 @@ type SetTaskItemRequest struct {
 	BaseRevision int    `json:"baseRevision"`
 	ChangeId     string `json:"changeId"`
 	Done         bool   `json:"done"`
+}
+
+// SetTimelineAssignmentRequest defines model for SetTimelineAssignmentRequest.
+type SetTimelineAssignmentRequest struct {
+	Weekdays []int `json:"weekdays"`
 }
 
 // SetToolEnabledRequest defines model for SetToolEnabledRequest.
@@ -4352,6 +4846,57 @@ type TaskWaiting struct {
 	Hidden int `json:"hidden"`
 }
 
+// Timeline defines model for Timeline.
+type Timeline struct {
+	Audience   TimelineAudience `json:"audience"`
+	Blocks     []TimelineBlock  `json:"blocks"`
+	CanEdit    bool             `json:"canEdit"`
+	Id         string           `json:"id"`
+	Name       string           `json:"name"`
+	NextBlocks *[]TimelineBlock `json:"nextBlocks,omitempty"`
+	NextFrom   *time.Time       `json:"nextFrom,omitempty"`
+	OwnerId    string           `json:"ownerId"`
+	Rev        int              `json:"rev"`
+	Zone       string           `json:"zone"`
+}
+
+// TimelineAudience defines model for Timeline.Audience.
+type TimelineAudience string
+
+// TimelineAssignments defines model for TimelineAssignments.
+type TimelineAssignments struct {
+	Assignments map[string][]int `json:"assignments"`
+}
+
+// TimelineBlock defines model for TimelineBlock.
+type TimelineBlock struct {
+	Color *string `json:"color,omitempty"`
+	Emoji *string `json:"emoji,omitempty"`
+
+	// End Minutes after midnight; at or before start runs overnight
+	End       int     `json:"end"`
+	Label     string  `json:"label"`
+	RoutineId *string `json:"routineId,omitempty"`
+
+	// Start Minutes after midnight
+	Start int `json:"start"`
+}
+
+// TimelineList defines model for TimelineList.
+type TimelineList struct {
+	Timelines []Timeline `json:"timelines"`
+}
+
+// TimelineNow defines model for TimelineNow.
+type TimelineNow struct {
+	Current    *TimelineBlock `json:"current,omitempty"`
+	Minute     int            `json:"minute"`
+	Name       *string        `json:"name,omitempty"`
+	Next       *TimelineBlock `json:"next,omitempty"`
+	TimelineId *string        `json:"timelineId,omitempty"`
+	Zone       string         `json:"zone"`
+}
+
 // Timer defines model for Timer.
 type Timer struct {
 	Audience     TimerAudience `json:"audience"`
@@ -4514,6 +5059,56 @@ type VcardRequest struct {
 	Vcard string `json:"vcard"`
 }
 
+// WakeDay defines model for WakeDay.
+type WakeDay struct {
+	Bedtime int `json:"bedtime"`
+
+	// Nearly Minutes after midnight
+	Nearly int `json:"nearly"`
+	Wake   int `json:"wake"`
+}
+
+// WakeSchedule defines model for WakeSchedule.
+type WakeSchedule struct {
+	CanEdit bool   `json:"canEdit"`
+	Color   string `json:"color"`
+
+	// Days Keys 0 for Monday to 6 for Sunday.
+	Days       map[string]WakeDay  `json:"days"`
+	Exceptions *map[string]WakeDay `json:"exceptions,omitempty"`
+	HomeZone   string              `json:"homeZone"`
+	Icon       string              `json:"icon"`
+	Id         string              `json:"id"`
+	Label      string              `json:"label"`
+	SubjectId  string              `json:"subjectId"`
+	TravelZone *string             `json:"travelZone,omitempty"`
+}
+
+// WakeScheduleList defines model for WakeScheduleList.
+type WakeScheduleList struct {
+	Schedules []WakeSchedule `json:"schedules"`
+}
+
+// WakeState defines model for WakeState.
+type WakeState struct {
+	ChangeAt   time.Time       `json:"changeAt"`
+	Color      string          `json:"color"`
+	Icon       string          `json:"icon"`
+	Label      string          `json:"label"`
+	Minute     int             `json:"minute"`
+	ScheduleId string          `json:"scheduleId"`
+	State      WakeStateState  `json:"state"`
+	Symbol     WakeStateSymbol `json:"symbol"`
+	Words      string          `json:"words"`
+	Zone       string          `json:"zone"`
+}
+
+// WakeStateState defines model for WakeState.State.
+type WakeStateState string
+
+// WakeStateSymbol defines model for WakeState.Symbol.
+type WakeStateSymbol string
+
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
 type ListCalendarOccurrencesParams struct {
 	// From Start of the window, inclusive.
@@ -4646,6 +5241,12 @@ type PreviewChoreParams struct {
 	Count *int `form:"count,omitempty" json:"count,omitempty"`
 }
 
+// TimelineNowParams defines parameters for TimelineNow.
+type TimelineNowParams struct {
+	// Subject A member id or display and a name. Defaults to me.
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
+}
+
 // CreateAppPasswordJSONRequestBody defines body for CreateAppPassword for application/json ContentType.
 type CreateAppPasswordJSONRequestBody = CreateAppPasswordRequest
 
@@ -4747,6 +5348,24 @@ type PutHomeJSONRequestBody = SaveHomeRequest
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = CreateInvitationRequest
+
+// CreateMaintenanceAssetJSONRequestBody defines body for CreateMaintenanceAsset for application/json ContentType.
+type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
+
+// EditMaintenanceAssetJSONRequestBody defines body for EditMaintenanceAsset for application/json ContentType.
+type EditMaintenanceAssetJSONRequestBody = EditMaintenanceAssetRequest
+
+// AddMaintenanceReadingJSONRequestBody defines body for AddMaintenanceReading for application/json ContentType.
+type AddMaintenanceReadingJSONRequestBody = AddMaintenanceReadingRequest
+
+// CreateMaintenanceRuleJSONRequestBody defines body for CreateMaintenanceRule for application/json ContentType.
+type CreateMaintenanceRuleJSONRequestBody = CreateMaintenanceRuleRequest
+
+// SetMaintenanceRuleEnabledJSONRequestBody defines body for SetMaintenanceRuleEnabled for application/json ContentType.
+type SetMaintenanceRuleEnabledJSONRequestBody = SetMaintenanceRuleEnabledRequest
+
+// LogMaintenanceServiceJSONRequestBody defines body for LogMaintenanceService for application/json ContentType.
+type LogMaintenanceServiceJSONRequestBody = LogMaintenanceServiceRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
@@ -4886,6 +5505,15 @@ type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
 // RestoreTaskVersionJSONRequestBody defines body for RestoreTaskVersion for application/json ContentType.
 type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
 
+// CreateTimelineJSONRequestBody defines body for CreateTimeline for application/json ContentType.
+type CreateTimelineJSONRequestBody = SaveTimelineRequest
+
+// SaveTimelineJSONRequestBody defines body for SaveTimeline for application/json ContentType.
+type SaveTimelineJSONRequestBody = SaveTimelineRequest
+
+// AssignTimelineJSONRequestBody defines body for AssignTimeline for application/json ContentType.
+type AssignTimelineJSONRequestBody = SetTimelineAssignmentRequest
+
 // CreateTimerJSONRequestBody defines body for CreateTimer for application/json ContentType.
 type CreateTimerJSONRequestBody = CreateTimerRequest
 
@@ -4906,6 +5534,15 @@ type SetToolShortcutHiddenJSONRequestBody = SetToolShortcutRequest
 
 // SetVaultEditorJSONRequestBody defines body for SetVaultEditor for application/json ContentType.
 type SetVaultEditorJSONRequestBody = VaultEditorRequest
+
+// CreateWakeScheduleJSONRequestBody defines body for CreateWakeSchedule for application/json ContentType.
+type CreateWakeScheduleJSONRequestBody = SaveWakeScheduleRequest
+
+// SaveWakeScheduleJSONRequestBody defines body for SaveWakeSchedule for application/json ContentType.
+type SaveWakeScheduleJSONRequestBody = SaveWakeScheduleRequest
+
+// OverrideWakeDayJSONRequestBody defines body for OverrideWakeDay for application/json ContentType.
+type OverrideWakeDayJSONRequestBody = WakeDay
 
 // AnswerGuestInvitationJSONRequestBody defines body for AnswerGuestInvitation for application/json ContentType.
 type AnswerGuestInvitationJSONRequestBody = GuestRsvpRequest

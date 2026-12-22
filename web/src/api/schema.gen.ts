@@ -777,6 +777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/server/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One line on how the server is doing
+         * @description For the server health Home tile. Server Admins only, and it does not need Server Admin Mode, because it says only whether something needs attention. Details are on /v1/server/status.
+         */
+        get: operations["serverHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/server/status": {
         parameters: {
             query?: never;
@@ -1201,6 +1221,152 @@ export interface paths {
          * @description Leave member out for someone without an account. Writing your own card needs the edit-own grant, anyone else's the edit-shared grant. A person has one card.
          */
         post: operations["createProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Everything the group looks after
+         * @description Homes, vehicles, appliances and other assets I may see.
+         */
+        get: operations["listMaintenanceAssets"];
+        put?: never;
+        /**
+         * Add an asset
+         * @description A kind is home, vehicle, appliance or other. A meter has a unit of km, mi or h.
+         */
+        post: operations["createMaintenanceAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One asset with its service history, what is due and what it cost
+         * @description Amounts appear only when I have the maintenance costs permission; without it the history stays and costs are absent.
+         */
+        get: operations["getMaintenanceAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an asset
+         * @description Name only what changes. Renaming or moving never touches the history.
+         */
+        patch: operations["editMaintenanceAsset"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan a recurring job
+         * @description By days, by distance or hours, or both. Whichever comes first makes it due.
+         */
+        post: operations["createMaintenanceRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/rules/{ruleId}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a rule on or off
+         * @description Off stops new reminders and keeps every record.
+         */
+        put: operations["setMaintenanceRuleEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a meter reading
+         * @description A lower value than the last is refused unless it is a baseline, which adds no use.
+         */
+        post: operations["addMaintenanceReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a service
+         * @description Planned or done, with an optional meter reading and cost. A cost needs the maintenance costs permission.
+         */
+        post: operations["logMaintenanceService"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3799,6 +3965,237 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/wake-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Wake clocks I can see
+         * @description A child sees their own. Editors see all. Needs view on wakeclock.
+         */
+        get: operations["listWakeSchedules"];
+        put?: never;
+        /**
+         * Set up a child clock
+         * @description Needs create_shared.
+         */
+        post: operations["createWakeSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/wake-schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One clock
+         * @description Needs view on wakeclock.
+         */
+        get: operations["getWakeSchedule"];
+        /**
+         * Change a clock
+         * @description Needs create_shared.
+         */
+        put: operations["saveWakeSchedule"];
+        post?: never;
+        /**
+         * Retire a clock
+         * @description Needs create_shared.
+         */
+        delete: operations["retireWakeSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/wake-schedules/{scheduleId}/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What the clock shows now
+         * @description Stay in bed, nearly time or time to get up, each with a symbol that does not rely on colour.
+         */
+        get: operations["wakeClockNow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/wake-schedules/{scheduleId}/exceptions/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+                /** @description A local date such as 2026-12-25. */
+                day: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Override one day
+         * @description Today or a later day. Needs edit_shared.
+         */
+        put: operations["overrideWakeDay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/timelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Timelines I can see
+         * @description Mine, those shown to the group and those assigned to me. Needs the view grant on timelines.
+         */
+        get: operations["listTimelines"];
+        put?: never;
+        /**
+         * Make a timeline
+         * @description Needs create_personal, or create_shared when shared.
+         */
+        post: operations["createTimeline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/timelines/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What block someone is in now
+         * @description Own view needs view. Another person or a shared display needs assign.
+         */
+        get: operations["timelineNow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/timelines/{timelineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One timeline
+         * @description Needs the view grant on timelines.
+         */
+        get: operations["getTimeline"];
+        /**
+         * Revise a timeline
+         * @description By default the change begins when the running block ends. applyNow changes it at once.
+         */
+        put: operations["saveTimeline"];
+        post?: never;
+        /**
+         * Retire a timeline
+         * @description Keeps its history. Its owner or the editors of a shared one.
+         */
+        delete: operations["retireTimeline"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/timelines/{timelineId}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who follows a timeline and on which days
+         * @description Needs the assign grant.
+         */
+        get: operations["listTimelineAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/timelines/{timelineId}/assignments/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+                subject: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the weekdays someone follows a timeline
+         * @description Weekdays 0 is Monday to 6 is Sunday. An empty list stops it. Oneself needs create_personal, anyone else assign.
+         */
+        put: operations["assignTimeline"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/recipes": {
         parameters: {
             query?: never;
@@ -4408,6 +4805,14 @@ export interface components {
         ResetOverridesRequest: {
             grants: components["schemas"]["GrantRef"][];
         };
+        ServerHealth: {
+            /** @enum {string} */
+            state: "ok" | "attention";
+            /** @description How many things need attention. The sentences are on the server status. */
+            problemCount: number;
+            /** Format: date-time */
+            newestBackupAt?: string;
+        };
         ServerStatus: {
             version: string;
             /** Format: date-time */
@@ -4730,6 +5135,178 @@ export interface components {
             species?: string;
             /** @description Link an account at once. Leave out for someone without one. */
             member?: string;
+            changeId: string;
+        };
+        MaintenanceMeter: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            unit: "km" | "mi" | "h";
+        };
+        MaintenanceField: {
+            label: string;
+            value: string;
+        };
+        MaintenanceAsset: {
+            id: string;
+            revision: number;
+            /** @enum {string} */
+            kind: "home" | "vehicle" | "appliance" | "other";
+            name: string;
+            location: string;
+            parent: string;
+            fields: components["schemas"]["MaintenanceField"][];
+            meters: components["schemas"]["MaintenanceMeter"][];
+            archived: boolean;
+        };
+        MaintenanceAssetList: {
+            assets: components["schemas"]["MaintenanceAsset"][];
+        };
+        MaintenanceRule: {
+            id: string;
+            revision: number;
+            asset: string;
+            title: string;
+            everyDays: number;
+            meter: string;
+            /** Format: double */
+            everyMeter: number;
+            leadDays: number;
+            /** Format: double */
+            leadMeter: number;
+            enabled: boolean;
+            assignees: string[];
+        };
+        MaintenanceCost: {
+            id: string;
+            /** Format: int64 */
+            cents: number;
+            currency: string;
+            /** @enum {string} */
+            kind: "estimate" | "actual";
+            note: string;
+        };
+        MaintenanceEntry: {
+            id: string;
+            asset: string;
+            rule: string;
+            /** @enum {string} */
+            state: "planned" | "done";
+            title: string;
+            date: string;
+            meter?: string;
+            /** Format: double */
+            reading?: number;
+            notes: string;
+            /** @description Absent when I may not see costs, whether or not one exists. */
+            cost?: components["schemas"]["MaintenanceCost"];
+        };
+        MaintenanceDue: {
+            rule: components["schemas"]["MaintenanceRule"];
+            lastOn?: string;
+            dueOn?: string;
+            /** Format: double */
+            dueAtTotal?: number;
+            /** Format: double */
+            remaining?: number;
+            overdue: boolean;
+            soon: boolean;
+        };
+        MaintenanceSpend: {
+            visible: boolean;
+            byCurrency: {
+                [key: string]: number;
+            };
+        };
+        MaintenanceAssetDetail: {
+            asset: components["schemas"]["MaintenanceAsset"];
+            rules: components["schemas"]["MaintenanceRule"][];
+            history: components["schemas"]["MaintenanceEntry"][];
+            due: components["schemas"]["MaintenanceDue"][];
+            spend: components["schemas"]["MaintenanceSpend"];
+        };
+        MaintenanceReading: {
+            id: string;
+            asset: string;
+            meter: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            total: number;
+            baseline: boolean;
+            date: string;
+            note?: string;
+        };
+        CreateMaintenanceAssetRequest: {
+            /** @enum {string} */
+            kind: "home" | "vehicle" | "appliance" | "other";
+            name: string;
+            location?: string;
+            parent?: string;
+            fields?: components["schemas"]["MaintenanceField"][];
+            meters?: components["schemas"]["MaintenanceMeterInput"][];
+            changeId: string;
+        };
+        MaintenanceMeterInput: {
+            name: string;
+            /** @enum {string} */
+            unit: "km" | "mi" | "h";
+        };
+        EditMaintenanceAssetRequest: {
+            baseRevision: number;
+            changeId: string;
+            name?: string;
+            location?: string;
+            parent?: string;
+            fields?: components["schemas"]["MaintenanceField"][];
+            addMeters?: components["schemas"]["MaintenanceMeterInput"][];
+            archived?: boolean;
+        };
+        CreateMaintenanceRuleRequest: {
+            title: string;
+            everyDays?: number;
+            meter?: string;
+            /** Format: double */
+            everyMeter?: number;
+            leadDays?: number;
+            /** Format: double */
+            leadMeter?: number;
+            assignees?: string[];
+            changeId: string;
+        };
+        SetMaintenanceRuleEnabledRequest: {
+            baseRevision: number;
+            enabled: boolean;
+            changeId: string;
+        };
+        AddMaintenanceReadingRequest: {
+            meter: string;
+            /** Format: double */
+            value: number;
+            baseline?: boolean;
+            date?: string;
+            note?: string;
+            changeId: string;
+        };
+        MaintenanceCostInput: {
+            /** Format: int64 */
+            cents: number;
+            currency: string;
+            /** @enum {string} */
+            kind: "estimate" | "actual";
+            note?: string;
+        };
+        LogMaintenanceServiceRequest: {
+            title: string;
+            /** @enum {string} */
+            state?: "planned" | "done";
+            rule?: string;
+            date?: string;
+            notes?: string;
+            meter?: string;
+            /** Format: double */
+            reading?: number;
+            cost?: components["schemas"]["MaintenanceCostInput"];
             changeId: string;
         };
         EditProfileRequest: {
@@ -5236,6 +5813,8 @@ export interface components {
             allDay: boolean;
             recurring: boolean;
             moved: boolean;
+            /** @description Computed from another source (birthdays), not a stored event. It has no event id and cannot be opened, edited, invited to or exported. */
+            derived?: boolean;
         };
         CalendarOccurrences: {
             occurrences: components["schemas"]["CalendarOccurrence"][];
@@ -5910,6 +6489,109 @@ export interface components {
             atMs: number;
             /** Format: int64 */
             splitMs: number;
+        };
+        WakeDay: {
+            /** @description Minutes after midnight */
+            nearly: number;
+            wake: number;
+            bedtime: number;
+        };
+        WakeSchedule: {
+            id: string;
+            subjectId: string;
+            label: string;
+            icon: string;
+            color: string;
+            homeZone: string;
+            travelZone?: string;
+            /** @description Keys 0 for Monday to 6 for Sunday. */
+            days: {
+                [key: string]: components["schemas"]["WakeDay"];
+            };
+            exceptions?: {
+                [key: string]: components["schemas"]["WakeDay"];
+            };
+            canEdit: boolean;
+        };
+        WakeScheduleList: {
+            schedules: components["schemas"]["WakeSchedule"][];
+        };
+        SaveWakeScheduleRequest: {
+            subjectId: string;
+            label: string;
+            icon: string;
+            color: string;
+            homeZone: string;
+            /** @description Empty turns travel mode off */
+            travelZone?: string;
+            days: {
+                [key: string]: components["schemas"]["WakeDay"];
+            };
+        };
+        WakeState: {
+            scheduleId: string;
+            label: string;
+            icon: string;
+            color: string;
+            /** @enum {string} */
+            state: "stay" | "nearly" | "up";
+            /** @enum {string} */
+            symbol: "moon" | "sunrise" | "sun";
+            words: string;
+            zone: string;
+            minute: number;
+            /** Format: date-time */
+            changeAt: string;
+        };
+        TimelineBlock: {
+            /** @description Minutes after midnight */
+            start: number;
+            /** @description Minutes after midnight; at or before start runs overnight */
+            end: number;
+            label: string;
+            emoji?: string;
+            color?: string;
+            routineId?: string;
+        };
+        Timeline: {
+            id: string;
+            ownerId: string;
+            name: string;
+            zone: string;
+            /** @enum {string} */
+            audience: "private" | "group";
+            rev: number;
+            blocks: components["schemas"]["TimelineBlock"][];
+            nextBlocks?: components["schemas"]["TimelineBlock"][];
+            /** Format: date-time */
+            nextFrom?: string;
+            canEdit: boolean;
+        };
+        TimelineList: {
+            timelines: components["schemas"]["Timeline"][];
+        };
+        SaveTimelineRequest: {
+            name: string;
+            zone: string;
+            shared?: boolean;
+            applyNow?: boolean;
+            blocks: components["schemas"]["TimelineBlock"][];
+        };
+        SetTimelineAssignmentRequest: {
+            weekdays: number[];
+        };
+        TimelineAssignments: {
+            assignments: {
+                [key: string]: number[];
+            };
+        };
+        TimelineNow: {
+            timelineId?: string;
+            name?: string;
+            zone: string;
+            minute: number;
+            current?: components["schemas"]["TimelineBlock"];
+            next?: components["schemas"]["TimelineBlock"];
         };
         RecipeIngredient: {
             group?: string;
@@ -8263,6 +8945,44 @@ export interface operations {
             };
         };
     };
+    serverHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerHealth"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account is not a Server Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     serverStatus: {
         parameters: {
             query?: never;
@@ -9337,6 +10057,483 @@ export interface operations {
                 };
             };
             /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMaintenanceAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAssetList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createMaintenanceAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMaintenanceAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description The asset. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAsset"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMaintenanceAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The asset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAssetDetail"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editMaintenanceAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditMaintenanceAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description The asset after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAsset"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createMaintenanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMaintenanceRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRule"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMaintenanceRuleEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMaintenanceRuleEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRule"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addMaintenanceReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMaintenanceReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description The reading. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceReading"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    logMaintenanceService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogMaintenanceServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description The history line. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceEntry"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -17871,6 +19068,910 @@ export interface operations {
             };
             /** @description Not found, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listWakeSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeScheduleList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Wake Up Clock is switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createWakeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWakeScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeSchedule"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Wake Up Clock is switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWakeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeSchedule"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Wake Up Clock is switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveWakeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWakeScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeSchedule"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Wake Up Clock is switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireWakeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Wake Up Clock is switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    wakeClockNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeState"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Wake Up Clock is switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    overrideWakeDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                scheduleId: string;
+                /** @description A local date such as 2026-12-25. */
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeDay"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeSchedule"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Wake Up Clock is switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTimelines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTimelineRequest"];
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    timelineNow: {
+        parameters: {
+            query?: {
+                /** @description A member id or display and a name. Defaults to me. */
+                subject?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineNow"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTimelineRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTimelineAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineAssignments"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTimelineAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

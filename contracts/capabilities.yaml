@@ -86,6 +86,15 @@ areas:
   - id: profiles
     label: "Profiles"
     actions: [view, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share, manage_area]
+  # Maintenance (S27, spec 06AE to 06AH). Costs are their own area so removing
+  # cost access hides every amount while the service history stays. Preset
+  # values are Proposed: adults look after and see costs, everyone else views.
+  - id: maintenance
+    label: "Maintenance"
+    actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+  - id: maintenance_costs
+    label: "Maintenance costs"
+    actions: [view, create_shared, edit_shared, delete_shared, restore, manage_area]
   - id: rewards
     label: "Rewards and stars"
     actions: [view, view_all, request, approve, adjust, manage_catalog, manage_area]
@@ -98,6 +107,12 @@ areas:
   - id: timers
     label: "Timers and stopwatches"
     actions: [view, create_personal, create_shared, edit_shared, manage_area]
+  - id: timelines
+    label: "Timelines"
+    actions: [view, create_personal, create_shared, assign, manage_area]
+  - id: wakeclock
+    label: "Wake Up Clock"
+    actions: [view, create_shared, edit_shared, manage_area]
   - id: recipes
     label: "Recipes"
     actions: [view, create_personal, create_shared, edit_shared, manage_area]
@@ -122,8 +137,12 @@ presets:
       tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       tools: [view]
       timers: [view, create_personal, create_shared, edit_shared]
+      timelines: [view, create_personal, create_shared, assign]
+      wakeclock: [view, create_shared, edit_shared]
       recipes: [view, create_personal, create_shared, edit_shared]
       profiles: [view, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
+      maintenance: [view, create_shared, edit_own, edit_shared, delete_own, restore]
+      maintenance_costs: [view, create_shared, edit_shared, restore]
       rewards: [view, view_all, request, approve, adjust, manage_catalog]
       chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       shopping: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, restore]
@@ -138,8 +157,11 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view, create_personal]
+      wakeclock: [view]
       recipes: [view, create_personal]
       profiles: [view, create_personal, edit_own, delete_own]
+      maintenance: [view]
       rewards: [view, request]
       chores: [view, complete, edit_own, delete_own, restore]
       shopping: [view, interact, edit_own, delete_own, restore]
@@ -154,8 +176,11 @@ presets:
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view]
+      wakeclock: [view]
       recipes: [view]
       profiles: [view, create_personal, edit_own, delete_own]
+      maintenance: [view]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]
@@ -170,8 +195,11 @@ presets:
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view]
+      wakeclock: [view]
       recipes: [view]
       profiles: [view]
+      maintenance: [view]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view]
@@ -184,8 +212,11 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view, create_personal]
+      wakeclock: [view]
       recipes: [view, create_personal]
       profiles: [view, create_personal, edit_own, delete_own]
+      maintenance: [view]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]

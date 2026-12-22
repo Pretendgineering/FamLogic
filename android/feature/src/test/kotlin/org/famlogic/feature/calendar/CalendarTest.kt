@@ -124,6 +124,17 @@ class CalendarTest {
         rule.onNodeWithText("You cannot change that.").assertExists()
     }
 
+    @Test fun `a birthday from profiles is listed but cannot be opened`() {
+        val birthday = cedarOccurrences[0].copy(eventId = "", title = "Mira's birthday", derived = true)
+        val m = model(FakeCalendar(occurrences = listOf(birthday)), CalView.Agenda)
+        show(m)
+        rule.waitForIdle()
+        shown("Mira's birthday", 1)
+        rule.onNodeWithText("Mira's birthday").performClick()
+        rule.waitForIdle()
+        assertNull(m.state.value.editing)
+    }
+
     @Test fun `the agenda lists only days that have events`() {
         val m = model(FakeCalendar(), CalView.Agenda)
         show(m)

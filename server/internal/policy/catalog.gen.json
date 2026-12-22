@@ -187,6 +187,32 @@
       ]
     },
     {
+      "id": "maintenance",
+      "label": "Maintenance",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "maintenance_costs",
+      "label": "Maintenance costs",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "rewards",
       "label": "Rewards and stars",
       "actions": [
@@ -230,6 +256,27 @@
       "actions": [
         "view",
         "create_personal",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "timelines",
+      "label": "Timelines",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "assign",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "wakeclock",
+      "label": "Wake Up Clock",
+      "actions": [
+        "view",
         "create_shared",
         "edit_shared",
         "manage_area"
@@ -310,6 +357,17 @@
           "create_shared",
           "edit_shared"
         ],
+        "timelines": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "assign"
+        ],
+        "wakeclock": [
+          "view",
+          "create_shared",
+          "edit_shared"
+        ],
         "recipes": [
           "view",
           "create_personal",
@@ -326,6 +384,20 @@
           "delete_shared",
           "restore",
           "share"
+        ],
+        "maintenance": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
+        "maintenance_costs": [
+          "view",
+          "create_shared",
+          "edit_shared",
+          "restore"
         ],
         "rewards": [
           "view",
@@ -398,6 +470,13 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view",
+          "create_personal"
+        ],
+        "wakeclock": [
+          "view"
+        ],
         "recipes": [
           "view",
           "create_personal"
@@ -407,6 +486,9 @@
           "create_personal",
           "edit_own",
           "delete_own"
+        ],
+        "maintenance": [
+          "view"
         ],
         "rewards": [
           "view",
@@ -460,6 +542,12 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view"
+        ],
+        "wakeclock": [
+          "view"
+        ],
         "recipes": [
           "view"
         ],
@@ -468,6 +556,9 @@
           "create_personal",
           "edit_own",
           "delete_own"
+        ],
+        "maintenance": [
+          "view"
         ],
         "rewards": [
           "view",
@@ -511,10 +602,19 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view"
+        ],
+        "wakeclock": [
+          "view"
+        ],
         "recipes": [
           "view"
         ],
         "profiles": [
+          "view"
+        ],
+        "maintenance": [
           "view"
         ],
         "rewards": [
@@ -558,6 +658,13 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view",
+          "create_personal"
+        ],
+        "wakeclock": [
+          "view"
+        ],
         "recipes": [
           "view",
           "create_personal"
@@ -567,6 +674,9 @@
           "create_personal",
           "edit_own",
           "delete_own"
+        ],
+        "maintenance": [
+          "view"
         ],
         "rewards": [
           "view",

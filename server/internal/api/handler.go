@@ -102,12 +102,18 @@ type Deps struct {
 	Tasks TaskService
 	// Profiles serves profile cards and their sections. Nil leaves them off.
 	Profiles ProfileService
+	// Maintenance serves assets, service rules, history and meter readings. Nil leaves them off.
+	Maintenance MaintenanceService
 	// Vault serves the vault folder's editor and review list. Nil leaves them off.
 	Vault VaultService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
 	// Timers serves timers and stopwatches. Nil leaves them off.
 	Timers TimerService
+	// Timelines serves timelines. Nil leaves them off.
+	Timelines TimelineService
+	// WakeClock serves the Wake Up Clock. Nil leaves it off.
+	WakeClock WakeClockService
 	// Recipes serves recipes. Nil leaves them off.
 	Recipes RecipeService
 	// Tools serves the tool catalog and shortcuts. Nil leaves them off.
@@ -186,6 +192,9 @@ func Handler(d Deps) http.Handler {
 			profileRoutes(mux, d.Identity, d.Groups, d.Profiles)
 			contactRoutes(mux, d.Identity, d.Groups, d.Profiles)
 		}
+		if d.Maintenance != nil && d.Groups != nil {
+			maintenanceRoutes(mux, d.Identity, d.Groups, d.Maintenance)
+		}
 		if d.Vault != nil && d.Groups != nil {
 			vaultRoutes(mux, d.Identity, d.Groups, d.Vault)
 		}
@@ -194,6 +203,12 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Timers != nil && d.Groups != nil {
 			timerRoutes(mux, d.Identity, d.Groups, d.Timers)
+		}
+		if d.Timelines != nil && d.Groups != nil {
+			timelineRoutes(mux, d.Identity, d.Groups, d.Timelines)
+		}
+		if d.WakeClock != nil && d.Groups != nil {
+			wakeRoutes(mux, d.Identity, d.Groups, d.WakeClock)
 		}
 		if d.Recipes != nil && d.Groups != nil {
 			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes)

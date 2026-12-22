@@ -37,6 +37,30 @@ func serverConsoleRoutes(mux *http.ServeMux, id Identity, c ServerConsole) {
 		}
 		writeJSON(w, http.StatusOK, out)
 	}
+	// The Home tile's one line: Server Admins only, no Server Admin Mode, and
+	// nothing but whether something needs attention. The sentences stay behind
+	// Server Admin Mode on the status call.
+	mux.HandleFunc("GET /v1/server/health", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		admin, err := id.IsServerAdmin(r.Context(), p.AccountID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		if !admin {
+			writeError(w, http.StatusForbidden, "only Server Admins can see this")
+			return
+		}
+		st, err := c.Status(r.Context())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		out := ServerHealth{State: "ok", ProblemCount: len(st.Problems), NewestBackupAt: st.NewestBackupAt}
+		if len(st.Problems) > 0 {
+			out.State = "attention"
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
 	mux.HandleFunc("GET /v1/server/status", elevatedOnly(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		send(w, r)
 	}))
