@@ -47,6 +47,7 @@ await page.route('**/v1/**', (route) => {
   const body = req.method() === 'GET' || req.method() === 'DELETE' ? {} : req.postDataJSON?.() ?? {};
   const p = u.pathname;
   if (p === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+  if (p === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: ['maintenance', 'recipes', 'meals', 'pantry', 'tools', 'profiles'].map((area) => ({ area, action: 'view', allowed: true, source: 'preset' })) });
   if (p === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, archived: false, suspended: false, deletionState: '' }] });
   if (p === '/v1/unread') return json({ counts: {} });
   if (p.endsWith('/open')) return route.fulfill({ status: 204 });
@@ -81,7 +82,7 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/a1/services') { calls.push(`service ${body.title} ${body.cost?.cents}`); history = [{ id: 'e1', asset: 'a1', rule: '', state: 'done', title: body.title, date: '2026-12-22', notes: '', cost: { id: 'c1', cents: body.cost.cents, currency: 'USD', kind: 'actual', note: '' } }]; return json(history[0], 201); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/maintenance');
 const box = page.locator('section.card:has(h2:text("Maintenance"))');
 await box.waitFor();
 await box.locator('text=Nothing here yet').waitFor();

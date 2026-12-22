@@ -1,0 +1,53 @@
+// The screens under Groups. Groups shows a short list of them; each opens on its own
+// screen at #/groups/<id>, so the page stays short and the back button works. The list is
+// permission-aware: a person sees a feature only when the server lets them view it.
+// A screen hiding something is never the control; the server still decides every action.
+export type FeatureId = 'people' | 'tools' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'vault' | 'server' | 'appearance';
+
+export interface Feature {
+  id: FeatureId;
+  label: string;
+  hint: string;
+  /** The permission area whose view action decides; none means everyone in the group. */
+  area?: string;
+  admin?: 'group' | 'server';
+}
+
+export const features: Feature[] = [
+  { id: 'people', label: 'People', hint: 'Who is in this group, invitations and roles' },
+  { id: 'meals', label: 'Meal plan', hint: 'Plan the week and send shopping to a checklist', area: 'meals' },
+  { id: 'recipes', label: 'Recipes', hint: 'Keep and scale recipes', area: 'recipes' },
+  { id: 'pantry', label: 'Pantry', hint: 'What is on hand', area: 'pantry' },
+  { id: 'tools', label: 'Tools', hint: 'Timers, timelines and more', area: 'tools' },
+  { id: 'profiles', label: 'Profiles', hint: 'People and pets in the family', area: 'profiles' },
+  { id: 'contacts', label: 'Contacts', hint: 'Shared address book' },
+  { id: 'maintenance', label: 'Maintenance', hint: 'Home, vehicles and renewals', area: 'maintenance' },
+  { id: 'vault', label: 'Vault', hint: 'Sealed family documents', admin: 'group' },
+  { id: 'server', label: 'This server', hint: 'Backups and health', admin: 'server' },
+  { id: 'appearance', label: 'Appearance', hint: 'View, theme and colors' },
+];
+
+export interface Viewer {
+  isGroupAdmin: boolean;
+  serverAdmin: boolean;
+  /** `area` names the person may view, from their effective permissions. */
+  viewable: Set<string>;
+}
+
+export function visibleFeatures(v: Viewer): Feature[] {
+  return features.filter((f) => {
+    if (f.admin === 'group') return v.isGroupAdmin;
+    if (f.admin === 'server') return v.serverAdmin;
+    if (f.area) return v.isGroupAdmin || v.viewable.has(f.area);
+    return true;
+  });
+}
+
+/** The feature a location hash names (#/groups/pantry), or null for the list itself. */
+export function featureFromHash(hash: string): FeatureId | null {
+  const m = hash.replace(/^#\/?/, '').split(/[?]/)[0].split('/');
+  if (m[0] !== 'groups' || !m[1]) return null;
+  return features.find((f) => f.id === m[1])?.id ?? null;
+}
+
+export const featureHash = (id: FeatureId) => `#/groups/${id}`;

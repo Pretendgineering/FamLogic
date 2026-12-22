@@ -36,6 +36,9 @@
     }
   });
 
+  // Only a Group Admin sees tools that are off or not built; everyone else sees what they can use.
+  const shownTools = $derived(group.isGroupAdmin ? list : list.filter((t) => t.available && t.enabled));
+
   async function act(key: string, fn: () => Promise<unknown>) {
     busy = key;
     error = '';
@@ -54,7 +57,7 @@
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   <p class="quiet">{toolCount(list)}</p>
   <ul class="list">
-    {#each list as t (t.id)}
+    {#each shownTools as t (t.id)}
       <li class="tool">
         <div class="grow">
           <div class="title">{t.label}</div>

@@ -66,7 +66,7 @@ await page.route('**/v1/**', (route) => {
   }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' });
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/pantry');
 await page.waitForSelector('.pantry .row >> text=Flour');
 check((await page.locator('.pantry .row').first().textContent()).includes('500 g'), 'the stock list shows 500 g');
 await page.click('.pantry button:has-text("Record a purchase")');
@@ -81,6 +81,8 @@ await page.fill('dialog[open] label:has-text("How much") input', '100');
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('.pantry .row >> text=650 g');
 check(calls.includes('ADJ used -100'), 'using stock sends a negative change with its reason');
+await page.goto(base + '#/groups/meals');
+await page.waitForSelector('.meals .send select');
 await page.selectOption('.meals .send select', 'tk1');
 await page.click('.meals button:has-text("Send the week to the checklist")');
 await page.waitForSelector('.meals [role=status] >> text=Added 1');

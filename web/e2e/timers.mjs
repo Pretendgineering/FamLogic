@@ -61,7 +61,7 @@ await page.route('**/v1/**', (route) => {
   }
   return route.abort();
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/tools');
 await page.getByRole('button', { name: 'Open Timers and stopwatches' }).click();
 await page.waitForSelector('.timers .card');
 const box = page.locator('section[aria-label=Timers]');

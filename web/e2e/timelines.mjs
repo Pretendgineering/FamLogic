@@ -54,7 +54,7 @@ await page.route('**/v1/**', (route) => {
   if (rest.startsWith('tl1/assignments/') && req.method() === 'PUT') { calls.push('days ' + JSON.stringify(req.postDataJSON().weekdays)); return route.fulfill({ status: 204 }); }
   return route.abort();
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/tools');
 await page.click('button:has-text("Open Timelines")');
 await page.waitForSelector('text=No timelines yet');
 await page.click('button:has-text("New timeline")');
