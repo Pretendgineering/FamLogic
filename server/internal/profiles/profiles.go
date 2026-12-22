@@ -46,10 +46,15 @@ const (
 	KindSizes    = "sizes"    // clothing and shoe sizes, with a last-updated time
 	KindGifts    = "gifts"    // gift ideas, hidden from the subject
 	KindCustom   = "custom"
+
+	// Kinds for pets (06AQ).
+	KindIdentity = "identity" // breed, sex, microchip, adoption date
+	KindFeeding  = "feeding"  // diet, portions, walks, instructions
+	KindVet      = "vet"      // vet, vaccinations, insurance (sealed)
 )
 
 var kinds = map[string]bool{KindContact: true, KindFamily: true, KindHealth: true, KindSchool: true, KindLikes: true,
-	KindRoutines: true, KindSizes: true, KindGifts: true, KindCustom: true}
+	KindRoutines: true, KindSizes: true, KindGifts: true, KindCustom: true, KindIdentity: true, KindFeeding: true, KindVet: true}
 
 // Errors, safe to show.
 var (
@@ -69,6 +74,8 @@ type Person struct {
 	Emoji         string
 	Color         string // #rrggbb or empty
 	Member        string // membership id once an account is linked, else empty
+	Species       string // empty for a person; set for a pet (06AQ)
+	Memorial      bool   // a pet remembered: history kept, care stopped
 	Mine          bool   // this card is the reader's own
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -168,6 +175,7 @@ type CardInput struct {
 	Birthday      string
 	Emoji         string
 	Color         string
+	Species       string // a pet's species; empty for a person
 }
 
 func (in CardInput) check() error {
@@ -187,6 +195,8 @@ func (in CardInput) checkRest() error {
 		return fmt.Errorf("%w: a birthday looks like 2016-04-09, or --04-09 without the year", ErrBad)
 	case !validText(in.Emoji, 16):
 		return fmt.Errorf("%w: an icon is one emoji", ErrBad)
+	case !validText(in.Species, 40):
+		return fmt.Errorf("%w: a species is up to 40 characters", ErrBad)
 	case !validColor(in.Color):
 		return fmt.Errorf("%w: a colour looks like #3366aa", ErrBad)
 	}
@@ -239,7 +249,7 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Person, 
 	res, err := s.Records.CreateGranted(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassShared,
 		Audience: policy.Audience{Kind: policy.AudienceEveryone},
 		Payload: map[string]any{"type": typePerson, "name": strings.TrimSpace(in.Name), "preferred_name": in.PreferredName,
-			"pronouns": in.Pronouns, "birthday": in.Birthday, "emoji": in.Emoji, "color": in.Color, "member": in.Member},
+			"pronouns": in.Pronouns, "birthday": in.Birthday, "emoji": in.Emoji, "color": in.Color, "member": in.Member, "species": strings.TrimSpace(in.Species), "memorial": false},
 		ChangeID: in.ChangeID}, grant)
 	if err != nil {
 		return Person{}, err
@@ -282,7 +292,7 @@ func personOf(r records.Record, me string) Person {
 	m := str(r.Payload, "member")
 	return Person{ID: r.ID, Revision: r.Revision, Name: str(r.Payload, "name"), PreferredName: str(r.Payload, "preferred_name"),
 		Pronouns: str(r.Payload, "pronouns"), Birthday: str(r.Payload, "birthday"), Emoji: str(r.Payload, "emoji"),
-		Color: str(r.Payload, "color"), Member: m, Mine: m != "" && m == me, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		Color: str(r.Payload, "color"), Member: m, Species: str(r.Payload, "species"), Memorial: r.Payload["memorial"] == true, Mine: m != "" && m == me, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func sectionOf(r records.Record) Section {
@@ -383,7 +393,7 @@ func (s *Service) card(ctx context.Context, a Actor, id string) (Person, string,
 
 // EditInput names what changes on a card; nil leaves a field alone.
 type EditInput struct {
-	Name, PreferredName, Pronouns, Birthday, Emoji, Color *string
+	Name, PreferredName, Pronouns, Birthday, Emoji, Color, Species *string
 }
 
 // Edit changes a card. A stale base revision is merged with newer changes.
@@ -395,7 +405,7 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Edi
 	if err := s.canEdit(ctx, a, me, p); err != nil {
 		return Person{}, err
 	}
-	merged := CardInput{Name: p.Name, PreferredName: p.PreferredName, Pronouns: p.Pronouns, Birthday: p.Birthday, Emoji: p.Emoji, Color: p.Color}
+	merged := CardInput{Name: p.Name, PreferredName: p.PreferredName, Pronouns: p.Pronouns, Birthday: p.Birthday, Emoji: p.Emoji, Color: p.Color, Species: p.Species}
 	patch := map[string]any{}
 	set := func(dst *string, v *string, key string) {
 		if v != nil {
@@ -413,6 +423,7 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Edi
 	set(&merged.Birthday, in.Birthday, "birthday")
 	set(&merged.Emoji, in.Emoji, "emoji")
 	set(&merged.Color, in.Color, "color")
+	set(&merged.Species, in.Species, "species")
 	if err := merged.check(); err != nil {
 		return Person{}, err
 	}
@@ -641,7 +652,7 @@ func without(in []string, drop string) []string {
 // eligible member except its subject.
 func (s *Service) defaultAudience(ctx context.Context, a Actor, kind string, p Person, me string) (policy.Audience, error) {
 	switch kind {
-	case KindHealth:
+	case KindHealth, KindVet:
 		mgr, err := s.managers(ctx, a.GroupID)
 		if err != nil {
 			return policy.Audience{}, err
@@ -735,7 +746,7 @@ func (s *Service) AddSection(ctx context.Context, a Actor, personID string, in S
 		return Section{}, err
 	}
 	class := records.ClassShared
-	if in.Kind == KindHealth {
+	if in.Kind == KindHealth || in.Kind == KindVet {
 		class = records.ClassSensitive
 	}
 	res, err := s.Records.CreateGranted(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud,
