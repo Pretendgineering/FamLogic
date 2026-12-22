@@ -9,6 +9,8 @@
   import SignedIn from './screens/SignedIn.svelte';
   import Join from './screens/Join.svelte';
   import { parseJoinToken } from './lib/join';
+  import { parseGuestToken } from './lib/guest';
+  import Guest from './screens/Guest.svelte';
   import { parseCareSecret } from './lib/care';
   import CareCardPage from './screens/CareCardPage.svelte';
   import Appearance from './screens/Appearance.svelte';
@@ -33,6 +35,9 @@
   const careSecret = parseCareSecret(location.hash);
   let joinToken = $state<string | null>(parseJoinToken(location.hash));
 
+  // A guest link is a page of its own: it asks the server nothing but that page.
+  const guestToken = parseGuestToken(location.hash);
+  const guestApi = new Api(undefined, () => null);
   const api = new Api(undefined, () => token);
   const device = deviceName(navigator.userAgent);
 
@@ -103,10 +108,15 @@
   }
 
   onMount(() => {
-    if (!careSecret) void start();
+    if (!guestToken && !careSecret) void start();
   });
 </script>
 
+{#if guestToken}
+  <main>
+    <Guest api={guestApi} secret={guestToken} />
+  </main>
+{:else}
 <main>
   <header>
     <h1>{appName}</h1>
@@ -144,6 +154,7 @@
     <SignedIn {api} me={view.me} onSignOut={signOut} />
   {/if}
 </main>
+{/if}
 
 <style>
   main {
