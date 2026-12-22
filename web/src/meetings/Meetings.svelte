@@ -10,6 +10,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import Polls from '../polls/Polls.svelte';
   import { newChangeId } from '../lib/ids';
 
   let { api, group, members = [], refresh = 0 }: { api: Api; group: GroupMembership; members?: Member[]; refresh?: number } = $props();
@@ -175,6 +176,8 @@
         <Button variant="secondary" disabled={step >= current.items.length - 1} onclick={() => go(step + 1)}>Next topic</Button>
       </div>
     {/if}
+    <h4>Votes</h4>
+    {#key current.id}<Polls {api} {group} hostId={current.id} {members} />{/key}
     {#if current.state === 'ended'}
       <h4>Minutes</h4>
       <p class="minutes">{current.minutes || 'No minutes were written.'}</p>
