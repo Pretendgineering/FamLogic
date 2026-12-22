@@ -80,6 +80,13 @@ type Settings struct {
 	Advance string `json:"advance"`
 	// SkipUnavailable passes over a member who is away on the occurrence's date.
 	SkipUnavailable bool `json:"skipUnavailable"`
+	// Bonus is an optional extra for an open chore: it starts at Base stars, grows
+	// by Step every EveryMin minutes after the start up to Max, and is locked in
+	// when someone claims it. Paying it out needs an adult's approval (rewards).
+	BonusBase, BonusStep, BonusEveryMin, BonusMax int
+	// FallbackAfterMin hands an unclaimed open chore to the next person in the
+	// order after this long (0 never).
+	FallbackAfterMin int
 }
 
 // Completion is one counted (or undone) completion.
@@ -91,6 +98,9 @@ type Completion struct {
 	OnBehalf bool   `json:"onBehalf"`
 	Note     string `json:"note,omitempty"`
 	At       string `json:"at"`
+	// BonusStars is the bonus this completion earned (open chores), not yet paid:
+	// paying it is an adult's approval in the rewards ledger.
+	BonusStars int `json:"bonusStars,omitempty"`
 }
 
 // Entry is one line of an occurrence's history.
@@ -108,6 +118,10 @@ type Occurrence struct {
 	Title    string `json:"title"`
 	Key      string `json:"key"`
 	Assignee string `json:"assignee,omitempty"`
+	// Bonus is the bonus on offer now, or the amount locked in by a claim.
+	Bonus int `json:"bonus,omitempty"`
+	// AssignedVia is "claim" or "fallback" when the assignee did not come from the settings.
+	AssignedVia string `json:"assignedVia,omitempty"`
 	// SubstituteFor names whose turn it was when someone else is doing it this time.
 	SubstituteFor string      `json:"substituteFor,omitempty"`
 	Status        string      `json:"status"`
@@ -180,6 +194,23 @@ func (in Settings) check() error {
 	}
 	if in.Mode == ModeIndividual && len(in.Members) == 0 {
 		return fmt.Errorf("%w: choose who does their own copy", ErrBad)
+	}
+	for _, v := range []int{in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax} {
+		if v < 0 || v > 10000 {
+			return fmt.Errorf("%w: a bonus is 0 to 10000 stars", ErrBad)
+		}
+	}
+	if in.BonusStep > 0 && in.BonusEveryMin == 0 {
+		return fmt.Errorf("%w: say how often the bonus grows", ErrBad)
+	}
+	if in.BonusMax != 0 && in.BonusMax < in.BonusBase {
+		return fmt.Errorf("%w: the most it can reach is below where it starts", ErrBad)
+	}
+	if (in.BonusBase|in.BonusStep|in.BonusMax) > 0 && in.Mode != ModeOpen {
+		return fmt.Errorf("%w: only an open chore can carry a bonus", ErrBad)
+	}
+	if in.FallbackAfterMin != 0 && (in.Mode != ModeOpen || len(in.Members) == 0 || in.FallbackAfterMin < 1 || in.FallbackAfterMin >= in.DueAfterMin) {
+		return fmt.Errorf("%w: falling back needs an open chore with named people, and a time before its deadline", ErrBad)
 	}
 	if in.Advance != "schedule" && in.Advance != "completion" {
 		return fmt.Errorf("%w: the turn passes by schedule or by completion", ErrBad)
@@ -254,12 +285,13 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 		skip = 1
 	}
 	now := ts(s.now())
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (chore_id) DO UPDATE SET mode = excluded.mode, members = excluded.members, zone = excluded.zone, start = excluded.start,
 		  rule = excluded.rule, opens_before_min = excluded.opens_before_min, due_after_min = excluded.due_after_min, weights = excluded.weights,
-		  advance = excluded.advance, skip_unavailable = excluded.skip_unavailable, retired_at = NULL, updated_at = excluded.updated_at`,
-		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, me, now, now)
+		  advance = excluded.advance, skip_unavailable = excluded.skip_unavailable, bonus_base = excluded.bonus_base, bonus_step = excluded.bonus_step,
+		  bonus_every_min = excluded.bonus_every_min, bonus_max = excluded.bonus_max, fallback_after_min = excluded.fallback_after_min, retired_at = NULL, updated_at = excluded.updated_at`,
+		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax, in.FallbackAfterMin, me, now, now)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -302,8 +334,8 @@ func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings,
 	var members, weights string
 	var retired sql.NullString
 	var skip int
-	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable FROM chore_settings WHERE chore_id = ?`, taskID).
-		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip)
+	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min FROM chore_settings WHERE chore_id = ?`, taskID).
+		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip, &in.BonusBase, &in.BonusStep, &in.BonusEveryMin, &in.BonusMax, &in.FallbackAfterMin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, ErrNotFound
 	}
@@ -441,7 +473,7 @@ func (s *Service) Sweep(ctx context.Context) error {
 			}
 		}
 	}
-	return nil
+	return s.fallbacks(ctx)
 }
 
 // Loop sweeps for missed occurrences every interval until ctx ends. The sweep
