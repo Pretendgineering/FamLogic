@@ -61,7 +61,50 @@
       },
       "empty": "Nothing to do right now",
       "denied": "You cannot see tasks in this group",
-      "easy": true
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "calendar",
+      "label": "Upcoming events",
+      "module": "calendar",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The next event and when it starts",
+        "2x2": "The next three events with their days and times",
+        "4x2": "The next five events with their days and times"
+      },
+      "empty": "No events coming up",
+      "denied": "You cannot see the calendar in this group",
+      "easy": true,
+      "source": true,
+      "settings": [
+        {
+          "key": "days",
+          "label": "Look ahead",
+          "type": "choice",
+          "default": "14",
+          "options": [
+            {
+              "value": "7",
+              "label": "A week"
+            },
+            {
+              "value": "14",
+              "label": "Two weeks"
+            },
+            {
+              "value": "30",
+              "label": "A month"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "server.health",
@@ -94,7 +137,16 @@
       },
       "empty": "No notices right now",
       "denied": "You cannot see the board in this group",
-      "easy": true
+      "easy": true,
+      "source": true,
+      "settings": [
+        {
+          "key": "board",
+          "label": "Board",
+          "type": "string",
+          "default": ""
+        }
+      ]
     },
     {
       "id": "feed",
@@ -111,7 +163,8 @@
       },
       "empty": "No posts yet",
       "denied": "You cannot see the feed in this group",
-      "easy": true
+      "easy": true,
+      "source": true
     },
     {
       "id": "note",

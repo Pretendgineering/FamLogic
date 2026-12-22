@@ -47,7 +47,7 @@ func TestHomeLayouts(t *testing.T) {
 		return "/v1/groups/" + g + "/home?surface=" + surface + "&mode=" + mode
 	}
 	good := map[string]any{"baseVersion": 0, "columns": 4, "pageRows": 4, "items": []map[string]any{
-		{"id": "c1", "tile": "clock", "w": 2, "h": 2, "col": 0, "row": 0},
+		{"id": "c1", "tile": "clock", "w": 2, "h": 2, "col": 0, "row": 0, "settings": map[string]any{"hour24": true}},
 		{"id": "n1", "tile": "note", "w": 2, "h": 1, "col": 2, "row": 0},
 	}}
 
@@ -78,7 +78,7 @@ func TestHomeLayouts(t *testing.T) {
 	rec = do(h, "GET", url(cedar.GroupID, "phone", "standard"), jt.Token, nil)
 	var got HomeLayout
 	json.Unmarshal(rec.Body.Bytes(), &got)
-	if rec.Code != 200 || got.Version != 1 || got.Items[0].Id != "c1" {
+	if rec.Code != 200 || got.Version != 1 || got.Items[0].Id != "c1" || got.Items[0].Settings == nil || (*got.Items[0].Settings)["hour24"] != true || got.Items[1].Settings != nil {
 		t.Fatalf("read: %d %s", rec.Code, rec.Body.String())
 	}
 
@@ -130,6 +130,8 @@ func TestHomeRefusesInvalidLayouts(t *testing.T) {
 		"too many columns":    {Columns: 9, PageRows: 4},
 		"page too short":      {Columns: 4, PageRows: 1},
 		"missing instance id": {Columns: 4, PageRows: 4, Items: []homelayout.Item{item("", "clock", 1, 1, 0, 0)}},
+		"unknown setting":     {Columns: 4, PageRows: 4, Items: []homelayout.Item{{ID: "a", Tile: "clock", W: 1, H: 1, Settings: map[string]any{"nope": 1}}}},
+		"source off a tile":   {Columns: 4, PageRows: 4, Items: []homelayout.Item{{ID: "a", Tile: "clock", W: 1, H: 1, Settings: map[string]any{"source": map[string]any{"mode": "all"}}}}},
 	}
 	for name, l := range bad {
 		if err := s.Validate(l); err == nil {
@@ -143,6 +145,13 @@ func TestHomeRefusesInvalidLayouts(t *testing.T) {
 	}}
 	if err := s.Validate(ok); err != nil {
 		t.Errorf("a layout using the last column was refused: %v", err)
+	}
+	withSettings := homelayout.Layout{Columns: 4, PageRows: 4, Items: []homelayout.Item{
+		{ID: "a", Tile: "clock", W: 1, H: 1, Settings: map[string]any{"hour24": true}},
+		{ID: "b", Tile: "board", W: 2, H: 2, Col: 2, Settings: map[string]any{"source": map[string]any{"mode": "groups", "groups": []any{"g1"}}}},
+	}}
+	if err := s.Validate(withSettings); err != nil {
+		t.Errorf("settings were refused: %v", err)
 	}
 }
 
@@ -191,8 +200,8 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 			}
 		}
 	}
-	if !have["feed"] || !have["board"] {
-		t.Fatalf("family overview should start with the feed and the board: %v", have)
+	if !have["feed"] || !have["board"] || !have["calendar"] {
+		t.Fatalf("family overview should start with the calendar, the feed and the board: %v", have)
 	}
 	rec = do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", rt.Token, nil)
 	st = HomeStarters{}
@@ -202,7 +211,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	}
 	for _, tpl := range st.Templates {
 		for _, x := range tpl.Tiles {
-			if x.Tile != "clock" && x.Tile != "group.summary" && x.Tile != "tasks.mine" && x.Tile != "board" && x.Tile != "feed" {
+			if x.Tile != "clock" && x.Tile != "group.summary" && x.Tile != "tasks.mine" && x.Tile != "board" && x.Tile != "feed" && x.Tile != "calendar" {
 				t.Fatalf("template %s kept %s, which is not built", tpl.Id, x.Tile)
 			}
 		}

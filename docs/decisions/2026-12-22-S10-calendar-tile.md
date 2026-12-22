@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 8 (Proposed engineering choice): the calendar Home tile is the catalog id `calendar` (as the starter templates already name it), shows upcoming events, and supports Look ahead and Data source. | Spec 06D and 03K implementation notes; `contracts/tiles.yaml` |

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { Api, ApiError, type GroupMembership, type HomeStarters } from '../api/client';
+  import { usable } from '../lib/groups';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
@@ -16,14 +17,17 @@
   import ServerHealth from './tiles/ServerHealth.svelte';
   import FeedTile from './tiles/FeedTile.svelte';
   import BoardTile from './tiles/BoardTile.svelte';
+  import NoteTile from './tiles/NoteTile.svelte';
+  import UpcomingEvents from './tiles/UpcomingEvents.svelte';
+  import TileSettings from './TileSettings.svelte';
+  import { sourceGroups, sourceOf } from './source';
 
-  let { api, group, unread, refresh = 0, serverAdmin = false }: { api: Api; group: GroupMembership; unread: number; refresh?: number; serverAdmin?: boolean } = $props();
+  let { api, group, groups = [], unread, refresh = 0, serverAdmin = false }: { api: Api; group: GroupMembership; groups?: GroupMembership[]; unread: number; refresh?: number; serverAdmin?: boolean } = $props();
 
-  type CatalogTile = { id: string; label: string; sizes: string[]; empty: string; denied: string };
+  type CatalogTile = { id: string; label: string; sizes: string[]; empty: string; denied: string; source?: boolean; settings?: { key: string; label: string; type: string; default?: unknown; options?: { value: string; label: string }[] }[] };
   const catalog = catalogFile.tiles as CatalogTile[];
-  // Tiles whose own settings are not built yet stay out of the add list.
   // The server health tile is offered to Server Admins only; the server refuses everyone else's request for it.
-  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
+  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -253,6 +257,28 @@
       commit(r.layout, describeMove(label(item.tile), moved, r.layout.pageRows));
     }
   }
+  // ---- tile settings ------------------------------------------------------
+  let editing = $state<string | null>(null);
+  const editingItem = $derived(layout.items.find((i) => i.id === editing) ?? null);
+  const editingTile = $derived(editingItem ? catalog.find((t) => t.id === editingItem.tile) ?? null : null);
+  const hasSettings = (tile: string) => {
+    const t = catalog.find((x) => x.id === tile);
+    return !!t && ((t.settings?.length ?? 0) > 0 || (!!t.source && groups.filter(usable).length > 1));
+  };
+  function saveSettings(s: Record<string, unknown> | undefined) {
+    const id = editing;
+    editing = null;
+    if (!id) return;
+    const items = layout.items.map((i) => {
+      if (i.id !== id) return i;
+      const { settings: _old, ...rest } = i;
+      return s ? { ...rest, settings: s } : rest;
+    });
+    const tile = layout.items.find((i) => i.id === id)?.tile ?? '';
+    commit({ ...layout, items }, `${label(tile)} settings saved.`);
+  }
+  const sourcesOf = (item: Item) => sourceGroups(sourceOf(item.settings), group, groups.length ? groups : [group]);
+
   function removeTile(item: Item) {
     commit(remove(layout, item.id).layout, `${label(item.tile)} removed.`);
   }
@@ -372,19 +398,24 @@
           <div class="face">
             {#if arranging}
               <div class="label">{label(item.tile)}</div>
+              {#if hasSettings(item.tile)}<Button variant="secondary" onclick={() => (editing = item.id)}>Settings<span class="sr"> for {label(item.tile)}</span></Button>{/if}
               <Button variant="secondary" onclick={() => removeTile(item)}>Remove<span class="sr"> {label(item.tile)}</span></Button>
             {:else if item.tile === 'clock'}
-              <Clock w={item.w} h={item.h} />
+              <Clock w={item.w} h={item.h} hour24={item.settings?.hour24 === true} />
             {:else if item.tile === 'group.summary'}
               <GroupSummary w={item.w} h={item.h} groupName={group.groupName} displayName={group.displayName} {unread} />
             {:else if item.tile === 'tasks.mine'}
-              <TasksMine {api} groupId={group.groupId} membershipId={group.membershipId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
+              <TasksMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
             {:else if item.tile === 'server.health'}
               <ServerHealth {api} w={item.w} h={item.h} empty={catalog.find((t) => t.id === 'server.health')?.empty ?? ''} denied={catalog.find((t) => t.id === 'server.health')?.denied ?? ''} />
             {:else if item.tile === 'board'}
-              <BoardTile {api} groupId={group.groupId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'board')?.empty ?? ''} title={label('board')} />
+              <BoardTile {api} sources={sourcesOf(item)} boardId={typeof item.settings?.board === 'string' ? item.settings.board : ''} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'board')?.empty ?? ''} title={label('board')} />
             {:else if item.tile === 'feed'}
-              <FeedTile {api} groupId={group.groupId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} title={label('feed')} />
+              <FeedTile {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} title={label('feed')} />
+            {:else if item.tile === 'calendar'}
+              <UpcomingEvents {api} sources={sourcesOf(item)} w={item.w} h={item.h} days={Number(item.settings?.days) || 14} {refresh} empty={catalog.find((t) => t.id === 'calendar')?.empty ?? ''} title={label('calendar')} />
+            {:else if item.tile === 'note'}
+              <NoteTile text={typeof item.settings?.text === 'string' ? item.settings.text : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} />
             {:else}
               <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
             {/if}
@@ -392,6 +423,10 @@
         </div>
       {/each}
     </div>
+  {/if}
+
+  {#if editingItem && editingTile}
+    <TileSettings {api} tile={editingTile} settings={editingItem.settings} {group} {groups} onsave={saveSettings} onclose={() => (editing = null)} />
   {/if}
 
   {#if ghost}
