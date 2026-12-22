@@ -86,7 +86,7 @@ class ShellModel(
 
     /** Tasks of the group in view. */
     val tasks = TasksModel({ backend?.tasks }, scope, onSignedOut = { signedOutElsewhere() })
-    val tileData = org.famlogic.core.home.TileDataModel({ backend?.chores }, { backend?.rewards }, { backend?.meals }, { backend?.routines }, { backend?.calendar }, scope, onSignedOut = { signedOutElsewhere() })
+    val tileData = org.famlogic.core.home.TileDataModel({ backend?.chores }, { backend?.rewards }, { backend?.meals }, { backend?.routines }, { backend?.calendar }, { backend?.tasks }, { backend?.profiles }, { backend?.maintenance }, { backend?.wake }, scope, onSignedOut = { signedOutElsewhere() })
     val chores = org.famlogic.core.chores.ChoresModel({ backend?.chores }, scope, onSignedOut = { signedOutElsewhere() })
     val routines = org.famlogic.core.routines.RoutinesModel({ backend?.routines }, scope, onSignedOut = { signedOutElsewhere() })
     val careCards = org.famlogic.core.profiles.CareCardsModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })

@@ -100,3 +100,32 @@ func TestStreakIsGentle(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+// ISO-02: when the tool is turned off while a client still has an editor open,
+// every call the editor makes is refused, and nothing is resurrected by a cached
+// shortcut; turning the tool back on brings the same trackers back.
+func TestTurningTheToolOffRefusesEveryCallFromAnOpenEditor(t *testing.T) {
+	f, ctx := newFx(t)
+	f.on = true
+	tr, err := f.c.Create(ctx, f.casey, Input{Name: "Reading", Unit: "min", Kind: KindCount, Target: f64(100)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.on = false
+	if _, err := f.c.Create(ctx, f.casey, Input{Name: "Late", Unit: "min", Kind: KindCount, Target: f64(10)}); !errors.Is(err, ErrOff) {
+		t.Fatalf("create after the tool went off: %v", err)
+	}
+	if _, err := f.c.AddEntry(ctx, f.casey, tr.ID, "2026-12-19", 5, ""); !errors.Is(err, ErrOff) {
+		t.Fatalf("an entry from a stale editor: %v", err)
+	}
+	if _, err := f.c.Update(ctx, f.casey, tr.ID, Input{Name: "Renamed", Unit: "min", Kind: KindCount, Target: f64(100)}); !errors.Is(err, ErrOff) {
+		t.Fatalf("an edit from a stale editor: %v", err)
+	}
+	if _, err := f.c.List(ctx, f.casey); !errors.Is(err, ErrOff) {
+		t.Fatalf("list: %v", err)
+	}
+	f.on = true
+	if got, err := f.c.Get(ctx, f.casey, tr.ID); err != nil || got.Name != "Reading" {
+		t.Fatalf("turning it back on: %+v %v", got, err)
+	}
+}

@@ -19151,6 +19151,8 @@ components:
         source:
           type: string
           enum: [self, planner, rsvp]
+        event: {type: string, description: "A guest's tag: the event it is for. Person is then empty."}
+        guest: {type: string, description: "A guest's tag: the guest's name."}
     DietaryTagList:
       type: object
       required: [tags]
@@ -19175,6 +19177,8 @@ components:
         source:
           type: string
           enum: [self, planner, rsvp]
+        event: {type: string, description: "Tag a guest of this event instead of a person: send person empty and give guest. Needs the right to change the event and to edit shared tags; the tag ends on the event's last day."}
+        guest: {type: string}
         changeId: {type: string}
     UpdateDietaryTagRequest:
       type: object

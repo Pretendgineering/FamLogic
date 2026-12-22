@@ -7,7 +7,7 @@
 - Slice and task: <!-- e.g. S03 · pairing codes -->
 - Decisions implemented: <!-- e.g. 06B, 02A -->
 - Spec sections updated in this pull request: <!-- workspaces, §12 parts -->
-- Review record: `change ID · decision · sections touched · clients affected · privacy impact · stored-data impact · checks and evidence · remaining uncertainty`
+- Review record (one file in `docs/reviews/`): `change ID · decision · sections touched · clients affected · privacy impact · stored-data impact · checks and evidence · remaining uncertainty`
 
 ## Checks run
 
