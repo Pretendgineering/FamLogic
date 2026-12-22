@@ -55,6 +55,7 @@ import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.FamBanner
 import org.famlogic.feature.home.HomeView
 import org.famlogic.feature.tasks.TasksScreen
+import org.famlogic.feature.calendar.CalendarScreen
 import org.famlogic.core.ui.FamBottomBar
 import org.famlogic.core.ui.NavItem
 
@@ -93,11 +94,21 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                 if (showAppearance) AppearanceCard(state.prefs, systemDark, model::setPrefs)
                 when (val s = state.screen) {
                     Screen.Loading -> FamSkeleton(lines = 3)
-                    Screen.NeedsServer -> ServerScreen(state.serverUrl.orEmpty(), state.error, model::connect)
+                    Screen.NeedsServer -> {
+                        ServerScreen(state.serverUrl.orEmpty(), state.error, model::connect)
+                        InvitationEntry(state.busy, model::openInvitation)
+                    }
                     is Screen.Unreachable -> UnreachableScreen(s.message, model::start, model::changeServer)
                     Screen.SetupOff -> SetupOffScreen(model::start, model::changeServer)
                     Screen.Setup -> SetupScreen(state.busy, state.error, model::setup)
-                    Screen.SignIn -> SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
+                    Screen.SignIn -> {
+                        SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
+                        InvitationEntry(state.busy, model::openInvitation)
+                    }
+                    is Screen.Invitation -> InvitationScreen(
+                        s, state.busy, state.error, state.serverUrl,
+                        InvitationActions(model::joinNew, model::joinExisting, model::joinSignedIn, model::invitationHaveAccount, model::leaveInvitation),
+                    )
                     is Screen.Main -> MainScreen(state, home, model, surface)
                 }
             }
@@ -110,6 +121,7 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
 
 private val sectionItems = listOf(
     NavItem(Section.Home.name, "Home", listOf("M3 11l9-8 9 8v10h-6v-6H9v6H3V11z")),
+    NavItem(Section.Calendar.name, "Calendar", listOf("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4")),
     NavItem(Section.Tasks.name, "Tasks", listOf("M5 13l4 4L19 7")),
     NavItem(Section.Groups.name, "Groups", listOf("M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5")),
 )
@@ -126,7 +138,17 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
         val id = state.activeGroupId
         if (id != null && state.section == Section.Tasks) model.tasks.open(id)
     }
+    LaunchedEffect(state.activeGroupId, state.section) {
+        val id = state.activeGroupId
+        if (id != null && state.section == Section.Calendar) model.calendar.open(id)
+    }
     when (state.section) {
+        Section.Calendar -> {
+            if (active == null) NoGroupYet() else {
+                val cal by model.calendar.state.collectAsState()
+                CalendarScreen(cal, model.calendar, active.groupName)
+            }
+        }
         Section.Home -> HomeSection(state, home, model, me.username, active)
         Section.Tasks -> {
             if (active == null) NoGroupYet() else {
@@ -163,6 +185,7 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         }
     }
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
+    InvitationEntry(state.busy, model::openInvitation)
     if (state.creatingGroup) NewGroupCard(state, model, username) else {
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             FamButton("New group", onClick = { model.showCreateGroup(true) })

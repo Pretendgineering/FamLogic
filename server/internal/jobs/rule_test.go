@@ -188,3 +188,18 @@ func TestParseRuleRoundTripAndErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestICalStringPutsUntilInUTC(t *testing.T) {
+	zone, _ := time.LoadLocation("Europe/London")
+	r, err := ParseRule("FREQ=WEEKLY;UNTIL=20260705T190000;BYDAY=SU")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.ICalString(zone); got != "FREQ=WEEKLY;UNTIL=20260705T180000Z;BYDAY=SU" {
+		t.Fatalf("%s", got)
+	}
+	d, _ := ParseRule("FREQ=DAILY;UNTIL=20260705")
+	if got := d.ICalString(zone); got != "FREQ=DAILY;UNTIL=20260705" {
+		t.Fatalf("%s", got)
+	}
+}

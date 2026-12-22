@@ -22,6 +22,11 @@ class ShellModelTest {
 
     private class Backend(var groups: List<GroupMembership>, var saved: SavedHome? = null, var homeError: ShellProblem? = null) : ShellBackend {
         override val tasks: org.famlogic.core.tasks.TasksBackend = org.famlogic.core.tasks.NoTasks
+        override val calendar: org.famlogic.core.calendar.CalendarBackend = org.famlogic.core.calendar.NoCalendar
+        override suspend fun previewInvitation(token: String): String = error("not used")
+        override suspend fun join(token: String, username: String, password: String, displayName: String): Joined = error("not used")
+        override suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String): Joined = error("not used")
+        override suspend fun accept(token: String, displayName: String): org.famlogic.core.api.models.GroupMembership = error("not used")
         val opened = mutableListOf<String>()
         override suspend fun start(): StartState = StartState.SignedIn(Me("a1", "mira", "d1"))
         override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) = Me("a1", username, "d1")

@@ -21,11 +21,17 @@ import org.famlogic.core.ui.UiMode
 interface ShellBackend {
     /** Tasks, checklists, chores and routines of the groups this person is in. */
     val tasks: org.famlogic.core.tasks.TasksBackend
+    val calendar: org.famlogic.core.calendar.CalendarBackend
 
     suspend fun start(): StartState
     suspend fun setup(setupPassword: String, username: String, password: String, groupName: String): Me
     suspend fun signIn(username: String, password: String): Me
     suspend fun signOut()
+    /** The name of the group an invitation is for. Throws [SignInFailed] in plain words when it does not work. */
+    suspend fun previewInvitation(token: String): String
+    suspend fun join(token: String, username: String, password: String, displayName: String): Joined
+    suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String): Joined
+    suspend fun accept(token: String, displayName: String): GroupMembership
     suspend fun groups(): List<GroupMembership>
     suspend fun unread(): Map<String, Int>
     suspend fun openGroup(groupId: String)
@@ -59,12 +65,17 @@ class ApiBackend(
     private val delivery = DeliveryApi(baseUrl, client)
     private val homeApi = HomeApi(baseUrl, client)
     override val tasks = org.famlogic.core.tasks.ApiTasksBackend(baseUrl, client)
+    override val calendar = org.famlogic.core.calendar.ApiCalendarBackend(baseUrl, client)
 
     override suspend fun start() = session.start()
     override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) =
         session.setup(setupPassword, username, password, groupName)
     override suspend fun signIn(username: String, password: String) = session.signIn(username, password)
     override suspend fun signOut() = session.signOut()
+    override suspend fun previewInvitation(token: String) = session.previewInvitation(token)
+    override suspend fun join(token: String, username: String, password: String, displayName: String) = session.join(token, username, password, displayName)
+    override suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String) = session.signInAndAccept(token, username, password, displayName)
+    override suspend fun accept(token: String, displayName: String) = session.accept(token, displayName)
 
     override suspend fun groups(): List<GroupMembership> = guarded { groupsApi.listGroups().groups }
     override suspend fun unread(): Map<String, Int> = guarded { delivery.unreadCounts().counts }

@@ -22,6 +22,11 @@ import org.junit.Test
 class HomeEditorTest {
     private class Backend(var saved: SavedHome? = null, var offer: StarterOffer? = null) : ShellBackend {
         override val tasks: org.famlogic.core.tasks.TasksBackend = org.famlogic.core.tasks.NoTasks
+        override val calendar: org.famlogic.core.calendar.CalendarBackend = org.famlogic.core.calendar.NoCalendar
+        override suspend fun previewInvitation(token: String): String = error("not used")
+        override suspend fun join(token: String, username: String, password: String, displayName: String): org.famlogic.core.session.Joined = error("not used")
+        override suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String): org.famlogic.core.session.Joined = error("not used")
+        override suspend fun accept(token: String, displayName: String): org.famlogic.core.api.models.GroupMembership = error("not used")
         val saves = mutableListOf<Pair<Long, HomeGrid>>()
         var saveError: ShellProblem? = null
         override suspend fun start(): StartState = StartState.NeedsSignIn

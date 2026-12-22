@@ -81,11 +81,15 @@ async function start() {
     if (req.method() === 'PATCH') { Object.assign(t, { title: body.title ?? t.title }); t.revision++; return out(); }
     return route.abort();
   });
-  await page.goto(base);
+  await page.goto(base + '#/tasks');
   await page.waitForSelector('section[aria-label=Tasks]');
   await page.waitForSelector('.card');
   return { ctx, page, db, calls };
 }
+const goTo = async (page, name) => {
+  await page.locator('nav[aria-label=Main]').getByText(name, { exact: true }).click();
+  await page.waitForSelector(name === 'Home' ? 'section[aria-label=Home]' : 'section[aria-label=Tasks]');
+};
 const tasksIn = (page) => page.locator('section[aria-label=Tasks]');
 const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.locator('.title', { hasText: new RegExp(`^${title}$`) }) });
 
@@ -96,9 +100,11 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   check(await tasksIn(page).locator('[role=tab][aria-selected=true]').innerText().then((s) => s.trim()) === 'Tasks', 'did not start on Tasks');
 
   // The My tasks tile on Home lists my open, ready tasks and leaves out a blocked one.
+  await goTo(page, 'Home');
   await page.waitForSelector('.tile-tasks li');
   const tile = await page.locator('.tile-tasks').innerText();
   check(tile.includes('Buy paint') && !tile.includes('Paint the fence'), `the tile showed: ${tile}`);
+  await goTo(page, 'Tasks');
 
   // Title-only quick add with Enter.
   await tasksIn(page).locator('input').first().fill('Buy batteries');
@@ -114,7 +120,9 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   // Complete a task.
   await card(page, 'Buy paint').locator('.box').click();
   await page.waitForSelector('.card.done');
+  await goTo(page, 'Home');
   await page.waitForFunction(() => !document.querySelector('.tile-tasks')?.innerText.includes('Buy paint'));
+  await goTo(page, 'Tasks');
   check(db.find((t) => t.title === 'Buy paint').status === 'done', 'completing did not reach the server');
 
   // Checklists: quick add needs a first item; ticking shows who.

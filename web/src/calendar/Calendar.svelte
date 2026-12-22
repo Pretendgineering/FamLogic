@@ -4,6 +4,7 @@
   // every device and never changes who may see an event.
   import { onMount, untrack } from 'svelte';
   import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership } from '../api/client';
+  import { fileNameOf, saveText } from '../lib/download';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -12,6 +13,7 @@
   import Field from '../ui/Field.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import CalendarFeeds from './CalendarFeeds.svelte';
   import CalendarSharing from './CalendarSharing.svelte';
   import EventEditor from './EventEditor.svelte';
   import { addDays, byDay, dayLabel, localFirstDay, localMidnight, monthGrid, monthLabel, moveAnchor, range, timeLabel, todayKey, weekDays, type View } from './dates';
@@ -38,6 +40,7 @@
   let editing = $state<{ occurrence: CalendarOccurrence | null; day: string } | null>(null);
   let addingCalendar = $state(false);
   let sharing = $state<Calendar | null>(null);
+  let feedsOpen = $state(false);
   let invitations = $state<CalendarInvitation[]>([]);
   let calShared = $state(false);
   let calName = $state('');
@@ -140,6 +143,13 @@
       error = e instanceof ApiError ? e.message : 'Could not save your answer.';
     }
   }
+  async function downloadCalendar(c: Calendar) {
+    try {
+      saveText(fileNameOf(c.name, 'ics'), await api.calendarIcs(group.groupId, c.id));
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not download that calendar.';
+    }
+  }
   const colorVar = (calendarId: string) => `var(--ev-${colorOf.get(calendarId) ?? 'gray'})`;
   const when = (o: CalendarOccurrence) => (o.allDay ? 'All day' : timeLabel(o.start));
   function pick(o: CalendarOccurrence) {
@@ -189,6 +199,7 @@
             <span class="dot" style:background={`var(--ev-${c.color})`} aria-hidden="true"></span>
             {c.name}{#if c.private}<span class="quiet"> (only me)</span>{/if}
           </label>
+          <button class="link" type="button" onclick={() => downloadCalendar(c)} aria-label={`Download ${c.name} as an .ics file`}>Download</button>
           {#if c.can.includes('change_sharing') && !c.readOnly}<button class="link" type="button" onclick={() => (sharing = c)} aria-label={`Sharing for ${c.name}`}>Sharing</button>{/if}
         </li>
       {/each}
@@ -197,6 +208,7 @@
   <div class="row">
     {#if addable}<Button onclick={() => (editing = { occurrence: null, day: view === 'month' || view === 'agenda' ? todayKey() : anchor })}>Add event</Button>{/if}
     <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
+    <Button variant="secondary" onclick={() => (feedsOpen = true)}>Feeds</Button>
   </div>
   {#if addingCalendar}
     <form class="newcal" onsubmit={addCalendar}>
@@ -272,6 +284,10 @@
     </ol>
   {/if}
 </Card>
+
+{#if feedsOpen}
+  <CalendarFeeds {api} groupId={group.groupId} {calendars} onclose={() => (feedsOpen = false)} />
+{/if}
 
 {#if sharing}
   <CalendarSharing {api} groupId={group.groupId} calendar={sharing} onsaved={() => { sharing = null; void load(); }} onclose={() => (sharing = null)} />

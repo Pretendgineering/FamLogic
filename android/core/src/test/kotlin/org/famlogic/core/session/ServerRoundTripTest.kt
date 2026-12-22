@@ -94,6 +94,35 @@ class ServerRoundTripTest {
         t.delete(gid, made.id)
         assertTrue(t.list(gid, TaskTab.Tasks).isEmpty())
 
+        // Calendar: a calendar, a repeating event, its dates, one date changed, a layer hidden, and deletion.
+        val cal = b.calendar
+        val newCal = cal.createCalendar(gid, "Cedar family", org.famlogic.core.api.models.CreateCalendarRequest.Color.blue, shared = true)
+        assertTrue(cal.calendars(gid).any { it.id == newCal.id })
+        val ev = cal.create(
+            gid,
+            org.famlogic.core.api.models.CreateCalendarEventRequest(
+                calendarId = newCal.id, title = "Soccer practice", start = "2026-12-08T17:30:00", zone = "UTC", changeId = org.famlogic.core.tasks.newChangeId(),
+                end = "2026-12-08T18:30:00", rule = "FREQ=WEEKLY", reminders = listOf(15),
+            ),
+        )
+        assertEquals(listOf(15), ev.reminders)
+        val from = java.time.OffsetDateTime.parse("2026-12-01T00:00:00Z")
+        val window = cal.occurrences(gid, from, from.plusDays(31))
+        assertEquals(listOf("2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29"), window.map { it.start.toLocalDate().toString() })
+        val one = window[1]
+        cal.edit(
+            gid, ev.id,
+            org.famlogic.core.api.models.EditCalendarEventRequest(
+                scope = org.famlogic.core.api.models.EditCalendarEventRequest.Scope.occurrence, baseRevision = ev.revision,
+                changeId = org.famlogic.core.tasks.newChangeId(), occurrenceKey = one.occurrenceKey, title = "Soccer practice (indoors)",
+            ),
+        )
+        assertEquals("Soccer practice (indoors)", cal.occurrences(gid, from, from.plusDays(31))[1].title)
+        assertEquals(listOf(newCal.id), cal.setHidden(gid, listOf(newCal.id)))
+        assertEquals(listOf(newCal.id), cal.hidden(gid))
+        cal.delete(gid, ev.id)
+        assertTrue(cal.occurrences(gid, from, from.plusDays(31)).isEmpty())
+
         // Sign out, then sign in again; a wrong password is refused in plain words.
         b.signOut()
         assertEquals(StartState.NeedsSignIn, b.start())
@@ -101,5 +130,22 @@ class ServerRoundTripTest {
         assertEquals("That username or password is not right.", wrong?.message)
         assertEquals("mira", b.signIn("mira", "a long enough password").username)
         assertTrue(b.start() is StartState.SignedIn)
+
+        // Invitations: the admin makes one, and a new person previews it, joins with it and lands in the group.
+        val invitation = org.famlogic.core.api.apis.GroupsApi(url!!).createInvitation(gid)
+        val link = InvitationLink.parse("$url/#/join/${invitation.token}")!!
+        assertEquals(invitation.token, link.token)
+        val guest = ApiBackend(url, InMemorySessionStore(), deviceName = "Lake test phone")
+        assertEquals("Cedar family", guest.previewInvitation(link.token))
+        val refusedJoin = runCatching { guest.join(link.token, "ada", "short", "Ada") }.exceptionOrNull()
+        assertTrue(refusedJoin is SignInFailed)
+        val joined = guest.join(link.token, "ada", "another long password", "Ada")
+        assertEquals("ada", joined.me.username)
+        assertEquals("Cedar family", joined.membership.groupName)
+        assertEquals("Ada", joined.membership.displayName)
+        assertEquals(listOf("Cedar family"), guest.groups().map { it.groupName })
+        // The invitation is used up.
+        val again = runCatching { guest.previewInvitation(link.token) }.exceptionOrNull()
+        assertTrue(again is SignInFailed)
     }
 }
