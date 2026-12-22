@@ -208,14 +208,16 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
-	destSvc := &backupdest.Service{DB: db, Layout: layout, KeyDir: cfg.KeyDir, Key: backupKey}
+	destSvc := &backupdest.Service{DB: db, Layout: layout, KeyDir: cfg.KeyDir, Key: backupKey, Seal: keyring}
 	if cfg.BackupKeep > 0 {
 		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
+	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}
+	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
 	go destSvc.Loop(ctx, func(err error) { fmt.Fprintf(errOut, "backup destinations: %s\n", err) })
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: console, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

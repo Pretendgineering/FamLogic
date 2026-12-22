@@ -11340,14 +11340,24 @@ components:
       required: [name, path]
       properties:
         name: {type: string}
-        kind: {type: string, enum: [directory], x-enum-varnames: [BackupDestinationKindDirectory], description: Only folders so far.}
-        path: {type: string, description: A full path such as /mnt/backup.}
+        kind: {type: string, enum: [directory, sftp, s3], x-enum-varnames: [BackupDestinationKindDirectory, BackupDestinationKindSftp, BackupDestinationKindS3], description: "A folder (a second disk, a mounted share or a USB drive), an SFTP server, or S3-compatible storage. A change cannot alter the kind."}
+        path: {type: string, description: "A directory: the full folder, such as /mnt/backup. SFTP: the folder on the server. S3: an optional prefix inside the bucket."}
+        host: {type: string, description: SFTP server name or address.}
+        port: {type: integer, description: SFTP port (22 when left out).}
+        username: {type: string, description: SFTP user name.}
+        password: {type: string, format: password, writeOnly: true, description: "SFTP password. Stored sealed; never sent back. Left out on a change it is kept."}
+        privateKey: {type: string, format: password, writeOnly: true, description: "SFTP private key (unencrypted OpenSSH or PEM). Stored sealed; never sent back."}
+        endpoint: {type: string, description: "S3 service address such as https://s3.example.test (plain http only for a server on your own network)."}
+        region: {type: string, description: S3 region (us-east-1 when left out).}
+        bucket: {type: string, description: S3 bucket name.}
+        accessKeyId: {type: string, format: password, writeOnly: true}
+        secretAccessKey: {type: string, format: password, writeOnly: true}
         keep: {type: integer, description: How many backups to keep there (1 to 365; 14 when left out).}
         everyHours: {type: integer, description: Copy every this many hours (1 to 720; 24 when left out).}
         enabled: {type: boolean}
     BackupDestination:
       type: object
-      required: [id, name, kind, path, keep, everyHours, enabled, lastState, lastError, lastFile, problem]
+      required: [id, name, kind, path, keep, everyHours, enabled, lastState, lastError, lastFile, hasSecret, problem]
       properties:
         id: {type: string}
         name: {type: string}
@@ -11368,6 +11378,14 @@ components:
         lastVerifyOk: {type: boolean}
         lastGoodAt: {type: string, format: date-time}
         lastFile: {type: string}
+        host: {type: string}
+        port: {type: integer}
+        username: {type: string}
+        hostKeyFingerprint: {type: string, description: "The SFTP server's host key, recorded when the destination was added. Check it matches your server."}
+        endpoint: {type: string}
+        region: {type: string}
+        bucket: {type: string}
+        hasSecret: {type: boolean, description: "Whether a password, key or access key is stored. The secret itself is never sent."}
         problem: {type: string, description: "A plain sentence when this needs attention, empty otherwise."}
     BackupDestinationList:
       type: object

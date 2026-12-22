@@ -84,11 +84,11 @@
 </Card>
 
 <style>
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); min-width: 0; }
   .tool { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
   .grow { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
   .title { font-weight: 600; }
   .quiet { color: var(--c-muted); font-size: var(--font-hint); }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
-  .space { flex-basis: 100%; }
+  .space { flex-basis: 100%; min-width: 0; max-width: 100%; }
 </style>

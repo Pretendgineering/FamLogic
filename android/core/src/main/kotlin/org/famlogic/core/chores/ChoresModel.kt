@@ -16,6 +16,38 @@ enum class ChoreView(val label: String) { Open("To do"), Done("Done") }
 /** A refusal that needs a reason: a grown-up declining stars, or saying no to a trade. */
 data class Declining(val credit: Boolean, val id: String, val reason: String = "")
 
+/** The ways a chore can be handed out, in the words the web uses. */
+object ChoreModes {
+    val labels = linkedMapOf(
+        org.famlogic.core.api.models.ChoreSettings.Mode.shared to "Anyone", org.famlogic.core.api.models.ChoreSettings.Mode.fixed to "One person",
+        org.famlogic.core.api.models.ChoreSettings.Mode.`open` to "First to claim", org.famlogic.core.api.models.ChoreSettings.Mode.rotating to "Takes turns",
+        org.famlogic.core.api.models.ChoreSettings.Mode.random to "Picked at random", org.famlogic.core.api.models.ChoreSettings.Mode.individual to "Each person",
+        org.famlogic.core.api.models.ChoreSettings.Mode.collaborative to "Everyone together",
+    )
+    fun needsPeople(m: org.famlogic.core.api.models.ChoreSettings.Mode) = m in listOf(
+        org.famlogic.core.api.models.ChoreSettings.Mode.fixed, org.famlogic.core.api.models.ChoreSettings.Mode.rotating,
+        org.famlogic.core.api.models.ChoreSettings.Mode.random, org.famlogic.core.api.models.ChoreSettings.Mode.individual,
+    )
+    val repeats = listOf(
+        "Every day" to "FREQ=DAILY", "Every weekday" to "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "Every week" to "FREQ=WEEKLY", "Every month" to "FREQ=MONTHLY",
+    )
+}
+
+/** A chore being made. [start] is typed like 2026-12-23 09:00; [dueHours] and [stars] are typed numbers. */
+data class NewChore(
+    val title: String = "",
+    val mode: org.famlogic.core.api.models.ChoreSettings.Mode = org.famlogic.core.api.models.ChoreSettings.Mode.shared,
+    val who: List<String> = emptyList(),
+    val repeat: String = "FREQ=DAILY",
+    val start: String = "",
+    val dueHours: String = "24",
+    val stars: String = "",
+    val approval: Boolean = false,
+) {
+    val valid: Boolean get() = title.isNotBlank() && start.isNotBlank() &&
+        (!ChoreModes.needsPeople(mode) || who.isNotEmpty()) && (mode != org.famlogic.core.api.models.ChoreSettings.Mode.fixed || who.size == 1)
+}
+
 data class Offering(val occurrence: ChoreOccurrence, val to: String, val stars: String = "")
 
 data class ChoresState(
@@ -30,6 +62,7 @@ data class ChoresState(
     val error: String = "",
     val offering: Offering? = null,
     val declining: Declining? = null,
+    val newChore: NewChore? = null,
 ) {
     val names: Map<String, String> get() = members.associate { it.membershipId to it.displayName }
     val live: List<ChoreTrade> get() = trades.filter { it.status == ChoreTrade.Status.offered || it.status == ChoreTrade.Status.accepted }
@@ -120,6 +153,33 @@ class ChoresModel(
         if (o.to.isEmpty()) return
         _state.update { it.copy(offering = null) }
         act(o.occurrence.id) { b, g -> b.offer(g, o.occurrence.id, o.to, o.stars.toIntOrNull() ?: 0) }
+    }
+
+    fun startNewChore(tomorrow: String) = _state.update { it.copy(newChore = NewChore(start = tomorrow)) }
+    fun editNewChore(c: NewChore) = _state.update { it.copy(newChore = c.copy(stars = c.stars.filter { ch -> ch.isDigit() }.trimStart('0').take(4), dueHours = c.dueHours.filter { ch -> ch.isDigit() }.take(4))) }
+    fun cancelNewChore() = _state.update { it.copy(newChore = null) }
+    fun toggleWho(member: String) {
+        val c = _state.value.newChore ?: return
+        val fixed = c.mode == org.famlogic.core.api.models.ChoreSettings.Mode.fixed
+        editNewChore(c.copy(who = if (member in c.who) c.who - member else if (fixed) listOf(member) else c.who + member))
+    }
+    fun saveNewChore(zone: String = java.time.ZoneId.systemDefault().id) {
+        val c = _state.value.newChore ?: return
+        if (!c.valid) return
+        val wall = org.famlogic.core.calendar.WallTime.fromInput(c.start, false) ?: run {
+            _state.update { it.copy(error = "Choose the start as a date and time, for example 2026-12-23 09:00.") }
+            return
+        }
+        _state.update { it.copy(newChore = null) }
+        act("new") { b, g ->
+            b.makeChore(
+                g,
+                NewChoreSpec(
+                    c.title.trim(), c.mode, if (ChoreModes.needsPeople(c.mode)) c.who else emptyList(), c.repeat, wall, zone,
+                    maxOf(1, (c.dueHours.toIntOrNull() ?: 24) * 60), (c.stars.toIntOrNull() ?: 0).coerceIn(0, 1000), c.approval,
+                ),
+            )
+        }
     }
 
     fun startDecline(credit: Boolean, id: String) = _state.update { it.copy(declining = Declining(credit, id)) }

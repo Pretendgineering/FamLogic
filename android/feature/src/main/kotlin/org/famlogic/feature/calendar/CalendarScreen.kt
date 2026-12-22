@@ -80,6 +80,8 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
         val sm = model.sharingModel
         if (sm != null) { SharingScreen(sm, model::closeSharing); return }
     }
+    state.source?.let { model.sourceModel?.let { sm -> SourceScreen(sm, model::closeSource); return } }
+    if (state.connecting) model.connectModel?.let { cm -> ConnectScreen(cm, model::closeConnect); return }
     val target = state.editing
     if (target != null) {
         EventEditorScreen(model, target)
@@ -106,6 +108,7 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
                 })
             }
             FamButton(if (state.addingCalendar) "Cancel" else "New calendar", { model.showNewCalendar(!state.addingCalendar) }, kind = ButtonKind.Secondary)
+            FamButton("Connect other calendars", model::openConnect, kind = ButtonKind.Secondary)
         }
         if (state.addingCalendar) NewCalendar(state, model)
         if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
@@ -148,6 +151,7 @@ private fun Layers(state: CalendarState, model: CalendarModel) {
                 FamCheckbox(c.id !in state.hidden, { model.toggleLayer(c.id) }, label = "Show ${c.name}")
                 Dot(c.color.value, 14)
                 FamText(c.name + if (c.`private`) " (only me)" else "", modifier = Modifier.weight(1f))
+                if (c.source == "ics") FamButton("Details", { model.openSource(c) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Details for ${c.name}" })
                 if (c.can.contains("change_sharing") && (!c.readOnly || c.source == "ics")) {
                     FamButton("Sharing", { model.openSharing(c) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Sharing for ${c.name}" })
                 }

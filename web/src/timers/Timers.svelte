@@ -173,18 +173,20 @@
 {/if}
 
 <style>
-  .timers { display: grid; gap: var(--s3); }
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  .card { display: grid; gap: var(--s2); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
+  .timers { display: grid; gap: var(--s3); min-width: 0; }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); min-width: 0; }
+  .list > li { min-width: 0; }
+  .card { min-width: 0; display: grid; gap: var(--s2); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
   .grow { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
   .title { font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); color: var(--c-muted); font-size: var(--font-hint); }
-  .digits { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .digits { overflow-wrap: anywhere; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .bar { height: 0.5rem; border-radius: 0.25rem; background: var(--c-line); overflow: hidden; }
   .fill { height: 100%; background: var(--c-text); }
   .laps { margin: 0; padding-left: var(--s4); color: var(--c-muted); font-size: var(--font-hint); }
-  .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .acts { display: flex; gap: var(--s2); flex-wrap: wrap; min-width: 0; }
+  .acts :global(button) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
