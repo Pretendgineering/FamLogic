@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { featureFromHash, featureHash, features, visibleFeatures } from './features';
+import { assetFromHash, assetLink, featureFromHash, featureHash, features, visibleFeatures } from './features';
 
 const ids = (v: Parameters<typeof visibleFeatures>[0]) => visibleFeatures(v).map((f) => f.id);
 
@@ -25,5 +25,19 @@ describe('Groups features', () => {
     expect(featureFromHash('#/groups')).toBeNull();
     expect(featureFromHash('#/groups/nope')).toBeNull();
     expect(featureFromHash('#/tasks')).toBeNull();
+  });
+});
+
+describe('asset links', () => {
+  it('round-trip, and name nothing else', () => {
+    const url = assetLink('http://home.example:8090', 'g 1', 'a/2');
+    const hash = url.slice(url.indexOf('#'));
+    expect(featureFromHash(hash)).toBe('maintenance');
+    expect(assetFromHash(hash)).toEqual({ groupId: 'g 1', assetId: 'a/2' });
+  });
+  it('are ignored when they are not an asset link', () => {
+    expect(assetFromHash('#/groups/maintenance')).toBeNull();
+    expect(assetFromHash('#/groups/pantry?group=g1&asset=a1')).toBeNull();
+    expect(assetFromHash('#/groups/maintenance?asset=a1')).toBeNull();
   });
 });

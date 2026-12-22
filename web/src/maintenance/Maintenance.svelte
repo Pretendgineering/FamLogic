@@ -10,8 +10,10 @@
   import Field from '../ui/Field.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import { newChangeId } from '../lib/ids';
+  import { qrSvg } from '../lib/qr';
+  import { assetLink } from '../shell/features';
 
-  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+  let { api, group, refresh = 0, linkedAsset = null }: { api: Api; group: GroupMembership; refresh?: number; linkedAsset?: string | null } = $props();
 
   type Kind = 'home' | 'vehicle' | 'appliance' | 'other';
   const kindLabel: Record<Kind, string> = { home: 'Home', vehicle: 'Vehicle', appliance: 'Appliance', other: 'Other' };
@@ -43,7 +45,13 @@
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | 'binday' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | 'binday' | 'qr' | null>(null);
+  let qr = $state('');
+  async function showQr() {
+    if (!detail) return;
+    qr = await qrSvg(assetLink(window.location.origin, group.groupId, detail.asset.id));
+    dialog = 'qr';
+  }
 
   let name = $state('');
   let kind = $state<Kind>('home');
@@ -83,7 +91,16 @@
       loading = false;
     }
   }
-  onMount(load);
+  // A scanned asset link opens that asset. It grants nothing: the lists and the asset come from the
+  // server under this person's own permissions, so an asset they may not see simply isn't found.
+  onMount(async () => {
+    await load();
+    if (linkedAsset && !detail) {
+      const a = assets.find((x) => x.id === linkedAsset);
+      if (a) await openAsset(a);
+      else error = 'That item is not available to you.';
+    }
+  });
   let seen = untrack(() => refresh);
   $effect(() => {
     if (refresh !== seen) {
@@ -257,6 +274,7 @@
   {:else if detail}
     <h3>{detail.asset.name}</h3>
     <p class="hint">{kindLabel[detail.asset.kind]}{detail.asset.location ? ` · ${detail.asset.location}` : ''}</p>
+    <Button variant="secondary" onclick={() => void showQr()}>QR code</Button>
     <h4>Due</h4>
     {#if detail.due.length === 0}
       <p class="hint">Nothing planned yet.</p>
@@ -334,7 +352,7 @@
       <Button variant="secondary" onclick={editCard}>Edit the card</Button>
       {#if card.fields.some((f) => f.onSheet)}
         <Button variant="secondary" onclick={() => window.print()}>Print the sheet</Button>
-        <section class="sheet" aria-label="Glovebox sheet">
+        <section class={['sheet', dialog === 'qr' && 'off']} aria-label="Glovebox sheet">
           <h3>{detail.asset.name}</h3>
           <dl>
             {#each card.fields.filter((f) => f.onSheet) as f (f.id)}
@@ -481,6 +499,18 @@
       <Button disabled={busy || !(Number(String(fillQty)) > 0)} onclick={logFill}>Save</Button>
     {/snippet}
   </Dialog>
+{:else if dialog === 'qr' && detail}
+  <Dialog open title="QR code" onclose={() => (dialog = null)}>
+    <section class="tag" aria-label="Asset label">
+      <h3>{detail.asset.name}</h3>
+      <div class="code" role="img" aria-label="QR code for {detail.asset.name}">{@html qr}</div>
+      <p class="hint">Scan to open this in FamLogic. It asks you to sign in first, and shows only what you may see.</p>
+    </section>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Close</Button>
+      <Button onclick={() => window.print()}>Print the label</Button>
+    {/snippet}
+  </Dialog>
 {:else if dialog === 'card'}
   <Dialog open title="Driver card and glovebox sheet" onclose={() => (dialog = null)}>
     <p class="hint">A line shows on the card or the sheet only where you tick it. Mark a line private for things like the VIN.</p>
@@ -545,9 +575,14 @@
   dd { margin: 0 0 var(--s2); }
   @media print {
     :global(body *) { visibility: hidden; }
-    .sheet, .sheet :global(*) { visibility: visible; }
+    .sheet.off { display: none; }
+    .sheet, .sheet :global(*), .tag, .tag :global(*) { visibility: visible; }
+    .tag { position: absolute; left: 0; top: 0; width: 6cm; color: #000; background: #fff; }
     .sheet { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; }
   }
+  .tag { display: grid; justify-items: center; gap: var(--s2); text-align: center; }
+  .code { width: min(70vw, 14rem); }
+  .code :global(svg) { width: 100%; height: auto; display: block; }
   h3 { margin: 0; font-size: var(--font-card); }
   h4 { margin: var(--s3) 0 var(--s1); }
   .hint { margin: 0 0 var(--s2); color: var(--c-muted); font-size: var(--font-hint); }
