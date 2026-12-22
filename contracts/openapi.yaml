@@ -3145,6 +3145,161 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/renewals:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMaintenanceRenewals
+      summary: What expires on an asset
+      description: "Soonest first."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The renewals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRenewalList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or renewal, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addMaintenanceRenewal
+      summary: Record something that expires
+      description: "Registration, insurance, inspection and the like, with a reminder ahead of the date."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMaintenanceRenewalRequest'
+      responses:
+        '201':
+          description: The renewal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRenewal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or renewal, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/renewals/{renewalId}/renew:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: renewalId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: renewMaintenanceRenewal
+      summary: Renew it
+      description: "Moves the expiry later and keeps the old date in its history."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenewMaintenanceRenewalRequest'
+      responses:
+        '200':
+          description: The renewal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRenewal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or renewal, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/profiles/{profileId}:
     parameters:
       - name: groupId
@@ -12838,6 +12993,71 @@ components:
       properties:
         ticked:
           type: boolean
+        changeId:
+          type: string
+    MaintenanceRenewal:
+      type: object
+      required: [id, revision, asset, kind, title, expires, leadDays, responsible, notes, history]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        asset:
+          type: string
+        kind:
+          type: string
+          enum: [registration, insurance, inspection, license, permit, other]
+        title:
+          type: string
+        expires:
+          type: string
+        leadDays:
+          type: integer
+        responsible:
+          type: string
+        notes:
+          type: string
+        history:
+          type: array
+          items:
+            type: string
+    MaintenanceRenewalList:
+      type: object
+      required: [renewals]
+      properties:
+        renewals:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceRenewal'
+    AddMaintenanceRenewalRequest:
+      type: object
+      required: [kind, title, expires, changeId]
+      properties:
+        kind:
+          type: string
+          enum: [registration, insurance, inspection, license, permit, other]
+        title:
+          type: string
+        expires:
+          type: string
+        leadDays:
+          type: integer
+        responsible:
+          type: string
+        notes:
+          type: string
+        changeId:
+          type: string
+    RenewMaintenanceRenewalRequest:
+      type: object
+      required: [baseRevision, expires, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        expires:
+          type: string
         changeId:
           type: string
     EditProfileRequest:

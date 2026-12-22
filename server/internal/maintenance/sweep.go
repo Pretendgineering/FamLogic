@@ -125,6 +125,22 @@ func (s *Service) SweepGroup(ctx context.Context, group string, tm TaskMaker) (i
 		if as.Archived {
 			continue
 		}
+		for _, rr := range recs {
+			if str(rr.Payload, "type") != typeRenewal {
+				continue
+			}
+			if rn := renewalOf(rr); rn.Asset == as.ID && renewalDue(rn, today) {
+				as2 := []string{}
+				if rn.Responsible != "" {
+					as2 = append(as2, rn.Responsible)
+				}
+				if err := tm.MakeTask(ctx, group, rr.CreatedBy, "Renew "+rn.Title+": "+as.Name, "From Maintenance: "+as.Name+", expires "+rn.Expires, rn.Expires+"T09:00:00Z", as2, "maint:renewal:"+rn.ID+":"+rn.Expires); err != nil {
+					failed = err
+					continue
+				}
+				made++
+			}
+		}
 		for _, d := range dueFromRecords(recs, as.ID, today) {
 			if !d.Soon && !d.Overdue {
 				continue

@@ -24,6 +24,14 @@ type MaintenanceService interface {
 	LogService(ctx context.Context, a records.Actor, in maintenance.ServiceInput) (maintenance.Entry, error)
 	HomeFeatures(ctx context.Context, a records.Actor, assetID string) ([]maintenance.HomeFeatureState, error)
 	SetHomeFeature(ctx context.Context, a records.Actor, assetID, feature string, on bool, changeID string) error
+	AddRenewal(ctx context.Context, a records.Actor, in maintenance.RenewalInput) (maintenance.Renewal, error)
+	Renew(ctx context.Context, a records.Actor, id string, base int, newExpires, changeID string) (maintenance.Renewal, error)
+	Renewals(ctx context.Context, a records.Actor, asset string) ([]maintenance.Renewal, error)
+}
+
+func apiRenewal(r maintenance.Renewal) MaintenanceRenewal {
+	return MaintenanceRenewal{Id: r.ID, Revision: r.Revision, Asset: r.Asset, Kind: MaintenanceRenewalKind(r.Kind), Title: r.Title, Expires: r.Expires, LeadDays: r.LeadDays,
+		Responsible: r.Responsible, Notes: r.Notes, History: nonNil(r.History)}
 }
 
 func apiHomeFeatures(fs []maintenance.HomeFeatureState) HomeFeatureList {
@@ -358,5 +366,63 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		writeJSON(w, http.StatusOK, apiHomeFeatures(fs))
+	}))
+	mux.HandleFunc("GET "+base+"/{assetId}/renewals", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		rs, err := ms.Renewals(r.Context(), a, r.PathValue("assetId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := MaintenanceRenewalList{Renewals: make([]MaintenanceRenewal, 0, len(rs))}
+		for _, x := range rs {
+			out.Renewals = append(out.Renewals, apiRenewal(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST "+base+"/{assetId}/renewals", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in AddMaintenanceRenewalRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.RenewalInput{Asset: r.PathValue("assetId"), Kind: string(in.Kind), Title: in.Title, Expires: in.Expires, ChangeID: in.ChangeId}
+		if in.LeadDays != nil {
+			c.LeadDays = *in.LeadDays
+		}
+		if in.Responsible != nil {
+			c.Responsible = *in.Responsible
+		}
+		if in.Notes != nil {
+			c.Notes = *in.Notes
+		}
+		rn, err := ms.AddRenewal(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiRenewal(rn))
+	}))
+	mux.HandleFunc("PUT "+base+"/{assetId}/renewals/{renewalId}/renew", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in RenewMaintenanceRenewalRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		rn, err := ms.Renew(r.Context(), a, r.PathValue("renewalId"), in.BaseRevision, in.Expires, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiRenewal(rn))
 	}))
 }
