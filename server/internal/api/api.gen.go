@@ -4138,6 +4138,12 @@ type Contact struct {
 	Organization string `json:"organization"`
 	Owner        string `json:"owner"`
 
+	// Photo The stored file id of the cropped square photo, or absent. Fetch it from the blobs endpoint; whoever reads the contact reads it.
+	Photo *string `json:"photo,omitempty"`
+
+	// PhotoRevision Goes up with each new photo, so a client fetches it once and keeps it until this changes.
+	PhotoRevision *int `json:"photoRevision,omitempty"`
+
 	// Preferred Call, text or email; empty for no preference.
 	Preferred string `json:"preferred"`
 
@@ -8267,6 +8273,9 @@ type EditContactJSONRequestBody = EditContactRequest
 
 // SetContactAudienceJSONRequestBody defines body for SetContactAudience for application/json ContentType.
 type SetContactAudienceJSONRequestBody = ProfileAudienceRequest
+
+// SetContactPhotoJSONRequestBody defines body for SetContactPhoto for application/json ContentType.
+type SetContactPhotoJSONRequestBody = SetProfilePhotoRequest
 
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest

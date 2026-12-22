@@ -1,0 +1,1 @@
+| 2026-12-22 | Proposed: the border of a photo is a ring in the person's own colour, always, not a setting; contacts get photos by the same rules as their other fields | `docs/FamLogic-Rebuild.md` Profiles, S23 task 9 |

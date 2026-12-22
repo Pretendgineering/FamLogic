@@ -84,3 +84,51 @@ func num(p map[string]any, k string) float64 {
 	}
 	return 0
 }
+
+// SetContactPhoto does for a contact what SetPhoto does for a card: attach the
+// cropped square the actor just uploaded, replace the old one, or take it off. A
+// contact is edited by its writer with edit_own and by anyone else with
+// edit_shared, as for every record, and whoever may read the contact may read the
+// photo.
+func (s *Service) SetContactPhoto(ctx context.Context, a Actor, id string, base int, blobID, changeID string) (Contact, error) {
+	if s.Files == nil {
+		return Contact{}, fmt.Errorf("%w: photos are not available here", ErrBad)
+	}
+	if changeID == "" {
+		return Contact{}, fmt.Errorf("%w: missing change id", ErrBad)
+	}
+	r, err := s.Records.Get(ctx, a, id)
+	if err != nil {
+		return Contact{}, err
+	}
+	if str(r.Payload, "type") != typeContact {
+		return Contact{}, ErrNotFound
+	}
+	old := str(r.Payload, "photo")
+	blobID = strings.TrimSpace(blobID)
+	if blobID == old {
+		return s.GetContact(ctx, a, id)
+	}
+	if blobID != "" {
+		b, err := s.Files.Info(ctx, a, blobID)
+		if err != nil {
+			return Contact{}, fmt.Errorf("%w: that photo was not found", ErrBad)
+		}
+		if b.Purpose != PhotoPurpose || !strings.HasPrefix(b.ContentType, "image/") || b.Size > MaxPhotoBytes {
+			return Contact{}, fmt.Errorf("%w: a photo is an image of up to 2 MB, uploaded as a profile photo", ErrBad)
+		}
+		if err := s.Files.Attach(ctx, a, blobID, id); err != nil {
+			return Contact{}, fmt.Errorf("%w: that photo could not be attached", ErrBad)
+		}
+	}
+	if _, err := s.Records.Update(ctx, a, id, base, map[string]any{"photo": blobID, "photo_rev": int(num(r.Payload, "photo_rev")) + 1}, changeID); err != nil {
+		if blobID != "" {
+			_ = s.Files.ForgetAttached(ctx, a.GroupID, id, blobID)
+		}
+		return Contact{}, err
+	}
+	if old != "" {
+		_ = s.Files.ForgetAttached(ctx, a.GroupID, id, old)
+	}
+	return s.GetContact(ctx, a, id)
+}
