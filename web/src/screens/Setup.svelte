@@ -34,7 +34,7 @@
     <p class="quiet">Create the first account and your family's first group. You become its admin.</p>
     <Field label="Setup password (the one the person running the server chose)" type="password" bind:value={setupPassword} autocomplete="off" required />
     <Field label="Your username" bind:value={username} autocomplete="username" required />
-    <Field label="Your password (at least 12 characters)" type="password" bind:value={password} autocomplete="new-password" required />
+    <Field label="Your password (at least 10 characters)" type="password" bind:value={password} autocomplete="new-password" required />
     <Field label="Group name" bind:value={groupName} required />
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     <Button type="submit" busy={busy}>Create account</Button>
