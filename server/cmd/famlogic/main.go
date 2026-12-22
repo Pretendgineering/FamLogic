@@ -47,6 +47,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
+	"github.com/pretendgineering/famlogic/server/internal/timers"
 	"github.com/pretendgineering/famlogic/server/internal/tools"
 	"github.com/pretendgineering/famlogic/server/internal/version"
 	"github.com/pretendgineering/famlogic/server/internal/webui"
@@ -181,6 +182,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
+	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
+	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
+		if toolID == timers.Tool {
+			return timerSvc.ToolChanged(ctx, groupID, on)
+		}
+		return nil
+	}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow}
 	routineSvc.Register()
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
@@ -196,11 +204,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
 	if cfg.BackupKeep > 0 {
-		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
+		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, Console: &serverstatus.Service{DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, Console: &serverstatus.Service{DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

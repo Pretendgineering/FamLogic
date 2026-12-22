@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-func built(t *testing.T) {
-	t.Helper()
-	Catalog[0].Available = true
-	t.Cleanup(func() { Catalog[0].Available = false })
-}
-
 func find(t *testing.T, list []Tool, id string) Tool {
 	t.Helper()
 	for _, x := range list {
@@ -25,7 +19,6 @@ func find(t *testing.T, list []Tool, id string) Tool {
 
 func TestOnlyAGroupAdminSwitchesAToolAndNothingUnbuiltCanBeOn(t *testing.T) {
 	f, ctx := newFx(t)
-	built(t)
 	list, err := f.c.List(ctx, f.casey)
 	if err != nil || len(list) != len(Catalog) || find(t, list, "timers").Enabled {
 		t.Fatalf("a new group starts with tools off: %v %v", list, err)
@@ -33,7 +26,7 @@ func TestOnlyAGroupAdminSwitchesAToolAndNothingUnbuiltCanBeOn(t *testing.T) {
 	if err := f.c.SetEnabled(ctx, f.robin, "timers", true); !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("an adult who is not a Group Admin switched a tool: %v", err)
 	}
-	if err := f.c.SetEnabled(ctx, f.jules, "timelines", true); !errors.Is(err, ErrUnavailable) {
+	if err := f.c.SetEnabled(ctx, f.jules, "wake", true); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("an unbuilt tool was switched on: %v", err)
 	}
 	if err := f.c.SetEnabled(ctx, f.jules, "nothing", true); !errors.Is(err, ErrNotFound) {
@@ -53,7 +46,7 @@ func TestOnlyAGroupAdminSwitchesAToolAndNothingUnbuiltCanBeOn(t *testing.T) {
 	if on, _ := f.c.Enabled(ctx, f.group, "timers"); !on {
 		t.Fatal("Enabled said off")
 	}
-	if on, _ := f.c.Enabled(ctx, f.group, "timelines"); on {
+	if on, _ := f.c.Enabled(ctx, f.group, "wake"); on {
 		t.Fatal("an unbuilt tool read as enabled")
 	}
 	list, _ = f.c.List(ctx, f.casey)
@@ -64,7 +57,6 @@ func TestOnlyAGroupAdminSwitchesAToolAndNothingUnbuiltCanBeOn(t *testing.T) {
 
 func TestHidingAShortcutChangesOnlyMyView(t *testing.T) {
 	f, ctx := newFx(t)
-	built(t)
 	if err := f.c.SetEnabled(ctx, f.jules, "timers", true); err != nil {
 		t.Fatal(err)
 	}
