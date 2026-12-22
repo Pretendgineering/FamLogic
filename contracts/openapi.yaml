@@ -7170,6 +7170,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/notices/{noticeId}/acknowledge:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: acknowledgeBoardNotice
+      summary: Acknowledge a required notice
+      description: I say, on purpose, that I have read it. Only the notice's author sees who has; others see their own. Doing it again changes nothing. Needs the interact permission on the board.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Acknowledged.
+        '400':
+          description: The notice does not ask for acknowledgement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/notices/{noticeId}:
     parameters:
       - name: groupId
@@ -17867,7 +17913,7 @@ components:
           type: string
     BoardNotice:
       type: object
-      required: [id, revision, boardId, author, title, text, priority, pinned, posted, canRemove]
+      required: [id, revision, boardId, author, title, text, priority, pinned, posted, canRemove, required, acknowledged, acknowledgedBy]
       properties:
         id:
           type: string
@@ -17896,10 +17942,24 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this notice.
+        required:
+          type: boolean
+          description: The author asked people to acknowledge it. Seeing it never counts as acknowledging.
+        acknowledged:
+          type: boolean
+          description: Whether I have acknowledged it.
+        acknowledgedBy:
+          type: array
+          description: Membership ids of who has acknowledged it, in order. Filled only for the notice's author; empty for everyone else.
+          items:
+            type: string
     BoardNoticeList:
       type: object
-      required: [notices]
+      required: [notices, canInteract]
       properties:
+        canInteract:
+          type: boolean
+          description: Whether I may acknowledge notices.
         notices:
           type: array
           items:
@@ -17920,6 +17980,9 @@ components:
           enum: [urgent, normal, low]
         pinned:
           type: boolean
+        required:
+          type: boolean
+          description: Ask people to acknowledge the notice.
         expires:
           type: string
           format: date-time

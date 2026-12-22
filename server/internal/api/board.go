@@ -22,6 +22,8 @@ type BoardService interface {
 	CreateNotice(ctx context.Context, a records.Actor, in board.NoticeInput) (board.Notice, error)
 	Notices(ctx context.Context, a records.Actor, boardID string) ([]board.Notice, error)
 	DeleteNotice(ctx context.Context, a records.Actor, id string) error
+	Acknowledge(ctx context.Context, a records.Actor, noticeID string) error
+	CanInteract(ctx context.Context, a records.Actor) (bool, error)
 	CanMake(ctx context.Context, a records.Actor) (shared, private bool, err error)
 }
 
@@ -35,7 +37,7 @@ func apiBoard(b board.Board) Board {
 }
 
 func apiNotice(n board.Notice) BoardNotice {
-	out := BoardNotice{Id: n.ID, Revision: n.Revision, BoardId: n.BoardID, Author: n.Author, Title: n.Title, Text: n.Text, Priority: BoardNoticePriority(n.Priority), Pinned: n.Pinned, Posted: n.Posted, CanRemove: n.CanRemove}
+	out := BoardNotice{Id: n.ID, Revision: n.Revision, BoardId: n.BoardID, Author: n.Author, Title: n.Title, Text: n.Text, Priority: BoardNoticePriority(n.Priority), Pinned: n.Pinned, Posted: n.Posted, CanRemove: n.CanRemove, Required: n.Required, Acknowledged: n.Acknowledged, AcknowledgedBy: append([]string{}, n.AcknowledgedBy...)}
 	if n.Expires != "" {
 		if t, err := time.Parse(time.RFC3339, n.Expires); err == nil {
 			out.Expires = &t
@@ -148,7 +150,12 @@ func boardRoutes(mux *http.ServeMux, id Identity, gs Groups, bs BoardService) {
 			fail(w, err)
 			return
 		}
-		out := BoardNoticeList{Notices: make([]BoardNotice, 0, len(list))}
+		can, err := bs.CanInteract(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := BoardNoticeList{Notices: make([]BoardNotice, 0, len(list)), CanInteract: can}
 		for _, n := range list {
 			out.Notices = append(out.Notices, apiNotice(n))
 		}
@@ -169,6 +176,9 @@ func boardRoutes(mux *http.ServeMux, id Identity, gs Groups, bs BoardService) {
 		if in.Pinned != nil {
 			ni.Pinned = *in.Pinned
 		}
+		if in.Required != nil {
+			ni.Required = *in.Required
+		}
 		if in.Expires != nil {
 			ni.Expires = in.Expires.UTC().Format(time.RFC3339)
 		}
@@ -178,6 +188,13 @@ func boardRoutes(mux *http.ServeMux, id Identity, gs Groups, bs BoardService) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiNotice(n))
+	})
+	route("PUT "+g+"/notices/{noticeId}/acknowledge", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := bs.Acknowledge(r.Context(), a, r.PathValue("noticeId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("DELETE "+g+"/notices/{noticeId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := bs.DeleteNotice(r.Context(), a, r.PathValue("noticeId")); err != nil {
