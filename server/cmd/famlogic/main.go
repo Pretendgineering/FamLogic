@@ -34,6 +34,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/push"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/retention"
@@ -158,6 +159,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return d.Allowed, err
 	}}
 	taskSvc := &tasks.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
+	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
 	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: &safefetch.Fetcher{}} // Notify is set below, once the outbox exists
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
@@ -191,7 +193,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Chores: choreSvc, Rewards: rewardSvc, Calendar: calendarSvc, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Calendar: calendarSvc, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

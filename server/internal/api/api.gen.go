@@ -1036,6 +1036,45 @@ func (e PresetImpactEffect) Valid() bool {
 	}
 }
 
+// Defines values for ProfileKind.
+const (
+	ProfileKindContact  ProfileKind = "contact"
+	ProfileKindCustom   ProfileKind = "custom"
+	ProfileKindFamily   ProfileKind = "family"
+	ProfileKindGifts    ProfileKind = "gifts"
+	ProfileKindHealth   ProfileKind = "health"
+	ProfileKindLikes    ProfileKind = "likes"
+	ProfileKindRoutines ProfileKind = "routines"
+	ProfileKindSchool   ProfileKind = "school"
+	ProfileKindSizes    ProfileKind = "sizes"
+)
+
+// Valid indicates whether the value is a known member of the ProfileKind enum.
+func (e ProfileKind) Valid() bool {
+	switch e {
+	case ProfileKindContact:
+		return true
+	case ProfileKindCustom:
+		return true
+	case ProfileKindFamily:
+		return true
+	case ProfileKindGifts:
+		return true
+	case ProfileKindHealth:
+		return true
+	case ProfileKindLikes:
+		return true
+	case ProfileKindRoutines:
+		return true
+	case ProfileKindSchool:
+		return true
+	case ProfileKindSizes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RedeemPairingCodeRequestDeviceKind.
 const (
 	PairDeviceKindDisplay RedeemPairingCodeRequestDeviceKind = "display"
@@ -1347,22 +1386,22 @@ func (e ListChoreOccurrencesParamsTab) Valid() bool {
 
 // Defines values for ListTasksParamsTab.
 const (
-	Checklists ListTasksParamsTab = "checklists"
-	Chores     ListTasksParamsTab = "chores"
-	Routines   ListTasksParamsTab = "routines"
-	Tasks      ListTasksParamsTab = "tasks"
+	ListTasksParamsTabChecklists ListTasksParamsTab = "checklists"
+	ListTasksParamsTabChores     ListTasksParamsTab = "chores"
+	ListTasksParamsTabRoutines   ListTasksParamsTab = "routines"
+	ListTasksParamsTabTasks      ListTasksParamsTab = "tasks"
 )
 
 // Valid indicates whether the value is a known member of the ListTasksParamsTab enum.
 func (e ListTasksParamsTab) Valid() bool {
 	switch e {
-	case Checklists:
+	case ListTasksParamsTabChecklists:
 		return true
-	case Chores:
+	case ListTasksParamsTabChores:
 		return true
-	case Routines:
+	case ListTasksParamsTabRoutines:
 		return true
-	case Tasks:
+	case ListTasksParamsTabTasks:
 		return true
 	default:
 		return false
@@ -2083,6 +2122,29 @@ type CreatePresetRequest struct {
 	Label    string         `json:"label"`
 }
 
+// CreateProfileRequest defines model for CreateProfileRequest.
+type CreateProfileRequest struct {
+	Birthday *string `json:"birthday,omitempty"`
+	ChangeId string  `json:"changeId"`
+	Color    *string `json:"color,omitempty"`
+	Emoji    *string `json:"emoji,omitempty"`
+
+	// Member Link an account at once. Leave out for someone without one.
+	Member        *string `json:"member,omitempty"`
+	Name          string  `json:"name"`
+	PreferredName *string `json:"preferredName,omitempty"`
+	Pronouns      *string `json:"pronouns,omitempty"`
+}
+
+// CreateProfileSectionRequest defines model for CreateProfileSectionRequest.
+type CreateProfileSectionRequest struct {
+	Audience *TaskAudience        `json:"audience,omitempty"`
+	ChangeId string               `json:"changeId"`
+	Fields   *[]ProfileFieldInput `json:"fields,omitempty"`
+	Kind     ProfileKind          `json:"kind"`
+	Title    *string              `json:"title,omitempty"`
+}
+
 // CreateTaskRequest defines model for CreateTaskRequest.
 type CreateTaskRequest struct {
 	Assignees *[]string                  `json:"assignees,omitempty"`
@@ -2154,6 +2216,26 @@ type EditCalendarRequest struct {
 
 // EditCalendarRequestColor defines model for EditCalendarRequest.Color.
 type EditCalendarRequestColor string
+
+// EditProfileRequest defines model for EditProfileRequest.
+type EditProfileRequest struct {
+	BaseRevision  int     `json:"baseRevision"`
+	Birthday      *string `json:"birthday,omitempty"`
+	ChangeId      string  `json:"changeId"`
+	Color         *string `json:"color,omitempty"`
+	Emoji         *string `json:"emoji,omitempty"`
+	Name          *string `json:"name,omitempty"`
+	PreferredName *string `json:"preferredName,omitempty"`
+	Pronouns      *string `json:"pronouns,omitempty"`
+}
+
+// EditProfileSectionRequest defines model for EditProfileSectionRequest.
+type EditProfileSectionRequest struct {
+	BaseRevision int                  `json:"baseRevision"`
+	ChangeId     string               `json:"changeId"`
+	Fields       *[]ProfileFieldInput `json:"fields,omitempty"`
+	Title        *string              `json:"title,omitempty"`
+}
 
 // EditTaskRequest defines model for EditTaskRequest.
 type EditTaskRequest struct {
@@ -2423,6 +2505,15 @@ type JoinWithInvitationResponse struct {
 	Token      string          `json:"token"`
 }
 
+// LinkProfileRequest defines model for LinkProfileRequest.
+type LinkProfileRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+
+	// Member The membership to link, or empty to unlink.
+	Member string `json:"member"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	DeviceKind *LoginRequestDeviceKind `json:"deviceKind,omitempty"`
@@ -2603,6 +2694,84 @@ type PrivateAccess struct {
 // PrivateAccessList defines model for PrivateAccessList.
 type PrivateAccessList struct {
 	Accesses []PrivateAccess `json:"accesses"`
+}
+
+// Profile defines model for Profile.
+type Profile struct {
+	// Birthday 2016-04-09, or --04-09 when the year is not known. Empty when not set.
+	Birthday string `json:"birthday"`
+
+	// Color #rrggbb, or empty.
+	Color     string    `json:"color"`
+	CreatedAt time.Time `json:"createdAt"`
+	Emoji     string    `json:"emoji"`
+	Id        string    `json:"id"`
+
+	// Member The linked membership id, or empty for a card with no account.
+	Member        string    `json:"member"`
+	Mine          bool      `json:"mine"`
+	Name          string    `json:"name"`
+	PreferredName string    `json:"preferredName"`
+	Pronouns      string    `json:"pronouns"`
+	Revision      int       `json:"revision"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+}
+
+// ProfileAudienceRequest defines model for ProfileAudienceRequest.
+type ProfileAudienceRequest struct {
+	Audience TaskAudience `json:"audience"`
+}
+
+// ProfileDetail defines model for ProfileDetail.
+type ProfileDetail struct {
+	Profile  Profile          `json:"profile"`
+	Sections []ProfileSection `json:"sections"`
+}
+
+// ProfileField defines model for ProfileField.
+type ProfileField struct {
+	Id    string `json:"id"`
+	Label string `json:"label"`
+
+	// UpdatedAt When this detail's value last changed.
+	UpdatedAt string `json:"updatedAt"`
+	Value     string `json:"value"`
+}
+
+// ProfileFieldInput defines model for ProfileFieldInput.
+type ProfileFieldInput struct {
+	// Id The id of an existing detail; leave out for a new one.
+	Id    *string `json:"id,omitempty"`
+	Label string  `json:"label"`
+	Value string  `json:"value"`
+}
+
+// ProfileKind defines model for ProfileKind.
+type ProfileKind string
+
+// ProfileList defines model for ProfileList.
+type ProfileList struct {
+	Profiles []Profile `json:"profiles"`
+}
+
+// ProfileSection defines model for ProfileSection.
+type ProfileSection struct {
+	Audience TaskAudience   `json:"audience"`
+	Fields   []ProfileField `json:"fields"`
+	Id       string         `json:"id"`
+	Kind     ProfileKind    `json:"kind"`
+
+	// Owner Membership id of whoever wrote it.
+	Owner     string `json:"owner"`
+	ProfileId string `json:"profileId"`
+	Revision  int    `json:"revision"`
+
+	// Sensitive Stored sealed (health).
+	Sensitive bool `json:"sensitive"`
+
+	// Title Set for custom sections; empty otherwise.
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // PushKey defines model for PushKey.
@@ -3207,6 +3376,24 @@ type UpdateGroupPresetJSONRequestBody = PresetChangesRequest
 
 // PreviewPresetChangeJSONRequestBody defines body for PreviewPresetChange for application/json ContentType.
 type PreviewPresetChangeJSONRequestBody = PresetChangesRequest
+
+// EditProfileSectionJSONRequestBody defines body for EditProfileSection for application/json ContentType.
+type EditProfileSectionJSONRequestBody = EditProfileSectionRequest
+
+// SetProfileSectionAudienceJSONRequestBody defines body for SetProfileSectionAudience for application/json ContentType.
+type SetProfileSectionAudienceJSONRequestBody = ProfileAudienceRequest
+
+// CreateProfileJSONRequestBody defines body for CreateProfile for application/json ContentType.
+type CreateProfileJSONRequestBody = CreateProfileRequest
+
+// EditProfileJSONRequestBody defines body for EditProfile for application/json ContentType.
+type EditProfileJSONRequestBody = EditProfileRequest
+
+// LinkProfileJSONRequestBody defines body for LinkProfile for application/json ContentType.
+type LinkProfileJSONRequestBody = LinkProfileRequest
+
+// AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
+type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest

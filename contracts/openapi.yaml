@@ -2155,6 +2155,480 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Ping'
+  /v1/groups/{groupId}/profiles:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listProfiles
+      summary: Profile cards I may see
+      description: "Everyone in the group is listed with the basics; the details are in each card. A card has no account until one is linked."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The cards, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createProfile
+      summary: Make a profile card
+      description: "Leave member out for someone without an account. Writing your own card needs the edit-own grant, anyone else's the edit-shared grant. A person has one card."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileRequest'
+      responses:
+        '201':
+          description: The new card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getProfile
+      summary: One card with the sections I may read
+      description: "A section I may not read is not mentioned at all."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDetail'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editProfile
+      summary: Change a card
+      description: "Name only what changes. A stale baseRevision is merged with newer changes."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditProfileRequest'
+      responses:
+        '200':
+          description: The card after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteProfile
+      summary: Move a card to the recycle bin
+      description: "Its sections stay with it and come back when it is restored."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/link:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: linkProfile
+      summary: Link an account to a card, or unlink
+      description: "Everything on the card stays. An empty member takes the link off. Linking a person who wrote the card's gift ideas list is refused."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkProfileRequest'
+      responses:
+        '200':
+          description: The card after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/sections:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addProfileSection
+      summary: Add a section to a card
+      description: "Leave the audience out for the kind's default: everyone for most sections, the person and those who may change any card for health, everyone except the subject for gift ideas. Health is stored sealed."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileSectionRequest'
+      responses:
+        '201':
+          description: The new section.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSection'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profile-sections/{sectionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editProfileSection
+      summary: Change a section
+      description: "Fields replaces the whole list. A detail keeps its last-updated time unless its value changes."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditProfileSectionRequest'
+      responses:
+        '200':
+          description: The section after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSection'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteProfileSection
+      summary: Move a section to the recycle bin
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profile-sections/{sectionId}/audience:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setProfileSectionAudience
+      summary: Choose who reads a section
+      description: "A gift ideas list can never include the person it is about."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileAudienceRequest'
+      responses:
+        '200':
+          description: The section after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSection'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks:
     parameters:
       - name: groupId
@@ -7545,6 +8019,205 @@ components:
         note:
           type: string
           description: The reason, for an override.
+    ProfileKind:
+      type: string
+      enum: [contact, family, health, school, likes, routines, sizes, gifts, custom]
+    Profile:
+      type: object
+      required: [id, revision, name, preferredName, pronouns, birthday, emoji, color, member, mine, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        preferredName:
+          type: string
+        pronouns:
+          type: string
+        birthday:
+          type: string
+          description: 2016-04-09, or --04-09 when the year is not known. Empty when not set.
+        emoji:
+          type: string
+        color:
+          type: string
+          description: '#rrggbb, or empty.'
+        member:
+          type: string
+          description: The linked membership id, or empty for a card with no account.
+        mine:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProfileList:
+      type: object
+      required: [profiles]
+      properties:
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Profile'
+    ProfileField:
+      type: object
+      required: [id, label, value, updatedAt]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        value:
+          type: string
+        updatedAt:
+          type: string
+          description: When this detail's value last changed.
+    ProfileSection:
+      type: object
+      required: [id, profileId, revision, kind, title, fields, audience, sensitive, owner, updatedAt]
+      properties:
+        id:
+          type: string
+        profileId:
+          type: string
+        revision:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/ProfileKind'
+        title:
+          type: string
+          description: Set for custom sections; empty otherwise.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileField'
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        sensitive:
+          type: boolean
+          description: Stored sealed (health).
+        owner:
+          type: string
+          description: Membership id of whoever wrote it.
+        updatedAt:
+          type: string
+          format: date-time
+    ProfileDetail:
+      type: object
+      required: [profile, sections]
+      properties:
+        profile:
+          $ref: '#/components/schemas/Profile'
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileSection'
+    CreateProfileRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+        preferredName:
+          type: string
+        pronouns:
+          type: string
+        birthday:
+          type: string
+        emoji:
+          type: string
+        color:
+          type: string
+        member:
+          type: string
+          description: Link an account at once. Leave out for someone without one.
+        changeId:
+          type: string
+    EditProfileRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        name:
+          type: string
+        preferredName:
+          type: string
+        pronouns:
+          type: string
+        birthday:
+          type: string
+        emoji:
+          type: string
+        color:
+          type: string
+    LinkProfileRequest:
+      type: object
+      required: [baseRevision, member, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        member:
+          type: string
+          description: The membership to link, or empty to unlink.
+        changeId:
+          type: string
+    ProfileFieldInput:
+      type: object
+      required: [label, value]
+      properties:
+        id:
+          type: string
+          description: The id of an existing detail; leave out for a new one.
+        label:
+          type: string
+        value:
+          type: string
+    CreateProfileSectionRequest:
+      type: object
+      required: [kind, changeId]
+      properties:
+        kind:
+          $ref: '#/components/schemas/ProfileKind'
+        title:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileFieldInput'
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        changeId:
+          type: string
+    EditProfileSectionRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        title:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileFieldInput'
+    ProfileAudienceRequest:
+      type: object
+      required: [audience]
+      properties:
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
     TaskAudience:
       type: object
       required: [kind]
