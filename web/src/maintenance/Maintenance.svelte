@@ -1,0 +1,266 @@
+<script lang="ts">
+  // Maintenance: everything the group looks after, with what is due and what was done.
+  import { onMount, untrack } from 'svelte';
+  import { Api, ApiError, type GroupMembership, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Card from '../ui/Card.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import EmptyState from '../ui/EmptyState.svelte';
+  import Field from '../ui/Field.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
+  import { newChangeId } from '../lib/ids';
+
+  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+
+  type Kind = 'home' | 'vehicle' | 'appliance' | 'other';
+  const kindLabel: Record<Kind, string> = { home: 'Home', vehicle: 'Vehicle', appliance: 'Appliance', other: 'Other' };
+
+  let assets = $state<MaintenanceAsset[]>([]);
+  let detail = $state<MaintenanceAssetDetail | null>(null);
+  let loading = $state(true);
+  let error = $state('');
+  let busy = $state(false);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | null>(null);
+
+  let name = $state('');
+  let kind = $state<Kind>('home');
+  let location = $state('');
+  let meterName = $state('');
+  let meterUnit = $state<'km' | 'mi' | 'h'>('km');
+
+  let title = $state('');
+  let on = $state('');
+  let notes = $state('');
+  let meterId = $state('');
+  let reading = $state('');
+  let baseline = $state(false);
+  let amount = $state('');
+  let costKind = $state<'actual' | 'estimate'>('actual');
+  let currency = $state('USD');
+  let everyDays = $state('');
+  let everyMeter = $state('');
+
+  const meters = $derived(detail?.asset.meters ?? []);
+  const unitOf = (id: string) => meters.find((m) => m.id === id)?.unit ?? '';
+
+  async function load() {
+    try {
+      assets = (await api.maintenanceAssets(group.groupId)).assets.filter((a) => !a.archived);
+      if (detail) detail = await api.maintenanceAsset(group.groupId, detail.asset.id);
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not load maintenance.';
+    } finally {
+      loading = false;
+    }
+  }
+  onMount(load);
+  let seen = untrack(() => refresh);
+  $effect(() => {
+    if (refresh !== seen) {
+      seen = refresh;
+      void load();
+    }
+  });
+
+  async function openAsset(a: MaintenanceAsset) {
+    try {
+      detail = await api.maintenanceAsset(group.groupId, a.id);
+      meterId = detail.asset.meters[0]?.id ?? '';
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not open this.';
+    }
+  }
+
+  function reset() {
+    name = location = meterName = title = on = notes = reading = amount = everyDays = everyMeter = '';
+    baseline = false;
+    kind = 'home';
+  }
+  async function run(fn: () => Promise<unknown>, fallback: string) {
+    busy = true;
+    try {
+      await fn();
+      dialog = null;
+      reset();
+      await load();
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : fallback;
+    } finally {
+      busy = false;
+    }
+  }
+  const addAsset = () =>
+    run(async () => {
+      const a = await api.createMaintenanceAsset(group.groupId, {
+        kind, name: name.trim(), location: location.trim() || undefined,
+        meters: meterName.trim() ? [{ name: meterName.trim(), unit: meterUnit }] : undefined, changeId: newChangeId(),
+      });
+      await openAsset(a);
+    }, 'Could not add this.');
+  const logService = () =>
+    run(() => {
+      const id = detail!.asset.id;
+      const cents = String(amount).trim() ? Math.round(parseFloat(String(amount)) * 100) : NaN;
+      return api.logMaintenanceService(group.groupId, id, {
+        title: title.trim(), on: on || undefined, notes: notes || undefined,
+        meter: String(reading).trim() ? meterId : undefined, reading: String(reading).trim() ? parseFloat(String(reading)) : undefined,
+        cost: Number.isFinite(cents) ? { cents, currency, kind: costKind } : undefined, changeId: newChangeId(),
+      });
+    }, 'Could not log this.');
+  const addReading = () =>
+    run(() => api.addMaintenanceReading(group.groupId, detail!.asset.id, { meter: meterId, value: parseFloat(String(reading)), baseline: baseline || undefined, on: on || undefined, changeId: newChangeId() }), 'Could not record this.');
+  const addRule = () =>
+    run(() =>
+      api.createMaintenanceRule(group.groupId, detail!.asset.id, {
+        title: title.trim(), everyDays: String(everyDays) ? parseInt(String(everyDays), 10) : undefined,
+        meter: String(everyMeter) ? meterId : undefined, everyMeter: String(everyMeter) ? parseFloat(String(everyMeter)) : undefined, changeId: newChangeId(),
+      }), 'Could not plan this.');
+  const money = (cents: number, cur: string) => `${(cents / 100).toFixed(2)} ${cur}`;
+</script>
+
+<Card title="Maintenance">
+  {#if error}<Banner kind="error">{error}</Banner>{/if}
+  {#if loading}
+    <Skeleton lines={3} />
+  {:else if detail}
+    <h3>{detail.asset.name}</h3>
+    <p class="hint">{kindLabel[detail.asset.kind]}{detail.asset.location ? ` · ${detail.asset.location}` : ''}</p>
+    <h4>Due</h4>
+    {#if detail.due.length === 0}
+      <p class="hint">Nothing planned yet.</p>
+    {:else}
+      <ul>
+        {#each detail.due as d (d.rule.id)}
+          <li class={d.overdue ? "overdue" : ""}>
+            {d.rule.title}:
+            {#if d.dueOn}{d.overdue ? 'was due' : 'due'} {d.dueOn}{/if}
+            {#if d.remaining != null}{d.dueOn ? ', ' : ''}{d.remaining < 0 ? `${-d.remaining} ${unitOf(d.rule.meter)} over` : `${d.remaining} ${unitOf(d.rule.meter)} left`}{/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    <h4>History</h4>
+    {#if detail.history.length === 0}
+      <p class="hint">No service logged yet.</p>
+    {:else}
+      <ul>
+        {#each detail.history as e (e.id)}
+          <li>{e.on} · {e.title}{e.state === 'planned' ? ' (planned)' : ''}{#if e.cost} · {e.cost.kind === 'estimate' ? 'estimate ' : ''}{money(e.cost.cents, e.cost.currency)}{/if}</li>
+        {/each}
+      </ul>
+    {/if}
+    {#if detail.spend.visible}
+      <p class="hint">Spent: {Object.entries(detail.spend.byCurrency).map(([c, v]) => money(v, c)).join(', ') || 'nothing yet'}</p>
+    {/if}
+    <div class="row">
+      <Button variant="secondary" onclick={() => (dialog = 'service')}>Log a service</Button>
+      {#if meters.length}<Button variant="secondary" onclick={() => (dialog = 'reading')}>Record a reading</Button>{/if}
+      <Button variant="secondary" onclick={() => (dialog = 'rule')}>Plan a job</Button>
+      <Button variant="secondary" onclick={() => (detail = null)}>All assets</Button>
+    </div>
+  {:else if assets.length === 0}
+    <EmptyState what="Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.">
+      {#snippet add()}<Button onclick={() => (dialog = 'asset')}>Add an asset</Button>{/snippet}
+    </EmptyState>
+  {:else}
+    <ul class="assets">
+      {#each assets as a (a.id)}
+        <li><button type="button" class="asset" onclick={() => void openAsset(a)}><strong>{a.name}</strong> <span class="hint">{kindLabel[a.kind]}{a.location ? ` · ${a.location}` : ''}</span></button></li>
+      {/each}
+    </ul>
+    <Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>
+  {/if}
+</Card>
+
+{#if dialog === 'asset'}
+  <Dialog open title="Add an asset" onclose={() => (dialog = null)}>
+    <label class="f">Kind
+      <select bind:value={kind}>{#each Object.entries(kindLabel) as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
+    </label>
+    <Field label="Name" bind:value={name} required />
+    <Field label="Where it is" bind:value={location} />
+    <Field label="Meter, if it has one (odometer, engine hours)" bind:value={meterName} />
+    {#if meterName.trim()}
+      <label class="f">Counts in
+        <select bind:value={meterUnit}><option value="km">Kilometres</option><option value="mi">Miles</option><option value="h">Hours</option></select>
+      </label>
+    {/if}
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !name.trim()} onclick={addAsset}>Add</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'service'}
+  <Dialog open title="Log a service" onclose={() => (dialog = null)}>
+    <Field label="What was done" bind:value={title} required />
+    <Field label="Date (blank for today)" bind:value={on} type="date" />
+    {#if meters.length}
+      <label class="f">Meter <select bind:value={meterId}>{#each meters as m (m.id)}<option value={m.id}>{m.name} ({m.unit})</option>{/each}</select></label>
+      <Field label="Reading, if you have it" bind:value={reading} type="number" />
+    {/if}
+    {#if detail?.spend.visible}
+      <Field label="Cost" bind:value={amount} type="number" />
+      <label class="f">This is an <select bind:value={costKind}><option value="actual">expense that was paid</option><option value="estimate">estimate</option></select></label>
+    {/if}
+    <Field label="Notes" bind:value={notes} />
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !title.trim()} onclick={logService}>Save</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'reading'}
+  <Dialog open title="Record a reading" onclose={() => (dialog = null)}>
+    <label class="f">Meter <select bind:value={meterId}>{#each meters as m (m.id)}<option value={m.id}>{m.name} ({m.unit})</option>{/each}</select></label>
+    <Field label="Reading" bind:value={reading} type="number" required />
+    <label class="check"><input type="checkbox" bind:checked={baseline} /> The meter was replaced or corrected (adds no use)</label>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !String(reading).trim()} onclick={addReading}>Save</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'rule'}
+  <Dialog open title="Plan a job" onclose={() => (dialog = null)}>
+    <Field label="Job (oil change, filter, service)" bind:value={title} required />
+    <Field label="Every how many days" bind:value={everyDays} type="number" />
+    {#if meters.length}
+      <label class="f">Meter <select bind:value={meterId}>{#each meters as m (m.id)}<option value={m.id}>{m.name} ({m.unit})</option>{/each}</select></label>
+      <Field label="Or every how much use" bind:value={everyMeter} type="number" />
+    {/if}
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !title.trim() || (!everyDays && !everyMeter)} onclick={addRule}>Save</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<style>
+  h3 { margin: 0; font-size: var(--font-card); }
+  h4 { margin: var(--s3) 0 var(--s1); }
+  .hint { margin: 0 0 var(--s2); color: var(--c-muted); font-size: var(--font-hint); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0 var(--s3); }
+  ul { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s2); }
+  li.overdue { font-weight: 700; }
+  .asset {
+    font: inherit;
+    width: 100%;
+    min-height: var(--control-min);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    text-align: left;
+    background: var(--c-surface);
+    color: var(--c-text);
+    border: 2px solid var(--c-line);
+    border-radius: var(--r-tile);
+    padding: var(--s2) var(--s3);
+    cursor: pointer;
+  }
+  .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); }
+  .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
+  .check input { width: 1.25rem; height: 1.25rem; }
+</style>
