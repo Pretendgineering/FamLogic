@@ -1199,6 +1199,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/profiles/{profileId}/care-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Care Cards made for a profile
+         * @description Needs the share grant on profiles.
+         */
+        get: operations["listCareCards"];
+        put?: never;
+        /**
+         * Make a Care Card for a named recipient
+         * @description Choose exactly which details to include. The secret is in the response once and never again. Gift ideas cannot be included. A card always expires, within 90 days.
+         */
+        post: operations["createCareCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/care-cards/{cardId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * See a card exactly as its recipient does
+         * @description Not counted as an opening.
+         */
+        get: operations["previewCareCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/care-cards/{cardId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        /** When a card was opened */
+        get: operations["listCareCardAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/care-cards/{cardId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a card working at once
+         * @description Revoking twice is fine.
+         */
+        post: operations["revokeCareCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/care-cards/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a Care Card with its secret
+         * @description Needs no sign-in. Each opening is logged. Unknown, expired and revoked cards all answer 404, so nothing is learned about the profile.
+         */
+        post: operations["openCareCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks": {
         parameters: {
             query?: never;
@@ -3794,6 +3907,66 @@ export interface components {
         };
         ProfileAudienceRequest: {
             audience: components["schemas"]["TaskAudience"];
+        };
+        CareCardPick: {
+            section: string;
+            fields: string[];
+        };
+        CareCard: {
+            id: string;
+            profileId: string;
+            recipient: string;
+            template: string;
+            picks: components["schemas"]["CareCardPick"][];
+            allowPrint: boolean;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Empty while the card is not revoked. */
+            revokedAt: string;
+            live: boolean;
+            opened: number;
+            /** @description Empty if never opened. */
+            lastOpened: string;
+        };
+        CareCardList: {
+            cards: components["schemas"]["CareCard"][];
+        };
+        CreatedCareCard: {
+            card: components["schemas"]["CareCard"];
+            /** @description Shown once. The link is the web address with */
+            secret: string;
+        };
+        CreateCareCardRequest: {
+            recipient: string;
+            template?: string;
+            picks: components["schemas"]["CareCardPick"][];
+            /** Format: date-time */
+            expiresAt: string;
+            allowPrint?: boolean;
+        };
+        OpenCareCardRequest: {
+            secret: string;
+        };
+        CareCardView: {
+            name: string;
+            recipient: string;
+            /** Format: date-time */
+            expiresAt: string;
+            allowPrint: boolean;
+            sections: {
+                kind: components["schemas"]["ProfileKind"];
+                title: string;
+                fields: {
+                    label: string;
+                    value: string;
+                }[];
+            }[];
+        };
+        CareCardAccessList: {
+            openings: string[];
         };
         TaskAudience: {
             /** @enum {string} */
@@ -8139,6 +8312,347 @@ export interface operations {
                 };
             };
             /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCareCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cards, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareCardList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, profile or card, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createCareCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCareCardRequest"];
+            };
+        };
+        responses: {
+            /** @description The card and its secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCareCard"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, profile or card, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewCareCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipient view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareCardView"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, profile or card, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCareCardAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Openings, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareCardAccessList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, profile or card, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeCareCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The card after revoking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareCard"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, profile or card, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    openCareCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenCareCardRequest"];
+            };
+        };
+        responses: {
+            /** @description What the recipient may see. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareCardView"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown, expired and revoked cards all answer 404. */
             404: {
                 headers: {
                     [name: string]: unknown;

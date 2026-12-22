@@ -9,6 +9,7 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
   import SectionEditor from './SectionEditor.svelte';
+  import CareCards from './CareCards.svelte';
   import { ageOn, birthdayText, missingKinds, sectionTitle, shownName, updatedAgo, type SectionKind } from './kinds';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -136,6 +137,8 @@
         {/if}
       </section>
     {/each}
+
+    {#key open.profile.id}<CareCards {api} groupId={group.groupId} detail={open} />{/key}
 
     {#if adding}
       <div class="kinds" role="group" aria-label="Add a section">
