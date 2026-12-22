@@ -1,7 +1,7 @@
 <script lang="ts">
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type FuelLog, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type BinDay, type Calendar, type FuelLog, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -22,6 +22,11 @@
   let error = $state('');
   let busy = $state(false);
   let renewals = $state<MaintenanceRenewal[]>([]);
+  let binDays = $state<BinDay[]>([]);
+  let calendars = $state<Calendar[]>([]);
+  let binCalendar = $state('');
+  let binEvery = $state('1');
+  let binReminder = $state('360');
   let fuel = $state<FuelLog | null>(null);
   let fillQty = $state('');
   let fillUnit = $state<'l' | 'gal_us' | 'gal_uk'>('l');
@@ -38,7 +43,7 @@
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | 'binday' | null>(null);
 
   let name = $state('');
   let kind = $state<Kind>('home');
@@ -69,6 +74,7 @@
         renewals = (await api.maintenanceRenewals(group.groupId, detail.asset.id)).renewals;
         docs = (await api.maintenanceDocuments(group.groupId, detail.asset.id, docQuery)).documents;
         await loadCard(detail.asset);
+        if (detail.asset.kind === 'home') binDays = (await api.binDays(group.groupId, detail.asset.id)).binDays;
       }
       error = '';
     } catch (e) {
@@ -119,6 +125,25 @@
       fillQty = ''; fillReading = ''; fillTotal = ''; fillFull = true;
     }, 'Could not log this fill-up.');
   const perMpg = (rate: number, unit: string) => (unit === 'km' && rate > 0 ? `${(235.215 / rate).toFixed(1)} mpg (US), ` : '');
+  async function openBinDay() {
+    try {
+      calendars = (await api.calendars(group.groupId)).calendars;
+      binCalendar = calendars[0]?.id ?? '';
+      title = '';
+      on = '';
+      dialog = 'binday';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not load the calendars.';
+    }
+  }
+  const addBinDay = () =>
+    run(async () => {
+      await api.addBinDay(group.groupId, detail!.asset.id, {
+        name: title.trim(), start: on, everyWeeks: Number(String(binEvery)), calendar: binCalendar,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone, reminderMinutes: Number(String(binReminder)), changeId: newChangeId(),
+      });
+    }, 'Could not add this collection day.');
+  const stopBinDay = (b: BinDay) => run(() => api.retireBinDay(group.groupId, detail!.asset.id, b.id, b.revision, newChangeId()), 'Could not stop this collection day.');
   const saveCard = () =>
     run(async () => {
       await api.saveVehicleCard(group.groupId, detail!.asset.id, card?.revision ?? 0, cardLines.filter((f) => f.label.trim()), newChangeId());
@@ -132,6 +157,7 @@
       docs = (await api.maintenanceDocuments(group.groupId, a.id)).documents;
       await loadCard(a);
       features = detail.asset.kind === 'home' ? (await api.homeFeatures(group.groupId, a.id)).features : [];
+      binDays = detail.asset.kind === 'home' ? (await api.binDays(group.groupId, a.id)).binDays : [];
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not open this.';
@@ -252,6 +278,19 @@
           <li><label class="check"><input type="checkbox" checked={f.ticked} onchange={(e) => void tick(f.id, e.currentTarget.checked)} /> {f.label}</label></li>
         {/each}
       </ul>
+    {/if}
+    {#if detail.asset.kind === 'home'}
+      <h4>Collection days</h4>
+      {#if binDays.length === 0}
+        <p class="hint">Add trash, recycling or garden waste days to keep them on the calendar.</p>
+      {:else}
+        <ul>
+          {#each binDays as b (b.id)}
+            <li>{b.name}: {b.everyWeeks === 1 ? 'every week' : `every ${b.everyWeeks} weeks`}, next {b.start} <Button variant="secondary" onclick={() => stopBinDay(b)}>Stop</Button></li>
+          {/each}
+        </ul>
+      {/if}
+      <Button variant="secondary" onclick={openBinDay}>Add a collection day</Button>
     {/if}
     <h4>Expires</h4>
     {#if renewals.length === 0}
@@ -407,6 +446,24 @@
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !title.trim() || !on} onclick={addRenewal}>Add</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'binday'}
+  <Dialog open title="Add a collection day" onclose={() => (dialog = null)}>
+    <Field label="What is collected (Trash, Recycling, Garden waste)" bind:value={title} required />
+    <Field label="Next collection date" bind:value={on} type="date" required />
+    <label class="f">Repeats
+      <select bind:value={binEvery}><option value="1">Every week</option><option value="2">Every 2 weeks</option><option value="3">Every 3 weeks</option><option value="4">Every 4 weeks</option></select>
+    </label>
+    <label class="f">Calendar
+      <select bind:value={binCalendar}>{#each calendars as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
+    </label>
+    <label class="f">Reminder
+      <select bind:value={binReminder}><option value="0">None</option><option value="360">6 pm the evening before</option><option value="720">Noon the day before</option></select>
+    </label>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !title.trim() || !on || !binCalendar} onclick={addBinDay}>Add</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'fill'}

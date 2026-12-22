@@ -2392,6 +2392,21 @@ type AcceptInvitationRequest struct {
 	Token       string `json:"token"`
 }
 
+// AddBinDayRequest defines model for AddBinDayRequest.
+type AddBinDayRequest struct {
+	Calendar        string `json:"calendar"`
+	ChangeId        string `json:"changeId"`
+	EveryWeeks      *int   `json:"everyWeeks,omitempty"`
+	Name            string `json:"name"`
+	ReminderMinutes *int   `json:"reminderMinutes,omitempty"`
+
+	// Start The next collection date, such as 2026-12-22.
+	Start string `json:"start"`
+
+	// Zone A time zone name such as Europe/London.
+	Zone string `json:"zone"`
+}
+
 // AddChoreAbsenceRequest defines model for AddChoreAbsenceRequest.
 type AddChoreAbsenceRequest struct {
 	From     string  `json:"from"`
@@ -2613,6 +2628,28 @@ type BackupDestinationInputKind string
 // BackupDestinationList defines model for BackupDestinationList.
 type BackupDestinationList struct {
 	Destinations []BackupDestination `json:"destinations"`
+}
+
+// BinDay defines model for BinDay.
+type BinDay struct {
+	Asset    string `json:"asset"`
+	Calendar string `json:"calendar"`
+
+	// Event The calendar entry this made. Change a holiday week there.
+	Event           string `json:"event"`
+	EveryWeeks      int    `json:"everyWeeks"`
+	Id              string `json:"id"`
+	Name            string `json:"name"`
+	ReminderMinutes int    `json:"reminderMinutes"`
+	Revision        int    `json:"revision"`
+
+	// Start The next collection date when it was added; its weekday is the collection day.
+	Start string `json:"start"`
+}
+
+// BinDayList defines model for BinDayList.
+type BinDayList struct {
+	BinDays []BinDay `json:"binDays"`
 }
 
 // Blob defines model for Blob.
@@ -4920,6 +4957,12 @@ type RestoreTaskVersionRequest struct {
 	ChangeId string `json:"changeId"`
 }
 
+// RetireBinDayRequest defines model for RetireBinDayRequest.
+type RetireBinDayRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+}
+
 // ReverseEntryRequest defines model for ReverseEntryRequest.
 type ReverseEntryRequest struct {
 	Reason string `json:"reason"`
@@ -6125,6 +6168,12 @@ type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
 
 // EditMaintenanceAssetJSONRequestBody defines body for EditMaintenanceAsset for application/json ContentType.
 type EditMaintenanceAssetJSONRequestBody = EditMaintenanceAssetRequest
+
+// AddBinDayJSONRequestBody defines body for AddBinDay for application/json ContentType.
+type AddBinDayJSONRequestBody = AddBinDayRequest
+
+// RetireBinDayJSONRequestBody defines body for RetireBinDay for application/json ContentType.
+type RetireBinDayJSONRequestBody = RetireBinDayRequest
 
 // SaveVehicleCardJSONRequestBody defines body for SaveVehicleCard for application/json ContentType.
 type SaveVehicleCardJSONRequestBody = SaveVehicleCardRequest
