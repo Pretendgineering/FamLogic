@@ -395,8 +395,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** See which group an invitation joins, before accepting */
+        /**
+         * See which group an invitation joins, before accepting
+         * @description Needs no sign-in, so a person without an account can see the group first. Unknown, used, expired and revoked invitations all answer 404.
+         */
         post: operations["previewInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account and join the group an invitation is for
+         * @description For a person who has no account yet. One transaction creates the account, uses up the invitation, adds the membership (on the narrowest preset, which a Group Admin can change) and signs the person in. Nothing is created when any part fails, and the invitation stays usable. A person who already has an account signs in and accepts instead.
+         */
+        post: operations["joinWithInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2607,6 +2630,24 @@ export interface components {
             token: string;
             displayName: string;
         };
+        JoinWithInvitationRequest: {
+            token: string;
+            username: string;
+            password: string;
+            /** @description The person's name in the group. Defaults to the username. */
+            displayName?: string;
+            deviceName?: string;
+            /** @enum {string} */
+            deviceKind?: "phone" | "tablet" | "web" | "display" | "other";
+        };
+        JoinWithInvitationResponse: {
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+            accountId: string;
+            deviceId: string;
+            membership: components["schemas"]["GroupMembership"];
+        };
         Invitation: {
             id: string;
             token: string;
@@ -2634,6 +2675,8 @@ export interface components {
             isGroupAdmin: boolean;
             /** @description Shown to Group Admins only. */
             suspended: boolean;
+            /** @description The id of the member's preset. Shown to Group Admins only. */
+            preset?: string;
         };
         SetSuspensionRequest: {
             suspended: boolean;
@@ -4558,8 +4601,41 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not signed in. */
-            401: {
+            /** @description The invitation does not work. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    joinWithInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinWithInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Joined. The response includes a session token, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinWithInvitationResponse"];
+                };
+            };
+            /** @description The username or password was not acceptable. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4569,6 +4645,15 @@ export interface operations {
             };
             /** @description The invitation does not work. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That username is taken. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

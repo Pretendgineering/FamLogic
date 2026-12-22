@@ -823,6 +823,33 @@ func (e InvitationStatusStatus) Valid() bool {
 	}
 }
 
+// Defines values for JoinWithInvitationRequestDeviceKind.
+const (
+	JoinDeviceKindDisplay JoinWithInvitationRequestDeviceKind = "display"
+	JoinDeviceKindOther   JoinWithInvitationRequestDeviceKind = "other"
+	JoinDeviceKindPhone   JoinWithInvitationRequestDeviceKind = "phone"
+	JoinDeviceKindTablet  JoinWithInvitationRequestDeviceKind = "tablet"
+	JoinDeviceKindWeb     JoinWithInvitationRequestDeviceKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the JoinWithInvitationRequestDeviceKind enum.
+func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
+	switch e {
+	case JoinDeviceKindDisplay:
+		return true
+	case JoinDeviceKindOther:
+		return true
+	case JoinDeviceKindPhone:
+		return true
+	case JoinDeviceKindTablet:
+		return true
+	case JoinDeviceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginRequestDeviceKind.
 const (
 	DeviceKindDisplay LoginRequestDeviceKind = "display"
@@ -2175,6 +2202,30 @@ type InvitationToken struct {
 	Token string `json:"token"`
 }
 
+// JoinWithInvitationRequest defines model for JoinWithInvitationRequest.
+type JoinWithInvitationRequest struct {
+	DeviceKind *JoinWithInvitationRequestDeviceKind `json:"deviceKind,omitempty"`
+	DeviceName *string                              `json:"deviceName,omitempty"`
+
+	// DisplayName The person's name in the group. Defaults to the username.
+	DisplayName *string `json:"displayName,omitempty"`
+	Password    string  `json:"password"`
+	Token       string  `json:"token"`
+	Username    string  `json:"username"`
+}
+
+// JoinWithInvitationRequestDeviceKind defines model for JoinWithInvitationRequest.DeviceKind.
+type JoinWithInvitationRequestDeviceKind string
+
+// JoinWithInvitationResponse defines model for JoinWithInvitationResponse.
+type JoinWithInvitationResponse struct {
+	AccountId  string          `json:"accountId"`
+	DeviceId   string          `json:"deviceId"`
+	ExpiresAt  time.Time       `json:"expiresAt"`
+	Membership GroupMembership `json:"membership"`
+	Token      string          `json:"token"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	DeviceKind *LoginRequestDeviceKind `json:"deviceKind,omitempty"`
@@ -2213,6 +2264,9 @@ type Member struct {
 	DisplayName  string `json:"displayName"`
 	IsGroupAdmin bool   `json:"isGroupAdmin"`
 	MembershipId string `json:"membershipId"`
+
+	// Preset The id of the member's preset. Shown to Group Admins only.
+	Preset *string `json:"preset,omitempty"`
 
 	// Suspended Shown to Group Admins only.
 	Suspended bool `json:"suspended"`
@@ -3008,6 +3062,9 @@ type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
+
+// JoinWithInvitationJSONRequestBody defines body for JoinWithInvitation for application/json ContentType.
+type JoinWithInvitationJSONRequestBody = JoinWithInvitationRequest
 
 // PreviewInvitationJSONRequestBody defines body for PreviewInvitation for application/json ContentType.
 type PreviewInvitationJSONRequestBody = InvitationToken
