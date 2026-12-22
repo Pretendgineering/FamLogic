@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,6 +102,25 @@ func TestMeetingsAPI(t *testing.T) {
 	}
 	if rec := do(h, "PUT", base+"/"+m.Id, rt.Token, map[string]any{"baseRevision": 99, "minutes": "late", "changeId": "e2"}); rec.Code != 409 {
 		t.Fatalf("editing an ended meeting: %d", rec.Code)
+	}
+
+	// Recurring items: a child cannot set them up, an adult can, and the next meeting has them.
+	var set MeetingSettings
+	if rec := do(h, "PUT", base+"/settings", ct.Token, map[string]any{"baseRevision": 0, "standing": []map[string]any{{"title": "Week ahead"}}, "changeId": "s1"}); rec.Code != 403 {
+		t.Fatalf("a child saving settings: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/settings", rt.Token, map[string]any{"baseRevision": 0, "standing": []map[string]any{{"title": "Week ahead"}}, "changeId": "s2"}); rec.Code != 200 {
+		t.Fatalf("an adult saving settings: %d %s", rec.Code, rec.Body.String())
+	} else {
+		_ = json.Unmarshal(rec.Body.Bytes(), &set)
+	}
+	if rec := do(h, "GET", base+"/settings", ct.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Week ahead") {
+		t.Fatalf("a child reading settings: %d %s", rec.Code, rec.Body.String())
+	}
+	var m2 Meeting
+	_ = json.Unmarshal(do(h, "POST", base, rt.Token, map[string]any{"title": "Next", "changeId": "m9"}).Body.Bytes(), &m2)
+	if len(m2.Items) != 1 || m2.Items[0].Standing == "" || m2.Chair == "" {
+		t.Fatalf("the next meeting: %+v", m2)
 	}
 }
 

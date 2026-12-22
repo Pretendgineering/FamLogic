@@ -33,7 +33,12 @@ const (
 	StatePlanned = "planned"
 	StateRunning = "running"
 	StateEnded   = "ended"
+	// StateSkipped is a planned meeting whose date passed without being started.
+	// Its own topics move to the next meeting, once.
+	StateSkipped = "skipped"
 )
+
+const typeSettings = "settings"
 
 // Errors, safe to show.
 var (
@@ -62,6 +67,10 @@ type Item struct {
 	Text  string `json:"text"`
 	Notes string `json:"notes"`
 	Jobs  []Job  `json:"jobs"`
+	// Standing is the id of the recurring item this topic came from, if any.
+	Standing string `json:"standing"`
+	// Carried is true for a topic moved over from a skipped meeting.
+	Carried bool `json:"carried"`
 }
 
 // Meeting is a meeting as a person sees it.
@@ -72,6 +81,7 @@ type Meeting struct {
 	Scheduled string   `json:"scheduled"` // a date or empty
 	State     string   `json:"state"`
 	Organizer string   `json:"organizer"` // membership id
+	Chair     string   `json:"chair"`     // membership id; runs the meeting with the organizer
 	Items     []Item   `json:"items"`
 	Minutes   string   `json:"minutes"`
 	EndedAt   string   `json:"endedAt"`
@@ -116,7 +126,15 @@ type Service struct {
 	Enabled func(ctx context.Context, groupID, toolID string) (bool, error)
 	// Tasks makes the tasks a close creates. Nil means a close can make none.
 	Tasks TaskMaker
-	Now   func() time.Time
+	// Rotation lets the chair follow a chore's rotation. Without it the chair is the organizer.
+	Rotation Rotations
+	Now      func() time.Time
+}
+
+// Rotations is the chore rotation a meeting's chair can share: one rotation, one
+// place to edit it, with its eligibility and absences.
+type Rotations interface {
+	PreviewTurns(ctx context.Context, a records.Actor, choreID string, dates []string) ([]string, error)
 }
 
 func (s *Service) now() time.Time {
@@ -214,7 +232,9 @@ func (s *Service) checkAssignees(ctx context.Context, group string, items []Item
 // jobs that already exist so rewriting the agenda never loses what was made.
 func (s *Service) itemsOut(in []ItemInput, old []Item) []any {
 	made := map[string]bool{}
+	origin := map[string]Item{}
 	for _, it := range old {
+		origin[it.ID] = it
 		for _, j := range it.Jobs {
 			made[j.ID] = j.Task
 		}
@@ -233,7 +253,8 @@ func (s *Service) itemsOut(in []ItemInput, old []Item) []any {
 			}
 			jobs = append(jobs, map[string]any{"id": jid, "text": strings.TrimSpace(j.Text), "assignee": j.Assignee, "due": j.Due, "task": made[jid]})
 		}
-		out = append(out, map[string]any{"id": id, "title": strings.TrimSpace(it.Title), "text": it.Text, "notes": it.Notes, "jobs": jobs})
+		o := origin[id] // a rewrite keeps where a topic came from
+		out = append(out, map[string]any{"id": id, "title": strings.TrimSpace(it.Title), "text": it.Text, "notes": it.Notes, "jobs": jobs, "standing": o.Standing, "carried": o.Carried})
 	}
 	return out
 }
@@ -244,7 +265,8 @@ func itemsOf(v any) []Item {
 	out := []Item{}
 	for _, x := range anyList(v) {
 		m, _ := x.(map[string]any)
-		it := Item{ID: str(m, "id"), Title: str(m, "title"), Text: str(m, "text"), Notes: str(m, "notes"), Jobs: []Job{}}
+		carried, _ := m["carried"].(bool)
+		it := Item{ID: str(m, "id"), Title: str(m, "title"), Text: str(m, "text"), Notes: str(m, "notes"), Standing: str(m, "standing"), Carried: carried, Jobs: []Job{}}
 		for _, y := range anyList(m["jobs"]) {
 			jm, _ := y.(map[string]any)
 			task, _ := jm["task"].(bool)
@@ -257,7 +279,7 @@ func itemsOf(v any) []Item {
 
 func (s *Service) meetingOf(ctx context.Context, a records.Actor, r records.Record) Meeting {
 	m := Meeting{ID: r.ID, Revision: r.Revision, Title: str(r.Payload, "title"), Scheduled: str(r.Payload, "scheduled"), State: str(r.Payload, "state"),
-		Organizer: str(r.Payload, "organizer"), Items: itemsOf(r.Payload["items"]), Minutes: str(r.Payload, "minutes"), EndedAt: str(r.Payload, "ended_at"), Can: []string{}}
+		Organizer: str(r.Payload, "organizer"), Chair: str(r.Payload, "chair"), Items: itemsOf(r.Payload["items"]), Minutes: str(r.Payload, "minutes"), EndedAt: str(r.Payload, "ended_at"), Can: []string{}}
 	if s.canRun(ctx, a, r) {
 		m.Can = append(m.Can, "run")
 	}
@@ -270,6 +292,12 @@ func (s *Service) meetingOf(ctx context.Context, a records.Actor, r records.Reco
 // canRun says whether the actor holds presenter authority: the person who made
 // the meeting, or anyone who may edit shared meetings.
 func (s *Service) canRun(ctx context.Context, a records.Actor, r records.Record) bool {
+	if chair := str(r.Payload, "chair"); chair != "" && chair != str(r.Payload, "organizer") {
+		var mine string
+		if err := s.Records.DB.QueryRowContext(ctx, `SELECT id FROM memberships WHERE group_id = ? AND account_id = ? AND removed_at IS NULL`, a.GroupID, a.AccountID).Scan(&mine); err == nil && mine == chair && s.may(ctx, a, "view") {
+			return true // the chair runs the meeting they chair
+		}
+	}
 	if r.CreatedBy == a.AccountID {
 		return s.may(ctx, a, "edit_own") || s.may(ctx, a, "edit_shared")
 	}
@@ -303,10 +331,20 @@ func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Meetin
 	if err := s.checkAssignees(ctx, a.GroupID, in.Items); err != nil {
 		return Meeting{}, err
 	}
-	r, err := s.create(ctx, a, map[string]any{"title": strings.TrimSpace(in.Title), "scheduled": in.Scheduled, "state": StatePlanned,
-		"organizer": mem, "items": s.itemsOut(in.Items, nil), "minutes": ""}, in.ChangeID)
+	pre, skipped, chair, err := s.compose(ctx, a, mem, in)
 	if err != nil {
 		return Meeting{}, err
+	}
+	mine := s.itemsOut(in.Items, nil)
+	r, err := s.create(ctx, a, map[string]any{"type": "meeting", "title": strings.TrimSpace(in.Title), "scheduled": in.Scheduled, "state": StatePlanned,
+		"organizer": mem, "chair": chair, "items": append(pre, mine...), "minutes": ""}, in.ChangeID)
+	if err != nil {
+		return Meeting{}, err
+	}
+	for _, k := range skipped { // their topics have moved over; they will not move again
+		if _, err := s.Records.UpdateGranted(ctx, a, k.ID, k.Revision, map[string]any{"state": StateSkipped}, in.ChangeID+":skip:"+k.ID, "-"); err != nil {
+			return Meeting{}, err
+		}
 	}
 	return s.meetingOf(ctx, a, r), nil
 }
@@ -322,6 +360,9 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Meeting, error) 
 	}
 	out := []Meeting{}
 	for i := len(rs) - 1; i >= 0; i-- {
+		if str(rs[i].Payload, "type") == typeSettings {
+			continue
+		}
 		out = append(out, s.meetingOf(ctx, a, rs[i]))
 	}
 	return out, nil
@@ -329,7 +370,7 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Meeting, error) 
 
 func (s *Service) get(ctx context.Context, a records.Actor, id string) (records.Record, error) {
 	r, err := s.Records.Get(ctx, a, id)
-	if err != nil || r.Family != Family {
+	if err != nil || r.Family != Family || str(r.Payload, "type") == typeSettings {
 		return records.Record{}, ErrNotFound
 	}
 	return r, nil
@@ -353,6 +394,7 @@ type Edit struct {
 	Scheduled *string
 	Items     *[]ItemInput
 	Minutes   *string
+	Chair     *string // a manual override of who chairs
 }
 
 // Update changes the title, date, agenda or minutes. Only someone with presenter
@@ -393,13 +435,23 @@ func (s *Service) Update(ctx context.Context, a records.Actor, id string, base i
 		}
 		patch["items"] = s.itemsOut(*e.Items, itemsOf(r.Payload["items"]))
 	}
+	if e.Chair != nil {
+		var n int
+		if err := s.Records.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, *e.Chair, a.GroupID).Scan(&n); err != nil {
+			return Meeting{}, err
+		}
+		if n != 1 {
+			return Meeting{}, fmt.Errorf("%w: the chair must be a member of this group", ErrBad)
+		}
+		patch["chair"] = *e.Chair
+	}
 	if e.Minutes != nil {
 		if !validText(*e.Minutes, 20000) {
 			return Meeting{}, fmt.Errorf("%w: the minutes are too long", ErrBad)
 		}
 		patch["minutes"] = *e.Minutes
 	}
-	res, err := s.Records.Update(ctx, a, id, base, patch, changeID)
+	res, err := s.Records.UpdateGranted(ctx, a, id, base, patch, changeID, "-") // canRun was checked above
 	if err != nil {
 		return Meeting{}, err
 	}
@@ -424,7 +476,7 @@ func (s *Service) Start(ctx context.Context, a records.Actor, id string, changeI
 	case StateEnded:
 		return Meeting{}, ErrState
 	}
-	res, err := s.Records.Update(ctx, a, id, r.Revision, map[string]any{"state": StateRunning}, changeID)
+	res, err := s.Records.UpdateGranted(ctx, a, id, r.Revision, map[string]any{"state": StateRunning}, changeID, "-")
 	if err != nil {
 		return Meeting{}, err
 	}
@@ -596,7 +648,7 @@ func (s *Service) End(ctx context.Context, a records.Actor, id string, accept []
 		patch["state"] = StateEnded
 		patch["ended_at"] = s.now().Format(time.RFC3339)
 	}
-	res, err := s.Records.Update(ctx, a, id, r.Revision, patch, changeID)
+	res, err := s.Records.UpdateGranted(ctx, a, id, r.Revision, patch, changeID, "-")
 	if err != nil {
 		return Meeting{}, err
 	}
