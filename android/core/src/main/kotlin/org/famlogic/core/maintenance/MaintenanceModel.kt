@@ -7,12 +7,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.Call
+import org.famlogic.core.api.apis.CalendarApi
 import org.famlogic.core.api.apis.MaintenanceApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.AddMaintenanceReadingRequest
 import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
 import org.famlogic.core.api.models.CreateMaintenanceRuleRequest
+import org.famlogic.core.api.models.AddBinDayRequest
+import org.famlogic.core.api.models.BinDay
+import org.famlogic.core.api.models.RetireBinDayRequest
 import org.famlogic.core.api.models.FuelLog
 import org.famlogic.core.api.models.FuelInterval
 import org.famlogic.core.api.models.HomeFeature
@@ -39,6 +43,9 @@ import org.famlogic.core.tasks.newChangeId
 
 /** The same words as web/src/maintenance/Maintenance.svelte. */
 object MaintenanceWords {
+    /** "Trash: every 2 weeks, next 2026-12-24". */
+    fun binLine(b: BinDay) = "${b.name}: ${if (b.everyWeeks == 1) "every week" else "every ${b.everyWeeks} weeks"}, next ${b.start}"
+
     /** "12 Dec to 20 Dec: 8.2 L/100 km over 540 km (2 fills)", with US mpg where the rate is per distance, as the web. */
     fun fuelLine(iv: FuelInterval): String {
         val mpg = if (iv.unit == FuelInterval.Unit.km && iv.rate > 0) String.format(java.util.Locale.US, "%.1f mpg (US), ", 235.215 / iv.rate) else ""
@@ -107,6 +114,11 @@ interface MaintenanceBackend {
     suspend fun documents(groupId: String, assetId: String, query: String): List<MaintenanceDocument> = emptyList()
     suspend fun addDocument(groupId: String, assetId: String, request: AddMaintenanceDocumentRequest): Unit = error("no server")
     /** The driver card of a vehicle, or null when this person has no access to cards (a separate permission). */
+    /** Trash, recycling and garden waste days of a home, each a repeating all-day entry on a calendar. */
+    suspend fun binDays(groupId: String, assetId: String): List<BinDay> = emptyList()
+    suspend fun addBinDay(groupId: String, assetId: String, request: AddBinDayRequest): Unit = error("no server")
+    suspend fun retireBinDay(groupId: String, assetId: String, binDay: BinDay): Unit = error("no server")
+    suspend fun calendarChoices(groupId: String): List<CalendarChoice> = emptyList()
     /** The fuel log of a vehicle, or null when this person has no access to fuel records (a separate permission). */
     suspend fun fuel(groupId: String, assetId: String): FuelLog? = null
     suspend fun logFill(groupId: String, assetId: String, request: LogFillUpRequest): Unit = error("no server")
@@ -132,6 +144,11 @@ class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest) { guarded { api.renewMaintenanceRenewal(groupId, assetId, renewalId, request) } }
     override suspend fun documents(groupId: String, assetId: String, query: String) = guarded { api.listMaintenanceDocuments(groupId, assetId, query.ifBlank { null }).documents }
     override suspend fun addDocument(groupId: String, assetId: String, request: AddMaintenanceDocumentRequest) { guarded { api.addMaintenanceDocument(groupId, assetId, request) } }
+    private val calendars = CalendarApi(baseUrl, client)
+    override suspend fun binDays(groupId: String, assetId: String) = guarded { api.listBinDays(groupId, assetId).binDays }
+    override suspend fun addBinDay(groupId: String, assetId: String, request: AddBinDayRequest) { guarded { api.addBinDay(groupId, assetId, request) } }
+    override suspend fun retireBinDay(groupId: String, assetId: String, binDay: BinDay) { guarded { api.retireBinDay(groupId, assetId, binDay.id, RetireBinDayRequest(binDay.revision, newChangeId())) } }
+    override suspend fun calendarChoices(groupId: String) = guarded { calendars.listCalendars(groupId).calendars.filter { !it.readOnly }.map { CalendarChoice(it.id, it.name) } }
     override suspend fun fuel(groupId: String, assetId: String): FuelLog? = try {
         guarded { api.getFuelLog(groupId, assetId) }
     } catch (e: ShellProblem) {
@@ -175,6 +192,7 @@ sealed interface MaintenanceForm {
     data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "") : MaintenanceForm
     data class Renewal(val kind: AddMaintenanceRenewalRequest.Kind = AddMaintenanceRenewalRequest.Kind.registration, val title: String = "", val expires: String = "") : MaintenanceForm
     data class Renew(val renewal: MaintenanceRenewal, val expires: String = "") : MaintenanceForm
+    data class Bin(val name: String = "", val start: String = "", val everyWeeks: Int = 1, val calendar: String = "", val reminderMinutes: Int = 360) : MaintenanceForm
     data class Fill(val quantity: String = "", val unit: LogFillUpRequest.Unit = LogFillUpRequest.Unit.l, val reading: String = "", val total: String = "", val full: Boolean = true) : MaintenanceForm
     data class Card(val revision: Int, val lines: List<VehicleCardField>) : MaintenanceForm
     data class Document(val category: AddMaintenanceDocumentRequest.Category = AddMaintenanceDocumentRequest.Category.manual, val title: String = "", val url: String = "") : MaintenanceForm
@@ -192,6 +210,8 @@ data class MaintenanceState(
     val docQuery: String = "",
     /** A vehicle's driver card and glovebox sheet; null when there is none to show. [cardHeld] means it is the copy kept on this device because the server could not be reached. */
     val card: VehicleCard? = null,
+    val binDays: List<BinDay> = emptyList(),
+    val calendarChoices: List<CalendarChoice> = emptyList(),
     /** A vehicle's fuel and mileage; null when there is none to show. */
     val fuel: FuelLog? = null,
     val cardHeld: Boolean = false,
@@ -236,7 +256,8 @@ class MaintenanceModel(
             val dc = openId?.let { b.documents(g, it, _state.value.docQuery.trim()) } ?: emptyList()
             val (cd, isHeld) = open?.let { loadCard(b, g, it.asset) } ?: (null to false)
             val fl = open?.let { loadFuel(b, g, it.asset) }
-            _state.update { it.copy(loading = false, assets = list, detail = open, fuel = fl, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
+            val bd = if (open?.asset?.kind == MaintenanceAsset.Kind.home) runCatching { b.binDays(g, openId!!) }.getOrDefault(emptyList()) else emptyList()
+            _state.update { it.copy(loading = false, assets = list, detail = open, fuel = fl, binDays = bd, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loading = false) }
             problem(e, "Could not load maintenance.")
@@ -254,7 +275,8 @@ class MaintenanceModel(
                 val dc = b.documents(g, a.id, "")
                 val (cd, isHeld) = loadCard(b, g, d.asset)
                 val fl = loadFuel(b, g, d.asset)
-                _state.update { it.copy(detail = d, features = f, fuel = fl, renewals = rn, documents = dc, docQuery = "", card = cd, cardHeld = isHeld, error = "") }
+                val bd = if (d.asset.kind == MaintenanceAsset.Kind.home) runCatching { b.binDays(g, a.id) }.getOrDefault(emptyList()) else emptyList()
+                _state.update { it.copy(detail = d, features = f, fuel = fl, binDays = bd, renewals = rn, documents = dc, docQuery = "", card = cd, cardHeld = isHeld, error = "") }
             } catch (e: ShellProblem) { problem(e, "Could not open this.") }
         }
     }
@@ -277,7 +299,7 @@ class MaintenanceModel(
     }
 
     fun allAssets() {
-        _state.update { it.copy(detail = null, card = null, fuel = null, cardHeld = false, features = emptyList(), renewals = emptyList(), documents = emptyList(), docQuery = "") }
+        _state.update { it.copy(detail = null, card = null, fuel = null, binDays = emptyList(), cardHeld = false, features = emptyList(), renewals = emptyList(), documents = emptyList(), docQuery = "") }
         scope.launch { load() }
     }
 
@@ -304,6 +326,27 @@ class MaintenanceModel(
     fun startRenew(r: MaintenanceRenewal) = _state.update { it.copy(form = MaintenanceForm.Renew(r)) }
     fun startCard() { val c = _state.value.card ?: return; if (_state.value.cardHeld) return; _state.update { it.copy(form = MaintenanceForm.Card(c.revision, c.fields)) } }
     fun cardLines(f: (List<VehicleCardField>) -> List<VehicleCardField>) = _state.update { s -> val form = s.form; if (form is MaintenanceForm.Card) s.copy(form = form.copy(lines = f(form.lines))) else s }
+    fun startBinDay() {
+        val g = groupId ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val cals = b.calendarChoices(g)
+                _state.update { it.copy(calendarChoices = cals, form = MaintenanceForm.Bin(calendar = cals.firstOrNull()?.id.orEmpty()), error = "") }
+            } catch (e: ShellProblem) { problem(e, "Could not load the calendars.") }
+        }
+    }
+
+    /** Stops a collection day: the entry comes off the calendar and the record is kept. */
+    fun stopBinDay(binDay: BinDay) {
+        val g = groupId ?: return
+        val id = _state.value.detail?.asset?.id ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try { b.retireBinDay(g, id, binDay); load() } catch (e: ShellProblem) { problem(e, "Could not stop this collection day.") }
+        }
+    }
+
     fun startFill() = _state.update { it.copy(form = MaintenanceForm.Fill()) }
     fun startDocument() = _state.update { it.copy(form = MaintenanceForm.Document()) }
     fun typeDocQuery(q: String) = _state.update { it.copy(docQuery = q) }
@@ -330,6 +373,7 @@ class MaintenanceModel(
         is MaintenanceForm.Renewal -> f.title.isNotBlank() && f.expires.isNotBlank()
         is MaintenanceForm.Renew -> f.expires.isNotBlank()
         is MaintenanceForm.Card -> true
+        is MaintenanceForm.Bin -> f.name.isNotBlank() && f.start.isNotBlank() && f.calendar.isNotEmpty()
         is MaintenanceForm.Fill -> (f.quantity.trim().toDoubleOrNull() ?: 0.0) > 0.0
         is MaintenanceForm.Document -> f.title.isNotBlank() && f.url.isNotBlank()
         is MaintenanceForm.Rule -> f.title.isNotBlank() && (f.everyDays.trim().toIntOrNull() != null || f.everyMeter.trim().toDoubleOrNull() != null)
@@ -364,6 +408,7 @@ class MaintenanceModel(
                     is MaintenanceForm.Reading -> b.addReading(g, assetId ?: return@launch, AddMaintenanceReadingRequest(f.meterId, f.value.trim().toDouble(), newChangeId(), if (f.baseline) true else null))
                     is MaintenanceForm.Renewal -> b.addRenewal(g, assetId ?: return@launch, AddMaintenanceRenewalRequest(f.kind, f.title.trim(), f.expires.trim(), newChangeId()))
                     is MaintenanceForm.Renew -> b.renew(g, assetId ?: return@launch, f.renewal.id, RenewMaintenanceRenewalRequest(f.renewal.revision, f.expires.trim(), newChangeId()))
+                    is MaintenanceForm.Bin -> b.addBinDay(g, assetId ?: return@launch, AddBinDayRequest(f.name.trim(), f.start.trim(), f.calendar, java.util.TimeZone.getDefault().id, newChangeId(), f.everyWeeks, f.reminderMinutes))
                     is MaintenanceForm.Fill -> {
                         val meter = _state.value.detail?.asset?.meters?.firstOrNull()
                         val reading = f.reading.trim().toDoubleOrNull()
@@ -416,3 +461,6 @@ class SettingsHeldCards(private val read: () -> String?, private val write: (Str
     override fun get(assetId: String) = all()[assetId]
     override fun put(assetId: String, lines: List<HeldLine>) { write(adapter.toJson(all() + (assetId to lines))) }
 }
+
+/** A calendar a collection day can go on. */
+data class CalendarChoice(val id: String, val name: String)

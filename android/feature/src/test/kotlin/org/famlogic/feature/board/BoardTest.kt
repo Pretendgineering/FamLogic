@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 private fun notice(id: String, board: String, title: String, text: String, p: BoardNotice.Priority = BoardNotice.Priority.normal, pinned: Boolean = false, at: String = "2026-12-22T10:00:00Z") =
     BoardNotice(id, 1, board, "m-g1", title, text, p, pinned, OffsetDateTime.parse(at), canRemove = true)
 
-class FakeBoard(var offline: Boolean = false) : BoardBackend by NoBoardBackend {
+class FakeBoard(var offline: Boolean = false, var canMake: Boolean = true, var canPostHere: Boolean = true) : BoardBackend by NoBoardBackend {
     val log = mutableListOf<String>()
     val boards = mutableListOf(
         Board("b1", 1, "Family", "m-g1", false, CalendarAudience(CalendarAudience.Kind.everyone), canPost = true, canRemove = true),
@@ -46,9 +46,9 @@ class FakeBoard(var offline: Boolean = false) : BoardBackend by NoBoardBackend {
         notice("n2", "b1", "Power cut", "Friday 9 to 11", BoardNotice.Priority.urgent),
         notice("n3", "b2", "", "Buy stamps", BoardNotice.Priority.low, pinned = true),
     )
-    override suspend fun boards(groupId: String): List<Board> {
+    override suspend fun boards(groupId: String): org.famlogic.core.board.BoardsView {
         if (offline) throw ShellProblem("Cannot reach the server.", offline = true)
-        return boards.toList()
+        return org.famlogic.core.board.BoardsView(boards.map { it.copy(canPost = canPostHere) }, canMake, canMake)
     }
     override suspend fun notices(groupId: String, boardId: String) = all.filter { it.boardId == boardId }
     override suspend fun names(groupId: String) = mapOf("m-g1" to "Mira Cedar")
@@ -100,6 +100,14 @@ class BoardTest {
         rule.onNodeWithText("Post notice").performClick()
         assertEquals(listOf("post b1 title=Soup priority=urgent pinned=true expires=null"), b.log)
         rule.onNodeWithText("Soup is on the stove").assertExists()
+    }
+
+    @Test fun withoutPermissionsThereAreNoPostOrMakeControls() {
+        val m = model(FakeBoard(canMake = false, canPostHere = false))
+        rule.setContent { FamTheme(UiPrefs()) { BoardScreen(m, {}) } }
+        rule.onNodeWithText("Bins").assertExists()
+        rule.onNodeWithText("Post notice").assertDoesNotExist()
+        rule.onNodeWithText("Make board").assertDoesNotExist()
     }
 
     @Test fun anEmptyNoticeCannotBePosted() {
