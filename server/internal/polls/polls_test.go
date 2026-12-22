@@ -320,3 +320,41 @@ func TestAHostThatIsNotARecord(t *testing.T) {
 		t.Fatalf("an unregistered kind: %v", err)
 	}
 }
+
+type areaHost struct{ area string }
+
+func (h areaHost) Host(_ context.Context, _ records.Actor, id string) (HostInfo, error) {
+	return HostInfo{Area: h.area, Class: records.ClassShared, Audience: everyone()}, nil
+}
+
+// A poll is never a way around who may write to a place: making one needs the
+// posting permission of the area it sits in, as well as making polls at all.
+func TestMakingAPollNeedsPostingPermissionWhereItSits(t *testing.T) {
+	f, ctx := newFx(t)
+	f.c.Hosts = map[string]HostResolver{"open": areaHost{area: "board"}, "locked": areaHost{area: "steward"}}
+	in := func(kind, id string) Input {
+		return Input{HostKind: kind, HostID: "x", Question: "q", Options: []string{"a", "b"}, ChangeID: id}
+	}
+	if _, err := f.c.Create(ctx, f.jules, in("open", "o1")); err != nil {
+		t.Fatalf("an adult on a board: %v", err)
+	}
+	if _, err := f.c.Create(ctx, f.jules, in("locked", "o2")); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("an area the adult may not post in: %v", err)
+	}
+	// A teenager may not write to the board, so may not make a poll on one.
+	if err := f.p.SetPreset(ctx, "acc_jules", f.group, f.robinMem, "teenager"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.Create(ctx, f.robin, in("open", "o3")); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a teenager made a poll on the board: %v", err)
+	}
+	h := f.host(t, ctx, f.jules, everyone(), "hb")
+	if _, err := f.c.Create(ctx, f.robin, Input{HostID: h.ID, Question: "q", Options: []string{"a", "b"}, ChangeID: "o4"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a teenager made a poll on a board record: %v", err)
+	}
+	// Voting stays open to whoever can see the poll.
+	p := f.poll(t, ctx, h.ID, nil)
+	if _, err := f.c.Vote(ctx, f.robin, p.ID, []string{p.Options[0].ID}); err != nil {
+		t.Fatalf("a teenager could not vote: %v", err)
+	}
+}
