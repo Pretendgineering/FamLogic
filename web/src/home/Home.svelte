@@ -13,13 +13,15 @@
   import GroupSummary from './tiles/GroupSummary.svelte';
   import Empty from './tiles/Empty.svelte';
   import TasksMine from './tiles/TasksMine.svelte';
+  import ServerHealth from './tiles/ServerHealth.svelte';
 
-  let { api, group, unread, refresh = 0 }: { api: Api; group: GroupMembership; unread: number; refresh?: number } = $props();
+  let { api, group, unread, refresh = 0, serverAdmin = false }: { api: Api; group: GroupMembership; unread: number; refresh?: number; serverAdmin?: boolean } = $props();
 
-  type CatalogTile = { id: string; label: string; sizes: string[]; empty: string };
+  type CatalogTile = { id: string; label: string; sizes: string[]; empty: string; denied: string };
   const catalog = catalogFile.tiles as CatalogTile[];
   // Tiles whose own settings are not built yet stay out of the add list.
-  const addable = catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary' || t.id === 'tasks.mine');
+  // The server health tile is offered to Server Admins only; the server refuses everyone else's request for it.
+  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || (t.id === 'server.health' && serverAdmin)));
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -375,6 +377,8 @@
               <GroupSummary w={item.w} h={item.h} groupName={group.groupName} displayName={group.displayName} {unread} />
             {:else if item.tile === 'tasks.mine'}
               <TasksMine {api} groupId={group.groupId} membershipId={group.membershipId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
+            {:else if item.tile === 'server.health'}
+              <ServerHealth {api} w={item.w} h={item.h} empty={catalog.find((t) => t.id === 'server.health')?.empty ?? ''} denied={catalog.find((t) => t.id === 'server.health')?.denied ?? ''} />
             {:else}
               <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
             {/if}

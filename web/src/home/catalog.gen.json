@@ -64,6 +64,23 @@
       "easy": true
     },
     {
+      "id": "server.health",
+      "label": "This server",
+      "module": "server",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "Whether the server is fine or something needs attention",
+        "2x2": "Whether the server is fine or how many things need attention, and when the newest backup was made"
+      },
+      "empty": "The server's state is not available right now",
+      "denied": "Only Server Admins see this",
+      "easy": true
+    },
+    {
       "id": "note",
       "label": "Note",
       "sizes": [

@@ -21,6 +21,7 @@
   import ServerConsole from '../server/ServerConsole.svelte';
   import Tools from '../tools/Tools.svelte';
   import Profiles from '../profiles/Profiles.svelte';
+  import Maintenance from '../maintenance/Maintenance.svelte';
   import Contacts from '../profiles/Contacts.svelte';
   import Vault from '../profiles/Vault.svelte';
 
@@ -172,7 +173,7 @@
 
 {#if !loading && active}
   {#if shown === 'home'}
-    <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} />
+    <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} serverAdmin={me.serverAdmin === true} />
     {#if active.isGroupAdmin}
       <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
       {#if managing}<Simulator {api} group={active} />{/if}
@@ -186,6 +187,7 @@
     {#key active.groupId}<Tools {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
+    {#key active.groupId}<Maintenance {api} group={active} refresh={changesSeen} />{/key}
     {#if active.isGroupAdmin}{#key active.groupId}<Vault {api} group={active} refresh={changesSeen} />{/key}{/if}
   {/if}
 {/if}
