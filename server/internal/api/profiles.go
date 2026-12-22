@@ -1,0 +1,277 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/profiles"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// ProfileService is the profile service the routes use.
+type ProfileService interface {
+	List(ctx context.Context, a records.Actor) ([]profiles.Person, error)
+	Get(ctx context.Context, a records.Actor, id string) (profiles.Detail, error)
+	Create(ctx context.Context, a records.Actor, in profiles.CreateInput) (profiles.Person, error)
+	Edit(ctx context.Context, a records.Actor, id string, base int, in profiles.EditInput, changeID string) (profiles.Person, error)
+	Link(ctx context.Context, a records.Actor, id string, base int, member, changeID string) (profiles.Person, error)
+	Delete(ctx context.Context, a records.Actor, id string) error
+	AddSection(ctx context.Context, a records.Actor, personID string, in profiles.SectionInput) (profiles.Section, error)
+	EditSection(ctx context.Context, a records.Actor, id string, base int, in profiles.SectionEdit, changeID string) (profiles.Section, error)
+	SetAudience(ctx context.Context, a records.Actor, id string, aud policy.Audience) (profiles.Section, error)
+	DeleteSection(ctx context.Context, a records.Actor, id string) error
+}
+
+func apiProfile(p profiles.Person) Profile {
+	return Profile{Id: p.ID, Revision: p.Revision, Name: p.Name, PreferredName: p.PreferredName, Pronouns: p.Pronouns, Birthday: p.Birthday,
+		Emoji: p.Emoji, Color: p.Color, Member: p.Member, Mine: p.Mine, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+}
+
+func apiProfileSection(s profiles.Section) ProfileSection {
+	out := ProfileSection{Id: s.ID, ProfileId: s.Person, Revision: s.Revision, Kind: ProfileKind(s.Kind), Title: s.Title, Sensitive: s.Sensitive,
+		Owner: s.Owner, UpdatedAt: s.UpdatedAt, Fields: make([]ProfileField, 0, len(s.Fields))}
+	aud := TaskAudience{Kind: TaskAudienceKind(s.Audience.Kind)}
+	if len(s.Audience.IDs) > 0 {
+		ids := s.Audience.IDs
+		aud.Ids = &ids
+	}
+	out.Audience = aud
+	for _, f := range s.Fields {
+		out.Fields = append(out.Fields, ProfileField{Id: f.ID, Label: f.Label, Value: f.Value, UpdatedAt: f.UpdatedAt})
+	}
+	return out
+}
+
+func fieldInputs(in *[]ProfileFieldInput) []profiles.FieldInput {
+	if in == nil {
+		return nil
+	}
+	out := make([]profiles.FieldInput, 0, len(*in))
+	for _, f := range *in {
+		id := ""
+		if f.Id != nil {
+			id = *f.Id
+		}
+		out = append(out, profiles.FieldInput{ID: id, Label: f.Label, Value: f.Value})
+	}
+	return out
+}
+
+func audienceOf(a TaskAudience) policy.Audience {
+	aud := policy.Audience{Kind: string(a.Kind)}
+	if a.Ids != nil {
+		aud.IDs = *a.Ids
+	}
+	return aud
+}
+
+func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService) {
+	resolve := groupActor(gs)
+	fail := func(w http.ResponseWriter, err error) {
+		var res *policy.ResolutionError
+		switch {
+		case errors.Is(err, profiles.ErrNotFound):
+			writeError(w, http.StatusNotFound, "no such profile")
+		case errors.Is(err, profiles.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.As(err, &res), errors.Is(err, profiles.ErrBad), errors.Is(err, records.ErrBadInput), errors.Is(err, records.ErrReserved):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return false
+		}
+		return true
+	}
+	mux.HandleFunc("GET /v1/groups/{groupId}/profiles", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := ps.List(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ProfileList{Profiles: make([]Profile, 0, len(list))}
+		for _, x := range list {
+			out.Profiles = append(out.Profiles, apiProfile(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/profiles", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in CreateProfileRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := profiles.CreateInput{CardInput: profiles.CardInput{Name: in.Name}, ChangeID: in.ChangeId}
+		if in.PreferredName != nil {
+			c.PreferredName = *in.PreferredName
+		}
+		if in.Pronouns != nil {
+			c.Pronouns = *in.Pronouns
+		}
+		if in.Birthday != nil {
+			c.Birthday = *in.Birthday
+		}
+		if in.Emoji != nil {
+			c.Emoji = *in.Emoji
+		}
+		if in.Color != nil {
+			c.Color = *in.Color
+		}
+		if in.Member != nil {
+			c.Member = *in.Member
+		}
+		pr, err := ps.Create(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiProfile(pr))
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/profiles/{profileId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		d, err := ps.Get(r.Context(), a, r.PathValue("profileId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ProfileDetail{Profile: apiProfile(d.Person), Sections: make([]ProfileSection, 0, len(d.Sections))}
+		for _, s := range d.Sections {
+			out.Sections = append(out.Sections, apiProfileSection(s))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("PATCH /v1/groups/{groupId}/profiles/{profileId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in EditProfileRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		e := profiles.EditInput{Name: in.Name, PreferredName: in.PreferredName, Pronouns: in.Pronouns, Birthday: in.Birthday, Emoji: in.Emoji, Color: in.Color}
+		pr, err := ps.Edit(r.Context(), a, r.PathValue("profileId"), in.BaseRevision, e, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiProfile(pr))
+	}))
+	mux.HandleFunc("DELETE /v1/groups/{groupId}/profiles/{profileId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := ps.Delete(r.Context(), a, r.PathValue("profileId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/profiles/{profileId}/link", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in LinkProfileRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		pr, err := ps.Link(r.Context(), a, r.PathValue("profileId"), in.BaseRevision, in.Member, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiProfile(pr))
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/profiles/{profileId}/sections", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in CreateProfileSectionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := profiles.SectionInput{Kind: string(in.Kind), Fields: fieldInputs(in.Fields), ChangeID: in.ChangeId}
+		if in.Title != nil {
+			c.Title = *in.Title
+		}
+		if in.Audience != nil {
+			aud := audienceOf(*in.Audience)
+			c.Audience = &aud
+		}
+		sec, err := ps.AddSection(r.Context(), a, r.PathValue("profileId"), c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiProfileSection(sec))
+	}))
+	mux.HandleFunc("PATCH /v1/groups/{groupId}/profile-sections/{sectionId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in EditProfileSectionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		e := profiles.SectionEdit{Title: in.Title}
+		if in.Fields != nil {
+			f := fieldInputs(in.Fields)
+			e.Fields = &f
+		}
+		sec, err := ps.EditSection(r.Context(), a, r.PathValue("sectionId"), in.BaseRevision, e, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiProfileSection(sec))
+	}))
+	mux.HandleFunc("DELETE /v1/groups/{groupId}/profile-sections/{sectionId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := ps.DeleteSection(r.Context(), a, r.PathValue("sectionId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/profile-sections/{sectionId}/audience", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in ProfileAudienceRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		sec, err := ps.SetAudience(r.Context(), a, r.PathValue("sectionId"), audienceOf(in.Audience))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiProfileSection(sec))
+	}))
+}
