@@ -125,7 +125,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
-	if backupKeyMade {
+	if backupKeyMade && !cfg.Demo {
 		fmt.Fprintln(out, "a new backup key was created; export the recovery kit again so it holds it")
 	}
 	previous, err := crypto.LoadPrevious(cfg.KeyDir)
@@ -154,7 +154,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	ids.Sealer = keyring
 	if need, err := ids.SetupNeeded(ctx); err == nil && need {
-		if cfg.SetupPassword == "" {
+		if cfg.Demo {
+			// the demo builds its own family below
+		} else if cfg.SetupPassword == "" {
 			fmt.Fprintf(out, "first-run setup is turned off: set %s (at least %d characters) and restart to set this server up\n", config.EnvSetupPassword, config.MinSetupPasswordLength)
 		} else {
 			fmt.Fprintln(out, "first-run setup is waiting; it asks for the setup password once")
@@ -181,26 +183,26 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return d.Allowed, err
 	}}
 	taskSvc := &tasks.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
-	if cfg.Demo {
-		// Reminders, jobs and the vault stay paused for the life of the demo, and a fresh family is made.
-		if _, err := db.ExecContext(ctx, `INSERT INTO instance_state (key, value, changed_at) VALUES ('outbound_hold', 'demo', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
-			return fail(1, "demo mode: %s", err)
-		}
-		if need, err := ids.SetupNeeded(ctx); err == nil && need {
-			if err := seedDemo(ctx, ids, db, policySvc, taskSvc, time.Now); err != nil {
-				return fail(1, "demo mode: %s", err)
-			}
-		}
-		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
-	}
 	blobSvc := &blobs.Service{DB: db, Dir: layout.Blobs, Seal: keyring, Records: recordsSvc}
-	maintSvc := &maintenance.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
+	maintSvc := &maintenance.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Files: blobSvc}
 	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
 	var fetcher *safefetch.Fetcher
 	if !cfg.Demo { // the demo never reads outside calendars
 		fetcher = &safefetch.Fetcher{}
 	}
 	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: fetcher} // Notify is set below, once the outbox exists
+	if cfg.Demo {
+		// Reminders, jobs and the vault stay paused for the life of the demo, and a fresh family is made.
+		if _, err := db.ExecContext(ctx, `INSERT INTO instance_state (key, value, changed_at) VALUES ('outbound_hold', 'demo', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+			return fail(1, "demo mode: %s", err)
+		}
+		if need, err := ids.SetupNeeded(ctx); err == nil && need {
+			if err := seedDemo(ctx, ids, db, policySvc, taskSvc, calendarSvc, time.Now); err != nil {
+				return fail(1, "demo mode: %s", err)
+			}
+		}
+		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
+	}
 	feedSvc := &feed.Service{Records: recordsSvc}
 	boardSvc := &board.Service{Records: recordsSvc}
 	calendarSvc.Dates = birthdayDates{profileSvc}

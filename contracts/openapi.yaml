@@ -3300,6 +3300,212 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/documents:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMaintenanceDocuments
+      summary: Manuals, warranties, receipts and links for an asset
+      description: "Search by title, tag, category or notes with q. A receipt appears only to someone who may see maintenance costs."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The documents.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDocumentList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or document, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addMaintenanceDocument
+      summary: Keep a document with an asset
+      description: "Give a file already uploaded to the group, or a web address. A receipt is kept with the costs."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMaintenanceDocumentRequest'
+      responses:
+        '201':
+          description: The document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDocument'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or document, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/documents/{documentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeMaintenanceDocument
+      summary: Remove a document
+      description: "Moves it to the recycle bin, where it can be restored. Its file is deleted when the bin is emptied for good. Removing a receipt needs the cost permission."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or document, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/documents/{documentId}/link:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: linkMaintenanceDocument
+      summary: Use the same document for this asset too
+      description: "No second copy is made. Linking twice does nothing."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkMaintenanceDocumentRequest'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDocument'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, asset or document, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/profiles/{profileId}:
     parameters:
       - name: groupId
@@ -14560,6 +14766,78 @@ components:
           minimum: 1
         expires:
           type: string
+        changeId:
+          type: string
+    MaintenanceDocument:
+      type: object
+      required: [id, revision, assets, title, category, tags, url, blob, notes, receipt]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        assets:
+          type: array
+          items:
+            type: string
+        title:
+          type: string
+        category:
+          type: string
+          enum: [manual, warranty, receipt, photo, scan, link, other]
+        tags:
+          type: array
+          items:
+            type: string
+        url:
+          type: string
+        blob:
+          type: string
+        notes:
+          type: string
+        receipt:
+          type: boolean
+    MaintenanceDocumentList:
+      type: object
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceDocument'
+    AddMaintenanceDocumentRequest:
+      type: object
+      required: [title, changeId]
+      properties:
+        title:
+          type: string
+        category:
+          type: string
+          enum: [manual, warranty, receipt, photo, scan, link, other]
+        tags:
+          type: array
+          items:
+            type: string
+        url:
+          type: string
+        blobId:
+          type: string
+        notes:
+          type: string
+        alsoFor:
+          type: array
+          items:
+            type: string
+          description: Other assets this document serves.
+        changeId:
+          type: string
+    LinkMaintenanceDocumentRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
         changeId:
           type: string
     EditProfileRequest:

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"testing"
+
+	"github.com/pretendgineering/famlogic/server/internal/records"
 	"time"
 )
 
@@ -316,5 +318,73 @@ func TestRenewalsRemindOnceAndKeepHistory(t *testing.T) {
 	f.t.SweepGroup(ctx, f.group, tl)
 	if len(tl.keys) != 1 {
 		t.Fatalf("reminded again after renewing: %v", tl.keys)
+	}
+}
+
+type fakeFiles struct{ attached map[string]string }
+
+func (f *fakeFiles) Attach(_ context.Context, _ records.Actor, blobID, recordID string) error {
+	if blobID == "bad" {
+		return errors.New("not yours")
+	}
+	f.attached[blobID] = recordID
+	return nil
+}
+
+// QA-MAINT (IDEA-201): one manual serves two assets, is found by tag, and a
+// receipt is hidden from anyone without the cost permission.
+func TestDocumentsLinkSearchAndReceiptsFollowCosts(t *testing.T) {
+	f, ctx := newFx(t)
+	files := &fakeFiles{attached: map[string]string{}}
+	f.t.Files = files
+	a1, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "appliance", Name: "Washer", ChangeID: "a1"})
+	a2, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "appliance", Name: "Dryer", ChangeID: "a2"})
+	man, err := f.t.AddDocument(ctx, f.robin, DocumentInput{Assets: []string{a1.ID}, Title: "Washer manual", Category: "manual", Tags: []string{"Laundry", " "}, BlobID: "blob1", ChangeID: "d1"})
+	if err != nil || files.attached["blob1"] != man.ID {
+		t.Fatalf("manual: %+v %v %v", man, err, files.attached)
+	}
+	if _, err := f.t.AddDocument(ctx, f.robin, DocumentInput{Assets: []string{a1.ID}, Title: "x", BlobID: "bad", ChangeID: "d2"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad file: %v", err)
+	}
+	if _, err := f.t.AddDocument(ctx, f.robin, DocumentInput{Assets: []string{a1.ID}, Title: "both", URL: "https://x.example", BlobID: "b", ChangeID: "d3"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("file and link: %v", err)
+	}
+	if _, err := f.t.AddDocument(ctx, f.robin, DocumentInput{Assets: []string{a1.ID}, Title: "js", URL: "javascript:alert(1)", ChangeID: "d4"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("script link: %v", err)
+	}
+	if _, err := f.t.LinkDocument(ctx, f.robin, man.ID, a2.ID, man.Revision, "l1"); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := f.t.LinkDocument(ctx, f.robin, man.ID, a2.ID, man.Revision+1, "l2"); err != nil || len(again.Assets) != 2 {
+		t.Fatalf("link twice: %+v %v", again, err)
+	}
+	for _, id := range []string{a1.ID, a2.ID} {
+		if ds, _ := f.t.Documents(ctx, f.robin, id, "laundry"); len(ds) != 1 || ds[0].ID != man.ID {
+			t.Fatalf("asset %s search by tag: %+v", id, ds)
+		}
+	}
+	rc, err := f.t.AddDocument(ctx, f.robin, DocumentInput{Assets: []string{a1.ID}, Title: "Washer receipt", Category: "receipt", URL: "https://shop.example/r/1", ChangeID: "d5"})
+	if err != nil || !rc.Receipt {
+		t.Fatalf("receipt: %+v %v", rc, err)
+	}
+	if ds, _ := f.t.Documents(ctx, f.robin, a1.ID, ""); len(ds) != 2 {
+		t.Fatalf("adult sees %d documents", len(ds))
+	}
+	ds, err := f.t.Documents(ctx, f.mo, a1.ID, "")
+	if err != nil || len(ds) != 1 || ds[0].Receipt {
+		t.Fatalf("teen sees %+v %v", ds, err)
+	}
+	// Removing: the adult may, the teen may not; it leaves the list.
+	if err := f.t.RemoveDocument(ctx, f.mo, man.ID); err == nil {
+		t.Fatal("a teen removed a document")
+	}
+	if err := f.t.RemoveDocument(ctx, f.robin, man.ID); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if ds, _ := f.t.Documents(ctx, f.robin, a1.ID, ""); len(ds) != 1 {
+		t.Fatalf("after removing: %d documents", len(ds))
+	}
+	if err := f.t.RemoveDocument(ctx, f.robin, a1.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("removing an asset as a document: %v", err)
 	}
 }

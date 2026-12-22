@@ -1,7 +1,7 @@
 <script lang="ts">
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -22,10 +22,15 @@
   let error = $state('');
   let busy = $state(false);
   let renewals = $state<MaintenanceRenewal[]>([]);
+  let docs = $state<MaintenanceDocument[]>([]);
+  let docQuery = $state('');
+  let docKind = $state<MaintenanceDocument['category']>('manual');
+  let docUrl = $state('');
+  let docFile = $state<File | null>(null);
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | null>(null);
 
   let name = $state('');
   let kind = $state<Kind>('home');
@@ -54,6 +59,7 @@
       if (detail) {
         detail = await api.maintenanceAsset(group.groupId, detail.asset.id);
         renewals = (await api.maintenanceRenewals(group.groupId, detail.asset.id)).renewals;
+        docs = (await api.maintenanceDocuments(group.groupId, detail.asset.id, docQuery)).documents;
       }
       error = '';
     } catch (e) {
@@ -76,6 +82,8 @@
       detail = await api.maintenanceAsset(group.groupId, a.id);
       meterId = detail.asset.meters[0]?.id ?? '';
       renewals = (await api.maintenanceRenewals(group.groupId, a.id)).renewals;
+      docQuery = '';
+      docs = (await api.maintenanceDocuments(group.groupId, a.id)).documents;
       features = detail.asset.kind === 'home' ? (await api.homeFeatures(group.groupId, a.id)).features : [];
       error = '';
     } catch (e) {
@@ -141,6 +149,30 @@
     run(() => api.addMaintenanceRenewal(group.groupId, detail!.asset.id, { kind: renewKind, title: title.trim(), expires: on, changeId: newChangeId() }), 'Could not add this.');
   const renew = () =>
     run(() => api.renewMaintenanceRenewal(group.groupId, detail!.asset.id, renewing!.id, renewing!.revision, on, newChangeId()), 'Could not renew this.');
+  const addDocument = () =>
+    run(async () => {
+      const blobId = docFile ? (await api.uploadBlob(group.groupId, 'document', docFile)).id : undefined;
+      await api.addMaintenanceDocument(group.groupId, detail!.asset.id, { title: title.trim(), category: docKind, ...(blobId ? { blobId } : { url: docUrl.trim() }), changeId: newChangeId() });
+      docFile = null;
+      docUrl = '';
+    }, 'Could not keep this document.');
+  async function openDocument(d: MaintenanceDocument) {
+    try {
+      if (d.url) return void window.open(d.url, '_blank', 'noopener,noreferrer');
+      const url = URL.createObjectURL(await api.downloadBlob(group.groupId, d.blob));
+      window.open(url, '_blank', 'noopener');
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not open this document.';
+    }
+  }
+  const removeDocument = (d: MaintenanceDocument) => run(() => api.removeMaintenanceDocument(group.groupId, detail!.asset.id, d.id), 'Could not remove this document.');
+  async function searchDocuments() {
+    try {
+      docs = (await api.maintenanceDocuments(group.groupId, detail!.asset.id, docQuery.trim())).documents;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not search documents.';
+    }
+  }
   const money = (cents: number, cur: string) => `${(cents / 100).toFixed(2)} ${cur}`;
 </script>
 
@@ -185,6 +217,19 @@
       </ul>
     {/if}
     <Button variant="secondary" onclick={() => (dialog = 'renewal')}>Add something that expires</Button>
+    <h4>Documents</h4>
+    <Field label="Search documents" bind:value={docQuery} />
+    <Button variant="secondary" onclick={searchDocuments}>Search</Button>
+    {#if docs.length === 0}
+      <p class="hint">Keep manuals, warranties, receipts and links here.</p>
+    {:else}
+      <ul>
+        {#each docs as d (d.id)}
+          <li>{d.title} ({d.category}) <Button variant="secondary" onclick={() => openDocument(d)}>Open</Button> <Button variant="secondary" onclick={() => removeDocument(d)}>Remove</Button></li>
+        {/each}
+      </ul>
+    {/if}
+    <Button variant="secondary" onclick={() => { title = ''; dialog = 'document'; }}>Add a document</Button>
     <h4>History</h4>
     {#if detail.history.length === 0}
       <p class="hint">No service logged yet.</p>
@@ -274,6 +319,21 @@
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !title.trim() || !on} onclick={addRenewal}>Add</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'document'}
+  <Dialog open title="Add a document" onclose={() => (dialog = null)}>
+    <label class="f">Kind
+      <select bind:value={docKind}>{#each ['manual', 'warranty', 'receipt', 'photo', 'scan', 'link', 'other'] as k (k)}<option value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>{/each}</select>
+    </label>
+    <Field label="Name" bind:value={title} required />
+    <label class="f">File
+      <input type="file" onchange={(e) => (docFile = e.currentTarget.files?.[0] ?? null)} />
+    </label>
+    <Field label="Or a web address" bind:value={docUrl} type="url" />
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !title.trim() || (!docFile && !docUrl.trim())} onclick={addDocument}>Keep</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'renew'}

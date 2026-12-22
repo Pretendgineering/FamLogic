@@ -17,6 +17,7 @@
   import Calendar from '../calendar/Calendar.svelte';
   import Nav from '../shell/Nav.svelte';
   import FamilyFeed from '../feedscreen/FamilyFeed.svelte';
+  import BulletinBoard from '../boardscreen/BulletinBoard.svelte';
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
   import ServerConsole from '../server/ServerConsole.svelte';
@@ -57,10 +58,13 @@
   let section = $state<Section>(fromHash(location.hash));
   // The Family Feed opens from its Home tile at #/feed; it is not a bottom-bar place.
   const isFeed = (h: string) => /^#\/feed(\/|\?|$)/.test(h);
+  const isBoard = (h: string) => /^#\/board(\/|\?|$)/.test(h);
   let feedOpen = $state(isFeed(location.hash));
+  let boardOpen = $state(isBoard(location.hash));
   const onHash = () => {
     section = fromHash(location.hash);
     feedOpen = isFeed(location.hash);
+    boardOpen = isBoard(location.hash);
   };
   function go(s: Section) {
     location.hash = toHash(s);
@@ -182,7 +186,9 @@
 {#if !loading}<Nav current={shown} onselect={go} />{/if}
 
 {#if !loading && active}
-  {#if shown === 'home' && feedOpen}
+  {#if shown === 'home' && boardOpen}
+    {#key active.groupId}<BulletinBoard {api} group={active} refresh={changesSeen} />{/key}
+  {:else if shown === 'home' && feedOpen}
     {#key active.groupId}<FamilyFeed {api} group={active} refresh={changesSeen} />{/key}
   {:else if shown === 'home'}
     <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} serverAdmin={me.serverAdmin === true} />

@@ -1,0 +1,218 @@
+<script lang="ts">
+  // The Bulletin Board: named boards, each with its own audience, holding
+  // notices that stay until they expire or are removed. What each person may
+  // read, post or remove is decided by the server.
+  import { onMount, untrack } from 'svelte';
+  import { Api, ApiError, type Board, type BoardNotice, type GroupMembership, type Member } from '../api/client';
+  import { newChangeId } from '../lib/ids';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import { audienceText, priorityLabel, untilText } from './boardscreen';
+
+  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+
+  let boards = $state<Board[]>([]);
+  let notices = $state<BoardNotice[]>([]);
+  let members = $state<Member[]>([]);
+  let current = $state('');
+  let loaded = $state(false);
+  let error = $state('');
+  let busy = $state(false);
+
+  let boardName = $state('');
+  let shared = $state(true);
+  let title = $state('');
+  let text = $state('');
+  let priority = $state<'urgent' | 'normal' | 'low'>('normal');
+  let pinned = $state(false);
+  let expires = $state('');
+
+  const board = $derived(boards.find((b) => b.id === current) ?? null);
+  const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
+  const fail = (e: unknown, fallback: string) => (error = e instanceof ApiError ? e.message : fallback);
+
+  async function loadNotices() {
+    if (!current) {
+      notices = [];
+      return;
+    }
+    try {
+      notices = (await api.boardNotices(group.groupId, current)).notices;
+    } catch (e) {
+      fail(e, 'Could not load the notices.');
+    }
+  }
+  async function load() {
+    try {
+      const [b, m] = await Promise.all([api.boards(group.groupId), api.members(group.groupId)]);
+      boards = b.boards;
+      members = m.members;
+      if (!boards.some((x) => x.id === current)) current = boards[0]?.id ?? '';
+      error = '';
+      await loadNotices();
+    } catch (e) {
+      fail(e, 'Could not load the boards.');
+    } finally {
+      loaded = true;
+    }
+  }
+  async function addBoard(e: SubmitEvent) {
+    e.preventDefault();
+    if (!boardName.trim()) return;
+    busy = true;
+    error = '';
+    try {
+      const b = await api.createBoard(group.groupId, { name: boardName.trim(), audience: shared ? { kind: 'everyone' } : undefined, changeId: newChangeId() });
+      boardName = '';
+      current = b.id;
+      await load();
+    } catch (err) {
+      fail(err, 'Could not make that board.');
+    } finally {
+      busy = false;
+    }
+  }
+  async function removeBoard() {
+    if (!board) return;
+    error = '';
+    try {
+      await api.deleteBoard(group.groupId, board.id);
+      current = '';
+      await load();
+    } catch (err) {
+      fail(err, 'Could not remove that board.');
+    }
+  }
+  async function post(e: SubmitEvent) {
+    e.preventDefault();
+    if (!board || !text.trim()) return;
+    busy = true;
+    error = '';
+    try {
+      await api.createBoardNotice(group.groupId, board.id, {
+        title: title.trim() || undefined,
+        text: text.trim(),
+        priority,
+        pinned: pinned || undefined,
+        expires: expires ? new Date(expires).toISOString() : undefined,
+        changeId: newChangeId(),
+      });
+      title = text = expires = '';
+      priority = 'normal';
+      pinned = false;
+      await loadNotices();
+    } catch (err) {
+      fail(err, 'Could not post that.');
+    } finally {
+      busy = false;
+    }
+  }
+  async function removeNotice(n: BoardNotice) {
+    error = '';
+    try {
+      await api.deleteBoardNotice(group.groupId, n.id);
+      notices = notices.filter((x) => x.id !== n.id);
+    } catch (err) {
+      fail(err, 'Could not remove that.');
+    }
+  }
+  onMount(() => void load());
+  let seen = untrack(() => refresh);
+  $effect(() => {
+    if (refresh !== seen) {
+      seen = refresh;
+      void load();
+    }
+  });
+</script>
+
+<section class="board" aria-label="Bulletin Board">
+  <div class="top">
+    <h2>Bulletin Board</h2>
+    <a href="#/home">Back to Home</a>
+  </div>
+  {#if error}<Banner kind="error">{error}</Banner>{/if}
+
+  {#if !loaded}
+    <p class="quiet">Loading</p>
+  {:else}
+    {#if boards.length > 0}
+      <div class="pick">
+        <label for="board-pick">Board</label>
+        <select id="board-pick" bind:value={current} onchange={loadNotices}>
+          {#each boards as b (b.id)}<option value={b.id}>{b.name} ({audienceText(b)})</option>{/each}
+        </select>
+        <button class="link" type="button" onclick={removeBoard}>Remove this board</button>
+      </div>
+    {:else}
+      <p class="quiet">No boards yet. Make one below.</p>
+    {/if}
+
+    {#if board}
+      <form onsubmit={post}>
+        <label for="notice-title">Title (optional)</label>
+        <input id="notice-title" maxlength="120" bind:value={title} />
+        <label for="notice-text">Notice</label>
+        <textarea id="notice-text" rows="3" maxlength="4000" bind:value={text}></textarea>
+        <div class="row">
+          <label for="notice-priority">Priority</label>
+          <select id="notice-priority" bind:value={priority}>
+            <option value="urgent">Urgent</option>
+            <option value="normal">Normal</option>
+            <option value="low">Low</option>
+          </select>
+          <label class="check"><input type="checkbox" bind:checked={pinned} /> Pin to the top</label>
+        </div>
+        <label for="notice-expires">Take it down on (optional)</label>
+        <input id="notice-expires" type="date" bind:value={expires} />
+        <Button type="submit" disabled={busy || !text.trim()}>Post notice</Button>
+      </form>
+
+      {#if notices.length === 0}
+        <p class="quiet">No notices right now</p>
+      {:else}
+        <ul>
+          {#each notices as n (n.id)}
+            <li>
+              <div class="meta">
+                {#if n.pinned}<span class="tag">Pinned</span>{/if}
+                {#if n.priority !== 'normal'}<span class="tag">{priorityLabel[n.priority]}</span>{/if}
+                <strong>{n.title || nameOf(n.author)}</strong>
+              </div>
+              <p class="body">{n.text}</p>
+              <div class="meta quiet">{nameOf(n.author)}{#if untilText(n.expires)} · {untilText(n.expires)}{/if}</div>
+              <button class="link" type="button" onclick={() => removeNotice(n)} aria-label={`Remove notice ${n.title || n.text.slice(0, 30)}`}>Remove</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+
+    <form onsubmit={addBoard} class="newboard">
+      <label for="board-name">New board name</label>
+      <input id="board-name" maxlength="80" bind:value={boardName} />
+      <label class="check"><input type="checkbox" bind:checked={shared} /> Share with everyone in the group</label>
+      <Button type="submit" variant="secondary" disabled={busy || !boardName.trim()}>Make board</Button>
+    </form>
+  {/if}
+</section>
+
+<style>
+  .board { display: grid; gap: var(--s2); max-width: 40rem; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
+  h2 { margin: 0; }
+  form { display: grid; gap: var(--s1); }
+  textarea, input:not([type='checkbox']), select { font: inherit; width: 100%; box-sizing: border-box; padding: var(--s1); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+  .row select { width: auto; }
+  .check { display: flex; gap: var(--s1); align-items: center; font-weight: 400; }
+  .pick { display: grid; gap: var(--s1); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); }
+  .meta { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: baseline; }
+  .tag { font-size: var(--font-hint); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 0 var(--s1); }
+  .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .quiet { color: var(--c-muted); margin: 0; }
+  .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-link); text-decoration: underline; cursor: pointer; font: inherit; }
+  .newboard { border-top: 1px solid var(--c-border); padding-top: var(--s2); }
+</style>

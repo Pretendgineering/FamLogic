@@ -38,6 +38,8 @@ export type LogMaintenanceServiceRequest = components['schemas']['LogMaintenance
 export type AddMaintenanceReadingRequest = components['schemas']['AddMaintenanceReadingRequest'];
 export type HomeFeatureList = components['schemas']['HomeFeatureList'];
 export type MaintenanceRenewal = components['schemas']['MaintenanceRenewal'];
+export type MaintenanceDocument = components['schemas']['MaintenanceDocument'];
+export type AddMaintenanceDocumentRequest = components['schemas']['AddMaintenanceDocumentRequest'];
 export type VaultStatus = components['schemas']['VaultStatus'];
 export type VaultReview = components['schemas']['VaultReview'];
 export type Contact = components['schemas']['Contact'];
@@ -97,6 +99,8 @@ export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
 export type FeedPost = components['schemas']['FeedPost'];
+export type Board = components['schemas']['Board'];
+export type BoardNotice = components['schemas']['BoardNotice'];
 export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
 export type CreateCalendarEventRequest = components['schemas']['CreateCalendarEventRequest'];
 export type EditCalendarEventRequest = components['schemas']['EditCalendarEventRequest'];
@@ -252,6 +256,13 @@ export class Api {
   };
   createFeedPost = (groupId: string, body: components['schemas']['CreateFeedPostRequest']) => this.call<FeedPost>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts`, body);
   deleteFeedPost = (groupId: string, postId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}`);
+  boards = (groupId: string) => this.call<{ boards: Board[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards`);
+  createBoard = (groupId: string, body: components['schemas']['CreateBoardRequest']) => this.call<Board>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards`, body);
+  deleteBoard = (groupId: string, boardId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}`);
+  boardNotices = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`);
+  createBoardNotice = (groupId: string, boardId: string, body: components['schemas']['CreateBoardNoticeRequest']) =>
+    this.call<BoardNotice>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`, body);
+  deleteBoardNotice = (groupId: string, noticeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
@@ -301,6 +312,31 @@ export class Api {
   logMaintenanceService = (groupId: string, assetId: string, body: LogMaintenanceServiceRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/services`, body);
   homeFeatures = (groupId: string, assetId: string) => this.call<HomeFeatureList>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features`);
   setHomeFeature = (groupId: string, assetId: string, featureId: string, ticked: boolean, changeId: string) => this.call<HomeFeatureList>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features/${encodeURIComponent(featureId)}`, { ticked, changeId });
+  maintenanceDocuments = (groupId: string, assetId: string, q = '') => this.call<{ documents: MaintenanceDocument[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  addMaintenanceDocument = (groupId: string, assetId: string, body: AddMaintenanceDocumentRequest) => this.call<MaintenanceDocument>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents`, body);
+  removeMaintenanceDocument = (groupId: string, assetId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents/${encodeURIComponent(id)}`);
+  /** Stores a file for the group and returns its id, to attach to a record. */
+  async uploadBlob(groupId: string, purpose: string, file: File): Promise<{ id: string }> {
+    const t = this.token();
+    const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/octet-stream' };
+    if (t) headers['Authorization'] = `Bearer ${t}`;
+    let res: Response;
+    try {
+      res = await this.fetcher(`/v1/groups/${encodeURIComponent(groupId)}/blobs?purpose=${encodeURIComponent(purpose)}&name=${encodeURIComponent(file.name)}`, { method: 'POST', headers, body: file });
+    } catch {
+      throw new ApiError('Cannot reach the server. Check the connection and try again.', 0);
+    }
+    const data = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
+    if (!res.ok || !data?.id) throw new ApiError(data?.error ?? 'Could not store the file.', res.status, data);
+    return { id: data.id };
+  }
+  /** Fetches a stored file with the person's sign-in, to open or save it. */
+  async downloadBlob(groupId: string, blobId: string): Promise<Blob> {
+    const t = this.token();
+    const res = await this.fetcher(`/v1/groups/${encodeURIComponent(groupId)}/blobs/${encodeURIComponent(blobId)}`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+    if (!res.ok) throw new ApiError('Could not open the file.', res.status);
+    return res.blob();
+  }
   maintenanceRenewals = (groupId: string, assetId: string) => this.call<{ renewals: MaintenanceRenewal[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals`);
   addMaintenanceRenewal = (groupId: string, assetId: string, body: { kind: MaintenanceRenewal['kind']; title: string; expires: string; changeId: string }) => this.call<MaintenanceRenewal>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals`, body);
   renewMaintenanceRenewal = (groupId: string, assetId: string, id: string, baseRevision: number, expires: string, changeId: string) => this.call<MaintenanceRenewal>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals/${encodeURIComponent(id)}/renew`, { baseRevision, expires, changeId });

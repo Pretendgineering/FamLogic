@@ -27,6 +27,15 @@ type MaintenanceService interface {
 	AddRenewal(ctx context.Context, a records.Actor, in maintenance.RenewalInput) (maintenance.Renewal, error)
 	Renew(ctx context.Context, a records.Actor, id string, base int, newExpires, changeID string) (maintenance.Renewal, error)
 	Renewals(ctx context.Context, a records.Actor, asset string) ([]maintenance.Renewal, error)
+	AddDocument(ctx context.Context, a records.Actor, in maintenance.DocumentInput) (maintenance.Document, error)
+	LinkDocument(ctx context.Context, a records.Actor, docID, assetID string, base int, changeID string) (maintenance.Document, error)
+	Documents(ctx context.Context, a records.Actor, asset, query string) ([]maintenance.Document, error)
+	RemoveDocument(ctx context.Context, a records.Actor, docID string) error
+}
+
+func apiDocument(d maintenance.Document) MaintenanceDocument {
+	return MaintenanceDocument{Id: d.ID, Revision: d.Revision, Assets: nonNil(d.Assets), Title: d.Title, Category: MaintenanceDocumentCategory(d.Category), Tags: nonNil(d.Tags),
+		Url: d.URL, Blob: d.Blob, Notes: d.Notes, Receipt: d.Receipt}
 }
 
 func apiRenewal(r maintenance.Renewal) MaintenanceRenewal {
@@ -424,5 +433,83 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		writeJSON(w, http.StatusOK, apiRenewal(rn))
+	}))
+	mux.HandleFunc("GET "+base+"/{assetId}/documents", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		ds, err := ms.Documents(r.Context(), a, r.PathValue("assetId"), r.URL.Query().Get("q"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := MaintenanceDocumentList{Documents: make([]MaintenanceDocument, 0, len(ds))}
+		for _, d := range ds {
+			out.Documents = append(out.Documents, apiDocument(d))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST "+base+"/{assetId}/documents", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in AddMaintenanceDocumentRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.DocumentInput{Assets: []string{r.PathValue("assetId")}, Title: in.Title, ChangeID: in.ChangeId}
+		if in.AlsoFor != nil {
+			c.Assets = append(c.Assets, *in.AlsoFor...)
+		}
+		if in.Category != nil {
+			c.Category = string(*in.Category)
+		}
+		if in.Tags != nil {
+			c.Tags = *in.Tags
+		}
+		if in.Url != nil {
+			c.URL = *in.Url
+		}
+		if in.BlobId != nil {
+			c.BlobID = *in.BlobId
+		}
+		if in.Notes != nil {
+			c.Notes = *in.Notes
+		}
+		d, err := ms.AddDocument(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiDocument(d))
+	}))
+	mux.HandleFunc("PUT "+base+"/{assetId}/documents/{documentId}/link", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in LinkMaintenanceDocumentRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		d, err := ms.LinkDocument(r.Context(), a, r.PathValue("documentId"), r.PathValue("assetId"), in.BaseRevision, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiDocument(d))
+	}))
+	mux.HandleFunc("DELETE "+base+"/{assetId}/documents/{documentId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := ms.RemoveDocument(r.Context(), a, r.PathValue("documentId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 }

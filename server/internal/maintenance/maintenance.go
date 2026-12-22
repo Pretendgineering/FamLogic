@@ -62,6 +62,8 @@ type Service struct {
 	Records *records.Service
 	Allow   Authorize
 	Now     func() time.Time
+	// Files keeps uploaded documents; nil leaves file documents off (links still work).
+	Files Attacher
 }
 
 func (s *Service) now() time.Time {

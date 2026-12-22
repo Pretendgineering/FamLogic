@@ -33,6 +33,7 @@ const car = { id: 'a1', revision: 1, kind: 'vehicle', name: 'Cedar wagon', locat
 const house = { id: 'a2', revision: 1, kind: 'home', name: 'Cedar house', location: '', parent: '', fields: [], meters: [], archived: false };
 let ticked = false;
 let renewals = [];
+let documents = [];
 let assets = [];
 let history = [];
 const calls = [];
@@ -61,6 +62,9 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/a1' && req.method() === 'GET') {
     return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
   }
+  if (p === base + '/a1/documents' && req.method() === 'GET') return json({ documents });
+  if (p === base + '/a1/documents' && req.method() === 'POST') { calls.push(`document ${body.title} ${body.category} ${body.url}`); documents = [{ id: 'd1', revision: 1, assets: ['a1'], title: body.title, category: body.category, tags: [], url: body.url ?? '', blob: '', notes: '', receipt: false }]; return json(documents[0], 201); }
+  if (p.endsWith('/documents') && req.method() === 'GET') return json({ documents: [] });
   if (p.endsWith('/renewals') && req.method() === 'GET') return json({ renewals: p.includes('/a1/') ? renewals : [] });
   if (p === base + '/a1/renewals' && req.method() === 'POST') { calls.push(`renewal ${body.title} ${body.expires}`); renewals = [{ id: 'n1', revision: 1, asset: 'a1', kind: body.kind, title: body.title, expires: body.expires, leadDays: 30, responsible: '', notes: '', history: [] }]; return json(renewals[0], 201); }
   if (p === base + '/a2' && req.method() === 'GET') return json({ asset: house, rules: [], history: [], due: [], spend: { visible: true, byCurrency: {} } });
@@ -97,6 +101,13 @@ await dlg.getByLabel('Expires').fill('2027-03-31');
 await dlg.locator('button:has-text("Add")').last().click();
 await box.locator('li:has-text("Car insurance: 2027-03-31")').waitFor();
 check(calls.includes('renewal Car insurance 2027-03-31'), `calls: ${calls}`);
+await box.locator('button:has-text("Add a document")').click();
+await dlg.getByLabel('Name', { exact: true }).fill('Owner manual');
+await dlg.getByLabel('Or a web address').fill('https://cars.example/manual');
+await dlg.locator('button:has-text("Keep")').click();
+await box.locator('li:has-text("Owner manual")').waitFor();
+check(calls.includes('document Owner manual manual https://cars.example/manual'), `calls: ${calls}`);
+if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-documents-phone.png') });
 assets = [car, house];
 await box.locator('button:has-text("All assets")').click();
 await box.locator('button:has-text("Cedar house")').click();
