@@ -7883,6 +7883,155 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tools:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTools
+      summary: The tool catalog as I see it
+      description: Every planned tool, whether it is built, whether the group has switched it on, and whether I hid my shortcut. Needs the view grant on tools.
+      tags: [tools]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tools/{toolId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: toolId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setToolEnabled
+      summary: Switch a tool on or off for the group
+      description: Group Admins only. Switching off keeps the tool's records and settings and pauses its own jobs; switching on checks rights again. A tool that is not built yet cannot be switched on.
+      tags: [tools]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetToolEnabledRequest'
+      responses:
+        '204':
+          description: Saved.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That tool is not built yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tools/{toolId}/shortcut:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: toolId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setToolShortcutHidden
+      summary: Hide or show my own shortcut to a tool
+      description: Changes only what I see. It never grants access to a tool the group has not enabled and never changes anyone else's view.
+      tags: [tools]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetToolShortcutRequest'
+      responses:
+        '204':
+          description: Saved.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -10486,3 +10635,31 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineRun'
+    Tool:
+      type: object
+      required: [id, label, description, available, enabled, hidden]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        description: {type: string}
+        available: {type: boolean, description: The tool is built. One that is not is listed but cannot be switched on.}
+        enabled: {type: boolean, description: The group has switched it on.}
+        hidden: {type: boolean, description: I hid my own shortcut.}
+    ToolList:
+      type: object
+      required: [tools]
+      properties:
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tool'
+    SetToolEnabledRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    SetToolShortcutRequest:
+      type: object
+      required: [hidden]
+      properties:
+        hidden: {type: boolean}

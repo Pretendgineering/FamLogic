@@ -3117,6 +3117,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The tool catalog as I see it
+         * @description Every planned tool, whether it is built, whether the group has switched it on, and whether I hid my shortcut. Needs the view grant on tools.
+         */
+        get: operations["listTools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tools/{toolId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a tool on or off for the group
+         * @description Group Admins only. Switching off keeps the tool's records and settings and pauses its own jobs; switching on checks rights again. A tool that is not built yet cannot be switched on.
+         */
+        put: operations["setToolEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tools/{toolId}/shortcut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide or show my own shortcut to a tool
+         * @description Changes only what I see. It never grants access to a tool the group has not enabled and never changes anyone else's view.
+         */
+        put: operations["setToolShortcutHidden"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4530,6 +4598,26 @@ export interface components {
         };
         RoutineRunList: {
             runs: components["schemas"]["RoutineRun"][];
+        };
+        Tool: {
+            id: string;
+            label: string;
+            description: string;
+            /** @description The tool is built. One that is not is listed but cannot be switched on. */
+            available: boolean;
+            /** @description The group has switched it on. */
+            enabled: boolean;
+            /** @description I hid my own shortcut. */
+            hidden: boolean;
+        };
+        ToolList: {
+            tools: components["schemas"]["Tool"][];
+        };
+        SetToolEnabledRequest: {
+            enabled: boolean;
+        };
+        SetToolShortcutRequest: {
+            hidden: boolean;
         };
     };
     responses: never;
@@ -14272,6 +14360,186 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoutineHelp"];
                 };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setToolEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetToolEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That tool is not built yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setToolShortcutHidden: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetToolShortcutRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not valid. */
             400: {
