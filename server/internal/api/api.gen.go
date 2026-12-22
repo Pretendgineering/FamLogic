@@ -844,6 +844,27 @@ func (e GroupMembershipDeletionState) Valid() bool {
 	}
 }
 
+// Defines values for GuestRsvpRequestResponse.
+const (
+	GuestRsvpRequestResponseAttending    GuestRsvpRequestResponse = "attending"
+	GuestRsvpRequestResponseMaybe        GuestRsvpRequestResponse = "maybe"
+	GuestRsvpRequestResponseNotAttending GuestRsvpRequestResponse = "not_attending"
+)
+
+// Valid indicates whether the value is a known member of the GuestRsvpRequestResponse enum.
+func (e GuestRsvpRequestResponse) Valid() bool {
+	switch e {
+	case GuestRsvpRequestResponseAttending:
+		return true
+	case GuestRsvpRequestResponseMaybe:
+		return true
+	case GuestRsvpRequestResponseNotAttending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HabitKind.
 const (
 	HabitKindBuild  HabitKind = "build"
@@ -2100,6 +2121,21 @@ type CreateGroupRequest struct {
 	Name        string `json:"name"`
 }
 
+// CreateGuestLinkRequest defines model for CreateGuestLinkRequest.
+type CreateGuestLinkRequest struct {
+	// Ask An optional question for the guest, such as dietary needs.
+	Ask *string `json:"ask,omitempty"`
+
+	// Days How many days the link works.
+	Days     int  `json:"days"`
+	ExtraMax *int `json:"extraMax,omitempty"`
+
+	// Label Who it is for. Only the organiser sees it.
+	Label     string `json:"label"`
+	ShowNotes *bool  `json:"showNotes,omitempty"`
+	ShowPlace *bool  `json:"showPlace,omitempty"`
+}
+
 // CreateInvitationRequest defines model for CreateInvitationRequest.
 type CreateInvitationRequest struct {
 	// NeedsApproval When true the person joins but waits, with no access, until a Group Admin approves them (06B, IDEA-324).
@@ -2369,6 +2405,67 @@ type GroupPreset struct {
 type GroupPresetList struct {
 	Presets []GroupPreset `json:"presets"`
 }
+
+// GuestLink defines model for GuestLink.
+type GuestLink struct {
+	Answer      string     `json:"answer"`
+	Ask         string     `json:"ask"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	Expired     bool       `json:"expired"`
+	ExpiresAt   time.Time  `json:"expiresAt"`
+	Extra       int        `json:"extra"`
+	ExtraMax    int        `json:"extraMax"`
+	Id          string     `json:"id"`
+	Label       string     `json:"label"`
+	OpenedAt    *time.Time `json:"openedAt,omitempty"`
+	RespondedAt *time.Time `json:"respondedAt,omitempty"`
+
+	// Response Empty until the guest answers, then attending, not_attending or maybe.
+	Response  string `json:"response"`
+	ShowNotes bool   `json:"showNotes"`
+	ShowPlace bool   `json:"showPlace"`
+}
+
+// GuestLinkCreated defines model for GuestLinkCreated.
+type GuestLinkCreated struct {
+	Link GuestLink `json:"link"`
+
+	// Path The guest's page on this server (for example /#/guest/gl_...). Shown once; put the server's own address in front of it.
+	Path string `json:"path"`
+}
+
+// GuestLinkList defines model for GuestLinkList.
+type GuestLinkList struct {
+	Links []GuestLink `json:"links"`
+}
+
+// GuestPage defines model for GuestPage.
+type GuestPage struct {
+	AllDay    bool      `json:"allDay"`
+	Answer    string    `json:"answer"`
+	Ask       string    `json:"ask"`
+	End       time.Time `json:"end"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Extra     int       `json:"extra"`
+	ExtraMax  int       `json:"extraMax"`
+	Notes     *string   `json:"notes,omitempty"`
+	Place     *string   `json:"place,omitempty"`
+	Recurring bool      `json:"recurring"`
+	Response  string    `json:"response"`
+	Start     time.Time `json:"start"`
+	Title     string    `json:"title"`
+	Zone      string    `json:"zone"`
+}
+
+// GuestRsvpRequest defines model for GuestRsvpRequest.
+type GuestRsvpRequest struct {
+	Answer   *string                  `json:"answer,omitempty"`
+	Extra    *int                     `json:"extra,omitempty"`
+	Response GuestRsvpRequestResponse `json:"response"`
+}
+
+// GuestRsvpRequestResponse defines model for GuestRsvpRequest.Response.
+type GuestRsvpRequestResponse string
 
 // Habit defines model for Habit.
 type Habit struct {
@@ -3335,6 +3432,9 @@ type CreateCalendarEventJSONRequestBody = CreateCalendarEventRequest
 // EditCalendarEventJSONRequestBody defines body for EditCalendarEvent for application/json ContentType.
 type EditCalendarEventJSONRequestBody = EditCalendarEventRequest
 
+// CreateGuestLinkJSONRequestBody defines body for CreateGuestLink for application/json ContentType.
+type CreateGuestLinkJSONRequestBody = CreateGuestLinkRequest
+
 // PreviewCalendarEventEditJSONRequestBody defines body for PreviewCalendarEventEdit for application/json ContentType.
 type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
 
@@ -3457,6 +3557,9 @@ type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
 
 // RestoreTaskVersionJSONRequestBody defines body for RestoreTaskVersion for application/json ContentType.
 type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
+
+// AnswerGuestInvitationJSONRequestBody defines body for AnswerGuestInvitation for application/json ContentType.
+type AnswerGuestInvitationJSONRequestBody = GuestRsvpRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
