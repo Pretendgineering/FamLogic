@@ -40,6 +40,8 @@ const screens = {
   tasks: { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', after: '.tasks .card' },
   'task-editor': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '.tasks button:has-text("More options")', after: 'dialog[open]' },
   chores: { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card' },
+  stars: { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card', then: 'button:has-text("Stars")', afterThen: '.stars .balance' },
+  'reward-add': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card', then: 'button:has-text("Stars")', afterThen: '.stars .balance', then2: 'button:has-text("Add a reward")', afterThen2: 'dialog[open]' },
   'chore-setup': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card', then: 'button:has-text("New chore")', afterThen: 'dialog[open]' },
   'home-manage': { signedIn: true, hash: '#/home', wait: 'nav[aria-label=Main]', click: 'button:has-text("Manage member Homes")', after: '.sim .frame' },
 };
@@ -81,6 +83,10 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
         ? [o('3', 'Feed the cat', { status: 'completed', completion: { id: 'cc', performers: ['m3'], recordedBy: 'm3', onBehalf: false, at: '2026-12-22T10:00:00Z', stars: 3, starsState: 'pending' } })]
         : [o('1', 'Take out the bins', { mode: 'open', stars: 2, bonus: 1 }), o('2', 'Do the dishes', { mode: 'fixed', assignee: 'm1', stars: 1 })] });
     }
+    if (u === '/v1/groups/g1/rewards/ledger') return json(route, { memberId: 'm1', balance: 6, entries: [{ id: 'e1', memberId: 'm1', amount: 3, kind: 'earn', reason: 'Do the dishes', actor: 'm1', at: '2026-12-22T09:00:00Z' }, { id: 'e2', memberId: 'm1', amount: -2, kind: 'adjust', habitTitle: 'Toys left out', reason: 'on the stairs', actor: 'm2', at: '2026-12-22T10:00:00Z' }] });
+    if (u === '/v1/groups/g1/rewards/catalog') return json(route, { items: [{ id: 'r1', title: 'Movie night pick', cost: 5, approval: 'required', retired: false }, { id: 'r2', title: 'Extra screen time', cost: 12, approval: 'none', retired: false }] });
+    if (u === '/v1/groups/g1/rewards/requests') return json(route, { requests: [{ id: 'q1', memberId: 'm3', itemId: 'r1', title: 'Movie night pick', cost: 5, status: 'pending', at: '2026-12-22T09:00:00Z' }] });
+    if (u === '/v1/groups/g1/members/m1/permissions') return json(route, { summary: [], entries: ['approve', 'adjust', 'manage_catalog', 'request'].map((action) => ({ area: 'rewards', action, allowed: true, source: 'preset' })) });
     if (u === '/v1/groups/g1/chores/trades') return json(route, { trades: [{ id: 't1', occurrenceId: '2', choreId: 'c2', title: 'Do the dishes', offerer: 'm3', recipient: 'm1', amount: 1, status: 'offered', needsGuardian: true, createdAt: '2026-12-22T09:00:00Z', expiresAt: '2026-12-24T09:00:00Z', responsible: 'm3' }] });
     if (u === '/v1/groups/g1/chores/pending') return json(route, { credits: [{ occurrenceId: '3', choreId: 'c3', title: 'Feed the cat', completionId: 'cc', performers: ['m3'], stars: 3, starsPending: true, bonusPending: false, at: '2026-12-22T10:00:00Z' }] });
     if (u === '/v1/groups/g1/members') return json(route, { members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm3', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
@@ -93,6 +99,7 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
   if (s.after && !s.click) await page.waitForSelector(s.after);
   if (s.click) { await page.click(s.click); await page.waitForSelector(s.after ?? 'text=Compact'); }
   if (s.then) { await page.click(s.then); await page.waitForSelector(s.afterThen); }
+  if (s.then2) { await page.click(s.then2); await page.waitForSelector(s.afterThen2); }
   if (selftest) await page.addStyleTag({ content: 'button,select,input{min-height:30px!important} main{min-width:700px}' });
   return { ctx, page };
 }
