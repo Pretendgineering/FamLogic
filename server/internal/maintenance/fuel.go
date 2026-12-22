@@ -249,3 +249,14 @@ func hasFullWithReading(fills []Fill) bool {
 	}
 	return false
 }
+
+// RemoveFill puts a fill-up in the recycle bin, where it can be restored. The
+// meter reading it added to the vehicle's history stays: readings are never
+// taken back, so one wrong reading is corrected with a new baseline.
+func (s *Service) RemoveFill(ctx context.Context, a Actor, asset, id string) error {
+	r, err := s.Records.Get(ctx, a, id)
+	if err != nil || str(r.Payload, "type") != typeFill || str(r.Payload, "asset") != asset {
+		return ErrNotFound
+	}
+	return s.Records.Delete(ctx, a, id)
+}

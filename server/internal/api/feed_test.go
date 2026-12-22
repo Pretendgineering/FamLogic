@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 )
@@ -49,5 +50,39 @@ func TestFeedPostsAPI(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &list)
 	if len(list.Posts) != 0 {
 		t.Fatalf("%s", rec.Body)
+	}
+}
+
+func TestFeedActivityAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now),
+		Feed: &feed.Service{Records: fx.cal.Records}, Board: &board.Service{Records: fx.cal.Records}})
+	g := fx.g
+	if rec := do(h, "GET", g+"/feed/activity", "", nil); rec.Code != 401 {
+		t.Fatalf("%d", rec.Code)
+	}
+	var b Board
+	rec := do(h, "POST", g+"/boards", fx.rt.Token, map[string]any{"name": "Kitchen", "audience": map[string]any{"kind": "everyone"}, "changeId": "b1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &b)
+	do(h, "POST", g+"/boards/"+b.Id+"/notices", fx.rt.Token, map[string]any{"title": "Bins out", "text": "Thursday night", "priority": "normal", "changeId": "n1"})
+	// A private board's notice is nobody else's activity.
+	var mine Board
+	rec = do(h, "POST", g+"/boards", fx.rt.Token, map[string]any{"name": "Mine", "changeId": "b2"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &mine)
+	do(h, "POST", g+"/boards/"+mine.Id+"/notices", fx.rt.Token, map[string]any{"title": "Surprise", "text": "x", "priority": "normal", "changeId": "n2"})
+
+	var list FeedActivityList
+	rec = do(h, "GET", g+"/feed/activity", fx.ct.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if rec.Code != 200 || len(list.Items) != 1 || list.Items[0].Title != "Bins out" || list.Items[0].Kind != FeedActivityKindNotice || list.Next != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "GET", g+"/feed/activity", fx.rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if len(list.Items) != 2 {
+		t.Fatalf("%s", rec.Body)
+	}
+	if rec := do(h, "GET", g+"/feed/activity?before=soon", fx.rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
 	}
 }

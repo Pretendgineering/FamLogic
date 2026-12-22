@@ -382,9 +382,9 @@
             {:else if item.tile === 'server.health'}
               <ServerHealth {api} w={item.w} h={item.h} empty={catalog.find((t) => t.id === 'server.health')?.empty ?? ''} denied={catalog.find((t) => t.id === 'server.health')?.denied ?? ''} />
             {:else if item.tile === 'board'}
-              <BoardTile {api} groupId={group.groupId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'board')?.empty ?? ''} />
+              <BoardTile {api} groupId={group.groupId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'board')?.empty ?? ''} title={label('board')} />
             {:else if item.tile === 'feed'}
-              <FeedTile {api} groupId={group.groupId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} />
+              <FeedTile {api} groupId={group.groupId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} title={label('feed')} />
             {:else}
               <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
             {/if}

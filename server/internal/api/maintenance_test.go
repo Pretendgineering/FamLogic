@@ -230,6 +230,16 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec.Code != 200 || len(fuel.Fills) != 2 || len(fuel.Intervals) != 1 || fuel.Intervals[0].Rate < 7.99 || fuel.Intervals[0].Rate > 8.01 {
 		t.Fatalf("fuel log: %d %s", rec.Code, rec.Body.String())
 	}
+	if rec := do(h, "DELETE", base+"/"+car.Id+"/fuel/"+fuel.Fills[1].Id, ct.Token, nil); rec.Code != 403 && rec.Code != 404 {
+		t.Fatalf("child removes a fill: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/"+car.Id+"/fuel/"+fuel.Fills[1].Id, rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("remove fill: %d", rec.Code)
+	}
+	_ = json.Unmarshal(do(h, "GET", base+"/"+car.Id+"/fuel", rt.Token, nil).Body.Bytes(), &fuel)
+	if len(fuel.Fills) != 1 || len(fuel.Intervals) != 0 {
+		t.Fatalf("after removing a fill: %+v", fuel)
+	}
 	if rec := do(h, "GET", base+"/"+car.Id+"/fuel", ct.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "5000") {
 		t.Fatalf("child sees fuel: %d %s", rec.Code, rec.Body.String())
 	}

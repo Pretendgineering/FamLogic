@@ -52,7 +52,7 @@ await page.route('**/v1/**', (route) => {
   }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' });
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/meals');
 await page.waitForSelector('.meals .chip >> text=Soup');
 // drag with the mouse: press, move a little, then onto Thursday dinner
 const chip = page.locator('.meals .chip', { hasText: 'Soup' });

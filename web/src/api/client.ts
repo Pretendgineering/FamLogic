@@ -104,6 +104,7 @@ export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
 export type FeedPost = components['schemas']['FeedPost'];
+export type FeedActivity = components['schemas']['FeedActivity'];
 export type Board = components['schemas']['Board'];
 export type BoardNotice = components['schemas']['BoardNotice'];
 export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
@@ -259,6 +260,13 @@ export class Api {
     const qs = q.toString();
     return this.call<{ posts: FeedPost[]; canPost: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
   };
+  feedActivity = (groupId: string, before?: number, limit?: number) => {
+    const q = new URLSearchParams();
+    if (before) q.set('before', String(before));
+    if (limit) q.set('limit', String(limit));
+    const qs = q.toString();
+    return this.call<{ items: FeedActivity[]; next?: number }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/activity${qs ? `?${qs}` : ''}`);
+  };
   createFeedPost = (groupId: string, body: components['schemas']['CreateFeedPostRequest']) => this.call<FeedPost>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts`, body);
   deleteFeedPost = (groupId: string, postId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}`);
   boards = (groupId: string) => this.call<{ boards: Board[]; canMakeShared: boolean; canMakePrivate: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards`);
@@ -320,6 +328,7 @@ export class Api {
   binDays = (groupId: string, assetId: string) => this.call<{ binDays: BinDay[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/bin-days`);
   addBinDay = (groupId: string, assetId: string, body: { name: string; start: string; everyWeeks: number; calendar: string; zone: string; reminderMinutes: number; changeId: string }) => this.call<BinDay>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/bin-days`, body);
   retireBinDay = (groupId: string, assetId: string, id: string, baseRevision: number, changeId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/bin-days/${encodeURIComponent(id)}/retire`, { baseRevision, changeId });
+  removeFillUp = (groupId: string, assetId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/fuel/${encodeURIComponent(id)}`);
   fuelLog = (groupId: string, assetId: string) => this.call<FuelLog>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/fuel`);
   logFillUp = (groupId: string, assetId: string, body: LogFillUpRequest) => this.call<components['schemas']['FillUp']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/fuel`, body);
   vehicleCard = (groupId: string, assetId: string) => this.call<VehicleCard>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/card`);

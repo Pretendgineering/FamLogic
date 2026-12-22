@@ -3451,6 +3451,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel/{fillId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: fillId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeFillUp
+      summary: Remove a fill-up
+      description: "Moves it to the recycle bin, where it can be restored. Economy is worked out again without it. The meter reading it added to the history stays, as readings are never taken back."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, vehicle or fill-up, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel:
     parameters:
       - name: groupId
@@ -6061,6 +6106,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/feed/activity:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listFeedActivity
+      summary: What other parts of FamLogic did, as far as I may see
+      description: New calendar events, new Bulletin Board notices and tasks marked done, newest first, one entry per item. Nothing is stored; entries are built when asked, from the source, so each one shows only what I may open now and disappears when I lose access. Pass next from the last page as before to go further back.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: The activity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedActivityList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/feed/posts:
     parameters:
       - name: groupId
@@ -15054,7 +15159,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [registration, insurance, inspection, license, permit, other]
+          enum: [registration, insurance, inspection, license, permit, warranty, service_contract, other]
         title:
           type: string
         expires:
@@ -15083,7 +15188,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [registration, insurance, inspection, license, permit, other]
+          enum: [registration, insurance, inspection, license, permit, warranty, service_contract, other]
         title:
           type: string
         expires:
@@ -16837,6 +16942,39 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this post. The server still checks every request.
+    FeedActivity:
+      type: object
+      required: [seq, at, kind, recordId, title, actor]
+      properties:
+        seq:
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum: [event, notice, task]
+        recordId:
+          type: string
+          description: The source record, to open it in its own screen.
+        title:
+          type: string
+        actor:
+          type: string
+          description: The member who made the source record.
+    FeedActivityList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedActivity'
+        next:
+          type: integer
+          format: int64
+          description: Pass as before for the next page. Absent when there is no more.
     FeedPostList:
       type: object
       required: [posts, canPost]

@@ -182,6 +182,18 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	if rec.Code != 200 || st.Suggested != "family-overview" || len(st.Templates) != 9 {
 		t.Fatalf("adult starters: %d %s", rec.Code, rec.Body.String())
 	}
+	// A new family's starter includes the Family Feed and the Bulletin Board, so nobody has to find Add tile.
+	have := map[string]bool{}
+	for _, tpl := range st.Templates {
+		if tpl.Id == "family-overview" {
+			for _, tl := range tpl.Tiles {
+				have[tl.Tile] = true
+			}
+		}
+	}
+	if !have["feed"] || !have["board"] {
+		t.Fatalf("family overview should start with the feed and the board: %v", have)
+	}
 	rec = do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", rt.Token, nil)
 	st = HomeStarters{}
 	json.Unmarshal(rec.Body.Bytes(), &st)
@@ -190,7 +202,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	}
 	for _, tpl := range st.Templates {
 		for _, x := range tpl.Tiles {
-			if x.Tile != "clock" && x.Tile != "group.summary" && x.Tile != "tasks.mine" {
+			if x.Tile != "clock" && x.Tile != "group.summary" && x.Tile != "tasks.mine" && x.Tile != "board" && x.Tile != "feed" {
 				t.Fatalf("template %s kept %s, which is not built", tpl.Id, x.Tile)
 			}
 		}
