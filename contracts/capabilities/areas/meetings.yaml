@@ -1,0 +1,16 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Family Meetings (S26, spec 06AK). `interact` is taking a job; running a meeting is create_shared and
+# the edit grants. Preset values are Proposed: children can run meetings (the prototype allows it);
+# everyone but friends can look and take a job.
+id: meetings
+label: "Family meetings"
+order: 93
+actions: [view, interact, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, interact, create_shared, edit_own, edit_shared, delete_own, restore]
+  teenager: [view, interact, create_shared, edit_own, delete_own]
+  older_child: [view, interact, create_shared, edit_own]
+  younger_child: [view, interact]
+  grandparent: [view, interact, create_shared, edit_own, delete_own]
