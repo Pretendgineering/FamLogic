@@ -189,6 +189,7 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
             for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
         }
     }
+    if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
     InvitationEntry(state.busy, model::openInvitation)
     if (state.creatingGroup) NewGroupCard(state, model, username) else {
