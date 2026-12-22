@@ -64,6 +64,8 @@ type Service struct {
 	Now     func() time.Time
 	// Files keeps uploaded documents; nil leaves file documents off (links still work).
 	Files Attacher
+	// Events puts collection days on the calendar; nil leaves them off.
+	Events EventMaker
 }
 
 func (s *Service) now() time.Time {

@@ -1471,6 +1471,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/bin-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A home's collection days
+         * @description Trash, recycling and similar days still running.
+         */
+        get: operations["listBinDays"];
+        put?: never;
+        /**
+         * Add a repeating collection day
+         * @description Makes a repeating all-day entry on the chosen calendar, every N weeks on the weekday of the start date, with an optional reminder. Needs the right to add to that calendar as well as maintenance.
+         */
+        post: operations["addBinDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/bin-days/{binDayId}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                binDayId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stop a collection day
+         * @description Takes its calendar entry off and keeps the record, marked retired.
+         */
+        put: operations["retireBinDay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets/{assetId}/fuel": {
         parameters: {
             query?: never;
@@ -6016,6 +6067,37 @@ export interface components {
         RenewMaintenanceRenewalRequest: {
             baseRevision: number;
             expires: string;
+            changeId: string;
+        };
+        BinDay: {
+            id: string;
+            revision: number;
+            asset: string;
+            name: string;
+            /** @description The next collection date when it was added; its weekday is the collection day. */
+            start: string;
+            everyWeeks: number;
+            calendar: string;
+            /** @description The calendar entry this made. Change a holiday week there. */
+            event: string;
+            reminderMinutes: number;
+        };
+        BinDayList: {
+            binDays: components["schemas"]["BinDay"][];
+        };
+        AddBinDayRequest: {
+            name: string;
+            /** @description The next collection date, such as 2026-12-22. */
+            start: string;
+            everyWeeks?: number;
+            calendar: string;
+            /** @description A time zone name such as Europe/London. */
+            zone: string;
+            reminderMinutes?: number;
+            changeId: string;
+        };
+        RetireBinDayRequest: {
+            baseRevision: number;
             changeId: string;
         };
         FillUp: {
@@ -11837,6 +11919,190 @@ export interface operations {
                 };
             };
             /** @description No such group, asset or renewal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listBinDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The collection days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinDayList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, home or collection day, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addBinDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddBinDayRequest"];
+            };
+        };
+        responses: {
+            /** @description The collection day. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinDay"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, home or collection day, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireBinDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                binDayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireBinDayRequest"];
+            };
+        };
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, home or collection day, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
