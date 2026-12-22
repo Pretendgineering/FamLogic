@@ -202,3 +202,42 @@ func TestOutsideCalendarCanBeSharedToViewOnly(t *testing.T) {
 		t.Fatalf("%+v %v", info, err)
 	}
 }
+
+func TestChangedDatesAndTheChosenZoneCarryOver(t *testing.T) {
+	f, ctx := newFx(t)
+	f.c.Fetch = &safefetch.Fetcher{AllowPrivate: true}
+	body := "BEGIN:VEVENT\r\nUID:p@x\r\nSUMMARY:Practice\r\nDTSTART:20270105T180000\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:p@x\r\nRECURRENCE-ID:20270112T180000\r\nSTATUS:CANCELLED\r\nDTSTART:20270112T180000\r\nEND:VEVENT\r\n"
+	o, srv := newOutside(t, body)
+	if _, _, err := f.c.Subscribe(ctx, f.jules, SubscribeInput{Name: "Bad zone", URL: srv.URL, Zone: "Nowhere/Land", ChangeID: "z0"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("%v", err)
+	}
+	cal, _, err := f.c.Subscribe(ctx, f.jules, SubscribeInput{Name: "Club", URL: srv.URL, Zone: "Europe/London", ChangeID: "z1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, _ := f.rs.ListUnfiltered(ctx, f.group, Family)
+	var got Event
+	for _, r := range all {
+		if !r.Deleted && str(r.Payload, "kind") == kindEvent && str(r.Payload, "calendar") == cal.ID {
+			got = eventOf(r)
+		}
+	}
+	if got.Zone != "Europe/London" || !got.Overrides["2027-01-12T18:00:00"].Cancelled {
+		t.Fatalf("%+v", got)
+	}
+	// Dropping the cancellation upstream puts the date back on the next check.
+	o.body.Store(feedBody("BEGIN:VEVENT\r\nUID:p@x\r\nSUMMARY:Practice\r\nDTSTART:20270105T180000\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\n"))
+	*f.now = f.now.Add(SourceEvery + time.Minute)
+	if _, err := f.c.SyncDue(ctx, *f.now); err != nil {
+		t.Fatal(err)
+	}
+	all, _ = f.rs.ListUnfiltered(ctx, f.group, Family)
+	for _, r := range all {
+		if !r.Deleted && str(r.Payload, "calendar") == cal.ID && str(r.Payload, "kind") == kindEvent {
+			if len(eventOf(r).Overrides) != 0 {
+				t.Fatalf("%+v", eventOf(r).Overrides)
+			}
+		}
+	}
+}

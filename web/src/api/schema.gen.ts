@@ -3655,6 +3655,8 @@ export interface components {
             name: string;
             /** @description An https:// or webcal:// address of an iCalendar file. */
             url: string;
+            /** @description A time zone name, such as Europe/London, for times the file gives no zone for. A zone the file states itself wins. Empty reads them as UTC for now. */
+            zone?: string;
             /** @enum {string} */
             color?: "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "indigo" | "purple" | "pink" | "brown" | "gray";
             changeId: string;

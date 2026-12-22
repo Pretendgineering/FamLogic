@@ -2276,6 +2276,9 @@ type FollowCalendarRequest struct {
 
 	// Url An https:// or webcal:// address of an iCalendar file.
 	Url string `json:"url"`
+
+	// Zone A time zone name, such as Europe/London, for times the file gives no zone for. A zone the file states itself wins. Empty reads them as UTC for now.
+	Zone *string `json:"zone,omitempty"`
 }
 
 // FollowCalendarRequestColor defines model for FollowCalendarRequest.Color.
