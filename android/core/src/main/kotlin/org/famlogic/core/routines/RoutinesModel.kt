@@ -74,12 +74,36 @@ object RoutineLabels {
     }
 }
 
+data class StepRow(val id: String? = null, val text: String = "", val picture: String = "", val minutes: String = "", val kind: org.famlogic.core.api.models.RoutineStep.DurationKind = org.famlogic.core.api.models.RoutineStep.DurationKind.none)
+
+/** A routine being made or changed. [start] is typed like 2026-12-23 19:00. */
+data class RoutineEditing(
+    val id: String? = null,
+    val title: String = "",
+    val emoji: String = "",
+    val reference: Boolean = false,
+    val who: Set<String> = emptySet(),
+    val scheduled: Boolean = true,
+    val repeat: String = "FREQ=DAILY",
+    val start: String = "",
+    val lengthMin: String = "120",
+    val endWhenDone: Boolean = true,
+    val carryover: Boolean = false,
+    val guided: Boolean = false,
+    val steps: List<StepRow> = listOf(StepRow()),
+    val zone: String = java.time.ZoneId.systemDefault().id,
+) {
+    val filled get() = steps.filter { it.text.isNotBlank() }
+    val valid get() = title.isNotBlank() && filled.isNotEmpty() && (reference || !scheduled || (start.isNotBlank() && who.isNotEmpty()))
+}
+
 data class RoutinesState(
     val loading: Boolean = true,
     val book: RoutineBook = RoutineBook(emptyList(), emptyList(), emptyList(), false),
     val names: Map<String, String> = emptyMap(),
     val busy: String = "",
     val error: String = "",
+    val editing: RoutineEditing? = null,
 )
 
 class RoutinesModel(
@@ -147,4 +171,53 @@ class RoutinesModel(
     fun bank(r: Routine) = act("b" + r.id) { b, g -> b.bank(g, r.id) }
     fun start(r: Routine) = act("s" + r.id) { b, g -> b.start(g, r.id, once = r.members.isNotEmpty() && me !in r.members) }
     fun asked(run: RoutineRun, position: Int) = run.help.orEmpty().filter { it.position == position }.map { it.kind }
+
+    fun startNew(defaultStart: String) = _state.update { it.copy(editing = RoutineEditing(start = defaultStart)) }
+
+    fun change(r: Routine) {
+        val e = RoutineEditing(
+            id = r.id, title = r.title, emoji = r.emoji.orEmpty(), reference = r.kind == Routine.Kind.reference, who = r.members.toSet(),
+            scheduled = !r.start.isNullOrEmpty(), repeat = r.rule?.takeIf { it.isNotEmpty() } ?: "FREQ=DAILY",
+            start = r.start?.let { org.famlogic.core.calendar.WallTime.toInput(it, false) }.orEmpty(), lengthMin = r.endsAfterMin.toString(),
+            endWhenDone = r.endWhenDone, carryover = r.carryover, guided = r.guided, zone = r.zone?.takeIf { it.isNotEmpty() } ?: java.time.ZoneId.systemDefault().id,
+            steps = r.steps.map { StepRow(it.id, it.text, it.picture.orEmpty(), it.durationSecs?.takeIf { s -> s > 0 }?.let { s -> (Math.round(s / 6.0) / 10.0).toString().removeSuffix(".0") }.orEmpty(), it.durationKind ?: org.famlogic.core.api.models.RoutineStep.DurationKind.none) }.ifEmpty { listOf(StepRow()) },
+        )
+        _state.update { it.copy(editing = e) }
+    }
+
+    fun edit(e: RoutineEditing) = _state.update { it.copy(editing = e.copy(lengthMin = e.lengthMin.filter { c -> c.isDigit() }.take(5), emoji = e.emoji.take(8))) }
+    fun cancelEdit() = _state.update { it.copy(editing = null, error = "") }
+    fun toggleWho(id: String) = _state.value.editing?.let { e -> edit(e.copy(who = if (id in e.who) e.who - id else e.who + id)) }
+    fun addStep() = _state.value.editing?.let { e -> edit(e.copy(steps = e.steps + StepRow())) }
+    fun editStep(i: Int, row: StepRow) = _state.value.editing?.let { e -> edit(e.copy(steps = e.steps.toMutableList().also { it[i] = row.copy(minutes = row.minutes.filter { c -> c.isDigit() || c == '.' }.take(5)) })) }
+    fun removeStep(i: Int) = _state.value.editing?.let { e -> edit(e.copy(steps = e.steps.filterIndexed { j, _ -> j != i }.ifEmpty { listOf(StepRow()) })) }
+
+    /** Moves a step up (-1) or down (1); the screen offers this as an accessibility action on each step. */
+    fun moveStep(i: Int, by: Int) {
+        val e = _state.value.editing ?: return
+        val j = i + by
+        if (j !in e.steps.indices) return
+        edit(e.copy(steps = e.steps.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }))
+    }
+
+    fun saveEdit() {
+        val e = _state.value.editing ?: return
+        if (!e.valid) return
+        val wall = if (!e.reference && e.scheduled) org.famlogic.core.calendar.WallTime.fromInput(e.start, false) ?: run {
+            _state.update { it.copy(error = "Choose the start as a date and time, for example 2026-12-23 19:00.") }
+            return
+        } else null
+        val input = org.famlogic.core.api.models.RoutineInput(
+            title = e.title.trim(), kind = if (e.reference) org.famlogic.core.api.models.RoutineInput.Kind.reference else org.famlogic.core.api.models.RoutineInput.Kind.routine,
+            steps = e.filled.map { r ->
+                val secs = (r.minutes.toDoubleOrNull() ?: 0.0) * 60
+                val timed = r.kind != org.famlogic.core.api.models.RoutineStep.DurationKind.none && secs > 0
+                org.famlogic.core.api.models.RoutineStep(r.text.trim(), r.id, r.picture.trim(), if (timed) r.kind else org.famlogic.core.api.models.RoutineStep.DurationKind.none, if (timed) Math.round(secs).toInt() else 0)
+            },
+            id = e.id, emoji = e.emoji.trim(), members = e.who.toList(), endWhenDone = e.endWhenDone, carryover = e.carryover, guided = e.guided,
+            start = wall, zone = wall?.let { e.zone }, rule = wall?.let { e.repeat }, endsAfterMin = wall?.let { (e.lengthMin.toIntOrNull() ?: 0).coerceAtLeast(0) },
+        )
+        _state.update { it.copy(editing = null) }
+        act("save") { b, g -> b.save(g, input) }
+    }
 }

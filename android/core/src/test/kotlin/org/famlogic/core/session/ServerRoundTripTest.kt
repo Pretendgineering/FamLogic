@@ -232,6 +232,7 @@ class ServerRoundTripTest {
         careCardRoundTrip(b, gid)
         contactsRoundTrip(b, gid, mineId)
         toolsRoundTrip(b, gid)
+        routineSetupRoundTrip(b, gid, mineId)
         assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
@@ -312,5 +313,27 @@ class ServerRoundTripTest {
         tl.setHidden(gid, first.id, true)
         assertTrue(tl.list(gid).first { it.id == first.id }.hidden)
         tl.setHidden(gid, first.id, false)
+    }
+
+    // Routine setup: make a scheduled routine with a timed step, read it back, change it, and bank it.
+    private suspend fun routineSetupRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val rt = b.routines
+        val made = rt.save(gid, org.famlogic.core.api.models.RoutineInput(
+            title = "Bedtime", kind = org.famlogic.core.api.models.RoutineInput.Kind.routine, members = listOf(mine),
+            steps = listOf(org.famlogic.core.api.models.RoutineStep("Pyjamas", durationKind = org.famlogic.core.api.models.RoutineStep.DurationKind.minimum, durationSecs = 300), org.famlogic.core.api.models.RoutineStep("Story")),
+            start = "2026-12-30T19:00:00", zone = "UTC", rule = "FREQ=DAILY", endsAfterMin = 60, endWhenDone = true, carryover = false, guided = true,
+        ))
+        assertEquals(listOf("Pyjamas", "Story"), made.steps.map { it.text })
+        assertEquals(300, made.steps[0].durationSecs)
+        val changed = rt.save(gid, org.famlogic.core.api.models.RoutineInput(
+            id = made.id, title = "Bedtime story", kind = org.famlogic.core.api.models.RoutineInput.Kind.routine, members = listOf(mine),
+            steps = made.steps.reversed().map { org.famlogic.core.api.models.RoutineStep(it.text, it.id) },
+            start = "2026-12-30T19:00:00", zone = "UTC", rule = "FREQ=DAILY", endsAfterMin = 60,
+        ))
+        assertEquals("Bedtime story", changed.title)
+        assertEquals(listOf("Story", "Pyjamas"), changed.steps.map { it.text })
+        assertTrue(rt.book(gid, mine).bank.any { it.id == made.id })
+        rt.bank(gid, made.id)
+        assertTrue(rt.book(gid, mine).bank.none { it.id == made.id })
     }
 }
