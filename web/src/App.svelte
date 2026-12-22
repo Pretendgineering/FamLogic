@@ -10,6 +10,8 @@
   import Join from './screens/Join.svelte';
   import { parseJoinToken } from './lib/join';
   import { parseGuestToken } from './lib/guest';
+  import { isScreenRoute } from './lib/screen';
+  import ScreenApp from './displays/ScreenApp.svelte';
   import Guest from './screens/Guest.svelte';
   import { parseCareSecret } from './lib/care';
   import CareCardPage from './screens/CareCardPage.svelte';
@@ -39,6 +41,8 @@
 
   // A guest link is a page of its own: it asks the server nothing but that page.
   const guestToken = parseGuestToken(location.hash);
+  // A shared screen is a page of its own, with its own token and no account.
+  const isScreen = isScreenRoute(location.hash);
   const guestApi = new Api(undefined, () => null);
   const api = new Api(undefined, () => token);
   const device = deviceName(navigator.userAgent);
@@ -110,14 +114,16 @@
   }
 
   onMount(() => {
-    if (!guestToken && !careSecret) {
+    if (!guestToken && !careSecret && !isScreen) {
       void start();
       api.setupStatus().then((s) => (demo = s.demo === true)).catch(() => {});
     }
   });
 </script>
 
-{#if guestToken}
+{#if isScreen}
+  <ScreenApp />
+{:else if guestToken}
   <main>
     <Guest api={guestApi} secret={guestToken} />
   </main>

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
@@ -24,6 +26,11 @@ type DisplayService interface {
 	GetDisplay(ctx context.Context, a records.Actor, id string) (displays.Display, error)
 	ListDisplays(ctx context.Context, a records.Actor) ([]displays.Display, error)
 	RetireDisplay(ctx context.Context, a records.Actor, id string) error
+	StartPairing(ctx context.Context) (displays.Pairing, error)
+	Claim(ctx context.Context, pairingID, secret string) (string, error)
+	Approve(ctx context.Context, a records.Actor, displayID, code string) error
+	Unpair(ctx context.Context, a records.Actor, displayID string) error
+	Screen(ctx context.Context, token string) (displays.Screen, error)
 }
 
 func fromHomeItems(in []HomeItem) []homelayout.Item {
@@ -69,7 +76,7 @@ func apiDisplayViewer(v displays.Viewer) DisplayViewer {
 }
 
 func apiDisplay(d displays.Display) Display {
-	return Display{Id: d.ID, Name: d.Name, Room: d.Room, ProfileId: optional(d.ProfileID), Viewer: apiDisplayViewer(d.Viewer), CanEdit: d.CanEdit}
+	return Display{Id: d.ID, Name: d.Name, Room: d.Room, ProfileId: optional(d.ProfileID), Viewer: apiDisplayViewer(d.Viewer), CanEdit: d.CanEdit, Paired: d.Paired, LastSeenAt: optionalTime(d.LastSeenAt)}
 }
 
 func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService) {
@@ -80,6 +87,8 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 			writeError(w, http.StatusNotFound, "no such display or profile")
 		case errors.Is(err, displays.ErrNotAllowed):
 			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, displays.ErrNoCode):
+			writeError(w, http.StatusBadRequest, "that code does not work")
 		case errors.Is(err, displays.ErrConflict):
 			writeError(w, http.StatusConflict, err.Error())
 		case errors.Is(err, displays.ErrBad), errors.Is(err, records.ErrBadInput):
@@ -280,5 +289,99 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+db+"/{displayId}/pairing", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in PairDisplayRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := ds.Approve(r.Context(), a, r.PathValue("displayId"), in.Code); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("DELETE "+db+"/{displayId}/pairing", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ds.Unpair(r.Context(), a, r.PathValue("displayId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+func optionalTime(s string) *time.Time {
+	if s == "" {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return nil
+	}
+	return &t
+}
+
+func apiScreen(sc displays.Screen) DisplayScreen {
+	out := DisplayScreen{
+		Display: DisplayScreened{Id: sc.Display.ID, Name: sc.Display.Name, Room: sc.Display.Room},
+		Viewer:  apiDisplayViewer(sc.Viewer), At: sc.At,
+	}
+	if sc.Profile != nil {
+		p := apiDisplayProfile(displays.Profile{ID: sc.Profile.ID, Version: sc.Profile.Version, Body: sc.Profile.Body})
+		out.Profile = &DisplayScreenProfile{
+			Id: p.Id, Version: p.Version, Orientation: p.Orientation, TextScale: p.TextScale,
+			Pages: p.Pages, Rotation: p.Rotation, Schedule: p.Schedule, Dimming: p.Dimming, Timeline: p.Timeline,
+		}
+	}
+	return out
+}
+
+// displayScreenRoutes serves the screens themselves. They sign in with no
+// account: a code, then a token that reaches only GET /v1/display/screen.
+func displayScreenRoutes(mux *http.ServeMux, ds DisplayService) {
+	mux.HandleFunc("POST /v1/display-pairing", func(w http.ResponseWriter, r *http.Request) {
+		p, err := ds.StartPairing(r.Context())
+		switch {
+		case errors.Is(err, displays.ErrBusy):
+			writeError(w, http.StatusTooManyRequests, err.Error())
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusCreated, DisplayPairing{Id: p.ID, Code: p.Code[:4] + " " + p.Code[4:], Secret: p.Secret, ExpiresAt: p.ExpiresAt})
+		}
+	})
+	mux.HandleFunc("POST /v1/display-pairing/{pairingId}/claim", func(w http.ResponseWriter, r *http.Request) {
+		var in ClaimDisplayPairingRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send the secret")
+			return
+		}
+		tok, err := ds.Claim(r.Context(), r.PathValue("pairingId"), in.Secret)
+		switch {
+		case errors.Is(err, displays.ErrNotApproved):
+			writeJSON(w, http.StatusOK, DisplayClaim{Status: "waiting"})
+		case errors.Is(err, displays.ErrNoCode):
+			writeError(w, http.StatusUnauthorized, err.Error())
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusOK, DisplayClaim{Status: "paired", Token: &tok})
+		}
+	})
+	mux.HandleFunc("GET /v1/display/screen", func(w http.ResponseWriter, r *http.Request) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "this screen is not paired")
+			return
+		}
+		sc, err := ds.Screen(r.Context(), strings.TrimSpace(token))
+		switch {
+		case errors.Is(err, displays.ErrNotPaired):
+			writeError(w, http.StatusUnauthorized, "this screen is not paired")
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			writeJSON(w, http.StatusOK, apiScreen(sc))
+		}
 	})
 }

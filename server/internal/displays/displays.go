@@ -134,6 +134,9 @@ type Display struct {
 	ProfileID string `json:"profileId,omitempty"`
 	Viewer    Viewer `json:"viewer"`
 	CanEdit   bool   `json:"canEdit"`
+	// Paired says a screen is paired to this display; LastSeenAt is when it last asked.
+	Paired     bool   `json:"paired"`
+	LastSeenAt string `json:"lastSeenAt,omitempty"`
 }
 
 // Input saves a profile. A zero Version creates it; any other must match.
@@ -552,6 +555,7 @@ func (s *Service) GetDisplay(ctx context.Context, a records.Actor, id string) (D
 		return Display{}, err
 	}
 	d.CanEdit = s.may(ctx, a, "manage_area")
+	d.Paired, d.LastSeenAt = s.pairedState(ctx, d.ID)
 	return d, nil
 }
 
