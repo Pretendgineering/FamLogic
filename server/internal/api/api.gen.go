@@ -94,6 +94,24 @@ func (e BackupDestinationInputKind) Valid() bool {
 	}
 }
 
+// Defines values for BlobState.
+const (
+	BlobStateAttached BlobState = "attached"
+	BlobStatePending  BlobState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the BlobState enum.
+func (e BlobState) Valid() bool {
+	switch e {
+	case BlobStateAttached:
+		return true
+	case BlobStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarColor.
 const (
 	CalendarColorBlue   CalendarColor = "blue"
@@ -2272,6 +2290,27 @@ type BackupDestinationInputKind string
 type BackupDestinationList struct {
 	Destinations []BackupDestination `json:"destinations"`
 }
+
+// Blob defines model for Blob.
+type Blob struct {
+	// ContentType Decided by the server from the bytes.
+	ContentType string    `json:"contentType"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Id          string    `json:"id"`
+	Name        string    `json:"name"`
+	Purpose     string    `json:"purpose"`
+
+	// RecordId The record it is attached to, once it is.
+	RecordId *string `json:"recordId,omitempty"`
+
+	// Sha256 Of the plain bytes.
+	Sha256 string    `json:"sha256"`
+	Size   int64     `json:"size"`
+	State  BlobState `json:"state"`
+}
+
+// BlobState defines model for Blob.State.
+type BlobState string
 
 // Calendar defines model for Calendar.
 type Calendar struct {
@@ -5041,6 +5080,15 @@ type WakeStateState string
 
 // WakeStateSymbol defines model for WakeState.Symbol.
 type WakeStateSymbol string
+
+// UploadBlobParams defines parameters for UploadBlob.
+type UploadBlobParams struct {
+	// Purpose What the owning module calls the file, such as profile_photo or document (lower case letters, digits and underscores).
+	Purpose string `form:"purpose" json:"purpose"`
+
+	// Name A display name for the file. Never used as a path.
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+}
 
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
 type ListCalendarOccurrencesParams struct {
