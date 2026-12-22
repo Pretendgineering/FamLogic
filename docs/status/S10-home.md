@@ -3,3 +3,4 @@
 | S10 task 8 | The Upcoming events tile (`calendar`) with Look ahead and Data source; the Family overview, Productivity, Household, Teenager, Child and Grandparent starters now place it. More tiles for chores, meals and the rest follow. |
 | S10 task 9 | Home tiles My chores, My stars and Meals today, each with Data source. Routines, maintenance, shopping and the rest of the starter tiles are still to add. |
 | S10 task 10 | Home tile My routines (`routines`) with Data source. Maintenance, shopping and the rest of the starter tiles are still to add. |
+| S10 task 11 | Home tiles Checklists and Shopping list. Maintenance waits for its due read (PR 322). Weather, map, reminders, budget, assignments, chat, photos, wake-up clock and family members are still to add. |
