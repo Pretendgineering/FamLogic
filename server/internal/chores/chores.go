@@ -90,6 +90,13 @@ type Settings struct {
 	FallbackAfterMin int
 	// Stars each performer earns for a completion (0 none). RequiresApproval holds
 	// them until an adult with the approve grant verifies the chore.
+	// A yearly active range as month-day pairs ("06-01" to "08-31") in the chore's
+	// time zone; it may wrap the new year. Both empty means all year.
+	SeasonFrom string `json:"seasonFrom"`
+	SeasonTo   string `json:"seasonTo"`
+	// What the chore weighs in the fairness view: estimated minutes and a weight.
+	EffortMin        int  `json:"effortMin"`
+	EffortWeight     int  `json:"effortWeight"`
 	Stars            int  `json:"stars"`
 	RequiresApproval bool `json:"requiresApproval"`
 }
@@ -185,6 +192,12 @@ func sourceKey(choreID string) string { return "chore:" + choreID }
 
 // check validates the settings a person sent.
 func (in Settings) check() error {
+	if (in.SeasonFrom == "") != (in.SeasonTo == "") || (in.SeasonFrom != "" && (!validMD(in.SeasonFrom) || !validMD(in.SeasonTo))) {
+		return fmt.Errorf("%w: give both ends of the season as month-day, such as 06-01 and 08-31", ErrBad)
+	}
+	if in.EffortMin < 0 || in.EffortMin > 1440 || in.EffortWeight < 1 || in.EffortWeight > 10 {
+		return fmt.Errorf("%w: effort is 0 to 1440 minutes and a weight of 1 to 10", ErrBad)
+	}
 	switch in.Mode {
 	case ModeFixed, ModeIndividual, ModeShared, ModeCollaborative, ModeOpen:
 	case ModeRotating, ModeRandom:
@@ -264,6 +277,9 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 	if in.Advance == "" {
 		in.Advance = "schedule"
 	}
+	if in.EffortWeight == 0 {
+		in.EffortWeight = 1
+	}
 	if err := in.check(); err != nil {
 		return Settings{}, err
 	}
@@ -300,13 +316,13 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 		skip = 1
 	}
 	now := ts(s.now())
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, season_from, season_to, effort_min, effort_weight, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (chore_id) DO UPDATE SET mode = excluded.mode, members = excluded.members, zone = excluded.zone, start = excluded.start,
 		  rule = excluded.rule, opens_before_min = excluded.opens_before_min, due_after_min = excluded.due_after_min, weights = excluded.weights,
 		  advance = excluded.advance, skip_unavailable = excluded.skip_unavailable, bonus_base = excluded.bonus_base, bonus_step = excluded.bonus_step,
-		  bonus_every_min = excluded.bonus_every_min, bonus_max = excluded.bonus_max, fallback_after_min = excluded.fallback_after_min, stars = excluded.stars, requires_approval = excluded.requires_approval, retired_at = NULL, updated_at = excluded.updated_at`,
-		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax, in.FallbackAfterMin, in.Stars, boolInt(in.RequiresApproval), me, now, now)
+		  bonus_every_min = excluded.bonus_every_min, bonus_max = excluded.bonus_max, fallback_after_min = excluded.fallback_after_min, stars = excluded.stars, requires_approval = excluded.requires_approval, season_from = excluded.season_from, season_to = excluded.season_to, effort_min = excluded.effort_min, effort_weight = excluded.effort_weight, retired_at = NULL, updated_at = excluded.updated_at`,
+		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax, in.FallbackAfterMin, in.Stars, boolInt(in.RequiresApproval), in.SeasonFrom, in.SeasonTo, in.EffortMin, in.EffortWeight, me, now, now)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -356,8 +372,8 @@ func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings,
 	var members, weights string
 	var retired sql.NullString
 	var skip, reqApproval int
-	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval FROM chore_settings WHERE chore_id = ?`, taskID).
-		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip, &in.BonusBase, &in.BonusStep, &in.BonusEveryMin, &in.BonusMax, &in.FallbackAfterMin, &in.Stars, &reqApproval)
+	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, season_from, season_to, effort_min, effort_weight FROM chore_settings WHERE chore_id = ?`, taskID).
+		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip, &in.BonusBase, &in.BonusStep, &in.BonusEveryMin, &in.BonusMax, &in.FallbackAfterMin, &in.Stars, &reqApproval, &in.SeasonFrom, &in.SeasonTo, &in.EffortMin, &in.EffortWeight)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, ErrNotFound
 	}
@@ -416,6 +432,9 @@ func (s *Service) handle(ctx context.Context, r jobs.Run) error {
 	var gone sql.NullString
 	if err := s.DB.QueryRowContext(ctx, `SELECT deleted_at FROM records WHERE id = ?`, p.ChoreID).Scan(&gone); err != nil || gone.Valid {
 		return nil // deleted or missing: no new work for a chore in the bin
+	}
+	if !InSeason(set.SeasonFrom, set.SeasonTo, r.OccurrenceKey) {
+		return s.Sweep(ctx) // out of season: nothing is made, and what exists keeps its history
 	}
 	due := r.Start.Add(time.Duration(set.DueAfterMin) * time.Minute)
 	if set.Mode == ModeRotating || set.Mode == ModeRandom {
@@ -518,4 +537,28 @@ func (s *Service) Loop(ctx context.Context, every time.Duration, report func(err
 			}
 		}
 	}
+}
+
+// validMD reports whether s is a month-day such as "06-01". 29 February is fine.
+func validMD(s string) bool {
+	if len(s) != 5 || s[2] != '-' {
+		return false
+	}
+	_, err := time.Parse("2006-01-02", "2000-"+s) // 2000 was a leap year
+	return err == nil
+}
+
+// InSeason reports whether a local date (or wall-clock key starting with one,
+// "2026-12-20T09:00:00") falls in the yearly range from..to, both as month-day
+// and both inclusive. The range may wrap the new year, as 11-01 to 02-28 does.
+// No range means all year.
+func InSeason(from, to, date string) bool {
+	if from == "" || to == "" || len(date) < 10 {
+		return true
+	}
+	md := date[5:10]
+	if from <= to {
+		return md >= from && md <= to
+	}
+	return md >= from || md <= to
 }
