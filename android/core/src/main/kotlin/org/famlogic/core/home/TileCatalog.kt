@@ -13,6 +13,7 @@ object TileCatalog {
         TileInfo("chores", "My chores", "No chores to do right now", listOf("2x1", "2x2", "4x2")),
         TileInfo("rewards", "My stars", "No stars yet", listOf("2x1", "2x2")),
         TileInfo("meals", "Meals today", "Nothing planned for today", listOf("2x1", "2x2")),
+        TileInfo("routines", "My routines", "No routines for you", listOf("2x1", "2x2")),
         TileInfo("server.health", "This server", "The server's state is not available right now", listOf("2x1", "2x2")),
         TileInfo("board", "Bulletin Board", "No notices right now", listOf("2x2", "4x2")),
         TileInfo("feed", "Family Feed", "No posts yet", listOf("2x2", "4x2")),

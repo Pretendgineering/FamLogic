@@ -2,3 +2,4 @@
 | S10 task 7 | Tile settings (spec 03K): each tile instance can carry settings validated against the catalog, tiles can offer a Data source (this group, chosen groups, all my groups), and web Home has a Settings dialog per tile in Arrange. Board, Feed and My tasks tiles support the source; the board tile can be limited to one board. Next: more Home tiles for merged features. |
 | S10 task 8 | The Upcoming events tile (`calendar`) with Look ahead and Data source; the Family overview, Productivity, Household, Teenager, Child and Grandparent starters now place it. More tiles for chores, meals and the rest follow. |
 | S10 task 9 | Home tiles My chores, My stars and Meals today, each with Data source. Routines, maintenance, shopping and the rest of the starter tiles are still to add. |
+| S10 task 10 | Home tile My routines (`routines`) with Data source. Maintenance, shopping and the rest of the starter tiles are still to add. |
