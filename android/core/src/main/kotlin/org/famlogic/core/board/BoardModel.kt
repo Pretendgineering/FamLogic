@@ -141,7 +141,8 @@ class BoardModel(
 ) {
     private val _state = MutableStateFlow(BoardState())
     val state: StateFlow<BoardState> = _state
-    private var groupId: String? = null
+    var groupId: String? = null
+        private set
     private var changeKey = 0
 
     fun open(groupId: String) {
