@@ -93,6 +93,8 @@ export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
 export type FeedPost = components['schemas']['FeedPost'];
+export type Board = components['schemas']['Board'];
+export type BoardNotice = components['schemas']['BoardNotice'];
 export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
 export type CreateCalendarEventRequest = components['schemas']['CreateCalendarEventRequest'];
 export type EditCalendarEventRequest = components['schemas']['EditCalendarEventRequest'];
@@ -248,6 +250,13 @@ export class Api {
   };
   createFeedPost = (groupId: string, body: components['schemas']['CreateFeedPostRequest']) => this.call<FeedPost>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts`, body);
   deleteFeedPost = (groupId: string, postId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}`);
+  boards = (groupId: string) => this.call<{ boards: Board[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards`);
+  createBoard = (groupId: string, body: components['schemas']['CreateBoardRequest']) => this.call<Board>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards`, body);
+  deleteBoard = (groupId: string, boardId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}`);
+  boardNotices = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`);
+  createBoardNotice = (groupId: string, boardId: string, body: components['schemas']['CreateBoardNoticeRequest']) =>
+    this.call<BoardNotice>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`, body);
+  deleteBoardNotice = (groupId: string, noticeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
