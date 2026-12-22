@@ -9,6 +9,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import ContactEditor from './ContactEditor.svelte';
+  import Avatar from './Avatar.svelte';
   import { newChangeId } from '../lib/ids';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -177,6 +178,7 @@
       {#each shown as c (c.id)}
         <li>
           <button type="button" class="person" onclick={() => (open = c)}>
+            <Avatar {api} groupId={group.groupId} profile={{ photo: c.photo ?? '', color: '', emoji: '', name: c.name, preferredName: c.nickname }} size={2.25} />
             <span class="name">{c.name}</span>
             {#if c.relationship}<span class="hint">{c.relationship}</span>{/if}
             {#if c.emergency}<span class="tag">Emergency</span>{/if}
@@ -201,6 +203,7 @@
     {cards}
     onsaved={(c) => { editing = null; open = c; void load(); }}
     ondelete={(c) => void remove(c)}
+    onphoto={() => void load()}
     onclose={() => (editing = null)}
   />
 {/if}

@@ -439,6 +439,8 @@ export class Api {
   setVaultEditor = (groupId: string, membershipId: string) => this.call<VaultStatus>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/vault/editor`, { membershipId });
   resolveVaultReview = (groupId: string, id: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/vault/reviews/${encodeURIComponent(id)}/resolve`);
   contacts = (groupId: string) => this.call<{ contacts: Contact[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/contacts`);
+  setContactPhoto = (groupId: string, id: string, baseRevision: number, blobId: string, changeId: string) =>
+    this.call<Contact>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}/photo`, { baseRevision, blobId, changeId });
   createContact = (groupId: string, body: ContactRequest) => this.call<Contact>('POST', `/v1/groups/${encodeURIComponent(groupId)}/contacts`, body);
   editContact = (groupId: string, id: string, baseRevision: number, contact: ContactRequest) => this.call<Contact>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}`, { baseRevision, contact });
   deleteContact = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}`);

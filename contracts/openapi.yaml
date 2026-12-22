@@ -5899,6 +5899,68 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts/{contactId}/photo:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setContactPhoto
+      summary: Give a contact a photo, replace it or take it off
+      description: "Crop the photo to a square on the device first, upload it with purpose profile_photo (an image of up to 2 MB), then give its id here. An empty blobId takes the photo off. The replaced file is deleted. Needs the same permission as editing the contact."
+      tags: [contacts]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetProfilePhotoRequest'
+      responses:
+        '200':
+          description: The contact after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The contact changed meanwhile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/contacts/{contactId}/audience:
     parameters:
       - name: groupId
@@ -20594,6 +20656,12 @@ components:
           type: string
         hasNotes:
           type: boolean
+        photo:
+          type: string
+          description: The stored file id of the cropped square photo, or absent. Fetch it from the blobs endpoint; whoever reads the contact reads it.
+        photoRevision:
+          type: integer
+          description: Goes up with each new photo, so a client fetches it once and keeps it until this changes.
     ContactList:
       type: object
       required: [contacts]
