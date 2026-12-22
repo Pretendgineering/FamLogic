@@ -317,3 +317,7 @@ func (s *Service) Get(ctx context.Context, a Actor, id string) (Task, error) {
 }
 
 func newItemID(s *Service) string { return ids.New("ti", s.now()) }
+
+// FromRecord reads a task out of its stored record, for the vault bridge. It
+// does no permission check: the caller has already decided who may see it.
+func FromRecord(r records.Record) Task { return fromRecord(r) }

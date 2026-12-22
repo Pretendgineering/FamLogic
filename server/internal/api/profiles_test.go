@@ -16,6 +16,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/vault"
 )
 
 // QA-PROFILES: a gift idea about Robin leaves no trace for Robin, and a health
@@ -256,5 +257,76 @@ func TestProfilesAPI(t *testing.T) {
 	}
 	if rec := do(h, "DELETE", base+"/contacts/"+vet.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("delete contact: %d", rec.Code)
+	}
+}
+
+// The vault settings are for Group Admins only, the editor must be a member, and
+// an edit made with no editor set shows up as a review item that can be resolved.
+func TestVaultSettingsAPI(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "v.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	robin, _ := svc.CreateAccount(ctx, "Robin", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+	rm, err := gs.Accept(ctx, robin.ID, inv.Token, "Robin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng := &vault.Engine{DB: db, Root: filepath.Join(dir, "vault")}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Vault: eng})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
+	base := "/v1/groups/" + cedar.GroupID + "/vault"
+	if rec := do(h, "GET", base, "", nil); rec.Code != 401 {
+		t.Fatalf("no sign-in: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base, rt.Token, nil); rec.Code != 403 {
+		t.Fatalf("a member who is not an admin: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/editor", rt.Token, map[string]any{"membershipId": rm.MembershipID}); rec.Code != 403 {
+		t.Fatalf("a member set the editor: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/editor", jt.Token, map[string]any{"membershipId": "mem_nobody"}); rec.Code != 400 {
+		t.Fatalf("a stranger became the editor: %d", rec.Code)
+	}
+	var st VaultStatus
+	rec := do(h, "PUT", base+"/editor", jt.Token, map[string]any{"membershipId": rm.MembershipID})
+	_ = json.Unmarshal(rec.Body.Bytes(), &st)
+	if rec.Code != 200 || st.EditorMembershipId != rm.MembershipID {
+		t.Fatalf("set editor: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "PUT", base+"/editor", jt.Token, map[string]any{"membershipId": ""})
+	_ = json.Unmarshal(rec.Body.Bytes(), &st)
+	if rec.Code != 200 || st.EditorMembershipId != "" {
+		t.Fatalf("turn off: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := db.Exec(`INSERT INTO vault_review (id, group_id, record_id, family, path, copy_path, reason, created_at) VALUES ('vr_1', ?, 'r', 'Tasks', 'Cedar/Tasks/A.md', 'Cedar/_Review/A.md', 'why', ?)`, cedar.GroupID, time.Now().Format(time.RFC3339Nano)); err != nil {
+		t.Fatal(err)
+	}
+	rec = do(h, "GET", base, jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &st)
+	if len(st.Reviews) != 1 || st.Reviews[0].Reason != "why" {
+		t.Fatalf("reviews: %s", rec.Body)
+	}
+	if rec := do(h, "POST", base+"/reviews/vr_1/resolve", rt.Token, nil); rec.Code != 403 {
+		t.Fatalf("a member resolved: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/reviews/vr_1/resolve", jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("resolve: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/reviews/vr_1/resolve", jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("resolved twice: %d", rec.Code)
 	}
 }
