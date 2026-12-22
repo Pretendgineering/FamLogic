@@ -152,3 +152,76 @@ func TestCalDAVEndToEnd(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 }
+
+func TestGuestPagesAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	var e CalendarEvent
+	_ = json.Unmarshal(do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Garden party", "notes": "Gate code is private", "location": "the Lake hall",
+		"start": "2027-06-12T14:00:00", "end": "2027-06-12T18:00:00", "zone": "Europe/London", "changeId": "e1"}).Body.Bytes(), &e)
+
+	// Only someone who may change the event can make a link.
+	if rec := do(h, "POST", g+"/events/"+e.Id+"/guests", fx.jt.Token, map[string]any{"label": "x", "days": 7}); rec.Code != 404 {
+		t.Fatalf("a stranger made a link: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/events/"+e.Id+"/guests", fx.rt.Token, map[string]any{"label": "x", "days": 0}); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+	var made GuestLinkCreated
+	rec := do(h, "POST", g+"/events/"+e.Id+"/guests", fx.rt.Token, map[string]any{"label": "Aunt May", "days": 30, "showPlace": true, "extraMax": 2, "ask": "Any dietary needs?"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &made)
+	if rec.Code != 201 || !strings.HasPrefix(made.Path, "/#/guest/gl_") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	secret := strings.TrimPrefix(made.Path, "/#/guest/")
+
+	// The guest needs no sign-in, and sees only what was chosen.
+	rec = do(h, "GET", "/v1/guest/"+secret, "", nil)
+	var page GuestPage
+	_ = json.Unmarshal(rec.Body.Bytes(), &page)
+	if rec.Code != 200 || page.Title != "Garden party" || page.Place == nil || *page.Place != "the Lake hall" || page.Notes != nil || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "Gate code") || strings.Contains(rec.Body.String(), "Aunt May") || strings.Contains(rec.Body.String(), "Robin") {
+		t.Fatalf("the page gave away more than it should: %s", rec.Body)
+	}
+	if rec := do(h, "PUT", "/v1/guest/"+secret+"/rsvp", "", map[string]any{"response": "attending", "extra": 5}); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+	rec = do(h, "PUT", "/v1/guest/"+secret+"/rsvp", "", map[string]any{"response": "attending", "extra": 1, "answer": "No nuts"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &page)
+	if rec.Code != 200 || page.Response != "attending" || page.Extra != 1 || page.Answer != "No nuts" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "GET", "/v1/guest/"+secret+"/ics", "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "SUMMARY:Garden party") || !strings.Contains(rec.Body.String(), "LOCATION:the Lake hall") || strings.Contains(rec.Body.String(), "Gate code") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// The organiser sees the answer; nobody else does.
+	var list GuestLinkList
+	rec = do(h, "GET", g+"/events/"+e.Id+"/guests", fx.rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if len(list.Links) != 1 || list.Links[0].Response != "attending" || list.Links[0].Answer != "No nuts" || strings.Contains(rec.Body.String(), secret) {
+		t.Fatalf("%s", rec.Body)
+	}
+	if rec := do(h, "GET", g+"/events/"+e.Id+"/guests", fx.jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("%d", rec.Code)
+	}
+	// Made-up and stopped links all answer the same.
+	if rec := do(h, "GET", "/v1/guest/gl_notreal", "", nil); rec.Code != 404 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/events/"+e.Id+"/guests/"+made.Link.Id, fx.rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	for _, p := range []string{"", "/ics"} {
+		if rec := do(h, "GET", "/v1/guest/"+secret+p, "", nil); rec.Code != 404 {
+			t.Fatalf("a stopped link still works: %d", rec.Code)
+		}
+	}
+	if rec := do(h, "PUT", "/v1/guest/"+secret+"/rsvp", "", map[string]any{"response": "attending"}); rec.Code != 404 {
+		t.Fatalf("a stopped link still takes answers: %d", rec.Code)
+	}
+}

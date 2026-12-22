@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
@@ -43,6 +44,12 @@ type CalendarService interface {
 	CreateFeed(ctx context.Context, a records.Actor, name, calendarID string) (calendar.Feed, string, error)
 	Feeds(ctx context.Context, a records.Actor) ([]calendar.Feed, error)
 	Subscribe(ctx context.Context, a records.Actor, in calendar.SubscribeInput) (calendar.Calendar, calendar.SourceInfo, error)
+	CreateGuestLink(ctx context.Context, a records.Actor, eventID string, in calendar.GuestInput) (calendar.GuestLink, string, error)
+	GuestLinks(ctx context.Context, a records.Actor, eventID string) ([]calendar.GuestLink, error)
+	RevokeGuestLink(ctx context.Context, a records.Actor, eventID, linkID string) error
+	GuestView(ctx context.Context, token string) (calendar.GuestView, error)
+	GuestRSVP(ctx context.Context, token, response string, extra int, answer string) error
+	GuestICS(ctx context.Context, token string) (string, error)
 	SourceOf(ctx context.Context, a records.Actor, calendarID string) (calendar.SourceInfo, error)
 	RefreshSource(ctx context.Context, a records.Actor, calendarID string) (calendar.SourceInfo, error)
 	RevokeFeed(ctx context.Context, a records.Actor, id string) error
@@ -56,6 +63,25 @@ func apiAudience(a policy.Audience) CalendarAudience {
 	if len(a.IDs) > 0 {
 		ids := a.IDs
 		out.Ids = &ids
+	}
+	return out
+}
+
+func apiGuestLink(l calendar.GuestLink) GuestLink {
+	return GuestLink{Id: l.ID, Label: l.Label, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt, Expired: l.Expired, ShowNotes: l.ShowNotes, ShowPlace: l.ShowPlace,
+		ExtraMax: l.ExtraMax, Ask: l.Ask, Response: l.Response, Extra: l.Extra, Answer: l.Answer, RespondedAt: l.RespondedAt, OpenedAt: l.OpenedAt}
+}
+
+func apiGuestPage(v calendar.GuestView) GuestPage {
+	out := GuestPage{Title: v.Title, Start: v.Start, End: v.End, Zone: v.Zone, AllDay: v.AllDay, Recurring: v.Recurring, Ask: v.Ask, ExtraMax: v.ExtraMax,
+		Response: v.Response, Extra: v.Extra, Answer: v.Answer, ExpiresAt: v.ExpiresAt}
+	if v.Notes != "" {
+		n := v.Notes
+		out.Notes = &n
+	}
+	if v.Place != "" {
+		p := v.Place
+		out.Place = &p
 	}
 	return out
 }
@@ -405,6 +431,103 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			return
 		}
 		writeJSON(w, http.StatusOK, apiSource(info))
+	})
+	route("GET "+g+"/events/{eventId}/guests", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.GuestLinks(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := GuestLinkList{Links: make([]GuestLink, 0, len(list))}
+		for _, l := range list {
+			out.Links = append(out.Links, apiGuestLink(l))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+g+"/events/{eventId}/guests", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CreateGuestLinkRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		gi := calendar.GuestInput{Label: in.Label, Days: in.Days}
+		if in.ShowNotes != nil {
+			gi.ShowNotes = *in.ShowNotes
+		}
+		if in.ShowPlace != nil {
+			gi.ShowPlace = *in.ShowPlace
+		}
+		if in.ExtraMax != nil {
+			gi.ExtraMax = *in.ExtraMax
+		}
+		if in.Ask != nil {
+			gi.Ask = *in.Ask
+		}
+		l, token, err := cs.CreateGuestLink(r.Context(), a, r.PathValue("eventId"), gi)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, GuestLinkCreated{Link: apiGuestLink(l), Path: "/#/guest/" + token})
+	})
+	route("DELETE "+g+"/events/{eventId}/guests/{linkId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.RevokeGuestLink(r.Context(), a, r.PathValue("eventId"), r.PathValue("linkId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	// A guest's secret is their key, so these routes take no sign-in. Every
+	// failure answers the same, and nothing is cached or passed on in a referrer.
+	guestHeaders := func(w http.ResponseWriter) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+	}
+	mux.HandleFunc("GET /v1/guest/{secret}", func(w http.ResponseWriter, r *http.Request) {
+		guestHeaders(w)
+		v, err := cs.GuestView(r.Context(), r.PathValue("secret"))
+		if err != nil {
+			writeError(w, http.StatusNotFound, "this invitation is not available")
+			return
+		}
+		writeJSON(w, http.StatusOK, apiGuestPage(v))
+	})
+	mux.HandleFunc("PUT /v1/guest/{secret}/rsvp", func(w http.ResponseWriter, r *http.Request) {
+		guestHeaders(w)
+		var in GuestRsvpRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		extra, answer := 0, ""
+		if in.Extra != nil {
+			extra = *in.Extra
+		}
+		if in.Answer != nil {
+			answer = *in.Answer
+		}
+		err := cs.GuestRSVP(r.Context(), r.PathValue("secret"), string(in.Response), extra, answer)
+		if errors.Is(err, calendar.ErrBad) {
+			writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), "that calendar item is not valid: "))
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusNotFound, "this invitation is not available")
+			return
+		}
+		v, err := cs.GuestView(r.Context(), r.PathValue("secret"))
+		if err != nil {
+			writeError(w, http.StatusNotFound, "this invitation is not available")
+			return
+		}
+		writeJSON(w, http.StatusOK, apiGuestPage(v))
+	})
+	mux.HandleFunc("GET /v1/guest/{secret}/ics", func(w http.ResponseWriter, r *http.Request) {
+		guestHeaders(w)
+		out, err := cs.GuestICS(r.Context(), r.PathValue("secret"))
+		if err != nil {
+			writeError(w, http.StatusNotFound, "this invitation is not available")
+			return
+		}
+		writeICS(w, out, "event.ics", false)
 	})
 	route("GET "+g+"/calendar/feeds", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := cs.Feeds(r.Context(), a)
