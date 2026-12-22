@@ -91,8 +91,16 @@ class ServerRoundTripTest {
         assertTrue(ticked.items.first().done)
         val changed = t.edit(gid, done, TaskDraft.of(done).copy(notes = "Ask about the cleaning"))
         assertEquals("Ask about the cleaning", changed.notes)
+        // Convert: the plan first, then the change.
+        val plan = t.convert(gid, changed, Task.Kind.checklist, rule = "", addItems = listOf("Call the surgery"), preview = true, confirmed = false)
+        assertTrue(!plan.applied && plan.plan.changes.isNotEmpty())
+        val converted = t.convert(gid, changed, Task.Kind.checklist, rule = "", addItems = listOf("Call the surgery"), preview = false, confirmed = !plan.plan.needsConfirmation.not())
+        assertTrue(converted.applied)
+        assertEquals(Task.Kind.checklist, converted.task!!.kind)
+        assertEquals(listOf("Call the surgery"), converted.task!!.items.map { it.text })
         t.delete(gid, made.id)
         assertTrue(t.list(gid, TaskTab.Tasks).isEmpty())
+        assertEquals(listOf("Pack for the lake"), t.list(gid, TaskTab.Checklists).map { it.title })
 
         // Calendar: a calendar, a repeating event, its dates, one date changed, a layer hidden, and deletion.
         val cal = b.calendar

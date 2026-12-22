@@ -172,7 +172,12 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
             else -> FamText("You are not in a usable group yet. Open Groups to create one, or ask a group admin for an invitation.", color = Fam.colors.muted)
         }
     }
-    if (active != null) HomeView(home, model.home, active, state.unread[active.groupId] ?: 0)
+    val mine by model.tasks.mine.collectAsState()
+    if (active != null) {
+        // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
+        LaunchedEffect(active.groupId, active.membershipId) { model.tasks.refreshMine(active.groupId, active.membershipId) }
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine)
+    }
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
 }
 

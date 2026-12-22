@@ -99,6 +99,7 @@ fun TaskEditor(state: TasksState, model: TasksModel, editing: Editing) {
                 )
             }, busy = state.saving)
             FamButton("Cancel", { model.edit(null) }, kind = ButtonKind.Secondary)
+            if (task != null) FamButton("Convert to…", { model.startConvert(task) }, kind = ButtonKind.Secondary)
             if (task != null) FamButton("Delete", { model.edit(null); model.askDelete(task) }, kind = ButtonKind.Danger)
         }
     }

@@ -40,6 +40,8 @@ import androidx.compose.ui.zIndex
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import org.famlogic.core.home.HomeEditor
+import org.famlogic.core.tasks.MineRules
+import org.famlogic.core.tasks.MineState
 import org.famlogic.core.home.HomeState
 import org.famlogic.core.ui.ButtonKind
 import org.famlogic.core.ui.FamButton
@@ -96,18 +98,18 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState()) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
             is HomeState.Failed -> FamBanner(BannerKind.Error, state.message)
-            is HomeState.Ready -> ReadyHome(state, editor, group, unread)
+            is HomeState.Ready -> ReadyHome(state, editor, group, unread, mine)
         }
     }
 }
 
 @Composable
-private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int) {
+private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         FamText("Home", style = FamTextStyle.Card, modifier = Modifier.weight(1f).semantics { heading() })
     }
@@ -132,7 +134,7 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
     if (state.shown.items.isEmpty() && !state.choosing) {
         FamText("Your Home is empty on purpose. Choose Arrange to add tiles.", color = Fam.colors.muted)
     } else {
-        TileGrid(state, editor, group, unread)
+        TileGrid(state, editor, group, unread, mine)
     }
     // Spoken, not shown: what just happened, for screen readers.
     if (state.announce.isNotEmpty()) {
@@ -154,7 +156,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" }
+private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" }
 
 @Composable
 private fun AddTile(editor: HomeEditor) {
@@ -173,7 +175,7 @@ private fun AddTile(editor: HomeEditor) {
 }
 
 @Composable
-private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int) {
+private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState) {
     val grid = state.shown
     val arranging = state.arranging
     val density = LocalDensity.current
@@ -253,7 +255,7 @@ private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMem
                         .testTag("tile-${item.id}")
                         .then(gesture),
                 ) {
-                    if (isDragged) Placeholder() else Tile(item, group, unread, arranging) { editor.remove(item.id) }
+                    if (isDragged) Placeholder() else Tile(item, group, unread, mine, arranging) { editor.remove(item.id) }
                 }
             }
             // The tile being dragged follows the finger on top of everything.
@@ -269,7 +271,7 @@ private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMem
                             .padding(Fam.space(1))
                             .zIndex(1f)
                             .alpha(0.92f),
-                    ) { Tile(item, group, unread, true) {} }
+                    ) { Tile(item, group, unread, mine, true) {} }
                 }
             }
         }
@@ -310,7 +312,7 @@ private fun PageBreak(number: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun Tile(item: TileItem, group: GroupMembership, unread: Int, arranging: Boolean, onRemove: () -> Unit) {
+private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: MineState, arranging: Boolean, onRemove: () -> Unit) {
     val c = Fam.colors
     val shape = RoundedCornerShape(Fam.radius("tile"))
     Box(
@@ -328,6 +330,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, arranging:
         } else when (item.tile) {
             "clock" -> ClockTile(item)
             "group.summary" -> GroupTile(item, group, unread)
+            "tasks.mine" -> MineTile(item, mine, TileCatalog.find(item.tile)?.empty ?: "")
             else -> EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
         }
     }
@@ -360,4 +363,24 @@ private fun GroupTile(item: TileItem, group: GroupMembership, unread: Int) {
 @Composable
 private fun EmptyTile(text: String) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { FamText(text, style = FamTextStyle.Hint, color = Fam.colors.muted) }
+}
+
+/** The open tasks that are mine: four titles on a tall tile, a count on a short one, with "more" when there are others. */
+@Composable
+private fun MineTile(item: TileItem, mine: MineState, empty: String) {
+    val c = Fam.colors
+    val rows = MineRules.rows(item.h)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        when {
+            !mine.loaded -> FamText("Loading", style = FamTextStyle.Hint, color = c.muted)
+            mine.failed -> FamText("Could not load tasks.", style = FamTextStyle.Hint, color = c.muted)
+            mine.tasks.isEmpty() -> FamText(empty, style = FamTextStyle.Hint, color = c.muted)
+            else -> {
+                if (item.h < 2) FamText("${mine.tasks.size} open", style = FamTextStyle.Card)
+                for (t in mine.tasks.take(rows)) FamText(t.title, maxLines = 1)
+                val more = mine.tasks.size - rows
+                if (more > 0) FamText("$more more", style = FamTextStyle.Hint, color = c.muted)
+            }
+        }
+    }
 }
