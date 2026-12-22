@@ -47,6 +47,8 @@ data class ShellState(
     /** Words to show beside the form that was just submitted. */
     val error: String = "",
     val busy: Boolean = false,
+    /** Good news or a wait the person should know about, shown on the Groups tab (for example: waiting for approval). */
+    val notice: String = "",
     val groups: List<GroupMembership> = emptyList(),
     val unread: Map<String, Int> = emptyMap(),
     val activeGroupId: String? = null,
@@ -77,6 +79,7 @@ class ShellModel(
 
     /** Tasks of the group in view. */
     val tasks = TasksModel({ backend?.tasks }, scope, onSignedOut = { signedOutElsewhere() })
+    val people = org.famlogic.core.people.PeopleModel({ backend?.people }, scope, { state.value.serverUrl }, onSignedOut = { signedOutElsewhere() })
     val calendar = CalendarModel(
         { backend?.calendar }, scope,
         initialView = CalView.of(settings.calendarView),
@@ -118,7 +121,7 @@ class ShellModel(
             settings.activeGroupId = null
             backend = null
             home.reset()
-            tasks.clear(); calendar.clear()
+            tasks.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
@@ -147,7 +150,7 @@ class ShellModel(
             settings.serverUrl = server
             settings.activeGroupId = null
             backend = backendFor(server)
-            home.reset(); tasks.clear(); calendar.clear()
+            home.reset(); tasks.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = server, screen = Screen.SignIn) }
         }
         if (backend == null) {
@@ -194,9 +197,15 @@ class ShellModel(
 
     private fun joined(j: Joined) {
         settings.activeGroupId = j.membership.groupId
-        home.reset(); tasks.clear(); calendar.clear()
-        _state.update { it.copy(section = Section.Home) }
+        home.reset(); tasks.clear(); calendar.clear(); people.clear()
+        val waiting = j.membership.suspended
         signedIn(j.me)
+        _state.update {
+            it.copy(
+                section = if (waiting) Section.Groups else Section.Home,
+                notice = if (waiting) "You have joined ${j.membership.groupName}. A group admin has to approve you before you can use it. You will be able to open it here once they do." else "",
+            )
+        }
     }
 
     fun signOut() {
@@ -204,7 +213,7 @@ class ShellModel(
         scope.launch {
             b.signOut()
             home.reset()
-            tasks.clear(); calendar.clear()
+            tasks.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }
         }
     }
@@ -219,7 +228,7 @@ class ShellModel(
         if (!GroupRules.usable(g)) return
         settings.activeGroupId = groupId
         home.reset()
-        _state.update { it.copy(activeGroupId = groupId, unread = it.unread + (groupId to 0)) }
+        _state.update { it.copy(notice = "", activeGroupId = groupId, unread = it.unread + (groupId to 0)) }
         val b = backend ?: return
         // Opening a group clears its count. If this fails the count simply clears next time.
         scope.launch { runCatching { b.openGroup(groupId) } }
@@ -300,7 +309,7 @@ class ShellModel(
 
     private fun signedOutElsewhere() {
         home.reset()
-        tasks.clear(); calendar.clear()
+        tasks.clear(); calendar.clear(); people.clear()
         _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
         }

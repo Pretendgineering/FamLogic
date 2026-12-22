@@ -55,6 +55,7 @@ import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.FamBanner
 import org.famlogic.feature.home.HomeView
 import org.famlogic.feature.tasks.TasksScreen
+import org.famlogic.feature.people.PeopleCard
 import org.famlogic.feature.calendar.CalendarScreen
 import org.famlogic.core.ui.FamBottomBar
 import org.famlogic.core.ui.NavItem
@@ -189,6 +190,12 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
             for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
         }
     }
+    val active = state.active
+    if (active != null) {
+        LaunchedEffect(active.groupId) { model.people.open(active) }
+        PeopleCard(active, model.people)
+    }
+    if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
     InvitationEntry(state.busy, model::openInvitation)
     if (state.creatingGroup) NewGroupCard(state, model, username) else {

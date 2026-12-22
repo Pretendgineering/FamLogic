@@ -29,6 +29,11 @@ export type RewardItem = components['schemas']['RewardItem'];
 export type RewardEntry = components['schemas']['RewardEntry'];
 export type RewardRequest = components['schemas']['RewardRequest'];
 export type PermissionEntry = components['schemas']['PermissionEntry'];
+export type Habit = components['schemas']['Habit'];
+export type HabitSettings = components['schemas']['HabitSettings'];
+export type ChoreFairness = components['schemas']['ChoreFairness'];
+export type ChoreShare = components['schemas']['ChoreShare'];
+export type FairnessMeasure = components['schemas']['FairnessMeasure']['measure'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
@@ -232,5 +237,13 @@ export class Api {
   requestReward = (groupId: string, itemId: string, changeId: string) => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests`, { itemId, changeId });
   answerRewardRequest = (groupId: string, id: string, action: 'approve' | 'cancel') => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/${action}`);
   declineRewardRequest = (groupId: string, id: string, reason: string) => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/decline`, { reason });
+  habitSettings = (groupId: string) => this.call<HabitSettings>('GET', `${this.rewards(groupId)}/habits/settings`);
+  setHabitSettings = (groupId: string, body: HabitSettings) => this.call<HabitSettings>('PUT', `${this.rewards(groupId)}/habits/settings`, body);
+  habits = (groupId: string) => this.call<{ habits: Habit[] }>('GET', `${this.rewards(groupId)}/habits`);
+  addHabit = (groupId: string, body: { title: string; kind: 'build' | 'deduct'; points: number; explanation?: string }) => this.call<Habit>('POST', `${this.rewards(groupId)}/habits`, body);
+  retireHabit = (groupId: string, id: string) => this.call<void>('DELETE', `${this.rewards(groupId)}/habits/${encodeURIComponent(id)}`);
+  recordHabit = (groupId: string, id: string, body: { memberId: string; reason?: string; changeId: string }) => this.call<RewardEntry>('POST', `${this.rewards(groupId)}/habits/${encodeURIComponent(id)}/record`, body);
+  choreFairness = (groupId: string, week = '', measure = '') => this.call<ChoreFairness>('GET', `/v1/groups/${encodeURIComponent(groupId)}/chores/fairness?${new URLSearchParams({ ...(week && { week }), ...(measure && { measure }) })}`);
+  setFairnessMeasure = (groupId: string, measure: FairnessMeasure) => this.call<{ measure: FairnessMeasure }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/chores/fairness/measure`, { measure });
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

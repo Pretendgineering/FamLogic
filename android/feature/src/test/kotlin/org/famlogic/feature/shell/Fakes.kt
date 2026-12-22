@@ -47,6 +47,7 @@ class FakeBackend(
     var offer: StarterOffer? = null,
 ) : ShellBackend {
     override val tasks: TasksBackend = FakeTasks()
+    override val people: org.famlogic.core.people.PeopleBackend = FakePeople()
     override val calendar: org.famlogic.core.calendar.CalendarBackend = FakeCalendar()
     val saves = mutableListOf<HomeGrid>()
     val opened = mutableListOf<String>()
@@ -62,13 +63,14 @@ class FakeBackend(
     }
     override suspend fun signOut() {}
     var inviteGroup = "Lake cousins"
+    var joinSuspended = false
     var inviteError: Exception? = null
     val joins = mutableListOf<List<String>>()
     override suspend fun previewInvitation(token: String): String { inviteError?.let { throw it }; return inviteGroup }
     override suspend fun join(token: String, username: String, password: String, displayName: String): Joined {
         inviteError?.let { throw it }
         joins += listOf("new", token, username, displayName)
-        val g = group("g7", inviteGroup, displayName.ifEmpty { username }); groups = groups + g
+        val g = group("g7", inviteGroup, displayName.ifEmpty { username }, suspended = joinSuspended); groups = groups + g
         return Joined(Me(accountId = "acct-2", username = username, deviceId = "dev-2"), g)
     }
     override suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String): Joined {
