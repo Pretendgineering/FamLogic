@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.famlogic.core.api.models.Habit
+import org.famlogic.core.api.models.HabitSettings
 import org.famlogic.core.api.models.RewardEntry
 import org.famlogic.core.api.models.RewardItem
 import org.famlogic.core.api.models.RewardRequest
@@ -34,6 +36,8 @@ object StarLabels {
 }
 
 data class AddingReward(val title: String = "", val cost: String = "", val needsApproval: Boolean = true)
+data class AddingHabit(val title: String = "", val deduct: Boolean = false, val points: String = "")
+data class RecordingHabit(val habitId: String, val member: String, val reason: String = "")
 data class Adjusting(val member: String, val amount: String = "", val reason: String = "")
 
 data class RewardsState(
@@ -46,6 +50,8 @@ data class RewardsState(
     val adding: AddingReward? = null,
     val adjusting: Adjusting? = null,
     val declining: Pair<String, String>? = null,
+    val addingHabit: AddingHabit? = null,
+    val recording: RecordingHabit? = null,
 ) {
     val shownEntries get() = if (showAll) book.entries else book.entries.take(5)
 }
@@ -143,5 +149,42 @@ class RewardsModel(
         if (why.isBlank()) return
         _state.update { it.copy(declining = null) }
         act(id) { b, g -> b.decline(g, id, why.trim()) }
+    }
+
+    fun useHabits(on: Boolean) {
+        val cur = _state.value.book.habitSettings
+        act("habits") { b, g -> b.setHabits(g, HabitSettings(on, on && cur.deductions)) }
+    }
+    fun allowDeductions(on: Boolean) {
+        val cur = _state.value.book.habitSettings
+        act("habits") { b, g -> b.setHabits(g, HabitSettings(cur.enabled, on)) }
+    }
+    fun retire(h: Habit) = act(h.id) { b, g -> b.retireHabit(g, h.id) }
+
+    fun startAddHabit() = _state.update { it.copy(addingHabit = AddingHabit()) }
+    fun edit(a: AddingHabit) = _state.update { it.copy(addingHabit = a.copy(points = a.points.filter { c -> c.isDigit() }.trimStart('0').take(4))) }
+    fun cancelAddHabit() = _state.update { it.copy(addingHabit = null) }
+    fun sendAddHabit() {
+        val a = _state.value.addingHabit ?: return
+        val t = a.title.trim()
+        if (t.isEmpty()) return
+        _state.update { it.copy(addingHabit = null) }
+        act("addhabit") { b, g -> b.addHabit(g, t, a.deduct, (a.points.toIntOrNull() ?: 1).coerceIn(1, 1000)) }
+    }
+
+    fun startRecord(h: Habit) {
+        val first = members().keys.firstOrNull { it != me } ?: me
+        _state.update { it.copy(recording = RecordingHabit(h.id, first)) }
+    }
+    fun edit(r: RecordingHabit) = _state.update { it.copy(recording = r.copy(reason = r.reason.take(200))) }
+    fun cancelRecord() = _state.update { it.copy(recording = null) }
+    /** Taking stars off needs a reason everyone can read; earning one does not. */
+    fun sendRecord() {
+        val r = _state.value.recording ?: return
+        val habit = _state.value.book.habits.firstOrNull { it.id == r.habitId } ?: return
+        val why = r.reason.trim()
+        if (habit.kind == Habit.Kind.deduct && why.isEmpty()) return
+        _state.update { it.copy(recording = null) }
+        act(habit.id) { b, g -> b.recordHabit(g, habit.id, r.member, why) }
     }
 }

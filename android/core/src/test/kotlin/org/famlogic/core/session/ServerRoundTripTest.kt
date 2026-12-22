@@ -211,9 +211,26 @@ class ServerRoundTripTest {
         val chores = b.chores
         assertTrue(chores.occurrences(gid, false).isEmpty())
         assertTrue(chores.trades(gid).isEmpty())
+        // Making a chore: a repeating task plus its settings, in one go.
+        chores.makeChore(gid, org.famlogic.core.chores.NewChoreSpec("Water the plants", org.famlogic.core.api.models.ChoreSettings.Mode.shared, emptyList(), "FREQ=WEEKLY", "2026-12-30T09:00:00", "UTC", 1440, 2, false))
+        assertTrue(b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Chores).any { it.title == "Water the plants" })
+        val mineId = groups.single().membershipId
+        fairnessAndHabits(b, gid, mineId)
+        laterPieces(b, gid, mineId)
         val routineBook = b.routines.book(gid, groups.single().membershipId)
         assertTrue(routineBook.runs.isEmpty() && routineBook.bank.isEmpty())
         assertTrue(routineBook.canManage)
+        // Profiles: a pet card, a section on it, one care log (a second one at once asks first), and deletion.
+        val pr = b.profiles
+        val pet = pr.create(gid, org.famlogic.core.profiles.CardForm(name = "Biscuit", species = "Dog"))
+        assertTrue(pr.list(gid).any { it.id == pet.id })
+        pr.addSection(gid, pet.id, org.famlogic.core.api.models.ProfileKind.feeding, "", listOf("Feeding times" to "Morning and evening"))
+        assertEquals("Morning and evening", pr.detail(gid, pet.id).sections.single().fields.single().value)
+        assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Logged)
+        assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Recent)
+        assertEquals(1, pr.care(gid, pet.id).size)
+        pr.delete(gid, pet.id)
+        assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
             org.famlogic.core.api.models.CalendarShareRule("*", level = org.famlogic.core.api.models.CalendarShareRule.Level.view),
@@ -223,5 +240,146 @@ class ServerRoundTripTest {
         assertEquals(ruleSet.toSet(), cal.sharing(gid, newCal.id).toSet())
         people.decline(gid, waiting.membershipId)
         assertTrue(people.members(gid).none { it.displayName == "Noor" })
+    }
+
+    private suspend fun fairnessAndHabits(b: ApiBackend, gid: String, mine: String) {
+        val chores = b.chores
+        val rw = b.rewards
+        // Fairness: an organiser may see it, and the measure the group picks is remembered.
+        assertTrue(chores.canSeeFairness(gid, mine))
+        chores.setMeasure(gid, "minutes")
+        val week = org.famlogic.core.chores.FairnessLabels.mondayOf(java.time.LocalDate.now()).toString()
+        assertEquals("minutes", chores.fairness(gid, week, "").measure.value)
+        assertTrue(chores.fairness(gid, week, "count").members.isNotEmpty())
+        // Habits: off at first; switching them on, adding one and recording it shows in the history; it can then be removed.
+        assertTrue(!rw.book(gid, mine).habitSettings.enabled)
+        rw.setHabits(gid, org.famlogic.core.api.models.HabitSettings(true, false))
+        rw.addHabit(gid, "Make your bed", deduct = false, points = 2)
+        val habit = rw.book(gid, mine).habits.single()
+        rw.recordHabit(gid, habit.id, mine, "")
+        assertEquals(2, rw.book(gid, mine).balance)
+        rw.retireHabit(gid, habit.id)
+        assertTrue(rw.book(gid, mine).habits.isEmpty())
+    }
+
+    // Care cards: made from chosen details, the link names this server, the preview shows only what was ticked, and stopping works.
+    private suspend fun careCardRoundTrip(b: ApiBackend, gid: String) {
+        val pr = b.profiles
+        val kid = pr.create(gid, org.famlogic.core.profiles.CardForm(name = "Ada"))
+        val sec = pr.addSection(gid, kid.id, org.famlogic.core.api.models.ProfileKind.health, "", listOf("Allergies" to "Peanuts", "Doctor" to "Dr Lake"))
+        val first = sec.fields.first()
+        val made = pr.makeCareCard(gid, kid.id, "Gran", "relative", listOf(org.famlogic.core.api.models.CareCardPick(sec.id, listOf(first.id))), 7, false)
+        assertTrue(made.link.contains("/#/care/"))
+        val card = pr.careCards(gid, kid.id).single()
+        assertTrue(card.live)
+        val look = pr.lookAtCareCard(gid, card)
+        assertEquals(listOf("Allergies"), look.view.sections.single().fields.map { it.label })
+        pr.stopCareCard(gid, card.id)
+        assertTrue(pr.careCards(gid, kid.id).single().revokedAt.isNotEmpty())
+        pr.delete(gid, kid.id)
+    }
+
+    // Contacts: add one with details, find it, share it, export it, import a file, and a look-alike asks before adding.
+    private suspend fun contactsRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val ct = b.contacts
+        val form = org.famlogic.core.profiles.ContactForm(name = "Dr Lake", relationship = "Vet", emergency = true, notes = "Ask for Pat",
+            rows = listOf(org.famlogic.core.profiles.DetailRow(org.famlogic.core.api.models.ContactDetail.Kind.phone, "Mobile", "07700 900456")))
+        val saved = (ct.save(gid, null, true, form, org.famlogic.core.tasks.newChangeId(), false) as org.famlogic.core.profiles.ContactSaved.Saved).contact
+        assertEquals("Ask for Pat", ct.get(gid, saved.id).notes)
+        assertTrue(ct.save(gid, null, true, form, org.famlogic.core.tasks.newChangeId(), false) is org.famlogic.core.profiles.ContactSaved.Similar)
+        ct.setShared(gid, saved, true)
+        assertTrue(ct.list(gid).single { it.id == saved.id }.shared)
+        val card = ct.vcard(gid, saved.id, false)
+        assertTrue(card.contains("Dr Lake") && !card.contains("Ask for Pat"))
+        val items = ct.previewImport(gid, "BEGIN:VCARD\nVERSION:3.0\nFN:Pat Cedar\nTEL:07700 900789\nEND:VCARD\n")
+        assertEquals("Pat Cedar", items.single().contact.name)
+        val r = ct.import(gid, "BEGIN:VCARD\nVERSION:3.0\nFN:Pat Cedar\nTEL:07700 900789\nEND:VCARD\n", listOf(0), false, false, org.famlogic.core.tasks.newChangeId())
+        assertEquals(1, r.added.size)
+        ct.delete(gid, saved.id)
+        ct.delete(gid, r.added.single().id)
+        assertTrue(ct.list(gid).isEmpty())
+    }
+
+    // Tools: the catalog reads, a Group Admin switches one on and off, and hiding a shortcut is personal.
+    private suspend fun toolsRoundTrip(b: ApiBackend, gid: String) {
+        val tl = b.tools
+        val first = tl.list(gid).first { it.available }
+        tl.setEnabled(gid, first.id, !first.enabled)
+        assertEquals(!first.enabled, tl.list(gid).first { it.id == first.id }.enabled)
+        tl.setEnabled(gid, first.id, first.enabled)
+        tl.setHidden(gid, first.id, true)
+        assertTrue(tl.list(gid).first { it.id == first.id }.hidden)
+        tl.setHidden(gid, first.id, false)
+    }
+
+    // Routine setup: make a scheduled routine with a timed step, read it back, change it, and bank it.
+    private suspend fun routineSetupRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val rt = b.routines
+        val made = rt.save(gid, org.famlogic.core.api.models.RoutineInput(
+            title = "Bedtime", kind = org.famlogic.core.api.models.RoutineInput.Kind.routine, members = listOf(mine),
+            steps = listOf(org.famlogic.core.api.models.RoutineStep("Pyjamas", durationKind = org.famlogic.core.api.models.RoutineStep.DurationKind.minimum, durationSecs = 300), org.famlogic.core.api.models.RoutineStep("Story")),
+            start = "2026-12-30T19:00:00", zone = "UTC", rule = "FREQ=DAILY", endsAfterMin = 60, endWhenDone = true, carryover = false, guided = true,
+        ))
+        assertEquals(listOf("Pyjamas", "Story"), made.steps.map { it.text })
+        assertEquals(300, made.steps[0].durationSecs)
+        val changed = rt.save(gid, org.famlogic.core.api.models.RoutineInput(
+            id = made.id, title = "Bedtime story", kind = org.famlogic.core.api.models.RoutineInput.Kind.routine, members = listOf(mine),
+            steps = made.steps.reversed().map { org.famlogic.core.api.models.RoutineStep(it.text, it.id) },
+            start = "2026-12-30T19:00:00", zone = "UTC", rule = "FREQ=DAILY", endsAfterMin = 60,
+        ))
+        assertEquals("Bedtime story", changed.title)
+        assertEquals(listOf("Story", "Pyjamas"), changed.steps.map { it.text })
+        assertTrue(rt.book(gid, mine).bank.any { it.id == made.id })
+        rt.bank(gid, made.id)
+        assertTrue(rt.book(gid, mine).bank.none { it.id == made.id })
+    }
+
+    // Calendar connections: an app password and a feed are made and stopped; following a link the server cannot reach says so plainly.
+    private suspend fun calendarConnectionsRoundTrip(b: ApiBackend, gid: String) {
+        val cal = b.calendar
+        val app = cal.makeAppPassword("Phone calendar")
+        assertTrue(app.secret.isNotEmpty() && app.address.contains("/"))
+        assertTrue(cal.appPasswords().any { it.name == "Phone calendar" })
+        cal.stopAppPassword(cal.appPasswords().first { it.name == "Phone calendar" }.id)
+        assertTrue(cal.appPasswords().none { it.name == "Phone calendar" })
+        val feed = cal.makeFeed(gid, "Wall tablet", null)
+        assertTrue(feed.url.startsWith("http"))
+        val listed = cal.feeds(gid).single { it.name == "Wall tablet" }
+        cal.stopFeed(gid, listed.id)
+        assertTrue(cal.feeds(gid).none { it.name == "Wall tablet" })
+        val refused = runCatching { cal.follow(gid, "Nowhere", "https://127.0.0.1:9/none.ics", "", org.famlogic.core.tasks.newChangeId()) }.exceptionOrNull()
+        assertTrue(refused is org.famlogic.core.session.ShellProblem)
+    }
+
+    // Timers: with the tool switched on a timer is made, started, paused, and a stopwatch lapped; the server holds the instants.
+    private suspend fun timersRoundTrip(b: ApiBackend, gid: String) {
+        val tm = b.timers
+        b.tools.setEnabled(gid, "timers", true)
+        tm.create(gid, "Pasta", false, 600, false)
+        val pasta = tm.list(gid).single { it.name == "Pasta" }
+        assertEquals(org.famlogic.core.api.models.Timer.State.idle, pasta.state)
+        tm.act(gid, pasta.id, "start")
+        val running = tm.list(gid).single { it.id == pasta.id }
+        assertEquals(org.famlogic.core.api.models.Timer.State.running, running.state)
+        assertTrue(org.famlogic.core.timers.TimerClock.secsLeft(running, java.time.Instant.now()) in 1.0..600.0)
+        tm.act(gid, pasta.id, "pause")
+        assertEquals(org.famlogic.core.api.models.Timer.State.paused, tm.list(gid).single { it.id == pasta.id }.state)
+        tm.create(gid, "Garden lap", true, 0, true)
+        val watch = tm.list(gid).single { it.name == "Garden lap" }
+        tm.act(gid, watch.id, "start")
+        tm.lap(gid, watch.id)
+        assertEquals(1, tm.list(gid).single { it.id == watch.id }.laps?.size)
+        tm.act(gid, pasta.id, "cancel")
+        tm.act(gid, watch.id, "cancel")
+    }
+
+    /** The pieces added after setup, kept in their own function so the main test stays small enough to compile. */
+    private suspend fun laterPieces(b: ApiBackend, gid: String, mine: String) {
+        careCardRoundTrip(b, gid)
+        contactsRoundTrip(b, gid, mine)
+        toolsRoundTrip(b, gid)
+        routineSetupRoundTrip(b, gid, mine)
+        calendarConnectionsRoundTrip(b, gid)
+        timersRoundTrip(b, gid)
     }
 }

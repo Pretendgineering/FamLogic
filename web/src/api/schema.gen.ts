@@ -4372,12 +4372,38 @@ export interface components {
         BackupDestinationInput: {
             name: string;
             /**
-             * @description Only folders so far.
+             * @description A folder (a second disk, a mounted share or a USB drive), an SFTP server, or S3-compatible storage. A change cannot alter the kind.
              * @enum {string}
              */
-            kind?: "directory";
-            /** @description A full path such as /mnt/backup. */
+            kind?: "directory" | "sftp" | "s3";
+            /** @description A directory: the full folder, such as /mnt/backup. SFTP: the folder on the server. S3: an optional prefix inside the bucket. */
             path: string;
+            /** @description SFTP server name or address. */
+            host?: string;
+            /** @description SFTP port (22 when left out). */
+            port?: number;
+            /** @description SFTP user name. */
+            username?: string;
+            /**
+             * Format: password
+             * @description SFTP password. Stored sealed; never sent back. Left out on a change it is kept.
+             */
+            password?: string;
+            /**
+             * Format: password
+             * @description SFTP private key (unencrypted OpenSSH or PEM). Stored sealed; never sent back.
+             */
+            privateKey?: string;
+            /** @description S3 service address such as https://s3.example.test (plain http only for a server on your own network). */
+            endpoint?: string;
+            /** @description S3 region (us-east-1 when left out). */
+            region?: string;
+            /** @description S3 bucket name. */
+            bucket?: string;
+            /** Format: password */
+            accessKeyId?: string;
+            /** Format: password */
+            secretAccessKey?: string;
             /** @description How many backups to keep there (1 to 365; 14 when left out). */
             keep?: number;
             /** @description Copy every this many hours (1 to 720; 24 when left out). */
@@ -4406,6 +4432,16 @@ export interface components {
             /** Format: date-time */
             lastGoodAt?: string;
             lastFile: string;
+            host?: string;
+            port?: number;
+            username?: string;
+            /** @description The SFTP server's host key, recorded when the destination was added. Check it matches your server. */
+            hostKeyFingerprint?: string;
+            endpoint?: string;
+            region?: string;
+            bucket?: string;
+            /** @description Whether a password, key or access key is stored. The secret itself is never sent. */
+            hasSecret: boolean;
             /** @description A plain sentence when this needs attention, empty otherwise. */
             problem: string;
         };

@@ -3,11 +3,13 @@ package org.famlogic.feature.tasks
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
@@ -47,6 +49,11 @@ class FakeRoutines(var manage: Boolean = false) : RoutinesBackend by NoRoutinesB
     var help = listOf<RoutineHelp>()
     val log = mutableListOf<String>()
     val bank = listOf(Routine("rt1", "Morning", Routine.Kind.routine, listOf("m-g1"), 60, true, true, true, false, listOf(), emoji = "\u2600\uFE0F"))
+    var saved: org.famlogic.core.api.models.RoutineInput? = null
+    override suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput): Routine {
+        saved = input
+        return bank.first()
+    }
     override suspend fun members(groupId: String) = cedarMembers.associate { it.membershipId to it.displayName }
     override suspend fun book(groupId: String, membershipId: String) = RoutineBook(listOf(run), bank, help, manage)
     override suspend fun step(groupId: String, runId: String, position: Int, done: Boolean): RoutineRun {
@@ -113,5 +120,53 @@ class RoutinesTest {
         assertEquals("45 sec", RoutineLabels.duration(45))
         val ended = FakeRoutines().run.copy(closedAt = "2026-12-22T08:00:00Z", closeReason = RoutineRun.CloseReason.scheduled_end)
         assertEquals("Time was up, 1 step left", RoutineLabels.runNote(ended))
+    }
+
+    @Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
+    @Test fun `a grown-up makes a scheduled routine with timed steps`() {
+        val b = FakeRoutines(manage = true)
+        show(model(b))
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("New routine").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Save").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Name").performTextInput("Bedtime")
+        rule.onNodeWithText("Ada").performClick()
+        rule.onNodeWithContentDescription("Step 1").performTextInput("Pyjamas")
+        rule.onNodeWithContentDescription("Minutes for step 1 (optional)").performTextInput("5")
+        rule.onNodeWithText("At least this long").performClick()
+        rule.onNodeWithText("Add a step").performClick()
+        rule.onNodeWithContentDescription("Step 2").performTextInput("Read a story")
+        rule.onNodeWithText("Every weekday").performClick()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        val i = b.saved!!
+        assertEquals("Bedtime", i.title)
+        assertEquals(listOf("m-3"), i.members)
+        assertEquals("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", i.rule)
+        assertEquals(listOf("Pyjamas" to 300, "Read a story" to 0), i.steps.map { it.text to it.durationSecs })
+        assertEquals(org.famlogic.core.api.models.RoutineStep.DurationKind.minimum, i.steps[0].durationKind)
+        assertEquals(org.famlogic.core.api.models.RoutineStep.DurationKind.none, i.steps[1].durationKind)
+    }
+
+    @Test fun `a reference needs no people or start and steps can be moved`() {
+        val b = FakeRoutines(manage = true)
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("New routine").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("A reference to read").performClick()
+        rule.onNodeWithContentDescription("Name").performTextInput("Emergency numbers")
+        rule.onNodeWithContentDescription("Step 1").performTextInput("Doctor")
+        rule.onNodeWithText("Add a step").performClick()
+        rule.onNodeWithContentDescription("Step 2").performTextInput("Vet")
+        m.moveStep(1, -1)
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        val i = b.saved!!
+        assertEquals(org.famlogic.core.api.models.RoutineInput.Kind.reference, i.kind)
+        assertEquals(listOf("Vet", "Doctor"), i.steps.map { it.text })
+        assertEquals(null, i.start)
     }
 }

@@ -205,7 +205,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
-	destSvc := &backupdest.Service{DB: db, Layout: layout, KeyDir: cfg.KeyDir, Key: backupKey}
+	destSvc := &backupdest.Service{DB: db, Layout: layout, KeyDir: cfg.KeyDir, Key: backupKey, Seal: keyring}
 	if cfg.BackupKeep > 0 {
 		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}

@@ -1,5 +1,6 @@
 package org.famlogic.feature.tasks
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import org.famlogic.core.api.models.Habit
 import org.famlogic.core.api.models.RewardItem
 import org.famlogic.core.api.models.RewardRequest
 import org.famlogic.core.chores.RewardsModel
@@ -43,6 +45,8 @@ fun StarsPanel(model: RewardsModel) {
         s.adding?.let { AddRewardCard(model, s) }
         s.adjusting?.let { AdjustCard(model, s) }
         s.declining?.let { DeclineRewardCard(model, s) }
+        s.addingHabit?.let { AddHabitCard(model, s) }
+        s.recording?.let { RecordHabitCard(model, s) }
         if (s.loading) {
             FamSkeleton(lines = 3)
             return@Column
@@ -60,6 +64,30 @@ fun StarsPanel(model: RewardsModel) {
         if (book.requests.isNotEmpty()) {
             FamText(if (book.powers.approve) "Requests" else "My requests", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
             for (r in book.requests) RequestRow(r, s, model)
+        }
+        if (book.powers.manage || (book.habitSettings.enabled && book.habits.isNotEmpty())) {
+            FamText("Habits", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            if (book.powers.manage) {
+                Row(Modifier.clickable { model.useHabits(!book.habitSettings.enabled) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    FamCheckbox(book.habitSettings.enabled, model::useHabits, label = "Use habits")
+                    FamText("Use habits")
+                }
+                if (book.habitSettings.enabled) Row(Modifier.clickable { model.allowDeductions(!book.habitSettings.deductions) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    FamCheckbox(book.habitSettings.deductions, model::allowDeductions, label = "Allow taking stars off")
+                    FamText("Allow taking stars off")
+                }
+            }
+            if (book.habitSettings.enabled) {
+                for (h in book.habits) {
+                    FamText(h.title, weight = FontWeight.SemiBold)
+                    FamText((if (h.kind == Habit.Kind.build) "Earns " else "Takes off ") + StarLabels.stars(h.points), style = FamTextStyle.Hint, color = c.muted)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                        if (book.powers.adjust) FamButton("Record", { model.startRecord(h) }, kind = ButtonKind.Secondary)
+                        if (book.powers.manage) FamButton("Remove", { model.retire(h) }, kind = ButtonKind.Secondary)
+                    }
+                }
+                if (book.powers.manage) FamButton("Add a habit", model::startAddHabit)
+            }
         }
         FamText("History", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         if (book.entries.isEmpty()) FamText("Nothing yet. Stars from finished chores show up here.", color = c.muted)
@@ -154,6 +182,43 @@ private fun DeclineRewardCard(model: RewardsModel, s: RewardsState) {
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamButton("Send", model::sendDecline, enabled = d.second.isNotBlank())
             FamButton("Cancel", model::cancelDecline, kind = ButtonKind.Secondary)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddHabitCard(model: RewardsModel, s: RewardsState) {
+    val a = s.addingHabit ?: return
+    FamCard(title = "Add a habit") {
+        FamField("Habit", a.title, { model.edit(a.copy(title = it.take(80))) })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            FamButton("Earns stars", { model.edit(a.copy(deduct = false)) }, kind = if (!a.deduct) ButtonKind.Primary else ButtonKind.Secondary)
+            if (s.book.habitSettings.deductions) FamButton("Takes stars off", { model.edit(a.copy(deduct = true)) }, kind = if (a.deduct) ButtonKind.Primary else ButtonKind.Secondary)
+        }
+        FamField("Stars (at least 1)", a.points, { model.edit(a.copy(points = it)) })
+        Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            FamButton("Add", model::sendAddHabit, enabled = a.title.isNotBlank())
+            FamButton("Cancel", model::cancelAddHabit, kind = ButtonKind.Secondary)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RecordHabitCard(model: RewardsModel, s: RewardsState) {
+    val r = s.recording ?: return
+    val h = s.book.habits.firstOrNull { it.id == r.habitId } ?: return
+    val deduct = h.kind == Habit.Kind.deduct
+    FamCard(title = "Record: ${h.title}") {
+        FamText("Everyone can see this in the history.", color = Fam.colors.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            for ((id, name) in s.names) FamButton(name, { model.edit(r.copy(member = id)) }, kind = if (r.member == id) ButtonKind.Primary else ButtonKind.Secondary)
+        }
+        FamField(if (deduct) "Reason" else "Note (optional)", r.reason, { model.edit(r.copy(reason = it)) })
+        Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            FamButton("Save", model::sendRecord, enabled = !deduct || r.reason.isNotBlank())
+            FamButton("Cancel", model::cancelRecord, kind = ButtonKind.Secondary)
         }
     }
 }
