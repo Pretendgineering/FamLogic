@@ -171,6 +171,25 @@ class ServerRoundTripTest {
         assertEquals(false, people.members(gid).first { it.displayName == "Noor" }.suspended)
         people.setPreset(gid, waiting.membershipId, "adult")
         assertEquals("adult", people.members(gid).first { it.displayName == "Noor" }.preset)
+        // Invitations: Mira invites Noor to an event, Noor answers for herself, Mira sees the answer.
+        val party = cal.create(
+            gid,
+            org.famlogic.core.api.models.CreateCalendarEventRequest(
+                calendarId = newCal.id, title = "Cedar picnic", start = "2026-12-27T12:00:00", zone = "UTC", changeId = org.famlogic.core.tasks.newChangeId(),
+                end = "2026-12-27T14:00:00",
+            ),
+        )
+        assertTrue(cal.members(gid).any { it.displayName == "Noor" })
+        val sent = cal.setInvites(gid, party.id, listOf(waiting.membershipId to true))
+        assertEquals(listOf(waiting.membershipId), sent.map { it.member })
+        assertEquals(true, sent.single().required)
+        val noorSide = ApiBackend(url, InMemorySessionStore(), deviceName = "Noor test phone 2")
+        noorSide.signIn("noor", "yet another long password")
+        noorSide.calendar.rsvp(gid, party.id, org.famlogic.core.api.models.CalendarRsvpRequest.Response.attending, 2, null)
+        b.signIn("mira", "a long enough password")
+        val answered = cal.invites(gid, party.id).single()
+        assertEquals("attending", answered.response.value)
+        assertEquals(2, answered.guests)
         people.decline(gid, waiting.membershipId)
         assertTrue(people.members(gid).none { it.displayName == "Noor" })
     }

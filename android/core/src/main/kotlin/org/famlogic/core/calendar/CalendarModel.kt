@@ -54,9 +54,11 @@ class CalendarModel(
     val state: StateFlow<CalendarState> = _state
 
     private var groupId: String? = null
+    private var me: String = ""
 
     /** Show this group's calendar. Calling again for the same group just reloads. */
-    fun open(groupId: String) {
+    fun open(groupId: String, membershipId: String = "") {
+        me = membershipId
         if (this.groupId != groupId) _state.value = CalendarState(view = _state.value.view, anchor = today())
         this.groupId = groupId
         reload()
@@ -156,7 +158,7 @@ class CalendarModel(
     /** A new editor model for the target, wired to this calendar's group and backend. */
     fun editorFor(target: EventTarget, scope: CoroutineScope = this.scope): EventEditorModel? {
         val g = groupId ?: return null
-        return EventEditorModel(backend, scope, g, _state.value.calendars, target.occurrence, target.day, viewer, onSignedOut = onSignedOut)
+        return EventEditorModel(backend, scope, g, _state.value.calendars, target.occurrence, target.day, viewer, me = me, onSignedOut = onSignedOut)
     }
 
     /** The editor finished (saved, cancelled a date or deleted): close it and show the change. */
