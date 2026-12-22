@@ -10523,6 +10523,151 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/blobs:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: uploadBlob
+      summary: Upload a file
+      description: >-
+        The shared way every module takes a photo, document or attachment. Send the raw file as the body. The server
+        decides what kind of file it is from the bytes (JPEG, PNG, GIF, WebP, PDF or plain text; never HTML, SVG or
+        anything with a script) and refuses the rest. The file starts pending: only the uploader can see it, and it is
+        removed after a day unless a module attaches it to a record. Up to 25 MiB and 20 waiting uploads per person.
+      tags: [files]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: purpose
+          in: query
+          required: true
+          description: What the owning module calls the file, such as profile_photo or document (lower case letters, digits and underscores).
+          schema:
+            type: string
+        - name: name
+          in: query
+          required: false
+          description: A display name for the file. Never used as a path.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Blob'
+        '400':
+          description: Empty or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: That kind of file is not accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many uploads are waiting to be used.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/blobs/{blobId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: blobId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: downloadBlob
+      summary: Get a file
+      description: >-
+        Whoever may read the record a file is attached to may read the file; a pending file is the uploader's alone.
+        Anything else is "not found". Images and PDFs are sent for showing in the page, text is sent as a download,
+        and the type is always the one the server decided, with sniffing turned off.
+      tags: [files]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such file, or you may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteBlob
+      summary: Delete my pending upload
+      description: Only the uploader, and only while the file has not been attached to a record. Its key is destroyed first, so it cannot be read again.
+      tags: [files]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such upload of yours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/timelines:
     parameters:
       - name: groupId
@@ -12740,6 +12885,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GrantRef'
+    Blob:
+      type: object
+      required: [id, purpose, contentType, name, size, sha256, state, createdAt]
+      properties:
+        id: {type: string}
+        purpose: {type: string}
+        contentType: {type: string, description: Decided by the server from the bytes.}
+        name: {type: string}
+        size: {type: integer, format: int64}
+        sha256: {type: string, description: Of the plain bytes.}
+        state: {type: string, enum: [pending, attached]}
+        recordId: {type: string, description: "The record it is attached to, once it is."}
+        createdAt: {type: string, format: date-time}
     ServerHealth:
       type: object
       required: [state, problemCount]
