@@ -141,7 +141,10 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
     // Load tasks when they are shown, and again when the group changes.
     LaunchedEffect(state.activeGroupId, state.section) {
         val id = state.activeGroupId
-        if (id != null && state.section == Section.Tasks) model.tasks.open(id)
+        if (id != null && state.section == Section.Tasks) {
+            model.tasks.open(id)
+            model.chores.open(id, state.active?.membershipId.orEmpty())
+        }
     }
     LaunchedEffect(state.activeGroupId, state.section) {
         val id = state.activeGroupId
@@ -158,7 +161,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
         Section.Tasks -> {
             if (active == null) NoGroupYet() else {
                 val tasks by model.tasks.state.collectAsState()
-                TasksScreen(tasks, model.tasks, active.groupName)
+                TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores) })
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username)
