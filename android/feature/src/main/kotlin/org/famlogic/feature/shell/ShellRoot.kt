@@ -198,14 +198,17 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     }
     if (active != null && feedOpen) {
         LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
-        org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false })
+        org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false }, polls = model.feedPolls)
         return
     }
     if (active != null) {
         LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
         LaunchedEffect(active.groupId, active.membershipId) { model.tasks.refreshMine(active.groupId, active.membershipId) }
-        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true })
+        val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
+        LaunchedEffect(active.groupId, active.membershipId, lookAhead) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead) }
+        val tiles by model.tileData.state.collectAsState()
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
             var managing by rememberSaveable { mutableStateOf(false) }
@@ -308,12 +311,12 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Tools -> {
             LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
             LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
-            LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId) }
-            org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, active.membershipId)
+            LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId); model.meetings.open(active.groupId) }
+            org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, model.meetings, active.membershipId)
         }
         GroupFeature.Meals -> {
             LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
-            org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls)
+            org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls, model.dietary)
         }
         GroupFeature.Pantry -> {
             LaunchedEffect(active.groupId) { model.pantry.open(active.groupId) }
@@ -325,7 +328,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Profiles -> {
             LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
-            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
+            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary)
         }
         GroupFeature.Contacts -> {
             LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }

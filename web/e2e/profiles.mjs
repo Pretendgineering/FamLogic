@@ -43,6 +43,7 @@ async function start(width, scheme) {
     sec('p2', { kind: 'health', sensitive: true, audience: { kind: 'selected', ids: ['m1'] }, fields: [{ id: 'f3', label: 'Allergies', value: 'Peanuts', updatedAt: ago(30) }] }),
   ];
   const calls = [];
+  const diet = [];
   const cc = [];
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
@@ -86,6 +87,10 @@ async function start(width, scheme) {
       if (body.fields) s.fields = body.fields.map((f, i) => ({ id: f.id ?? `n${++n}`, label: f.label, value: f.value, updatedAt: new Date().toISOString() }));
       s.revision++;
       return json(s);
+    }
+    if (u.pathname === '/v1/groups/g1/dietary-tags') {
+      if (req.method() === 'POST') { calls.push(`diet ${body.person} ${body.label} ${body.level}`); diet.push({ id: 'dt' + diet.length, revision: 1, person: body.person, kind: body.kind, label: body.label, level: body.level, until: body.until ?? '', source: body.source ?? 'planner' }); return json(diet[diet.length - 1], 201); }
+      return json({ tags: diet.filter((t) => t.person === u.searchParams.get('person')) });
     }
     const m = u.pathname.match(/^\/v1\/groups\/g1\/profiles(?:\/([^/]+))?(?:\/([^/]+))?$/);
     if (!m) return route.abort();
@@ -136,7 +141,7 @@ const box = (page) => page.locator('section.card:has(h2:text("Profiles"))');
 const shot = async (page, name) => { if (shots) await box(page).screenshot({ path: path.join(shots, name + '.png') }); };
 
 {
-  const { ctx, page, db, secs } = await start(390, 'light');
+  const { ctx, page, db, secs, calls } = await start(390, 'light');
   const names = await box(page).locator('.person .name').allInnerTexts();
   check(names.join() === 'Robin,Casey,Pip,Rex', `people and pets were ${names}`);
   check((await box(page).locator('ul[aria-label=Pets]').innerText()).includes('Dog'), 'the pet list did not name the species');
@@ -154,6 +159,14 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   check(text.includes('Kept sealed.'), 'the health section did not say it is sealed');
   check(text.includes('age 10') || text.includes('age 9'), 'the age was not shown');
   await shot(page, 'profile-card-phone');
+  // Food tags: shared on purpose, with no medical detail.
+  await box(page).getByRole('button', { name: 'Add a food tag' }).click();
+  await box(page).getByLabel('What').fill('Peanuts');
+  await box(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await box(page).locator('.food li:has-text("Peanuts")').waitFor();
+  check((await box(page).locator('.food').innerText()).includes('Must avoid'), 'the food level was not shown');
+  check(calls.some((c) => /^diet \S+ Peanuts required$/.test(c)), `calls: ${calls}`);
+  await shot(page, 'profile-food-phone');
 
   // Add a likes section with the starter labels, then fill one.
   await box(page).getByRole('button', { name: 'Add a section' }).click();

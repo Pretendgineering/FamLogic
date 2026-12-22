@@ -310,6 +310,52 @@ class ServerRoundTripTest {
     }
 
     // Tools: the catalog reads, a Group Admin switches one on and off, and hiding a shortcut is personal.
+    // Food tags on a card, then a meal check: a conflict is named and an ingredient it cannot place comes back as not checked.
+    private suspend fun dietaryRoundTrip(b: ApiBackend, gid: String) {
+        val kid = b.profiles.create(gid, org.famlogic.core.profiles.CardForm(name = "Tamsin"))
+        val d = b.dietary
+        assertTrue(d.tags(gid, kid.id)!!.isEmpty())
+        d.add(gid, kid.id, org.famlogic.core.api.models.CreateDietaryTagRequest.Kind.allergy, "Peanuts", org.famlogic.core.api.models.CreateDietaryTagRequest.Level.required, "", false)
+        val tag = d.tags(gid, kid.id)!!.single()
+        assertEquals("Peanuts", tag.label)
+        assertEquals(org.famlogic.core.api.models.DietaryTag.Level.required, tag.level)
+        val checked = d.check(gid, listOf("peanuts", "mystery sauce"))
+        assertTrue(checked.result.conflicts.any { it.person == kid.id && it.label == "Peanuts" })
+        assertTrue(checked.result.unchecked.contains("mystery sauce"))
+        assertEquals("Tamsin", checked.names[kid.id])
+        d.remove(gid, tag.id)
+        assertTrue(d.tags(gid, kid.id)!!.isEmpty())
+    }
+
+    // Family Meetings: plan, start, add a named job, preview, close; the job becomes one task however often it is closed.
+    private suspend fun meetingsRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val mt = b.meetings
+        // The tool is off until a Group Admin switches it on; the server says so in plain words.
+        assertTrue(runCatching { mt.create(gid, "Too soon", "", emptyList()) }.exceptionOrNull()?.message.orEmpty().contains("switched off"))
+        b.tools.setEnabled(gid, "meeting", true)
+        val m = mt.create(gid, "Weekend plans", "", listOf("Chores", "Holiday"))
+        assertEquals(listOf("Chores", "Holiday"), m.items.map { it.title })
+        assertTrue(org.famlogic.core.meetings.MeetingWords.canRun(m))
+        val started = mt.start(gid, m.id)
+        assertEquals(org.famlogic.core.api.models.Meeting.State.running, started.state)
+        val item = started.items.first()
+        val withJob = mt.update(gid, started, items = started.items.map { i ->
+            org.famlogic.core.api.models.MeetingItemInput(title = i.title, id = i.id, text = i.text, notes = if (i.id == item.id) "Agreed" else i.notes,
+                jobs = i.jobs.map { j -> org.famlogic.core.api.models.MeetingJobInput(text = j.text, id = j.id, assignee = j.assignee) } +
+                    if (i.id == item.id) listOf(org.famlogic.core.api.models.MeetingJobInput(text = "Wash the car", assignee = mine)) else emptyList())
+        })
+        val job = withJob.items.first().jobs.single()
+        assertEquals("Wash the car", job.text)
+        assertEquals("Agreed", withJob.items.first().notes)
+        val p = mt.preview(gid, m.id)
+        assertEquals(listOf(job.id), p.planned.map { it.job })
+        val ended = mt.end(gid, m.id, listOf(job.id))
+        assertEquals(org.famlogic.core.api.models.Meeting.State.ended, ended.state)
+        assertTrue(mt.list(gid).first { it.id == m.id }.items.first().jobs.single().task)
+        mt.delete(gid, m.id)
+        assertTrue(mt.list(gid).none { it.id == m.id })
+    }
+
     private suspend fun toolsRoundTrip(b: ApiBackend, gid: String) {
         val tl = b.tools
         val first = tl.list(gid).first { it.available }
@@ -400,6 +446,8 @@ class ServerRoundTripTest {
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)
         recipesRoundTrip(b, gid)
+        meetingsRoundTrip(b, gid, mine)
+        dietaryRoundTrip(b, gid)
     }
 
     private suspend fun recipesRoundTrip(b: ApiBackend, gid: String) {
@@ -496,7 +544,21 @@ class ServerRoundTripTest {
         assertTrue(f.names(gid).containsKey(mine))
         val older = f.posts(gid, org.famlogic.core.feed.FeedWords.pageBefore(posts), 30)
         assertTrue(older.posts.none { it.text == "Soup tonight" })
-        f.delete(gid, posts.first { it.text == "Soup tonight" }.id)
+        // Reactions, comments and a poll under a post.
+        val soup = posts.first { it.text == "Soup tonight" }
+        assertTrue(f.posts(gid, null, 30).canInteract)
+        f.react(gid, soup.id, org.famlogic.core.api.models.FeedReaction.Kind.love, true)
+        assertEquals(listOf(1 to true), f.posts(gid, null, 30).posts.first { it.id == soup.id }.reactions.map { it.count to it.mine })
+        f.react(gid, soup.id, org.famlogic.core.api.models.FeedReaction.Kind.love, false)
+        assertTrue(f.posts(gid, null, 30).posts.first { it.id == soup.id }.reactions.isEmpty())
+        val c = f.comment(gid, soup.id, "Yum", "feed-cm-1")
+        assertEquals(listOf("Yum"), f.comments(gid, soup.id).map { it.text })
+        assertEquals(1, f.posts(gid, null, 30).posts.first { it.id == soup.id }.comments)
+        f.deleteComment(gid, c.id)
+        assertTrue(f.comments(gid, soup.id).isEmpty())
+        val pl = b.polls.create(gid, soup.id, "", org.famlogic.core.polls.PollForm("Again tomorrow?", listOf("Yes", "No")))
+        assertEquals(listOf(pl.id), b.polls.list(gid, soup.id, "").polls.map { it.id })
+        f.delete(gid, soup.id)
         assertEquals(listOf("Pinned: bins out Tuesday"), f.posts(gid, null, 30).posts.map { it.text })
     }
 

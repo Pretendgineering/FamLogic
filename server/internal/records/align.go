@@ -77,6 +77,39 @@ func (s *Service) AlignAudience(ctx context.Context, group, parentID string, chi
 	})
 }
 
+// AlignTo makes items follow a container that is not a record of this service
+// (a poll under a calendar event, say): the caller passes the container's
+// current owner, class and audience, as for FollowAudience. Items of another
+// group are refused. Like AlignAudience it is for server-side modules and never
+// takes ids from a client.
+func (s *Service) AlignTo(ctx context.Context, group string, parentOwner, parentClass string, parent policy.Audience, children []string) error {
+	return s.write(ctx, group, func(tx *sql.Tx) error {
+		for _, id := range children {
+			c, err := s.loadRow(ctx, tx, id)
+			if err != nil || c.group != group {
+				return fmt.Errorf("%w: item is not in this group", ErrBadInput)
+			}
+			class, aud := FollowAudience(parentOwner, parentClass, parent, c.owner)
+			if c.class == ClassSensitive {
+				class = ClassSensitive
+			}
+			if class != c.class {
+				if err := s.reclass(ctx, tx, c, class); err != nil {
+					return err
+				}
+			}
+			blob, _ := json.Marshal(aud)
+			if _, err := tx.ExecContext(ctx, `UPDATE records SET class = ?, audience = ? WHERE id = ?`, class, string(blob), id); err != nil {
+				return err
+			}
+			if _, err := journal.Append(ctx, tx, group, c.family+".shared", id, s.now()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // AddReaders lets the named members read a record, on top of whoever can
 // already. A record only its owner could read becomes shared with them. The
 // caller has already checked that the person may do this, as for AlignAudience.

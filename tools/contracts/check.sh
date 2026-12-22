@@ -15,3 +15,11 @@ if [ -n "$(git ls-files --others --exclude-standard -- "${generated[@]}")" ]; th
   exit 1
 fi
 echo "generated code is up to date"
+
+# A field added to an existing schema must be optional, or generated Android models
+# break the test helpers of every open change (see new-required.mjs). Compared with
+# main when main is known here; CI fetches it.
+if base="$(git rev-parse --verify --quiet refs/remotes/origin/main)"; then
+  git show "$base:contracts/openapi.yaml" > "${TMPDIR:-/tmp}/openapi.base.yaml"
+  node tools/contracts/new-required.mjs "${TMPDIR:-/tmp}/openapi.base.yaml" contracts/openapi.yaml
+fi

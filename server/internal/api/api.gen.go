@@ -1105,6 +1105,24 @@ func (e DietaryTagSource) Valid() bool {
 	}
 }
 
+// Defines values for DisplayClaimStatus.
+const (
+	Paired  DisplayClaimStatus = "paired"
+	Waiting DisplayClaimStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DisplayClaimStatus enum.
+func (e DisplayClaimStatus) Valid() bool {
+	switch e {
+	case Paired:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EditCalendarEventRequestScope.
 const (
 	Following  EditCalendarEventRequestScope = "following"
@@ -1893,6 +1911,7 @@ const (
 	MeetingStateEnded   MeetingState = "ended"
 	MeetingStatePlanned MeetingState = "planned"
 	MeetingStateRunning MeetingState = "running"
+	MeetingStateSkipped MeetingState = "skipped"
 )
 
 // Valid indicates whether the value is a known member of the MeetingState enum.
@@ -1903,6 +1922,8 @@ func (e MeetingState) Valid() bool {
 	case MeetingStatePlanned:
 		return true
 	case MeetingStateRunning:
+		return true
+	case MeetingStateSkipped:
 		return true
 	default:
 		return false
@@ -2470,6 +2491,24 @@ func (e RoutineStepDurationKind) Valid() bool {
 	case RoutineStepDurationKindNone:
 		return true
 	case RoutineStepDurationKindSuggested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SendPollRequestDestination.
+const (
+	SendPollRequestDestinationCalendar SendPollRequestDestination = "calendar"
+	SendPollRequestDestinationMeal     SendPollRequestDestination = "meal"
+)
+
+// Valid indicates whether the value is a known member of the SendPollRequestDestination enum.
+func (e SendPollRequestDestination) Valid() bool {
+	switch e {
+	case SendPollRequestDestinationCalendar:
+		return true
+	case SendPollRequestDestinationMeal:
 		return true
 	default:
 		return false
@@ -3977,6 +4016,11 @@ type ChoreTradeList struct {
 	Trades []ChoreTrade `json:"trades"`
 }
 
+// ClaimDisplayPairingRequest defines model for ClaimDisplayPairingRequest.
+type ClaimDisplayPairingRequest struct {
+	Secret string `json:"secret"`
+}
+
 // ClosePollRequest defines model for ClosePollRequest.
 type ClosePollRequest struct {
 	ChangeId string `json:"changeId"`
@@ -4491,15 +4535,28 @@ type DietaryTagList struct {
 
 // Display defines model for Display.
 type Display struct {
-	CanEdit   bool    `json:"canEdit"`
-	Id        string  `json:"id"`
-	Name      string  `json:"name"`
-	ProfileId *string `json:"profileId,omitempty"`
-	Room      string  `json:"room"`
+	CanEdit    bool       `json:"canEdit"`
+	Id         string     `json:"id"`
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
+	Name       string     `json:"name"`
+	Paired     bool       `json:"paired"`
+	ProfileId  *string    `json:"profileId,omitempty"`
+	Room       string     `json:"room"`
 
 	// Viewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
 	Viewer DisplayViewer `json:"viewer"`
 }
+
+// DisplayClaim defines model for DisplayClaim.
+type DisplayClaim struct {
+	Status DisplayClaimStatus `json:"status"`
+
+	// Token Present once, when status is paired.
+	Token *string `json:"token,omitempty"`
+}
+
+// DisplayClaimStatus defines model for DisplayClaim.Status.
+type DisplayClaimStatus string
 
 // DisplayDimming defines model for DisplayDimming.
 type DisplayDimming struct {
@@ -4533,6 +4590,17 @@ type DisplayPage struct {
 	Items    []HomeItem `json:"items"`
 	Name     string     `json:"name"`
 	PageRows int        `json:"pageRows"`
+}
+
+// DisplayPairing defines model for DisplayPairing.
+type DisplayPairing struct {
+	// Code Eight digits, shown as two groups of four.
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+
+	// Secret Kept by the screen; never shown or sent anywhere but the claim.
+	Secret string `json:"secret"`
 }
 
 // DisplayPreview defines model for DisplayPreview.
@@ -4595,6 +4663,38 @@ type DisplayRule struct {
 
 	// Start Minutes after midnight.
 	Start int `json:"start"`
+}
+
+// DisplayScreen defines model for DisplayScreen.
+type DisplayScreen struct {
+	At      time.Time             `json:"at"`
+	Display DisplayScreened       `json:"display"`
+	Profile *DisplayScreenProfile `json:"profile,omitempty"`
+
+	// Viewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
+	Viewer DisplayViewer `json:"viewer"`
+}
+
+// DisplayScreenProfile defines model for DisplayScreenProfile.
+type DisplayScreenProfile struct {
+	Dimming     DisplayDimming  `json:"dimming"`
+	Id          string          `json:"id"`
+	Orientation string          `json:"orientation"`
+	Pages       []DisplayPage   `json:"pages"`
+	Rotation    DisplayRotation `json:"rotation"`
+	Schedule    []DisplayRule   `json:"schedule"`
+	TextScale   int             `json:"textScale"`
+
+	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
+	Timeline DisplayTimelineBar `json:"timeline"`
+	Version  int64              `json:"version"`
+}
+
+// DisplayScreened defines model for DisplayScreened.
+type DisplayScreened struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	Room string `json:"room"`
 }
 
 // DisplayTimelineBar The persistent daily bar. A clock showing time passing, never a measure of tasks done.
@@ -5865,9 +5965,34 @@ type MealCookChore struct {
 	ChoreId string `json:"choreId"`
 }
 
+// MealCookable defines model for MealCookable.
+type MealCookable struct {
+	Missing  []MealMissingLine `json:"missing"`
+	RecipeId string            `json:"recipeId"`
+	Servings int               `json:"servings"`
+	Title    string            `json:"title"`
+	Total    int               `json:"total"`
+	Unsure   int               `json:"unsure"`
+}
+
+// MealCookableList defines model for MealCookableList.
+type MealCookableList struct {
+	Recipes []MealCookable `json:"recipes"`
+}
+
 // MealList defines model for MealList.
 type MealList struct {
 	Meals []Meal `json:"meals"`
+}
+
+// MealMissingLine defines model for MealMissingLine.
+type MealMissingLine struct {
+	Have     float64  `json:"have"`
+	Name     string   `json:"name"`
+	Quantity *float64 `json:"quantity,omitempty"`
+	ToTaste  *bool    `json:"toTaste,omitempty"`
+	Unit     *string  `json:"unit,omitempty"`
+	Unsure   *bool    `json:"unsure,omitempty"`
 }
 
 // MealPreviewLine defines model for MealPreviewLine.
@@ -5891,7 +6016,10 @@ type MealSlots struct {
 
 // Meeting defines model for Meeting.
 type Meeting struct {
-	Can       []string      `json:"can"`
+	Can []string `json:"can"`
+
+	// Chair Membership id of whoever chairs; runs the meeting with the organizer.
+	Chair     string        `json:"chair"`
 	EndedAt   string        `json:"endedAt"`
 	Id        string        `json:"id"`
 	Items     []MeetingItem `json:"items"`
@@ -5913,11 +6041,16 @@ type MeetingChangeRequest struct {
 
 // MeetingItem defines model for MeetingItem.
 type MeetingItem struct {
-	Id    string       `json:"id"`
-	Jobs  []MeetingJob `json:"jobs"`
-	Notes string       `json:"notes"`
-	Text  string       `json:"text"`
-	Title string       `json:"title"`
+	// Carried True for a topic moved over from a skipped meeting.
+	Carried bool         `json:"carried"`
+	Id      string       `json:"id"`
+	Jobs    []MeetingJob `json:"jobs"`
+	Notes   string       `json:"notes"`
+
+	// Standing The recurring item this topic came from, if any.
+	Standing string `json:"standing"`
+	Text     string `json:"text"`
+	Title    string `json:"title"`
 }
 
 // MeetingItemInput defines model for MeetingItemInput.
@@ -5971,6 +6104,22 @@ type MeetingPreview struct {
 	Unassigned []MeetingPlanned `json:"unassigned"`
 }
 
+// MeetingSettings defines model for MeetingSettings.
+type MeetingSettings struct {
+	// ChairChore A chore whose rotation says who chairs, or empty.
+	ChairChore string            `json:"chairChore"`
+	Id         *string           `json:"id,omitempty"`
+	Revision   int               `json:"revision"`
+	Standing   []MeetingStanding `json:"standing"`
+}
+
+// MeetingStanding defines model for MeetingStanding.
+type MeetingStanding struct {
+	Id    *string `json:"id,omitempty"`
+	Text  *string `json:"text,omitempty"`
+	Title string  `json:"title"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// AwaitingApproval True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
@@ -6011,6 +6160,11 @@ type OfferChoreTradeRequest struct {
 // OpenCareCardRequest defines model for OpenCareCardRequest.
 type OpenCareCardRequest struct {
 	Secret string `json:"secret"`
+}
+
+// PairDisplayRequest defines model for PairDisplayRequest.
+type PairDisplayRequest struct {
+	Code string `json:"code"`
 }
 
 // PairingCode defines model for PairingCode.
@@ -6241,7 +6395,10 @@ type Poll struct {
 	Results        PollResults  `json:"results"`
 	ResultsVisible bool         `json:"resultsVisible"`
 	Revision       int          `json:"revision"`
-	Voted          bool         `json:"voted"`
+
+	// SentTo Where its result has been sent: meal, calendar.
+	SentTo []string `json:"sentTo"`
+	Voted  bool     `json:"voted"`
 
 	// VoterCount Present only when results are visible to me.
 	VoterCount *int `json:"voterCount,omitempty"`
@@ -6807,6 +6964,15 @@ type SaveLauncherPolicyRequest struct {
 	Version int64          `json:"version"`
 }
 
+// SaveMeetingSettingsRequest defines model for SaveMeetingSettingsRequest.
+type SaveMeetingSettingsRequest struct {
+	// BaseRevision 0 when none is saved yet.
+	BaseRevision int               `json:"baseRevision"`
+	ChairChore   *string           `json:"chairChore,omitempty"`
+	ChangeId     string            `json:"changeId"`
+	Standing     []MeetingStanding `json:"standing"`
+}
+
 // SaveMemberHomeRequest defines model for SaveMemberHomeRequest.
 type SaveMemberHomeRequest struct {
 	BaseVersion int64      `json:"baseVersion"`
@@ -6873,6 +7039,34 @@ type ScaledIngredients struct {
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Servings    int                `json:"servings"`
 }
+
+// SendPollRequest defines model for SendPollRequest.
+type SendPollRequest struct {
+	// CalendarId For a calendar: which calendar.
+	CalendarId *string `json:"calendarId,omitempty"`
+
+	// Day For a meal: the day, 2026-12-25.
+	Day         *string                    `json:"day,omitempty"`
+	Destination SendPollRequestDestination `json:"destination"`
+
+	// End For a calendar: local end.
+	End *string `json:"end,omitempty"`
+
+	// OptionId Leave out to send the winner.
+	OptionId *string `json:"optionId,omitempty"`
+
+	// Slot For a meal: the slot, such as dinner.
+	Slot *string `json:"slot,omitempty"`
+
+	// Start For a calendar: local start, 2026-12-25T18:00:00.
+	Start *string `json:"start,omitempty"`
+
+	// Zone For a calendar: the time zone, such as Europe/London.
+	Zone *string `json:"zone,omitempty"`
+}
+
+// SendPollRequestDestination defines model for SendPollRequest.Destination.
+type SendPollRequestDestination string
 
 // SendToChecklistRequest defines model for SendToChecklistRequest.
 type SendToChecklistRequest struct {
@@ -7481,12 +7675,15 @@ type UpdateDietaryTagRequestLevel string
 
 // UpdateMeetingRequest defines model for UpdateMeetingRequest.
 type UpdateMeetingRequest struct {
-	BaseRevision int                 `json:"baseRevision"`
-	ChangeId     string              `json:"changeId"`
-	Items        *[]MeetingItemInput `json:"items,omitempty"`
-	Minutes      *string             `json:"minutes,omitempty"`
-	Scheduled    *string             `json:"scheduled,omitempty"`
-	Title        *string             `json:"title,omitempty"`
+	BaseRevision int `json:"baseRevision"`
+
+	// Chair A manual override of who chairs.
+	Chair     *string             `json:"chair,omitempty"`
+	ChangeId  string              `json:"changeId"`
+	Items     *[]MeetingItemInput `json:"items,omitempty"`
+	Minutes   *string             `json:"minutes,omitempty"`
+	Scheduled *string             `json:"scheduled,omitempty"`
+	Title     *string             `json:"title,omitempty"`
 }
 
 // VaultEditorRequest defines model for VaultEditorRequest.
@@ -7714,6 +7911,12 @@ type PreviewMealShoppingParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
 }
 
+// WhatCanIMakeParams defines parameters for WhatCanIMake.
+type WhatCanIMakeParams struct {
+	// Servings Work out every recipe for this many servings. Left out means each recipe as saved.
+	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
+}
+
 // GetMemberHomeParams defines parameters for GetMemberHome.
 type GetMemberHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -7812,6 +8015,9 @@ type CreateAppPasswordJSONRequestBody = CreateAppPasswordRequest
 
 // OpenCareCardJSONRequestBody defines body for OpenCareCard for application/json ContentType.
 type OpenCareCardJSONRequestBody = OpenCareCardRequest
+
+// ClaimDisplayPairingJSONRequestBody defines body for ClaimDisplayPairing for application/json ContentType.
+type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
@@ -7914,6 +8120,9 @@ type CreateDisplayJSONRequestBody = SaveDisplayRequest
 
 // UpdateDisplayJSONRequestBody defines body for UpdateDisplay for application/json ContentType.
 type UpdateDisplayJSONRequestBody = SaveDisplayRequest
+
+// PairDisplayJSONRequestBody defines body for PairDisplay for application/json ContentType.
+type PairDisplayJSONRequestBody = PairDisplayRequest
 
 // CreateCalendarEventJSONRequestBody defines body for CreateCalendarEvent for application/json ContentType.
 type CreateCalendarEventJSONRequestBody = CreateCalendarEventRequest
@@ -8044,6 +8253,9 @@ type ChangeMealJSONRequestBody = ChangeMealRequest
 // CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
 type CreateMeetingJSONRequestBody = CreateMeetingRequest
 
+// SaveMeetingSettingsJSONRequestBody defines body for SaveMeetingSettings for application/json ContentType.
+type SaveMeetingSettingsJSONRequestBody = SaveMeetingSettingsRequest
+
 // UpdateMeetingJSONRequestBody defines body for UpdateMeeting for application/json ContentType.
 type UpdateMeetingJSONRequestBody = UpdateMeetingRequest
 
@@ -8097,6 +8309,9 @@ type ClosePollJSONRequestBody = ClosePollRequest
 
 // AddPollOptionJSONRequestBody defines body for AddPollOption for application/json ContentType.
 type AddPollOptionJSONRequestBody = AddPollOptionRequest
+
+// SendPollResultJSONRequestBody defines body for SendPollResult for application/json ContentType.
+type SendPollResultJSONRequestBody = SendPollRequest
 
 // VotePollJSONRequestBody defines body for VotePoll for application/json ContentType.
 type VotePollJSONRequestBody = PollVoteRequest

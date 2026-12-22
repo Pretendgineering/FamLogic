@@ -50,6 +50,12 @@ await page.route('**/v1/**', (route) => {
     return json({ added: sends.length === 1 ? 1 : 0, skipped: sends.length === 1 ? 0 : 1 });
   }
   if (u.pathname === '/v1/groups/g1/pantry' && req.method() === 'GET') return json({ items });
+  if (u.pathname === '/v1/groups/g1/meals/what-can-i-make') {
+    return json({ recipes: [
+      { recipeId: 'rc1', title: 'Pancakes', servings: 4, total: 2, missing: [], unsure: 0 },
+      { recipeId: 'rc2', title: 'Bread', servings: 2, total: 2, missing: [{ name: 'Yeast', quantity: 7, unit: 'g', have: 0 }], unsure: 0 },
+    ] });
+  }
   if (u.pathname === '/v1/groups/g1/pantry/purchases') {
     const b = req.postDataJSON();
     calls.push(`BUY ${b.lines[0].name} ${b.lines[0].quantity}`);
@@ -81,6 +87,10 @@ await page.fill('dialog[open] label:has-text("How much") input', '100');
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('.pantry .row >> text=650 g');
 check(calls.includes('ADJ used -100'), 'using stock sends a negative change with its reason');
+await page.click('.pantry button:has-text("What can I make")');
+await page.waitForSelector('dialog[open] >> text=You have everything.');
+check(await page.isVisible('dialog[open] >> text=Missing 1 of 2: 7 g Yeast.'), 'what is missing is named with its amount');
+await page.click('dialog[open] button:has-text("Close")');
 await page.goto(base + '#/groups/meals');
 await page.waitForSelector('.meals .send select');
 await page.selectOption('.meals .send select', 'tk1');

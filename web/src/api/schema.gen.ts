@@ -1253,6 +1253,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meetings/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Recurring agenda items and the chair rotation */
+        get: operations["getMeetingSettings"];
+        /**
+         * Save recurring agenda items and the chair rotation
+         * @description Needs the right to edit shared meetings. Each recurring item is added to every new meeting once; the chair follows the chosen chore's rotation.
+         */
+        put: operations["saveMeetingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meetings/{meetingId}": {
         parameters: {
             query?: never;
@@ -2971,6 +2994,29 @@ export interface paths {
          * @description Only when the poll allows participants to add options.
          */
         post: operations["addPollOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/polls/{pollId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a closed poll's result on
+         * @description Makes a meal in a slot or a calendar event from the winning option, or the option named. It happens once per destination, acts as me, and the destination's own permissions decide whether I may.
+         */
+        post: operations["sendPollResult"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5993,6 +6039,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display-pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A screen asks for a code to show
+         * @description Needs no sign-in. The code works once and for 15 minutes at most, and grants nothing until a group admin enters it for a registered display. The secret stays on the screen.
+         */
+        post: operations["startDisplayPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display-pairing/{pairingId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A waiting screen collects its token
+         * @description Answers waiting until a group admin has approved the code, then hands over the screen's token once. It is the only time the token is shown.
+         */
+        post: operations["claimDisplayPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a paired screen shows
+         * @description Called with the screen's own token, never an account's. Returns the screen's profile with only the tiles its viewer permissions allow.
+         */
+        get: operations["getDisplayScreen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/displays/{displayId}/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair the screen showing a code
+         * @description Needs manage_area on display. A display keeps one paired screen: pairing another replaces the first, which stops at once.
+         */
+        post: operations["pairDisplay"];
+        /**
+         * Unpair a screen and lock it
+         * @description Needs manage_area on display. The screen stops at once and the display stays registered.
+         */
+        delete: operations["unpairDisplay"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/displays/{displayId}": {
         parameters: {
             query?: never;
@@ -6220,6 +6353,28 @@ export interface paths {
          * @description Needs approve on launcher. Approving an app approves it; approving time gives those minutes for today.
          */
         post: operations["answerLauncherRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/meals/what-can-i-make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Recipes against the pantry
+         * @description Every recipe I may see, whole ones first and then those missing the fewest lines. Nothing is converted between units by guesswork, so stock held in another unit is marked unsure. Nothing is changed.
+         */
+        get: operations["whatCanIMake"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7130,6 +7285,10 @@ export interface components {
             task: boolean;
         };
         MeetingItem: {
+            /** @description The recurring item this topic came from, if any. */
+            standing: string;
+            /** @description True for a topic moved over from a skipped meeting. */
+            carried: boolean;
             id: string;
             title: string;
             text: string;
@@ -7142,8 +7301,10 @@ export interface components {
             title: string;
             scheduled: string;
             /** @enum {string} */
-            state: "planned" | "running" | "ended";
+            state: "planned" | "running" | "ended" | "skipped";
             organizer: string;
+            /** @description Membership id of whoever chairs; runs the meeting with the organizer. */
+            chair: string;
             items: components["schemas"]["MeetingItem"][];
             minutes: string;
             endedAt: string;
@@ -7176,7 +7337,28 @@ export interface components {
             title?: string;
             scheduled?: string;
             minutes?: string;
+            /** @description A manual override of who chairs. */
+            chair?: string;
             items?: components["schemas"]["MeetingItemInput"][];
+            changeId: string;
+        };
+        MeetingStanding: {
+            id?: string;
+            title: string;
+            text?: string;
+        };
+        MeetingSettings: {
+            id?: string;
+            revision: number;
+            /** @description A chore whose rotation says who chairs, or empty. */
+            chairChore: string;
+            standing: components["schemas"]["MeetingStanding"][];
+        };
+        SaveMeetingSettingsRequest: {
+            /** @description 0 when none is saved yet. */
+            baseRevision: number;
+            chairChore?: string;
+            standing: components["schemas"]["MeetingStanding"][];
             changeId: string;
         };
         MeetingChangeRequest: {
@@ -8462,6 +8644,26 @@ export interface components {
             canVote: boolean;
             /** @description Whether I may close it now. */
             canClose: boolean;
+            /** @description Where its result has been sent: meal, calendar. */
+            sentTo: string[];
+        };
+        SendPollRequest: {
+            /** @enum {string} */
+            destination: "meal" | "calendar";
+            /** @description Leave out to send the winner. */
+            optionId?: string;
+            /** @description For a meal: the day, 2026-12-25. */
+            day?: string;
+            /** @description For a meal: the slot, such as dinner. */
+            slot?: string;
+            /** @description For a calendar: which calendar. */
+            calendarId?: string;
+            /** @description For a calendar: local start, 2026-12-25T18:00:00. */
+            start?: string;
+            /** @description For a calendar: local end. */
+            end?: string;
+            /** @description For a calendar: the time zone, such as Europe/London. */
+            zone?: string;
         };
         PollList: {
             /** @description Whether I may make a poll at all. */
@@ -9514,6 +9716,54 @@ export interface components {
             profileId?: string;
             viewer: components["schemas"]["DisplayViewer"];
             canEdit: boolean;
+            paired: boolean;
+            /** Format: date-time */
+            lastSeenAt?: string;
+        };
+        DisplayPairing: {
+            id: string;
+            /** @description Eight digits, shown as two groups of four. */
+            code: string;
+            /** @description Kept by the screen; never shown or sent anywhere but the claim. */
+            secret: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ClaimDisplayPairingRequest: {
+            secret: string;
+        };
+        DisplayClaim: {
+            /** @enum {string} */
+            status: "waiting" | "paired";
+            /** @description Present once, when status is paired. */
+            token?: string;
+        };
+        PairDisplayRequest: {
+            code: string;
+        };
+        DisplayScreened: {
+            id: string;
+            name: string;
+            room: string;
+        };
+        DisplayScreenProfile: {
+            id: string;
+            /** Format: int64 */
+            version: number;
+            orientation: string;
+            textScale: number;
+            pages: components["schemas"]["DisplayPage"][];
+            rotation: components["schemas"]["DisplayRotation"];
+            schedule: components["schemas"]["DisplayRule"][];
+            dimming: components["schemas"]["DisplayDimming"];
+            timeline: components["schemas"]["DisplayTimelineBar"];
+        };
+        DisplayScreen: {
+            display: components["schemas"]["DisplayScreened"];
+            profile?: components["schemas"]["DisplayScreenProfile"];
+            viewer: components["schemas"]["DisplayViewer"];
+            /** Format: date-time */
+            at: string;
         };
         DisplayList: {
             displays: components["schemas"]["Display"][];
@@ -9735,6 +9985,27 @@ export interface components {
         };
         AnswerLauncherRequest: {
             approve: boolean;
+        };
+        MealMissingLine: {
+            name: string;
+            /** Format: double */
+            quantity?: number;
+            unit?: string;
+            toTaste?: boolean;
+            /** Format: double */
+            have: number;
+            unsure?: boolean;
+        };
+        MealCookable: {
+            recipeId: string;
+            title: string;
+            servings: number;
+            total: number;
+            missing: components["schemas"]["MealMissingLine"][];
+            unsure: number;
+        };
+        MealCookableList: {
+            recipes: components["schemas"]["MealCookable"][];
         };
         PlacePoint: {
             /** Format: double */
@@ -13291,6 +13562,99 @@ export interface operations {
             };
             /** @description No such group or meeting, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup (empty until saved). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettings"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or the tool is switched off. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMeetingSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The setup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettings"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or the tool is switched off. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19326,6 +19690,78 @@ export interface operations {
                 };
             };
             /** @description The poll has closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sendPollResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendPollRequest"];
+            };
+        };
+        responses: {
+            /** @description The poll, now listing where its result went. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Poll"];
+                };
+            };
+            /** @description Invalid input, or the poll has not closed or has no single winner. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed here or at the destination. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or poll, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Its result has already been sent there. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29598,6 +30034,208 @@ export interface operations {
             };
         };
     };
+    startDisplayPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code and the screen's secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayPairing"];
+                };
+            };
+            /** @description Too many screens are waiting. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    claimDisplayPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pairingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimDisplayPairingRequest"];
+            };
+        };
+        responses: {
+            /** @description Waiting or paired. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayClaim"];
+                };
+            };
+            /** @description That code does not work (unknown, expired, used or cancelled). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayScreen"];
+                };
+            };
+            /** @description This screen is not paired, so it shows a neutral clock. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    pairDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairDisplayRequest"];
+            };
+        };
+        responses: {
+            /** @description Paired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description That code does not work. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such display. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unpairDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unpaired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such display. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getDisplay: {
         parameters: {
             query?: never;
@@ -30558,6 +31196,67 @@ export interface operations {
             };
             /** @description The rules changed since the version sent, or Screen time is off. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    whatCanIMake: {
+        parameters: {
+            query?: {
+                /** @description Work out every recipe for this many servings. Left out means each recipe as saved. */
+                servings?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealCookableList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

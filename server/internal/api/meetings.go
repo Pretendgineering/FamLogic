@@ -23,6 +23,8 @@ type MeetingService interface {
 	Preview(ctx context.Context, a records.Actor, id string) (meetings.Preview, error)
 	End(ctx context.Context, a records.Actor, id string, accept []string, changeID string) (meetings.Meeting, error)
 	Delete(ctx context.Context, a records.Actor, id string) error
+	Settings(ctx context.Context, a records.Actor) (meetings.Settings, error)
+	SaveSettings(ctx context.Context, a records.Actor, base int, in meetings.SettingsInput, changeID string) (meetings.Settings, error)
 }
 
 func apiMeeting(m meetings.Meeting) Meeting {
@@ -32,9 +34,9 @@ func apiMeeting(m meetings.Meeting) Meeting {
 		for _, j := range it.Jobs {
 			jobs = append(jobs, MeetingJob{Id: j.ID, Text: j.Text, Assignee: j.Assignee, Due: j.Due, Task: j.Task})
 		}
-		items = append(items, MeetingItem{Id: it.ID, Title: it.Title, Text: it.Text, Notes: it.Notes, Jobs: jobs})
+		items = append(items, MeetingItem{Id: it.ID, Title: it.Title, Text: it.Text, Notes: it.Notes, Jobs: jobs, Standing: it.Standing, Carried: it.Carried})
 	}
-	return Meeting{Id: m.ID, Revision: m.Revision, Title: m.Title, Scheduled: m.Scheduled, State: MeetingState(m.State), Organizer: m.Organizer,
+	return Meeting{Id: m.ID, Revision: m.Revision, Title: m.Title, Scheduled: m.Scheduled, State: MeetingState(m.State), Organizer: m.Organizer, Chair: m.Chair,
 		Items: items, Minutes: m.Minutes, EndedAt: m.EndedAt, Can: nonNil(m.Can)}
 }
 
@@ -143,6 +145,48 @@ func meetingRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MeetingService
 		}
 		writeJSON(w, http.StatusCreated, apiMeeting(m))
 	}))
+	mux.HandleFunc("GET "+base+"/settings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		set, err := ms.Settings(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMeetingSettings(set))
+	}))
+	mux.HandleFunc("PUT "+base+"/settings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SaveMeetingSettingsRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := meetings.SettingsInput{Standing: []meetings.Standing{}}
+		if in.ChairChore != nil {
+			c.ChairChore = *in.ChairChore
+		}
+		for _, st := range in.Standing {
+			x := meetings.Standing{Title: st.Title}
+			if st.Id != nil {
+				x.ID = *st.Id
+			}
+			if st.Text != nil {
+				x.Text = *st.Text
+			}
+			c.Standing = append(c.Standing, x)
+		}
+		set, err := ms.SaveSettings(r.Context(), a, in.BaseRevision, c, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMeetingSettings(set))
+	}))
 	mux.HandleFunc("GET "+base+"/{meetingId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
 		if !ok {
@@ -164,7 +208,7 @@ func meetingRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MeetingService
 		if !decode(w, r, &in) {
 			return
 		}
-		e := meetings.Edit{Title: in.Title, Scheduled: in.Scheduled, Minutes: in.Minutes}
+		e := meetings.Edit{Title: in.Title, Scheduled: in.Scheduled, Minutes: in.Minutes, Chair: in.Chair}
 		if in.Items != nil {
 			items := meetingItemsIn(in.Items)
 			e.Items = &items
@@ -247,4 +291,18 @@ func meetingRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MeetingService
 		}
 		writeJSON(w, http.StatusOK, apiMeeting(m))
 	}))
+}
+
+func apiMeetingSettings(s meetings.Settings) MeetingSettings {
+	std := make([]MeetingStanding, 0, len(s.Standing))
+	for _, x := range s.Standing {
+		id, text := x.ID, x.Text
+		std = append(std, MeetingStanding{Id: &id, Title: x.Title, Text: &text})
+	}
+	out := MeetingSettings{Revision: s.Revision, ChairChore: s.ChairChore, Standing: std}
+	if s.ID != "" {
+		id := s.ID
+		out.Id = &id
+	}
+	return out
 }

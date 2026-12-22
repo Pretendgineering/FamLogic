@@ -36,6 +36,7 @@ let renewals = [];
 let meeting = null;
 let rev = 1;
 const calls = [];
+let settings = { revision: 0, chairChore: '', standing: [] };
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -53,19 +54,27 @@ await page.route('**/v1/**', (route) => {
   if (p === '/v1/groups/g1/home/starters') return route.abort();
   if (p === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, suspended: false }, { membershipId: 'm2', displayName: 'Mo', isGroupAdmin: false, suspended: false }] });
   if (p === '/v1/groups/g1/tools') return json({ tools: [{ id: 'meeting', label: 'Family meetings', description: 'An agenda.', available: true, enabled: true, hidden: false }] });
+  if (p === '/v1/groups/g1/polls') return json({ polls: [], canMake: true });
   const base = '/v1/groups/g1/meetings';
+  if (p === base + '/settings' && req.method() === 'GET') return json(settings);
+  if (p === base + '/settings' && req.method() === 'PUT') {
+    calls.push(`settings ${body.standing.map((x) => x.title).join('|')} chore=${body.chairChore}`);
+    settings = { id: 'ms1', revision: settings.revision + 1, chairChore: body.chairChore ?? '', standing: body.standing.map((x, n) => ({ id: x.id ?? 'st' + n, title: x.title, text: '' })) };
+    return json(settings);
+  }
+  if (p === '/v1/groups/g1/chores/occurrences') return json({ occurrences: [{ id: 'o1', choreId: 'c1', title: 'Take out the trash', key: 'k', status: 'open', startsAt: '', dueAt: '', opensAt: '' }] });
   const can = () => (meeting && meeting.state === 'ended' ? [] : ['run', 'volunteer']);
   const out = () => ({ ...meeting, revision: rev, can: can() });
   if (p === base && req.method() === 'GET') return json({ meetings: meeting ? [out()] : [] });
   if (p === base && req.method() === 'POST') {
     calls.push(`create ${body.title} ${body.items.map((i) => i.title).join('|')}`);
-    meeting = { id: 'mt1', title: body.title, scheduled: body.scheduled ?? '', state: 'planned', organizer: 'm1', minutes: '', endedAt: '', items: body.items.map((i, n) => ({ id: 'i' + n, title: i.title, text: '', notes: '', jobs: [] })) };
+    meeting = { id: 'mt1', title: body.title, scheduled: body.scheduled ?? '', state: 'planned', organizer: 'm1', chair: 'm1', minutes: '', endedAt: '', items: body.items.map((i, n) => ({ id: 'i' + n, title: i.title, text: '', notes: '', jobs: [], standing: '', carried: false })) };
     return json(out(), 201);
   }
   if (p === base + '/mt1/start') { calls.push('start'); meeting.state = 'running'; rev++; return json(out()); }
   if (p === base + '/mt1' && req.method() === 'PUT') {
     calls.push(`update ${body.items ? 'items' : ''}${body.minutes ?? ''}`);
-    if (body.items) meeting.items = body.items.map((i) => ({ id: i.id, title: i.title, text: i.text ?? '', notes: i.notes ?? '', jobs: (i.jobs ?? []).map((j, n) => ({ id: j.id ?? 'j' + n, text: j.text, assignee: j.assignee ?? '', due: '', task: false })) }));
+    if (body.items) meeting.items = body.items.map((i) => ({ id: i.id, title: i.title, text: i.text ?? '', notes: i.notes ?? '', standing: '', carried: false, jobs: (i.jobs ?? []).map((j, n) => ({ id: j.id ?? 'j' + n, text: j.text, assignee: j.assignee ?? '', due: '', task: false })) }));
     if (body.minutes !== undefined) meeting.minutes = body.minutes;
     rev++;
     return json(out());
@@ -86,6 +95,7 @@ await dlg.getByLabel('Topics, one on each line').fill('Holiday chores\nMoney for
 await dlg.locator('button:has-text("Plan it")').click();
 await box.locator('h3:text("Holiday chores")').waitFor();
 check(calls.includes('create Sunday meeting Holiday chores|Money for the trip'), `calls: ${calls}`);
+await box.locator('text=Chair: Robin').waitFor();
 await box.locator('button:has-text("Start the meeting")').click();
 await box.getByLabel('Add a job').fill('Wash the car');
 await box.locator('button:has-text("Add job")').click();
@@ -93,6 +103,7 @@ await box.locator('li:has-text("Wash the car")').waitFor();
 await box.locator('li:has-text("Wash the car") button:has-text("I\'ll do it")').click();
 await box.locator('li:has-text("Wash the car"):has-text("Robin")').waitFor();
 check(calls.includes('volunteer true'), `calls: ${calls}`);
+await box.locator('button:has-text("Make a poll")').waitFor();
 if (shots) await box.screenshot({ path: path.join(shots, 'meetings-run-phone.png') });
 await box.locator('button:has-text("Next topic")').click();
 await box.locator('h3:text("Money for the trip")').waitFor();
@@ -102,6 +113,18 @@ if (shots) await dlg.screenshot({ path: path.join(shots, 'meetings-finish-phone.
 await dlg.locator('button:has-text("Close the meeting")').click();
 await box.locator('text=Finished').waitFor();
 check(calls.includes('end j0'), `calls: ${calls}`);
+
+// Recurring topics and the rotating chair are set up from the list.
+await box.locator('button:has-text("Back to meetings")').click();
+await box.locator('button:has-text("Set up")').click();
+await dlg.getByLabel('Topics for every meeting, one on each line').fill('Week ahead\nMoney');
+await dlg.getByLabel("Chair follows this chore's rotation").selectOption('c1');
+if (shots) await dlg.screenshot({ path: path.join(shots, 'meetings-setup-phone.png') });
+await dlg.locator('button:has-text("Save")').click();
+await dlg.waitFor({ state: 'detached' });
+check(calls.includes('settings Week ahead|Money chore=c1'), `calls: ${calls}`);
+await box.locator('button:has-text("Set up")').click();
+check((await dlg.getByLabel('Topics for every meeting, one on each line').inputValue()) === 'Week ahead\nMoney', 'the saved topics come back');
 
 await browser.close();
 server.close();
