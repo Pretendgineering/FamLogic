@@ -214,6 +214,17 @@ class ServerRoundTripTest {
         val routineBook = b.routines.book(gid, groups.single().membershipId)
         assertTrue(routineBook.runs.isEmpty() && routineBook.bank.isEmpty())
         assertTrue(routineBook.canManage)
+        // Profiles: a pet card, a section on it, one care log (a second one at once asks first), and deletion.
+        val pr = b.profiles
+        val pet = pr.create(gid, org.famlogic.core.profiles.CardForm(name = "Biscuit", species = "Dog"))
+        assertTrue(pr.list(gid).any { it.id == pet.id })
+        pr.addSection(gid, pet.id, org.famlogic.core.api.models.ProfileKind.feeding, "", listOf("Feeding times" to "Morning and evening"))
+        assertEquals("Morning and evening", pr.detail(gid, pet.id).sections.single().fields.single().value)
+        assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Logged)
+        assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Recent)
+        assertEquals(1, pr.care(gid, pet.id).size)
+        pr.delete(gid, pet.id)
+        assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
             org.famlogic.core.api.models.CalendarShareRule("*", level = org.famlogic.core.api.models.CalendarShareRule.Level.view),
