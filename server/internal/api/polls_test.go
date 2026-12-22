@@ -98,6 +98,8 @@ func TestPollsOnFeedPost(t *testing.T) {
 	_ = json.Unmarshal(do(h, "GET", g+"/polls?hostId="+post.Id, fx.ct.Token, nil).Body.Bytes(), &list)
 	if len(list.Polls) != 1 {
 		t.Fatalf("%d polls", len(list.Polls))
+	}
+}
 
 type fakeDest struct{ calls int }
 
