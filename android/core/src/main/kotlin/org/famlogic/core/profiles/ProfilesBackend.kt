@@ -53,6 +53,10 @@ interface ProfilesBackend {
     suspend fun makeCareCard(groupId: String, profileId: String, recipient: String, template: String, picks: List<org.famlogic.core.api.models.CareCardPick>, days: Int, allowPrint: Boolean): MadeCareCard
     suspend fun lookAtCareCard(groupId: String, card: org.famlogic.core.api.models.CareCard): CareLook
     suspend fun stopCareCard(groupId: String, cardId: String)
+    /** Give a card a photo (a square JPEG, already cropped), or take it off with null. Returns the card after the change. */
+    suspend fun setPhoto(groupId: String, current: Profile, jpeg: ByteArray?): Profile
+    /** The stored picture for a photo id, or null if it cannot be fetched. */
+    suspend fun photo(groupId: String, blobId: String): ByteArray?
 }
 
 /** A card just made: [link] is shown once, because the server keeps only a fingerprint of the secret. */
@@ -79,11 +83,14 @@ object NoProfilesBackend : ProfilesBackend {
     override suspend fun makeCareCard(groupId: String, profileId: String, recipient: String, template: String, picks: List<org.famlogic.core.api.models.CareCardPick>, days: Int, allowPrint: Boolean) = none()
     override suspend fun lookAtCareCard(groupId: String, card: org.famlogic.core.api.models.CareCard) = none()
     override suspend fun stopCareCard(groupId: String, cardId: String) = none()
+    override suspend fun setPhoto(groupId: String, current: Profile, jpeg: ByteArray?) = none()
+    override suspend fun photo(groupId: String, blobId: String): ByteArray? = null
 }
 
 class ApiProfilesBackend(private val baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : ProfilesBackend {
     private val api = ProfilesApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
+    private val files = org.famlogic.core.api.apis.FilesApi(baseUrl, client)
     private val conflict = org.famlogic.core.api.infrastructure.Serializer.moshi.adapter(PetCareConflict::class.java)
 
 
@@ -162,4 +169,20 @@ class ApiProfilesBackend(private val baseUrl: String, client: Call.Factory = Api
     } catch (e: IOException) {
         throw offline()
     }
+
+    override suspend fun setPhoto(groupId: String, current: Profile, jpeg: ByteArray?) = guarded {
+        val blobId = if (jpeg == null) "" else {
+            val f = java.io.File.createTempFile("photo", ".jpg")
+            try {
+                f.writeBytes(jpeg)
+                files.uploadBlob(groupId, "profile_photo", f, "photo.jpg").id
+            } finally { f.delete() }
+        }
+        api.setProfilePhoto(groupId, current.id, org.famlogic.core.api.models.SetProfilePhotoRequest(baseRevision = current.revision, blobId = blobId, changeId = newChangeId()))
+    }
+
+    override suspend fun photo(groupId: String, blobId: String): ByteArray? = try {
+        val f = files.downloadBlob(groupId, blobId)
+        try { f.readBytes() } finally { f.delete() }
+    } catch (e: Exception) { null }
 }

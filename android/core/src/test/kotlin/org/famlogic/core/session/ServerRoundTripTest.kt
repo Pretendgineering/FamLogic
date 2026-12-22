@@ -228,6 +228,12 @@ class ServerRoundTripTest {
         assertEquals("Morning and evening", pr.detail(gid, pet.id).sections.single().fields.single().value)
         assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Logged)
         assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Recent)
+        // A square photo is kept, comes back byte for byte, and can be taken off again.
+        val jpeg = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+        val withPhoto = pr.setPhoto(gid, pet, jpeg)
+        assertTrue(withPhoto.photo.isNotEmpty())
+        assertTrue(pr.photo(gid, withPhoto.photo)!!.contentEquals(jpeg))
+        assertEquals("", pr.setPhoto(gid, withPhoto, null).photo)
         assertEquals(1, pr.care(gid, pet.id).size)
         pr.delete(gid, pet.id)
         assertTrue(pr.list(gid).none { it.id == pet.id })

@@ -35,6 +35,8 @@ data class ProfilesState(
     val editingSection: SectionEditing? = null,
     val busy: Boolean = false,
     val error: String = "",
+    /** Pictures already fetched, by photo id; a card whose photo is not here shows its emoji or letter. */
+    val photos: Map<String, ByteArray> = emptyMap(),
 ) {
     val people get() = list.filter { it.species.isEmpty() }
     val pets get() = list.filter { it.species.isNotEmpty() }
@@ -108,6 +110,42 @@ class ProfilesModel(
                 _state.update { it.copy(open = d, care = care, recent = null, error = "") }
             } catch (e: ShellProblem) {
                 fail(e, "Could not open this profile.")
+            }
+        }
+    }
+
+    private val asked = mutableSetOf<String>()
+
+    /** Fetch a card's picture once (the server keeps each photo under its own id, so it never changes). */
+    fun loadPhoto(p: Profile) {
+        val g = groupId ?: return
+        val id = p.photo
+        if (id.isEmpty() || id in _state.value.photos || !asked.add(id)) return
+        scope.launch {
+            val bytes = backend()?.photo(g, id)
+            if (bytes == null) asked.remove(id) else _state.update { it.copy(photos = it.photos + (id to bytes)) }
+        }
+    }
+
+    /** Keep a new square photo (or take it off with null) at once, apart from the rest of the card. */
+    fun keepPhoto(p: Profile, jpeg: ByteArray?) {
+        val g = groupId ?: return
+        _state.update { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val saved = b.setPhoto(g, p, jpeg)
+                _state.update { s ->
+                    s.copy(
+                        busy = false,
+                        editingCard = s.editingCard?.takeIf { it.profile?.id == saved.id }?.copy(profile = saved),
+                        list = s.list.map { if (it.id == saved.id) saved else it },
+                        open = s.open?.takeIf { it.profile.id == saved.id }?.copy(profile = saved) ?: s.open,
+                    )
+                }
+                load()
+            } catch (e: ShellProblem) {
+                fail(e, "Could not keep this photo.")
             }
         }
     }
