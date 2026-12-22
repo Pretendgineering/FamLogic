@@ -262,6 +262,27 @@
       ]
     },
     {
+      "id": "timelines",
+      "label": "Timelines",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "assign",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "wakeclock",
+      "label": "Wake Up Clock",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -305,6 +326,16 @@
           "delete_own",
           "restore"
         ],
+        "chores": [
+          "view",
+          "complete",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "assign",
+          "delete_own",
+          "restore"
+        ],
         "tasks": [
           "view",
           "complete",
@@ -315,15 +346,6 @@
           "assign",
           "delete_own",
           "restore"
-        ],
-        "tools": [
-          "view"
-        ],
-        "timers": [
-          "view",
-          "create_personal",
-          "create_shared",
-          "edit_shared"
         ],
         "profiles": [
           "view",
@@ -358,16 +380,6 @@
           "adjust",
           "manage_catalog"
         ],
-        "chores": [
-          "view",
-          "complete",
-          "create_shared",
-          "edit_own",
-          "edit_shared",
-          "assign",
-          "delete_own",
-          "restore"
-        ],
         "shopping": [
           "view",
           "interact",
@@ -377,6 +389,26 @@
           "share",
           "delete_own",
           "restore"
+        ],
+        "tools": [
+          "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
+        ],
+        "timelines": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "assign"
+        ],
+        "wakeclock": [
+          "view",
+          "create_shared",
+          "edit_shared"
         ],
         "steward": [
           "interact"
@@ -406,6 +438,13 @@
           "delete_own",
           "restore"
         ],
+        "chores": [
+          "view",
+          "complete",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "tasks": [
           "view",
           "complete",
@@ -413,13 +452,6 @@
           "edit_own",
           "delete_own",
           "restore"
-        ],
-        "tools": [
-          "view"
-        ],
-        "timers": [
-          "view",
-          "create_personal"
         ],
         "profiles": [
           "view",
@@ -434,19 +466,26 @@
           "view",
           "request"
         ],
-        "chores": [
-          "view",
-          "complete",
-          "edit_own",
-          "delete_own",
-          "restore"
-        ],
         "shopping": [
           "view",
           "interact",
           "edit_own",
           "delete_own",
           "restore"
+        ],
+        "tools": [
+          "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal"
+        ],
+        "timelines": [
+          "view",
+          "create_personal"
+        ],
+        "wakeclock": [
+          "view"
         ],
         "steward": [
           "interact"
@@ -471,16 +510,13 @@
           "view",
           "interact"
         ],
-        "tasks": [
+        "chores": [
           "view",
           "complete"
         ],
-        "tools": [
-          "view"
-        ],
-        "timers": [
+        "tasks": [
           "view",
-          "create_personal"
+          "complete"
         ],
         "profiles": [
           "view",
@@ -495,13 +531,22 @@
           "view",
           "request"
         ],
-        "chores": [
-          "view",
-          "complete"
-        ],
         "shopping": [
           "view",
           "interact"
+        ],
+        "tools": [
+          "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal"
+        ],
+        "timelines": [
+          "view"
+        ],
+        "wakeclock": [
+          "view"
         ],
         "steward": [
           "interact"
@@ -522,16 +567,13 @@
         "board": [
           "view"
         ],
-        "tasks": [
+        "chores": [
           "view",
           "complete"
         ],
-        "tools": [
-          "view"
-        ],
-        "timers": [
+        "tasks": [
           "view",
-          "create_personal"
+          "complete"
         ],
         "profiles": [
           "view"
@@ -543,11 +585,20 @@
           "view",
           "request"
         ],
-        "chores": [
-          "view",
-          "complete"
-        ],
         "shopping": [
+          "view"
+        ],
+        "tools": [
+          "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal"
+        ],
+        "timelines": [
+          "view"
+        ],
+        "wakeclock": [
           "view"
         ]
       }
@@ -565,6 +616,10 @@
           "view",
           "interact"
         ],
+        "chores": [
+          "view",
+          "complete"
+        ],
         "tasks": [
           "view",
           "complete",
@@ -572,13 +627,6 @@
           "edit_own",
           "delete_own",
           "restore"
-        ],
-        "tools": [
-          "view"
-        ],
-        "timers": [
-          "view",
-          "create_personal"
         ],
         "profiles": [
           "view",
@@ -593,13 +641,23 @@
           "view",
           "request"
         ],
-        "chores": [
-          "view",
-          "complete"
-        ],
         "shopping": [
           "view",
           "interact"
+        ],
+        "tools": [
+          "view"
+        ],
+        "timers": [
+          "view",
+          "create_personal"
+        ],
+        "timelines": [
+          "view",
+          "create_personal"
+        ],
+        "wakeclock": [
+          "view"
         ]
       }
     },
