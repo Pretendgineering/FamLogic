@@ -384,6 +384,7 @@ class ServerRoundTripTest {
         mealsRoundTrip(b, gid, mine)
         renewalsAndDocumentsRoundTrip(b, gid)
         boardRoundTrip(b, gid, mine)
+        pantryRoundTrip(b, gid)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -546,5 +547,20 @@ class ServerRoundTripTest {
         assertTrue(bd.notices(gid, board.id).isEmpty())
         bd.deleteBoard(gid, board.id)
         assertTrue(bd.boards(gid).boards.isEmpty())
+    }
+
+    private suspend fun pantryRoundTrip(b: ApiBackend, gid: String) {
+        val p = b.pantry
+        assertTrue(p.items(gid).isEmpty())
+        p.add(gid, org.famlogic.core.api.models.AddPantryItemRequest("Pasta", "g", "cupboard"))
+        val pasta = p.items(gid).single()
+        assertEquals(0.0, pasta.quantity, 0.0)
+        p.purchase(gid, org.famlogic.core.api.models.PurchaseLine("Pasta", 500.0, "g"))
+        assertEquals(500.0, p.items(gid).single().quantity, 0.0)
+        p.adjust(gid, pasta.id, org.famlogic.core.api.models.AdjustPantryRequest(-100.0, org.famlogic.core.api.models.AdjustPantryRequest.Reason.used))
+        assertEquals(400.0, p.items(gid).single().quantity, 0.0)
+        assertTrue(p.history(gid, pasta.id).size >= 2)
+        p.retire(gid, pasta.id)
+        assertTrue(p.items(gid).isEmpty())
     }
 }
