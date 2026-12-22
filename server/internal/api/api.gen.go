@@ -2890,6 +2890,11 @@ type AdjustStarsRequest struct {
 	Reason   string `json:"reason"`
 }
 
+// AnswerLauncherRequest defines model for AnswerLauncherRequest.
+type AnswerLauncherRequest struct {
+	Approve bool `json:"approve"`
+}
+
 // AnswerRoutineHelpRequest defines model for AnswerRoutineHelpRequest.
 type AnswerRoutineHelpRequest struct {
 	ExtraSecs *int `json:"extraSecs,omitempty"`
@@ -2918,6 +2923,17 @@ type AppPasswordCreated struct {
 // AppPasswordList defines model for AppPasswordList.
 type AppPasswordList struct {
 	AppPasswords []AppPassword `json:"appPasswords"`
+}
+
+// AskLauncherRequest defines model for AskLauncherRequest.
+type AskLauncherRequest struct {
+	App *string `json:"app,omitempty"`
+
+	// Kind app or time.
+	Kind    string  `json:"kind"`
+	Label   *string `json:"label,omitempty"`
+	Minutes *int    `json:"minutes,omitempty"`
+	Note    *string `json:"note,omitempty"`
 }
 
 // AssignTaskRequest defines model for AssignTaskRequest.
@@ -4969,6 +4985,230 @@ type JoinWithInvitationResponse struct {
 	Token      string          `json:"token"`
 }
 
+// LauncherAppRule defines model for LauncherAppRule.
+type LauncherAppRule struct {
+	// Access allowed, blocked or approval.
+	Access       string              `json:"access"`
+	App          string              `json:"app"`
+	Conditions   *LauncherConditions `json:"conditions,omitempty"`
+	DailyMinutes *int                `json:"dailyMinutes,omitempty"`
+	Label        *string             `json:"label,omitempty"`
+	Windows      *[]LauncherWindow   `json:"windows,omitempty"`
+}
+
+// LauncherBedtime defines model for LauncherBedtime.
+type LauncherBedtime struct {
+	Enabled         bool `json:"enabled"`
+	End             int  `json:"end"`
+	Start           int  `json:"start"`
+	WindDownMinutes int  `json:"windDownMinutes"`
+}
+
+// LauncherCondition defines model for LauncherCondition.
+type LauncherCondition struct {
+	// Kind timeline_block, wake or responsibility.
+	Kind string `json:"kind"`
+
+	// Label timeline_block: the block the person must be in; empty means any block.
+	Label *string `json:"label,omitempty"`
+
+	// RespId Empty means every one of that kind due today.
+	RespId *string `json:"respId,omitempty"`
+
+	// RespKind responsibility: routine, task, chore or checklist.
+	RespKind *string `json:"respKind,omitempty"`
+
+	// State wake: up, nearly or stay.
+	State *string `json:"state,omitempty"`
+}
+
+// LauncherConditions defines model for LauncherConditions.
+type LauncherConditions struct {
+	Items []LauncherCondition `json:"items"`
+
+	// Mode all or any.
+	Mode string `json:"mode"`
+}
+
+// LauncherDecision defines model for LauncherDecision.
+type LauncherDecision struct {
+	Allowed          bool              `json:"allowed"`
+	App              string            `json:"app"`
+	Essential        *bool             `json:"essential,omitempty"`
+	Reasons          *[]LauncherReason `json:"reasons,omitempty"`
+	RemainingMinutes *int              `json:"remainingMinutes,omitempty"`
+}
+
+// LauncherDevice defines model for LauncherDevice.
+type LauncherDevice struct {
+	CanEdit bool   `json:"canEdit"`
+	Id      string `json:"id"`
+
+	// Level What the device can enforce: hide a shortcut, launch (block a launch through FamLogic) or device (system-level).
+	Level   string `json:"level"`
+	Managed bool   `json:"managed"`
+
+	// Mode standard, easy or car.
+	Mode      string  `json:"mode"`
+	Name      string  `json:"name"`
+	SubjectId *string `json:"subjectId,omitempty"`
+
+	// Zone An IANA time zone.
+	Zone string `json:"zone"`
+}
+
+// LauncherDeviceList defines model for LauncherDeviceList.
+type LauncherDeviceList struct {
+	Devices []LauncherDevice `json:"devices"`
+}
+
+// LauncherEvaluateRequest defines model for LauncherEvaluateRequest.
+type LauncherEvaluateRequest struct {
+	Apps []string `json:"apps"`
+
+	// Usage Minutes used per app so far today.
+	Usage *map[string]int `json:"usage,omitempty"`
+}
+
+// LauncherEvaluation defines model for LauncherEvaluation.
+type LauncherEvaluation struct {
+	At        time.Time          `json:"at"`
+	Decisions []LauncherDecision `json:"decisions"`
+	Device    LauncherDevice     `json:"device"`
+	Facts     LauncherFacts      `json:"facts"`
+	Global    LauncherGlobal     `json:"global"`
+	Grants    []LauncherGrant    `json:"grants"`
+
+	// Level Repeats what the device can enforce so every screen says it plainly.
+	Level  string             `json:"level"`
+	Policy LauncherPolicyView `json:"policy"`
+
+	// Used Minutes used today per app.
+	Used      map[string]int `json:"used"`
+	UsedTotal int            `json:"usedTotal"`
+}
+
+// LauncherFacts defines model for LauncherFacts.
+type LauncherFacts struct {
+	// BlockLabel The Timeline block the person is in now; absent between blocks.
+	BlockLabel    *string        `json:"blockLabel,omitempty"`
+	Resps         []LauncherResp `json:"resps"`
+	RespsKnown    bool           `json:"respsKnown"`
+	TimelineKnown bool           `json:"timelineKnown"`
+	Wake          *string        `json:"wake,omitempty"`
+}
+
+// LauncherGlobal defines model for LauncherGlobal.
+type LauncherGlobal struct {
+	Bedtime  bool `json:"bedtime"`
+	School   bool `json:"school"`
+	WindDown bool `json:"windDown"`
+}
+
+// LauncherGrant defines model for LauncherGrant.
+type LauncherGrant struct {
+	App *string `json:"app,omitempty"`
+
+	// Kind approval, temporary or extra_time.
+	Kind    string  `json:"kind"`
+	Minutes *int    `json:"minutes,omitempty"`
+	Until   *string `json:"until,omitempty"`
+}
+
+// LauncherGrantRequest defines model for LauncherGrantRequest.
+type LauncherGrantRequest struct {
+	App        *string `json:"app,omitempty"`
+	ForMinutes *int    `json:"forMinutes,omitempty"`
+	Kind       string  `json:"kind"`
+	Minutes    *int    `json:"minutes,omitempty"`
+	Reason     *string `json:"reason,omitempty"`
+}
+
+// LauncherLink defines model for LauncherLink.
+type LauncherLink struct {
+	Id    string `json:"id"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+}
+
+// LauncherPolicy defines model for LauncherPolicy.
+type LauncherPolicy struct {
+	Apps         []LauncherAppRule `json:"apps"`
+	Bedtime      LauncherBedtime   `json:"bedtime"`
+	DailyMinutes *int              `json:"dailyMinutes,omitempty"`
+
+	// Default What an app with no rule gets: allowed or blocked.
+	Default string `json:"default"`
+
+	// Essentials Always available. FamLogic, the dialer and emergency calls are always essential.
+	Essentials *[]string      `json:"essentials,omitempty"`
+	School     LauncherSchool `json:"school"`
+}
+
+// LauncherPolicyView defines model for LauncherPolicyView.
+type LauncherPolicyView struct {
+	DeviceId string         `json:"deviceId"`
+	Policy   LauncherPolicy `json:"policy"`
+	Version  int64          `json:"version"`
+}
+
+// LauncherReason defines model for LauncherReason.
+type LauncherReason struct {
+	// Code blocked, needs_approval, bedtime, school_hours, outside_allowed_times, condition or allowance_used.
+	Code string `json:"code"`
+
+	// Links Unfinished responsibilities that would unlock the app.
+	Links *[]LauncherLink `json:"links,omitempty"`
+	Words string          `json:"words"`
+}
+
+// LauncherRequest defines model for LauncherRequest.
+type LauncherRequest struct {
+	App       *string `json:"app,omitempty"`
+	CreatedAt string  `json:"createdAt"`
+
+	// Decided Empty while it waits, then approved or declined.
+	Decided   *string `json:"decided,omitempty"`
+	DeviceId  string  `json:"deviceId"`
+	Id        string  `json:"id"`
+	Kind      string  `json:"kind"`
+	Label     *string `json:"label,omitempty"`
+	Minutes   *int    `json:"minutes,omitempty"`
+	Note      *string `json:"note,omitempty"`
+	SubjectId string  `json:"subjectId"`
+}
+
+// LauncherRequestList defines model for LauncherRequestList.
+type LauncherRequestList struct {
+	Requests []LauncherRequest `json:"requests"`
+}
+
+// LauncherResp defines model for LauncherResp.
+type LauncherResp struct {
+	Done  bool   `json:"done"`
+	Id    string `json:"id"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+}
+
+// LauncherSchool defines model for LauncherSchool.
+type LauncherSchool struct {
+	AllowApps *[]string `json:"allowApps,omitempty"`
+	Days      []int     `json:"days"`
+	Enabled   bool      `json:"enabled"`
+	End       int       `json:"end"`
+	Start     int       `json:"start"`
+}
+
+// LauncherWindow defines model for LauncherWindow.
+type LauncherWindow struct {
+	Days []int `json:"days"`
+
+	// End Before start runs overnight.
+	End   int `json:"end"`
+	Start int `json:"start"`
+}
+
 // LinkMaintenanceDocumentRequest defines model for LinkMaintenanceDocumentRequest.
 type LinkMaintenanceDocumentRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -6168,6 +6408,22 @@ type SaveHomeRequest struct {
 	PageRows    int        `json:"pageRows"`
 }
 
+// SaveLauncherDeviceRequest defines model for SaveLauncherDeviceRequest.
+type SaveLauncherDeviceRequest struct {
+	Level     string  `json:"level"`
+	Managed   bool    `json:"managed"`
+	Mode      string  `json:"mode"`
+	Name      string  `json:"name"`
+	SubjectId *string `json:"subjectId,omitempty"`
+	Zone      string  `json:"zone"`
+}
+
+// SaveLauncherPolicyRequest defines model for SaveLauncherPolicyRequest.
+type SaveLauncherPolicyRequest struct {
+	Policy  LauncherPolicy `json:"policy"`
+	Version int64          `json:"version"`
+}
+
 // SaveMemberHomeRequest defines model for SaveMemberHomeRequest.
 type SaveMemberHomeRequest struct {
 	BaseVersion int64      `json:"baseVersion"`
@@ -7042,6 +7298,16 @@ type PutHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// RevokeLauncherAccessParams defines parameters for RevokeLauncherAccess.
+type RevokeLauncherAccessParams struct {
+	App *string `form:"app,omitempty" json:"app,omitempty"`
+}
+
+// ListLauncherRequestsParams defines parameters for ListLauncherRequests.
+type ListLauncherRequestsParams struct {
+	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
 // ListMaintenanceDocumentsParams defines parameters for ListMaintenanceDocuments.
 type ListMaintenanceDocumentsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -7295,6 +7561,27 @@ type PutHomeJSONRequestBody = SaveHomeRequest
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = CreateInvitationRequest
+
+// CreateLauncherDeviceJSONRequestBody defines body for CreateLauncherDevice for application/json ContentType.
+type CreateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
+
+// UpdateLauncherDeviceJSONRequestBody defines body for UpdateLauncherDevice for application/json ContentType.
+type UpdateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
+
+// EvaluateLauncherDeviceJSONRequestBody defines body for EvaluateLauncherDevice for application/json ContentType.
+type EvaluateLauncherDeviceJSONRequestBody = LauncherEvaluateRequest
+
+// GrantLauncherAccessJSONRequestBody defines body for GrantLauncherAccess for application/json ContentType.
+type GrantLauncherAccessJSONRequestBody = LauncherGrantRequest
+
+// SaveLauncherPolicyJSONRequestBody defines body for SaveLauncherPolicy for application/json ContentType.
+type SaveLauncherPolicyJSONRequestBody = SaveLauncherPolicyRequest
+
+// AskLauncherJSONRequestBody defines body for AskLauncher for application/json ContentType.
+type AskLauncherJSONRequestBody = AskLauncherRequest
+
+// AnswerLauncherRequestJSONRequestBody defines body for AnswerLauncherRequest for application/json ContentType.
+type AnswerLauncherRequestJSONRequestBody = AnswerLauncherRequest
 
 // CreateMaintenanceAssetJSONRequestBody defines body for CreateMaintenanceAsset for application/json ContentType.
 type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
