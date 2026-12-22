@@ -49,6 +49,19 @@ curl -fs -X PUT "localhost:$port/v1/groups/$gid/profiles/$(jq -r .id <<<"$prof")
 curl -fs "localhost:$port/v1/groups/$gid/blobs/$blob" -H "$auth" >"$work/photo-before"
 test -s "$work/photo-before"
 
+# A shared task, which the server mirrors as a readable note in the vault folder (it does that every 20 seconds),
+# and an album photo (a file sealed in the blob store, as every uploaded file is).
+curl -fs -X POST "localhost:$port/v1/groups/$gid/tasks" -H "$auth" -H 'content-type: application/json' \
+  -d '{"title":"Drill: buy a cedar plank","audience":{"kind":"everyone"},"changeId":"drill-3"}' >/dev/null
+album=$(curl -fs -X POST "localhost:$port/v1/groups/$gid/albums" -H "$auth" -H 'content-type: application/json' -d '{"name":"Drill album","audience":{"kind":"everyone"},"changeId":"drill-4"}' | jq -r .id)
+file=$(curl -fs -X POST "localhost:$port/v1/groups/$gid/blobs?purpose=album_photo&name=pixel.png" -H "$auth" -H 'content-type: application/octet-stream' --data-binary @"$work/pixel.png" | jq -r .id)
+curl -fs -X POST "localhost:$port/v1/groups/$gid/albums/$album/photos" -H "$auth" -H 'content-type: application/json' -d "{\"fileId\":\"$file\",\"caption\":\"Drill\",\"changeId\":\"drill-5\"}" >/dev/null
+curl -fs "localhost:$port/v1/groups/$gid/blobs/$file" -H "$auth" >"$work/album-before"
+test -s "$work/album-before"
+for _ in $(seq 80); do grep -rqs "cedar plank" "$FAMLOGIC_DATA_DIR/vault" && break; sleep 0.5; done
+grep -rqs "cedar plank" "$FAMLOGIC_DATA_DIR/vault" || { echo "FAIL: the server did not write the task note into the vault"; exit 1; }
+echo "made: a task note in the vault and an album photo"
+
 mkdir -p "$FAMLOGIC_DATA_DIR/vault/Cedar household"
 echo "- milk" >"$FAMLOGIC_DATA_DIR/vault/Cedar household/Groceries.md"
 
@@ -79,4 +92,9 @@ echo "found: the vault note"
 curl -fs "localhost:$port/v1/groups/$gid/blobs/$blob" -H "authorization: Bearer $token" >"$work/photo-after" || { echo "FAIL: the uploaded photo could not be read after the restore"; exit 1; }
 cmp "$work/photo-before" "$work/photo-after" || { echo "FAIL: the photo is not the same after the restore"; exit 1; }
 echo "found: the uploaded photo, byte for byte"
+grep -rqs "cedar plank" "$work/new/data/vault" || { echo "FAIL: the task note did not come back in the vault"; exit 1; }
+echo "found: the task note the server wrote into the vault"
+curl -fs "localhost:$port/v1/groups/$gid/blobs/$file" -H "authorization: Bearer $token" >"$work/album-after" || { echo "FAIL: the album photo could not be read after the restore"; exit 1; }
+cmp "$work/album-before" "$work/album-after" || { echo "FAIL: the album photo is not the same after the restore"; exit 1; }
+echo "found: the album photo, byte for byte"
 printf '\nRESTORE DRILL PASSED\n'
