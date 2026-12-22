@@ -64,15 +64,20 @@ const (
 	maxBody = 1 << 20
 )
 
+// methods are the verbs this door answers. Each is registered with its own
+// method so the door never clashes with the web app's catch-all route.
+var methods = []string{"OPTIONS", "PROPFIND", "REPORT", "GET", "HEAD", "PUT", "DELETE"}
+
 // Register adds the routes to a mux.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("/.well-known/caldav", func(w http.ResponseWriter, r *http.Request) {
+	toDav := func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/dav/", http.StatusMovedPermanently)
-	})
-	mux.HandleFunc("/dav/", h.serve)
-	mux.HandleFunc("/dav", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/dav/", http.StatusMovedPermanently)
-	})
+	}
+	for _, m := range methods {
+		mux.HandleFunc(m+" /dav/", h.serve)
+		mux.HandleFunc(m+" /dav", toDav)
+		mux.HandleFunc(m+" /.well-known/caldav", toDav)
+	}
 }
 
 func unauthorized(w http.ResponseWriter) {
