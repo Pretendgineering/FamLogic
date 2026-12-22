@@ -67,6 +67,7 @@ import (
 )
 
 func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(string) string) int {
+	errOut = &syncWriter{w: errOut}
 	if code, ok := backupCommand(ctx, os.Stdin, out, errOut, args, getenv); ok {
 		return code
 	}
