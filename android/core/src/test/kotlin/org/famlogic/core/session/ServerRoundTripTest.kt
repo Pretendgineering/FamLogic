@@ -441,6 +441,30 @@ class ServerRoundTripTest {
         tm.act(gid, watch.id, "cancel")
     }
 
+    // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
+    // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
+    // on again brings back exactly the same data.
+    private suspend fun toolOffRoundTrip(b: ApiBackend, gid: String) {
+        val tm = b.timers
+        b.tools.setEnabled(gid, "timers", true)
+        tm.create(gid, "Soup", false, 900, false)
+        val soup = tm.list(gid).single { it.name == "Soup" }
+        b.tools.setEnabled(gid, "timers", false)
+        fun refused(e: Throwable?): String { assertTrue("expected a refusal, got $e", e is org.famlogic.core.session.ShellProblem); return e!!.message.orEmpty() }
+        val save = refused(runCatching { tm.create(gid, "Late save", false, 60, false) }.exceptionOrNull())
+        assertTrue(save, save.contains("switched off"))
+        refused(runCatching { tm.act(gid, soup.id, "start") }.exceptionOrNull())
+        refused(runCatching { tm.lap(gid, soup.id) }.exceptionOrNull())
+        assertEquals(false, b.tools.list(gid).single { it.id == "timers" }.enabled)
+        b.tools.setEnabled(gid, "timers", true)
+        val back = tm.list(gid)
+        assertTrue(back.none { it.name == "Late save" })
+        val same = back.single { it.id == soup.id }
+        assertEquals(org.famlogic.core.api.models.Timer.State.idle, same.state)
+        assertEquals("Soup", same.name)
+        tm.act(gid, soup.id, "cancel")
+    }
+
     /** The pieces added after setup, kept in their own function so the main test stays small enough to compile. */
     private suspend fun laterPieces(b: ApiBackend, gid: String, mine: String) {
         careCardRoundTrip(b, gid)
@@ -455,6 +479,7 @@ class ServerRoundTripTest {
         pantryRoundTrip(b, gid)
         managedHomeRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
+        toolOffRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)

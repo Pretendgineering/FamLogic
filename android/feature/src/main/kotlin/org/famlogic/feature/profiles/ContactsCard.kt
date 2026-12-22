@@ -3,6 +3,7 @@ package org.famlogic.feature.profiles
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -86,8 +87,10 @@ fun ContactsCard(model: ContactsModel) {
                 for (x in s.shown) {
                     Row(Modifier.clickable { model.show(x) }.semantics { contentDescription = "Open ${x.name}" }, horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalAlignment = Alignment.CenterVertically) {
                         ContactAvatar(x, s.photos)
-                        FamText(x.name, weight = FontWeight.SemiBold)
-                        FamText(listOfNotNull(x.relationship.takeIf { it.isNotEmpty() }, "Emergency".takeIf { x.emergency }, "Only you".takeIf { !x.shared }).joinToString(" \u00B7 "), style = FamTextStyle.Hint, color = c.muted)
+                        Column(Modifier.weight(1f)) {
+                            FamText(x.name, weight = FontWeight.SemiBold)
+                            FamText(listOfNotNull(x.relationship.takeIf { it.isNotEmpty() }, "Emergency".takeIf { x.emergency }, "Only you".takeIf { !x.shared }).joinToString(" \u00B7 "), style = FamTextStyle.Hint, color = c.muted)
+                        }
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
