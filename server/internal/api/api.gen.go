@@ -3466,6 +3466,25 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HomeFeature defines model for HomeFeature.
+type HomeFeature struct {
+	Id     string           `json:"id"`
+	Jobs   []HomeFeatureJob `json:"jobs"`
+	Label  string           `json:"label"`
+	Ticked bool             `json:"ticked"`
+}
+
+// HomeFeatureJob defines model for HomeFeatureJob.
+type HomeFeatureJob struct {
+	EveryDays int    `json:"everyDays"`
+	Title     string `json:"title"`
+}
+
+// HomeFeatureList defines model for HomeFeatureList.
+type HomeFeatureList struct {
+	Features []HomeFeature `json:"features"`
+}
+
 // HomeItem defines model for HomeItem.
 type HomeItem struct {
 	Col int `json:"col"`
@@ -4450,6 +4469,12 @@ type SetGroupAdminRequest struct {
 	IsGroupAdmin bool `json:"isGroupAdmin"`
 }
 
+// SetHomeFeatureRequest defines model for SetHomeFeatureRequest.
+type SetHomeFeatureRequest struct {
+	ChangeId string `json:"changeId"`
+	Ticked   bool   `json:"ticked"`
+}
+
 // SetMaintenanceRuleEnabledRequest defines model for SetMaintenanceRuleEnabledRequest.
 type SetMaintenanceRuleEnabledRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -5076,6 +5101,9 @@ type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
 
 // EditMaintenanceAssetJSONRequestBody defines body for EditMaintenanceAsset for application/json ContentType.
 type EditMaintenanceAssetJSONRequestBody = EditMaintenanceAssetRequest
+
+// SetHomeFeatureJSONRequestBody defines body for SetHomeFeature for application/json ContentType.
+type SetHomeFeatureJSONRequestBody = SetHomeFeatureRequest
 
 // AddMaintenanceReadingJSONRequestBody defines body for AddMaintenanceReading for application/json ContentType.
 type AddMaintenanceReadingJSONRequestBody = AddMaintenanceReadingRequest
