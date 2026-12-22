@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
@@ -60,7 +61,7 @@ func demoReset(dirs ...string) error {
 
 // seedDemo makes the Cedar demo family: one adult, a teenager, a child and a
 // grandparent, with a few shared tasks. Everyone is made up.
-func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *policy.Service, taskSvc *tasks.Service, now func() time.Time) error {
+func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *policy.Service, taskSvc *tasks.Service, cal *calendar.Service, now func() time.Time) error {
 	boot, err := ids.Bootstrap(ctx, identity.BootstrapInput{Username: "Jules", Password: DemoPassword, GroupName: "Cedar (demo)", DeviceName: "Demo", DeviceKind: "web"})
 	if err != nil {
 		return err
@@ -94,6 +95,28 @@ func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *p
 	} {
 		if _, err := taskSvc.Create(ctx, actor, tasks.CreateInput{Title: t.title, Due: day(t.due), Assignees: []string{member[t.who]}, ChangeID: fmt.Sprintf("demo-seed-%d", i)}); err != nil {
 			return fmt.Errorf("demo task %q: %w", t.title, err)
+		}
+	}
+	// A shared family calendar with a few events, so the calendar is not empty on first look.
+	everyone := policy.Audience{Kind: policy.AudienceEveryone}
+	c, err := cal.CreateCalendar(ctx, actor, calendar.CalendarInput{Name: "Family", Color: calendar.Palette[0], Audience: &everyone, ChangeID: "demo-cal"})
+	if err != nil {
+		return fmt.Errorf("demo calendar: %w", err)
+	}
+	at := func(days, hour int) string {
+		n := now()
+		return time.Date(n.Year(), n.Month(), n.Day()+days, hour, 0, 0, 0, time.UTC).Format("2006-01-02T15:04:05")
+	}
+	for i, e := range []struct {
+		title, rule string
+		days, hour  int
+	}{
+		{"Picnic in the park", "", 3, 11},
+		{"Soccer practice", "FREQ=WEEKLY", 1, 16},
+		{"Pat's visit", "", 5, 14},
+	} {
+		if _, err := cal.CreateEvent(ctx, actor, calendar.EventInput{CalendarID: c.ID, Title: e.title, Start: at(e.days, e.hour), End: at(e.days, e.hour+2), Zone: "UTC", Rule: e.rule, Audience: &everyone, ChangeID: fmt.Sprintf("demo-event-%d", i)}); err != nil {
+			return fmt.Errorf("demo event %q: %w", e.title, err)
 		}
 	}
 	return nil
