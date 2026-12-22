@@ -22,7 +22,13 @@ import org.famlogic.core.ui.FamTextStyle
 /** Tools: a Group Admin switches each on for the group; anyone can hide their own shortcut. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ToolsCard(model: ToolsModel, timers: org.famlogic.core.timers.TimersModel? = null) {
+fun ToolsCard(
+    model: ToolsModel,
+    timers: org.famlogic.core.timers.TimersModel? = null,
+    timelines: org.famlogic.core.timelines.TimelinesModel? = null,
+    wake: org.famlogic.core.wake.WakeModel? = null,
+    me: String = "",
+) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     var opened by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
@@ -34,9 +40,14 @@ fun ToolsCard(model: ToolsModel, timers: org.famlogic.core.timers.TimersModel? =
             FamText(t.description, style = FamTextStyle.Hint, color = c.muted)
             FamText(ToolWords.whatItDoes(t, s.admin), style = FamTextStyle.Hint, color = c.muted)
             ToolWords.shortcutNote(t).takeIf { it.isNotEmpty() }?.let { FamText(it, style = FamTextStyle.Hint, color = c.muted) }
-            if (t.enabled && t.id == "timers" && timers != null) {
+            val panel = t.enabled && ((t.id == "timers" && timers != null) || (t.id == "timelines" && timelines != null) || (t.id == "wake" && wake != null))
+            if (panel) {
                 FamButton(if (opened == t.id) "Close ${t.label}" else "Open ${t.label}", { opened = if (opened == t.id) "" else t.id }, kind = ButtonKind.Secondary)
-                if (opened == t.id) org.famlogic.feature.timers.TimersPanel(timers)
+                if (opened == t.id) when (t.id) {
+                    "timers" -> org.famlogic.feature.timers.TimersPanel(timers!!)
+                    "timelines" -> org.famlogic.feature.timelines.TimelinesPanel(timelines!!, me)
+                    else -> org.famlogic.feature.wake.WakePanel(wake!!, me)
+                }
             }
             if (t.available) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 if (s.admin) FamButton(if (t.enabled) "Switch off ${t.label}" else "Switch on ${t.label}", { model.setEnabled(t, !t.enabled) }, kind = if (t.enabled) ButtonKind.Secondary else ButtonKind.Primary, enabled = s.busy.isEmpty())
