@@ -1,0 +1,222 @@
+package profiles
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+)
+
+func sp(s string) *string { return &s }
+
+func TestCardWithoutAccountAndFieldPermissions(t *testing.T) {
+	f, ctx := newFx(t)
+	// A grown-up writes a card for a baby with no account.
+	pip, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip", Birthday: "2026-03-02", Emoji: "🐣"}, ChangeID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pip.Member != "" || pip.Name != "Pip" {
+		t.Fatalf("card = %+v", pip)
+	}
+	// Everyone reads it; a young child cannot change it.
+	list, err := f.t.List(ctx, f.casey)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list = %v %v", list, err)
+	}
+	if _, err := f.t.Edit(ctx, f.casey, pip.ID, 1, EditInput{Name: sp("Pippa")}, "c2"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("child edit: %v", err)
+	}
+	// A teenager may write only their own card.
+	if _, err := f.t.Create(ctx, f.mo, CreateInput{CardInput: CardInput{Name: "Pop"}, ChangeID: "c3"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("teen card for nobody: %v", err)
+	}
+	mo, err := f.t.Create(ctx, f.mo, CreateInput{CardInput: CardInput{Name: "Mo", Pronouns: "they/them"}, Member: f.moMem, ChangeID: "c4"})
+	if err != nil || !mo.Mine {
+		t.Fatalf("own card: %+v %v", mo, err)
+	}
+	if _, err := f.t.Create(ctx, f.mo, CreateInput{CardInput: CardInput{Name: "Mo again"}, Member: f.moMem, ChangeID: "c5"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("second card for one person: %v", err)
+	}
+	if _, err := f.t.Edit(ctx, f.mo, mo.ID, 1, EditInput{Emoji: sp("🎸")}, "c6"); err != nil {
+		t.Fatalf("own edit: %v", err)
+	}
+	if _, err := f.t.Edit(ctx, f.mo, pip.ID, 1, EditInput{Emoji: sp("🎸")}, "c7"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("teen edits another's: %v", err)
+	}
+	// Bad input is refused with a reason.
+	if _, err := f.t.Edit(ctx, f.robin, pip.ID, 1, EditInput{Birthday: sp("last week")}, "c8"); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad birthday: %v", err)
+	}
+}
+
+func TestFieldUpdatedTimesAndHealthIsSealed(t *testing.T) {
+	f, ctx := newFx(t)
+	pip, _ := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip"}, ChangeID: "c1"})
+	sizes, err := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindSizes, Fields: []FieldInput{{Label: "Shoe", Value: "5"}, {Label: "Shirt", Value: "2T"}}, ChangeID: "s1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := sizes.Fields[0].UpdatedAt
+	*f.now = f.now.Add(48 * time.Hour)
+	// Change only the shoe size: the shirt keeps its time.
+	got, err := f.t.EditSection(ctx, f.robin, sizes.ID, 1, SectionEdit{Fields: &[]FieldInput{
+		{ID: sizes.Fields[0].ID, Label: "Shoe", Value: "6"}, {ID: sizes.Fields[1].ID, Label: "Shirt", Value: "2T"}}}, "s2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Fields[0].UpdatedAt == first || got.Fields[1].UpdatedAt != sizes.Fields[1].UpdatedAt {
+		t.Fatalf("times: %+v", got.Fields)
+	}
+	// Health is sensitive and not shown to a child outside its audience.
+	h, err := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindHealth, Fields: []FieldInput{{Label: "Allergies", Value: "peanuts"}}, ChangeID: "s3"})
+	if err != nil || !h.Sensitive {
+		t.Fatalf("health: %+v %v", h, err)
+	}
+	var class string
+	if err := f.t.DB.QueryRow(`SELECT class FROM records WHERE id = ?`, h.ID).Scan(&class); err != nil || class != "sensitive" {
+		t.Fatalf("class = %q %v", class, err)
+	}
+	var raw []byte
+	_ = f.t.DB.QueryRow(`SELECT payload FROM records WHERE id = ?`, h.ID).Scan(&raw)
+	if string(raw) == "" || contains(raw, "peanuts") {
+		t.Fatal("health text is stored in the clear")
+	}
+	d, err := f.t.Get(ctx, f.casey, pip.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Sections) != 1 || d.Sections[0].Kind != KindSizes {
+		t.Fatalf("child sees %+v", d.Sections)
+	}
+	if d, _ := f.t.Get(ctx, f.jules, pip.ID); len(d.Sections) != 2 {
+		t.Fatalf("a manager sees %d sections", len(d.Sections))
+	}
+	// The child cannot read it directly either.
+	if _, _, _, err := f.t.section(ctx, f.casey, h.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("direct read: %v", err)
+	}
+}
+
+func contains(b []byte, s string) bool {
+	return len(s) > 0 && string(b) != "" && indexOf(string(b), s) >= 0
+}
+
+func indexOf(h, n string) int {
+	for i := 0; i+len(n) <= len(h); i++ {
+		if h[i:i+len(n)] == n {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestGiftIdeasAreHiddenFromTheirSubject(t *testing.T) {
+	f, ctx := newFx(t)
+	robin, err := f.t.Create(ctx, f.jules, CreateInput{CardInput: CardInput{Name: "Robin"}, Member: f.robinMem, ChangeID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gifts, err := f.t.AddSection(ctx, f.jules, robin.ID, SectionInput{Kind: KindGifts, Fields: []FieldInput{{Label: "Idea", Value: "a good kettle"}}, ChangeID: "g1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gifts.Audience.Kind != policy.AudienceSelected {
+		t.Fatalf("audience %+v", gifts.Audience)
+	}
+	for _, id := range gifts.Audience.IDs {
+		if id == f.robinMem {
+			t.Fatal("subject is in the audience")
+		}
+	}
+	// Robin is an adult who may change anyone's card, and still finds nothing.
+	d, err := f.t.Get(ctx, f.robin, robin.ID)
+	if err != nil || len(d.Sections) != 0 {
+		t.Fatalf("subject sees %+v %v", d.Sections, err)
+	}
+	if _, _, _, err := f.t.section(ctx, f.robin, gifts.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("direct read: %v", err)
+	}
+	if ch, _, err := f.rs.Changes(ctx, f.robin, 0, 200); err != nil {
+		t.Fatal(err)
+	} else {
+		for _, c := range ch {
+			if c.RecordID == gifts.ID {
+				t.Fatal("the change feed names the gift list")
+			}
+		}
+	}
+	recs, _ := f.rs.List(ctx, f.robin, Family)
+	for _, r := range recs {
+		if r.ID == gifts.ID {
+			t.Fatal("record list returns the gift list")
+		}
+	}
+	// The subject cannot write one about themself, nor widen the list to include them.
+	if _, err := f.t.AddSection(ctx, f.robin, robin.ID, SectionInput{Kind: KindGifts, ChangeID: "g2"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("own list: %v", err)
+	}
+	all := policy.Audience{Kind: policy.AudienceEveryone}
+	if _, err := f.t.SetAudience(ctx, f.jules, gifts.ID, all); !errors.Is(err, ErrBad) {
+		t.Fatalf("everyone: %v", err)
+	}
+	if _, err := f.t.SetAudience(ctx, f.jules, gifts.ID, policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.julesMem, f.robinMem}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("named subject: %v", err)
+	}
+}
+
+func TestLinkingKeepsTheCardAndHidesGiftsFromTheNewSubject(t *testing.T) {
+	f, ctx := newFx(t)
+	card, _ := f.t.Create(ctx, f.jules, CreateInput{CardInput: CardInput{Name: "Grandma Rae"}, ChangeID: "c1"})
+	gifts, _ := f.t.AddSection(ctx, f.jules, card.ID, SectionInput{Kind: KindGifts, Fields: []FieldInput{{Label: "Idea", Value: "slippers"}}, ChangeID: "g1"})
+	// Before linking everyone but the writer and others may read it, including Robin.
+	if _, _, _, err := f.t.section(ctx, f.robin, gifts.ID); err != nil {
+		t.Fatalf("before link: %v", err)
+	}
+	if _, err := f.t.Link(ctx, f.casey, card.ID, 1, f.robinMem, "l0"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("child links: %v", err)
+	}
+	linked, err := f.t.Link(ctx, f.jules, card.ID, 1, f.robinMem, "l1")
+	if err != nil || linked.Member != f.robinMem {
+		t.Fatalf("link: %+v %v", linked, err)
+	}
+	if _, _, _, err := f.t.section(ctx, f.robin, gifts.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("after link: %v", err)
+	}
+	// A second card for the same person is refused.
+	if _, err := f.t.Create(ctx, f.jules, CreateInput{CardInput: CardInput{Name: "Robin"}, Member: f.robinMem, ChangeID: "c2"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("duplicate: %v", err)
+	}
+	// Whoever wrote the list cannot become its subject.
+	other, _ := f.t.Create(ctx, f.jules, CreateInput{CardInput: CardInput{Name: "Kit"}, ChangeID: "c3"})
+	_, _ = f.t.AddSection(ctx, f.jules, other.ID, SectionInput{Kind: KindGifts, ChangeID: "g3"})
+	if _, err := f.t.Link(ctx, f.jules, other.ID, 1, f.julesMem, "l2"); !errors.Is(err, ErrBad) {
+		t.Fatalf("writer as subject: %v", err)
+	}
+	// Unlinking keeps the card.
+	if p, err := f.t.Link(ctx, f.jules, card.ID, 2, "", "l3"); err != nil || p.Member != "" || p.Name != "Grandma Rae" {
+		t.Fatalf("unlink: %+v %v", p, err)
+	}
+}
+
+func TestDeleteAndRestoreCard(t *testing.T) {
+	f, ctx := newFx(t)
+	card, _ := f.t.Create(ctx, f.jules, CreateInput{CardInput: CardInput{Name: "Pip"}, ChangeID: "c1"})
+	sec, _ := f.t.AddSection(ctx, f.jules, card.ID, SectionInput{Kind: KindLikes, Fields: []FieldInput{{Label: "Food", Value: "pears"}}, ChangeID: "s1"})
+	if err := f.t.Delete(ctx, f.jules, card.ID); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.t.List(ctx, f.jules); len(l) != 0 {
+		t.Fatal("deleted card is listed")
+	}
+	if _, _, _, err := f.t.section(ctx, f.jules, sec.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("section of a deleted card: %v", err)
+	}
+	if err := f.t.Restore(ctx, f.jules, card.ID); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := f.t.Get(ctx, f.jules, card.ID); err != nil || len(d.Sections) != 1 {
+		t.Fatalf("restored: %+v %v", d, err)
+	}
+}

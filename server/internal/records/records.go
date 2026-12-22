@@ -284,6 +284,21 @@ type CreateInput struct {
 // Create stores a new record. The creator owns it. A private record goes to
 // the creator's personal space; anything else needs a shared destination.
 func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Result, error) {
+	return s.create(ctx, a, in, "")
+}
+
+// CreateGranted is Create for a record that a narrower grant than creating in a
+// shared place allows, such as a person writing their own profile card. The
+// caller names the action to check; "-" skips the check for callers that made
+// it already.
+func (s *Service) CreateGranted(ctx context.Context, a Actor, in CreateInput, grant string) (Result, error) {
+	if grant == "" {
+		return Result{}, ErrBadInput
+	}
+	return s.create(ctx, a, in, grant)
+}
+
+func (s *Service) create(ctx context.Context, a Actor, in CreateInput, grant string) (Result, error) {
 	if in.Family == "" || in.ChangeID == "" || (in.Class != ClassShared && in.Class != ClassPrivate && in.Class != ClassSensitive) {
 		return Result{}, ErrBadInput
 	}
@@ -297,11 +312,16 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Result, 
 	if in.Class == ClassPrivate || in.Audience.Kind == policy.AudiencePrivate {
 		action = "create_personal"
 	}
-	if ok, err := s.allowed(ctx, a, in.Family, action); err != nil || !ok {
-		if err != nil {
-			return Result{}, err
+	if grant != "" {
+		action = grant
+	}
+	if action != "-" {
+		if ok, err := s.allowed(ctx, a, in.Family, action); err != nil || !ok {
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{}, ErrNotAllowed
 		}
-		return Result{}, ErrNotAllowed
 	}
 	now := s.now()
 	var out Result

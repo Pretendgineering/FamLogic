@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,11 @@ type Imported struct {
 	// Overrides are changed or cancelled single dates, keyed by the date's
 	// original wall-clock time in Zone.
 	Overrides map[string]Override
+	// Reminders are minutes before the start, from the file's alarms.
+	Reminders []int
+	// Extra are details FamLogic has no field for (categories, a link, a
+	// colour, an app's own X- properties), kept so they can be sent back.
+	Extra []string
 }
 
 // ParseResult is what reading an outside calendar produced. Skipped counts
@@ -214,6 +220,7 @@ func ParseICS(data []byte, fallbackZone string) (ParseResult, error) {
 	var cur []icsProp
 	var changed []changedDate
 	in := false
+	inAlarm := false
 	depth := 0
 	for _, l := range lines {
 		l = strings.TrimRight(l, " ")
@@ -229,8 +236,15 @@ func ParseICS(data []byte, fallbackZone string) (ParseResult, error) {
 			in, cur, depth = true, nil, 0
 		case in && strings.HasPrefix(u, "BEGIN:"):
 			depth++
+			inAlarm = u == "BEGIN:VALARM"
 		case in && strings.HasPrefix(u, "END:") && depth > 0:
 			depth--
+			inAlarm = false
+		case in && depth > 0 && inAlarm && strings.HasPrefix(u, "TRIGGER"):
+			if p, ok := parseProp(l); ok && p.params["RELATED"] != "END" && p.params["VALUE"] != "DATE-TIME" {
+				p.name = "X-ALARM-TRIGGER"
+				cur = append(cur, p)
+			}
 		case u == "END:VEVENT" && in:
 			in = false
 			if len(res.Events) >= MaxImportEvents {
@@ -452,8 +466,79 @@ func buildImported(props []icsProp, fallback string) (Imported, bool) {
 			}
 		}
 	}
+	seenR := map[int]bool{}
+	for _, p := range props {
+		if p.name != "X-ALARM-TRIGGER" || len(ev.Reminders) >= MaxReminders {
+			continue
+		}
+		d, ok := icsDuration(p.value)
+		if !ok || d > 0 {
+			continue
+		}
+		m := int((-d) / time.Minute)
+		if m > MaxLeadMinutes || seenR[m] {
+			continue
+		}
+		seenR[m] = true
+		ev.Reminders = append(ev.Reminders, m)
+	}
+	for _, p := range props {
+		if keepExtra(p.name) && len(ev.Extra) < maxExtra {
+			if line := rawLine(p); len(line) <= maxExtraLen {
+				ev.Extra = append(ev.Extra, line)
+			}
+		}
+	}
 	if _, err := checkTimes(ev.Start, ev.End, ev.Zone, ev.Rule, ev.ExDates, ev.RDates); err != nil {
 		return Imported{}, false
 	}
 	return ev, true
+}
+
+const (
+	maxExtra    = 40
+	maxExtraLen = 2000
+)
+
+// keepExtra says which unknown properties are kept to send back: an app's own
+// X- details and a short list of standard ones FamLogic has no field for.
+// Anything else (attendees, organiser, who made it) is not kept.
+func keepExtra(name string) bool {
+	if strings.HasPrefix(name, "X-") && name != "X-ALARM-TRIGGER" {
+		return validName(name)
+	}
+	switch name {
+	case "CATEGORIES", "URL", "CLASS", "PRIORITY", "TRANSP", "STATUS", "COMMENT", "CONTACT", "GEO", "RESOURCES", "COLOR", "IMAGE", "CONFERENCE", "ATTACH":
+		return true
+	}
+	return false
+}
+
+func validName(n string) bool {
+	for _, c := range n {
+		if !(c == '-' || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+			return false
+		}
+	}
+	return n != ""
+}
+
+// rawLine writes a property back the way it was read.
+func rawLine(p icsProp) string {
+	var b strings.Builder
+	b.WriteString(p.name)
+	keys := make([]string, 0, len(p.params))
+	for k := range p.params {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := p.params[k]
+		if strings.ContainsAny(v, ";:,") {
+			v = `"` + v + `"`
+		}
+		b.WriteString(";" + k + "=" + v)
+	}
+	b.WriteString(":" + p.value)
+	return b.String()
 }
