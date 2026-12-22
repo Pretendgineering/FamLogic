@@ -41,7 +41,8 @@ await page.route('**/v1/**', (route) => {
   const req = route.request();
   const u = new URL(req.url());
   const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
-  const body = req.method() === 'GET' || req.method() === 'DELETE' ? {} : req.postDataJSON?.() ?? {};
+  let body = {};
+  try { body = req.method() === 'GET' || req.method() === 'DELETE' ? {} : req.postDataJSON?.() ?? {}; } catch { body = {}; } // an upload is not JSON
   const p = u.pathname;
   if (p === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
   if (p === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, archived: false, suspended: false, deletionState: '' }] });
@@ -71,6 +72,14 @@ await page.route('**/v1/**', (route) => {
     for (const i of body.picks) db.push(contact({ name: ['Pat Lee', 'Dr Okafor'][i], owner: 'm1', shared: !!body.shared }));
     return json({ added: body.picks.map((i) => db[db.length - 1]), skipped: [] });
   }
+  if (p === '/v1/groups/g1/blobs' && req.method() === 'POST') { calls.push('upload'); return json({ id: 'blob1', purpose: 'profile_photo', contentType: 'image/jpeg', name: 'photo.jpg', size: 100 }, 201); }
+  const ph = p.match(/^\/v1\/groups\/g1\/contacts\/([^/]+)\/photo$/);
+  if (ph && req.method() === 'PUT') {
+    const c = db.find((x) => x.id === ph[1]);
+    calls.push(`photo ${body.blobId}`);
+    c.photo = body.blobId || undefined; c.photoRevision = (c.photoRevision ?? 0) + 1; c.revision++;
+    return json(c);
+  }
   const m = p.match(/^\/v1\/groups\/g1\/contacts\/([^/]+)(\/vcard)?$/);
   if (m && m[2]) return route.fulfill({ status: 200, contentType: 'text/vcard', body: 'BEGIN:VCARD\r\nFN:x\r\nEND:VCARD\r\n' });
   if (m && req.method() === 'DELETE') { db.splice(db.findIndex((c) => c.id === m[1]), 1); return route.fulfill({ status: 204 }); }
@@ -96,6 +105,19 @@ await box.locator('button:has-text("All contacts")').click();
 await box.locator('.person', { hasText: 'Sam' }).click();
 check((await box.locator('dl').innerText()).includes('Likes tea'), 'my own notes were hidden');
 await shot('contact-detail-phone');
+// A photo: choose, crop, keep, take it off. It is kept at once, apart from Save.
+await box.getByRole('button', { name: 'Change', exact: true }).click();
+const pdlg = page.locator('dialog[open]');
+await pdlg.locator('input[type=file]').setInputFiles({ name: 'sam.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAZElEQVR4nO3PUQkAIBTAwJfTTAYzliH8OITBAtxm7fN1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY8dgEbrCktpP2nuQAAAABJRU5ErkJggg==', 'base64') });
+await pdlg.getByRole('button', { name: 'Use this photo' }).waitFor();
+await pdlg.getByRole('button', { name: 'Use this photo' }).click();
+await pdlg.getByRole('button', { name: 'Remove photo' }).waitFor();
+check(calls.includes('upload') && calls.includes('photo blob1'), `calls: ${calls}`);
+await shot('contact-photo-phone');
+await pdlg.getByRole('button', { name: 'Remove photo' }).click();
+await pdlg.getByRole('button', { name: 'Add a photo' }).waitFor();
+check(calls.includes('photo '), `calls: ${calls}`);
+await pdlg.getByRole('button', { name: 'Cancel' }).click();
 await box.locator('button:has-text("All contacts")').click();
 // A duplicate asks first.
 await box.locator('button:has-text("New contact")').click();

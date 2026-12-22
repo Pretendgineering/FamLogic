@@ -17,6 +17,10 @@ func apiContact(c profiles.Contact) Contact {
 		Relationship: c.Relationship, Emergency: c.Emergency, Preferred: c.Preferred, Birthday: c.Birthday, Member: c.Member,
 		Shared: c.Shared, Owner: c.Owner, Notes: c.Notes, HasNotes: c.HasNotes, Details: make([]ContactDetail, 0, len(c.Details)),
 		Links: nonNil(c.Links)}
+	if c.Photo != "" {
+		photo, rev := c.Photo, c.PhotoRev
+		out.Photo, out.PhotoRevision = &photo, &rev
+	}
 	for _, d := range c.Details {
 		d := d
 		out.Details = append(out.Details, ContactDetail{Id: &d.ID, Kind: ContactDetailKind(d.Kind), Label: &d.Label, Value: d.Value})
@@ -101,6 +105,7 @@ type ContactService interface {
 	EditContact(ctx context.Context, a records.Actor, id string, base int, in profiles.ContactInput) (profiles.Contact, error)
 	ShareContact(ctx context.Context, a records.Actor, id string, aud policy.Audience) (profiles.Contact, error)
 	DeleteContact(ctx context.Context, a records.Actor, id string) error
+	SetContactPhoto(ctx context.Context, a records.Actor, id string, base int, blobID, changeID string) (profiles.Contact, error)
 	ExportVCard(ctx context.Context, a records.Actor, id string, withNotes bool) (string, error)
 	PreviewImport(ctx context.Context, a records.Actor, text string) ([]profiles.ImportItem, error)
 	ImportContacts(ctx context.Context, a records.Actor, text string, picks []int, shared, addDuplicates bool, changeID string) ([]profiles.Contact, []string, error)
@@ -163,6 +168,23 @@ func contactRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ContactService
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiContact(c))
+	}))
+	mux.HandleFunc("PUT "+base+"contacts/{contactId}/photo", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SetProfilePhotoRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		c, err := cs.SetContactPhoto(r.Context(), a, r.PathValue("contactId"), in.BaseRevision, in.BlobId, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiContact(c))
 	}))
 	mux.HandleFunc("GET "+base+"contacts/{contactId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)

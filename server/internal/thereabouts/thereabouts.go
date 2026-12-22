@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/ids"
 	"github.com/pretendgineering/famlogic/server/internal/places"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
@@ -46,6 +47,9 @@ const (
 	LiveFor   = 5 * time.Minute
 	RecentFor = time.Hour
 	MaxPause  = 24 * time.Hour
+	// HistoryDays is how long detailed points are kept (06G default), and HistoryGap the least time between two kept points.
+	HistoryDays = 30
+	HistoryGap  = 20 * time.Second
 )
 
 // Errors, safe to show.
@@ -57,14 +61,16 @@ var (
 
 // Settings are one person's sharing choices in one group.
 type Settings struct {
-	Enabled     bool     `json:"enabled"`
-	Audience    string   `json:"audience"`
-	Viewers     []string `json:"viewers"`
-	Precision   string   `json:"precision"`
-	Mode        string   `json:"mode"`
-	Until       string   `json:"until"`
-	History     bool     `json:"history"`
-	PausedUntil string   `json:"pausedUntil"`
+	Enabled   bool     `json:"enabled"`
+	Audience  string   `json:"audience"`
+	Viewers   []string `json:"viewers"`
+	Precision string   `json:"precision"`
+	Mode      string   `json:"mode"`
+	Until     string   `json:"until"`
+	History   bool     `json:"history"`
+	// HistoryViewers are the people who may replay my past movements; it is a separate grant from seeing me now.
+	HistoryViewers []string `json:"historyViewers"`
+	PausedUntil    string   `json:"pausedUntil"`
 	// Sharing is true while a position is actually being kept and shown.
 	Sharing bool `json:"sharing"`
 }
@@ -160,7 +166,23 @@ func (s *Service) load(ctx context.Context, me string) (Settings, error) {
 		set.Viewers = append(set.Viewers, v)
 	}
 	set.Sharing = s.active(set)
-	return set, rows.Err()
+	if err := rows.Err(); err != nil {
+		return set, err
+	}
+	hv, err := s.DB.QueryContext(ctx, `SELECT viewer_id FROM location_history_viewers WHERE membership_id = ? ORDER BY viewer_id`, me)
+	if err != nil {
+		return set, err
+	}
+	defer hv.Close()
+	set.HistoryViewers = []string{}
+	for hv.Next() {
+		var v string
+		if err := hv.Scan(&v); err != nil {
+			return set, err
+		}
+		set.HistoryViewers = append(set.HistoryViewers, v)
+	}
+	return set, hv.Err()
 }
 
 // Settings returns my own choices.
@@ -197,23 +219,17 @@ func (s *Service) SetSettings(ctx context.Context, a records.Actor, in Settings)
 	default:
 		return Settings{}, ErrBad
 	}
-	seen := map[string]bool{}
-	viewers := []string{}
-	for _, v := range in.Viewers {
-		if v == me || seen[v] {
-			continue
-		}
-		seen[v] = true
-		var n int
-		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, v, a.GroupID).Scan(&n); err != nil {
-			return Settings{}, err
-		}
-		if n != 1 {
-			return Settings{}, ErrBad
-		}
-		viewers = append(viewers, v)
+	viewers, err := s.others(ctx, a, me, in.Viewers)
+	if err != nil {
+		return Settings{}, err
 	}
-	sort.Strings(viewers)
+	hviewers, err := s.others(ctx, a, me, in.HistoryViewers)
+	if err != nil {
+		return Settings{}, err
+	}
+	if !in.History {
+		hviewers = []string{}
+	}
 	cur, err := s.load(ctx, me)
 	if err != nil {
 		return Settings{}, err
@@ -244,8 +260,22 @@ func (s *Service) SetSettings(ctx context.Context, a records.Actor, in Settings)
 			return Settings{}, err
 		}
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM location_history_viewers WHERE membership_id = ?`, me); err != nil {
+		return Settings{}, err
+	}
+	for _, v := range hviewers {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO location_history_viewers (membership_id, viewer_id) VALUES (?, ?)`, me, v); err != nil {
+			return Settings{}, err
+		}
+	}
 	if !in.Enabled {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM location_positions WHERE membership_id = ?`, me); err != nil {
+			return Settings{}, err
+		}
+	}
+	if !in.History {
+		// Turning history off deletes it, as turning a trail off always did.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ?`, me); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -253,6 +283,28 @@ func (s *Service) SetSettings(ctx context.Context, a records.Actor, in Settings)
 		return Settings{}, err
 	}
 	return s.load(ctx, me)
+}
+
+// others checks that every id is a different, current member of the group and returns them sorted and once each.
+func (s *Service) others(ctx context.Context, a records.Actor, me string, ids []string) ([]string, error) {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, v := range ids {
+		if v == me || seen[v] {
+			continue
+		}
+		seen[v] = true
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, v, a.GroupID).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n != 1 {
+			return nil, ErrBad
+		}
+		out = append(out, v)
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // Pause stops sharing for a while without changing anything else. Minutes of 0 resumes.
@@ -316,9 +368,17 @@ func (s *Service) Report(ctx context.Context, a records.Actor, p Position) (bool
 	if err != nil {
 		return false, err
 	}
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO location_positions (membership_id, group_id, sealed, at) VALUES (?, ?, ?, ?)
-		ON CONFLICT (membership_id) DO UPDATE SET sealed = excluded.sealed, at = excluded.at`, me, a.GroupID, sealed, s.now().UTC().Format(time.RFC3339Nano))
-	return err == nil, err
+	at := s.now().UTC().Format(time.RFC3339Nano)
+	if _, err = s.DB.ExecContext(ctx, `INSERT INTO location_positions (membership_id, group_id, sealed, at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (membership_id) DO UPDATE SET sealed = excluded.sealed, at = excluded.at`, me, a.GroupID, sealed, at); err != nil {
+		return false, err
+	}
+	if set.History {
+		if err := s.record(ctx, a, me, raw, at); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // Blur snaps a position to the grid of the chosen precision, so the reader never receives the
@@ -454,4 +514,127 @@ func (s *Service) Viewers(ctx context.Context, a records.Actor) ([]Viewer, error
 // position, so a place alert can never be more precise than the owner agreed to.
 func InPlace(p Shown, pl places.Place) bool {
 	return pl.Contains(places.Point{Lat: p.Lat, Lng: p.Lng})
+}
+
+// stamp is a fixed-width UTC time, so comparing two of them as text compares them in time.
+func stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }
+
+// record keeps one point of history, at most one every HistoryGap, and drops points past their retention.
+func (s *Service) record(ctx context.Context, a records.Actor, me string, raw []byte, at string) error {
+	var last string
+	_ = s.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(at), '') FROM location_history WHERE membership_id = ?`, me).Scan(&last)
+	if last != "" && s.now().Sub(parse(last)) < HistoryGap {
+		return nil
+	}
+	sealed, err := s.Seal.Seal(ctx, a.GroupID, crypto.ClassSensitive, raw, []byte("his:"+me))
+	if err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO location_history (id, membership_id, group_id, sealed, at) VALUES (?, ?, ?, ?, ?)`, ids.New("lh", s.now()), me, a.GroupID, sealed, stamp(parse(at))); err != nil {
+		return err
+	}
+	_, err = s.DB.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ? AND at < ?`, me, stamp(s.now().AddDate(0, 0, -HistoryDays)))
+	return err
+}
+
+// Point is one point of history as a reader may see it: blurred to the owner's precision.
+type Point struct {
+	At        string  `json:"at"`
+	Lat       float64 `json:"lat"`
+	Lng       float64 `json:"lng"`
+	AccuracyM float64 `json:"accuracyM"`
+	Precision string  `json:"precision"`
+}
+
+// History returns one person's points for one day (yyyy-mm-dd, UTC), oldest first. The owner always
+// sees their own at full precision; anyone else needs the history grant and must also be someone the owner currently
+// shares with, and gets points blurred to the owner's precision. Everyone else gets "not found", the
+// same answer as no history, so nothing reveals that history exists.
+func (s *Service) History(ctx context.Context, a records.Actor, person, day string) ([]Point, error) {
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	d, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return nil, ErrBad
+	}
+	if ok, err := s.Allow(ctx, a.AccountID, a.GroupID, Area, "view"); err != nil || !ok {
+		if err != nil {
+			return nil, err
+		}
+		return nil, ErrNotAllowed
+	}
+	set, err := s.load(ctx, person)
+	if err != nil {
+		return nil, err
+	}
+	var inGroup int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, person, a.GroupID).Scan(&inGroup); err != nil {
+		return nil, err
+	}
+	owner := person == me
+	if inGroup != 1 || (!owner && (!set.History || !contains(set.HistoryViewers, me) || !s.sees(set, me))) {
+		return nil, ErrNotFound
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT sealed, at FROM location_history WHERE membership_id = ? AND at >= ? AND at < ? ORDER BY at`,
+		person, stamp(d), stamp(d.AddDate(0, 0, 1)))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Point{}
+	for rows.Next() {
+		var sealed []byte
+		var at string
+		if err := rows.Scan(&sealed, &at); err != nil {
+			return nil, err
+		}
+		raw, err := s.Seal.Open(ctx, a.GroupID, crypto.ClassSensitive, sealed, []byte("his:"+person))
+		if err != nil {
+			return nil, err
+		}
+		var pos Position
+		if err := json.Unmarshal(raw, &pos); err != nil {
+			return nil, err
+		}
+		shown := Shown{Lat: pos.Lat, Lng: pos.Lng, AccuracyM: pos.AccuracyM, Precision: Exact}
+		if !owner {
+			shown = Blur(pos, set.Precision)
+		}
+		out = append(out, Point{At: at, Lat: shown.Lat, Lng: shown.Lng, AccuracyM: shown.AccuracyM, Precision: shown.Precision})
+	}
+	return out, rows.Err()
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// sees reports whether the owner's current audience includes a viewer.
+func (s *Service) sees(set Settings, viewer string) bool {
+	return set.Enabled && (set.Audience == Everyone || contains(set.Viewers, viewer))
+}
+
+// DeleteHistory removes my own history, all of it or from a day on (yyyy-mm-dd, empty for all).
+func (s *Service) DeleteHistory(ctx context.Context, a records.Actor, from string) error {
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return err
+	}
+	if from == "" {
+		_, err = s.DB.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ?`, me)
+		return err
+	}
+	d, err := time.Parse("2006-01-02", from)
+	if err != nil {
+		return ErrBad
+	}
+	_, err = s.DB.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ? AND at >= ?`, me, stamp(d))
+	return err
 }

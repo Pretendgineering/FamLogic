@@ -6,8 +6,10 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
+  import Avatar from './Avatar.svelte';
+  import PhotoCropper from './PhotoCropper.svelte';
 
-  let { api, groupId, me, contact, cards, onsaved, ondelete, onclose }: {
+  let { api, groupId, me, contact, cards, onsaved, ondelete, onphoto, onclose }: {
     api: Api;
     groupId: string;
     /** My membership id: notes are shown and saved only on contacts I wrote. */
@@ -17,10 +19,14 @@
     cards: Profile[];
     onsaved: (c: Contact) => void;
     ondelete: (c: Contact) => void;
+    /** A photo is kept at once, apart from Save; the list refreshes. */
+    onphoto: (c: Contact) => void;
     onclose: () => void;
   } = $props();
 
   const init = untrack(() => contact);
+  // The contact as last stored: a new photo raises its revision before Save.
+  let cur = $state<Contact | null>(init);
   type Row = { kind: 'phone' | 'email' | 'address' | 'other'; label: string; value: string };
   let name = $state(init?.name ?? '');
   let organization = $state(init?.organization ?? '');
@@ -53,7 +59,7 @@
     }
     busy = true;
     try {
-      const saved = contact ? await api.editContact(groupId, contact.id, contact.revision, body(confirm)) : await api.createContact(groupId, body(confirm));
+      const saved = contact ? await api.editContact(groupId, cur!.id, cur!.revision, body(confirm)) : await api.createContact(groupId, body(confirm));
       onsaved(saved);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && (e.body as { similar?: Contact[] } | undefined)?.similar) {
@@ -65,6 +71,23 @@
       busy = false;
     }
   }
+  // A photo is cropped, kept and attached at once; the rest of the contact waits for Save.
+  let cropping = $state<File | null>(null);
+  async function keepPhoto(photo: Blob | null) {
+    if (!cur) return;
+    busy = true;
+    error = '';
+    try {
+      const stored = photo ? await api.uploadBlob(groupId, 'profile_photo', new File([photo], 'photo.jpg', { type: 'image/jpeg' })) : { id: '' };
+      cur = await api.setContactPhoto(groupId, cur.id, cur.revision, stored.id, newChangeId());
+      onphoto(cur);
+      cropping = null;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not keep this photo.';
+    } finally {
+      busy = false;
+    }
+  }
   function toggle(id: string) {
     links = links.includes(id) ? links.filter((x) => x !== id) : [...links, id];
   }
@@ -72,6 +95,9 @@
 
 <Dialog open={true} title={contact ? 'Change contact' : 'New contact'} {onclose}>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
+  {#if cropping}
+    <PhotoCropper file={cropping} onuse={(b) => void keepPhoto(b)} oncancel={() => (cropping = null)} />
+  {/if}
   {#if similar.length > 0}
     <Banner kind="info">
       This looks like {similar.length === 1 ? 'a contact' : 'contacts'} you can already see: {similar.map((c) => c.name).join(', ')}.
@@ -82,7 +108,18 @@
       <Button variant="secondary" onclick={() => (similar = [])}>Go back</Button>
     </div>
   {/if}
-  <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
+  <form hidden={!!cropping} onsubmit={(e) => { e.preventDefault(); void save(); }}>
+    {#if cur}
+      <div class="photo">
+        <Avatar {api} {groupId} profile={{ photo: cur.photo ?? '', color: '', emoji: '', name: cur.name, preferredName: cur.nickname }} size={5} />
+        <div class="photoActions">
+          <label class="pick">{cur.photo ? 'Change photo' : 'Add a photo'}
+            <input type="file" accept="image/*" onchange={(e) => { cropping = e.currentTarget.files?.[0] ?? null; e.currentTarget.value = ''; }} />
+          </label>
+          {#if cur.photo}<Button variant="secondary" busy={busy} onclick={() => void keepPhoto(null)}>Remove photo</Button>{/if}
+        </div>
+      </div>
+    {/if}
     <label class="f">Name
       <input bind:value={name} required maxlength="100" />
     </label>
@@ -136,6 +173,10 @@
 </Dialog>
 
 <style>
+  .photo { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+  .photoActions { display: grid; gap: var(--s2); }
+  .pick { display: inline-flex; align-items: center; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-field); cursor: pointer; }
+  .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   form { display: grid; gap: var(--s3); }
   fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); display: grid; gap: var(--s2); padding: var(--s2) var(--s3); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); }

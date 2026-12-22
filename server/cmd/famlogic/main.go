@@ -237,6 +237,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
 	homeSvc.ToolOn = toolSvc.Enabled
+	homeSvc.CanView = func(ctx context.Context, account, group, area string) (bool, error) {
+		if !cat.HasGrant(area, "view") {
+			return true, nil // an area the catalog does not have has no view to lack
+		}
+		d, err := policySvc.Check(ctx, account, group, area, "view")
+		return d.Allowed, err
+	}
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}

@@ -2372,6 +2372,29 @@ export interface paths {
         patch: operations["editContact"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/contacts/{contactId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a contact a photo, replace it or take it off
+         * @description Crop the photo to a square on the device first, upload it with purpose profile_photo (an image of up to 2 MB), then give its id here. An empty blobId takes the photo off. The replaced file is deleted. Needs the same permission as editing the contact.
+         */
+        put: operations["setContactPhoto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/contacts/{contactId}/audience": {
         parameters: {
             query?: never;
@@ -6777,6 +6800,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/location/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One person's points for one day
+         * @description Mine at full precision. Someone else's only with the history grant, and only while they still share with me, at the precision they chose. Anything else is not found, the same as no history.
+         */
+        get: operations["getLocationHistory"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete my history
+         * @description All of it, or from a day on when from is given.
+         */
+        delete: operations["deleteLocationHistory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8232,6 +8281,10 @@ export interface components {
             audience: components["schemas"]["TaskAudience"];
             owner: string;
             hasNotes: boolean;
+            /** @description The stored file id of the cropped square photo, or absent. Fetch it from the blobs endpoint; whoever reads the contact reads it. */
+            photo?: string;
+            /** @description Goes up with each new photo, so a client fetches it once and keeps it until this changes. */
+            photoRevision?: number;
         };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
@@ -10316,6 +10369,8 @@ export interface components {
             mode: "indefinite" | "until";
             until: string;
             history: boolean;
+            /** @description Membership ids who may replay my past movements. A separate grant from seeing me now. */
+            historyViewers?: string[];
             pausedUntil: string;
             /** @description True while a position is actually being kept and shown. */
             sharing: boolean;
@@ -10361,6 +10416,20 @@ export interface components {
         };
         LocationViewers: {
             viewers: components["schemas"]["LocationViewer"][];
+        };
+        LocationHistoryPoint: {
+            at: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: double */
+            accuracyM: number;
+            /** @enum {string} */
+            precision: "exact" | "approximate" | "city";
+        };
+        LocationHistory: {
+            points: components["schemas"]["LocationHistoryPoint"][];
         };
     };
     responses: never;
@@ -17733,6 +17802,78 @@ export interface operations {
                 };
             };
             /** @description Changed since you read it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setContactPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProfilePhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description The contact after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or contact, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The contact changed meanwhile. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -32622,6 +32763,127 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationViewers"];
                 };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLocationHistory: {
+        parameters: {
+            query: {
+                person: string;
+                /** @description A day as 2026-12-22, in UTC. */
+                day: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationHistory"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLocationHistory: {
+        parameters: {
+            query?: {
+                /** @description A day as 2026-12-22. Left out means all. */
+                from?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not valid. */
             400: {

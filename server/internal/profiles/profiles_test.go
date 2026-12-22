@@ -718,3 +718,64 @@ func TestAScreenSeesOnlyTheNameEmojiAndColourOfSharedCards(t *testing.T) {
 		t.Fatalf("another group's cards are never shown: %+v", other)
 	}
 }
+
+// QA-CONTACTS: a contact can have a cropped photo; whoever may read the contact may read
+// it, a personal contact's photo is private to its writer, only an editor changes it, and
+// replacing or removing deletes the old file.
+func TestContactPhoto(t *testing.T) {
+	f, ctx := newFx(t)
+	up := func(a Actor, data []byte) string {
+		b, err := f.blobs.Put(ctx, a, PhotoPurpose, "p.png", bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.ID
+	}
+	shared, _, err := f.t.CreateContact(ctx, f.jules, ContactInput{Name: "Dr Okafor", Shared: true, ChangeID: "cp1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	personal, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Sam the sitter", ChangeID: "cp2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := up(f.jules, photoPNG)
+	c, err := f.t.SetContactPhoto(ctx, f.jules, shared.ID, shared.Revision, first, "cph1")
+	if err != nil || c.Photo != first || c.PhotoRev != 1 {
+		t.Fatalf("set: %+v %v", c, err)
+	}
+	if _, rc, err := f.blobs.Open(ctx, f.robin, first); err != nil {
+		t.Fatalf("a reader cannot read a shared contact's photo: %v", err)
+	} else {
+		rc.Close()
+	}
+	// A younger child may read nothing of contacts they cannot edit, and cannot change the photo.
+	if _, err := f.t.SetContactPhoto(ctx, f.casey, shared.ID, c.Revision, up(f.casey, photoPNG), "cph2"); err == nil {
+		t.Fatal("a younger child changed a shared contact's photo")
+	}
+	// A personal contact's photo stays with its writer.
+	mine := up(f.robin, append(photoPNG, 1))
+	pc, err := f.t.SetContactPhoto(ctx, f.robin, personal.ID, personal.Revision, mine, "cph3")
+	if err != nil || pc.Photo != mine {
+		t.Fatalf("personal photo: %+v %v", pc, err)
+	}
+	if _, _, err := f.blobs.Open(ctx, f.jules, mine); err == nil {
+		t.Fatal("another member read a personal contact's photo")
+	}
+	if _, err := f.t.SetContactPhoto(ctx, f.robin, personal.ID, pc.Revision, up(f.robin, append(photoPNG, 2)), "cph4"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.blobs.Open(ctx, f.robin, mine); err == nil {
+		t.Fatal("the replaced photo is still readable")
+	}
+	// A photo that is not an upload for this purpose is refused.
+	doc, _ := f.blobs.Put(ctx, f.jules, "document", "d.png", bytes.NewReader(photoPNG))
+	if _, err := f.t.SetContactPhoto(ctx, f.jules, shared.ID, c.Revision, doc.ID, "cph5"); !errors.Is(err, ErrBad) {
+		t.Fatalf("wrong purpose: %v", err)
+	}
+	// Removing leaves no photo.
+	r, err := f.t.SetContactPhoto(ctx, f.jules, shared.ID, c.Revision, "", "cph6")
+	if err != nil || r.Photo != "" || r.PhotoRev != 2 {
+		t.Fatalf("remove: %+v %v", r, err)
+	}
+}

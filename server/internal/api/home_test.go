@@ -394,3 +394,57 @@ func TestHomeStartersLeaveOutToolsThatAreOff(t *testing.T) {
 		t.Fatal("a starter left the Wake Up Clock out while the tool is on")
 	}
 }
+
+func TestHomeStartersLeaveOutTilesThePersonCannotView(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	ctx := context.Background()
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := tiles.Load()
+	var asked []string
+	home := &homelayout.Service{DB: db, Tiles: cat, CanView: func(_ context.Context, _, _, area string) (bool, error) {
+		asked = append(asked, area)
+		return area != "meals" && area != "tasks", nil
+	}}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Home: home})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	var st HomeStarters
+	rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &st)
+	kept := map[string]bool{}
+	for _, tpl := range st.Templates {
+		for _, x := range tpl.Tiles {
+			kept[x.Tile] = true
+		}
+	}
+	for _, gone := range []string{"meals", "routines", "checklists", "shopping", "tasks.mine"} {
+		if kept[gone] {
+			t.Errorf("a starter placed %s although the person cannot view its area", gone)
+		}
+	}
+	for _, stay := range []string{"clock", "group.summary", "calendar"} {
+		if !kept[stay] {
+			t.Errorf("a starter left out %s although nothing stops it", stay)
+		}
+	}
+	seen := map[string]int{}
+	for _, a := range asked {
+		seen[a]++
+	}
+	for a, n := range seen {
+		if a == "groups" || a == "server" || n > 1 {
+			t.Errorf("area %q asked %d times", a, n)
+		}
+	}
+}
