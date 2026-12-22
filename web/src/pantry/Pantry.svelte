@@ -185,7 +185,7 @@
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s1); }
   .row { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: var(--control-min); cursor: pointer; overflow-wrap: anywhere; }
-  .row:focus-visible { outline: 2px solid var(--c-focus, currentColor); outline-offset: 2px; }
+  .row:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   input, select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }

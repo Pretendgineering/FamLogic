@@ -177,18 +177,18 @@
 <style>
   .feed { display: grid; gap: var(--s2); max-width: 40rem; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
-  .top a { color: var(--c-link); }
+  .top a { color: var(--c-accent); }
   h2, h3 { margin: 0; }
   h3 { font-size: var(--font-hint); color: var(--c-muted); }
   form { display: grid; gap: var(--s1); }
   textarea { font: inherit; width: 100%; box-sizing: border-box; padding: var(--s1); }
   .check { display: flex; gap: var(--s1); align-items: center; font-weight: 400; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); }
+  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); }
   .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .quiet { color: var(--c-muted); margin: 0; }
   .tabs { display: flex; gap: var(--s1); }
-  .tabs button { font: inherit; padding: var(--s1) var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); background: none; color: inherit; cursor: pointer; }
-  .tabs button[aria-pressed='true'] { background: var(--c-link); color: var(--c-on-accent, #fff); border-color: var(--c-link); }
-  .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-link); text-decoration: underline; cursor: pointer; font: inherit; }
+  .tabs button { font: inherit; padding: var(--s1) var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); background: none; color: inherit; cursor: pointer; }
+  .tabs button[aria-pressed='true'] { background: var(--c-accent); color: var(--c-on-accent, #fff); border-color: var(--c-accent); }
+  .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-accent); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>
