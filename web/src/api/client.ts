@@ -9,6 +9,7 @@ export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
 export type RecoveryKitStatus = components['schemas']['RecoveryKitStatus'];
 export type Elevation = components['schemas']['Elevation'];
+export type ServerStatus = components['schemas']['ServerStatus'];
 export type Me = components['schemas']['Me'];
 export type GroupMembership = components['schemas']['GroupMembership'];
 export type GroupList = components['schemas']['GroupList'];
@@ -142,6 +143,9 @@ export class Api {
   recoveryKitStatus = () => this.call<RecoveryKitStatus>('GET', '/v1/recovery-kit');
   exportRecoveryKit = (passphrase: string) => this.call<{ file: string }>('POST', '/v1/recovery-kit', { passphrase });
   confirmRecoveryKit = (file: string, passphrase: string) => this.call<RecoveryKitStatus>('POST', '/v1/recovery-kit/confirm', { file, passphrase });
+  serverStatus = () => this.call<ServerStatus>('GET', '/v1/server/status');
+  checkNewestBackup = () => this.call<ServerStatus>('POST', '/v1/server/backups/check');
+  releaseOutbound = () => this.call<ServerStatus>('POST', '/v1/server/outbound/release');
   login = (r: LoginRequest) => this.call<LoginResponse>('POST', '/v1/session', r);
   me = () => this.call<Me>('GET', '/v1/me');
   groups = () => this.call<GroupList>('GET', '/v1/groups');

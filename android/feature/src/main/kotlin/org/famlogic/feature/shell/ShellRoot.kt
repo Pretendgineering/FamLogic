@@ -102,6 +102,10 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                     is Screen.Unreachable -> UnreachableScreen(s.message, model::start, model::changeServer)
                     Screen.SetupOff -> SetupOffScreen(model::start, model::changeServer)
                     Screen.Setup -> SetupScreen(state.busy, state.error, model::setup)
+                    is Screen.Kit -> {
+                        val files = rememberKitFiles(onSaved = model::kitFileSaved, onChosen = model::confirmKit, onProblem = model::kitFileProblem)
+                        KitScreen(s, state.busy, state.error, model::makeKit, files)
+                    }
                     Screen.SignIn -> {
                         SignInScreen(state.busy, state.error, state.serverUrl, model::signIn, model::changeServer)
                         InvitationEntry(state.busy, model::openInvitation)

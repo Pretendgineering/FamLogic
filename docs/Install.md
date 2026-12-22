@@ -70,6 +70,8 @@ Move that file to your other place. It is sealed with the backup key, so it is u
 
 A backup holds the database. The recovery kit is separate and is only needed once, unless you rotate keys.
 
+**Check your backups from the browser.** Sign in as the first admin, open Groups, and use the This server card (it asks for your password again). It shows the newest backup, whether the recovery kit is saved, disk space and anything that needs attention, and Check newest backup opens the newest backup and tests it. Do that after the first daily backup.
+
 ## 7. Try a restore before you need one
 
 The Docker commands in this guide are run on every change by the `install guide steps run in Docker` check, using made-up data. Do this once now, and again after big changes. It never touches your running install.
@@ -107,7 +109,7 @@ docker compose run --rm -T server restore - < famlogic-YYYY-MM-DD.flbk
 docker compose up --build -d
 ```
 
-Restore refuses to run until the keys are in place, and refuses to overwrite an existing database; restore only onto a fresh install. After a restore, reminders and notifications stay on hold so the revived server does not send out old alerts. Sign in, check that your people and records look right, then release the hold:
+Restore refuses to run until the keys are in place, and refuses to overwrite an existing database; restore only onto a fresh install. After a restore, reminders and notifications stay on hold so the revived server does not send out old alerts. Sign in, check that your people and records look right, then release the hold from the This server card (Release reminders and notifications), or:
 
 ```sh
 docker compose exec server /famlogic release-outbound
@@ -150,4 +152,4 @@ Never forward port 8090 straight from your router without `https`.
 
 ## How close is this to a real home install?
 
-Ready: building and running, first-run setup with the recovery kit step, daily backups, off-box copy, clean restore onto a fresh host and rehearsal of it, updating with an automatic recovery point. Still to come under the operations slice: the kit step on the Android setup screen, the admin console (backup age, restore drills, disk and job health), backup destinations such as network storage, S3 and SFTP, a published image so no local build is needed, a TrueNAS path, and the guided remote access walk-through. Backups cover the database; attachments and the Markdown vault are not stored yet, and when they are, their backup arrives with them.
+Ready: building and running, first-run setup with the recovery kit step, daily backups, off-box copy, clean restore onto a fresh host and rehearsal of it, updating with an automatic recovery point. Still to come under the operations slice: the kit step on the Android setup screen, the rest of the admin console (updates, connected devices, restore drills), backup destinations such as network storage, S3 and SFTP, a published image so no local build is needed, a TrueNAS path, and the guided remote access walk-through. Backups cover the database; attachments and the Markdown vault are not stored yet, and when they are, their backup arrives with them.
