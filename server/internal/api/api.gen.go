@@ -2815,6 +2815,12 @@ type BoardList struct {
 
 // BoardNotice defines model for BoardNotice.
 type BoardNotice struct {
+	// Acknowledged Whether I have acknowledged it.
+	Acknowledged bool `json:"acknowledged"`
+
+	// AcknowledgedBy Membership ids of who has acknowledged it, in order. Filled only for the notice's author; empty for everyone else.
+	AcknowledgedBy []string `json:"acknowledgedBy"`
+
 	// Author The author's membership id.
 	Author  string `json:"author"`
 	BoardId string `json:"boardId"`
@@ -2826,9 +2832,12 @@ type BoardNotice struct {
 	Pinned    bool                `json:"pinned"`
 	Posted    time.Time           `json:"posted"`
 	Priority  BoardNoticePriority `json:"priority"`
-	Revision  int                 `json:"revision"`
-	Text      string              `json:"text"`
-	Title     string              `json:"title"`
+
+	// Required The author asked people to acknowledge it. Seeing it never counts as acknowledging.
+	Required bool   `json:"required"`
+	Revision int    `json:"revision"`
+	Text     string `json:"text"`
+	Title    string `json:"title"`
 }
 
 // BoardNoticePriority defines model for BoardNotice.Priority.
@@ -2836,7 +2845,9 @@ type BoardNoticePriority string
 
 // BoardNoticeList defines model for BoardNoticeList.
 type BoardNoticeList struct {
-	Notices []BoardNotice `json:"notices"`
+	// CanInteract Whether I may acknowledge notices.
+	CanInteract bool          `json:"canInteract"`
+	Notices     []BoardNotice `json:"notices"`
 }
 
 // Calendar defines model for Calendar.
@@ -3604,8 +3615,11 @@ type CreateBoardNoticeRequest struct {
 	Expires  *time.Time                        `json:"expires,omitempty"`
 	Pinned   *bool                             `json:"pinned,omitempty"`
 	Priority *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
-	Text     string                            `json:"text"`
-	Title    *string                           `json:"title,omitempty"`
+
+	// Required Ask people to acknowledge the notice.
+	Required *bool   `json:"required,omitempty"`
+	Text     string  `json:"text"`
+	Title    *string `json:"title,omitempty"`
 }
 
 // CreateBoardNoticeRequestPriority defines model for CreateBoardNoticeRequest.Priority.
@@ -3745,15 +3759,18 @@ type CreatePairingCodeRequest struct {
 
 // CreatePollRequest defines model for CreatePollRequest.
 type CreatePollRequest struct {
-	AllowAdd  *bool                     `json:"allowAdd,omitempty"`
-	Anonymous *bool                     `json:"anonymous,omitempty"`
-	ChangeId  string                    `json:"changeId"`
-	Closes    *time.Time                `json:"closes,omitempty"`
-	HostId    string                    `json:"hostId"`
-	Multiple  *bool                     `json:"multiple,omitempty"`
-	Options   []string                  `json:"options"`
-	Question  string                    `json:"question"`
-	Results   *CreatePollRequestResults `json:"results,omitempty"`
+	AllowAdd  *bool      `json:"allowAdd,omitempty"`
+	Anonymous *bool      `json:"anonymous,omitempty"`
+	ChangeId  string     `json:"changeId"`
+	Closes    *time.Time `json:"closes,omitempty"`
+	HostId    string     `json:"hostId"`
+
+	// HostKind Leave out for a record. Otherwise a kind a module registered, such as meal.
+	HostKind *string                   `json:"hostKind,omitempty"`
+	Multiple *bool                     `json:"multiple,omitempty"`
+	Options  []string                  `json:"options"`
+	Question string                    `json:"question"`
+	Results  *CreatePollRequestResults `json:"results,omitempty"`
 }
 
 // CreatePollRequestResults defines model for CreatePollRequest.Results.
@@ -4931,13 +4948,22 @@ type PolicyCatalog struct {
 
 // Poll defines model for Poll.
 type Poll struct {
-	AllowAdd       bool         `json:"allowAdd"`
-	Anonymous      bool         `json:"anonymous"`
-	Closed         bool         `json:"closed"`
-	ClosedAt       *time.Time   `json:"closedAt,omitempty"`
-	Closes         *time.Time   `json:"closes,omitempty"`
-	Created        time.Time    `json:"created"`
-	HostId         string       `json:"hostId"`
+	AllowAdd  bool `json:"allowAdd"`
+	Anonymous bool `json:"anonymous"`
+
+	// CanClose Whether I may close it now.
+	CanClose bool `json:"canClose"`
+
+	// CanVote Whether I may vote or add an option now.
+	CanVote  bool       `json:"canVote"`
+	Closed   bool       `json:"closed"`
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
+	Closes   *time.Time `json:"closes,omitempty"`
+	Created  time.Time  `json:"created"`
+	HostId   string     `json:"hostId"`
+
+	// HostKind record, or the kind a module registered, such as meal.
+	HostKind       string       `json:"hostKind"`
 	Id             string       `json:"id"`
 	Multiple       bool         `json:"multiple"`
 	MyChoices      []string     `json:"myChoices"`
@@ -4958,7 +4984,9 @@ type PollResults string
 
 // PollList defines model for PollList.
 type PollList struct {
-	Polls []Poll `json:"polls"`
+	// CanMake Whether I may make a poll at all.
+	CanMake bool   `json:"canMake"`
+	Polls   []Poll `json:"polls"`
 }
 
 // PollOption defines model for PollOption.
@@ -6271,6 +6299,9 @@ type PutMemberHomeParams struct {
 // ListPollsParams defines parameters for ListPolls.
 type ListPollsParams struct {
 	HostId string `form:"hostId" json:"hostId"`
+
+	// HostKind Leave out for a record. Otherwise the kind a module registered, such as meal.
+	HostKind *string `form:"hostKind,omitempty" json:"hostKind,omitempty"`
 }
 
 // GetRecipeParams defines parameters for GetRecipe.

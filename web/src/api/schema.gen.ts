@@ -2808,6 +2808,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/notices/{noticeId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Acknowledge a required notice
+         * @description I say, on purpose, that I have read it. Only the notice's author sees who has; others see their own. Doing it again changes nothing. Needs the interact permission on the board.
+         */
+        put: operations["acknowledgeBoardNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/notices/{noticeId}": {
         parameters: {
             query?: never;
@@ -7287,6 +7310,8 @@ export interface components {
         Poll: {
             id: string;
             revision: number;
+            /** @description record, or the kind a module registered, such as meal. */
+            hostKind: string;
             hostId: string;
             owner: string;
             question: string;
@@ -7308,11 +7333,19 @@ export interface components {
             resultsVisible: boolean;
             /** @description Present only when results are visible to me. */
             voterCount?: number;
+            /** @description Whether I may vote or add an option now. */
+            canVote: boolean;
+            /** @description Whether I may close it now. */
+            canClose: boolean;
         };
         PollList: {
+            /** @description Whether I may make a poll at all. */
+            canMake: boolean;
             polls: components["schemas"]["Poll"][];
         };
         CreatePollRequest: {
+            /** @description Leave out for a record. Otherwise a kind a module registered, such as meal. */
+            hostKind?: string;
             hostId: string;
             question: string;
             options: string[];
@@ -7364,8 +7397,16 @@ export interface components {
             posted: string;
             /** @description Whether I may remove this notice. */
             canRemove: boolean;
+            /** @description The author asked people to acknowledge it. Seeing it never counts as acknowledging. */
+            required: boolean;
+            /** @description Whether I have acknowledged it. */
+            acknowledged: boolean;
+            /** @description Membership ids of who has acknowledged it, in order. Filled only for the notice's author; empty for everyone else. */
+            acknowledgedBy: string[];
         };
         BoardNoticeList: {
+            /** @description Whether I may acknowledge notices. */
+            canInteract: boolean;
             notices: components["schemas"]["BoardNotice"][];
         };
         CreateBoardNoticeRequest: {
@@ -7376,6 +7417,8 @@ export interface components {
             pinned?: boolean;
             /** Format: date-time */
             expires?: string;
+            /** @description Ask people to acknowledge the notice. */
+            required?: boolean;
             changeId: string;
         };
         CalendarShareRule: {
@@ -16352,6 +16395,8 @@ export interface operations {
         parameters: {
             query: {
                 hostId: string;
+                /** @description Leave out for a record. Otherwise the kind a module registered, such as meal. */
+                hostKind?: string;
             };
             header?: never;
             path: {
@@ -17100,6 +17145,63 @@ export interface operations {
                 };
             };
             /** @description No such group, board or notice, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    acknowledgeBoardNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acknowledged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The notice does not ask for acknowledgement. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such notice, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -1,0 +1,1 @@
+| 2026-12-22 | S21 task 8 (Proposed engineering choices): required-reading acknowledgements are deliberate, need the interact permission, and are readable only by the acknowledger and the notice's author. | Spec 06O implementation notes; `server/internal/board/board.go` |

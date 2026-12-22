@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -52,11 +53,31 @@ var (
 // Actor is who is acting, in one group.
 type Actor = records.Actor
 
+// HostKindRecord is the default host: any record the actor can read.
+const HostKindRecord = "record"
+
+// HostInfo is what a poll needs to know about a host that is not a record: who
+// owns it and who may see it, so the poll can follow the same audience.
+type HostInfo struct {
+	Owner    string // the owner's membership id
+	Class    string // records.ClassShared, ClassPrivate or ClassSensitive
+	Audience policy.Audience
+}
+
+// HostResolver lets a module whose items are not records (a planned meal, for
+// example) host polls without keeping a second copy. Host must return
+// records.ErrNotFound when the actor cannot read that item.
+type HostResolver interface {
+	Host(ctx context.Context, a Actor, id string) (HostInfo, error)
+}
+
 // Service holds the polls.
 type Service struct {
 	Records *records.Service
 	DB      *sql.DB
 	Now     func() time.Time
+	// Hosts maps a host kind to its resolver. The kind "record" is built in.
+	Hosts map[string]HostResolver
 }
 
 func (s *Service) now() time.Time {
@@ -80,6 +101,7 @@ type Option struct {
 type Poll struct {
 	ID        string
 	Revision  int
+	HostKind  string
 	HostID    string
 	Owner     string
 	Question  string
@@ -98,10 +120,15 @@ type Poll struct {
 	// ResultsVisible says whether Votes are filled for this reader.
 	ResultsVisible bool
 	VoterCount     *int
+	// CanVote and CanClose say what this reader may do now, so a screen shows
+	// only controls that will work. The server still checks every call.
+	CanVote  bool
+	CanClose bool
 }
 
 // Input is a new poll.
 type Input struct {
+	HostKind  string // "" or "record" for a record; otherwise a registered kind
 	HostID    string
 	Question  string
 	Options   []string
@@ -111,6 +138,13 @@ type Input struct {
 	AllowAdd  bool
 	Closes    string
 	ChangeID  string
+}
+
+func hostKindOf(p map[string]any) string {
+	if k := str(p, "hostKind"); k != "" {
+		return k
+	}
+	return HostKindRecord
 }
 
 func str(m map[string]any, k string) string { v, _ := m[k].(string); return v }
@@ -198,17 +232,27 @@ func (s *Service) votes(ctx context.Context, pollID string) ([]vote, error) {
 }
 
 // view builds a poll for one reader.
-func (s *Service) view(ctx context.Context, r records.Record, me string) (Poll, error) {
+func (s *Service) view(ctx context.Context, a Actor, r records.Record, me string) (Poll, error) {
 	p := r.Payload
 	votes, err := s.votes(ctx, r.ID)
 	if err != nil {
 		return Poll{}, err
 	}
 	closed := s.closedAt(p)
-	pl := Poll{ID: r.ID, Revision: r.Revision, HostID: str(p, "host"), Owner: r.OwnerID, Question: str(p, "question"),
+	pl := Poll{ID: r.ID, Revision: r.Revision, HostKind: hostKindOf(p), HostID: str(p, "host"), Owner: r.OwnerID, Question: str(p, "question"),
 		Multiple: flag(p, "multiple"), Anonymous: flag(p, "anonymous"), Results: str(p, "results"), AllowAdd: flag(p, "allowAdd"),
 		Closes: str(p, "closes"), ClosedAt: closed, Closed: closed != "", Created: r.CreatedAt}
 	mine := s.voterKey(p, me)
+	if ok, err := s.Records.Allowed(ctx, a, Family, "interact"); err == nil {
+		pl.CanVote = ok && !pl.Closed
+	}
+	closeAction := "edit_shared"
+	if r.OwnerID == me {
+		closeAction = "edit_own"
+	}
+	if ok, err := s.Records.Allowed(ctx, a, Family, closeAction); err == nil {
+		pl.CanClose = ok && !pl.Closed
+	}
 	for _, v := range votes {
 		if v.voter == mine {
 			pl.Voted, pl.MyChoices = true, v.choices
@@ -301,22 +345,39 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (Poll, error) {
 		seen[k] = true
 		os = append(os, opt{ID: ids.New("opt", s.now()), Text: t, By: me})
 	}
-	host, err := s.Records.Get(ctx, a, in.HostID)
-	if err != nil {
-		return Poll{}, ErrNotFound
+	kind := in.HostKind
+	if kind == "" {
+		kind = HostKindRecord
 	}
-	class, aud := records.FollowAudience(host.OwnerID, host.Class, host.Audience, me)
+	var info HostInfo
+	if kind == HostKindRecord {
+		host, err := s.Records.Get(ctx, a, in.HostID)
+		if err != nil {
+			return Poll{}, ErrNotFound
+		}
+		info = HostInfo{Owner: host.OwnerID, Class: host.Class, Audience: host.Audience}
+	} else {
+		res, ok := s.Hosts[kind]
+		if !ok {
+			return Poll{}, fmt.Errorf("%w: polls cannot hang off that kind of item", ErrBad)
+		}
+		var err error
+		if info, err = res.Host(ctx, a, in.HostID); err != nil {
+			return Poll{}, ErrNotFound
+		}
+	}
+	class, aud := records.FollowAudience(info.Owner, info.Class, info.Audience, me)
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return Poll{}, err
 	}
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, ChangeID: in.ChangeID,
-		Payload: map[string]any{"kind": "poll", "host": host.ID, "question": q, "options": optionsPayload(os), "multiple": in.Multiple,
+		Payload: map[string]any{"kind": "poll", "host": in.HostID, "hostKind": kind, "question": q, "options": optionsPayload(os), "multiple": in.Multiple,
 			"anonymous": in.Anonymous, "results": results, "allowAdd": in.AllowAdd, "closes": in.Closes, "closedAt": "", "salt": hex.EncodeToString(salt)}})
 	if err != nil {
 		return Poll{}, err
 	}
-	return s.view(ctx, res.Record, me)
+	return s.view(ctx, a, res.Record, me)
 }
 
 // Get returns one poll the actor can read.
@@ -329,11 +390,25 @@ func (s *Service) Get(ctx context.Context, a Actor, id string) (Poll, error) {
 	if err != nil {
 		return Poll{}, err
 	}
-	return s.view(ctx, r, me)
+	return s.view(ctx, a, r, me)
 }
 
-// OnHost lists the polls on one host that the actor can read, oldest first.
-func (s *Service) OnHost(ctx context.Context, a Actor, hostID string) ([]Poll, error) {
+// CanMake says whether this reader may make polls at all (a shared poll on a
+// shared host, or a personal one on their own private host).
+func (s *Service) CanMake(ctx context.Context, a Actor) bool {
+	for _, act := range []string{"create_shared", "create_personal"} {
+		if ok, err := s.Records.Allowed(ctx, a, Family, act); err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
+// OnHost lists the polls on one host (kind "" means a record) that the actor can read, oldest first.
+func (s *Service) OnHost(ctx context.Context, a Actor, kind, hostID string) ([]Poll, error) {
+	if kind == "" {
+		kind = HostKindRecord
+	}
 	recs, err := s.Records.List(ctx, a, Family)
 	if err != nil {
 		return nil, err
@@ -345,10 +420,10 @@ func (s *Service) OnHost(ctx context.Context, a Actor, hostID string) ([]Poll, e
 	var out []Poll
 	for i := len(recs) - 1; i >= 0; i-- {
 		r := recs[i]
-		if str(r.Payload, "kind") != "poll" || str(r.Payload, "host") != hostID {
+		if str(r.Payload, "kind") != "poll" || str(r.Payload, "host") != hostID || hostKindOf(r.Payload) != kind {
 			continue
 		}
-		pl, err := s.view(ctx, r, me)
+		pl, err := s.view(ctx, a, r, me)
 		if err != nil {
 			return nil, err
 		}
@@ -411,7 +486,7 @@ func (s *Service) Vote(ctx context.Context, a Actor, pollID string, choices []st
 	if err != nil {
 		return Poll{}, err
 	}
-	return s.view(ctx, r, me)
+	return s.view(ctx, a, r, me)
 }
 
 // AddOption lets a participant add a choice, when the poll allows it.
@@ -451,7 +526,7 @@ func (s *Service) AddOption(ctx context.Context, a Actor, pollID, text, changeID
 	if err != nil {
 		return Poll{}, err
 	}
-	return s.view(ctx, res.Record, me)
+	return s.view(ctx, a, res.Record, me)
 }
 
 // Close ends a poll now. Its maker can; anyone else needs edit_shared on polls.
@@ -474,7 +549,7 @@ func (s *Service) Close(ctx context.Context, a Actor, pollID, changeID string) (
 	if err != nil {
 		return Poll{}, err
 	}
-	return s.view(ctx, res.Record, me)
+	return s.view(ctx, a, res.Record, me)
 }
 
 // Delete moves a poll to the recycle bin; its votes stay for a restore.

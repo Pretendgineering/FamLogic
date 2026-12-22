@@ -66,3 +66,42 @@ func TestBoardAPI(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 }
+
+func TestBoardAcknowledgementAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now), Board: &board.Service{Records: fx.cal.Records}})
+	g := fx.g
+	var b Board
+	rec := do(h, "POST", g+"/boards", fx.rt.Token, map[string]any{"name": "Kitchen", "audience": map[string]any{"kind": "everyone"}, "changeId": "b1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &b)
+	var n BoardNotice
+	rec = do(h, "POST", g+"/boards/"+b.Id+"/notices", fx.rt.Token, map[string]any{"title": "Rules", "text": "Shoes off", "required": true, "changeId": "n1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &n)
+	if rec.Code != 201 || !n.Required {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	ack := g + "/notices/" + n.Id + "/acknowledge"
+	if rec := do(h, "PUT", ack, "", nil); rec.Code != 401 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "PUT", ack, fx.ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("a younger child acknowledged: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", ack, fx.jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	var list BoardNoticeList
+	rec = do(h, "GET", g+"/boards/"+b.Id+"/notices", fx.rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if len(list.Notices) != 1 || len(list.Notices[0].AcknowledgedBy) != 1 || list.Notices[0].Acknowledged || !list.CanInteract {
+		t.Fatalf("%s", rec.Body)
+	}
+	rec = do(h, "GET", g+"/boards/"+b.Id+"/notices", fx.jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if !list.Notices[0].Acknowledged || len(list.Notices[0].AcknowledgedBy) != 0 {
+		t.Fatalf("%s", rec.Body)
+	}
+	if rec := do(h, "PUT", g+"/notices/nope/acknowledge", fx.jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("%d", rec.Code)
+	}
+}

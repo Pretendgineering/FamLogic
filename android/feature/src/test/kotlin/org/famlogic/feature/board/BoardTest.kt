@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private fun notice(id: String, board: String, title: String, text: String, p: BoardNotice.Priority = BoardNotice.Priority.normal, pinned: Boolean = false, at: String = "2026-12-22T10:00:00Z") =
-    BoardNotice(id, 1, board, "m-g1", title, text, p, pinned, OffsetDateTime.parse(at), canRemove = true)
+    BoardNotice(id, 1, board, "m-g1", title, text, p, pinned, OffsetDateTime.parse(at), canRemove = true, required = false, acknowledged = false, acknowledgedBy = emptyList())
 
 class FakeBoard(var offline: Boolean = false, var canMake: Boolean = true, var canPostHere: Boolean = true) : BoardBackend by NoBoardBackend {
     val log = mutableListOf<String>()

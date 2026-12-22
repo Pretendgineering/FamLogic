@@ -6592,6 +6592,12 @@ paths:
           required: true
           schema:
             type: string
+        - name: hostKind
+          in: query
+          required: false
+          description: "Leave out for a record. Otherwise the kind a module registered, such as meal."
+          schema:
+            type: string
       responses:
         '200':
           description: The polls.
@@ -7166,6 +7172,52 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: No such group, board or notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/notices/{noticeId}/acknowledge:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: acknowledgeBoardNotice
+      summary: Acknowledge a required notice
+      description: I say, on purpose, that I have read it. Only the notice's author sees who has; others see their own. Doing it again changes nothing. Needs the interact permission on the board.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Acknowledged.
+        '400':
+          description: The notice does not ask for acknowledgement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such notice, or I may not see it.
           content:
             application/json:
               schema:
@@ -17771,10 +17823,11 @@ components:
           items: {type: string}
     Poll:
       type: object
-      required: [id, revision, hostId, owner, question, options, multiple, anonymous, results, allowAdd, closed, created, voted, myChoices, resultsVisible]
+      required: [id, revision, hostKind, hostId, owner, question, options, multiple, anonymous, results, allowAdd, closed, created, voted, myChoices, resultsVisible, canVote, canClose]
       properties:
         id: {type: string}
         revision: {type: integer}
+        hostKind: {type: string, description: "record, or the kind a module registered, such as meal."}
         hostId: {type: string}
         owner: {type: string}
         question: {type: string}
@@ -17796,10 +17849,13 @@ components:
           items: {type: string}
         resultsVisible: {type: boolean}
         voterCount: {type: integer, description: "Present only when results are visible to me."}
+        canVote: {type: boolean, description: "Whether I may vote or add an option now."}
+        canClose: {type: boolean, description: "Whether I may close it now."}
     PollList:
       type: object
-      required: [polls]
+      required: [polls, canMake]
       properties:
+        canMake: {type: boolean, description: "Whether I may make a poll at all."}
         polls:
           type: array
           items:
@@ -17808,6 +17864,7 @@ components:
       type: object
       required: [hostId, question, options, changeId]
       properties:
+        hostKind: {type: string, description: "Leave out for a record. Otherwise a kind a module registered, such as meal."}
         hostId: {type: string}
         question: {type: string, minLength: 1, maxLength: 200}
         options:
@@ -17867,7 +17924,7 @@ components:
           type: string
     BoardNotice:
       type: object
-      required: [id, revision, boardId, author, title, text, priority, pinned, posted, canRemove]
+      required: [id, revision, boardId, author, title, text, priority, pinned, posted, canRemove, required, acknowledged, acknowledgedBy]
       properties:
         id:
           type: string
@@ -17896,10 +17953,24 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this notice.
+        required:
+          type: boolean
+          description: The author asked people to acknowledge it. Seeing it never counts as acknowledging.
+        acknowledged:
+          type: boolean
+          description: Whether I have acknowledged it.
+        acknowledgedBy:
+          type: array
+          description: Membership ids of who has acknowledged it, in order. Filled only for the notice's author; empty for everyone else.
+          items:
+            type: string
     BoardNoticeList:
       type: object
-      required: [notices]
+      required: [notices, canInteract]
       properties:
+        canInteract:
+          type: boolean
+          description: Whether I may acknowledge notices.
         notices:
           type: array
           items:
@@ -17923,6 +17994,9 @@ components:
         expires:
           type: string
           format: date-time
+        required:
+          type: boolean
+          description: Ask people to acknowledge the notice.
         changeId:
           type: string
     CalendarShareRule:
