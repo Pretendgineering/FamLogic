@@ -134,9 +134,9 @@ class MealsModel(
     fun open(groupId: String) {
         if (this.groupId != groupId) _state.value = MealsState(start = MealWords.weekStart(today()))
         this.groupId = groupId
+        val g = groupId
         scope.launch {
             val b = backend() ?: return@launch
-            val g = this@MealsModel.groupId ?: return@launch
             val r = runCatching { b.recipes(g) }.getOrNull()
             val c = runCatching { b.cooks(g) }.getOrNull()
             _state.update { it.copy(recipes = r ?: it.recipes, cooks = c ?: it.cooks) }
