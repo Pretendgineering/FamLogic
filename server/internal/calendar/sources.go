@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -51,7 +52,10 @@ func hostOf(raw string) string {
 // SubscribeInput names an outside calendar to follow.
 type SubscribeInput struct {
 	Name, Color, URL string
-	ChangeID         string
+	// Zone is the time zone for times the file gives no zone for; empty is UTC.
+	// A zone the file states for itself (X-WR-TIMEZONE) wins.
+	Zone     string
+	ChangeID string
 }
 
 // Subscribe follows an outside calendar: it reads the address once to make
@@ -91,7 +95,12 @@ func (s *Service) Subscribe(ctx context.Context, a Actor, in SubscribeInput) (Ca
 	if err != nil {
 		return Calendar{}, SourceInfo{}, fmt.Errorf("%w: %v", ErrBad, err)
 	}
-	zone := s.homeZone(ctx, me)
+	zone := in.Zone
+	if zone == "" {
+		zone = s.homeZone(ctx, me)
+	} else if _, err := jobs.LoadZone(zone); err != nil {
+		return Calendar{}, SourceInfo{}, fmt.Errorf("%w: choose a time zone by name, such as Europe/London", ErrBad)
+	}
 	parsed, err := ParseICS(body, zone)
 	if err != nil {
 		return Calendar{}, SourceInfo{}, err
@@ -106,8 +115,8 @@ func (s *Service) Subscribe(ctx context.Context, a Actor, in SubscribeInput) (Ca
 		return Calendar{}, SourceInfo{}, err
 	}
 	now := s.now().UTC().Format(time.RFC3339Nano)
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO calendar_sources (calendar_id, group_id, account_id, url, etag, modified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		cal.Record.ID, a.GroupID, a.AccountID, u.String(), etag, mod, now); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO calendar_sources (calendar_id, group_id, account_id, url, etag, modified, created_at, zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		cal.Record.ID, a.GroupID, a.AccountID, u.String(), etag, mod, now, zone); err != nil {
 		return Calendar{}, SourceInfo{}, err
 	}
 	if err := s.apply(ctx, a, cal.Record.ID, parsed); err != nil {
@@ -124,8 +133,9 @@ func (s *Service) Subscribe(ctx context.Context, a Actor, in SubscribeInput) (Ca
 	return c, info, err
 }
 
-// homeZone is the zone for times an outside file gives with no zone. People
-// have no home zone stored yet, so such times are read as UTC.
+// homeZone is the zone for times an outside file gives with no zone, when the
+// person did not choose one. The spec says a person's home location sets it,
+// but people have none stored yet, so for now it is UTC.
 func (s *Service) homeZone(ctx context.Context, membershipID string) string { return "UTC" }
 
 // SourceOf describes an outside calendar the actor can read. The address
@@ -192,8 +202,8 @@ func (s *Service) noteSync(ctx context.Context, calendarID string, syncErr error
 // syncOne reads one outside calendar as the person who follows it. Any
 // failure keeps the last good copy and is recorded for them to see.
 func (s *Service) syncOne(ctx context.Context, calendarID string, force bool) error {
-	var group, account, raw, etag, mod string
-	err := s.DB.QueryRowContext(ctx, `SELECT group_id, account_id, url, etag, modified FROM calendar_sources WHERE calendar_id = ?`, calendarID).Scan(&group, &account, &raw, &etag, &mod)
+	var group, account, raw, etag, mod, zone string
+	err := s.DB.QueryRowContext(ctx, `SELECT group_id, account_id, url, etag, modified, zone FROM calendar_sources WHERE calendar_id = ?`, calendarID).Scan(&group, &account, &raw, &etag, &mod, &zone)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -224,7 +234,10 @@ func (s *Service) syncOne(ctx context.Context, calendarID string, force bool) er
 		_ = s.DB.QueryRowContext(ctx, `SELECT event_count, skipped FROM calendar_sources WHERE calendar_id = ?`, calendarID).Scan(&n, &sk)
 		return s.noteSync(ctx, calendarID, nil, n, sk)
 	}
-	parsed, err := ParseICS(body, s.homeZone(ctx, me))
+	if zone == "" {
+		zone = s.homeZone(ctx, me)
+	}
+	parsed, err := ParseICS(body, zone)
 	if err != nil {
 		_ = s.noteSync(ctx, calendarID, err, 0, 0)
 		return nil
@@ -244,6 +257,18 @@ func (s *Service) suspended(ctx context.Context, membershipID string) bool {
 	_ = s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND suspended_at IS NOT NULL AND (suspended_until IS NULL OR suspended_until > ?)`,
 		membershipID, s.now().Format(time.RFC3339Nano)).Scan(&n)
 	return n > 0
+}
+
+func nonNilOv(m map[string]Override) map[string]Override {
+	if m == nil {
+		return map[string]Override{}
+	}
+	return m
+}
+
+func withOverrides(p map[string]any, ov map[string]Override) map[string]any {
+	p["overrides"] = overridesAny(ov)
+	return p
 }
 
 func same(a, b []string) bool {
@@ -299,18 +324,18 @@ func (s *Service) apply(ctx context.Context, a Actor, calendarID string, parsed 
 		}
 		if cur, ok := have[im.UID]; ok {
 			if cur.Title == im.Title && cur.Notes == im.Notes && cur.Location == im.Location && cur.Start == im.Start && cur.End == im.End && cur.Zone == im.Zone &&
-				cur.Rule == im.Rule && same(cur.ExDates, im.ExDates) && same(cur.RDates, im.RDates) {
+				cur.Rule == im.Rule && same(cur.ExDates, im.ExDates) && same(cur.RDates, im.RDates) && reflect.DeepEqual(nonNilOv(cur.Overrides), nonNilOv(im.Overrides)) {
 				continue
 			}
 			p := eventPayload(in, allDay, im.UID)
-			p["overrides"] = map[string]any{}
+			p["overrides"] = overridesAny(im.Overrides)
 			if _, err := s.Records.Update(ctx, a, cur.ID, cur.Revision, p, fmt.Sprintf("src:%s:%s:%d", calendarID, stamp, i)); err != nil {
 				return err
 			}
 			continue
 		}
 		if _, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, ChangeID: fmt.Sprintf("src:%s:%s:%d", calendarID, stamp, i),
-			Payload: eventPayload(in, allDay, im.UID)}); err != nil {
+			Payload: withOverrides(eventPayload(in, allDay, im.UID), im.Overrides)}); err != nil {
 			return err
 		}
 	}

@@ -21,6 +21,9 @@ type Imported struct {
 	Rule       string
 	ExDates    []string
 	RDates     []string
+	// Overrides are changed or cancelled single dates, keyed by the date's
+	// original wall-clock time in Zone.
+	Overrides map[string]Override
 }
 
 // ParseResult is what reading an outside calendar produced. Skipped counts
@@ -209,12 +212,19 @@ func ParseICS(data []byte, fallbackZone string) (ParseResult, error) {
 	}
 	var res ParseResult
 	var cur []icsProp
+	var changed []changedDate
 	in := false
 	depth := 0
 	for _, l := range lines {
 		l = strings.TrimRight(l, " ")
 		u := strings.ToUpper(l)
 		switch {
+		case !in && strings.HasPrefix(u, "X-WR-TIMEZONE"):
+			if p, ok := parseProp(l); ok {
+				if _, err := jobs.LoadZone(strings.TrimSpace(p.value)); err == nil {
+					fallbackZone = strings.TrimSpace(p.value)
+				}
+			}
 		case u == "BEGIN:VEVENT" && !in:
 			in, cur, depth = true, nil, 0
 		case in && strings.HasPrefix(u, "BEGIN:"):
@@ -225,6 +235,10 @@ func ParseICS(data []byte, fallbackZone string) (ParseResult, error) {
 			in = false
 			if len(res.Events) >= MaxImportEvents {
 				res.Skipped++
+				continue
+			}
+			if c, ok := changedDateOf(cur, fallbackZone); ok {
+				changed = append(changed, c)
 				continue
 			}
 			ev, ok := buildImported(cur, fallbackZone)
@@ -239,7 +253,116 @@ func ParseICS(data []byte, fallbackZone string) (ParseResult, error) {
 			}
 		}
 	}
+	// A changed date belongs to the series with the same UID. A series that is
+	// not in the file, or a date it does not have, is skipped.
+	for _, c := range changed {
+		placed := false
+		for i := range res.Events {
+			if res.Events[i].UID != c.uid {
+				continue
+			}
+			if key, ov, ok := c.in(res.Events[i].Zone); ok {
+				if res.Events[i].Overrides == nil {
+					res.Events[i].Overrides = map[string]Override{}
+				}
+				res.Events[i].Overrides[key] = ov
+				placed = true
+			}
+			break
+		}
+		if !placed {
+			res.Skipped++
+		}
+	}
 	return res, nil
+}
+
+// changedDate is one VEVENT with a RECURRENCE-ID: a single date of a repeating
+// event that was moved, edited or cancelled.
+type changedDate struct {
+	uid       string
+	recur     icsProp
+	start     *icsProp
+	end       *icsProp
+	title     string
+	notes     string
+	location  string
+	cancelled bool
+	fallback  string
+}
+
+func changedDateOf(props []icsProp, fallback string) (changedDate, bool) {
+	c := changedDate{fallback: fallback}
+	found := false
+	for i := range props {
+		p := props[i]
+		switch p.name {
+		case "RECURRENCE-ID":
+			c.recur, found = p, true
+		case "UID":
+			c.uid = strings.TrimSpace(p.value)
+		case "SUMMARY":
+			c.title = strings.TrimSpace(unescapeText(p.value))
+		case "DESCRIPTION":
+			c.notes = unescapeText(p.value)
+		case "LOCATION":
+			c.location = unescapeText(p.value)
+		case "DTSTART":
+			c.start = &props[i]
+		case "DTEND":
+			c.end = &props[i]
+		case "STATUS":
+			c.cancelled = strings.EqualFold(strings.TrimSpace(p.value), "CANCELLED")
+		}
+	}
+	return c, found && c.uid != ""
+}
+
+// wall reads a date or time as wall-clock text in the zone the series uses.
+func wall(p icsProp, fallback, zone string) (string, bool) {
+	v, z, err := icsValue(p, fallback)
+	if err != nil {
+		return "", false
+	}
+	if z == "" || z == zone || len(v) == 10 {
+		return v, true
+	}
+	from, e1 := jobs.LoadZone(z)
+	to, e2 := jobs.LoadZone(zone)
+	if e1 != nil || e2 != nil {
+		return "", false
+	}
+	t, e := time.ParseInLocation("2006-01-02T15:04:05", v, from)
+	if e != nil {
+		return "", false
+	}
+	return t.In(to).Format("2006-01-02T15:04:05"), true
+}
+
+func (c changedDate) in(zone string) (string, Override, bool) {
+	key, ok := wall(c.recur, c.fallback, zone)
+	if !ok {
+		return "", Override{}, false
+	}
+	if c.cancelled {
+		return key, Override{Cancelled: true}, true
+	}
+	ov := Override{Title: c.title, Notes: c.notes, Location: c.location}
+	if c.start != nil {
+		st, ok := wall(*c.start, c.fallback, zone)
+		if !ok {
+			return "", Override{}, false
+		}
+		if st != key {
+			ov.Start = st
+			if c.end != nil {
+				if en, ok := wall(*c.end, c.fallback, zone); ok {
+					ov.End = en
+				}
+			}
+		}
+	}
+	return key, ov, true
 }
 
 func buildImported(props []icsProp, fallback string) (Imported, bool) {
@@ -264,8 +387,6 @@ func buildImported(props []icsProp, fallback string) (Imported, bool) {
 			dur = &props[i]
 		case "RRULE":
 			ev.Rule = strings.TrimSpace(p.value)
-		case "RECURRENCE-ID":
-			return Imported{}, false // a changed single date is not carried over yet
 		}
 	}
 	if dtstart == nil || ev.UID == "" {

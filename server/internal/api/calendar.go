@@ -377,6 +377,9 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			return
 		}
 		si := calendar.SubscribeInput{Name: in.Name, URL: in.Url, ChangeID: in.ChangeId}
+		if in.Zone != nil {
+			si.Zone = *in.Zone
+		}
 		if in.Color != nil {
 			si.Color = string(*in.Color)
 		}
