@@ -21,6 +21,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/ids"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -56,8 +57,16 @@ type Service struct {
 	Notify Notifier
 	// Fetch reads outside calendars; nil turns subscribing off.
 	Fetch *safefetch.Fetcher
+	// Polls re-aligns the polls on an event when its audience changes; nil leaves them as they are.
+	Polls PollRealigner
 	// Dates supplies birthdays and other yearly dates; nil leaves that layer empty.
 	Dates DateSource
+}
+
+// PollRealigner is what the calendar needs from the polls service: after an
+// event's audience changes, every poll on it follows.
+type PollRealigner interface {
+	Realign(ctx context.Context, group, hostID string, info polls.HostInfo) (int, error)
 }
 
 func (s *Service) now() time.Time {

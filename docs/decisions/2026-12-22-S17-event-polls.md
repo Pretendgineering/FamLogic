@@ -1,0 +1,1 @@
+| 2026-12-22 | S17 task 15 (Proposed engineering choices): polls on events are made with the Calendar area's create-shared permission and are re-aligned to the event's audience whenever it changes. | Spec 06P implementation notes; `server/internal/calendar/invites.go` |
