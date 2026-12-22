@@ -214,7 +214,7 @@
 
     <h3>History</h3>
     {#if entries.length === 0}
-      <EmptyState what="No stars earned or spent yet." />
+      <EmptyState what="Nothing yet. Stars from finished chores show up here." />
     {:else}
       <ul class="list">
         {#each shownEntries as e (e.id)}
