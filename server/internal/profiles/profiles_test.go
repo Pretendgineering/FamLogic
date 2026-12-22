@@ -335,3 +335,71 @@ func TestCareCards(t *testing.T) {
 		t.Fatalf("restored profile: %v", err)
 	}
 }
+
+// QA-PETS: shared feeding without double feeding, and a memorial that stops
+// care but keeps history.
+func TestPets(t *testing.T) {
+	f, ctx := newFx(t)
+	rex, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Rex", Species: "Dog", Emoji: "🐕"}, ChangeID: "c1"})
+	if err != nil || rex.Species != "Dog" {
+		t.Fatalf("pet: %+v %v", rex, err)
+	}
+	person, _ := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip"}, ChangeID: "c2"})
+	if _, _, err := f.t.LogCare(ctx, f.robin, person.ID, "fed", "", false, "x1"); !errors.Is(err, ErrBad) {
+		t.Fatalf("feeding a person: %v", err)
+	}
+	// A child may log care; vet details stay sealed and away from them.
+	e, _, err := f.t.LogCare(ctx, f.casey, rex.ID, "fed", "one scoop", false, "f1")
+	if err != nil || e.By != f.caseyMem {
+		t.Fatalf("child feeds: %+v %v", e, err)
+	}
+	if again, _, err := f.t.LogCare(ctx, f.casey, rex.ID, "fed", "one scoop", false, "f1"); err != nil || again.ID != e.ID {
+		t.Fatalf("the same save twice: %+v %v", again, err)
+	}
+	// Two people feeding at once: the second is told, and can confirm.
+	_, prev, err := f.t.LogCare(ctx, f.robin, rex.ID, "fed", "", false, "f2")
+	if !errors.Is(err, ErrRecent) || prev == nil || prev.By != f.caseyMem {
+		t.Fatalf("double feed: %+v %v", prev, err)
+	}
+	if _, _, err := f.t.LogCare(ctx, f.robin, rex.ID, "fed", "second meal", true, "f2"); err != nil {
+		t.Fatalf("confirmed: %v", err)
+	}
+	if _, _, err := f.t.LogCare(ctx, f.robin, rex.ID, "walked", "", false, "w1"); err != nil {
+		t.Fatal(err)
+	}
+	*f.now = f.now.Add(4 * time.Hour)
+	if _, _, err := f.t.LogCare(ctx, f.robin, rex.ID, "fed", "", false, "f3"); err != nil {
+		t.Fatalf("after the window: %v", err)
+	}
+	log, _ := f.t.CareLog(ctx, f.casey, rex.ID, 0)
+	if len(log) != 4 || log[0].Kind != "fed" {
+		t.Fatalf("log: %+v", log)
+	}
+	vet, err := f.t.AddSection(ctx, f.robin, rex.ID, SectionInput{Kind: KindVet, Fields: []FieldInput{{Label: "Vet", Value: "Cedar Vets"}}, ChangeID: "v1"})
+	if err != nil || !vet.Sensitive {
+		t.Fatalf("vet: %+v %v", vet, err)
+	}
+	if d, _ := f.t.Get(ctx, f.casey, rex.ID); len(d.Sections) != 0 {
+		t.Fatalf("child sees %+v", d.Sections)
+	}
+	// Memorial: care stops, history and details stay.
+	if _, err := f.t.SetMemorial(ctx, f.casey, rex.ID, 1, true, "m0"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("child memorial: %v", err)
+	}
+	if _, err := f.t.SetMemorial(ctx, f.robin, person.ID, 1, true, "m1"); !errors.Is(err, ErrBad) {
+		t.Fatalf("person memorial: %v", err)
+	}
+	m, err := f.t.SetMemorial(ctx, f.robin, rex.ID, 1, true, "m2")
+	if err != nil || !m.Memorial {
+		t.Fatalf("memorial: %+v %v", m, err)
+	}
+	if _, _, err := f.t.LogCare(ctx, f.robin, rex.ID, "walked", "", false, "w2"); !errors.Is(err, ErrBad) {
+		t.Fatalf("care after memorial: %v", err)
+	}
+	if log, _ := f.t.CareLog(ctx, f.robin, rex.ID, 0); len(log) != 4 {
+		t.Fatalf("history after memorial: %d", len(log))
+	}
+	if d, _ := f.t.Get(ctx, f.robin, rex.ID); len(d.Sections) != 1 || !d.Person.Memorial {
+		t.Fatalf("details after memorial: %+v", d)
+	}
+}

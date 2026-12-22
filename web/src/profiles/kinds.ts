@@ -22,6 +22,9 @@ export const kinds: KindInfo[] = [
   { id: 'routines', label: 'Routines and instructions', starters: ['Bedtime', 'Diet', 'Special instructions'], who: 'Everyone in the group' },
   { id: 'sizes', label: 'Sizes', starters: ['Shoe size', 'Shirt size', 'Trouser size'], who: 'Everyone in the group' },
   { id: 'gifts', label: 'Gift ideas', starters: ['Idea'], who: 'Everyone except the person it is about' },
+  { id: 'identity', label: 'Identifying details', starters: ['Breed', 'Sex', 'Microchip', 'Adopted on', 'Identifying marks'], who: 'Everyone in the group' },
+  { id: 'feeding', label: 'Feeding and walks', starters: ['Food and portions', 'Feeding times', 'Walks', 'Special instructions'], who: 'Everyone in the group' },
+  { id: 'vet', label: 'Vet and vaccinations', starters: ['Vet', 'Vaccinations due', 'Insurance', 'Medicines'], who: 'Those who can change any profile, and the writer' },
   { id: 'custom', label: 'Other', starters: [], who: 'Everyone in the group' },
 ];
 
@@ -33,10 +36,20 @@ export const sectionTitle = (s: Pick<ProfileSection, 'kind' | 'title'>): string 
 /** The name a person goes by: the preferred name when there is one. */
 export const shownName = (p: Pick<Profile, 'name' | 'preferredName'>): string => p.preferredName || p.name;
 
-/** The kinds a card does not have yet, in order. Custom can be added again and again. */
-export function missingKinds(have: SectionKind[]): KindInfo[] {
-  return kinds.filter((k) => k.id === 'custom' || !have.includes(k.id));
+const petOnly: SectionKind[] = ['identity', 'feeding', 'vet'];
+const personOnly: SectionKind[] = ['family', 'school', 'sizes', 'gifts'];
+
+/** The kinds a card does not have yet, in order. Custom can be added again and again. A pet is offered pet sections, a person is not. */
+export function missingKinds(have: SectionKind[], pet = false): KindInfo[] {
+  return kinds.filter((k) => (k.id === 'custom' || !have.includes(k.id)) && !(pet ? personOnly : petOnly).includes(k.id));
 }
+
+/** A pet's care buttons: what to log, in the order shown. */
+export const careKinds = [
+  { id: 'fed', label: 'Fed', done: 'Fed' },
+  { id: 'walked', label: 'Walked', done: 'Walked' },
+  { id: 'medicine', label: 'Medicine given', done: 'Medicine given' },
+] as const;
 
 /** Whole years since a birthday, or null when there is no year to count from. */
 export function ageOn(birthday: string, today: Date): number | null {

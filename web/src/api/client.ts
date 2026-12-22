@@ -27,6 +27,7 @@ export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
+export type PetCareEntry = components['schemas']['PetCareEntry'];
 export type CareCard = components['schemas']['CareCard'];
 export type CareCardView = components['schemas']['CareCardView'];
 export type CareCardPick = components['schemas']['CareCardPick'];
@@ -71,6 +72,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The decoded error body, for the few errors that carry more than a message. */
+    readonly body?: unknown,
   ) {
     super(message);
   }
@@ -104,7 +107,7 @@ export class Api {
     }
     if (!res.ok) {
       const msg = (data as { error?: string } | null)?.error;
-      throw new ApiError(msg ?? 'Something went wrong.', res.status);
+      throw new ApiError(msg ?? 'Something went wrong.', res.status, data);
     }
     return data as T;
   }
@@ -234,6 +237,9 @@ export class Api {
   careCardAccess = (groupId: string, cardId: string) => this.call<{ openings: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/access`);
   revokeCareCard = (groupId: string, cardId: string) => this.call<CareCard>('POST', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/revoke`);
   openCareCard = (secret: string) => this.call<CareCardView>('POST', '/v1/care-cards/open', { secret });
+  petCare = (groupId: string, profileId: string) => this.call<{ entries: PetCareEntry[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`);
+  logPetCare = (groupId: string, profileId: string, body: components['schemas']['LogPetCareRequest']) => this.call<PetCareEntry>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`, body);
+  setProfileMemorial = (groupId: string, profileId: string, baseRevision: number, memorial: boolean, changeId: string) => this.call<Profile>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/memorial`, { baseRevision, memorial, changeId });
   previewInvitation = (token: string) => this.call<InvitationPreview>('POST', '/v1/invitations/preview', { token });
   joinWithInvitation = (r: components['schemas']['JoinWithInvitationRequest']) => this.call<JoinResponse>('POST', '/v1/invitations/join', r);
   acceptInvitation = (token: string, displayName: string) => this.call<GroupMembership>('POST', '/v1/invitations/accept', { token, displayName });

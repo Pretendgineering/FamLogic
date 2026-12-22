@@ -3,10 +3,11 @@ import { ageOn, birthdayText, kinds, missingKinds, sectionTitle, shownName, upda
 
 describe('section kinds', () => {
   it('are in the order the spec lists them, with custom last', () => {
-    expect(kinds.map((k) => k.id)).toEqual(['contact', 'family', 'health', 'school', 'likes', 'routines', 'sizes', 'gifts', 'custom']);
+    expect(kinds.map((k) => k.id)).toEqual(['contact', 'family', 'health', 'school', 'likes', 'routines', 'sizes', 'gifts', 'identity', 'feeding', 'vet', 'custom']);
   });
   it('offers only the kinds a card lacks, and custom always', () => {
     expect(missingKinds(['contact', 'health', 'custom']).map((k) => k.id)).toEqual(['family', 'school', 'likes', 'routines', 'sizes', 'gifts', 'custom']);
+    expect(missingKinds(['identity'], true).map((k) => k.id)).toEqual(['contact', 'health', 'likes', 'routines', 'feeding', 'vet', 'custom']);
   });
   it('titles a custom section by its own title', () => {
     expect(sectionTitle({ kind: 'custom', title: 'Swim club' })).toBe('Swim club');

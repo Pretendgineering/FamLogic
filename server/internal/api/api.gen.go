@@ -928,6 +928,33 @@ func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for LogPetCareRequestKind.
+const (
+	LogPetCareRequestKindFed      LogPetCareRequestKind = "fed"
+	LogPetCareRequestKindGroomed  LogPetCareRequestKind = "groomed"
+	LogPetCareRequestKindMedicine LogPetCareRequestKind = "medicine"
+	LogPetCareRequestKindOther    LogPetCareRequestKind = "other"
+	LogPetCareRequestKindWalked   LogPetCareRequestKind = "walked"
+)
+
+// Valid indicates whether the value is a known member of the LogPetCareRequestKind enum.
+func (e LogPetCareRequestKind) Valid() bool {
+	switch e {
+	case LogPetCareRequestKindFed:
+		return true
+	case LogPetCareRequestKindGroomed:
+		return true
+	case LogPetCareRequestKindMedicine:
+		return true
+	case LogPetCareRequestKindOther:
+		return true
+	case LogPetCareRequestKindWalked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginRequestDeviceKind.
 const (
 	DeviceKindDisplay LoginRequestDeviceKind = "display"
@@ -1000,6 +1027,33 @@ func (e PermissionEntrySource) Valid() bool {
 	}
 }
 
+// Defines values for PetCareEntryKind.
+const (
+	PetCareEntryKindFed      PetCareEntryKind = "fed"
+	PetCareEntryKindGroomed  PetCareEntryKind = "groomed"
+	PetCareEntryKindMedicine PetCareEntryKind = "medicine"
+	PetCareEntryKindOther    PetCareEntryKind = "other"
+	PetCareEntryKindWalked   PetCareEntryKind = "walked"
+)
+
+// Valid indicates whether the value is a known member of the PetCareEntryKind enum.
+func (e PetCareEntryKind) Valid() bool {
+	switch e {
+	case PetCareEntryKindFed:
+		return true
+	case PetCareEntryKindGroomed:
+		return true
+	case PetCareEntryKindMedicine:
+		return true
+	case PetCareEntryKindOther:
+		return true
+	case PetCareEntryKindWalked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PingStatus.
 const (
 	PingStatusOk PingStatus = "ok"
@@ -1041,12 +1095,15 @@ const (
 	ProfileKindContact  ProfileKind = "contact"
 	ProfileKindCustom   ProfileKind = "custom"
 	ProfileKindFamily   ProfileKind = "family"
+	ProfileKindFeeding  ProfileKind = "feeding"
 	ProfileKindGifts    ProfileKind = "gifts"
 	ProfileKindHealth   ProfileKind = "health"
+	ProfileKindIdentity ProfileKind = "identity"
 	ProfileKindLikes    ProfileKind = "likes"
 	ProfileKindRoutines ProfileKind = "routines"
 	ProfileKindSchool   ProfileKind = "school"
 	ProfileKindSizes    ProfileKind = "sizes"
+	ProfileKindVet      ProfileKind = "vet"
 )
 
 // Valid indicates whether the value is a known member of the ProfileKind enum.
@@ -1058,9 +1115,13 @@ func (e ProfileKind) Valid() bool {
 		return true
 	case ProfileKindFamily:
 		return true
+	case ProfileKindFeeding:
+		return true
 	case ProfileKindGifts:
 		return true
 	case ProfileKindHealth:
+		return true
+	case ProfileKindIdentity:
 		return true
 	case ProfileKindLikes:
 		return true
@@ -1069,6 +1130,8 @@ func (e ProfileKind) Valid() bool {
 	case ProfileKindSchool:
 		return true
 	case ProfileKindSizes:
+		return true
+	case ProfileKindVet:
 		return true
 	default:
 		return false
@@ -2369,6 +2432,9 @@ type CreateProfileRequest struct {
 	Name          string  `json:"name"`
 	PreferredName *string `json:"preferredName,omitempty"`
 	Pronouns      *string `json:"pronouns,omitempty"`
+
+	// Species Makes the card a pet. Empty for a person.
+	Species *string `json:"species,omitempty"`
 }
 
 // CreateProfileSectionRequest defines model for CreateProfileSectionRequest.
@@ -2470,6 +2536,9 @@ type EditProfileRequest struct {
 	Name          *string `json:"name,omitempty"`
 	PreferredName *string `json:"preferredName,omitempty"`
 	Pronouns      *string `json:"pronouns,omitempty"`
+
+	// Species Makes the card a pet. Empty for a person.
+	Species *string `json:"species,omitempty"`
 }
 
 // EditProfileSectionRequest defines model for EditProfileSectionRequest.
@@ -2763,6 +2832,19 @@ type LinkProfileRequest struct {
 	Member string `json:"member"`
 }
 
+// LogPetCareRequest defines model for LogPetCareRequest.
+type LogPetCareRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// Confirm Log it even though the same care was logged a moment ago.
+	Confirm *bool                 `json:"confirm,omitempty"`
+	Kind    LogPetCareRequestKind `json:"kind"`
+	Note    *string               `json:"note,omitempty"`
+}
+
+// LogPetCareRequestKind defines model for LogPetCareRequest.Kind.
+type LogPetCareRequestKind string
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	DeviceKind *LoginRequestDeviceKind `json:"deviceKind,omitempty"`
@@ -2886,6 +2968,31 @@ type PermissionEntry struct {
 // PermissionEntrySource defines model for PermissionEntry.Source.
 type PermissionEntrySource string
 
+// PetCareConflict defines model for PetCareConflict.
+type PetCareConflict struct {
+	Error  string        `json:"error"`
+	Recent *PetCareEntry `json:"recent,omitempty"`
+}
+
+// PetCareEntry defines model for PetCareEntry.
+type PetCareEntry struct {
+	At time.Time `json:"at"`
+
+	// By Membership id.
+	By   string           `json:"by"`
+	Id   string           `json:"id"`
+	Kind PetCareEntryKind `json:"kind"`
+	Note string           `json:"note"`
+}
+
+// PetCareEntryKind defines model for PetCareEntry.Kind.
+type PetCareEntryKind string
+
+// PetCareList defines model for PetCareList.
+type PetCareList struct {
+	Entries []PetCareEntry `json:"entries"`
+}
+
 // Ping defines model for Ping.
 type Ping struct {
 	Status PingStatus `json:"status"`
@@ -2965,13 +3072,19 @@ type Profile struct {
 	Id        string    `json:"id"`
 
 	// Member The linked membership id, or empty for a card with no account.
-	Member        string    `json:"member"`
-	Mine          bool      `json:"mine"`
-	Name          string    `json:"name"`
-	PreferredName string    `json:"preferredName"`
-	Pronouns      string    `json:"pronouns"`
-	Revision      int       `json:"revision"`
-	UpdatedAt     time.Time `json:"updatedAt"`
+	Member string `json:"member"`
+
+	// Memorial A pet remembered. History stays; care and reminders stop.
+	Memorial      bool   `json:"memorial"`
+	Mine          bool   `json:"mine"`
+	Name          string `json:"name"`
+	PreferredName string `json:"preferredName"`
+	Pronouns      string `json:"pronouns"`
+	Revision      int    `json:"revision"`
+
+	// Species Empty for a person; set for a pet (Dog, Cat, Hens).
+	Species   string    `json:"species"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // ProfileAudienceRequest defines model for ProfileAudienceRequest.
@@ -3009,6 +3122,13 @@ type ProfileKind string
 // ProfileList defines model for ProfileList.
 type ProfileList struct {
 	Profiles []Profile `json:"profiles"`
+}
+
+// ProfileMemorialRequest defines model for ProfileMemorialRequest.
+type ProfileMemorialRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+	Memorial     bool   `json:"memorial"`
 }
 
 // ProfileSection defines model for ProfileSection.
@@ -3868,8 +3988,14 @@ type EditProfileJSONRequestBody = EditProfileRequest
 // CreateCareCardJSONRequestBody defines body for CreateCareCard for application/json ContentType.
 type CreateCareCardJSONRequestBody = CreateCareCardRequest
 
+// LogPetCareJSONRequestBody defines body for LogPetCare for application/json ContentType.
+type LogPetCareJSONRequestBody = LogPetCareRequest
+
 // LinkProfileJSONRequestBody defines body for LinkProfile for application/json ContentType.
 type LinkProfileJSONRequestBody = LinkProfileRequest
+
+// SetProfileMemorialJSONRequestBody defines body for SetProfileMemorial for application/json ContentType.
+type SetProfileMemorialJSONRequestBody = ProfileMemorialRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
