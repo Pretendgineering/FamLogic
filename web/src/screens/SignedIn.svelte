@@ -18,6 +18,7 @@
   import Nav from '../shell/Nav.svelte';
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
+  import ServerConsole from '../server/ServerConsole.svelte';
   import Tools from '../tools/Tools.svelte';
   import Profiles from '../profiles/Profiles.svelte';
   import Contacts from '../profiles/Contacts.svelte';
@@ -185,6 +186,10 @@
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
   {/if}
+{/if}
+
+{#if !loading && active && shown === 'groups' && me.serverAdmin}
+  {#key active.groupId}<ServerConsole {api} group={active} />{/key}
 {/if}
 
 {#if !loading && shown === 'groups' && groups.length > 0}
