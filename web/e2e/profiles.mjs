@@ -42,6 +42,7 @@ async function start(width, scheme) {
     sec('p2', { kind: 'health', sensitive: true, audience: { kind: 'selected', ids: ['m1'] }, fields: [{ id: 'f3', label: 'Allergies', value: 'Peanuts', updatedAt: ago(30) }] }),
   ];
   const calls = [];
+  const cc = [];
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const req = route.request();
@@ -58,6 +59,20 @@ async function start(width, scheme) {
     if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false, preset: 'adult' }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false, preset: 'younger_child' }, { membershipId: 'm3', displayName: 'Jules', isGroupAdmin: false, suspended: false, preset: 'adult' }] });
     if (u.pathname === '/v1/groups/g1/presets') return json({ presets: [] });
     if (u.pathname === '/v1/groups/g1/invitations') return json({ invitations: [] });
+    if (u.pathname === '/v1/care-cards/open') {
+      const c = cc.find((x) => x.secret === body.secret);
+      if (!c || c.revokedAt) return json({ error: 'this care card is not available' }, 404);
+      c.opened++;
+      return json({ name: 'Casey', recipient: c.recipient, expiresAt: c.expiresAt, allowPrint: c.allowPrint, sections: [{ kind: 'routines', title: '', fields: [{ label: 'Bedtime', value: '7:30' }] }] });
+    }
+    const cm = u.pathname.match(/^\/v1\/groups\/g1\/care-cards\/([^/]+)\/(preview|access|revoke)$/);
+    if (cm) {
+      const c = cc.find((x) => x.id === cm[1]);
+      if (cm[2] === 'preview') return json({ name: 'Casey', recipient: c.recipient, expiresAt: c.expiresAt, allowPrint: c.allowPrint, sections: [{ kind: 'routines', title: '', fields: [{ label: 'Bedtime', value: '7:30' }] }] });
+      if (cm[2] === 'access') return json({ openings: Array(c.opened).fill(new Date().toISOString()) });
+      c.revokedAt = new Date().toISOString(); c.live = false;
+      return json(c);
+    }
     const sm = u.pathname.match(/^\/v1\/groups\/g1\/profile-sections\/([^/]+)(\/audience)?$/);
     if (sm) {
       const s = secs.find((x) => x.id === sm[1]);
@@ -81,6 +96,13 @@ async function start(width, scheme) {
     }
     const p = db.find((x) => x.id === id);
     if (!p) return json({ error: 'no such profile' }, 404);
+    if (sub === 'care-cards') {
+      if (req.method() === 'GET') return json({ cards: cc.filter((x) => x.profileId === id) });
+      const c = { id: `cc${cc.length + 1}`, profileId: id, recipient: body.recipient, template: body.template ?? '', picks: body.picks, allowPrint: !!body.allowPrint, createdBy: 'm1', createdAt: new Date().toISOString(), expiresAt: body.expiresAt, revokedAt: '', live: true, opened: 0, lastOpened: '', secret: 'cc_testsecret' + cc.length };
+      cc.push(c);
+      calls.push('picks ' + JSON.stringify(body.picks));
+      return json({ card: c, secret: c.secret }, 201);
+    }
     if (sub === 'sections') {
       const s = sec(id, { kind: body.kind, title: body.title ?? '', fields: (body.fields ?? []).map((f) => ({ id: `n${++n}`, label: f.label, value: f.value, updatedAt: new Date().toISOString() })), sensitive: body.kind === 'health', audience: body.audience ?? (body.kind === 'gifts' ? { kind: 'selected', ids: ['m1', 'm3'] } : { kind: 'everyone' }) });
       secs.push(s);
@@ -94,7 +116,7 @@ async function start(width, scheme) {
   });
   await page.goto(base + '#/groups');
   await page.waitForSelector('section.card:has(h2:text("Profiles")) .person');
-  return { ctx, page, db, secs, calls };
+  return { ctx, page, db, secs, calls, cc };
 }
 const box = (page) => page.locator('section.card:has(h2:text("Profiles"))');
 const shot = async (page, name) => { if (shots) await box(page).screenshot({ path: path.join(shots, name + '.png') }); };
@@ -161,6 +183,52 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   await page.click('dialog button:has-text("Save")');
   await page.waitForFunction(() => document.body.innerText.includes('No account'));
   check(db.some((p) => p.name === 'Grandma Rae' && p.member === ''), 'a new card did not reach the server');
+  await ctx.close();
+}
+
+{
+  // Care Cards: pick details, see the link once, preview as the recipient, stop it.
+  const { ctx, page, calls, cc } = await start(390, 'light');
+  await box(page).locator('.person', { hasText: 'Casey' }).click();
+  await page.waitForSelector('.cc');
+  await box(page).getByRole('button', { name: 'New care card' }).click();
+  await page.waitForSelector('dialog[open]');
+  const offered = await page.locator('dialog legend').allInnerTexts();
+  check(!offered.some((l) => l.includes('Gift')), `gift ideas were offered: ${offered}`);
+  await page.locator('dialog input[maxlength="80"]').fill('Sam the sitter');
+  const ticked = await page.locator('dialog fieldset input:checked').count();
+  check(ticked >= 1, 'the babysitter template ticked nothing');
+  if (shots) await page.locator('dialog').screenshot({ path: path.join(shots, 'care-card-editor-phone.png') });
+  await page.click('dialog button:has-text("Make card")');
+  await page.waitForFunction(() => document.body.innerText.includes('Care card ready'));
+  const link = await page.locator('dialog input.link').inputValue();
+  check(link.includes('/#/care/cc_testsecret'), `link was ${link}`);
+  check(calls.some((c) => c.startsWith('picks') && !c.includes('gifts')), 'the picks were not sent');
+  await page.click('dialog button:has-text("Done")');
+  await page.waitForSelector('.cc .row');
+  check((await page.locator('.cc .row').first().innerText()).includes('Sam the sitter'), 'the card was not listed');
+  // The recipient opens the link in a fresh page with no sign-in.
+  const guest = await ctx.browser().newContext({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2 });
+  const gp = await guest.newPage();
+  await gp.route('**/v1/**', (route) => {
+    const req = route.request();
+    const c = cc[0];
+    if (new URL(req.url()).pathname === '/v1/care-cards/open' && req.postDataJSON().secret === c.secret && !c.revokedAt) { c.opened++; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Casey', recipient: c.recipient, expiresAt: c.expiresAt, allowPrint: false, sections: [{ kind: 'routines', title: '', fields: [{ label: 'Bedtime', value: '7:30' }] }] }) }); }
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"this care card is not available"}' });
+  });
+  await gp.goto(link.replace(/^https?:\/\/[^/]+\//, base));
+  await gp.waitForSelector('.care');
+  const text = await gp.locator('main').innerText();
+  check(text.includes('Bedtime') && !text.includes('Sign in'), `recipient page: ${text}`);
+  if (shots) await gp.screenshot({ path: path.join(shots, 'care-card-recipient-phone.png') });
+  cc[0].revokedAt = 'x';
+  await gp.reload();
+  await gp.waitForSelector('text=This care card is not available');
+  await guest.close();
+  // Preview and stop.
+  await box(page).locator('.cc .row').first().click();
+  await page.waitForSelector('dialog[open] .care');
+  check((await page.locator('dialog').innerText()).includes('exactly what Sam the sitter sees'), 'the preview did not say it matches');
   await ctx.close();
 }
 

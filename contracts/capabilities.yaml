@@ -81,8 +81,8 @@ areas:
     label: "Tasks"
     actions: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
   # Profiles (S23, spec 06AP). Preset values follow the prototype (everyone sees
-  # profiles; adults change anyone's; older children and grandparents their own)
-  # and are Proposed until Taylor approves them.
+  # profiles; adults change anyone's; teenagers, older children and grandparents
+  # their own; younger children view; friends none). Approved by Taylor, 22 December 2026.
   - id: profiles
     label: "Profiles"
     actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share, manage_area]
