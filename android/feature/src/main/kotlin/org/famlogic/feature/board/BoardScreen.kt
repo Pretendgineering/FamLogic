@@ -29,7 +29,7 @@ import org.famlogic.core.ui.FamTextStyle
 /** The Bulletin Board, opened from its Home tile as its own screen (not a bottom-bar place), with the web's words. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BoardScreen(model: BoardModel, onBack: () -> Unit) {
+fun BoardScreen(model: BoardModel, onBack: () -> Unit, polls: org.famlogic.core.polls.PollsModel? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
@@ -55,6 +55,11 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit) {
             FamChoice("Pin to the top", s.pinned, { model.edit { it.copy(pinned = !it.pinned) } })
             FamDateTimeField("Take it down on (optional)", s.expires, { v -> model.edit { it.copy(expires = v) } }, dateOnly = true)
             FamButton("Post notice", { model.post() }, busy = s.busy, enabled = model.canPost(s) && !s.busy)
+            }
+            val boardId = s.board?.id
+            if (polls != null && boardId != null) {
+                androidx.compose.runtime.LaunchedEffect(boardId) { polls.open(model.groupId.orEmpty(), boardId) }
+                org.famlogic.feature.polls.PollsBlock(polls, s.names)
             }
             if (s.notices.isEmpty()) FamText("No notices right now", color = c.muted)
             for (n in s.notices) {

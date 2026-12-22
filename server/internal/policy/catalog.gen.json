@@ -332,6 +332,21 @@
       ]
     },
     {
+      "id": "meetings",
+      "label": "Family meetings",
+      "actions": [
+        "view",
+        "interact",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "wakeclock",
       "label": "Wake Up Clock",
       "actions": [
@@ -396,6 +411,17 @@
       "label": "Personal spaces",
       "actions": [
         "create_personal",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "progress",
+      "label": "Progress Tracker",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "edit_shared",
         "manage_area"
       ]
     }
@@ -541,6 +567,15 @@
           "create_shared",
           "assign"
         ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
         "wakeclock": [
           "view",
           "create_shared",
@@ -573,6 +608,12 @@
         ],
         "personal_spaces": [
           "create_personal"
+        ],
+        "progress": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
         ]
       }
     },
@@ -662,6 +703,13 @@
           "view",
           "create_personal"
         ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "delete_own"
+        ],
         "wakeclock": [
           "view"
         ],
@@ -682,6 +730,10 @@
           "interact"
         ],
         "personal_spaces": [
+          "create_personal"
+        ],
+        "progress": [
+          "view",
           "create_personal"
         ]
       }
@@ -747,6 +799,12 @@
         "timelines": [
           "view"
         ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own"
+        ],
         "wakeclock": [
           "view"
         ],
@@ -766,6 +824,10 @@
           "interact"
         ],
         "personal_spaces": [
+          "create_personal"
+        ],
+        "progress": [
+          "view",
           "create_personal"
         ]
       }
@@ -819,6 +881,10 @@
         "timelines": [
           "view"
         ],
+        "meetings": [
+          "view",
+          "interact"
+        ],
         "wakeclock": [
           "view"
         ],
@@ -833,6 +899,10 @@
         ],
         "pantry": [
           "view"
+        ],
+        "progress": [
+          "view",
+          "create_personal"
         ]
       }
     },
@@ -903,6 +973,13 @@
           "view",
           "create_personal"
         ],
+        "meetings": [
+          "view",
+          "interact",
+          "create_shared",
+          "edit_own",
+          "delete_own"
+        ],
         "wakeclock": [
           "view"
         ],
@@ -918,6 +995,10 @@
         ],
         "pantry": [
           "view"
+        ],
+        "progress": [
+          "view",
+          "create_personal"
         ]
       }
     },

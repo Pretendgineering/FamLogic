@@ -106,12 +106,16 @@ type Deps struct {
 	Profiles ProfileService
 	// Maintenance serves assets, service rules, history and meter readings. Nil leaves them off.
 	Maintenance MaintenanceService
+	// Meetings serves Family Meetings. Nil leaves them off.
+	Meetings MeetingService
 	// Vault serves the vault folder's editor and review list. Nil leaves them off.
 	Vault VaultService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
 	// Timers serves timers and stopwatches. Nil leaves them off.
 	Timers TimerService
+	// Progress serves the Progress Tracker. Nil leaves it off.
+	Progress ProgressService
 	// Blobs serves file uploads and downloads. Nil leaves them off.
 	Blobs BlobService
 	// BlobMaxBytes is the largest upload; 0 means the default.
@@ -223,11 +227,17 @@ func Handler(d Deps) http.Handler {
 		if d.Maintenance != nil && d.Groups != nil {
 			maintenanceRoutes(mux, d.Identity, d.Groups, d.Maintenance)
 		}
+		if d.Meetings != nil && d.Groups != nil {
+			meetingRoutes(mux, d.Identity, d.Groups, d.Meetings)
+		}
 		if d.Vault != nil && d.Groups != nil {
 			vaultRoutes(mux, d.Identity, d.Groups, d.Vault)
 		}
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)
+		}
+		if d.Progress != nil && d.Groups != nil {
+			progressRoutes(mux, d.Identity, d.Groups, d.Progress)
 		}
 		if d.Timers != nil && d.Groups != nil {
 			timerRoutes(mux, d.Identity, d.Groups, d.Timers)

@@ -156,6 +156,10 @@ func TestHomeRefusesInvalidLayouts(t *testing.T) {
 }
 
 func TestHomeStartersAndManagedHome(t *testing.T) {
+	catalogTiles, err := tiles.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	db, err := store.Open(filepath.Join(dir, "m.db"))
 	if err != nil {
@@ -200,8 +204,8 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 			}
 		}
 	}
-	if !have["feed"] || !have["board"] {
-		t.Fatalf("family overview should start with the feed and the board: %v", have)
+	if !have["feed"] || !have["board"] || !have["calendar"] {
+		t.Fatalf("family overview should start with the calendar, the feed and the board: %v", have)
 	}
 	rec = do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", rt.Token, nil)
 	st = HomeStarters{}
@@ -211,7 +215,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	}
 	for _, tpl := range st.Templates {
 		for _, x := range tpl.Tiles {
-			if x.Tile != "clock" && x.Tile != "group.summary" && x.Tile != "tasks.mine" && x.Tile != "board" && x.Tile != "feed" {
+			if _, built := catalogTiles.Get(x.Tile); !built {
 				t.Fatalf("template %s kept %s, which is not built", tpl.Id, x.Tile)
 			}
 		}

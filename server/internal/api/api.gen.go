@@ -1618,6 +1618,27 @@ func (e MaintenanceRenewalKind) Valid() bool {
 	}
 }
 
+// Defines values for MeetingState.
+const (
+	MeetingStateEnded   MeetingState = "ended"
+	MeetingStatePlanned MeetingState = "planned"
+	MeetingStateRunning MeetingState = "running"
+)
+
+// Valid indicates whether the value is a known member of the MeetingState enum.
+func (e MeetingState) Valid() bool {
+	switch e {
+	case MeetingStateEnded:
+		return true
+	case MeetingStatePlanned:
+		return true
+	case MeetingStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotReadyStatus.
 const (
 	NotReadyStatusNotReady NotReadyStatus = "not_ready"
@@ -2401,21 +2422,111 @@ func (e TimerState) Valid() bool {
 	}
 }
 
+// Defines values for TrackerAudience.
+const (
+	TrackerAudienceGroup   TrackerAudience = "group"
+	TrackerAudiencePrivate TrackerAudience = "private"
+)
+
+// Valid indicates whether the value is a known member of the TrackerAudience enum.
+func (e TrackerAudience) Valid() bool {
+	switch e {
+	case TrackerAudienceGroup:
+		return true
+	case TrackerAudiencePrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerDirection.
+const (
+	TrackerDirectionDown TrackerDirection = "down"
+	TrackerDirectionUp   TrackerDirection = "up"
+)
+
+// Valid indicates whether the value is a known member of the TrackerDirection enum.
+func (e TrackerDirection) Valid() bool {
+	switch e {
+	case TrackerDirectionDown:
+		return true
+	case TrackerDirectionUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerKind.
+const (
+	TrackerKindCount TrackerKind = "count"
+	TrackerKindLevel TrackerKind = "level"
+)
+
+// Valid indicates whether the value is a known member of the TrackerKind enum.
+func (e TrackerKind) Valid() bool {
+	switch e {
+	case TrackerKindCount:
+		return true
+	case TrackerKindLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerRequestDirection.
+const (
+	TrackerRequestDirectionDown TrackerRequestDirection = "down"
+	TrackerRequestDirectionUp   TrackerRequestDirection = "up"
+)
+
+// Valid indicates whether the value is a known member of the TrackerRequestDirection enum.
+func (e TrackerRequestDirection) Valid() bool {
+	switch e {
+	case TrackerRequestDirectionDown:
+		return true
+	case TrackerRequestDirectionUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerRequestKind.
+const (
+	TrackerRequestKindCount TrackerRequestKind = "count"
+	TrackerRequestKindLevel TrackerRequestKind = "level"
+)
+
+// Valid indicates whether the value is a known member of the TrackerRequestKind enum.
+func (e TrackerRequestKind) Valid() bool {
+	switch e {
+	case TrackerRequestKindCount:
+		return true
+	case TrackerRequestKindLevel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WakeStateState.
 const (
-	Nearly WakeStateState = "nearly"
-	Stay   WakeStateState = "stay"
-	Up     WakeStateState = "up"
+	WakeStateStateNearly WakeStateState = "nearly"
+	WakeStateStateStay   WakeStateState = "stay"
+	WakeStateStateUp     WakeStateState = "up"
 )
 
 // Valid indicates whether the value is a known member of the WakeStateState enum.
 func (e WakeStateState) Valid() bool {
 	switch e {
-	case Nearly:
+	case WakeStateStateNearly:
 		return true
-	case Stay:
+	case WakeStateStateStay:
 		return true
-	case Up:
+	case WakeStateStateUp:
 		return true
 	default:
 		return false
@@ -3782,6 +3893,14 @@ type CreateMaintenanceRuleRequest struct {
 	Title      string    `json:"title"`
 }
 
+// CreateMeetingRequest defines model for CreateMeetingRequest.
+type CreateMeetingRequest struct {
+	ChangeId  string              `json:"changeId"`
+	Items     *[]MeetingItemInput `json:"items,omitempty"`
+	Scheduled *string             `json:"scheduled,omitempty"`
+	Title     string              `json:"title"`
+}
+
 // CreatePairingCodeRequest defines model for CreatePairingCodeRequest.
 type CreatePairingCodeRequest struct {
 	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
@@ -4160,6 +4279,13 @@ type ElevationStatus struct {
 	Elevated  bool       `json:"elevated"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	GroupId   *string    `json:"groupId,omitempty"`
+}
+
+// EndMeetingRequest defines model for EndMeetingRequest.
+type EndMeetingRequest struct {
+	// Accept Ids of the jobs to turn into tasks.
+	Accept   []string `json:"accept"`
+	ChangeId string   `json:"changeId"`
 }
 
 // Error defines model for Error.
@@ -4955,6 +5081,88 @@ type MealShoppingPreview struct {
 // MealSlots defines model for MealSlots.
 type MealSlots struct {
 	Slots []string `json:"slots"`
+}
+
+// Meeting defines model for Meeting.
+type Meeting struct {
+	Can       []string      `json:"can"`
+	EndedAt   string        `json:"endedAt"`
+	Id        string        `json:"id"`
+	Items     []MeetingItem `json:"items"`
+	Minutes   string        `json:"minutes"`
+	Organizer string        `json:"organizer"`
+	Revision  int           `json:"revision"`
+	Scheduled string        `json:"scheduled"`
+	State     MeetingState  `json:"state"`
+	Title     string        `json:"title"`
+}
+
+// MeetingState defines model for Meeting.State.
+type MeetingState string
+
+// MeetingChangeRequest defines model for MeetingChangeRequest.
+type MeetingChangeRequest struct {
+	ChangeId string `json:"changeId"`
+}
+
+// MeetingItem defines model for MeetingItem.
+type MeetingItem struct {
+	Id    string       `json:"id"`
+	Jobs  []MeetingJob `json:"jobs"`
+	Notes string       `json:"notes"`
+	Text  string       `json:"text"`
+	Title string       `json:"title"`
+}
+
+// MeetingItemInput defines model for MeetingItemInput.
+type MeetingItemInput struct {
+	Id    *string            `json:"id,omitempty"`
+	Jobs  *[]MeetingJobInput `json:"jobs,omitempty"`
+	Notes *string            `json:"notes,omitempty"`
+	Text  *string            `json:"text,omitempty"`
+	Title string             `json:"title"`
+}
+
+// MeetingJob defines model for MeetingJob.
+type MeetingJob struct {
+	// Assignee Membership id, empty while the job is open.
+	Assignee string `json:"assignee"`
+	Due      string `json:"due"`
+	Id       string `json:"id"`
+
+	// Task True once the task exists.
+	Task bool   `json:"task"`
+	Text string `json:"text"`
+}
+
+// MeetingJobInput defines model for MeetingJobInput.
+type MeetingJobInput struct {
+	Assignee *string `json:"assignee,omitempty"`
+	Due      *string `json:"due,omitempty"`
+	Id       *string `json:"id,omitempty"`
+	Text     string  `json:"text"`
+}
+
+// MeetingList defines model for MeetingList.
+type MeetingList struct {
+	Meetings []Meeting `json:"meetings"`
+}
+
+// MeetingPlanned defines model for MeetingPlanned.
+type MeetingPlanned struct {
+	Assignee string `json:"assignee"`
+	Done     bool   `json:"done"`
+	Due      string `json:"due"`
+	Item     string `json:"item"`
+	Job      string `json:"job"`
+	Text     string `json:"text"`
+}
+
+// MeetingPreview defines model for MeetingPreview.
+type MeetingPreview struct {
+	Minutes    string           `json:"minutes"`
+	Planned    []MeetingPlanned `json:"planned"`
+	Unassigned []MeetingPlanned `json:"unassigned"`
 }
 
 // Member defines model for Member.
@@ -6332,10 +6540,91 @@ type TotpStatus struct {
 	Enabled   bool `json:"enabled"`
 }
 
+// Tracker defines model for Tracker.
+type Tracker struct {
+	Audience  TrackerAudience  `json:"audience"`
+	CanAdd    bool             `json:"canAdd"`
+	CanEdit   bool             `json:"canEdit"`
+	Current   float64          `json:"current"`
+	Deadline  *string          `json:"deadline,omitempty"`
+	Direction TrackerDirection `json:"direction"`
+	Entries   []TrackerEntry   `json:"entries"`
+
+	// Fraction From 0 to 1 when there is a target.
+	Fraction *float64    `json:"fraction,omitempty"`
+	Id       string      `json:"id"`
+	Kind     TrackerKind `json:"kind"`
+	Name     string      `json:"name"`
+	OwnerId  string      `json:"ownerId"`
+	Reached  bool        `json:"reached"`
+
+	// Streak Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss.
+	Streak int      `json:"streak"`
+	Target *float64 `json:"target,omitempty"`
+	Unit   string   `json:"unit"`
+}
+
+// TrackerAudience defines model for Tracker.Audience.
+type TrackerAudience string
+
+// TrackerDirection defines model for Tracker.Direction.
+type TrackerDirection string
+
+// TrackerKind defines model for Tracker.Kind.
+type TrackerKind string
+
+// TrackerEntry defines model for TrackerEntry.
+type TrackerEntry struct {
+	By    string  `json:"by"`
+	Day   string  `json:"day"`
+	Id    string  `json:"id"`
+	Note  *string `json:"note,omitempty"`
+	Value float64 `json:"value"`
+}
+
+// TrackerEntryRequest defines model for TrackerEntryRequest.
+type TrackerEntryRequest struct {
+	Day   *string `json:"day,omitempty"`
+	Note  *string `json:"note,omitempty"`
+	Value float64 `json:"value"`
+}
+
+// TrackerList defines model for TrackerList.
+type TrackerList struct {
+	Trackers []Tracker `json:"trackers"`
+}
+
+// TrackerRequest defines model for TrackerRequest.
+type TrackerRequest struct {
+	Deadline  *string                  `json:"deadline,omitempty"`
+	Direction *TrackerRequestDirection `json:"direction,omitempty"`
+	Kind      TrackerRequestKind       `json:"kind"`
+	Name      string                   `json:"name"`
+	Shared    *bool                    `json:"shared,omitempty"`
+	Target    *float64                 `json:"target,omitempty"`
+	Unit      *string                  `json:"unit,omitempty"`
+}
+
+// TrackerRequestDirection defines model for TrackerRequest.Direction.
+type TrackerRequestDirection string
+
+// TrackerRequestKind defines model for TrackerRequest.Kind.
+type TrackerRequestKind string
+
 // UnreadCounts defines model for UnreadCounts.
 type UnreadCounts struct {
 	// Counts Unread count by group id.
 	Counts map[string]int `json:"counts"`
+}
+
+// UpdateMeetingRequest defines model for UpdateMeetingRequest.
+type UpdateMeetingRequest struct {
+	BaseRevision int                 `json:"baseRevision"`
+	ChangeId     string              `json:"changeId"`
+	Items        *[]MeetingItemInput `json:"items,omitempty"`
+	Minutes      *string             `json:"minutes,omitempty"`
+	Scheduled    *string             `json:"scheduled,omitempty"`
+	Title        *string             `json:"title,omitempty"`
 }
 
 // VaultEditorRequest defines model for VaultEditorRequest.
@@ -6388,6 +6677,12 @@ type VehicleCardField struct {
 	// Sensitive Marks a line such as the VIN; shown only where chosen.
 	Sensitive bool   `json:"sensitive"`
 	Value     string `json:"value"`
+}
+
+// VolunteerRequest defines model for VolunteerRequest.
+type VolunteerRequest struct {
+	ChangeId string `json:"changeId"`
+	Take     bool   `json:"take"`
 }
 
 // WakeDay defines model for WakeDay.
@@ -6830,6 +7125,21 @@ type SetMealSlotsJSONRequestBody = MealSlots
 // ChangeMealJSONRequestBody defines body for ChangeMeal for application/json ContentType.
 type ChangeMealJSONRequestBody = ChangeMealRequest
 
+// CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
+type CreateMeetingJSONRequestBody = CreateMeetingRequest
+
+// UpdateMeetingJSONRequestBody defines body for UpdateMeeting for application/json ContentType.
+type UpdateMeetingJSONRequestBody = UpdateMeetingRequest
+
+// EndMeetingJSONRequestBody defines body for EndMeeting for application/json ContentType.
+type EndMeetingJSONRequestBody = EndMeetingRequest
+
+// VolunteerForMeetingJobJSONRequestBody defines body for VolunteerForMeetingJob for application/json ContentType.
+type VolunteerForMeetingJobJSONRequestBody = VolunteerRequest
+
+// StartMeetingJSONRequestBody defines body for StartMeeting for application/json ContentType.
+type StartMeetingJSONRequestBody = MeetingChangeRequest
+
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest
 
@@ -6910,6 +7220,15 @@ type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
+
+// CreateTrackerJSONRequestBody defines body for CreateTracker for application/json ContentType.
+type CreateTrackerJSONRequestBody = TrackerRequest
+
+// UpdateTrackerJSONRequestBody defines body for UpdateTracker for application/json ContentType.
+type UpdateTrackerJSONRequestBody = TrackerRequest
+
+// AddTrackerEntryJSONRequestBody defines body for AddTrackerEntry for application/json ContentType.
+type AddTrackerEntryJSONRequestBody = TrackerEntryRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest

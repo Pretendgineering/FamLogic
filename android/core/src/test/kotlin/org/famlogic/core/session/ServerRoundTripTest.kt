@@ -391,6 +391,7 @@ class ServerRoundTripTest {
         renewalsAndDocumentsRoundTrip(b, gid)
         boardRoundTrip(b, gid, mine)
         pantryRoundTrip(b, gid)
+        managedHomeRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -549,10 +550,37 @@ class ServerRoundTripTest {
         assertTrue(got.pinned)
         assertEquals(org.famlogic.core.api.models.BoardNotice.Priority.urgent, got.priority)
         assertTrue(bd.names(gid).containsKey(mine))
+        // A poll under the board: make it, vote, see the results, add an option, close it.
+        val polls = b.polls
+        assertTrue(polls.list(gid, board.id, "").canMake)
+        val poll = polls.create(gid, board.id, "", org.famlogic.core.polls.PollForm("Pizza night?", listOf("Margherita", "Pepperoni"), allowAdd = true, results = org.famlogic.core.polls.ShowResults.Always))
+        val first = poll.options.first().id
+        val voted = polls.vote(gid, poll.id, listOf(first))
+        assertEquals(listOf(first), voted.myChoices)
+        assertEquals(1, voted.options.first { it.id == first }.votes)
+        assertEquals(3, polls.addOption(gid, poll.id, "Hawaiian").options.size)
+        assertTrue(polls.close(gid, poll.id).closed)
         bd.remove(gid, n.id)
         assertTrue(bd.notices(gid, board.id).isEmpty())
         bd.deleteBoard(gid, board.id)
         assertTrue(bd.boards(gid).boards.isEmpty())
+    }
+
+    private suspend fun managedHomeRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        // A Group Admin arranges and locks a member's Home, then reads it back; a change on a stale version is refused.
+        val m = b.managedHome
+        assertTrue(m.members(gid).any { it.first == mine })
+        val grid = org.famlogic.core.home.HomeGrid(4, 6, listOf(org.famlogic.core.home.TileItem("c1", "clock", 2, 1, 0, 0)))
+        val phone = org.famlogic.core.home.Surface.Phone
+        val std = org.famlogic.core.ui.UiMode.Standard
+        val before = m.home(gid, mine, phone, std)?.version ?: 0
+        val v = m.save(gid, mine, phone, std, before, grid, true)
+        val back = m.home(gid, mine, phone, std)!!
+        assertEquals(v, back.version)
+        assertTrue(back.locked)
+        assertEquals(listOf("clock"), back.grid.items.map { it.tile })
+        val stale = try { m.save(gid, mine, phone, std, before, grid, false); null } catch (e: org.famlogic.core.session.ShellProblem) { e }
+        assertTrue(stale?.conflict == true)
     }
 
     private suspend fun pantryRoundTrip(b: ApiBackend, gid: String) {
