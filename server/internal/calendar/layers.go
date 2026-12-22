@@ -42,7 +42,7 @@ func (s *Service) HiddenLayers(ctx context.Context, a Actor) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	ok := map[string]bool{}
+	ok := map[string]bool{BirthdaysLayer: true}
 	for _, c := range readable {
 		ok[c.ID] = true
 	}
@@ -67,7 +67,7 @@ func (s *Service) SetHiddenLayers(ctx context.Context, a Actor, hidden []string)
 	if err != nil {
 		return err
 	}
-	ok := map[string]bool{}
+	ok := map[string]bool{BirthdaysLayer: true}
 	for _, c := range readable {
 		ok[c.ID] = true
 	}

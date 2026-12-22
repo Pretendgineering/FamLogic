@@ -1638,6 +1638,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The vault folder's editor and edits waiting for review
+         * @description Group Admins only. The vault is a folder of Markdown notes mirroring shared tasks. Edits made there run as the chosen editor, under that person's permissions.
+         */
+        get: operations["getVault"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/vault/editor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose who edits made in the vault run as
+         * @description An empty membershipId turns vault edits off; notes are then a read-only mirror and edits are only kept for review.
+         */
+        put: operations["setVaultEditor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/vault/reviews/{reviewId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a vault review item handled */
+        post: operations["resolveVaultReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks": {
         parameters: {
             query?: never;
@@ -5041,6 +5105,24 @@ export interface components {
             /** @description Names left out because a similar contact exists. */
             skipped: string[];
         };
+        VaultReview: {
+            id: string;
+            family: string;
+            /** @description The note, relative to the vault folder. */
+            path: string;
+            /** @description The kept copy of the edit, relative to the vault folder. */
+            copyPath: string;
+            reason: string;
+            createdAt: string;
+        };
+        VaultStatus: {
+            /** @description Empty when vault edits are off. */
+            editorMembershipId: string;
+            reviews: components["schemas"]["VaultReview"][];
+        };
+        VaultEditorRequest: {
+            membershipId: string;
+        };
         TaskAudience: {
             /** @enum {string} */
             kind: "private" | "everyone" | "selected" | "select_all";
@@ -5305,6 +5387,8 @@ export interface components {
             allDay: boolean;
             recurring: boolean;
             moved: boolean;
+            /** @description Computed from another source (birthdays), not a stored event. It has no event id and cannot be opened, edited, invited to or exported. */
+            derived?: boolean;
         };
         CalendarOccurrences: {
             occurrences: components["schemas"]["CalendarOccurrence"][];
@@ -11057,6 +11141,165 @@ export interface operations {
                 };
             };
             /** @description No such group or contact, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getVault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The editor and the open review items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultStatus"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a Group Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setVaultEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaultEditorRequest"];
+            };
+        };
+        responses: {
+            /** @description The new status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultStatus"];
+                };
+            };
+            /** @description Not a member of this group. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a Group Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resolveVaultReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Handled. The kept copy stays in the vault's _Review folder until someone deletes it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a Group Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or item. */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -51,6 +51,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/timelines"
 	"github.com/pretendgineering/famlogic/server/internal/timers"
 	"github.com/pretendgineering/famlogic/server/internal/tools"
+	"github.com/pretendgineering/famlogic/server/internal/vault"
 	"github.com/pretendgineering/famlogic/server/internal/version"
 	"github.com/pretendgineering/famlogic/server/internal/wakeclock"
 	"github.com/pretendgineering/famlogic/server/internal/webui"
@@ -215,9 +216,14 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now()}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
 	go destSvc.Loop(ctx, func(err error) { fmt.Fprintf(errOut, "backup destinations: %s\n", err) })
+	// The vault bridge keeps readable Markdown notes of shared tasks in the vault
+	// folder and takes validated edits back (S12). It waits out a restore hold.
+	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}}}
+	vaultRunner := &vault.Runner{Engine: vaultEngine, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }, Logf: func(f string, a ...any) { fmt.Fprintf(errOut, f+"\n", a...) }}
+	go vaultRunner.Run(ctx)
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: console, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Profiles: profileSvc, Vault: vaultEngine, Chores: choreSvc, Rewards: rewardSvc, Timers: timerSvc, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc, Tools: toolSvc, Calendar: calendarSvc, RecoveryKit: &recoverykit.Service{DB: db, Master: master, Backup: backupKey}, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, BackupDestinations: destSvc, Console: console, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

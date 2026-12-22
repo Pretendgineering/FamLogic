@@ -29,6 +29,8 @@ export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
+export type VaultStatus = components['schemas']['VaultStatus'];
+export type VaultReview = components['schemas']['VaultReview'];
 export type Contact = components['schemas']['Contact'];
 export type ContactRequest = components['schemas']['ContactRequest'];
 export type ContactImportItem = components['schemas']['ContactImportItem'];
@@ -263,6 +265,9 @@ export class Api {
   careCardAccess = (groupId: string, cardId: string) => this.call<{ openings: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/access`);
   revokeCareCard = (groupId: string, cardId: string) => this.call<CareCard>('POST', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/revoke`);
   openCareCard = (secret: string) => this.call<CareCardView>('POST', '/v1/care-cards/open', { secret });
+  vault = (groupId: string) => this.call<VaultStatus>('GET', `/v1/groups/${encodeURIComponent(groupId)}/vault`);
+  setVaultEditor = (groupId: string, membershipId: string) => this.call<VaultStatus>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/vault/editor`, { membershipId });
+  resolveVaultReview = (groupId: string, id: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/vault/reviews/${encodeURIComponent(id)}/resolve`);
   contacts = (groupId: string) => this.call<{ contacts: Contact[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/contacts`);
   createContact = (groupId: string, body: ContactRequest) => this.call<Contact>('POST', `/v1/groups/${encodeURIComponent(groupId)}/contacts`, body);
   editContact = (groupId: string, id: string, baseRevision: number, contact: ContactRequest) => this.call<Contact>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}`, { baseRevision, contact });

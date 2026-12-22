@@ -3865,6 +3865,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/vault:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getVault
+      summary: The vault folder's editor and edits waiting for review
+      description: "Group Admins only. The vault is a folder of Markdown notes mirroring shared tasks. Edits made there run as the chosen editor, under that person's permissions."
+      tags: [vault]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The editor and the open review items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/vault/editor:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setVaultEditor
+      summary: Choose who edits made in the vault run as
+      description: "An empty membershipId turns vault edits off; notes are then a read-only mirror and edits are only kept for review."
+      tags: [vault]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultEditorRequest'
+      responses:
+        '200':
+          description: The new status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+        '400':
+          description: Not a member of this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/vault/reviews/{reviewId}/resolve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: resolveVaultReview
+      summary: Mark a vault review item handled
+      tags: [vault]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Handled. The kept copy stays in the vault's _Review folder until someone deletes it.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks:
     parameters:
       - name: groupId
@@ -12236,6 +12365,41 @@ components:
           items:
             type: string
           description: Names left out because a similar contact exists.
+    VaultReview:
+      type: object
+      required: [id, family, path, copyPath, reason, createdAt]
+      properties:
+        id:
+          type: string
+        family:
+          type: string
+        path:
+          type: string
+          description: The note, relative to the vault folder.
+        copyPath:
+          type: string
+          description: The kept copy of the edit, relative to the vault folder.
+        reason:
+          type: string
+        createdAt:
+          type: string
+    VaultStatus:
+      type: object
+      required: [editorMembershipId, reviews]
+      properties:
+        editorMembershipId:
+          type: string
+          description: Empty when vault edits are off.
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultReview'
+    VaultEditorRequest:
+      type: object
+      required: [membershipId]
+      properties:
+        membershipId:
+          type: string
     TaskAudience:
       type: object
       required: [kind]
@@ -12793,6 +12957,9 @@ components:
           type: boolean
         moved:
           type: boolean
+        derived:
+          type: boolean
+          description: Computed from another source (birthdays), not a stored event. It has no event id and cannot be opened, edited, invited to or exported.
     CalendarOccurrences:
       type: object
       required: [occurrences]
