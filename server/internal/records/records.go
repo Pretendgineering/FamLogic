@@ -737,6 +737,18 @@ func (s *Service) List(ctx context.Context, a Actor, family string) ([]Record, e
 	return out, nil
 }
 
+// GetUnfiltered returns one live record of a group, whoever may read it. It is
+// for the server's own follow-up work, such as passing a host's current
+// audience to the polls on it. Never return it to a client without checking
+// that client may read it.
+func (s *Service) GetUnfiltered(ctx context.Context, group, id string) (Record, error) {
+	r, err := s.loadRow(ctx, s.DB, id)
+	if err != nil || r.group != group || r.deleted.Valid {
+		return Record{}, ErrNotFound
+	}
+	return s.toRecord(ctx, r)
+}
+
 // ListUnfiltered returns every live record of a family in a group, whoever may
 // read it. It exists for the server's own integrity checks, such as finding a
 // dependency loop that passes through work one person cannot see. Never return

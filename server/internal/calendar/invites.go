@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 )
 
 // RSVP responses (06Q). Whether someone is required is separate from how they
@@ -138,6 +140,27 @@ func (s *Service) Invite(ctx context.Context, a Actor, eventID string, in []Invi
 // syncReaders makes an event's audience what its calendar gives it plus its
 // invitees. An event with an audience of its own is only ever widened.
 func (s *Service) syncReaders(ctx context.Context, group string, ev Event) error {
+	if err := s.syncAudience(ctx, group, ev); err != nil {
+		return err
+	}
+	return s.realignPolls(ctx, group, ev.ID)
+}
+
+// realignPolls makes the polls on an event follow the event's audience as it
+// now stands, so a person who loses the event loses its polls.
+func (s *Service) realignPolls(ctx context.Context, group, eventID string) error {
+	if s.Polls == nil {
+		return nil
+	}
+	r, err := s.Records.GetUnfiltered(ctx, group, eventID)
+	if err != nil {
+		return nil // the event is gone; nothing to follow
+	}
+	_, err = s.Polls.Realign(ctx, group, eventID, polls.HostInfo{Owner: r.OwnerID, Class: r.Class, Audience: r.Audience})
+	return err
+}
+
+func (s *Service) syncAudience(ctx context.Context, group string, ev Event) error {
 	if ev.Follows && ev.CalendarID != "" {
 		if err := s.Records.AlignAudience(ctx, group, ev.CalendarID, []string{ev.ID}); err != nil {
 			return err

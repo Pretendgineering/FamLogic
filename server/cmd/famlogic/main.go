@@ -61,6 +61,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"github.com/pretendgineering/famlogic/server/internal/thereabouts"
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
 	"github.com/pretendgineering/famlogic/server/internal/timelines"
 	"github.com/pretendgineering/famlogic/server/internal/timers"
@@ -214,6 +215,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	feedSvc := &feed.Service{Records: recordsSvc}
 	boardSvc := &board.Service{Records: recordsSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
+	calendarSvc.Polls = pollSvc
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	maintSvc.Events = binEvents{calendarSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}
@@ -234,7 +236,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
-	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
+	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
@@ -243,6 +245,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
+	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -322,6 +325,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Meals:              mealSvc,
 			Progress:           progressSvc,
 			Places:             placeSvc,
+			Location:           locationSvc,
 			Pantry:             pantrySvc,
 			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,

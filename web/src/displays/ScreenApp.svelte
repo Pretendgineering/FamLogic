@@ -1,16 +1,22 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { Api, ApiError, type DisplayScreen } from '../api/client';
+  import { ApiError, type DisplayScreen, type GroupMembership } from '../api/client';
+  import { ScreenApi } from './screenApi';
   import { clearToken, clearWaiting, pageIndex, readToken, readWaiting, saveToken, saveWaiting, type Waiting } from '../lib/screen';
   import { isNight, pinnedIndex } from './schedule';
   import Clock from '../home/tiles/Clock.svelte';
+  import UpcomingEvents from '../home/tiles/UpcomingEvents.svelte';
+  import MealsToday from '../home/tiles/MealsToday.svelte';
   import catalogFile from '../home/catalog.gen.json';
 
   // A shared screen: TV, wall tablet or counter display. It signs in as itself,
   // with a code a group admin enters, and shows only what its own permissions
   // allow. It never holds anyone's account.
   let token = $state<string | null>(readToken(localStorage));
-  const api = new Api(undefined, () => token);
+  const api = new ScreenApi(undefined, () => token);
+  // A screen belongs to one group and the server knows which, so the tiles are given one stand-in source.
+  const sources = [{ groupId: 'screen', groupName: '' } as GroupMembership];
+  let refreshNo = $state(0);
 
   let waiting = $state<Waiting | null>(null);
   let screen = $state<DisplayScreen | null>(null);
@@ -24,6 +30,7 @@
   const timers: ReturnType<typeof setInterval>[] = [];
 
   const tileLabel = (id: string) => (catalogFile.tiles as { id: string; label: string }[]).find((t) => t.id === id)?.label ?? id;
+  const tileEmpty = (id: string) => (catalogFile.tiles as { id: string; empty?: string }[]).find((t) => t.id === id)?.empty ?? '';
 
   async function wait() {
     const w = readWaiting(localStorage, new Date());
@@ -71,6 +78,7 @@
     if (!token) return;
     try {
       screen = await api.displayScreen();
+      refreshNo += 1;
       message = '';
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -162,6 +170,10 @@
           <section class="tile" style:grid-column="{it.col + 1} / span {it.w}" style:grid-row="{(it.row % page.pageRows) + 1} / span {it.h}">
             {#if it.tile === 'clock'}
               <Clock w={it.w} h={it.h} />
+            {:else if it.tile === 'calendar'}
+              <UpcomingEvents readOnly {api} {sources} w={it.w} h={it.h} days={Number(it.settings?.days) || 14} refresh={refreshNo} empty={tileEmpty('calendar')} title={tileLabel('calendar')} />
+            {:else if it.tile === 'meals'}
+              <MealsToday readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('meals')} title={tileLabel('meals')} />
             {:else}
               <h2>{tileLabel(it.tile)}</h2>
               <p>Still being built for screens.</p>

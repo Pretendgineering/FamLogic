@@ -59,7 +59,7 @@ func TestDietaryAPI(t *testing.T) {
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
 	calSvc := &calendar.Service{DB: db, Records: rs}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Calendar: calSvc, Profiles: &profiles.Service{DB: db, Records: rs, Allow: allow}, Dietary: &dietary.Service{Records: rs, Allow: allow}})
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Calendar: calSvc, Profiles: &profiles.Service{DB: db, Records: rs, Allow: allow}, Dietary: &dietary.Service{Records: rs, Allow: allow, Events: dietEvents{}}})
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	var kid Profile
@@ -106,4 +106,25 @@ func TestDietaryAPI(t *testing.T) {
 	if rec := do(h, "DELETE", base+"/"+tag.Id, rt.Token, nil); rec.Code != 204 {
 		t.Fatalf("remove: %d", rec.Code)
 	}
+	// A guest of an event: a temporary tag that ends on the event's last day, found by the event.
+	var gt DietaryTag
+	rec = do(h, "POST", base, rt.Token, map[string]any{"person": "", "event": "ev1", "guest": "Aunt Sam", "kind": "allergy", "label": "peanuts", "level": "required", "changeId": "g1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &gt)
+	if rec.Code != 201 || gt.Until != "2099-01-01" || gt.Guest == nil || *gt.Guest != "Aunt Sam" || gt.Source != "rsvp" {
+		t.Fatalf("guest tag: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", chk, rt.Token, map[string]any{"diners": []string{"event:ev1"}, "ingredients": []string{"peanut butter"}})
+	_ = json.Unmarshal(rec.Body.Bytes(), &res)
+	if rec.Code != 200 || len(res.Conflicts) != 1 || res.Conflicts[0].Person != "Aunt Sam" {
+		t.Fatalf("check by event: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+type dietEvents struct{}
+
+func (dietEvents) LastDay(_ context.Context, _ records.Actor, id string) (string, error) {
+	if id == "ev1" {
+		return "2099-01-01", nil
+	}
+	return "", dietary.ErrNotAllowed
 }

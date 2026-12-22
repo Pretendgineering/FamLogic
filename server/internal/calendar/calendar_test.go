@@ -333,3 +333,30 @@ func TestHiddenLayersFollowTheMemberAndNeverChangeAccess(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestAScreenSeesOnlyTheHouseholdCalendarWithTitleAndTimeOnly(t *testing.T) {
+	f, ctx := newFx(t)
+	fam := f.cal(t, f.jules, "Family", &policy.Audience{Kind: policy.AudienceEveryone}, "c1")
+	mine := f.cal(t, f.jules, "Jules", nil, "c2")
+	few := f.cal(t, f.jules, "Cedar chores", f.members(f.robinMem), "c3")
+	e1 := ev(fam.ID, "Pizza night", "2026-12-24T18:00:00", "", "Europe/London", "", "e1")
+	e1.Notes, e1.Location = "Bring the good plates", "Robin's house"
+	for _, in := range []EventInput{e1, ev(mine.ID, "Therapy", "2026-12-24T09:00:00", "", "Europe/London", "", "e2"), ev(few.ID, "Bins out", "2026-12-24T07:00:00", "", "Europe/London", "", "e3")} {
+		if _, err := f.c.CreateEvent(ctx, f.jules, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := f.c.ScreenInstances(ctx, f.group, d("2026-12-24T00:00:00Z"), d("2026-12-25T00:00:00Z"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Title != "Pizza night" {
+		t.Fatalf("a screen shows the household calendar only: %v", titles(got))
+	}
+	if got[0].Notes != "" || got[0].Location != "" {
+		t.Fatalf("notes and place never reach a wall: %+v", got[0])
+	}
+	if _, err := f.c.ScreenInstances(ctx, f.group, d("2026-01-01T00:00:00Z"), d("2026-06-01T00:00:00Z")); !errors.Is(err, ErrBad) {
+		t.Fatalf("a long window is refused: %v", err)
+	}
+}

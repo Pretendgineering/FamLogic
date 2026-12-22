@@ -333,8 +333,15 @@ class ServerRoundTripTest {
         // The tool is off until a Group Admin switches it on; the server says so in plain words.
         assertTrue(runCatching { mt.create(gid, "Too soon", "", emptyList()) }.exceptionOrNull()?.message.orEmpty().contains("switched off"))
         b.tools.setEnabled(gid, "meeting", true)
+        // A topic for every meeting is saved once, keeps its id when the list is saved again, and shows on the next meeting.
+        val cfg0 = mt.settings(gid)
+        val cfg1 = mt.saveSettings(gid, cfg0, "", org.famlogic.core.meetings.MeetingWords.standingFrom("Calendar check", cfg0.standing))
+        val cfg2 = mt.saveSettings(gid, cfg1, "", org.famlogic.core.meetings.MeetingWords.standingFrom("Calendar check\nWho needs a lift", cfg1.standing))
+        assertEquals(cfg1.standing.single().id, cfg2.standing.first().id)
         val m = mt.create(gid, "Weekend plans", "", listOf("Chores", "Holiday"))
-        assertEquals(listOf("Chores", "Holiday"), m.items.map { it.title })
+        assertTrue(m.items.any { it.title == "Calendar check" && it.standing.isNotEmpty() })
+        assertEquals(mine, mt.setChair(gid, m, mine).chair)
+        assertTrue(m.items.map { it.title }.containsAll(listOf("Chores", "Holiday")))
         assertTrue(org.famlogic.core.meetings.MeetingWords.canRun(m))
         val started = mt.start(gid, m.id)
         assertEquals(org.famlogic.core.api.models.Meeting.State.running, started.state)

@@ -40,6 +40,7 @@ fun MeetingsPanel(model: MeetingsModel, me: String, members: List<Pair<String, S
     if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
     val plan = s.planning
     val preview = s.preview
+    val setup = s.setup
     when {
         plan != null -> {
             FamText("Plan a meeting", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
@@ -49,6 +50,17 @@ fun MeetingsPanel(model: MeetingsModel, me: String, members: List<Pair<String, S
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 FamButton("Plan it", model::plan, enabled = !s.busy && plan.title.isNotBlank())
                 FamButton("Cancel", model::cancelPlan, kind = ButtonKind.Secondary)
+            }
+        }
+        setup != null -> {
+            FamText("Set up meetings", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+            FamField("Topics for every meeting, one on each line", setup.standing, { model.editSetup(setup.copy(standing = it)) }, singleLine = false)
+            FamText("Chair follows this chore's rotation", weight = FontWeight.SemiBold)
+            FamChoice("Whoever plans the meeting", selected = setup.chairChore.isEmpty(), onSelect = { model.editSetup(setup.copy(chairChore = "")) })
+            for ((id, title) in setup.choices) FamChoice(title, selected = setup.chairChore == id, onSelect = { model.editSetup(setup.copy(chairChore = id)) })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("Save", model::saveSetup, enabled = !s.busy)
+                FamButton("Cancel", model::cancelSetup, kind = ButtonKind.Secondary)
             }
         }
         m != null && preview != null -> {
@@ -76,7 +88,10 @@ fun MeetingsPanel(model: MeetingsModel, me: String, members: List<Pair<String, S
                 FamText(x.title, weight = FontWeight.Bold)
                 FamText(MeetingWords.listState(x), style = FamTextStyle.Hint, color = c.muted)
             }
-            FamButton("Plan a meeting", model::startPlanning, kind = ButtonKind.Secondary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("Plan a meeting", model::startPlanning, kind = ButtonKind.Secondary)
+                FamButton("Set up", model::openSetup, kind = ButtonKind.Secondary, enabled = !s.busy)
+            }
         }
     }
 }
@@ -90,11 +105,20 @@ private fun Meeting(model: MeetingsModel, s: org.famlogic.core.meetings.Meetings
     val ended = m.state == Meeting.State.ended
     FamText(m.title, style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
     FamText(MeetingWords.state(m), style = FamTextStyle.Hint, color = c.muted)
+    if (m.chair.isNotEmpty()) {
+        FamText("Chair: ${s.nameOf(m.chair)}", style = FamTextStyle.Hint, color = c.muted)
+        if (run && m.state == Meeting.State.planned) {
+            FamText("Change the chair", weight = FontWeight.SemiBold)
+            for ((id, name) in members) FamChoice(name, selected = m.chair == id, onSelect = { if (id != m.chair) model.setChair(id) })
+        }
+    }
     val item = s.item
     if (item == null) FamText("This meeting has no topics yet.", style = FamTextStyle.Hint, color = c.muted)
     else {
         FamText("Topic ${s.step + 1} of ${m.items.size}", style = FamTextStyle.Hint, color = c.muted)
         FamText(item.title, weight = FontWeight.Bold)
+        if (item.standing.isNotEmpty()) FamText("Every meeting", style = FamTextStyle.Hint, color = c.muted)
+        else if (item.carried) FamText("From the last meeting", style = FamTextStyle.Hint, color = c.muted)
         if (item.text.isNotEmpty()) FamText(item.text)
         if (m.state == Meeting.State.running || ended) {
             FamField("Notes", s.notes, model::typeNotes, singleLine = false)

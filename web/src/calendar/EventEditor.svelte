@@ -2,7 +2,7 @@
   // Add an event, or change one. For a repeating event the person first says how
   // much to change: this date, this and the ones after it, or all of them.
   import { untrack } from 'svelte';
-  import { Api, ApiError, type Calendar, type CalendarEvent, type CalendarOccurrence } from '../api/client';
+  import { Api, ApiError, type Calendar, type CalendarEvent, type CalendarOccurrence, type Member } from '../api/client';
   import { fileNameOf, saveText } from '../lib/download';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
@@ -10,6 +10,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EventGuests from './EventGuests.svelte';
   import EventInvites from './EventInvites.svelte';
+  import Polls from '../polls/Polls.svelte';
   import { localZone } from './dates';
   import { fromInput, plusHour, reminderChoices, reminderLabel, repeatIdOf, repeats, ruleOf, toggleReminder, toInput } from './rules';
 
@@ -27,6 +28,11 @@
   const init = untrack(() => occurrence);
   const writable = $derived(calendars.filter((c) => !c.readOnly && (c.can.includes('add_items') || c.id === init?.calendarId)));
   let loaded = $state<CalendarEvent | null>(null);
+  let pollMembers = $state<Member[]>([]);
+  // Names for the poll's voters; a failure only means a voter shows as Someone.
+  $effect(() => {
+    if (loaded) void api.members(groupId).then((r) => (pollMembers = r.members)).catch(() => (pollMembers = []));
+  });
   let reminders = $state<number[]>([]);
   let loadError = $state('');
   let title = $state(init?.title ?? '');
@@ -263,6 +269,7 @@
     </form>
     {#if loaded}
       <EventInvites {api} {groupId} eventId={loaded.id} {me} owner={loaded.owner} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} occurrence={key || null} />
+      {#key loaded.id}<Polls {api} group={{ groupId }} hostId={loaded.id} members={pollMembers} />{/key}
     {/if}
   {/snippet}
   {#snippet actions()}

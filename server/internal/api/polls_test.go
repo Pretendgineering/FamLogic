@@ -137,3 +137,42 @@ func TestSendingAPollResultAPI(t *testing.T) {
 		t.Fatalf("a destination that is not set up: %d", rec.Code)
 	}
 }
+
+// A poll on an event follows the event's audience: when the calendar is shared
+// differently, a person who loses the event loses its polls.
+func TestPollsFollowEventSharing(t *testing.T) {
+	fx := newCalFx(t)
+	ps := &polls.Service{Records: fx.cal.Records, DB: fx.cal.DB}
+	fx.cal.Polls = ps
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now), Calendar: fx.cal, Polls: ps})
+	g := fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Family", "audience": map[string]any{"kind": "everyone"}, "changeId": "pc1"}).Body.Bytes(), &cal)
+	var ev CalendarEvent
+	rec := do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Picnic", "start": "2026-12-24T12:00:00", "zone": "UTC", "changeId": "pe1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &ev)
+	if rec.Code != 201 || ev.Id == "" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/polls", fx.rt.Token, map[string]any{"hostId": ev.Id, "question": "Where?", "options": []string{"Park", "Beach"}, "changeId": "pp1"}); rec.Code != 201 {
+		t.Fatalf("an adult could not make a poll on an event: %d %s", rec.Code, rec.Body)
+	}
+	count := func(tok string) int {
+		var list PollList
+		_ = json.Unmarshal(do(h, "GET", g+"/polls?hostId="+ev.Id, tok, nil).Body.Bytes(), &list)
+		return len(list.Polls)
+	}
+	if n := count(fx.ct.Token); n != 1 {
+		t.Fatalf("the child should see the poll while the calendar is shared: %d", n)
+	}
+	rules := []map[string]any{{"member": "*", "level": "view"}, {"member": fx.mem["Casey"], "noAccess": true}}
+	if rec := do(h, "PUT", g+"/calendars/"+cal.Id+"/sharing", fx.rt.Token, map[string]any{"rules": rules, "changeId": "ps1"}); rec.Code != 200 {
+		t.Fatalf("sharing: %d %s", rec.Code, rec.Body)
+	}
+	if n := count(fx.ct.Token); n != 0 {
+		t.Fatalf("a person who lost the calendar still reads its event's poll: %d", n)
+	}
+	if n := count(fx.rt.Token); n != 1 {
+		t.Fatalf("the owner lost the poll: %d", n)
+	}
+}

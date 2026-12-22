@@ -342,3 +342,28 @@ func (s *Service) GuestICS(ctx context.Context, token string) (string, error) {
 	ev.Overrides = ov
 	return ICS("", []Event{ev}, s.now()), nil
 }
+
+// LastDay is the last day of an event ("2026-12-25"), for someone who may change
+// it. A temporary dietary note for a guest ends on that day.
+func (s *Service) LastDay(ctx context.Context, a Actor, eventID string) (string, error) {
+	ev, err := s.guestEvent(ctx, a, eventID)
+	if err != nil {
+		return "", err
+	}
+	end := ev.End
+	if len(end) < 10 {
+		end = ev.Start
+	}
+	if len(end) < 10 {
+		return "", ErrNotFound
+	}
+	day := end[:10]
+	if len(ev.End) == 10 { // an all-day End is the day after the last day
+		t, err := time.Parse("2006-01-02", day)
+		if err != nil {
+			return "", ErrNotFound
+		}
+		day = t.AddDate(0, 0, -1).Format("2006-01-02")
+	}
+	return day, nil
+}
