@@ -137,4 +137,107 @@ class ShellFlowTest {
     @Test fun buttonsMeetTheControlSizeInStandard() = buttonsMeetControlSize(UiMode.Standard)
 
     @Test fun buttonsMeetTheControlSizeInEasyViewing() = buttonsMeetControlSize(UiMode.Easy)
+
+    // Joining from an invitation
+
+    private fun signInScreen(backend: FakeBackend = FakeBackend(start = StartState.NeedsSignIn)): Pair<FakeBackend, ShellModel> {
+        val m = model(backend)
+        rule.setContent { ShellRoot(m, systemDark = false) }
+        m.start()
+        rule.waitForIdle()
+        return backend to m
+    }
+
+    @Test
+    fun aNewPersonJoinsFromAPastedLink() {
+        val (backend, m) = signInScreen()
+        rule.onNodeWithContentDescription("Invitation link or code").performTextInput("https://family.example.com/#/join/abc123")
+        rule.onAllNodes(hasText("Continue") and hasClickAction())[0].performClick()
+        rule.waitForIdle()
+        val inv = m.state.value.screen as Screen.Invitation
+        assertEquals("Lake cousins", inv.groupName)
+        rule.onNodeWithText("Join Lake cousins").assertExists()
+        rule.onNodeWithContentDescription("Username").performTextInput("ada")
+        rule.onNodeWithContentDescription("Password (at least 10 characters)").performTextInput("a long enough password")
+        rule.onNodeWithContentDescription("Your name in this group").performTextInput("Ada")
+        rule.onAllNodes(hasText("Create account and join") and hasClickAction())[0].performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("new", "abc123", "ada", "Ada")), backend.joins)
+        assertTrue(m.state.value.screen is Screen.Main)
+        assertEquals("g7", m.state.value.activeGroupId)
+    }
+
+    @Test
+    fun aPersonWithAnAccountSignsInAndJoins() {
+        val (backend, m) = signInScreen()
+        m.openInvitation("abc123")
+        rule.waitForIdle()
+        m.invitationHaveAccount(true)
+        rule.waitForIdle()
+        rule.onNodeWithText("Sign in to join Lake cousins").assertExists()
+        m.joinExisting("mira", "a long enough password", "")
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("existing", "abc123", "mira", "")), backend.joins)
+        assertEquals("g7", m.state.value.activeGroupId)
+    }
+
+    @Test
+    fun aSignedInPersonJoinsAnotherGroupWithTheSameAccount() {
+        val backend = FakeBackend(start = StartState.SignedIn(cedarMe))
+        val m = model(backend)
+        rule.setContent { ShellRoot(m, systemDark = false) }
+        m.start()
+        rule.waitForIdle()
+        m.go(Section.Groups)
+        m.openInvitation("https://family.example.com/#/join/zzz")
+        rule.waitForIdle()
+        rule.onNodeWithText("You are invited to join Lake cousins as mira.").assertExists()
+        m.joinSignedIn("")
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("signed-in", "zzz", "mira")), backend.joins)
+        assertEquals("g7", m.state.value.activeGroupId)
+        assertEquals(Section.Home, m.state.value.section)
+    }
+
+    @Test
+    fun aBrokenInvitationSaysSoAndStaysPut() {
+        val backend = FakeBackend(start = StartState.NeedsSignIn).apply { inviteError = SignInFailed("This invitation does not work.") }
+        val (_, m) = signInScreen(backend)
+        m.openInvitation("abc123")
+        rule.waitForIdle()
+        assertTrue(m.state.value.screen is Screen.SignIn)
+        rule.onNodeWithText("This invitation does not work.").assertExists()
+    }
+
+    @Test
+    fun textThatIsNotAnInvitationIsRefusedInPlainWords() {
+        val (_, m) = signInScreen()
+        m.openInvitation("hello there")
+        rule.waitForIdle()
+        assertTrue(m.state.value.screen is Screen.SignIn)
+        assertTrue(m.state.value.error.startsWith("That does not look like an invitation"))
+    }
+
+    @Test
+    fun aLinkForAnotherServerSwitchesToIt() {
+        val (_, m) = signInScreen()
+        m.openInvitation("https://lake.example.org/#/join/abc123")
+        rule.waitForIdle()
+        assertEquals("https://lake.example.org", m.state.value.serverUrl)
+        assertTrue(m.state.value.screen is Screen.Invitation)
+        m.leaveInvitation()
+        assertTrue(m.state.value.screen is Screen.SignIn)
+    }
+
+    @Test
+    fun aBareCodeNeedsAServerFirst() {
+        val m = ShellModel(InMemoryDeviceSettings(), { FakeBackend() }, CoroutineScope(Dispatchers.Unconfined))
+        rule.setContent { ShellRoot(m, systemDark = false) }
+        m.start()
+        rule.waitForIdle()
+        m.openInvitation("abc123")
+        rule.waitForIdle()
+        assertEquals("Enter the server address first, or paste the whole invitation link.", m.state.value.error)
+        assertTrue(m.state.value.screen is Screen.NeedsServer)
+    }
 }

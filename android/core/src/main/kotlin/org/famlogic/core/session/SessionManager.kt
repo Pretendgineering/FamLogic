@@ -2,9 +2,14 @@ package org.famlogic.core.session
 
 import java.io.IOException
 import okhttp3.Call
+import org.famlogic.core.api.apis.GroupsApi
 import org.famlogic.core.api.apis.IdentityApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
+import org.famlogic.core.api.models.AcceptInvitationRequest
+import org.famlogic.core.api.models.GroupMembership
+import org.famlogic.core.api.models.InvitationToken
+import org.famlogic.core.api.models.JoinWithInvitationRequest
 import org.famlogic.core.api.models.LoginRequest
 import org.famlogic.core.api.models.Me
 import org.famlogic.core.api.models.SetupRequest
@@ -46,6 +51,7 @@ class SessionManager(
     private val deviceName: String = "Android device",
 ) {
     private val identity = IdentityApi(baseUrl, client)
+    private val groups = GroupsApi(baseUrl, client)
 
     private fun useToken(token: String?) { ApiClient.accessToken = token }
 
@@ -111,6 +117,64 @@ class SessionManager(
         }
     }
 
+    /** The group name an invitation is for, before anyone signs in. */
+    suspend fun previewInvitation(token: String): String {
+        try {
+            return groups.previewInvitation(InvitationToken(token)).groupName
+        } catch (e: ClientException) {
+            throw SignInFailed(
+                if (e.statusCode == 404) "This invitation does not work. It may have been used, cancelled or have expired. Ask the person who invited you for a new one."
+                else ApiProblem.message(e),
+            )
+        } catch (e: IOException) {
+            throw SignInFailed(UNREACHABLE)
+        }
+    }
+
+    /** A new person: one step makes the account, uses the invitation and signs in. */
+    suspend fun join(token: String, username: String, password: String, displayName: String): Joined {
+        try {
+            useToken(null)
+            val r = groups.joinWithInvitation(
+                JoinWithInvitationRequest(
+                    token = token, username = username.trim(), password = password,
+                    displayName = displayName.trim().ifEmpty { null }, deviceName = deviceName,
+                    deviceKind = JoinWithInvitationRequest.DeviceKind.JoinDeviceKindPhone,
+                ),
+            )
+            store.save(StoredSession(r.token, r.deviceId, r.accountId))
+            useToken(r.token)
+            return Joined(identity.me(), r.membership)
+        } catch (e: ClientException) {
+            throw SignInFailed(ApiProblem.message(e))
+        } catch (e: IOException) {
+            throw SignInFailed(UNREACHABLE)
+        }
+    }
+
+    /** Someone with an account signs in and joins with it. When joining fails the sign-in is forgotten again, as on the web. */
+    suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String): Joined {
+        val me = signIn(username, password)
+        try {
+            return Joined(me, groups.acceptInvitation(AcceptInvitationRequest(token, displayName.trim().ifEmpty { me.username })))
+        } catch (e: ClientException) {
+            signOut()
+            throw SignInFailed(ApiProblem.message(e))
+        } catch (e: IOException) {
+            signOut()
+            throw SignInFailed(UNREACHABLE)
+        }
+    }
+
+    /** Someone already signed in joins another group. */
+    suspend fun accept(token: String, displayName: String): GroupMembership = try {
+        groups.acceptInvitation(AcceptInvitationRequest(token, displayName.trim()))
+    } catch (e: ClientException) {
+        throw if (e.statusCode == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true) else ShellProblem(ApiProblem.message(e))
+    } catch (e: IOException) {
+        throw ShellProblem(UNREACHABLE)
+    }
+
     suspend fun signOut() {
         try {
             identity.logout()
@@ -125,3 +189,6 @@ class SessionManager(
         const val UNREACHABLE = "Cannot reach the server. Check the connection and try again."
     }
 }
+
+/** Who joined, and the membership it made. */
+data class Joined(val me: Me, val membership: GroupMembership)

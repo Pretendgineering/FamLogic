@@ -130,5 +130,22 @@ class ServerRoundTripTest {
         assertEquals("That username or password is not right.", wrong?.message)
         assertEquals("mira", b.signIn("mira", "a long enough password").username)
         assertTrue(b.start() is StartState.SignedIn)
+
+        // Invitations: the admin makes one, and a new person previews it, joins with it and lands in the group.
+        val invitation = org.famlogic.core.api.apis.GroupsApi(url!!).createInvitation(gid)
+        val link = InvitationLink.parse("$url/#/join/${invitation.token}")!!
+        assertEquals(invitation.token, link.token)
+        val guest = ApiBackend(url, InMemorySessionStore(), deviceName = "Lake test phone")
+        assertEquals("Cedar family", guest.previewInvitation(link.token))
+        val refusedJoin = runCatching { guest.join(link.token, "ada", "short", "Ada") }.exceptionOrNull()
+        assertTrue(refusedJoin is SignInFailed)
+        val joined = guest.join(link.token, "ada", "another long password", "Ada")
+        assertEquals("ada", joined.me.username)
+        assertEquals("Cedar family", joined.membership.groupName)
+        assertEquals("Ada", joined.membership.displayName)
+        assertEquals(listOf("Cedar family"), guest.groups().map { it.groupName })
+        // The invitation is used up.
+        val again = runCatching { guest.previewInvitation(link.token) }.exceptionOrNull()
+        assertTrue(again is SignInFailed)
     }
 }
