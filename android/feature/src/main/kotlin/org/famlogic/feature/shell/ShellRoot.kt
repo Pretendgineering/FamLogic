@@ -193,7 +193,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     var boardOpen by rememberSaveable { mutableStateOf(false) }
     if (active != null && boardOpen) {
         LaunchedEffect(active.groupId) { model.board.open(active.groupId) }
-        org.famlogic.feature.board.BoardScreen(model.board, onBack = { boardOpen = false })
+        org.famlogic.feature.board.BoardScreen(model.board, onBack = { boardOpen = false }, polls = model.boardPolls)
         return
     }
     if (active != null && feedOpen) {
@@ -313,7 +313,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Meals -> {
             LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
-            org.famlogic.feature.meals.MealsCard(model.meals)
+            org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls)
         }
         GroupFeature.Pantry -> {
             LaunchedEffect(active.groupId) { model.pantry.open(active.groupId) }
