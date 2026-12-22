@@ -25,6 +25,7 @@ interface ShellBackend {
     val people: org.famlogic.core.people.PeopleBackend
     val chores: org.famlogic.core.chores.ChoresBackend get() = org.famlogic.core.chores.NoChoresBackend
     val rewards: org.famlogic.core.chores.RewardsBackend get() = org.famlogic.core.chores.NoRewardsBackend
+    val routines: org.famlogic.core.routines.RoutinesBackend get() = org.famlogic.core.routines.NoRoutinesBackend
 
     suspend fun start(): StartState
     /** Whether this server's recovery kit has been saved. True by default so a backend with no kit never holds anyone back. */
@@ -78,6 +79,7 @@ class ApiBackend(
     override val people = org.famlogic.core.people.ApiPeopleBackend(baseUrl, client)
     override val chores = org.famlogic.core.chores.ApiChoresBackend(baseUrl, client)
     override val rewards = org.famlogic.core.chores.ApiRewardsBackend(baseUrl, client)
+    override val routines = org.famlogic.core.routines.ApiRoutinesBackend(baseUrl, client)
 
     private val identityApi = org.famlogic.core.api.apis.IdentityApi(baseUrl, client)
     private val operationsApi = org.famlogic.core.api.apis.OperationsApi(baseUrl, client)
