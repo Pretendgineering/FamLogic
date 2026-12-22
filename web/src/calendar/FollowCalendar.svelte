@@ -12,6 +12,7 @@
 
   let name = $state('');
   let url = $state('');
+  let zone = $state('');
   let busy = $state(false);
   let error = $state('');
   // One change id per attempt, so a retry after a dropped connection never makes two.
@@ -22,7 +23,7 @@
     busy = true;
     error = '';
     try {
-      await api.followCalendar(groupId, { name: name.trim(), url: url.trim(), changeId });
+      await api.followCalendar(groupId, { name: name.trim(), url: url.trim(), zone: zone.trim() || undefined, changeId });
       onfollowed();
     } catch (err) {
       error = err instanceof ApiError ? err.message : 'Could not follow that calendar.';
@@ -39,6 +40,7 @@
     <form id="follow" onsubmit={follow}>
       <Field label="Name" bind:value={name} required />
       <Field label="Link (https:// or webcal://)" bind:value={url} required />
+      <Field label="Time zone, only if the file gives none (such as Europe/London)" bind:value={zone} />
     </form>
   {/snippet}
   {#snippet actions()}

@@ -21,7 +21,7 @@ func TestParseICS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Events) != 3 || r.Skipped != 2 {
+	if len(r.Events) != 3 || r.Skipped != 1 {
 		t.Fatalf("events %d skipped %d", len(r.Events), r.Skipped)
 	}
 	a := r.Events[0]
@@ -33,6 +33,10 @@ func TestParseICS(t *testing.T) {
 	}
 	if !strings.Contains(a.Notes, "Bring music\nand a pen") || !strings.Contains(a.Notes, "folded by the sender") || a.Location != "Hall" {
 		t.Fatalf("%q", a.Notes)
+	}
+	ov, ok := a.Overrides["2027-01-12T19:00:00"]
+	if !ok || ov.Title != "Choir moved" || ov.Start != "2027-01-12T20:00:00" {
+		t.Fatalf("%+v", a.Overrides)
 	}
 	h := r.Events[1]
 	if h.Start != "2026-12-24" || h.End != "2026-12-27" {
@@ -58,5 +62,28 @@ func TestParseICSRoundTripsOurOwnExport(t *testing.T) {
 	r, err := ParseICS([]byte(out), "UTC")
 	if err != nil || len(r.Events) != 1 || r.Events[0].Title != "Dinner" || r.Events[0].Rule != "FREQ=DAILY;COUNT=3" {
 		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+func TestChangedAndCancelledDatesAndUTCKeys(t *testing.T) {
+	in := "BEGIN:VCALENDAR\r\nX-WR-TIMEZONE:America/New_York\r\n" +
+		"BEGIN:VEVENT\r\nUID:s@x\r\nSUMMARY:Practice\r\nDTSTART:20270105T180000\r\nRRULE:FREQ=WEEKLY;COUNT=5\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:s@x\r\nRECURRENCE-ID:20270112T180000\r\nSTATUS:CANCELLED\r\nDTSTART:20270112T180000\r\nSUMMARY:Practice\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:s@x\r\nRECURRENCE-ID;TZID=America/New_York:20270119T180000\r\nDTSTART;TZID=America/New_York:20270119T170000\r\nDTEND;TZID=America/New_York:20270119T183000\r\nSUMMARY:Practice (early)\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:gone@x\r\nRECURRENCE-ID:20270112T180000\r\nDTSTART:20270112T190000\r\nSUMMARY:Orphan\r\nEND:VEVENT\r\n" +
+		"END:VCALENDAR\r\n"
+	r, err := ParseICS([]byte(in), "UTC")
+	if err != nil || len(r.Events) != 1 || r.Skipped != 1 {
+		t.Fatalf("%v %+v", err, r)
+	}
+	e := r.Events[0]
+	if e.Zone != "America/New_York" {
+		t.Fatalf("a file that names its zone should use it: %q", e.Zone)
+	}
+	if !e.Overrides["2027-01-12T18:00:00"].Cancelled {
+		t.Fatalf("%+v", e.Overrides)
+	}
+	if o := e.Overrides["2027-01-19T18:00:00"]; o.Title != "Practice (early)" || o.Start != "2027-01-19T17:00:00" || o.End != "2027-01-19T18:30:00" {
+		t.Fatalf("%+v", o)
 	}
 }

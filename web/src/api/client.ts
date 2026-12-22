@@ -141,7 +141,7 @@ export class Api {
   eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
   calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
   deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
-  followCalendar = (groupId: string, body: { name: string; url: string; color?: string; changeId: string }) =>
+  followCalendar = (groupId: string, body: { name: string; url: string; zone?: string; color?: string; changeId: string }) =>
     this.call<{ calendar: Calendar; source: CalendarSource }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendar/sources`, body);
   calendarSource = (groupId: string, calendarId: string) => this.call<CalendarSource>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`);
   refreshCalendarSource = (groupId: string, calendarId: string) => this.call<CalendarSource>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`);
