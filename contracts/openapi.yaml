@@ -3865,6 +3865,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/vault:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getVault
+      summary: The vault folder's editor and edits waiting for review
+      description: "Group Admins only. The vault is a folder of Markdown notes mirroring shared tasks. Edits made there run as the chosen editor, under that person's permissions."
+      tags: [vault]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The editor and the open review items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/vault/editor:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setVaultEditor
+      summary: Choose who edits made in the vault run as
+      description: "An empty membershipId turns vault edits off; notes are then a read-only mirror and edits are only kept for review."
+      tags: [vault]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultEditorRequest'
+      responses:
+        '200':
+          description: The new status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+        '400':
+          description: Not a member of this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/vault/reviews/{reviewId}/resolve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: resolveVaultReview
+      summary: Mark a vault review item handled
+      tags: [vault]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Handled. The kept copy stays in the vault's _Review folder until someone deletes it.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only a Group Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks:
     parameters:
       - name: groupId
@@ -10635,14 +10764,24 @@ components:
       required: [name, path]
       properties:
         name: {type: string}
-        kind: {type: string, enum: [directory], x-enum-varnames: [BackupDestinationKindDirectory], description: Only folders so far.}
-        path: {type: string, description: A full path such as /mnt/backup.}
+        kind: {type: string, enum: [directory, sftp, s3], x-enum-varnames: [BackupDestinationKindDirectory, BackupDestinationKindSftp, BackupDestinationKindS3], description: "A folder (a second disk, a mounted share or a USB drive), an SFTP server, or S3-compatible storage. A change cannot alter the kind."}
+        path: {type: string, description: "A directory: the full folder, such as /mnt/backup. SFTP: the folder on the server. S3: an optional prefix inside the bucket."}
+        host: {type: string, description: SFTP server name or address.}
+        port: {type: integer, description: SFTP port (22 when left out).}
+        username: {type: string, description: SFTP user name.}
+        password: {type: string, format: password, writeOnly: true, description: "SFTP password. Stored sealed; never sent back. Left out on a change it is kept."}
+        privateKey: {type: string, format: password, writeOnly: true, description: "SFTP private key (unencrypted OpenSSH or PEM). Stored sealed; never sent back."}
+        endpoint: {type: string, description: "S3 service address such as https://s3.example.test (plain http only for a server on your own network)."}
+        region: {type: string, description: S3 region (us-east-1 when left out).}
+        bucket: {type: string, description: S3 bucket name.}
+        accessKeyId: {type: string, format: password, writeOnly: true}
+        secretAccessKey: {type: string, format: password, writeOnly: true}
         keep: {type: integer, description: How many backups to keep there (1 to 365; 14 when left out).}
         everyHours: {type: integer, description: Copy every this many hours (1 to 720; 24 when left out).}
         enabled: {type: boolean}
     BackupDestination:
       type: object
-      required: [id, name, kind, path, keep, everyHours, enabled, lastState, lastError, lastFile, problem]
+      required: [id, name, kind, path, keep, everyHours, enabled, lastState, lastError, lastFile, hasSecret, problem]
       properties:
         id: {type: string}
         name: {type: string}
@@ -10663,6 +10802,14 @@ components:
         lastVerifyOk: {type: boolean}
         lastGoodAt: {type: string, format: date-time}
         lastFile: {type: string}
+        host: {type: string}
+        port: {type: integer}
+        username: {type: string}
+        hostKeyFingerprint: {type: string, description: "The SFTP server's host key, recorded when the destination was added. Check it matches your server."}
+        endpoint: {type: string}
+        region: {type: string}
+        bucket: {type: string}
+        hasSecret: {type: boolean, description: "Whether a password, key or access key is stored. The secret itself is never sent."}
         problem: {type: string, description: "A plain sentence when this needs attention, empty otherwise."}
     BackupDestinationList:
       type: object
@@ -11513,6 +11660,41 @@ components:
           items:
             type: string
           description: Names left out because a similar contact exists.
+    VaultReview:
+      type: object
+      required: [id, family, path, copyPath, reason, createdAt]
+      properties:
+        id:
+          type: string
+        family:
+          type: string
+        path:
+          type: string
+          description: The note, relative to the vault folder.
+        copyPath:
+          type: string
+          description: The kept copy of the edit, relative to the vault folder.
+        reason:
+          type: string
+        createdAt:
+          type: string
+    VaultStatus:
+      type: object
+      required: [editorMembershipId, reviews]
+      properties:
+        editorMembershipId:
+          type: string
+          description: Empty when vault edits are off.
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultReview'
+    VaultEditorRequest:
+      type: object
+      required: [membershipId]
+      properties:
+        membershipId:
+          type: string
     TaskAudience:
       type: object
       required: [kind]

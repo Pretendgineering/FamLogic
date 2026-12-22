@@ -30,6 +30,8 @@ data class CalendarState(
     val editing: EventTarget? = null,
     val addingCalendar: Boolean = false,
     val sharing: Calendar? = null,
+    val connecting: Boolean = false,
+    val source: Calendar? = null,
     val busy: Boolean = false,
 ) {
     val colorOf: Map<String, String> get() = calendars.associate { it.id to it.color.value }
@@ -112,6 +114,34 @@ class CalendarModel(
         val g = groupId ?: return
         sharingModel = SharingModel(backend, scope, g, c, { closeSharing(); reload() }, onSignedOut)
         _state.update { it.copy(sharing = c) }
+    }
+
+    var connectModel: ConnectModel? = null
+        private set
+    var sourceModel: SourceModel? = null
+        private set
+
+    fun openConnect() {
+        val g = groupId ?: return
+        connectModel = ConnectModel(backend, scope, g, _state.value.calendars, { reload() }, onSignedOut)
+        _state.update { it.copy(connecting = true) }
+    }
+
+    fun closeConnect() {
+        connectModel = null
+        _state.update { it.copy(connecting = false) }
+        reload()
+    }
+
+    fun openSource(c: Calendar) {
+        val g = groupId ?: return
+        sourceModel = SourceModel(backend, scope, g, c, { reload() }, onSignedOut)
+        _state.update { it.copy(source = c) }
+    }
+
+    fun closeSource() {
+        sourceModel = null
+        _state.update { it.copy(source = null) }
     }
 
     fun closeSharing() {

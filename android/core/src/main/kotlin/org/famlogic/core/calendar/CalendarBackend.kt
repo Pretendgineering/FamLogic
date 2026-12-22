@@ -50,7 +50,25 @@ interface CalendarBackend {
     suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest): List<String>
     suspend fun delete(groupId: String, eventId: String)
     suspend fun createCalendar(groupId: String, name: String, color: CreateCalendarRequest.Color, shared: Boolean): Calendar
+
+    // Connections to other calendar apps and outside calendars.
+    suspend fun feeds(groupId: String): List<org.famlogic.core.api.models.CalendarFeed> = emptyList()
+    suspend fun makeFeed(groupId: String, name: String, calendarId: String?): NewFeed = error("no server")
+    suspend fun stopFeed(groupId: String, feedId: String) { error("no server") }
+    suspend fun appPasswords(): List<org.famlogic.core.api.models.AppPassword> = emptyList()
+    suspend fun makeAppPassword(name: String): NewAppPassword = error("no server")
+    suspend fun stopAppPassword(id: String) { error("no server") }
+    suspend fun follow(groupId: String, name: String, url: String, zone: String, changeId: String): Calendar = error("no server")
+    suspend fun source(groupId: String, calendarId: String): org.famlogic.core.api.models.CalendarSource = error("no server")
+    suspend fun refreshSource(groupId: String, calendarId: String): org.famlogic.core.api.models.CalendarSource = error("no server")
+    suspend fun stopFollowing(groupId: String, calendarId: String) { error("no server") }
 }
+
+/** A feed address, shown once when it is made. */
+data class NewFeed(val name: String, val url: String)
+
+/** What to put into a calendar app: the address, the user name and the app password, shown once. */
+data class NewAppPassword(val name: String, val address: String, val username: String, val secret: String)
 
 class ApiCalendarBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : CalendarBackend {
     private val api = CalendarApi(baseUrl, client)
@@ -67,6 +85,32 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
     override suspend fun setSharing(groupId: String, calendarId: String, rules: List<CalendarShareRule>, changeId: String) =
         guarded { api.setCalendarSharing(groupId, calendarId, CalendarSharing(rules, changeId)) }
     override suspend fun members(groupId: String) = guarded { GroupsApi(baseUrl, client).listMembers(groupId).members }
+    private val identity = org.famlogic.core.api.apis.IdentityApi(baseUrl, client)
+    private fun absolute(path: String) = baseUrl.trimEnd('/') + "/" + path.trimStart('/')
+    override suspend fun feeds(groupId: String) = guarded { api.listCalendarFeeds(groupId).feeds }
+    override suspend fun makeFeed(groupId: String, name: String, calendarId: String?) = guarded {
+        val r = api.createCalendarFeed(groupId, org.famlogic.core.api.models.CreateCalendarFeedRequest(name, calendarId))
+        NewFeed(r.feed.name, absolute(r.path))
+    }
+    override suspend fun stopFeed(groupId: String, feedId: String) {
+        guarded { api.revokeCalendarFeed(groupId, feedId) }
+    }
+    override suspend fun appPasswords() = guarded { identity.listAppPasswords().appPasswords }
+    override suspend fun makeAppPassword(name: String) = guarded {
+        val r = identity.createAppPassword(org.famlogic.core.api.models.CreateAppPasswordRequest(name))
+        NewAppPassword(r.appPassword.name, absolute(r.davPath), r.username, r.secret)
+    }
+    override suspend fun stopAppPassword(id: String) {
+        guarded { identity.revokeAppPassword(id) }
+    }
+    override suspend fun follow(groupId: String, name: String, url: String, zone: String, changeId: String) = guarded {
+        api.followOutsideCalendar(groupId, org.famlogic.core.api.models.FollowCalendarRequest(name, url, changeId, zone.ifBlank { null })).calendar
+    }
+    override suspend fun source(groupId: String, calendarId: String) = guarded { api.getCalendarSource(groupId, calendarId) }
+    override suspend fun refreshSource(groupId: String, calendarId: String) = guarded { api.refreshCalendarSource(groupId, calendarId) }
+    override suspend fun stopFollowing(groupId: String, calendarId: String) {
+        guarded { api.deleteCalendar(groupId, calendarId) }
+    }
     override suspend fun invites(groupId: String, eventId: String) = guarded { api.getCalendarEventInvites(groupId, eventId).invites }
     override suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>) = guarded {
         api.setCalendarEventInvites(groupId, eventId, SetCalendarInvitesRequest(invites.map { (m, r) -> SetCalendarInvitesRequestInvitesInner(m, r) })).invites
