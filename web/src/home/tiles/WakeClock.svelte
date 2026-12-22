@@ -2,12 +2,14 @@
   // What the Wake Up Clock says right now for each schedule the person can see:
   // the words and a shape, so it never relies on colour. Read only here.
   import { onMount, untrack } from 'svelte';
-  import { Api, type GroupMembership, type WakeState } from '../../api/client';
+  import { Api, ApiError, type GroupMembership, type WakeState } from '../../api/client';
 
   let { api, sources, h, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
   let states = $state<WakeState[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
+  // The tool is switched off for the group (the server says 409 and why): that is a state, not a fault.
+  let off = $state('');
 
   async function load() {
     const g = sources[0];
@@ -21,8 +23,10 @@
       const got = await Promise.allSettled(schedules.slice(0, 3).map((s) => api.wakeNow(g.groupId, s.id)));
       states = got.filter((r): r is PromiseFulfilledResult<WakeState> => r.status === 'fulfilled').map((r) => r.value);
       failed = false;
-    } catch {
-      failed = true;
+      off = '';
+    } catch (e) {
+      off = e instanceof ApiError && e.status === 409 ? e.message : '';
+      failed = !off;
     }
     loaded = true;
   }
@@ -48,6 +52,8 @@
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
+  {:else if off}
+    <p class="quiet">{off.charAt(0).toUpperCase() + off.slice(1)}.</p>
   {:else if failed || states.length === 0}
     <p class="quiet">{failed ? 'Could not load the clock.' : empty}</p>
   {:else}
