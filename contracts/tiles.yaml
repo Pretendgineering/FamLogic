@@ -52,6 +52,16 @@ tiles:
       2x2: Whether the server is fine or how many things need attention, and when the newest backup was made
     empty: The server's state is not available right now
     denied: Only Server Admins see this
+  - id: feed
+    label: Family Feed
+    module: feed
+    sizes: [2x2, 4x2]
+    minimum: 2x2
+    essential:
+      2x2: The newest post and who wrote it
+      4x2: The newest two posts
+    empty: No posts yet
+    denied: You cannot see the feed in this group
     easy: true
   - id: note
     label: Note

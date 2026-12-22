@@ -156,9 +156,12 @@
       error = e instanceof ApiError ? e.message : 'Could not download that calendar.';
     }
   }
-  const colorVar = (calendarId: string) => `var(--ev-${colorOf.get(calendarId) ?? 'gray'})`;
+  // Birthdays are not a stored calendar: a derived layer with its own colour and on/off switch.
+  const BIRTHDAYS = 'layer:birthdays';
+  const colorVar = (calendarId: string) => `var(--ev-${calendarId === BIRTHDAYS ? 'pink' : (colorOf.get(calendarId) ?? 'gray')})`;
   const when = (o: CalendarOccurrence) => (o.allDay ? 'All day' : timeLabel(o.start));
   function pick(o: CalendarOccurrence) {
+    if (o.derived) return; // a birthday is not an event: nothing to open or change here
     editing = { occurrence: o, day: anchor };
   }
   function saved_() {
@@ -196,7 +199,7 @@
     </section>
   {/if}
 
-  {#if calendars.length > 0}
+  {#if calendars.length > 0 || occurrences.some((o) => o.derived) || hidden.includes(BIRTHDAYS)}
     <ul class="layers" aria-label="Calendars">
       {#each calendars as c (c.id)}
         <li>
@@ -210,6 +213,15 @@
           {#if c.can.includes('change_sharing') && (!c.readOnly || c.source === 'ics')}<button class="link" type="button" onclick={() => (sharing = c)} aria-label={`Sharing for ${c.name}`}>Sharing</button>{/if}
         </li>
       {/each}
+      {#if occurrences.some((o) => o.derived) || hidden.includes(BIRTHDAYS)}
+        <li>
+          <label>
+            <input type="checkbox" checked={!hidden.includes(BIRTHDAYS)} onchange={() => toggleLayer(BIRTHDAYS)} />
+            <span class="dot" style:background={colorVar(BIRTHDAYS)} aria-hidden="true"></span>
+            Birthdays
+          </label>
+        </li>
+      {/if}
     </ul>
   {/if}
   <div class="row">
@@ -252,7 +264,7 @@
       {#each monthGrid(anchor, firstDay) as cell (cell.key)}
         <div class={['cell', !cell.inMonth && 'out', cell.key === today && 'today']} role="gridcell" aria-label={dayLabel(cell.key)}>
           <button type="button" class="num" onclick={() => { anchor = cell.key; chooseView('day'); }} aria-label="Open {dayLabel(cell.key)}">{Number(cell.key.slice(8))}</button>
-          {#each dayList(cell.key).slice(0, 3) as o (o.eventId + o.occurrenceKey)}
+          {#each dayList(cell.key).slice(0, 3) as o (o.eventId + o.calendarId + o.occurrenceKey + o.title)}
             <button type="button" class="chip" onclick={() => pick(o)} title="{when(o)} {o.title}">
               <span class="dot" style:background={colorVar(o.calendarId)} aria-hidden="true"></span><span class="t">{o.title}</span>
             </button>
@@ -273,7 +285,7 @@
             <p class="quiet">Nothing planned.</p>
           {:else}
             <ul class="events">
-              {#each days.get(d) ?? [] as o (o.eventId + o.occurrenceKey)}
+              {#each days.get(d) ?? [] as o (o.eventId + o.calendarId + o.occurrenceKey + o.title)}
                 <li>
                   <button type="button" class="event" onclick={() => pick(o)}>
                     <span class="bar" style:background={colorVar(o.calendarId)} aria-hidden="true"></span>
