@@ -298,7 +298,7 @@ private fun EventRow(o: CalendarOccurrence, state: CalendarState, model: Calenda
             .background(c.surface, shape)
             .border(1.dp, c.line, shape)
             .semantics { contentDescription = "${o.title}, ${when_(o, model.viewer)}" + if (o.location.isNotEmpty()) ", ${o.location}" else "" }
-            .clickable(role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .clickable(enabled = o.derived != true, role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(Fam.space(3)),
         horizontalArrangement = Arrangement.spacedBy(Fam.space(3)),
     ) {

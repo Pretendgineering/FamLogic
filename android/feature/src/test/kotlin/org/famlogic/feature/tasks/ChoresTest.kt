@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -223,5 +225,16 @@ class ChoresTest {
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChoresPanel(model(b), null, f) } } }
         rule.waitForIdle()
         rule.onNodeWithText("Fairness").assertDoesNotExist()
+    }
+
+    @Test fun failedLoadDoesNotSayThereIsNothingToDo() {
+        val b = object : ChoresBackend by NoChoresBackend {
+            override suspend fun occurrences(groupId: String, done: Boolean): List<ChoreOccurrence> =
+                throw org.famlogic.core.session.ShellProblem("No connection to the server.", offline = true)
+        }
+        val m = ChoresModel({ b }, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)).also { it.open("g1", "m-g1") }
+        rule.setContent { FamTheme(UiPrefs()) { ChoresPanel(m) } }
+        rule.onNodeWithText("No connection to the server.", substring = true).assertExists()
+        rule.onAllNodesWithText("Nothing to do right now", substring = true).assertCountEquals(0)
     }
 }

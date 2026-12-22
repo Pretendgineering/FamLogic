@@ -89,6 +89,7 @@ class ShellModel(
     val careCards = org.famlogic.core.profiles.CareCardsModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })
     val timers = org.famlogic.core.timers.TimersModel({ backend?.timers }, scope, onSignedOut = { signedOutElsewhere() })
     val tools = org.famlogic.core.tools.ToolsModel({ backend?.tools }, scope, onSignedOut = { signedOutElsewhere() })
+    val vault = org.famlogic.core.vault.VaultModel({ backend?.vault }, scope, onSignedOut = { signedOutElsewhere() })
     val contacts = org.famlogic.core.profiles.ContactsModel({ backend?.contacts }, scope, onSignedOut = { signedOutElsewhere() })
     val profiles = org.famlogic.core.profiles.ProfilesModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })
     val fairness = org.famlogic.core.chores.FairnessModel({ backend?.chores }, { chores.state.value.names }, scope, onSignedOut = { signedOutElsewhere() })
@@ -135,7 +136,7 @@ class ShellModel(
             settings.activeGroupId = null
             backend = null
             home.reset()
-            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); timers.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); vault.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
@@ -199,7 +200,7 @@ class ShellModel(
             settings.serverUrl = server
             settings.activeGroupId = null
             backend = backendFor(server)
-            home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); timers.clear(); calendar.clear(); people.clear()
+            home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); vault.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = server, screen = Screen.SignIn) }
         }
         if (backend == null) {
@@ -246,7 +247,7 @@ class ShellModel(
 
     private fun joined(j: Joined) {
         settings.activeGroupId = j.membership.groupId
-        home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); timers.clear(); calendar.clear(); people.clear()
+        home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); vault.clear(); timers.clear(); calendar.clear(); people.clear()
         val waiting = j.membership.suspended
         signedIn(j.me)
         _state.update {
@@ -262,7 +263,7 @@ class ShellModel(
         scope.launch {
             b.signOut()
             home.reset()
-            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); timers.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); vault.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }
         }
     }
@@ -358,7 +359,7 @@ class ShellModel(
 
     private fun signedOutElsewhere() {
         home.reset()
-        tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); timers.clear(); calendar.clear(); people.clear()
+        tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); vault.clear(); timers.clear(); calendar.clear(); people.clear()
         _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
         }
