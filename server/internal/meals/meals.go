@@ -16,8 +16,10 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
+	"github.com/pretendgineering/famlogic/server/internal/pantry"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
 // Area is the permission area.
@@ -73,7 +75,10 @@ type Service struct {
 	DB      *sql.DB
 	Allow   records.Authorize
 	Recipes *recipes.Service
-	Clock   func() time.Time
+	// Lists and Stock are optional: without them the handoff to a checklist is off.
+	Lists Checklists
+	Stock Stock
+	Clock func() time.Time
 }
 
 func (s *Service) now() time.Time {
@@ -445,4 +450,109 @@ func (s *Service) Get(ctx context.Context, a records.Actor, id string) (Entry, e
 		return Entry{}, ErrNotAllowed
 	}
 	return s.entry(ctx, a.GroupID, id)
+}
+
+// Checklists is the part of the task service the handoff needs.
+type Checklists interface {
+	Get(ctx context.Context, a records.Actor, id string) (tasks.Task, error)
+	Edit(ctx context.Context, a records.Actor, id string, base int, in tasks.EditInput, changeID string) (tasks.Task, error)
+}
+
+// Stock says what the pantry already covers.
+type Stock interface {
+	Shortages(ctx context.Context, a records.Actor, needs []pantry.Need) ([]pantry.Short, error)
+}
+
+func itemID(name, unit string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name + "-" + unit) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	return "meal-" + b.String()
+}
+
+func itemText(l PreviewLine) string {
+	if l.ToTaste || l.Quantity == nil {
+		if l.ToTaste {
+			return l.Name + ", to taste"
+		}
+		return l.Name
+	}
+	q := fmt.Sprintf("%.3f", *l.Quantity)
+	q = strings.TrimRight(strings.TrimRight(q, "0"), ".")
+	if l.Unit != "" {
+		return q + " " + l.Unit + " " + l.Name
+	}
+	return q + " " + l.Name
+}
+
+// SendToChecklist adds the plan's ingredients to a chosen checklist, once: a
+// line already on the checklist from an earlier send is left alone, so sending
+// twice, or after moving a meal, adds nothing twice. With onlyShort, what the
+// pantry already covers is left out. It changes no stock.
+func (s *Service) SendToChecklist(ctx context.Context, a records.Actor, taskID, from string, days int, onlyShort bool) (added, skipped int, err error) {
+	if s.Lists == nil {
+		return 0, 0, ErrNotFound
+	}
+	lines, err := s.Preview(ctx, a, from, days)
+	if err != nil {
+		return 0, 0, err
+	}
+	if onlyShort && s.Stock != nil {
+		needs := make([]pantry.Need, 0, len(lines))
+		for _, l := range lines {
+			needs = append(needs, pantry.Need{Name: l.Name, Quantity: l.Quantity, Unit: l.Unit, ToTaste: l.ToTaste})
+		}
+		short, err := s.Stock.Shortages(ctx, a, needs)
+		if err != nil {
+			return 0, 0, err
+		}
+		keep := map[string]*float64{}
+		for _, sh := range short {
+			keep[itemID(sh.Name, sh.Unit)] = sh.Quantity
+		}
+		var rest []PreviewLine
+		for _, l := range lines {
+			if q, ok := keep[itemID(l.Name, l.Unit)]; ok {
+				if q != nil {
+					l.Quantity = q
+				}
+				rest = append(rest, l)
+			}
+		}
+		lines = rest
+	}
+	t, err := s.Lists.Get(ctx, a, taskID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if t.Kind != tasks.KindChecklist {
+		return 0, 0, fmt.Errorf("%w: choose a checklist", ErrBad)
+	}
+	have := map[string]bool{}
+	for _, it := range t.Items {
+		have[it.ID] = true
+	}
+	items := append([]tasks.Item{}, t.Items...)
+	for _, l := range lines {
+		id := itemID(l.Name, l.Unit)
+		if have[id] {
+			skipped++
+			continue
+		}
+		have[id] = true
+		items = append(items, tasks.Item{ID: id, Text: itemText(l)})
+		added++
+	}
+	if added == 0 {
+		return 0, skipped, nil
+	}
+	if _, err := s.Lists.Edit(ctx, a, taskID, t.Revision, tasks.EditInput{Items: &items}, ids.New("ch", s.now())); err != nil {
+		return 0, 0, err
+	}
+	return added, skipped, nil
 }

@@ -1,0 +1,180 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/meals"
+	"github.com/pretendgineering/famlogic/server/internal/pantry"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
+)
+
+// PantryService is the pantry the routes use.
+type PantryService interface {
+	Items(ctx context.Context, a records.Actor) ([]pantry.Item, error)
+	AddItem(ctx context.Context, a records.Actor, name, unit, location, category string) (pantry.Item, error)
+	Adjust(ctx context.Context, a records.Actor, itemID string, delta float64, reason, note string) (pantry.Item, error)
+	History(ctx context.Context, a records.Actor, itemID string) ([]pantry.Adjustment, error)
+	Retire(ctx context.Context, a records.Actor, itemID string) error
+	ConfirmPurchase(ctx context.Context, a records.Actor, buys []pantry.Purchase) ([]pantry.Item, error)
+}
+
+// MealHandoff sends the plan's ingredients to a checklist.
+type MealHandoff interface {
+	SendToChecklist(ctx context.Context, a records.Actor, taskID, from string, days int, onlyShort bool) (int, int, error)
+}
+
+func apiPantryItem(i pantry.Item) PantryItem {
+	return PantryItem{Id: i.ID, Name: i.Name, Unit: optional(i.Unit), Location: optional(i.Location), Category: optional(i.Category), Quantity: i.Quantity}
+}
+
+func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, mh MealHandoff) {
+	resolve := groupActor(gs)
+	fail := func(w http.ResponseWriter, err error) {
+		switch {
+		case errors.Is(err, pantry.ErrNotFound), errors.Is(err, meals.ErrNotFound), errors.Is(err, tasks.ErrNotFound):
+			writeError(w, http.StatusNotFound, "not found")
+		case errors.Is(err, pantry.ErrNotAllowed), errors.Is(err, meals.ErrNotAllowed), errors.Is(err, tasks.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, pantry.ErrBad), errors.Is(err, meals.ErrBad), errors.Is(err, tasks.ErrBad), errors.Is(err, records.ErrBadInput):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, write)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
+	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return false
+		}
+		return true
+	}
+	list := func(w http.ResponseWriter, items []pantry.Item) {
+		out := PantryList{Items: make([]PantryItem, 0, len(items))}
+		for _, i := range items {
+			out.Items = append(out.Items, apiPantryItem(i))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}
+	base := "/v1/groups/{groupId}/pantry"
+	route("GET "+base, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		items, err := ps.Items(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		list(w, items)
+	})
+	route("POST "+base, true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddPantryItemRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		str := func(p *string) string {
+			if p == nil {
+				return ""
+			}
+			return *p
+		}
+		it, err := ps.AddItem(r.Context(), a, in.Name, str(in.Unit), str(in.Location), str(in.Category))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiPantryItem(it))
+	})
+	route("POST "+base+"/purchases", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ConfirmPurchaseRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		buys := make([]pantry.Purchase, 0, len(in.Lines))
+		for _, l := range in.Lines {
+			b := pantry.Purchase{Name: l.Name, Quantity: l.Quantity}
+			if l.Unit != nil {
+				b.Unit = *l.Unit
+			}
+			if l.Location != nil {
+				b.Location = *l.Location
+			}
+			buys = append(buys, b)
+		}
+		if _, err := ps.ConfirmPurchase(r.Context(), a, buys); err != nil {
+			fail(w, err)
+			return
+		}
+		items, err := ps.Items(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		list(w, items)
+	})
+	route("DELETE "+base+"/{itemId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ps.Retire(r.Context(), a, r.PathValue("itemId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/{itemId}/adjustments", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		h, err := ps.History(r.Context(), a, r.PathValue("itemId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := PantryAdjustmentList{Adjustments: make([]PantryAdjustment, 0, len(h))}
+		for _, x := range h {
+			out.Adjustments = append(out.Adjustments, PantryAdjustment{Id: x.ID, ItemId: x.ItemID, Delta: x.Delta, Reason: x.Reason, Note: optional(x.Note), By: x.By, At: x.At})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/{itemId}/adjustments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AdjustPantryRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		note := ""
+		if in.Note != nil {
+			note = *in.Note
+		}
+		it, err := ps.Adjust(r.Context(), a, r.PathValue("itemId"), in.Delta, string(in.Reason), note)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiPantryItem(it))
+	})
+	if mh != nil {
+		route("POST /v1/groups/{groupId}/meals/send-to-checklist", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in SendToChecklistRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			days := 7
+			if in.Days != nil {
+				days = *in.Days
+			}
+			short := in.OnlyShort != nil && *in.OnlyShort
+			added, skipped, err := mh.SendToChecklist(r.Context(), a, in.TaskId, in.From, days, short)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, SendToChecklistResult{Added: added, Skipped: skipped})
+		})
+	}
+}

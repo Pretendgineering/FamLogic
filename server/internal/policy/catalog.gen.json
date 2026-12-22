@@ -319,6 +319,16 @@
       ]
     },
     {
+      "id": "pantry",
+      "label": "Pantry",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -466,6 +476,11 @@
           "edit_shared",
           "assign"
         ],
+        "pantry": [
+          "view",
+          "create_shared",
+          "edit_shared"
+        ],
         "steward": [
           "interact"
         ],
@@ -557,6 +572,9 @@
         "meals": [
           "view"
         ],
+        "pantry": [
+          "view"
+        ],
         "steward": [
           "interact"
         ],
@@ -628,6 +646,9 @@
         "meals": [
           "view"
         ],
+        "pantry": [
+          "view"
+        ],
         "steward": [
           "interact"
         ],
@@ -688,6 +709,9 @@
           "view"
         ],
         "meals": [
+          "view"
+        ],
+        "pantry": [
           "view"
         ]
       }
@@ -757,6 +781,9 @@
           "create_personal"
         ],
         "meals": [
+          "view"
+        ],
+        "pantry": [
           "view"
         ]
       }
