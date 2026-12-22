@@ -187,6 +187,32 @@
       ]
     },
     {
+      "id": "maintenance",
+      "label": "Maintenance",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "maintenance_costs",
+      "label": "Maintenance costs",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "rewards",
       "label": "Rewards and stars",
       "actions": [
@@ -310,6 +336,20 @@
           "restore",
           "share"
         ],
+        "maintenance": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
+        "maintenance_costs": [
+          "view",
+          "create_shared",
+          "edit_shared",
+          "restore"
+        ],
         "rewards": [
           "view",
           "view_all",
@@ -387,6 +427,9 @@
           "edit_own",
           "delete_own"
         ],
+        "maintenance": [
+          "view"
+        ],
         "rewards": [
           "view",
           "request"
@@ -445,6 +488,9 @@
           "edit_own",
           "delete_own"
         ],
+        "maintenance": [
+          "view"
+        ],
         "rewards": [
           "view",
           "request"
@@ -488,6 +534,9 @@
           "create_personal"
         ],
         "profiles": [
+          "view"
+        ],
+        "maintenance": [
           "view"
         ],
         "rewards": [
@@ -536,6 +585,9 @@
           "create_personal",
           "edit_own",
           "delete_own"
+        ],
+        "maintenance": [
+          "view"
         ],
         "rewards": [
           "view",
