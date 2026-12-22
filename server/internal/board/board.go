@@ -377,3 +377,67 @@ func (s *Service) Acknowledge(ctx context.Context, a Actor, noticeID string) err
 func (s *Service) CanInteract(ctx context.Context, a Actor) (bool, error) {
 	return s.Records.Allowed(ctx, a, Family, "interact")
 }
+
+// ScreenBoards lists the boards a shared screen may show: boards shared with the
+// whole group. It runs with no account, so the caller must already have checked
+// that the screen may show the Bulletin Board.
+func (s *Service) ScreenBoards(ctx context.Context, groupID string) ([]Board, error) {
+	recs, err := s.Records.ListUnfiltered(ctx, groupID, Family)
+	if err != nil {
+		return nil, err
+	}
+	var out []Board
+	for i := len(recs) - 1; i >= 0; i-- {
+		if str(recs[i].Payload, "kind") != kindBoard || recs[i].Class == records.ClassPrivate || recs[i].Audience.Kind != policy.AudienceEveryone {
+			continue
+		}
+		b := boardOf(recs[i])
+		b.Owner = ""
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+// ScreenNotices lists the notices on one board shared with the whole group, as a
+// wall may show them: no author, no acknowledgements, nothing to remove. Expired
+// notices are left out, and pinned and urgent ones come first.
+func (s *Service) ScreenNotices(ctx context.Context, groupID, boardID string) ([]Notice, error) {
+	recs, err := s.Records.ListUnfiltered(ctx, groupID, Family)
+	if err != nil {
+		return nil, err
+	}
+	shared := false
+	for _, r := range recs {
+		if r.ID == boardID && str(r.Payload, "kind") == kindBoard && r.Class != records.ClassPrivate && r.Audience.Kind == policy.AudienceEveryone {
+			shared = true
+		}
+	}
+	if !shared {
+		return nil, ErrNotFound
+	}
+	now := s.now()
+	var out []Notice
+	for _, r := range recs {
+		if str(r.Payload, "kind") != kindNotice || str(r.Payload, "board") != boardID {
+			continue
+		}
+		n := noticeOf(r)
+		if n.Expires != "" {
+			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
+				continue
+			}
+		}
+		n.Author, n.Required = "", false
+		out = append(out, n)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
+		if rank[out[i].Priority] != rank[out[j].Priority] {
+			return rank[out[i].Priority] < rank[out[j].Priority]
+		}
+		return out[i].Posted.After(out[j].Posted)
+	})
+	return out, nil
+}

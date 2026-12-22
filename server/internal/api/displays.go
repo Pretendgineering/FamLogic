@@ -9,12 +9,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
+	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/wakeclock"
 )
 
 // DisplayService is the Family Display the routes use.
@@ -339,9 +342,16 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 	return out
 }
 
+// ScreenReaders are the services a screen may read from. Each is held as `any`,
+// and a route exists only for a service that has its Screen methods.
+type ScreenReaders struct {
+	Calendar, Meals, Board, Wake, People any
+}
+
 // displayScreenRoutes serves the screens themselves. They sign in with no
 // account: a code, then a token that reaches only GET /v1/display/screen.
-func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, cal any, ml any) {
+func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders) {
+	cal, ml := rd.Calendar, rd.Meals
 	// screenOf resolves the screen's own token. Every refusal is the same one.
 	screenOf := func(w http.ResponseWriter, r *http.Request) (displays.Screen, bool) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -433,6 +443,99 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, cal any, ml any)
 			}
 			writeJSON(w, http.StatusOK, out)
 		})
+	}
+	// guard resolves the token, then checks the module, so a module the screen
+	// may not show is not found.
+	guard := func(module string, h func(w http.ResponseWriter, r *http.Request, sc displays.Screen)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			sc, ok := screenOf(w, r)
+			if !ok {
+				return
+			}
+			if !sc.Shows(module) {
+				writeError(w, http.StatusNotFound, "this screen does not show that")
+				return
+			}
+			h(w, r, sc)
+		}
+	}
+	fail := func(w http.ResponseWriter, err error) {
+		if errors.Is(err, board.ErrNotFound) || errors.Is(err, wakeclock.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "something went wrong")
+	}
+	if b, ok := rd.Board.(interface {
+		ScreenBoards(ctx context.Context, groupID string) ([]board.Board, error)
+		ScreenNotices(ctx context.Context, groupID, boardID string) ([]board.Notice, error)
+	}); ok {
+		mux.HandleFunc("GET /v1/display/boards", guard("board", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := b.ScreenBoards(r.Context(), sc.GroupID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := BoardList{Boards: make([]Board, 0, len(list))}
+			for _, x := range list {
+				out.Boards = append(out.Boards, apiBoard(x))
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
+		mux.HandleFunc("GET /v1/display/boards/{boardId}/notices", guard("board", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := b.ScreenNotices(r.Context(), sc.GroupID, r.PathValue("boardId"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := BoardNoticeList{Notices: make([]BoardNotice, 0, len(list))}
+			for _, n := range list {
+				out.Notices = append(out.Notices, apiNotice(n))
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
+	}
+	if wk, ok := rd.Wake.(interface {
+		ScreenSchedules(ctx context.Context, groupID string) ([]wakeclock.Schedule, error)
+		ScreenNow(ctx context.Context, groupID, id string) (wakeclock.State, error)
+	}); ok {
+		mux.HandleFunc("GET /v1/display/wake-schedules", guard("wakeclock", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := wk.ScreenSchedules(r.Context(), sc.GroupID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := WakeScheduleList{Schedules: make([]WakeSchedule, 0, len(list))}
+			for _, x := range list {
+				out.Schedules = append(out.Schedules, apiWake(x))
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
+		mux.HandleFunc("GET /v1/display/wake-schedules/{scheduleId}/now", guard("wakeclock", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			st, err := wk.ScreenNow(r.Context(), sc.GroupID, r.PathValue("scheduleId"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			at, _ := time.Parse(time.RFC3339, st.ChangeAt)
+			writeJSON(w, http.StatusOK, WakeState{ScheduleId: st.ScheduleID, Label: st.Label, Icon: st.Icon, Color: st.Color, State: WakeStateState(st.State), Symbol: WakeStateSymbol(st.Symbol), Words: st.Words, Zone: st.Zone, Minute: st.Minute, ChangeAt: at})
+		}))
+	}
+	if pp, ok := rd.People.(interface {
+		ScreenPeople(ctx context.Context, groupID string) ([]profiles.Person, error)
+	}); ok {
+		mux.HandleFunc("GET /v1/display/profiles", guard("profiles", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := pp.ScreenPeople(r.Context(), sc.GroupID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := ProfileList{Profiles: make([]Profile, 0, len(list))}
+			for _, x := range list {
+				out.Profiles = append(out.Profiles, apiProfile(x))
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
 	}
 
 	mux.HandleFunc("POST /v1/display-pairing", func(w http.ResponseWriter, r *http.Request) {

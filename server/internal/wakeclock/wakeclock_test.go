@@ -98,3 +98,32 @@ func TestAChildSeesOnlyTheirOwnClockAndCannotEdit(t *testing.T) {
 		t.Fatalf("switched off: %v", err)
 	}
 }
+
+func TestAScreenSeesEveryClockButNotWhoOwnsItOrHowToEditIt(t *testing.T) {
+	f, ctx := newFx(t)
+	mine, err := f.c.Save(ctx, f.robin, Input{SubjectID: f.caseyMem, Label: "Casey", Icon: "star", Color: "#3366aa", HomeZone: "UTC", Days: week(school)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.Save(ctx, f.robin, Input{SubjectID: f.julesMem, Label: "Jules", Icon: "moon", Color: "#aa6633", HomeZone: "UTC", Days: week(school)}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := f.c.ScreenSchedules(ctx, f.group)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("a screen lists the group's clocks: %+v %v", list, err)
+	}
+	for _, sc := range list {
+		if sc.SubjectID != "" || sc.CanEdit || len(sc.Exceptions) != 0 {
+			t.Fatalf("who a clock belongs to and its exceptions stay off the wall: %+v", sc)
+		}
+	}
+	if st, err := f.c.ScreenNow(ctx, f.group, mine.ID); err != nil || st.Label != "Casey" {
+		t.Fatalf("a screen reads what a clock says: %+v %v", st, err)
+	}
+	if _, err := f.c.ScreenNow(ctx, "grp_other", mine.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another group's clock is never shown: %v", err)
+	}
+	if other, _ := f.c.ScreenSchedules(ctx, "grp_other"); len(other) != 0 {
+		t.Fatalf("another group's clocks are never listed: %+v", other)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
@@ -16,8 +17,10 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
+	"github.com/pretendgineering/famlogic/server/internal/wakeclock"
 )
 
 func TestDisplaysAPI(t *testing.T) {
@@ -163,7 +166,7 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	// A screen's reads answer only for modules it may show, with the plain fields.
 	mux := http.NewServeMux()
-	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, fakeScreenCalendar{}, fakeScreenMeals{})
+	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}})
 	if rec := do(mux, "GET", "/v1/display/calendar/occurrences?from=2026-12-24T00:00:00Z&to=2026-12-25T00:00:00Z", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Pizza night") || strings.Contains(rec.Body.String(), "good plates") {
 		t.Fatalf("the screen's calendar: %d %s", rec.Code, rec.Body.String())
 	}
@@ -179,6 +182,23 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	if rec := do(mux, "GET", "/v1/display/meals?from=2026-12-24&days=1", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Soup") {
 		t.Fatalf("the screen's meals: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles"} {
+		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 404 {
+			t.Fatalf("%s is not shown by this screen: %d", p, rec.Code)
+		}
+	}
+	sc["viewer"] = map[string]any{"modules": []string{"board", "wakeclock", "profiles"}, "addGroceries": false, "timers": false}
+	if rec := do(h, "PUT", g+"/displays/"+disp.Id, jt.Token, sc); rec.Code != 200 {
+		t.Fatalf("allow board, wake clock and family: %d %s", rec.Code, rec.Body.String())
+	}
+	for p, want := range map[string]string{"/v1/display/boards": "Kitchen", "/v1/display/boards/b1/notices": "Recycling", "/v1/display/wake-schedules": "Casey", "/v1/display/wake-schedules/w1/now": "Casey", "/v1/display/profiles": "Pip"} {
+		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := do(mux, "GET", "/v1/display/boards/b1/notices", jt.Token, nil); rec.Code != 401 {
+		t.Fatalf("an account token is no screen: %d", rec.Code)
 	}
 	if rec := do(h, "DELETE", g+"/displays/"+disp.Id+"/pairing", jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("unpair: %d", rec.Code)
@@ -204,4 +224,28 @@ type fakeScreenMeals struct{}
 
 func (fakeScreenMeals) ScreenWeek(_ context.Context, _, from string, _ int) ([]meals.Entry, error) {
 	return []meals.Entry{{ID: "m1", Day: from, Slot: "Dinner", Title: "Soup", Servings: 4}}, nil
+}
+
+type fakeScreenBoard struct{}
+
+func (fakeScreenBoard) ScreenBoards(context.Context, string) ([]board.Board, error) {
+	return []board.Board{{ID: "b1", Name: "Kitchen"}}, nil
+}
+func (fakeScreenBoard) ScreenNotices(context.Context, string, string) ([]board.Notice, error) {
+	return []board.Notice{{ID: "n1", BoardID: "b1", Text: "Recycling is Thursday", Priority: "normal", Posted: time.Now()}}, nil
+}
+
+type fakeScreenWake struct{}
+
+func (fakeScreenWake) ScreenSchedules(context.Context, string) ([]wakeclock.Schedule, error) {
+	return []wakeclock.Schedule{{ID: "w1", Label: "Casey", Icon: "star", Color: "#3366aa", HomeZone: "UTC", Days: map[int]wakeclock.Day{}}}, nil
+}
+func (fakeScreenWake) ScreenNow(context.Context, string, string) (wakeclock.State, error) {
+	return wakeclock.State{ScheduleID: "w1", Label: "Casey", State: "asleep", Symbol: "moon", ChangeAt: "2026-12-23T07:00:00Z"}, nil
+}
+
+type fakeScreenPeople struct{}
+
+func (fakeScreenPeople) ScreenPeople(context.Context, string) ([]profiles.Person, error) {
+	return []profiles.Person{{ID: "p1", Name: "Pip", Emoji: "x"}}, nil
 }

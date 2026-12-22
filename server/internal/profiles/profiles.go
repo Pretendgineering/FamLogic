@@ -867,3 +867,30 @@ func (s *Service) DeleteSection(ctx context.Context, a Actor, id string) error {
 	}
 	return s.Records.Delete(ctx, a, id)
 }
+
+// ScreenPeople lists the family cards a shared screen may show: cards shared
+// with the whole group, and only the name, emoji, colour and whether it is a
+// pet or a remembered pet. Birthday, pronouns, account link and photo stay off
+// the wall. It runs with no account, so the caller must already have checked
+// that the screen may show family members.
+func (s *Service) ScreenPeople(ctx context.Context, groupID string) ([]Person, error) {
+	recs, err := s.Records.ListUnfiltered(ctx, groupID, Family)
+	if err != nil {
+		return nil, err
+	}
+	var out []Person
+	for _, r := range recs {
+		if str(r.Payload, "type") != typePerson || r.Class == records.ClassPrivate || r.Audience.Kind != policy.AudienceEveryone {
+			continue
+		}
+		p := personOf(r, "")
+		out = append(out, Person{ID: p.ID, Name: p.Name, PreferredName: p.PreferredName, Emoji: p.Emoji, Color: p.Color, Species: p.Species, Memorial: p.Memorial})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name); a != b {
+			return a < b
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
