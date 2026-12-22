@@ -1,0 +1,144 @@
+// Package feed is the Family Feed (spec 06M, 06N). A member post is a shared
+// record in the "feed" family, so who can read, post and remove follows the
+// group's permissions; nothing is copied anywhere else.
+package feed
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// Family is the record family and the permission area.
+const Family = "feed"
+
+// MaxPostLength is the longest post text, in characters.
+const MaxPostLength = 4000
+
+// Errors.
+var (
+	ErrBad        = errors.New("that post is not valid")
+	ErrNotAllowed = records.ErrNotAllowed
+	ErrNotFound   = records.ErrNotFound
+)
+
+// Actor is who is acting, in one group.
+type Actor = records.Actor
+
+// Service holds the feed.
+type Service struct {
+	Records *records.Service
+	Now     func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// Post is a member post as its reader sees it.
+type Post struct {
+	ID       string
+	Revision int
+	Author   string // the author's membership id
+	Text     string
+	Pinned   bool
+	Expires  string // RFC 3339, empty when it does not expire
+	Posted   time.Time
+	Mine     bool
+}
+
+// PostInput is a new post. Pinned and Expires need the same permission as
+// posting; an expiry must be in the future.
+type PostInput struct {
+	Text     string
+	Pinned   bool
+	Expires  string
+	ChangeID string
+}
+
+// CreatePost adds a post for the whole group, visible to every member who can
+// read the feed. A post for fewer people is a later task.
+func (s *Service) CreatePost(ctx context.Context, a Actor, in PostInput) (Post, error) {
+	text := strings.TrimSpace(in.Text)
+	if text == "" || len([]rune(text)) > MaxPostLength {
+		return Post{}, fmt.Errorf("%w: write between 1 and %d characters", ErrBad, MaxPostLength)
+	}
+	if in.Expires != "" {
+		t, err := time.Parse(time.RFC3339, in.Expires)
+		if err != nil || !t.After(s.now()) {
+			return Post{}, fmt.Errorf("%w: an expiry must be a time in the future", ErrBad)
+		}
+	}
+	if in.ChangeID == "" {
+		return Post{}, fmt.Errorf("%w: a change id is required", ErrBad)
+	}
+	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassShared,
+		Audience: policy.Audience{Kind: policy.AudienceEveryone}, ChangeID: in.ChangeID,
+		Payload: map[string]any{"kind": "post", "text": text, "pinned": in.Pinned, "expires": in.Expires}})
+	if err != nil {
+		return Post{}, err
+	}
+	return postOf(res.Record, a, s.now()), nil
+}
+
+func postOf(r records.Record, _ Actor, _ time.Time) Post {
+	p := r.Payload
+	str := func(k string) string { v, _ := p[k].(string); return v }
+	pinned, _ := p["pinned"].(bool)
+	return Post{ID: r.ID, Revision: r.Revision, Author: r.OwnerID, Text: str("text"), Pinned: pinned, Expires: str("expires"), Posted: r.CreatedAt}
+}
+
+// Posts lists the posts this member may read, pinned first and then newest
+// first. A post past its expiry is left out; it stays stored until retention
+// removes it. Before and Limit page through older posts.
+func (s *Service) Posts(ctx context.Context, a Actor, before time.Time, limit int) ([]Post, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	recs, err := s.Records.List(ctx, a, Family)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	var out []Post
+	for _, r := range recs {
+		if k, _ := r.Payload["kind"].(string); k != "post" {
+			continue
+		}
+		p := postOf(r, a, now)
+		if p.Expires != "" {
+			if t, err := time.Parse(time.RFC3339, p.Expires); err == nil && !t.After(now) {
+				continue
+			}
+		}
+		if !before.IsZero() && !p.Posted.Before(before) {
+			continue
+		}
+		out = append(out, p)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
+		return out[i].Posted.After(out[j].Posted)
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// DeletePost removes a post. Its author can always remove it; anyone else
+// needs the delete_shared permission on the feed, which Records checks.
+func (s *Service) DeletePost(ctx context.Context, a Actor, id string) error {
+	return s.Records.Delete(ctx, a, id)
+}
