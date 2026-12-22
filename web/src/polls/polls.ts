@@ -34,3 +34,27 @@ export function votersText(poll: Pick<Poll, 'voterCount' | 'anonymous'>): string
   if (n === undefined) return poll.anonymous ? 'Votes are anonymous.' : '';
   return `${n === 1 ? '1 person has' : `${n} people have`} voted.${anon}`;
 }
+
+/** The option a closed poll would send on: the single most-voted, or none when there is a tie or no votes. */
+export function winnerOf(poll: Pick<Poll, 'options' | 'resultsVisible'>): string | null {
+  if (!poll.resultsVisible) return null;
+  let top = 0;
+  let id: string | null = null;
+  let tie = false;
+  for (const o of poll.options) {
+    const n = o.votes ?? 0;
+    if (n > top) {
+      top = n;
+      id = o.id;
+      tie = false;
+    } else if (n === top && n > 0) tie = true;
+  }
+  return tie ? null : id;
+}
+
+/** "Sent to the meal plan and the calendar" for the places a result went. */
+export function sentText(sentTo: string[]): string {
+  const name: Record<string, string> = { meal: 'the meal plan', calendar: 'the calendar' };
+  const parts = sentTo.map((d) => name[d] ?? d);
+  return parts.length === 0 ? '' : `Sent to ${parts.join(' and ')}.`;
+}

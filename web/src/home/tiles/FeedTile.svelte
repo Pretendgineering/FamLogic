@@ -3,7 +3,7 @@
   import { onMount, untrack } from 'svelte';
   import { Api, type FeedPost, type GroupMembership, type Member } from '../../api/client';
 
-  let { api, sources, w, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
+  let { api, sources, w, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   type Shown = FeedPost & { group: string; names: Member[] };
   let list = $state<Shown[]>([]);
   let loaded = $state(false);
@@ -36,7 +36,7 @@
   const shown = $derived(list.slice(0, w >= 4 ? 2 : 1));
 </script>
 
-<a class="tile-feed" href="#/feed" aria-label="Open the Family Feed">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-feed" href={readOnly ? undefined : "#/feed"} aria-label={readOnly ? undefined : "Open the Family Feed"}>
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -49,7 +49,7 @@
       <div class="post"><strong>{nameOf(p)}</strong><span class="text">{p.text}</span>{#if many}<span class="from">{p.group}</span>{/if}</div>
     {/each}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }

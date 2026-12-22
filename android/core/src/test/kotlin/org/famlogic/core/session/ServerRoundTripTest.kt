@@ -310,6 +310,35 @@ class ServerRoundTripTest {
     }
 
     // Tools: the catalog reads, a Group Admin switches one on and off, and hiding a shortcut is personal.
+    // Family Meetings: plan, start, add a named job, preview, close; the job becomes one task however often it is closed.
+    private suspend fun meetingsRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val mt = b.meetings
+        // The tool is off until a Group Admin switches it on; the server says so in plain words.
+        assertTrue(runCatching { mt.create(gid, "Too soon", "", emptyList()) }.exceptionOrNull()?.message.orEmpty().contains("switched off"))
+        b.tools.setEnabled(gid, "meeting", true)
+        val m = mt.create(gid, "Weekend plans", "", listOf("Chores", "Holiday"))
+        assertEquals(listOf("Chores", "Holiday"), m.items.map { it.title })
+        assertTrue(org.famlogic.core.meetings.MeetingWords.canRun(m))
+        val started = mt.start(gid, m.id)
+        assertEquals(org.famlogic.core.api.models.Meeting.State.running, started.state)
+        val item = started.items.first()
+        val withJob = mt.update(gid, started, items = started.items.map { i ->
+            org.famlogic.core.api.models.MeetingItemInput(title = i.title, id = i.id, text = i.text, notes = if (i.id == item.id) "Agreed" else i.notes,
+                jobs = i.jobs.map { j -> org.famlogic.core.api.models.MeetingJobInput(text = j.text, id = j.id, assignee = j.assignee) } +
+                    if (i.id == item.id) listOf(org.famlogic.core.api.models.MeetingJobInput(text = "Wash the car", assignee = mine)) else emptyList())
+        })
+        val job = withJob.items.first().jobs.single()
+        assertEquals("Wash the car", job.text)
+        assertEquals("Agreed", withJob.items.first().notes)
+        val p = mt.preview(gid, m.id)
+        assertEquals(listOf(job.id), p.planned.map { it.job })
+        val ended = mt.end(gid, m.id, listOf(job.id))
+        assertEquals(org.famlogic.core.api.models.Meeting.State.ended, ended.state)
+        assertTrue(mt.list(gid).first { it.id == m.id }.items.first().jobs.single().task)
+        mt.delete(gid, m.id)
+        assertTrue(mt.list(gid).none { it.id == m.id })
+    }
+
     private suspend fun toolsRoundTrip(b: ApiBackend, gid: String) {
         val tl = b.tools
         val first = tl.list(gid).first { it.available }
@@ -400,6 +429,7 @@ class ServerRoundTripTest {
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)
         recipesRoundTrip(b, gid)
+        meetingsRoundTrip(b, gid, mine)
     }
 
     private suspend fun recipesRoundTrip(b: ApiBackend, gid: String) {

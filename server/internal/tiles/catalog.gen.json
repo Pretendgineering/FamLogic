@@ -222,6 +222,61 @@
       ]
     },
     {
+      "id": "maintenance",
+      "label": "Maintenance due",
+      "module": "maintenance",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The most urgent job",
+        "2x2": "Up to four jobs, overdue first"
+      },
+      "empty": "Nothing due",
+      "denied": "You cannot see maintenance in this group",
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "family_members",
+      "label": "Family members",
+      "module": "profiles",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The people in the group, as small badges",
+        "2x2": "Each person with their name",
+        "4x2": "Each person with their name, in rows"
+      },
+      "empty": "No one to show",
+      "denied": "You cannot see profiles in this group",
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "wake_up_clock",
+      "label": "Wake Up Clock",
+      "module": "wakeclock",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "What the clock says now, in words and a shape",
+        "2x2": "The clock for each schedule you can see"
+      },
+      "empty": "No wake-up schedule",
+      "denied": "You cannot see the Wake Up Clock in this group",
+      "easy": true
+    },
+    {
       "id": "server.health",
       "label": "This server",
       "module": "server",

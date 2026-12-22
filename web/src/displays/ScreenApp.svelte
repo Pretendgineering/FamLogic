@@ -171,9 +171,9 @@
             {#if it.tile === 'clock'}
               <Clock w={it.w} h={it.h} />
             {:else if it.tile === 'calendar'}
-              <UpcomingEvents {api} {sources} w={it.w} h={it.h} days={Number(it.settings?.days) || 14} refresh={refreshNo} empty={tileEmpty('calendar')} title={tileLabel('calendar')} />
+              <UpcomingEvents readOnly {api} {sources} w={it.w} h={it.h} days={Number(it.settings?.days) || 14} refresh={refreshNo} empty={tileEmpty('calendar')} title={tileLabel('calendar')} />
             {:else if it.tile === 'meals'}
-              <MealsToday {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('meals')} title={tileLabel('meals')} />
+              <MealsToday readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('meals')} title={tileLabel('meals')} />
             {:else}
               <h2>{tileLabel(it.tile)}</h2>
               <p>Still being built for screens.</p>

@@ -32,11 +32,16 @@ export type Meeting = components['schemas']['Meeting'];
 export type MeetingItem = components['schemas']['MeetingItem'];
 export type MeetingItemInput = components['schemas']['MeetingItemInput'];
 export type MeetingPreview = components['schemas']['MeetingPreview'];
+export type MeetingSettings = components['schemas']['MeetingSettings'];
+export type MeetingStanding = components['schemas']['MeetingStanding'];
 export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
+export type WakeSchedule = components['schemas']['WakeSchedule'];
+export type WakeState = components['schemas']['WakeState'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
+export type MaintenanceDueItem = components['schemas']['MaintenanceDueItem'];
 export type MaintenanceAssetDetail = components['schemas']['MaintenanceAssetDetail'];
 export type CreateMaintenanceAssetRequest = components['schemas']['CreateMaintenanceAssetRequest'];
 export type ChangeMaintenanceRuleRequest = components['schemas']['ChangeMaintenanceRuleRequest'];
@@ -87,6 +92,7 @@ export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type Tracker = components['schemas']['Tracker'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
+export type MealCookable = components['schemas']['MealCookable'];
 export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
@@ -320,6 +326,8 @@ export class Api {
   addPollOption = (groupId: string, pollId: string, text: string) =>
     this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/options`, { text, changeId: newChangeId() });
   closePoll = (groupId: string, pollId: string) => this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/close`, { changeId: newChangeId() });
+  sendPollResult = (groupId: string, pollId: string, body: components['schemas']['SendPollRequest']) =>
+    this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/send`, body);
   deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
@@ -346,6 +354,8 @@ export class Api {
   restoreTaskVersion = (groupId: string, taskId: string, revision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/versions/${revision}/restore`, { changeId });
   deleteTask = (groupId: string, taskId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`);
   restoreTask = (groupId: string, taskId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/restore`);
+  wakeSchedules = (groupId: string) => this.call<{ schedules: WakeSchedule[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/wake-schedules`);
+  wakeNow = (groupId: string, scheduleId: string) => this.call<WakeState>('GET', `/v1/groups/${encodeURIComponent(groupId)}/wake-schedules/${encodeURIComponent(scheduleId)}/now`);
   profiles = (groupId: string) => this.call<{ profiles: Profile[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles`);
   profile = (groupId: string, id: string) => this.call<ProfileDetail>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`);
   createProfile = (groupId: string, body: components['schemas']['CreateProfileRequest']) => this.call<Profile>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles`, body);
@@ -362,6 +372,7 @@ export class Api {
   careCardAccess = (groupId: string, cardId: string) => this.call<{ openings: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/access`);
   revokeCareCard = (groupId: string, cardId: string) => this.call<CareCard>('POST', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/revoke`);
   openCareCard = (secret: string) => this.call<CareCardView>('POST', '/v1/care-cards/open', { secret });
+  maintenanceDue = (groupId: string) => this.call<{ items: MaintenanceDueItem[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/due`);
   maintenanceAssets = (groupId: string) => this.call<{ assets: MaintenanceAsset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`);
   createMaintenanceAsset = (groupId: string, body: CreateMaintenanceAssetRequest) => this.call<MaintenanceAsset>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`, body);
   maintenanceAsset = (groupId: string, id: string) => this.call<MaintenanceAssetDetail>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(id)}`);
@@ -371,7 +382,9 @@ export class Api {
   removeDietaryTag = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/dietary-tags/${encodeURIComponent(id)}`);
   meetings = (groupId: string) => this.call<{ meetings: Meeting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings`);
   createMeeting = (groupId: string, body: { title: string; scheduled?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings`, body);
-  updateMeeting = (groupId: string, id: string, body: { baseRevision: number; title?: string; scheduled?: string; minutes?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}`, body);
+  updateMeeting = (groupId: string, id: string, body: { baseRevision: number; title?: string; scheduled?: string; minutes?: string; chair?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}`, body);
+  meetingSettings = (groupId: string) => this.call<MeetingSettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings/settings`);
+  saveMeetingSettings = (groupId: string, body: { baseRevision: number; chairChore?: string; standing: MeetingStanding[]; changeId: string }) => this.call<MeetingSettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/settings`, body);
   startMeeting = (groupId: string, id: string, changeId: string) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/start`, { changeId });
   volunteerForJob = (groupId: string, id: string, jobId: string, take: boolean, changeId: string) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobId)}/volunteer`, { take, changeId });
   previewMeetingEnd = (groupId: string, id: string) => this.call<MeetingPreview>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/preview`);
@@ -534,6 +547,7 @@ export class Api {
   addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);
   adjustPantry = (groupId: string, id: string, body: { delta: number; reason: PantryReason; note?: string }) => this.call<PantryItem>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`, body);
   pantryHistory = (groupId: string, id: string) => this.call<{ adjustments: PantryAdjustment[] }>('GET', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`);
+  whatCanIMake = (groupId: string, servings = 0) => this.call<{ recipes: MealCookable[] }>('GET', `${this.mealPath(groupId)}/what-can-i-make${servings > 0 ? `?servings=${servings}` : ''}`);
   retirePantryItem = (groupId: string, id: string) => this.call<void>('DELETE', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}`);
   confirmPurchase = (groupId: string, lines: PurchaseLine[]) => this.call<{ items: PantryItem[] }>('POST', `${this.pantryPath(groupId)}/purchases`, { lines });
   sendMealsToChecklist = (groupId: string, body: { taskId: string; from: string; days: number; onlyShort: boolean }) => this.call<{ added: number; skipped: number }>('POST', `${this.mealPath(groupId)}/send-to-checklist`, body);

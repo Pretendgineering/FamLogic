@@ -1253,6 +1253,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meetings/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Recurring agenda items and the chair rotation */
+        get: operations["getMeetingSettings"];
+        /**
+         * Save recurring agenda items and the chair rotation
+         * @description Needs the right to edit shared meetings. Each recurring item is added to every new meeting once; the chair follows the chosen chore's rotation.
+         */
+        put: operations["saveMeetingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meetings/{meetingId}": {
         parameters: {
             query?: never;
@@ -6376,6 +6399,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meals/what-can-i-make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Recipes against the pantry
+         * @description Every recipe I may see, whole ones first and then those missing the fewest lines. Nothing is converted between units by guesswork, so stock held in another unit is marked unsure. Nothing is changed.
+         */
+        get: operations["whatCanIMake"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7109,6 +7154,10 @@ export interface components {
             task: boolean;
         };
         MeetingItem: {
+            /** @description The recurring item this topic came from, if any. */
+            standing: string;
+            /** @description True for a topic moved over from a skipped meeting. */
+            carried: boolean;
             id: string;
             title: string;
             text: string;
@@ -7121,8 +7170,10 @@ export interface components {
             title: string;
             scheduled: string;
             /** @enum {string} */
-            state: "planned" | "running" | "ended";
+            state: "planned" | "running" | "ended" | "skipped";
             organizer: string;
+            /** @description Membership id of whoever chairs; runs the meeting with the organizer. */
+            chair: string;
             items: components["schemas"]["MeetingItem"][];
             minutes: string;
             endedAt: string;
@@ -7155,7 +7206,28 @@ export interface components {
             title?: string;
             scheduled?: string;
             minutes?: string;
+            /** @description A manual override of who chairs. */
+            chair?: string;
             items?: components["schemas"]["MeetingItemInput"][];
+            changeId: string;
+        };
+        MeetingStanding: {
+            id?: string;
+            title: string;
+            text?: string;
+        };
+        MeetingSettings: {
+            id?: string;
+            revision: number;
+            /** @description A chore whose rotation says who chairs, or empty. */
+            chairChore: string;
+            standing: components["schemas"]["MeetingStanding"][];
+        };
+        SaveMeetingSettingsRequest: {
+            /** @description 0 when none is saved yet. */
+            baseRevision: number;
+            chairChore?: string;
+            standing: components["schemas"]["MeetingStanding"][];
             changeId: string;
         };
         MeetingChangeRequest: {
@@ -9782,6 +9854,27 @@ export interface components {
         };
         AnswerLauncherRequest: {
             approve: boolean;
+        };
+        MealMissingLine: {
+            name: string;
+            /** Format: double */
+            quantity?: number;
+            unit?: string;
+            toTaste?: boolean;
+            /** Format: double */
+            have: number;
+            unsure?: boolean;
+        };
+        MealCookable: {
+            recipeId: string;
+            title: string;
+            servings: number;
+            total: number;
+            missing: components["schemas"]["MealMissingLine"][];
+            unsure: number;
+        };
+        MealCookableList: {
+            recipes: components["schemas"]["MealCookable"][];
         };
     };
     responses: never;
@@ -13238,6 +13331,99 @@ export interface operations {
             };
             /** @description No such group or meeting, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup (empty until saved). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettings"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or the tool is switched off. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMeetingSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The setup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettings"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or the tool is switched off. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30879,6 +31065,67 @@ export interface operations {
             };
             /** @description The rules changed since the version sent, or Screen time is off. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    whatCanIMake: {
+        parameters: {
+            query?: {
+                /** @description Work out every recipe for this many servings. Left out means each recipe as saved. */
+                servings?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealCookableList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

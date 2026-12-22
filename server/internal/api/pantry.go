@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -30,6 +31,7 @@ type MealHandoff interface {
 	CookChore(ctx context.Context, a records.Actor) (string, error)
 	LinkCookChore(ctx context.Context, a records.Actor, choreID string) error
 	FillCooks(ctx context.Context, a records.Actor, from string, days int) (int, error)
+	CanMake(ctx context.Context, a records.Actor, servings int) ([]meals.Cookable, error)
 }
 
 func apiPantryItem(i pantry.Item) PantryItem {
@@ -198,6 +200,40 @@ func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, 
 				return
 			}
 			writeJSON(w, http.StatusOK, FillMealCooksResult{Set: n})
+		})
+		route("GET /v1/groups/{groupId}/meals/what-can-i-make", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			servings := 0
+			if v := r.URL.Query().Get("servings"); v != "" {
+				n, err := strconv.Atoi(v)
+				if err != nil {
+					writeError(w, http.StatusBadRequest, "servings must be a whole number")
+					return
+				}
+				servings = n
+			}
+			list, err := mh.CanMake(r.Context(), a, servings)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := MealCookableList{Recipes: make([]MealCookable, 0, len(list))}
+			for _, c := range list {
+				x := MealCookable{RecipeId: c.RecipeID, Title: c.Title, Servings: c.Servings, Total: c.Total, Unsure: c.Unsure, Missing: make([]MealMissingLine, 0, len(c.Missing))}
+				for _, m := range c.Missing {
+					l := MealMissingLine{Name: m.Name, Quantity: m.Quantity, Unit: optional(m.Unit), Have: m.Have}
+					if m.ToTaste {
+						t := true
+						l.ToTaste = &t
+					}
+					if m.Unsure {
+						t := true
+						l.Unsure = &t
+					}
+					x.Missing = append(x.Missing, l)
+				}
+				out.Recipes = append(out.Recipes, x)
+			}
+			writeJSON(w, http.StatusOK, out)
 		})
 		route("POST /v1/groups/{groupId}/meals/send-to-checklist", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			var in SendToChecklistRequest

@@ -6,6 +6,7 @@
   import { amount, parseQuantity } from '../recipes/words';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
+  import CanMake from './CanMake.svelte';
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
@@ -25,6 +26,7 @@
   let busy = $state('');
   let loaded = $state(false);
 
+  let making = $state(false);
   let adding = $state(false);
   let name = $state('');
   let unit = $state('');
@@ -122,6 +124,7 @@
     <div class="acts">
       <Button variant="secondary" onclick={() => (buying = true)}>Record a purchase</Button>
       <Button variant="secondary" onclick={() => (adding = true)}>Add a stock item</Button>
+      <Button variant="secondary" onclick={() => (making = true)}>What can I make</Button>
     </div>
     {#if loaded && items.length === 0}
       <EmptyState what="stock yet" />
@@ -134,6 +137,10 @@
     {/if}
   </section>
 </Card>
+
+{#if making}
+  <CanMake {api} {group} onclose={() => (making = false)} />
+{/if}
 
 {#if adding}
   <Dialog open={true} title="Add a stock item" onclose={() => (adding = false)}>

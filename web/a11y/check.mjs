@@ -50,6 +50,7 @@ const screens = {
   cooking: { signedIn: true, hash: '#/groups/recipes', wait: 'nav[aria-label=Main]', click: 'button:has-text("Open Pasta")', after: '.recipes .body', then: 'button:has-text("Cook Pasta")', afterThen: 'dialog[open]' },
   recipes: { signedIn: true, hash: '#/groups/recipes', wait: 'nav[aria-label=Main]', click: 'button:has-text("Open Pasta")', after: '.recipes .body' },
   pantry: { signedIn: true, hash: '#/groups/pantry', wait: 'nav[aria-label=Main]', after: '.pantry .row' },
+  'pantry-can-make': { signedIn: true, hash: '#/groups/pantry', wait: 'nav[aria-label=Main]', click: '.pantry button:has-text("What can I make")', after: 'dialog[open] strong' },
   'pantry-item': { signedIn: true, hash: '#/groups/pantry', wait: 'nav[aria-label=Main]', click: '.pantry .row', after: 'dialog[open]' },
   'meal-detail': { signedIn: true, hash: '#/groups/meals', wait: 'nav[aria-label=Main]', click: '.meals .chip', after: 'dialog[open]' },
   meals: { signedIn: true, hash: '#/groups/meals', wait: 'nav[aria-label=Main]', after: '.meals .cell' },
@@ -106,6 +107,7 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
     if (u === '/v1/groups/g1/timelines/now') return json(route, { minute: 450, zone: 'UTC', timelineId: 'tl1', name: 'School day', current: { start: 420, end: 480, label: 'Breakfast' } });
     if (u === '/v1/groups/g1/recipes') return json(route, { recipes: [{ id: 'rc1', ownerId: 'm1', audience: 'group', rev: 1, latestRev: 1, title: 'Pasta', servings: 2, canEdit: true, ingredients: [{ name: 'Pasta', quantity: 200, unit: 'g' }, { name: 'Salt', toTaste: true }], steps: ['Boil the water.', 'Cook the pasta for 10 minutes.'] }] });
     if (u === '/v1/groups/g1/meals') return json(route, { meals: [{ id: 'ml1', day: new Date().toISOString().slice(0, 10), slot: 'Dinner', title: 'Pasta', servings: 4, recipeId: 'rc1', recipeRev: 1 }] });
+    if (u === '/v1/groups/g1/meals/what-can-i-make') return json(route, { recipes: [{ recipeId: 'rc1', title: 'Bread', servings: 2, total: 2, missing: [{ name: 'Yeast', quantity: 7, unit: 'g', have: 0 }], unsure: 0 }] });
     if (u === '/v1/groups/g1/pantry') return json(route, { items: [{ id: 'pi1', name: 'Flour', unit: 'g', location: 'Cupboard', quantity: 500 }] });
     if (u === '/v1/groups/g1/pantry/pi1/adjustments') return json(route, { adjustments: [{ id: 'pa1', itemId: 'pi1', delta: 500, reason: 'purchase', by: 'm1', at: '2026-12-20T10:00:00Z' }] });
     if (u.startsWith('/v1/groups/g1/polls')) return json(route, { polls: [{ id: 'po1', revision: 1, hostKind: 'meal', hostId: 'ml1', owner: 'm1', question: "Who's home for dinner?", options: [{ id: 'o1', text: 'I am home', votes: 2 }, { id: 'o2', text: 'Out tonight', votes: 1 }], multiple: false, anonymous: false, results: 'always', allowAdd: false, closed: false, created: '2026-12-22T09:00:00Z', voted: false, myChoices: [], resultsVisible: true, voterCount: 3, canVote: true, canClose: true }], canMake: true });

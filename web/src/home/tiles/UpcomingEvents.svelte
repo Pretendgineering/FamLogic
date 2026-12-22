@@ -5,7 +5,7 @@
   import { Api, type GroupMembership } from '../../api/client';
   import { nextUp, rowsFor, whenText, type Upcoming } from '../upcoming';
 
-  let { api, sources, w, h, days = 14, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; days?: number; refresh: number; empty: string; title: string } = $props();
+  let { api, sources, w, h, days = 14, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; days?: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   let list = $state<Upcoming[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
@@ -38,7 +38,7 @@
   const shown = $derived(nextUp(list, now, rowsFor(w, h)));
 </script>
 
-<a class="tile-cal" href="#/calendar" aria-label="Open the calendar">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-cal" href={readOnly ? undefined : "#/calendar"} aria-label={readOnly ? undefined : "Open the calendar"}>
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -51,7 +51,7 @@
       <div class="ev"><strong>{o.title}</strong><span class="when">{whenText(o, now)}{#if many} · {o.group}{/if}</span></div>
     {/each}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
