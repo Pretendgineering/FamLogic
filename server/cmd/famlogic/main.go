@@ -20,6 +20,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/api"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
+	"github.com/pretendgineering/famlogic/server/internal/caldav"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/config"
@@ -187,7 +188,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Chores: choreSvc, Rewards: rewardSvc, Calendar: calendarSvc, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Chores: choreSvc, Rewards: rewardSvc, Calendar: calendarSvc, CalDAV: &caldav.Handler{Cal: calendarSvc, Auth: ids}, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

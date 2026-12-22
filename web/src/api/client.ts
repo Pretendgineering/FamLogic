@@ -33,6 +33,7 @@ export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
+export type AppPassword = components['schemas']['AppPassword'];
 export type CalendarSource = components['schemas']['CalendarSource'];
 export type CalendarFeed = components['schemas']['CalendarFeed'];
 export type CalendarShareRule = components['schemas']['CalendarShareRule'];
@@ -145,6 +146,9 @@ export class Api {
   eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
   calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
   deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
+  appPasswords = () => this.call<{ appPasswords: AppPassword[] }>('GET', '/v1/app-passwords');
+  createAppPassword = (name: string) => this.call<{ appPassword: AppPassword; secret: string; username: string; davPath: string }>('POST', '/v1/app-passwords', { name });
+  revokeAppPassword = (id: string) => this.call<void>('DELETE', `/v1/app-passwords/${encodeURIComponent(id)}`);
   followCalendar = (groupId: string, body: { name: string; url: string; zone?: string; color?: string; changeId: string }) =>
     this.call<{ calendar: Calendar; source: CalendarSource }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendar/sources`, body);
   calendarSource = (groupId: string, calendarId: string) => this.call<CalendarSource>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`);

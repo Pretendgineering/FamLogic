@@ -13,6 +13,7 @@
   import Field from '../ui/Field.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import CalendarApps from './CalendarApps.svelte';
   import CalendarFeeds from './CalendarFeeds.svelte';
   import CalendarSource from './CalendarSource.svelte';
   import FollowCalendar from './FollowCalendar.svelte';
@@ -43,6 +44,7 @@
   let addingCalendar = $state(false);
   let sharing = $state<Calendar | null>(null);
   let feedsOpen = $state(false);
+  let appsOpen = $state(false);
   let following = $state(false);
   let sourceOf = $state<Calendar | null>(null);
   let invitations = $state<CalendarInvitation[]>([]);
@@ -215,6 +217,7 @@
     <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
     <Button variant="secondary" onclick={() => (following = true)}>Follow a calendar</Button>
     <Button variant="secondary" onclick={() => (feedsOpen = true)}>Feeds</Button>
+    <Button variant="secondary" onclick={() => (appsOpen = true)}>Calendar apps</Button>
   </div>
   {#if addingCalendar}
     <form class="newcal" onsubmit={addCalendar}>
@@ -297,6 +300,10 @@
 
 {#if sourceOf}
   <CalendarSource {api} groupId={group.groupId} calendar={sourceOf} onclose={() => (sourceOf = null)} onchanged={() => void load()} />
+{/if}
+
+{#if appsOpen}
+  <CalendarApps {api} onclose={() => (appsOpen = false)} />
 {/if}
 
 {#if feedsOpen}
