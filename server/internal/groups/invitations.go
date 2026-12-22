@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
+	"github.com/pretendgineering/famlogic/server/internal/journal"
 )
 
 // InvitationLifetime is how long an invitation can be accepted.
@@ -43,9 +44,11 @@ type InvitationPreview struct {
 
 // InvitationStatus is one row of the invitation list for Group Admins.
 type InvitationStatus struct {
-	ID        string
-	Status    string // pending, accepted, expired or revoked
-	ExpiresAt time.Time
+	ID            string
+	Status        string // pending, accepted, expired or revoked
+	ExpiresAt     time.Time
+	Preset        string
+	NeedsApproval bool
 }
 
 func tokenHash(token string) string {
@@ -65,12 +68,30 @@ func (s *Service) adminMembership(ctx context.Context, q DBTX, accountID, groupI
 	return id, err
 }
 
-// Invite makes a one-time invitation. Only an active Group Admin of an active
-// group may.
+// InviteOptions say what an invitation gives the person who uses it.
+type InviteOptions struct {
+	Preset        string // the role they start on; empty means Friend
+	NeedsApproval bool   // a Group Admin must approve before they get in
+}
+
+// Invite makes a one-time invitation to start on Friend with no approval step.
 func (s *Service) Invite(ctx context.Context, accountID, groupID string) (Invitation, error) {
+	return s.InviteWith(ctx, accountID, groupID, InviteOptions{})
+}
+
+// InviteWith makes a one-time invitation. Only an active Group Admin of an
+// active group may.
+func (s *Service) InviteWith(ctx context.Context, accountID, groupID string, o InviteOptions) (Invitation, error) {
 	mem, err := s.adminMembership(ctx, s.DB, accountID, groupID)
 	if err != nil {
 		return Invitation{}, err
+	}
+	if o.Preset == "" {
+		o.Preset = "friend"
+	}
+	needs := 0
+	if o.NeedsApproval {
+		needs = 1
 	}
 	raw := make([]byte, 24)
 	if _, err := rand.Read(raw); err != nil {
@@ -78,8 +99,8 @@ func (s *Service) Invite(ctx context.Context, accountID, groupID string) (Invita
 	}
 	now := s.Now()
 	inv := Invitation{ID: ids.New("inv", now), GroupID: groupID, Token: "fli_" + base64.RawURLEncoding.EncodeToString(raw), ExpiresAt: now.Add(InvitationLifetime).UTC()}
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO invitations (id, group_id, token_hash, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		inv.ID, groupID, tokenHash(inv.Token), mem, stamp(now), stamp(inv.ExpiresAt))
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO invitations (id, group_id, token_hash, created_by, created_at, expires_at, preset, needs_approval) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		inv.ID, groupID, tokenHash(inv.Token), mem, stamp(now), stamp(inv.ExpiresAt), o.Preset, needs)
 	return inv, err
 }
 
@@ -118,11 +139,12 @@ func AcceptInTx(ctx context.Context, tx *sql.Tx, accountID, token, displayName s
 		return Summary{}, ErrNeedDisplayName
 	}
 	var out Summary
-	var invID, groupID string
+	var invID, groupID, preset string
+	var needsApproval bool
 	err := tx.QueryRowContext(ctx, `UPDATE invitations SET accepted_at = ?, accepted_account_id = ?
 		WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
 		  AND group_id IN (SELECT id FROM groups WHERE archived_at IS NULL AND deleted_at IS NULL)
-		RETURNING id, group_id`, stamp(now), accountID, tokenHash(strings.TrimSpace(token)), stamp(now)).Scan(&invID, &groupID)
+		RETURNING id, group_id, preset, needs_approval`, stamp(now), accountID, tokenHash(strings.TrimSpace(token)), stamp(now)).Scan(&invID, &groupID, &preset, &needsApproval)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, ErrInvalidInvitation
 	}
@@ -134,15 +156,29 @@ func AcceptInTx(ctx context.Context, tx *sql.Tx, accountID, token, displayName s
 	err = tx.QueryRowContext(ctx, `SELECT id, removed_at FROM memberships WHERE group_id = ? AND account_id = ?`, groupID, accountID).Scan(&memID, &removed)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		if _, err := AddMembership(ctx, tx, groupID, accountID, displayName, false, now); err != nil {
+		m, err := AddMembership(ctx, tx, groupID, accountID, displayName, false, now)
+		if err != nil {
 			return out, err
 		}
+		memID = m.ID
 	case err != nil:
 		return out, err
 	case !removed.Valid:
 		return out, ErrAlreadyMember // rolls back, so the invitation stays unused
 	default:
 		if _, err := tx.ExecContext(ctx, `UPDATE memberships SET removed_at = NULL, display_name = ?, is_group_admin = 0 WHERE id = ?`, displayName, memID); err != nil {
+			return out, err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE memberships SET preset = ? WHERE id = ?`, preset, memID); err != nil {
+		return out, err
+	}
+	if needsApproval {
+		if _, err := tx.ExecContext(ctx, `UPDATE memberships SET suspended_at = ?, suspended_by = NULL, suspended_reason = 'Waiting for approval', suspended_until = NULL, awaiting_approval_at = ? WHERE id = ?`,
+			stamp(now), stamp(now), memID); err != nil {
+			return out, err
+		}
+		if _, err := journal.Append(ctx, tx, groupID, "membership.awaiting_approval", memID, now); err != nil {
 			return out, err
 		}
 	}
@@ -175,7 +211,7 @@ func (s *Service) Invitations(ctx context.Context, accountID, groupID string) ([
 		return nil, err
 	}
 	now := stamp(s.Now())
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, expires_at,
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, expires_at, preset, needs_approval,
 		CASE WHEN accepted_at IS NOT NULL THEN 'accepted' WHEN revoked_at IS NOT NULL THEN 'revoked'
 		     WHEN expires_at <= ? THEN 'expired' ELSE 'pending' END
 		FROM invitations WHERE group_id = ? ORDER BY created_at, id`, now, groupID)
@@ -187,7 +223,7 @@ func (s *Service) Invitations(ctx context.Context, accountID, groupID string) ([
 	for rows.Next() {
 		var x InvitationStatus
 		var exp string
-		if err := rows.Scan(&x.ID, &exp, &x.Status); err != nil {
+		if err := rows.Scan(&x.ID, &exp, &x.Preset, &x.NeedsApproval, &x.Status); err != nil {
 			return nil, err
 		}
 		x.ExpiresAt, _ = time.Parse(time.RFC3339Nano, exp)

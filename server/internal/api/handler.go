@@ -43,6 +43,7 @@ type Groups interface {
 	List(ctx context.Context, accountID string) ([]groups.Summary, error)
 	Switch(ctx context.Context, accountID, groupID string) (groups.Summary, error)
 	Invite(ctx context.Context, accountID, groupID string) (groups.Invitation, error)
+	InviteWith(ctx context.Context, accountID, groupID string, o groups.InviteOptions) (groups.Invitation, error)
 	Invitations(ctx context.Context, accountID, groupID string) ([]groups.InvitationStatus, error)
 	RevokeInvitation(ctx context.Context, accountID, invitationID string) error
 	Preview(ctx context.Context, token string) (groups.InvitationPreview, error)
@@ -138,7 +139,7 @@ func Handler(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, Ping{Status: PingStatusOk, Version: d.Version})
 	})
 	if d.Identity != nil {
-		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups)
+		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy)
 		if d.Changes != nil {
 			changeRoutes(mux, d.Identity, d.Changes)
 		}
@@ -178,7 +179,7 @@ func Handler(d Deps) http.Handler {
 
 const maxBody = 64 << 10
 
-func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups) {
+func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy) {
 	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		need, err := id.SetupNeeded(r.Context())
 		if err != nil {
@@ -386,7 +387,35 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 	}
 	if g := gs; g != nil {
 		mux.HandleFunc("POST /v1/groups/{groupId}/invitations", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
-			inv, err := g.Invite(r.Context(), p.AccountID, r.PathValue("groupId"))
+			var in CreateInvitationRequest
+			if r.ContentLength != 0 {
+				if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+					writeError(w, http.StatusBadRequest, "the request was not understood")
+					return
+				}
+			}
+			opts := groups.InviteOptions{}
+			if in.Preset != nil {
+				opts.Preset = *in.Preset
+			}
+			if in.NeedsApproval != nil {
+				opts.NeedsApproval = *in.NeedsApproval
+			}
+			if opts.Preset != "" && opts.Preset != "friend" {
+				ok := false
+				if pol != nil {
+					if list, err := pol.Presets(r.Context(), p.AccountID, r.PathValue("groupId")); err == nil {
+						for _, x := range list {
+							ok = ok || x.ID == opts.Preset
+						}
+					}
+				}
+				if !ok {
+					writeError(w, http.StatusBadRequest, "this group has no such role")
+					return
+				}
+			}
+			inv, err := g.InviteWith(r.Context(), p.AccountID, r.PathValue("groupId"), opts)
 			switch {
 			case errors.Is(err, groups.ErrNotAllowed):
 				writeError(w, http.StatusForbidden, "only a Group Admin can invite")
@@ -406,7 +435,7 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			default:
 				out := make([]InvitationStatus, 0, len(list))
 				for _, x := range list {
-					out = append(out, InvitationStatus{Id: x.ID, Status: InvitationStatusStatus(x.Status), ExpiresAt: x.ExpiresAt})
+					out = append(out, InvitationStatus{Id: x.ID, Status: InvitationStatusStatus(x.Status), ExpiresAt: x.ExpiresAt, Preset: x.Preset, NeedsApproval: x.NeedsApproval})
 				}
 				writeJSON(w, http.StatusOK, InvitationList{Invitations: out})
 			}
@@ -437,6 +466,8 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 					if m.Preset != "" {
 						pr := m.Preset
 						mem.Preset = &pr
+						aw := m.AwaitingApproval
+						mem.AwaitingApproval = &aw
 					}
 					out = append(out, mem)
 				}

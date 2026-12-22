@@ -71,7 +71,7 @@ func (s *Service) Reinstate(ctx context.Context, actorAccountID, groupID, member
 		if _, err := adminOfAny(ctx, tx, actorAccountID, groupID, now); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE memberships SET suspended_at = NULL, suspended_by = NULL, suspended_reason = NULL, suspended_until = NULL
+		res, err := tx.ExecContext(ctx, `UPDATE memberships SET suspended_at = NULL, suspended_by = NULL, suspended_reason = NULL, suspended_until = NULL, awaiting_approval_at = NULL
 			WHERE id = ? AND group_id = ? AND removed_at IS NULL AND suspended_at IS NOT NULL`, membershipID, groupID)
 		if err != nil {
 			return err

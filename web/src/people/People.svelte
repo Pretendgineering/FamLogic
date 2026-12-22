@@ -15,6 +15,8 @@
   let copied = $state(false);
   let error = $state('');
   let busy = $state(false);
+  let startRole = $state('friend');
+  let needsApproval = $state(false);
 
   const pending = $derived(invites.filter((i) => i.status === 'pending'));
 
@@ -37,7 +39,7 @@
     busy = true;
     copied = false;
     try {
-      const inv = await api.createInvitation(group.groupId);
+      const inv = await api.createInvitation(group.groupId, { preset: startRole, needsApproval });
       link = joinLink(location.origin, inv.token);
       invites = (await api.invitations(group.groupId)).invitations;
       error = '';
@@ -67,6 +69,24 @@
     }
   }
 
+  async function approve(m: Member) {
+    try {
+      await api.approveMember(group.groupId, m.membershipId);
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Something went wrong.';
+    }
+  }
+
+  async function decline(m: Member) {
+    try {
+      await api.removeMember(group.groupId, m.membershipId);
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Something went wrong.';
+    }
+  }
+
   async function setPreset(m: Member, preset: string) {
     try {
       await api.setMemberPreset(group.groupId, m.membershipId, preset);
@@ -91,8 +111,14 @@
       <li>
         <span class="name">{m.displayName}</span>
         {#if m.isGroupAdmin}<span class="tag">Group admin</span>{/if}
-        {#if m.suspended}<span class="tag">Suspended</span>{/if}
-        {#if group.isGroupAdmin && m.preset && !m.isGroupAdmin}
+        {#if m.awaitingApproval}
+          <span class="tag">Waiting for approval</span>
+          <span class="actions">
+            <Button onclick={() => approve(m)}>Approve</Button>
+            <Button variant="secondary" onclick={() => decline(m)}>Decline</Button>
+          </span>
+        {:else if m.suspended}<span class="tag">Suspended</span>{/if}
+        {#if group.isGroupAdmin && m.preset && !m.isGroupAdmin && !m.awaitingApproval}
           <label class="role">
             <span class="sr">Role of {m.displayName}</span>
             <select value={m.preset} onchange={(e) => setPreset(m, e.currentTarget.value)}>
@@ -105,8 +131,17 @@
   </ul>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if group.isGroupAdmin}
-    <p class="quiet">New people start with the narrowest role. Change it above once they have joined.</p>
-    <div class="row"><Button onclick={invite} busy={busy}>Invite someone</Button></div>
+    <h3>Invite someone</h3>
+    <div class="invite">
+      <label class="pick">
+        <span>They start as</span>
+        <select bind:value={startRole}>
+          {#each presets as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" bind:checked={needsApproval} /> I approve them before they get in</label>
+      <div class="row"><Button onclick={invite} busy={busy}>Make invitation link</Button></div>
+    </div>
     {#if link}
       <div class="link">
         <p>Send this link to one person. It works once and lasts 7 days.</p>
@@ -119,7 +154,7 @@
       <ul class="pending">
         {#each pending as i (i.id)}
           <li>
-            <span>Expires {new Date(i.expiresAt).toLocaleDateString()}</span>
+            <span>{presets.find((p) => p.id === i.preset)?.label ?? i.preset}{i.needsApproval ? ', needs approval' : ''}, expires {new Date(i.expiresAt).toLocaleDateString()}</span>
             <Button variant="secondary" onclick={() => revoke(i.id)}>Cancel</Button>
           </li>
         {/each}
@@ -178,6 +213,23 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
+  .invite {
+    display: grid;
+    gap: var(--s3);
+  }
+  .pick {
+    display: grid;
+    gap: var(--s1);
+  }
+  .check input {
+    min-height: auto;
+    width: auto;
+  }
+  .actions {
+    display: flex;
+    gap: var(--s2);
+    margin-left: auto;
+  }
   .link {
     display: grid;
     gap: var(--s2);
@@ -187,10 +239,6 @@
     margin: var(--s4) 0 var(--s2);
     font-size: var(--font-body);
     color: var(--c-muted);
-  }
-  .quiet {
-    color: var(--c-muted);
-    font-size: var(--font-hint);
   }
   .row {
     display: flex;
