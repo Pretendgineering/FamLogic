@@ -290,7 +290,9 @@ func TestStaleNoteMergesOrKeepsBoth(t *testing.T) {
 	}
 	// The note on disk is at the older revision; edit its due date.
 	p = f.path("Tasks", "Book the dentist.md")
-	edit(t, p, func(s string) string { return strings.Replace(s, "due: 2026-12-30T09:00:00Z", "due: 2027-02-01T09:00:00Z", 1) })
+	edit(t, p, func(s string) string {
+		return strings.Replace(s, "due: 2026-12-30T09:00:00Z", "due: 2027-02-01T09:00:00Z", 1)
+	})
 	f.sync(t)
 	cs, err := f.rs.Conflicts(ctx, f.jules, k.ID)
 	if err != nil || len(cs) == 0 {
@@ -397,4 +399,35 @@ func TestFrontMatterRoundTrip(t *testing.T) {
 			t.Fatalf("%q was accepted", bad)
 		}
 	}
+}
+
+// The runner takes an edit in without anyone calling Sync, from the watcher.
+func TestRunnerTakesInEdits(t *testing.T) {
+	f, ctx := newFx(t)
+	k := f.shared(t, "Weekly groceries", "Milk")
+	if err := f.e.SetEditor(ctx, f.group, "acc_robin"); err != nil {
+		t.Fatal(err)
+	}
+	rctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	r := &Runner{Engine: f.e, Interval: time.Hour, Settle: 50 * time.Millisecond, Logf: func(string, ...any) {}}
+	go func() { r.Run(rctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	p := f.path("Tasks", "Weekly groceries.md")
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		for i := 0; i < 100; i++ {
+			if ok() {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %s", what)
+	}
+	waitFor("the first note", func() bool { _, err := os.Stat(p); return err == nil })
+	edit(t, p, func(s string) string { return strings.TrimRight(s, "\n") + "\n- [ ] Oranges\n" })
+	waitFor("the edit to be applied", func() bool {
+		got, err := f.ts.Get(ctx, f.jules, k.ID)
+		return err == nil && len(got.Items) == 2
+	})
 }

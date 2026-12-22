@@ -110,6 +110,36 @@ func (e *Engine) SetEditor(ctx context.Context, group, account string) error {
 	return err
 }
 
+// EditorMembership returns the membership id of the editor, if one is set.
+func (e *Engine) EditorMembership(ctx context.Context, group string) (string, error) {
+	acc, ok := e.Editor(ctx, group)
+	if !ok {
+		return "", nil
+	}
+	var m string
+	err := e.DB.QueryRowContext(ctx, `SELECT id FROM memberships WHERE group_id = ? AND account_id = ? AND removed_at IS NULL`, group, acc).Scan(&m)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return m, err
+}
+
+// SetEditorMembership is SetEditor by membership id; "" turns edits off.
+func (e *Engine) SetEditorMembership(ctx context.Context, group, membership string) error {
+	if membership == "" {
+		return e.SetEditor(ctx, group, "")
+	}
+	var acc string
+	err := e.DB.QueryRowContext(ctx, `SELECT account_id FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, membership, group).Scan(&acc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return records.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	return e.SetEditor(ctx, group, acc)
+}
+
 // groupDir is the group's folder, named from its name. Two groups with the same
 // name are told apart by a short id.
 func (e *Engine) groupDir(ctx context.Context, group string) (string, error) {
