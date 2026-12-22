@@ -7,12 +7,14 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
+  import EventInvites from './EventInvites.svelte';
   import { localZone } from './dates';
   import { fromInput, plusHour, repeatIdOf, repeats, ruleOf, toInput } from './rules';
 
-  let { api, groupId, calendars, occurrence, day, onsaved, onclose }: {
+  let { api, groupId, me, calendars, occurrence, day, onsaved, onclose }: {
     api: Api;
     groupId: string;
+    me: string;
     calendars: Calendar[];
     occurrence: CalendarOccurrence | null;
     day: string;
@@ -233,6 +235,9 @@
       {#if warn}<Banner kind="warn">{warn}</Banner>{/if}
       {#if error}<Banner kind="error">{error}</Banner>{/if}
     </form>
+    {#if loaded}
+      <EventInvites {api} {groupId} eventId={loaded.id} {me} owner={loaded.owner} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} occurrence={key || null} />
+    {/if}
   {/snippet}
   {#snippet actions()}
     <Button {busy} onclick={() => save(warn !== '')}>{warn ? 'Save anyway' : init ? 'Save' : 'Add event'}</Button>

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
@@ -17,13 +18,20 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/store"
 )
 
-func TestCalendarSharingAPI(t *testing.T) {
+type calFx struct {
+	h          http.Handler
+	jt, rt, ct identity.Session
+	mem        map[string]string
+	g          string
+}
+
+func newCalFx(t *testing.T) *calFx {
 	dir := t.TempDir()
 	db, err := store.Open(filepath.Join(dir, "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	ms, _ := migrate.Embedded()
 	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
 		t.Fatal(err)
@@ -61,7 +69,12 @@ func TestCalendarSharingAPI(t *testing.T) {
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	g := "/v1/groups/" + cedar.GroupID
+	return &calFx{h: h, jt: jt, rt: rt, ct: ct, mem: mem, g: g}
+}
 
+func TestCalendarSharingAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, jt, rt, ct, mem, g := fx.h, fx.jt, fx.rt, fx.ct, fx.mem, fx.g
 	var cal Calendar
 	rec := do(h, "POST", g+"/calendars", rt.Token, map[string]any{"name": "Family", "audience": map[string]any{"kind": "everyone"}, "changeId": "c1"})
 	_ = json.Unmarshal(rec.Body.Bytes(), &cal)

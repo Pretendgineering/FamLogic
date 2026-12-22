@@ -405,7 +405,9 @@ func (s *Service) EditSeries(ctx context.Context, a Actor, id string, base int, 
 	}
 	if n.CalendarID != ev.CalendarID && ev.Follows {
 		// An event that follows its calendar follows the one it moved to.
-		if err := s.Records.AlignAudience(ctx, a.GroupID, n.CalendarID, []string{id}); err != nil {
+		moved := ev
+		moved.CalendarID = n.CalendarID
+		if err := s.syncReaders(ctx, a.GroupID, moved); err != nil {
 			return Event{}, err
 		}
 	}

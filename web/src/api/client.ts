@@ -18,6 +18,8 @@ export type Member = components['schemas']['Member'];
 export type Task = components['schemas']['Task'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
+export type CalendarInvite = components['schemas']['CalendarInvite'];
+export type CalendarInvitation = components['schemas']['CalendarInvitation'];
 export type CalendarShareRule = components['schemas']['CalendarShareRule'];
 export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
@@ -97,6 +99,12 @@ export class Api {
   calendarSharing = (groupId: string, calendarId: string) => this.call<{ rules: CalendarShareRule[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`);
   setCalendarSharing = (groupId: string, calendarId: string, rules: CalendarShareRule[], changeId: string) =>
     this.call<Calendar>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`, { rules, changeId });
+  eventInvites = (groupId: string, eventId: string) => this.call<{ invites: CalendarInvite[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`);
+  setEventInvites = (groupId: string, eventId: string, invites: { member: string; required: boolean }[]) =>
+    this.call<{ invites: CalendarInvite[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`, { invites });
+  answerInvite = (groupId: string, eventId: string, body: { response: CalendarInvite['response']; guests?: number; occurrence?: string }) =>
+    this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp`, body);
+  calendarInvitations = (groupId: string) => this.call<{ invitations: CalendarInvitation[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/invitations`);
   calendarLayers = (groupId: string) => this.call<{ hidden: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`);
   setCalendarLayers = (groupId: string, hidden: string[]) => this.call<{ hidden: string[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`, { hidden });
   calendarEvent = (groupId: string, eventId: string) => this.call<CalendarEvent>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);
