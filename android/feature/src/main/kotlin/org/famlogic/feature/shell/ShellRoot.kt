@@ -206,6 +206,15 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
         LaunchedEffect(active.groupId, active.membershipId) { model.tasks.refreshMine(active.groupId, active.membershipId) }
         HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true })
+        // A Group Admin can arrange and lock another member's Home (the server checks who may).
+        if (active.isGroupAdmin) {
+            var managing by rememberSaveable { mutableStateOf(false) }
+            FamButton(if (managing) "Close member Homes" else "Manage member Homes", { managing = !managing }, kind = ButtonKind.Secondary)
+            if (managing) {
+                LaunchedEffect(active.groupId) { model.managedHome.open(active.groupId) }
+                org.famlogic.feature.home.ManagedHomeCard(model.managedHome)
+            }
+        }
     }
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
 }
