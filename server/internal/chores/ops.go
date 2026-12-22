@@ -249,6 +249,11 @@ func (s *Service) Complete(ctx context.Context, a Actor, occID string, in Comple
 			}
 		}
 	}
+	if starsState != "pending" {
+		if err := s.payTrade(ctx, tx, a.GroupID, occID, cid, perf, o.Title); err != nil {
+			return Occurrence{}, err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE chore_occurrences SET status = 'completed', status_at = ? WHERE id = ?`, ts(now), occID); err != nil {
 		return Occurrence{}, err
 	}

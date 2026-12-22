@@ -180,7 +180,7 @@ func (s *Service) Earn(ctx context.Context, db DB, group, member, key string, am
 // not been reversed. It is how undoing a completion takes its stars back, and it
 // is never refused for a low balance: a correction must always be possible.
 func (s *Service) ReverseEvent(ctx context.Context, db DB, group, prefix, by, reason string) error {
-	rows, err := db.QueryContext(ctx, `SELECT id, member_id, amount FROM star_ledger WHERE group_id = ? AND event_key LIKE ? ESCAPE '\' AND kind IN ('earn', 'bonus')
+	rows, err := db.QueryContext(ctx, `SELECT id, member_id, amount FROM star_ledger WHERE group_id = ? AND event_key LIKE ? ESCAPE '\' AND (kind IN ('earn', 'bonus') OR (kind = 'adjust' AND event_key LIKE 'completion:%'))
 		AND id NOT IN (SELECT reverses_id FROM star_ledger WHERE reverses_id IS NOT NULL)`, group, strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix)+"%")
 	if err != nil {
 		return err
@@ -399,4 +399,19 @@ func nilIfEmpty(s string) any {
 		return nil
 	}
 	return s
+}
+
+// Transfer moves stars from one member to another as one event: a debit that
+// cannot take the balance below zero, and a matching credit. The key makes it
+// happen once. Undoing the event reverses both. It returns ErrInsufficient when
+// the payer does not have the stars.
+func (s *Service) Transfer(ctx context.Context, db DB, group, from, to, key string, amount int, reason string) error {
+	if amount < 1 {
+		return fmt.Errorf("%w: a transfer moves at least one star", ErrBad)
+	}
+	if _, _, err := post(ctx, db, posting{Group: group, Member: from, Amount: -amount, Kind: KindAdjust, Reason: reason, Actor: "system", EventKey: key + ":out", Floor: true, At: s.now()}); err != nil {
+		return err
+	}
+	_, _, err := post(ctx, db, posting{Group: group, Member: to, Amount: amount, Kind: KindEarn, Reason: reason, Actor: "system", EventKey: key + ":in", At: s.now()})
+	return err
 }

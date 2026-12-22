@@ -475,6 +475,45 @@ func (e ChoreSettingsMode) Valid() bool {
 	}
 }
 
+// Defines values for ChoreTradeStatus.
+const (
+	ChoreTradeStatusAccepted  ChoreTradeStatus = "accepted"
+	ChoreTradeStatusDeclined  ChoreTradeStatus = "declined"
+	ChoreTradeStatusEffective ChoreTradeStatus = "effective"
+	ChoreTradeStatusExpired   ChoreTradeStatus = "expired"
+	ChoreTradeStatusOffered   ChoreTradeStatus = "offered"
+	ChoreTradeStatusRejected  ChoreTradeStatus = "rejected"
+	ChoreTradeStatusReversed  ChoreTradeStatus = "reversed"
+	ChoreTradeStatusVoid      ChoreTradeStatus = "void"
+	ChoreTradeStatusWithdrawn ChoreTradeStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ChoreTradeStatus enum.
+func (e ChoreTradeStatus) Valid() bool {
+	switch e {
+	case ChoreTradeStatusAccepted:
+		return true
+	case ChoreTradeStatusDeclined:
+		return true
+	case ChoreTradeStatusEffective:
+		return true
+	case ChoreTradeStatusExpired:
+		return true
+	case ChoreTradeStatusOffered:
+		return true
+	case ChoreTradeStatusRejected:
+		return true
+	case ChoreTradeStatusReversed:
+		return true
+	case ChoreTradeStatusVoid:
+		return true
+	case ChoreTradeStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConvertTaskRequestTo.
 const (
 	ConvertTaskRequestToChecklist ConvertTaskRequestTo = "checklist"
@@ -1597,6 +1636,36 @@ type ChoreSubstituteRequest struct {
 	OccurrenceKey string `json:"occurrenceKey"`
 }
 
+// ChoreTrade defines model for ChoreTrade.
+type ChoreTrade struct {
+	// Amount Stars the offerer pays the person who does it. They move on a verified completion
+	Amount        *int    `json:"amount,omitempty"`
+	ChoreId       string  `json:"choreId"`
+	CreatedAt     string  `json:"createdAt"`
+	DecidedAt     *string `json:"decidedAt,omitempty"`
+	DecidedBy     *string `json:"decidedBy,omitempty"`
+	ExpiresAt     string  `json:"expiresAt"`
+	Id            string  `json:"id"`
+	NeedsGuardian bool    `json:"needsGuardian"`
+	Note          *string `json:"note,omitempty"`
+	OccurrenceId  string  `json:"occurrenceId"`
+	Offerer       string  `json:"offerer"`
+	Recipient     string  `json:"recipient"`
+
+	// Responsible Who holds the occurrence now; the offerer until the trade is effective
+	Responsible string           `json:"responsible"`
+	Status      ChoreTradeStatus `json:"status"`
+	Title       string           `json:"title"`
+}
+
+// ChoreTradeStatus defines model for ChoreTrade.Status.
+type ChoreTradeStatus string
+
+// ChoreTradeList defines model for ChoreTradeList.
+type ChoreTradeList struct {
+	Trades []ChoreTrade `json:"trades"`
+}
+
 // CompleteChoreRequest defines model for CompleteChoreRequest.
 type CompleteChoreRequest struct {
 	ChangeId string  `json:"changeId"`
@@ -2038,6 +2107,14 @@ type NotReady struct {
 // NotReadyStatus defines model for NotReady.Status.
 type NotReadyStatus string
 
+// OfferChoreTradeRequest defines model for OfferChoreTradeRequest.
+type OfferChoreTradeRequest struct {
+	Amount    *int    `json:"amount,omitempty"`
+	ChangeId  string  `json:"changeId"`
+	Note      *string `json:"note,omitempty"`
+	Recipient string  `json:"recipient"`
+}
+
 // PairingCode defines model for PairingCode.
 type PairingCode struct {
 	AccountId string `json:"accountId"`
@@ -2160,6 +2237,11 @@ type PushSubscription struct {
 	Auth     string `json:"auth"`
 	Endpoint string `json:"endpoint"`
 	P256dh   string `json:"p256dh"`
+}
+
+// ReasonRequest defines model for ReasonRequest.
+type ReasonRequest struct {
+	Reason string `json:"reason"`
 }
 
 // RecordHabitRequest defines model for RecordHabitRequest.
@@ -2657,6 +2739,15 @@ type DeclineChoreCreditJSONRequestBody = DeclineRequest
 
 // SkipChoreOccurrenceJSONRequestBody defines body for SkipChoreOccurrence for application/json ContentType.
 type SkipChoreOccurrenceJSONRequestBody = SkipChoreRequest
+
+// OfferChoreTradeJSONRequestBody defines body for OfferChoreTrade for application/json ContentType.
+type OfferChoreTradeJSONRequestBody = OfferChoreTradeRequest
+
+// RejectChoreTradeJSONRequestBody defines body for RejectChoreTrade for application/json ContentType.
+type RejectChoreTradeJSONRequestBody = ReasonRequest
+
+// ReverseChoreTradeJSONRequestBody defines body for ReverseChoreTrade for application/json ContentType.
+type ReverseChoreTradeJSONRequestBody = ReasonRequest
 
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest
