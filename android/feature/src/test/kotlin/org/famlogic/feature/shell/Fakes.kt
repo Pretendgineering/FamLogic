@@ -47,6 +47,7 @@ class FakeBackend(
     var offer: StarterOffer? = null,
 ) : ShellBackend {
     override val tasks: TasksBackend = FakeTasks()
+    override val people: org.famlogic.core.people.PeopleBackend = FakePeople()
     override val calendar: org.famlogic.core.calendar.CalendarBackend = FakeCalendar()
     val saves = mutableListOf<HomeGrid>()
     val opened = mutableListOf<String>()

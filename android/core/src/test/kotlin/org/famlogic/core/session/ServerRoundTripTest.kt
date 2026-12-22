@@ -155,5 +155,23 @@ class ServerRoundTripTest {
         // The invitation is used up.
         val again = runCatching { guest.previewInvitation(link.token) }.exceptionOrNull()
         assertTrue(again is SignInFailed)
+
+        // People: an invitation that needs approval, the joiner waits, the admin approves, changes the role, then removes.
+        b.signIn("mira", "a long enough password")
+        val people = b.people
+        assertTrue(people.presets(gid).any { it.id == "teenager" })
+        val token2 = people.invite(gid, "teenager", needsApproval = true)
+        assertTrue(people.invitations(gid).any { it.needsApproval && it.preset == "teenager" })
+        val noor = ApiBackend(url, InMemorySessionStore(), deviceName = "Noor test phone").join(token2, "noor", "yet another long password", "Noor")
+        assertTrue(noor.membership.suspended)
+        b.signIn("mira", "a long enough password")
+        val waiting = people.members(gid).first { it.displayName == "Noor" }
+        assertEquals(true, waiting.awaitingApproval)
+        people.approve(gid, waiting.membershipId)
+        assertEquals(false, people.members(gid).first { it.displayName == "Noor" }.suspended)
+        people.setPreset(gid, waiting.membershipId, "adult")
+        assertEquals("adult", people.members(gid).first { it.displayName == "Noor" }.preset)
+        people.decline(gid, waiting.membershipId)
+        assertTrue(people.members(gid).none { it.displayName == "Noor" })
     }
 }
