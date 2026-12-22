@@ -383,6 +383,7 @@ class ServerRoundTripTest {
         feedRoundTrip(b, gid, mine)
         mealsRoundTrip(b, gid, mine)
         renewalsAndDocumentsRoundTrip(b, gid)
+        boardRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -508,5 +509,22 @@ class ServerRoundTripTest {
         mt.addDocument(gid, car.id, org.famlogic.core.api.models.AddMaintenanceDocumentRequest("Owner manual", "doc-cid-1", org.famlogic.core.api.models.AddMaintenanceDocumentRequest.Category.manual, url = "https://example.test/manual"))
         assertEquals(listOf("Owner manual"), mt.documents(gid, car.id, "").map { it.title })
         assertTrue(mt.documents(gid, car.id, "zzzz").isEmpty())
+    }
+
+    private suspend fun boardRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val bd = b.board
+        assertTrue(bd.boards(gid).isEmpty())
+        val board = bd.createBoard(gid, "Family", true)
+        assertEquals("Family", bd.boards(gid).single().name)
+        val n = bd.post(gid, board.id, org.famlogic.core.api.models.CreateBoardNoticeRequest("Bins out Tuesday", "bd-cid-1", "Bins", org.famlogic.core.api.models.CreateBoardNoticeRequest.Priority.urgent, true, org.famlogic.core.board.BoardWords.expiry("2099-01-01")))
+        val got = bd.notices(gid, board.id).single()
+        assertEquals("Bins", got.title)
+        assertTrue(got.pinned)
+        assertEquals(org.famlogic.core.api.models.BoardNotice.Priority.urgent, got.priority)
+        assertTrue(bd.names(gid).containsKey(mine))
+        bd.remove(gid, n.id)
+        assertTrue(bd.notices(gid, board.id).isEmpty())
+        bd.deleteBoard(gid, board.id)
+        assertTrue(bd.boards(gid).isEmpty())
     }
 }
