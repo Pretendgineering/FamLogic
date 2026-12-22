@@ -1,0 +1,14 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# The tasks area and its preset values were approved by Taylor on 21 December 2026.
+id: tasks
+label: "Tasks"
+order: 40
+actions: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
+  teenager: [view, complete, create_personal, edit_own, delete_own, restore]
+  older_child: [view, complete]
+  younger_child: [view, complete]
+  grandparent: [view, complete, create_personal, edit_own, delete_own, restore]
