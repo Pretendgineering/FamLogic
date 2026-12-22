@@ -294,6 +294,17 @@
       ]
     },
     {
+      "id": "meals",
+      "label": "Meal plan",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "assign",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -427,6 +438,12 @@
           "create_shared",
           "edit_shared"
         ],
+        "meals": [
+          "view",
+          "create_shared",
+          "edit_shared",
+          "assign"
+        ],
         "steward": [
           "interact"
         ],
@@ -508,6 +525,9 @@
           "view",
           "create_personal"
         ],
+        "meals": [
+          "view"
+        ],
         "steward": [
           "interact"
         ],
@@ -572,6 +592,9 @@
         "recipes": [
           "view"
         ],
+        "meals": [
+          "view"
+        ],
         "steward": [
           "interact"
         ],
@@ -626,6 +649,9 @@
           "view"
         ],
         "recipes": [
+          "view"
+        ],
+        "meals": [
           "view"
         ]
       }
@@ -689,6 +715,9 @@
         "recipes": [
           "view",
           "create_personal"
+        ],
+        "meals": [
+          "view"
         ]
       }
     },
