@@ -8,9 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 // Identity is what the handlers need from the identity service.
@@ -184,7 +186,14 @@ func Handler(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, Ping{Status: PingStatusOk, Version: d.Version})
 	})
 	if d.Identity != nil {
-		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy, d.Demo)
+		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy, d.Demo, func(ctx context.Context, a records.Actor) {
+			// A new group starts with one calendar for everyone, so the calendar is usable
+			// at once. Best effort: the group exists either way, and the change id makes
+			// a repeat a no-op.
+			if d.Calendar != nil {
+				_, _ = d.Calendar.CreateCalendar(ctx, a, calendar.CalendarInput{Name: "Family", Color: "blue", Audience: &policy.Audience{Kind: policy.AudienceEveryone}, ChangeID: "family-calendar:" + a.GroupID})
+			}
+		})
 		if d.BackupDestinations != nil {
 			backupDestinationRoutes(mux, d.Identity, d.BackupDestinations)
 		}
@@ -279,7 +288,7 @@ func Handler(d Deps) http.Handler {
 
 const maxBody = 64 << 10
 
-func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy, demo bool) {
+func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy, demo bool, groupStarted func(context.Context, records.Actor)) {
 	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		need, err := id.SetupNeeded(r.Context())
 		if err != nil {
@@ -466,6 +475,7 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			case err != nil:
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
+				groupStarted(r.Context(), records.Actor{AccountID: p.AccountID, GroupID: x.GroupID})
 				writeJSON(w, http.StatusCreated, membership(x))
 			}
 		}))

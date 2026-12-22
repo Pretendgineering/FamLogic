@@ -1,0 +1,1 @@
+| 2026-12-22 | S17 task 14 (Proposed engineering choices for Taylor to veto): a new group starts with one calendar named Family, shared with everyone in the group at the default Contribute level; existing groups are not changed. | Coordinator relay: the operations walkthrough found a new family has no calendar until someone makes one |
