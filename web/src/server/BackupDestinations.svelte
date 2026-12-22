@@ -186,7 +186,7 @@
     box-sizing: border-box;
   }
   .meta {
-    color: var(--muted, inherit);
+    color: var(--c-muted);
     overflow-wrap: anywhere;
   }
   .actions {
