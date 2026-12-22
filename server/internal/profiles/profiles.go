@@ -115,6 +115,9 @@ type Service struct {
 	Records *records.Service
 	Allow   records.Authorize
 	Now     func() time.Time
+	// Notify and Settings turn on size reminders; nil leaves them off.
+	Notify   Notifier
+	Settings SettingsReader
 }
 
 // Actor is who is acting, in one group.

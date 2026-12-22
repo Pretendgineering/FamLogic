@@ -170,6 +170,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	taskSvc := &tasks.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
 	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
 	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: &safefetch.Fetcher{}} // Notify is set below, once the outbox exists
+	calendarSvc.Dates = birthdayDates{profileSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
 	if err != nil {
@@ -199,6 +200,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	routineSvc.Register()
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	calendarSvc.Notify = outbox
+	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
+	profileSvc.Register(jobEngine) // size reminders; before the loop starts
+	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
+		return fail(1, "profile size reminders: %s", err)
+	}
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
 	if err := calendarSvc.EnsureSourceSweep(ctx, jobEngine); err != nil {
 		return fail(1, "calendar sources: %s", err)
@@ -323,4 +329,20 @@ func purgeLoop(ctx context.Context, g *groups.Service, r *retention.Service, err
 		case <-t.C:
 		}
 	}
+}
+
+// birthdayDates adapts the profiles service to the calendar's Birthdays layer,
+// so neither package imports the other.
+type birthdayDates struct{ p *profiles.Service }
+
+func (b birthdayDates) SignificantDates(ctx context.Context, groupID, viewer string) ([]calendar.SignificantDate, error) {
+	ds, err := b.p.SignificantDates(ctx, groupID, viewer)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]calendar.SignificantDate, 0, len(ds))
+	for _, d := range ds {
+		out = append(out, calendar.SignificantDate{Key: d.Key, Title: d.Title, Kind: d.Kind, Month: d.Month, Day: d.Day, Year: d.Year, SubjectRef: d.SubjectRef})
+	}
+	return out, nil
 }
