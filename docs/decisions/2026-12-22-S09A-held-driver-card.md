@@ -1,0 +1,1 @@
+| 2026-12-22 | Proposed: the Android app keeps a copy of a vehicle's driver card lines on the device so they can be read with no signal, only the lines chosen "on the card" and not marked private; the copy is read-only and says it is held on the device; the VIN and other private lines are never kept on the phone | `docs/FamLogic-Rebuild.md` review record S09A-T35 |

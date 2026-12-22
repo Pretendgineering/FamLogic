@@ -55,6 +55,10 @@ class SharedPrefsSettings(context: Context) : DeviceSettings {
         get() = p.getString("calendarView", null)
         set(v) { p.edit().putString("calendarView", v).apply() }
 
+    override var heldCards: String?
+        get() = p.getString("heldCards", null)
+        set(v) { p.edit().putString("heldCards", v).apply() }
+
     override fun load() = UiPrefs.from(p.getString("mode", null), p.getString("theme", null), p.getString("scheme", null))
 
     override fun save(prefs: UiPrefs) {

@@ -95,7 +95,7 @@ class ShellModel(
     val meals = org.famlogic.core.meals.MealsModel({ backend?.meals }, scope, onSignedOut = { signedOutElsewhere() })
     val feed = org.famlogic.core.feed.FeedModel({ backend?.feed }, scope, onSignedOut = { signedOutElsewhere() })
     val recipes = org.famlogic.core.recipes.RecipesModel({ backend?.recipes }, scope, onSignedOut = { signedOutElsewhere() })
-    val maintenance = org.famlogic.core.maintenance.MaintenanceModel({ backend?.maintenance }, scope, onSignedOut = { signedOutElsewhere() })
+    val maintenance = org.famlogic.core.maintenance.MaintenanceModel({ backend?.maintenance }, scope, onSignedOut = { signedOutElsewhere() }, held = org.famlogic.core.maintenance.SettingsHeldCards({ settings.heldCards }, { settings.heldCards = it }))
     val vault = org.famlogic.core.vault.VaultModel({ backend?.vault }, scope, onSignedOut = { signedOutElsewhere() })
     val contacts = org.famlogic.core.profiles.ContactsModel({ backend?.contacts }, scope, onSignedOut = { signedOutElsewhere() })
     val profiles = org.famlogic.core.profiles.ProfilesModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })
