@@ -88,6 +88,7 @@ export type CalendarShareRule = components['schemas']['CalendarShareRule'];
 export type CalendarColor = Calendar['color'];
 export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
+export type FeedPost = components['schemas']['FeedPost'];
 export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
 export type CreateCalendarEventRequest = components['schemas']['CreateCalendarEventRequest'];
 export type EditCalendarEventRequest = components['schemas']['EditCalendarEventRequest'];
@@ -234,6 +235,15 @@ export class Api {
   editCalendarEvent = (groupId: string, eventId: string, body: EditCalendarEventRequest) => this.call<CalendarEventEdit>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`, body);
   previewCalendarEventEdit = (groupId: string, eventId: string, body: EditCalendarEventRequest) => this.call<{ dropped: string[] }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/impact`, body);
   deleteCalendarEvent = (groupId: string, eventId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);
+  feedPosts = (groupId: string, before?: string, limit?: number) => {
+    const q = new URLSearchParams();
+    if (before) q.set('before', before);
+    if (limit) q.set('limit', String(limit));
+    const qs = q.toString();
+    return this.call<{ posts: FeedPost[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
+  };
+  createFeedPost = (groupId: string, body: components['schemas']['CreateFeedPostRequest']) => this.call<FeedPost>('POST', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts`, body);
+  deleteFeedPost = (groupId: string, postId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts/${encodeURIComponent(postId)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {

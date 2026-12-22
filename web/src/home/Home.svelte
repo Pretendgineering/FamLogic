@@ -14,6 +14,7 @@
   import Empty from './tiles/Empty.svelte';
   import TasksMine from './tiles/TasksMine.svelte';
   import ServerHealth from './tiles/ServerHealth.svelte';
+  import FeedTile from './tiles/FeedTile.svelte';
 
   let { api, group, unread, refresh = 0, serverAdmin = false }: { api: Api; group: GroupMembership; unread: number; refresh?: number; serverAdmin?: boolean } = $props();
 
@@ -21,7 +22,7 @@
   const catalog = catalogFile.tiles as CatalogTile[];
   // Tiles whose own settings are not built yet stay out of the add list.
   // The server health tile is offered to Server Admins only; the server refuses everyone else's request for it.
-  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || (t.id === 'server.health' && serverAdmin)));
+  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || (t.id === 'server.health' && serverAdmin)));
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -379,6 +380,8 @@
               <TasksMine {api} groupId={group.groupId} membershipId={group.membershipId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
             {:else if item.tile === 'server.health'}
               <ServerHealth {api} w={item.w} h={item.h} empty={catalog.find((t) => t.id === 'server.health')?.empty ?? ''} denied={catalog.find((t) => t.id === 'server.health')?.denied ?? ''} />
+            {:else if item.tile === 'feed'}
+              <FeedTile {api} groupId={group.groupId} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} />
             {:else}
               <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
             {/if}
