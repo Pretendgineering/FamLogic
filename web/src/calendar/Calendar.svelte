@@ -3,7 +3,7 @@
   // a switch for each calendar layer. Hiding a layer is remembered for this member on
   // every device and never changes who may see an event.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type Calendar, type CalendarColor, type CalendarOccurrence, type GroupMembership } from '../api/client';
+  import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -38,6 +38,7 @@
   let editing = $state<{ occurrence: CalendarOccurrence | null; day: string } | null>(null);
   let addingCalendar = $state(false);
   let sharing = $state<Calendar | null>(null);
+  let invitations = $state<CalendarInvitation[]>([]);
   let calShared = $state(false);
   let calName = $state('');
   let calColor = $state<CalendarColor>('blue');
@@ -63,11 +64,13 @@
   async function load() {
     const r = range(view, anchor, firstDay);
     try {
-      const [cals, lay, occ] = await Promise.all([
+      const [cals, lay, occ, inv] = await Promise.all([
         api.calendars(group.groupId),
         api.calendarLayers(group.groupId),
         api.calendarOccurrences(group.groupId, localMidnight(r.first), localMidnight(r.after)),
+        api.calendarInvitations(group.groupId),
       ]);
+      invitations = inv.invitations.filter((i) => i.response === 'awaiting');
       calendars = cals.calendars;
       hidden = lay.hidden;
       occurrences = occ.occurrences;
@@ -129,6 +132,14 @@
       busy = false;
     }
   }
+  async function answerInvitation(id: string, response: 'attending' | 'maybe' | 'not_attending') {
+    try {
+      await api.answerInvite(group.groupId, id, { response });
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not save your answer.';
+    }
+  }
   const colorVar = (calendarId: string) => `var(--ev-${colorOf.get(calendarId) ?? 'gray'})`;
   const when = (o: CalendarOccurrence) => (o.allDay ? 'All day' : timeLabel(o.start));
   function pick(o: CalendarOccurrence) {
@@ -150,6 +161,24 @@
     <h3 class="when" aria-live="polite">{title}</h3>
   </div>
   <Tabs tabs={viewTabs} selected={view} onselect={chooseView} />
+
+  {#if invitations.length > 0}
+    <section class="invites" aria-label="Invitations">
+      <h3>Invitations</h3>
+      <ul>
+        {#each invitations as i (i.eventId)}
+          <li>
+            <span><strong>{i.title}</strong> <span class="quiet">{i.allDay ? i.start.slice(0, 10) : `${i.start.slice(0, 10)} ${i.start.slice(11, 16)}`}{i.required ? ' · needed' : ''}</span></span>
+            <span class="row">
+              <Button onclick={() => answerInvitation(i.eventId, 'attending')}>Attending</Button>
+              <Button variant="secondary" onclick={() => answerInvitation(i.eventId, 'maybe')}>Maybe</Button>
+              <Button variant="secondary" onclick={() => answerInvitation(i.eventId, 'not_attending')}>Not attending</Button>
+            </span>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   {#if calendars.length > 0}
     <ul class="layers" aria-label="Calendars">
@@ -249,7 +278,7 @@
 {/if}
 
 {#if editing}
-  <EventEditor {api} groupId={group.groupId} {calendars} occurrence={editing.occurrence} day={editing.day} onsaved={saved_} onclose={() => (editing = null)} />
+  <EventEditor {api} groupId={group.groupId} me={group.membershipId} {calendars} occurrence={editing.occurrence} day={editing.day} onsaved={saved_} onclose={() => (editing = null)} />
 {/if}
 
 <style>
@@ -306,6 +335,30 @@
   .dot.big {
     width: 1.75rem;
     height: 1.75rem;
+  }
+  .invites {
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-field);
+    padding: var(--s3);
+    margin: var(--s3) 0;
+  }
+  .invites h3 {
+    margin: 0 0 var(--s2);
+    font-size: var(--font-card);
+  }
+  .invites ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s3);
+  }
+  .invites li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2) var(--s3);
   }
   .layers li {
     display: inline-flex;

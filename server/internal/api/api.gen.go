@@ -76,6 +76,102 @@ func (e CalendarAudienceKind) Valid() bool {
 	}
 }
 
+// Defines values for CalendarDateAnswerResponse.
+const (
+	CalendarDateAnswerResponseAttending    CalendarDateAnswerResponse = "attending"
+	CalendarDateAnswerResponseAwaiting     CalendarDateAnswerResponse = "awaiting"
+	CalendarDateAnswerResponseMaybe        CalendarDateAnswerResponse = "maybe"
+	CalendarDateAnswerResponseNotAttending CalendarDateAnswerResponse = "not_attending"
+)
+
+// Valid indicates whether the value is a known member of the CalendarDateAnswerResponse enum.
+func (e CalendarDateAnswerResponse) Valid() bool {
+	switch e {
+	case CalendarDateAnswerResponseAttending:
+		return true
+	case CalendarDateAnswerResponseAwaiting:
+		return true
+	case CalendarDateAnswerResponseMaybe:
+		return true
+	case CalendarDateAnswerResponseNotAttending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarInvitationResponse.
+const (
+	CalendarInvitationResponseAttending    CalendarInvitationResponse = "attending"
+	CalendarInvitationResponseAwaiting     CalendarInvitationResponse = "awaiting"
+	CalendarInvitationResponseMaybe        CalendarInvitationResponse = "maybe"
+	CalendarInvitationResponseNotAttending CalendarInvitationResponse = "not_attending"
+)
+
+// Valid indicates whether the value is a known member of the CalendarInvitationResponse enum.
+func (e CalendarInvitationResponse) Valid() bool {
+	switch e {
+	case CalendarInvitationResponseAttending:
+		return true
+	case CalendarInvitationResponseAwaiting:
+		return true
+	case CalendarInvitationResponseMaybe:
+		return true
+	case CalendarInvitationResponseNotAttending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarInviteResponse.
+const (
+	CalendarInviteResponseAttending    CalendarInviteResponse = "attending"
+	CalendarInviteResponseAwaiting     CalendarInviteResponse = "awaiting"
+	CalendarInviteResponseMaybe        CalendarInviteResponse = "maybe"
+	CalendarInviteResponseNotAttending CalendarInviteResponse = "not_attending"
+)
+
+// Valid indicates whether the value is a known member of the CalendarInviteResponse enum.
+func (e CalendarInviteResponse) Valid() bool {
+	switch e {
+	case CalendarInviteResponseAttending:
+		return true
+	case CalendarInviteResponseAwaiting:
+		return true
+	case CalendarInviteResponseMaybe:
+		return true
+	case CalendarInviteResponseNotAttending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRsvpRequestResponse.
+const (
+	CalendarRsvpRequestResponseAttending    CalendarRsvpRequestResponse = "attending"
+	CalendarRsvpRequestResponseAwaiting     CalendarRsvpRequestResponse = "awaiting"
+	CalendarRsvpRequestResponseMaybe        CalendarRsvpRequestResponse = "maybe"
+	CalendarRsvpRequestResponseNotAttending CalendarRsvpRequestResponse = "not_attending"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRsvpRequestResponse enum.
+func (e CalendarRsvpRequestResponse) Valid() bool {
+	switch e {
+	case CalendarRsvpRequestResponseAttending:
+		return true
+	case CalendarRsvpRequestResponseAwaiting:
+		return true
+	case CalendarRsvpRequestResponseMaybe:
+		return true
+	case CalendarRsvpRequestResponseNotAttending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarShareRuleCustom.
 const (
 	CalendarShareRuleCustomAddItems      CalendarShareRuleCustom = "add_items"
@@ -913,6 +1009,15 @@ type CalendarAudience struct {
 // CalendarAudienceKind defines model for CalendarAudience.Kind.
 type CalendarAudienceKind string
 
+// CalendarDateAnswer defines model for CalendarDateAnswer.
+type CalendarDateAnswer struct {
+	Guests   int                        `json:"guests"`
+	Response CalendarDateAnswerResponse `json:"response"`
+}
+
+// CalendarDateAnswerResponse defines model for CalendarDateAnswer.Response.
+type CalendarDateAnswerResponse string
+
 // CalendarEvent defines model for CalendarEvent.
 type CalendarEvent struct {
 	AllDay     bool             `json:"allDay"`
@@ -956,6 +1061,48 @@ type CalendarImpact struct {
 	Dropped []string `json:"dropped"`
 }
 
+// CalendarInvitation defines model for CalendarInvitation.
+type CalendarInvitation struct {
+	AllDay   bool                       `json:"allDay"`
+	EventId  string                     `json:"eventId"`
+	Required bool                       `json:"required"`
+	Response CalendarInvitationResponse `json:"response"`
+	Start    string                     `json:"start"`
+	Title    string                     `json:"title"`
+	Zone     string                     `json:"zone"`
+}
+
+// CalendarInvitationResponse defines model for CalendarInvitation.Response.
+type CalendarInvitationResponse string
+
+// CalendarInvitationList defines model for CalendarInvitationList.
+type CalendarInvitationList struct {
+	Invitations []CalendarInvitation `json:"invitations"`
+}
+
+// CalendarInvite defines model for CalendarInvite.
+type CalendarInvite struct {
+	// Dates Answers to single dates of a repeating event, by occurrence key. A date without one follows the answer above.
+	Dates  map[string]CalendarDateAnswer `json:"dates"`
+	Guests int                           `json:"guests"`
+
+	// Member Membership id of the invitee.
+	Member string `json:"member"`
+
+	// Required Whether they are required or optional; separate from their answer.
+	Required    bool                   `json:"required"`
+	RespondedAt *time.Time             `json:"respondedAt,omitempty"`
+	Response    CalendarInviteResponse `json:"response"`
+}
+
+// CalendarInviteResponse defines model for CalendarInvite.Response.
+type CalendarInviteResponse string
+
+// CalendarInviteList defines model for CalendarInviteList.
+type CalendarInviteList struct {
+	Invites []CalendarInvite `json:"invites"`
+}
+
 // CalendarLayers defines model for CalendarLayers.
 type CalendarLayers struct {
 	// Hidden Calendar ids I have switched off.
@@ -997,6 +1144,18 @@ type CalendarOverride struct {
 	Start     *string `json:"start,omitempty"`
 	Title     *string `json:"title,omitempty"`
 }
+
+// CalendarRsvpRequest defines model for CalendarRsvpRequest.
+type CalendarRsvpRequest struct {
+	Guests *int `json:"guests,omitempty"`
+
+	// Occurrence The wall-clock start of one date of a repeating event; omit to answer for the whole event.
+	Occurrence *string                     `json:"occurrence,omitempty"`
+	Response   CalendarRsvpRequestResponse `json:"response"`
+}
+
+// CalendarRsvpRequestResponse defines model for CalendarRsvpRequest.Response.
+type CalendarRsvpRequestResponse string
 
 // CalendarShareList defines model for CalendarShareList.
 type CalendarShareList struct {
@@ -1721,6 +1880,14 @@ type SaveMemberHomeRequest struct {
 	PageRows    int        `json:"pageRows"`
 }
 
+// SetCalendarInvitesRequest defines model for SetCalendarInvitesRequest.
+type SetCalendarInvitesRequest struct {
+	Invites []struct {
+		Member   string `json:"member"`
+		Required *bool  `json:"required,omitempty"`
+	} `json:"invites"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -2066,6 +2233,12 @@ type EditCalendarEventJSONRequestBody = EditCalendarEventRequest
 
 // PreviewCalendarEventEditJSONRequestBody defines body for PreviewCalendarEventEdit for application/json ContentType.
 type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
+
+// SetCalendarEventInvitesJSONRequestBody defines body for SetCalendarEventInvites for application/json ContentType.
+type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
+
+// AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
+type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest

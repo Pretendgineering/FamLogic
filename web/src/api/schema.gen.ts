@@ -1353,6 +1353,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who is invited to an event and how they answered
+         * @description Only the organiser, people who may edit the event and the invitees can read this; seeing an event never reveals its guest list (06Q).
+         */
+        get: operations["getCalendarEventInvites"];
+        /**
+         * Replace an event's invitation list
+         * @description New people are invited and can then read the event (not the calendar); people left out lose their invitation and answers. Needs the right to edit the event.
+         */
+        put: operations["setCalendarEventInvites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/events/{eventId}/rsvp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer my own invitation
+         * @description With an occurrence key the answer is for that one date of a repeating event; without, for the whole event.
+         */
+        put: operations["answerCalendarEventInvite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/calendar/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Events I have been invited to */
+        get: operations["listCalendarInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/calendar/layers": {
         parameters: {
             query?: never;
@@ -2371,6 +2440,55 @@ export interface components {
         };
         CalendarOccurrences: {
             occurrences: components["schemas"]["CalendarOccurrence"][];
+        };
+        CalendarInvite: {
+            /** @description Membership id of the invitee. */
+            member: string;
+            /** @description Whether they are required or optional; separate from their answer. */
+            required: boolean;
+            /** @enum {string} */
+            response: "awaiting" | "attending" | "not_attending" | "maybe";
+            guests: number;
+            /** Format: date-time */
+            respondedAt?: string;
+            /** @description Answers to single dates of a repeating event, by occurrence key. A date without one follows the answer above. */
+            dates: {
+                [key: string]: components["schemas"]["CalendarDateAnswer"];
+            };
+        };
+        CalendarDateAnswer: {
+            /** @enum {string} */
+            response: "awaiting" | "attending" | "not_attending" | "maybe";
+            guests: number;
+        };
+        CalendarInviteList: {
+            invites: components["schemas"]["CalendarInvite"][];
+        };
+        SetCalendarInvitesRequest: {
+            invites: {
+                member: string;
+                required?: boolean;
+            }[];
+        };
+        CalendarRsvpRequest: {
+            /** @enum {string} */
+            response: "awaiting" | "attending" | "not_attending" | "maybe";
+            guests?: number;
+            /** @description The wall-clock start of one date of a repeating event; omit to answer for the whole event. */
+            occurrence?: string;
+        };
+        CalendarInvitation: {
+            eventId: string;
+            title: string;
+            start: string;
+            zone: string;
+            allDay: boolean;
+            required: boolean;
+            /** @enum {string} */
+            response: "awaiting" | "attending" | "not_attending" | "maybe";
+        };
+        CalendarInvitationList: {
+            invitations: components["schemas"]["CalendarInvitation"][];
         };
         CalendarShareRule: {
             /** @description A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule. */
@@ -6606,6 +6724,229 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCalendarEventInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invitations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarInviteList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setCalendarEventInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCalendarInvitesRequest"];
+            };
+        };
+        responses: {
+            /** @description The invitations after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarInviteList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    answerCalendarEventInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarRsvpRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCalendarInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My invitations, soonest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarInvitationList"];
                 };
             };
             /** @description Not signed in. */
