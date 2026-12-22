@@ -54,6 +54,7 @@ export type RoutineStep = components['schemas']['RoutineStep'];
 export type RoutineRun = components['schemas']['RoutineRun'];
 export type RoutineRunStep = components['schemas']['RoutineRunStep'];
 export type RoutineHelp = components['schemas']['RoutineHelp'];
+export type Tool = components['schemas']['Tool'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
@@ -317,5 +318,9 @@ export class Api {
   routineHelp = (groupId: string) => this.call<{ help: RoutineHelp[] }>('GET', `${this.routinePath(groupId)}/help`);
   askRoutineHelp = (groupId: string, runId: string, position: number, kind: 'more_time' | 'help') => this.call<RoutineHelp>('POST', `${this.routinePath(groupId)}/runs/${encodeURIComponent(runId)}/steps/${position}/help`, { kind });
   answerRoutineHelp = (groupId: string, id: string, extraSecs = 0) => this.call<RoutineHelp>('POST', `${this.routinePath(groupId)}/help/${encodeURIComponent(id)}/answer`, { extraSecs });
+  // Tools shell (S16).
+  tools = (groupId: string) => this.call<{ tools: Tool[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tools`);
+  setToolEnabled = (groupId: string, toolId: string, enabled: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}`, { enabled });
+  setToolHidden = (groupId: string, toolId: string, hidden: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}/shortcut`, { hidden });
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

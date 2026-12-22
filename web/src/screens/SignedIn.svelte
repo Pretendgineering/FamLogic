@@ -18,6 +18,7 @@
   import Nav from '../shell/Nav.svelte';
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
+  import Tools from '../tools/Tools.svelte';
   import Profiles from '../profiles/Profiles.svelte';
   import Contacts from '../profiles/Contacts.svelte';
 
@@ -180,6 +181,7 @@
     {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
   {:else}
     {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
+    {#key active.groupId}<Tools {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
   {/if}

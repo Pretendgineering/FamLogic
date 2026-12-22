@@ -3658,6 +3658,16 @@ type SetTaskItemRequest struct {
 	Done         bool   `json:"done"`
 }
 
+// SetToolEnabledRequest defines model for SetToolEnabledRequest.
+type SetToolEnabledRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+// SetToolShortcutRequest defines model for SetToolShortcutRequest.
+type SetToolShortcutRequest struct {
+	Hidden bool `json:"hidden"`
+}
+
 // SetupRequest defines model for SetupRequest.
 type SetupRequest struct {
 	DeviceKind *SetupRequestDeviceKind `json:"deviceKind,omitempty"`
@@ -3832,6 +3842,26 @@ type TaskWaiting struct {
 
 	// Hidden How many open prerequisites I may not see. They are counted and never named.
 	Hidden int `json:"hidden"`
+}
+
+// Tool defines model for Tool.
+type Tool struct {
+	// Available The tool is built. One that is not is listed but cannot be switched on.
+	Available   bool   `json:"available"`
+	Description string `json:"description"`
+
+	// Enabled The group has switched it on.
+	Enabled bool `json:"enabled"`
+
+	// Hidden I hid my own shortcut.
+	Hidden bool   `json:"hidden"`
+	Id     string `json:"id"`
+	Label  string `json:"label"`
+}
+
+// ToolList defines model for ToolList.
+type ToolList struct {
+	Tools []Tool `json:"tools"`
 }
 
 // TotpCodeRequest defines model for TotpCodeRequest.
@@ -4210,6 +4240,12 @@ type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
 
 // RestoreTaskVersionJSONRequestBody defines body for RestoreTaskVersion for application/json ContentType.
 type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
+
+// SetToolEnabledJSONRequestBody defines body for SetToolEnabled for application/json ContentType.
+type SetToolEnabledJSONRequestBody = SetToolEnabledRequest
+
+// SetToolShortcutHiddenJSONRequestBody defines body for SetToolShortcutHidden for application/json ContentType.
+type SetToolShortcutHiddenJSONRequestBody = SetToolShortcutRequest
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
