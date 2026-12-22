@@ -145,6 +145,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
             model.tasks.open(id)
             model.chores.open(id, state.active?.membershipId.orEmpty())
             model.rewards.open(id, state.active?.membershipId.orEmpty())
+            model.fairness.open(id, state.active?.membershipId.orEmpty())
             model.routines.open(id, state.active?.membershipId.orEmpty())
         }
     }
@@ -163,7 +164,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
         Section.Tasks -> {
             if (active == null) NoGroupYet() else {
                 val tasks by model.tasks.state.collectAsState()
-                TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores, model.rewards) }, routines = { org.famlogic.feature.tasks.RoutinesPanel(model.routines) })
+                TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores, model.rewards, model.fairness) }, routines = { org.famlogic.feature.tasks.RoutinesPanel(model.routines) })
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username)
@@ -203,6 +204,13 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     if (active != null) {
         LaunchedEffect(active.groupId) { model.people.open(active) }
         PeopleCard(active, model.people)
+        LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
+        org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
+        LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }
+        org.famlogic.feature.profiles.ContactsCard(model.contacts)
+        LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
+        LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
+        org.famlogic.feature.tools.ToolsCard(model.tools, model.timers)
     }
     if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)

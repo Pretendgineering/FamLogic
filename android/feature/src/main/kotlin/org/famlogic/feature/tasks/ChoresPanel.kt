@@ -46,23 +46,32 @@ import org.famlogic.core.ui.FamTextStyle
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChoresPanel(model: ChoresModel, rewards: org.famlogic.core.chores.RewardsModel? = null) {
+fun ChoresPanel(model: ChoresModel, rewards: org.famlogic.core.chores.RewardsModel? = null, fairness: org.famlogic.core.chores.FairnessModel? = null) {
     val s by model.state.collectAsState()
     var stars by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var fair by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val canFair = fairness?.state?.collectAsState()?.value?.canSee == true
     val c = Fam.colors
     val me = model.me
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (v in ChoreView.entries) {
-                FamButton(v.label, { stars = false; model.view(v) }, kind = if (s.view == v && !stars) ButtonKind.Primary else ButtonKind.Secondary)
+                FamButton(v.label, { stars = false; fair = false; model.view(v) }, kind = if (s.view == v && !stars && !fair) ButtonKind.Primary else ButtonKind.Secondary)
             }
-            if (rewards != null) FamButton("Stars", { stars = true }, kind = if (stars) ButtonKind.Primary else ButtonKind.Secondary)
+            if (rewards != null) FamButton("Stars", { stars = true; fair = false }, kind = if (stars) ButtonKind.Primary else ButtonKind.Secondary)
+            if (canFair) FamButton("Fairness", { fair = true; stars = false }, kind = if (fair) ButtonKind.Primary else ButtonKind.Secondary)
+        }
+        if (fair && fairness != null) {
+            FairnessPanel(fairness)
+            return@Column
         }
         if (stars && rewards != null) {
             StarsPanel(rewards)
             return@Column
         }
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+        s.newChore?.let { NewChoreCard(model, s, it); return@Column }
+        if (s.view == ChoreView.Open || s.view == ChoreView.Done) FamButton("New chore", { model.startNewChore(tomorrowAtNine()) }, modifier = Modifier.semantics { contentDescription = "New chore" })
         s.offering?.let { OfferCard(model, s) }
         s.declining?.let { DeclineCard(model, s) }
         if (s.pending.isNotEmpty()) {
@@ -150,6 +159,45 @@ private fun ChoreCard(o: ChoreOccurrence, me: String, s: ChoresState, model: Cho
                 if (ChoreLabels.canRelease(o, me)) FamButton("Give up", { model.release(o) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Give up ${o.title}" })
                 if (ChoreLabels.canOffer(o, me)) FamButton("Trade", { model.startOffer(o) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Trade ${o.title}" })
             }
+        }
+    }
+}
+
+private fun tomorrowAtNine(): String = java.time.LocalDate.now().plusDays(1).atTime(9, 0).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+
+/** Make a chore: a repeating task plus who does it and how it is handed out. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NewChoreCard(model: ChoresModel, s: ChoresState, c: org.famlogic.core.chores.NewChore) {
+    FamCard(title = "New chore") {
+        FamField("What needs doing", c.title, { model.editNewChore(c.copy(title = it.take(200))) })
+        FamText("Who does it")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            for ((m, label) in org.famlogic.core.chores.ChoreModes.labels) FamButton(label, { model.editNewChore(c.copy(mode = m, who = emptyList())) }, kind = if (c.mode == m) ButtonKind.Primary else ButtonKind.Secondary)
+        }
+        if (org.famlogic.core.chores.ChoreModes.needsPeople(c.mode)) {
+            FamText(if (c.mode == org.famlogic.core.api.models.ChoreSettings.Mode.fixed) "Which person" else "Which people")
+            for (m in s.members.filter { !it.suspended }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FamCheckbox(m.membershipId in c.who, { model.toggleWho(m.membershipId) }, label = m.displayName)
+                    FamText(m.displayName)
+                }
+            }
+        }
+        FamText("Repeats")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            for ((label, rule) in org.famlogic.core.chores.ChoreModes.repeats) FamButton(label, { model.editNewChore(c.copy(repeat = rule)) }, kind = if (c.repeat == rule) ButtonKind.Primary else ButtonKind.Secondary)
+        }
+        org.famlogic.core.ui.FamDateTimeField("First one", c.start, { model.editNewChore(c.copy(start = it)) })
+        FamField("Hours to do it in", c.dueHours, { model.editNewChore(c.copy(dueHours = it)) })
+        FamField("Stars for doing it (0 for none)", c.stars, { model.editNewChore(c.copy(stars = it)) })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FamCheckbox(c.approval, { model.editNewChore(c.copy(approval = it)) }, label = "A grown-up checks it before stars are paid")
+            FamText("A grown-up checks it before stars are paid")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            FamButton("Make the chore", model::saveNewChore, enabled = c.valid)
+            FamButton("Cancel", model::cancelNewChore, kind = ButtonKind.Secondary)
         }
     }
 }
