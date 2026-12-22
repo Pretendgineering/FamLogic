@@ -482,18 +482,7 @@ func (s *Service) readingsOf(ctx context.Context, a Actor, asset, meter string) 
 			out = append(out, x)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].On != out[j].On {
-			return out[i].On < out[j].On
-		}
-		if out[i].Total != out[j].Total {
-			return out[i].Total < out[j].Total
-		}
-		if out[i].Baseline != out[j].Baseline { // a baseline restarts the display after what it replaces
-			return !out[i].Baseline
-		}
-		return out[i].ID < out[j].ID
-	})
+	sortReadings(out)
 	return out, nil
 }
 
@@ -535,4 +524,19 @@ func (s *Service) AddReading(ctx context.Context, a Actor, in ReadingInput) (Rea
 		return Reading{}, err
 	}
 	return readingOf(r), nil
+}
+
+func sortReadings(out []Reading) {
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].On != out[j].On {
+			return out[i].On < out[j].On
+		}
+		if out[i].Total != out[j].Total {
+			return out[i].Total < out[j].Total
+		}
+		if out[i].Baseline != out[j].Baseline { // a baseline restarts the display after what it replaces
+			return !out[i].Baseline
+		}
+		return out[i].ID < out[j].ID
+	})
 }

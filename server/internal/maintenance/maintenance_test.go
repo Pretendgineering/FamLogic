@@ -3,6 +3,7 @@ package maintenance
 import (
 	"context"
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"testing"
 	"time"
 )
@@ -11,11 +12,11 @@ func fl(v float64) *float64 { return &v }
 
 type taskLog struct{ keys map[string]string }
 
-func (l *taskLog) MakeTask(_ context.Context, _, title, _, _ string, _ []string, changeID string) error {
+func (l *taskLog) MakeTask(_ context.Context, _, as, title, _, _ string, _ []string, changeID string) error {
 	if l.keys == nil {
 		l.keys = map[string]string{}
 	}
-	l.keys[changeID] = title
+	l.keys[changeID] = title + " as " + as
 	return nil
 }
 
@@ -93,27 +94,32 @@ func TestRemindersAreKeyedAndRuleOffStopsThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	tl := &taskLog{}
-	if n, _ := f.t.Remind(ctx, f.robin, tl); n != 0 {
+	if n, _ := f.t.SweepGroup(ctx, f.group, tl); n != 0 {
 		t.Fatalf("reminded too early: %d", n)
 	}
 	*f.now = f.now.AddDate(0, 0, 85)
 	for i := 0; i < 3; i++ {
-		if _, err := f.t.Remind(ctx, f.robin, tl); err != nil {
+		if _, err := f.t.SweepGroup(ctx, f.group, tl); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if len(tl.keys) != 1 {
 		t.Fatalf("keys = %v", tl.keys)
 	}
+	for _, v := range tl.keys {
+		if v != "Replace furnace filter: Cedar house as "+f.robinMem {
+			t.Fatalf("task made as the wrong person: %q", v)
+		}
+	}
 	// Servicing moves the next due date; the old key is never reused.
 	if _, err := f.t.LogService(ctx, f.robin, ServiceInput{Asset: home.ID, Rule: rule.ID, Title: "Filter replaced", ChangeID: "s1"}); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := f.t.Remind(ctx, f.robin, tl); n != 0 || len(tl.keys) != 1 {
+	if n, _ := f.t.SweepGroup(ctx, f.group, tl); n != 0 || len(tl.keys) != 1 {
 		t.Fatalf("after service: %d %v", n, tl.keys)
 	}
 	*f.now = f.now.AddDate(0, 0, 90)
-	f.t.Remind(ctx, f.robin, tl)
+	f.t.SweepGroup(ctx, f.group, tl)
 	if len(tl.keys) != 2 {
 		t.Fatalf("second round: %v", tl.keys)
 	}
@@ -122,7 +128,7 @@ func TestRemindersAreKeyedAndRuleOffStopsThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	*f.now = f.now.AddDate(0, 0, 400)
-	f.t.Remind(ctx, f.robin, tl)
+	f.t.SweepGroup(ctx, f.group, tl)
 	if len(tl.keys) != 2 {
 		t.Fatalf("a rule that is off still reminded: %v", tl.keys)
 	}
@@ -196,4 +202,25 @@ func TestRenameMoveAndArchiveKeepHistory(t *testing.T) {
 		t.Fatalf("history after rename and archive = %v", h)
 	}
 	_ = time.Now
+}
+
+// The daily sweep makes a real task for the person it is assigned to, once.
+func TestSweepMakesOneRealTask(t *testing.T) {
+	f, ctx := newFx(t)
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Clean gutters", EveryDays: 30, LeadDays: 7, Assignees: []string{f.moMem}, ChangeID: "r1"}); err != nil {
+		t.Fatal(err)
+	}
+	ts := &tasks.Service{DB: f.t.Records.DB, Records: f.rs, Allow: f.t.Allow, Now: func() time.Time { return *f.now }}
+	tc := TaskCreator{DB: f.t.Records.DB, Tasks: ts}
+	*f.now = f.now.AddDate(0, 0, 27)
+	for i := 0; i < 2; i++ {
+		if n, err := f.t.SweepGroup(ctx, f.group, tc); err != nil || n != 1 {
+			t.Fatalf("sweep %d: %d %v", i, n, err)
+		}
+	}
+	list, err := ts.List(ctx, f.mo, "tasks")
+	if err != nil || len(list) != 1 || list[0].Title != "Clean gutters: Cedar house" {
+		t.Fatalf("Mo's tasks = %+v %v", list, err)
+	}
 }
