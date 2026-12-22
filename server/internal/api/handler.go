@@ -122,6 +122,8 @@ type Deps struct {
 	Timelines TimelineService
 	// WakeClock serves the Wake Up Clock. Nil leaves it off.
 	WakeClock WakeClockService
+	// Displays serves display profiles and shared screens. Nil leaves them off.
+	Displays DisplayService
 	// Recipes serves recipes. Nil leaves them off.
 	Recipes RecipeService
 	// Meals serves the meal plan. Nil leaves it off.
@@ -243,6 +245,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.WakeClock != nil && d.Groups != nil {
 			wakeRoutes(mux, d.Identity, d.Groups, d.WakeClock)
+		}
+		if d.Displays != nil && d.Groups != nil {
+			displayRoutes(mux, d.Identity, d.Groups, d.Displays)
 		}
 		if d.Recipes != nil && d.Groups != nil {
 			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes)

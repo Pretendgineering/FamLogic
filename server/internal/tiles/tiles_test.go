@@ -51,3 +51,47 @@ func TestParseSizeRefusesJunk(t *testing.T) {
 		t.Fatal("4x2 misread")
 	}
 }
+
+func TestValidateSettings(t *testing.T) {
+	c, _ := Load()
+	clock, _ := c.Get("clock")
+	board, _ := c.Get("board")
+	note, _ := c.Get("note")
+	ok := []struct {
+		t  Tile
+		in map[string]any
+	}{
+		{clock, nil},
+		{clock, map[string]any{"hour24": true}},
+		{note, map[string]any{"text": "Back at 5"}},
+		{board, map[string]any{"board": "rec_1", "source": map[string]any{"mode": "active"}}},
+		{board, map[string]any{"source": map[string]any{"mode": "groups", "groups": []any{"g1", "g2"}}}},
+		{board, map[string]any{"source": map[string]any{"mode": "all"}}},
+	}
+	for i, x := range ok {
+		if err := x.t.ValidateSettings(x.in); err != nil {
+			t.Errorf("ok %d refused: %v", i, err)
+		}
+	}
+	bad := []struct {
+		name string
+		t    Tile
+		in   map[string]any
+	}{
+		{"unknown key", clock, map[string]any{"nope": true}},
+		{"wrong type", clock, map[string]any{"hour24": "yes"}},
+		{"too long", note, map[string]any{"text": string(make([]rune, 2001))}},
+		{"source on a tile without it", clock, map[string]any{"source": map[string]any{"mode": "active"}}},
+		{"source not an object", board, map[string]any{"source": "all"}},
+		{"unknown mode", board, map[string]any{"source": map[string]any{"mode": "some"}}},
+		{"groups with active", board, map[string]any{"source": map[string]any{"mode": "active", "groups": []any{"g1"}}}},
+		{"groups mode without groups", board, map[string]any{"source": map[string]any{"mode": "groups"}}},
+		{"duplicate group", board, map[string]any{"source": map[string]any{"mode": "groups", "groups": []any{"g1", "g1"}}}},
+		{"extra field", board, map[string]any{"source": map[string]any{"mode": "all", "x": 1}}},
+	}
+	for _, x := range bad {
+		if err := x.t.ValidateSettings(x.in); err == nil {
+			t.Errorf("%s was accepted", x.name)
+		}
+	}
+}

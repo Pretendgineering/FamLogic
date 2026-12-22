@@ -19,10 +19,23 @@ type Home interface {
 	Starters(ctx context.Context, membershipID string) (string, []homelayout.Starter, error)
 }
 
+func homeItem(i HomeItem) homelayout.Item {
+	it := homelayout.Item{ID: i.Id, Tile: i.Tile, W: i.W, H: i.H, Col: i.Col, Row: i.Row}
+	if i.Settings != nil {
+		it.Settings = *i.Settings
+	}
+	return it
+}
+
 func homeLayout(l homelayout.Layout) HomeLayout {
 	items := make([]HomeItem, 0, len(l.Items))
 	for _, i := range l.Items {
-		items = append(items, HomeItem{Id: i.ID, Tile: i.Tile, W: i.W, H: i.H, Col: i.Col, Row: i.Row})
+		it := HomeItem{Id: i.ID, Tile: i.Tile, W: i.W, H: i.H, Col: i.Col, Row: i.Row}
+		if len(i.Settings) > 0 {
+			st := i.Settings
+			it.Settings = &st
+		}
+		items = append(items, it)
 	}
 	return HomeLayout{Version: l.Version, Columns: l.Columns, PageRows: l.PageRows, Items: items, Managed: l.Managed}
 }
@@ -87,7 +100,7 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 		}
 		l := homelayout.Layout{Columns: in.Columns, PageRows: in.PageRows}
 		for _, i := range in.Items {
-			l.Items = append(l.Items, homelayout.Item{ID: i.Id, Tile: i.Tile, W: i.W, H: i.H, Col: i.Col, Row: i.Row})
+			l.Items = append(l.Items, homeItem(i))
 		}
 		saved, err := h.Save(r.Context(), k, sum.MembershipID, in.BaseVersion, l)
 		switch {
@@ -207,7 +220,7 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 		}
 		l := homelayout.Layout{Columns: in.Columns, PageRows: in.PageRows}
 		for _, i := range in.Items {
-			l.Items = append(l.Items, homelayout.Item{ID: i.Id, Tile: i.Tile, W: i.W, H: i.H, Col: i.Col, Row: i.Row})
+			l.Items = append(l.Items, homeItem(i))
 		}
 		saved, err := h.SaveManaged(r.Context(), k, sum.MembershipID, in.BaseVersion, l, in.Locked)
 		switch {

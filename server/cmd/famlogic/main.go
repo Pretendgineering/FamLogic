@@ -29,6 +29,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
@@ -230,6 +231,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
+	displaySvc := &displays.Service{DB: db, Allow: taskSvc.Allow, Tiles: tileCatalog}
 	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
@@ -308,6 +310,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,
 			WakeClock:          wakeSvc,
+			Displays:           displaySvc,
 			Routines:           routineSvc,
 			Tools:              toolSvc,
 			Calendar:           calendarSvc,
