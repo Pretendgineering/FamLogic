@@ -220,7 +220,7 @@ func TestSharedScheduleCases(t *testing.T) {
 		Schedule []Rule   `json:"schedule"`
 		Night    struct{ Start, End int }
 		Cases    []struct {
-			Name, Zone, At, Page string
+			About, Zone, At, Page string
 			Night, NoNight       bool
 		} `json:"cases"`
 	}
@@ -242,10 +242,10 @@ func TestSharedScheduleCases(t *testing.T) {
 			d.NightStart, d.NightEnd = -1, -1
 		}
 		if got := PageAt(b, at, loc).ID; got != c.Page {
-			t.Errorf("%s: page %s, want %s", c.Name, got, c.Page)
+			t.Errorf("%s: page %s, want %s", c.About, got, c.Page)
 		}
 		if got := IsNight(d, at, loc); got != c.Night {
-			t.Errorf("%s: night %v, want %v", c.Name, got, c.Night)
+			t.Errorf("%s: night %v, want %v", c.About, got, c.Night)
 		}
 	}
 }

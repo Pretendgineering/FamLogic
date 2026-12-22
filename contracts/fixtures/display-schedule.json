@@ -7,17 +7,17 @@
   ],
   "night": {"start": 1320, "end": 360},
   "cases": [
-    {"name": "weekday morning shows the first page", "zone": "Europe/Dublin", "at": "2026-12-21T10:00:00Z", "page": "p1", "night": false},
-    {"name": "weekday evening switches at five", "zone": "Europe/Dublin", "at": "2026-12-21T17:00:00Z", "page": "p2", "night": false},
-    {"name": "one minute before five stays on the first page", "zone": "Europe/Dublin", "at": "2026-12-21T16:59:00Z", "page": "p1", "night": false},
-    {"name": "a weekday span runs past midnight", "zone": "Europe/Dublin", "at": "2026-12-22T03:00:00Z", "page": "p2", "night": true},
-    {"name": "six in the morning ends the span and the night", "zone": "Europe/Dublin", "at": "2026-12-22T06:00:00Z", "page": "p1", "night": false},
-    {"name": "saturday late morning uses the weekend rule", "zone": "Europe/Dublin", "at": "2026-12-26T10:00:00Z", "page": "p3", "night": false},
-    {"name": "saturday small hours are not a weekday evening", "zone": "Europe/Dublin", "at": "2026-12-26T03:00:00Z", "page": "p1", "night": true},
-    {"name": "the screen's own zone decides", "zone": "America/New_York", "at": "2026-12-21T22:00:00Z", "page": "p2", "night": false},
-    {"name": "summer time moves the switch", "zone": "Europe/Dublin", "at": "2026-06-22T15:59:00Z", "page": "p1", "night": false},
-    {"name": "summer time five o'clock", "zone": "Europe/Dublin", "at": "2026-06-22T16:00:00Z", "page": "p2", "night": false},
-    {"name": "night starts at ten", "zone": "Europe/Dublin", "at": "2026-12-21T22:00:00Z", "page": "p2", "night": true},
-    {"name": "no night mode when both are minus one", "zone": "Europe/Dublin", "at": "2026-12-22T03:00:00Z", "page": "p2", "night": false, "noNight": true}
+    {"about": "weekday morning shows the first page", "zone": "Europe/Dublin", "at": "2026-12-21T10:00:00Z", "page": "p1", "night": false},
+    {"about": "weekday evening switches at five", "zone": "Europe/Dublin", "at": "2026-12-21T17:00:00Z", "page": "p2", "night": false},
+    {"about": "one minute before five stays on the first page", "zone": "Europe/Dublin", "at": "2026-12-21T16:59:00Z", "page": "p1", "night": false},
+    {"about": "a weekday span runs past midnight", "zone": "Europe/Dublin", "at": "2026-12-22T03:00:00Z", "page": "p2", "night": true},
+    {"about": "six in the morning ends the span and the night", "zone": "Europe/Dublin", "at": "2026-12-22T06:00:00Z", "page": "p1", "night": false},
+    {"about": "saturday late morning uses the weekend rule", "zone": "Europe/Dublin", "at": "2026-12-26T10:00:00Z", "page": "p3", "night": false},
+    {"about": "saturday small hours are not a weekday evening", "zone": "Europe/Dublin", "at": "2026-12-26T03:00:00Z", "page": "p1", "night": true},
+    {"about": "the screen's own zone decides", "zone": "America/New_York", "at": "2026-12-21T22:00:00Z", "page": "p2", "night": false},
+    {"about": "summer time moves the switch", "zone": "Europe/Dublin", "at": "2026-06-22T15:59:00Z", "page": "p1", "night": false},
+    {"about": "summer time five o'clock", "zone": "Europe/Dublin", "at": "2026-06-22T16:00:00Z", "page": "p2", "night": false},
+    {"about": "night starts at ten", "zone": "Europe/Dublin", "at": "2026-12-21T22:00:00Z", "page": "p2", "night": true},
+    {"about": "no night mode when both are minus one", "zone": "Europe/Dublin", "at": "2026-12-22T03:00:00Z", "page": "p2", "night": false, "noNight": true}
   ]
 }
