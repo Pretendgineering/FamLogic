@@ -1,0 +1,226 @@
+package maintenance
+
+import (
+	"context"
+	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"testing"
+	"time"
+)
+
+func fl(v float64) *float64 { return &v }
+
+type taskLog struct{ keys map[string]string }
+
+func (l *taskLog) MakeTask(_ context.Context, _, as, title, _, _ string, _ []string, changeID string) error {
+	if l.keys == nil {
+		l.keys = map[string]string{}
+	}
+	l.keys[changeID] = title + " as " + as
+	return nil
+}
+
+// QA-MAINT and QA-VEH: a car by distance, a generator by hours, one meter
+// history, a decrease that is a baseline and never negative use.
+func TestMetersRulesAndDue(t *testing.T) {
+	f, ctx := newFx(t)
+	car, err := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Cedar wagon", Meters: []Meter{{Name: "Odometer", Unit: "km"}}, ChangeID: "a1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gen, err := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "appliance", Name: "Generator", Meters: []Meter{{Name: "Engine hours", Unit: "h"}}, ChangeID: "a2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.CreateAsset(ctx, f.casey, AssetInput{Kind: "other", Name: "Bike", ChangeID: "a3"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("child creates: %v", err)
+	}
+	oil, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: car.ID, Title: "Oil change", EveryMeter: 10000, Meter: car.Meters[0].ID, EveryDays: 365, ChangeID: "r1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hrs, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: gen.ID, Title: "Change generator oil", EveryMeter: 100, Meter: gen.Meters[0].ID, ChangeID: "r2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: car.ID, Title: "x", ChangeID: "r3"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("rule with no interval: %v", err)
+	}
+	// Service the car at 50,000 km, then drive to 59,600: inside the lead time.
+	if _, err := f.t.LogService(ctx, f.robin, ServiceInput{Asset: car.ID, Rule: oil.ID, Title: "Oil change", Meter: car.Meters[0].ID, Reading: fl(50000), ChangeID: "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: car.ID, Meter: car.Meters[0].ID, Value: 59600, ChangeID: "m1"}); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := f.t.DueFor(ctx, f.robin, car.ID)
+	if len(d) != 1 || d[0].DueAtTotal != 60000 || d[0].Remaining != 400 || !d[0].Soon || d[0].Overdue {
+		t.Fatalf("due = %+v", d)
+	}
+	// A lower reading is refused; as a baseline it adds no distance.
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: car.ID, Meter: car.Meters[0].ID, Value: 100, ChangeID: "m2"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("decrease: %v", err)
+	}
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: car.ID, Meter: car.Meters[0].ID, Value: 100, Baseline: true, ChangeID: "m3"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: car.ID, Meter: car.Meters[0].ID, Value: 500, ChangeID: "m4"}); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = f.t.DueFor(ctx, f.robin, car.ID)
+	if d[0].Remaining != 0 || !d[0].Soon || d[0].Overdue { // 59,600 + 400 driven = 60,000 used, due exactly now
+		t.Fatalf("after baseline: %+v", d[0])
+	}
+	// The generator counts hours only: no distance is ever calculated for it.
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: gen.ID, Meter: car.Meters[0].ID, Value: 5, ChangeID: "m5"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a car meter on a generator: %v", err)
+	}
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: gen.ID, Meter: gen.Meters[0].ID, Value: 40, ChangeID: "m6"}); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = f.t.DueFor(ctx, f.robin, gen.ID)
+	if len(d) != 1 || d[0].Rule.ID != hrs.ID || d[0].Remaining != 100 || d[0].Soon {
+		t.Fatalf("generator due = %+v", d)
+	}
+}
+
+// Reminders: one task per rule and due occurrence, however often they run, and
+// switching a rule off stops new ones without touching history.
+func TestRemindersAreKeyedAndRuleOffStopsThem(t *testing.T) {
+	f, ctx := newFx(t)
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	rule, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Replace furnace filter", EveryDays: 90, LeadDays: 7, ChangeID: "r1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tl := &taskLog{}
+	if n, _ := f.t.SweepGroup(ctx, f.group, tl); n != 0 {
+		t.Fatalf("reminded too early: %d", n)
+	}
+	*f.now = f.now.AddDate(0, 0, 85)
+	for i := 0; i < 3; i++ {
+		if _, err := f.t.SweepGroup(ctx, f.group, tl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(tl.keys) != 1 {
+		t.Fatalf("keys = %v", tl.keys)
+	}
+	for _, v := range tl.keys {
+		if v != "Replace furnace filter: Cedar house as "+f.robinMem {
+			t.Fatalf("task made as the wrong person: %q", v)
+		}
+	}
+	// Servicing moves the next due date; the old key is never reused.
+	if _, err := f.t.LogService(ctx, f.robin, ServiceInput{Asset: home.ID, Rule: rule.ID, Title: "Filter replaced", ChangeID: "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.t.SweepGroup(ctx, f.group, tl); n != 0 || len(tl.keys) != 1 {
+		t.Fatalf("after service: %d %v", n, tl.keys)
+	}
+	*f.now = f.now.AddDate(0, 0, 90)
+	f.t.SweepGroup(ctx, f.group, tl)
+	if len(tl.keys) != 2 {
+		t.Fatalf("second round: %v", tl.keys)
+	}
+	cur, _ := f.rs.Get(ctx, f.robin, rule.ID)
+	if _, err := f.t.EnableRule(ctx, f.robin, rule.ID, cur.Revision, false, "e1"); err != nil {
+		t.Fatal(err)
+	}
+	*f.now = f.now.AddDate(0, 0, 400)
+	f.t.SweepGroup(ctx, f.group, tl)
+	if len(tl.keys) != 2 {
+		t.Fatalf("a rule that is off still reminded: %v", tl.keys)
+	}
+	if h, _ := f.t.History(ctx, f.robin, home.ID); len(h) != 1 {
+		t.Fatalf("history = %v", h)
+	}
+}
+
+// QA-MAINT: costs are their own permission. Without it the service history stays
+// and no amount survives in history or totals.
+func TestCostsFollowTheirOwnPermission(t *testing.T) {
+	f, ctx := newFx(t)
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "a1"})
+	if _, err := f.t.LogService(ctx, f.robin, ServiceInput{Asset: car.ID, Title: "New tyres", Cost: &CostInput{Cents: 62000, Currency: "USD", Kind: CostActual}, ChangeID: "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.LogService(ctx, f.robin, ServiceInput{Asset: car.ID, Title: "Quote for brakes", State: StatePlanned, Cost: &CostInput{Cents: 40000, Currency: "USD", Kind: CostEstimate}, ChangeID: "s2"}); err != nil {
+		t.Fatal(err)
+	}
+	sp, _ := f.t.Spend(ctx, f.robin, car.ID)
+	if !sp.Visible || sp.ByCurrency["USD"] != 62000 {
+		t.Fatalf("spend = %+v (an estimate must not count)", sp)
+	}
+	// A teenager sees the history, never an amount, in lists or totals.
+	h, err := f.t.History(ctx, f.mo, car.ID)
+	if err != nil || len(h) != 2 {
+		t.Fatalf("teen history = %v %v", h, err)
+	}
+	for _, e := range h {
+		if e.Cost != nil {
+			t.Fatalf("a cost leaked: %+v", e)
+		}
+	}
+	if sp, _ := f.t.Spend(ctx, f.mo, car.ID); sp.Visible || len(sp.ByCurrency) != 0 {
+		t.Fatalf("teen spend = %+v", sp)
+	}
+	// Recording a cost without the permission is refused, not dropped.
+	if _, err := f.t.LogService(ctx, f.mo, ServiceInput{Asset: car.ID, Title: "x", Cost: &CostInput{Cents: 1, Currency: "USD", Kind: CostActual}, ChangeID: "s3"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("teen cost: %v", err)
+	}
+	// Taking cost access from an adult hides the amounts while history stays.
+	if err := f.p.SetOverride(ctx, "acc_jules", f.group, f.robinMem, CostsFamily, "view", "deny"); err != nil {
+		t.Fatal(err)
+	}
+	h, _ = f.t.History(ctx, f.robin, car.ID)
+	if len(h) != 2 || h[0].Cost != nil || h[1].Cost != nil {
+		t.Fatalf("after removing cost access: %+v", h)
+	}
+}
+
+// QA-ASSET: renaming and moving never break history; archiving keeps it.
+func TestRenameMoveAndArchiveKeepHistory(t *testing.T) {
+	f, ctx := newFx(t)
+	room, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	fridge, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "appliance", Name: "Fridge", Location: "Kitchen", ChangeID: "a2"})
+	f.t.LogService(ctx, f.robin, ServiceInput{Asset: fridge.ID, Title: "Coils cleaned", ChangeID: "s1"})
+	n, loc, par := "Garage fridge", "Garage", room.ID
+	got, err := f.t.EditAsset(ctx, f.robin, fridge.ID, 1, AssetEdit{Name: &n, Location: &loc, Parent: &par}, "e1")
+	if err != nil || got.Name != "Garage fridge" || got.Parent != room.ID {
+		t.Fatalf("edit: %+v %v", got, err)
+	}
+	self := fridge.ID
+	if _, err := f.t.EditAsset(ctx, f.robin, fridge.ID, got.Revision, AssetEdit{Parent: &self}, "e2"); !errors.Is(err, ErrBad) {
+		t.Fatalf("parent is itself: %v", err)
+	}
+	yes := true
+	if _, err := f.t.EditAsset(ctx, f.robin, fridge.ID, got.Revision, AssetEdit{Archived: &yes}, "e3"); err != nil {
+		t.Fatal(err)
+	}
+	if h, _ := f.t.History(ctx, f.robin, fridge.ID); len(h) != 1 || h[0].Title != "Coils cleaned" {
+		t.Fatalf("history after rename and archive = %v", h)
+	}
+	_ = time.Now
+}
+
+// The daily sweep makes a real task for the person it is assigned to, once.
+func TestSweepMakesOneRealTask(t *testing.T) {
+	f, ctx := newFx(t)
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Clean gutters", EveryDays: 30, LeadDays: 7, Assignees: []string{f.moMem}, ChangeID: "r1"}); err != nil {
+		t.Fatal(err)
+	}
+	ts := &tasks.Service{DB: f.t.Records.DB, Records: f.rs, Allow: f.t.Allow, Now: func() time.Time { return *f.now }}
+	tc := TaskCreator{DB: f.t.Records.DB, Tasks: ts}
+	*f.now = f.now.AddDate(0, 0, 27)
+	for i := 0; i < 2; i++ {
+		if n, err := f.t.SweepGroup(ctx, f.group, tc); err != nil || n != 1 {
+			t.Fatalf("sweep %d: %d %v", i, n, err)
+		}
+	}
+	list, err := ts.List(ctx, f.mo, "tasks")
+	if err != nil || len(list) != 1 || list[0].Title != "Clean gutters: Cedar house" {
+		t.Fatalf("Mo's tasks = %+v %v", list, err)
+	}
+}

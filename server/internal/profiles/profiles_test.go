@@ -1,11 +1,14 @@
 package profiles
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/settings"
 )
 
 func sp(s string) *string { return &s }
@@ -497,5 +500,134 @@ func TestVCard(t *testing.T) {
 	out, err := f.t.ExportVCard(ctx, f.robin, added[0].ID, false)
 	if err != nil || !contains([]byte(out), "FN:Pat Lee") || !contains([]byte(out), "TEL;TYPE=WORK:555 0142") || contains([]byte(out), "NOTE") {
 		t.Fatalf("export: %q %v", out, err)
+	}
+}
+
+type fakeNotify struct{ sent map[string][]string }
+
+func (n *fakeNotify) Notify(_ context.Context, x notify.Notice) (notify.Outcome, int, error) {
+	if n.sent == nil {
+		n.sent = map[string][]string{}
+	}
+	n.sent[x.AccountID] = append(n.sent[x.AccountID], x.RecordRef)
+	return notify.Alert, 1, nil
+}
+
+// IDEA-142: an out-of-date size is called out to the people who look after the
+// card, once, never with the size in it, and not to anyone who turned it off.
+func TestSizeReminders(t *testing.T) {
+	f, ctx := newFx(t)
+	pip, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip"}, ChangeID: "z0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindSizes, Fields: []FieldInput{{Label: "Shoe", Value: "5"}}, ChangeID: "z1"}); err != nil {
+		t.Fatal(err)
+	}
+	fn := &fakeNotify{}
+	cat, _ := settings.Load()
+	st := &settings.Service{DB: f.t.DB, Cat: cat}
+	f.t.Notify, f.t.Settings = fn, st
+	now := *f.now
+	// Fresh sizes: nothing to say.
+	if n, err := f.t.SweepSizes(ctx, now.Add(30*24*time.Hour)); err != nil || n != 0 {
+		t.Fatalf("fresh: %d %v", n, err)
+	}
+	// Robin turns reminders off; a teenager and a child may not change anyone's card.
+	if err := st.Set(ctx, SizeSetting, f.group, f.robinMem, "acc_robin", false); err != nil {
+		t.Fatal(err)
+	}
+	late := now.Add(200 * 24 * time.Hour)
+	n, err := f.t.SweepSizes(ctx, late)
+	if err != nil || n != 1 || len(fn.sent["acc_jules"]) != 1 || len(fn.sent["acc_robin"]) != 0 || len(fn.sent["acc_casey"]) != 0 || len(fn.sent["acc_mo"]) != 0 {
+		t.Fatalf("first sweep: %d %v %v", n, err, fn.sent)
+	}
+	if fn.sent["acc_jules"][0] != pip.ID {
+		t.Fatalf("notice names %q", fn.sent["acc_jules"][0])
+	}
+	// A second sweep, or a restart, tells nobody twice; after the repeat period it does again.
+	if n, _ := f.t.SweepSizes(ctx, late.Add(24*time.Hour)); n != 0 {
+		t.Fatalf("repeat: %d", n)
+	}
+	if n, _ := f.t.SweepSizes(ctx, late.Add(SizeRepeat+time.Hour)); n != 1 {
+		t.Fatalf("after the period: %d", n)
+	}
+	// Changing the size makes it fresh again.
+	*f.now = late.Add(SizeRepeat + 2*time.Hour)
+	d, _ := f.t.Get(ctx, f.jules, pip.ID)
+	if _, err := f.t.EditSection(ctx, f.jules, d.Sections[0].ID, d.Sections[0].Revision, SectionEdit{Fields: &[]FieldInput{{ID: d.Sections[0].Fields[0].ID, Label: "Shoe", Value: "6"}}}, "z2"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.t.SweepSizes(ctx, *f.now); n != 0 {
+		t.Fatalf("after an update: %d", n)
+	}
+}
+
+// IDEA-084: the birthday layer shows what the viewer can already see, once per
+// person, with no year when the card has none, and nothing for a memorial.
+func TestSignificantDates(t *testing.T) {
+	f, ctx := newFx(t)
+	mk := func(a Actor, in CardInput, id string) Person {
+		t.Helper()
+		p, err := f.t.Create(ctx, a, CreateInput{CardInput: in, ChangeID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	mk(f.robin, CardInput{Name: "Robin", Birthday: "1988-05-14"}, "d1")
+	mk(f.robin, CardInput{Name: "Casey", PreferredName: "Case", Birthday: "--04-09"}, "d2")
+	mk(f.robin, CardInput{Name: "Rex", Species: "Dog", Birthday: "2020-02-29"}, "d3")
+	old := mk(f.robin, CardInput{Name: "Goldie", Species: "Fish", Birthday: "2019-07-01"}, "d4")
+	mk(f.robin, CardInput{Name: "No date"}, "d5")
+	if _, err := f.t.SetMemorial(ctx, f.robin, old.ID, old.Revision, true, "d6"); err != nil {
+		t.Fatal(err)
+	}
+	// The same person as a contact appears once; a personal contact is private to its writer.
+	if _, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "robin", Birthday: "1988-05-14", Shared: true, ChangeID: "d7"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Sam the sitter", Birthday: "1999-01-02", ChangeID: "d8"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.t.SignificantDates(ctx, f.group, f.caseyMem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	titles := map[string]SignificantDate{}
+	for _, d := range got {
+		titles[d.Title] = d
+	}
+	if len(got) != 3 || titles["Robin's birthday"].Year == nil || *titles["Robin's birthday"].Year != 1988 {
+		t.Fatalf("Casey sees %+v", got)
+	}
+	if c := titles["Case's birthday"]; c.Year != nil || c.Month != 4 || c.Day != 9 {
+		t.Fatalf("month and day only: %+v", c)
+	}
+	if r := titles["Rex's birthday"]; r.Month != 2 || r.Day != 29 {
+		t.Fatalf("pet: %+v", r)
+	}
+	robin, _ := f.t.SignificantDates(ctx, f.group, f.robinMem)
+	if len(robin) != 4 {
+		t.Fatalf("Robin sees %d, with their own personal contact", len(robin))
+	}
+	if none, _ := f.t.SignificantDates(ctx, f.group, "mem_nobody"); len(none) != 0 {
+		t.Fatalf("a stranger sees %+v", none)
+	}
+}
+
+// The list carries the reader's own notes, and nobody else's.
+func TestContactListCarriesOnlyMyOwnNotes(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Dr Lee", Notes: "ask for Tuesdays", Shared: true, ChangeID: "n1"}); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := f.t.Contacts(ctx, f.robin)
+	if err != nil || len(mine) != 1 || mine[0].Notes != "ask for Tuesdays" || !mine[0].HasNotes {
+		t.Fatalf("owner list = %+v %v", mine, err)
+	}
+	theirs, err := f.t.Contacts(ctx, f.jules)
+	if err != nil || len(theirs) != 1 || theirs[0].Notes != "" || theirs[0].HasNotes {
+		t.Fatalf("other reader list = %+v %v", theirs, err)
 	}
 }
