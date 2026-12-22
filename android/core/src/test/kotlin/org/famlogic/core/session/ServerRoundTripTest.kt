@@ -496,7 +496,21 @@ class ServerRoundTripTest {
         assertTrue(f.names(gid).containsKey(mine))
         val older = f.posts(gid, org.famlogic.core.feed.FeedWords.pageBefore(posts), 30)
         assertTrue(older.posts.none { it.text == "Soup tonight" })
-        f.delete(gid, posts.first { it.text == "Soup tonight" }.id)
+        // Reactions, comments and a poll under a post.
+        val soup = posts.first { it.text == "Soup tonight" }
+        assertTrue(f.posts(gid, null, 30).canInteract)
+        f.react(gid, soup.id, org.famlogic.core.api.models.FeedReaction.Kind.love, true)
+        assertEquals(listOf(1 to true), f.posts(gid, null, 30).posts.first { it.id == soup.id }.reactions.map { it.count to it.mine })
+        f.react(gid, soup.id, org.famlogic.core.api.models.FeedReaction.Kind.love, false)
+        assertTrue(f.posts(gid, null, 30).posts.first { it.id == soup.id }.reactions.isEmpty())
+        val c = f.comment(gid, soup.id, "Yum", "feed-cm-1")
+        assertEquals(listOf("Yum"), f.comments(gid, soup.id).map { it.text })
+        assertEquals(1, f.posts(gid, null, 30).posts.first { it.id == soup.id }.comments)
+        f.deleteComment(gid, c.id)
+        assertTrue(f.comments(gid, soup.id).isEmpty())
+        val pl = b.polls.create(gid, soup.id, "", org.famlogic.core.polls.PollForm("Again tomorrow?", listOf("Yes", "No")))
+        assertEquals(listOf(pl.id), b.polls.list(gid, soup.id, "").polls.map { it.id })
+        f.delete(gid, soup.id)
         assertEquals(listOf("Pinned: bins out Tuesday"), f.posts(gid, null, 30).posts.map { it.text })
     }
 

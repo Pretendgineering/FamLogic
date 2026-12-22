@@ -1,6 +1,9 @@
 package org.famlogic.feature.feed
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 private fun post(id: String, who: String, text: String, at: String, pinned: Boolean = false) =
     FeedPost(id = id, revision = 1, author = who, text = text, pinned = pinned, posted = OffsetDateTime.parse(at), canRemove = true, comments = 0, reactions = emptyList())
 
-class FakeFeed(var offline: Boolean = false, var canPost: Boolean = true) : FeedBackend by NoFeedBackend {
+class FakeFeed(var offline: Boolean = false, var canPost: Boolean = true, var canInteract: Boolean = true) : FeedBackend by NoFeedBackend {
     val all = mutableListOf(
         post("p1", "m-g1", "Soup tonight", "2026-12-22T10:00:00Z"),
         post("p2", "m-g2", "Dentist on Thursday", "2026-12-21T09:00:00Z"),
@@ -41,7 +44,7 @@ class FakeFeed(var offline: Boolean = false, var canPost: Boolean = true) : Feed
         if (offline) throw ShellProblem("Cannot reach the server.", offline = true)
         val pinned = if (before == null) all.filter { it.pinned } else emptyList()
         val plain = all.filter { !it.pinned && (before == null || it.posted < before) }.sortedByDescending { it.posted }.take(limit)
-        return org.famlogic.core.feed.FeedPage(pinned + plain, canPost)
+        return org.famlogic.core.feed.FeedPage(pinned + plain, canPost, canInteract)
     }
     override suspend fun names(groupId: String) = mapOf("m-g1" to "Mira Cedar", "m-g2" to "Joss Cedar")
     override suspend fun create(groupId: String, text: String, pinned: Boolean, changeId: String) {
@@ -49,6 +52,14 @@ class FakeFeed(var offline: Boolean = false, var canPost: Boolean = true) : Feed
         all += post("p9", "m-g1", text, "2026-12-22T11:00:00Z", pinned)
     }
     override suspend fun delete(groupId: String, postId: String) { log += "delete $postId"; all.removeAll { it.id == postId } }
+    val comments = mutableListOf(org.famlogic.core.api.models.FeedComment("c1", "p1", "m-g2", "Yum", OffsetDateTime.parse("2026-12-22T10:30:00Z"), true))
+    override suspend fun react(groupId: String, postId: String, kind: org.famlogic.core.api.models.FeedReaction.Kind, on: Boolean) { log += "react $postId ${kind.value} $on" }
+    override suspend fun comments(groupId: String, postId: String) = comments.filter { it.postId == postId }
+    override suspend fun comment(groupId: String, postId: String, text: String, changeId: String): org.famlogic.core.api.models.FeedComment {
+        log += "comment $postId $text"
+        return org.famlogic.core.api.models.FeedComment("c9", postId, "m-g1", text, OffsetDateTime.parse("2026-12-22T11:00:00Z"), true).also { comments += it }
+    }
+    override suspend fun deleteComment(groupId: String, commentId: String) { log += "uncomment $commentId"; comments.removeAll { it.id == commentId } }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -123,5 +134,57 @@ class FeedTest {
         rule.setContent { FamTheme(UiPrefs()) { FeedScreen(m, {}, zone, { today }) } }
         rule.onNodeWithText("Cannot reach the server.").assertExists()
         rule.onNodeWithText("No posts yet").assertDoesNotExist()
+    }
+
+    @Test fun reactionsAndCommentsAreOfferedOnlyToThoseWhoMayInteract() {
+        val b = FakeFeed()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { FeedScreen(m, {}, zone, { today }) } }
+        rule.waitForIdle()
+        rule.onAllNodesWithContentDescription("Like").assertCountEquals(3)
+        val p1 = m.state.value.posts.first { it.id == "p1" }
+        m.react(p1, org.famlogic.core.api.models.FeedReaction.Kind.like)
+        assertEquals("react p1 like true", b.log.last())
+        assertEquals(listOf(1 to true), m.state.value.posts.first { it.id == "p1" }.reactions.map { it.count to it.mine })
+        m.react(m.state.value.posts.first { it.id == "p1" }, org.famlogic.core.api.models.FeedReaction.Kind.like)
+        assertEquals("react p1 like false", b.log.last())
+        assertEquals(emptyList<Any>(), m.state.value.posts.first { it.id == "p1" }.reactions)
+        rule.onAllNodesWithText("Comment").assertCountEquals(3)
+
+    }
+
+    @Test fun noReactionOrCommentButtonsWithoutPermission() {
+        val m = model(FakeFeed(canInteract = false))
+        rule.setContent { FamTheme(UiPrefs()) { FeedScreen(m, {}, zone, { today }) } }
+        rule.waitForIdle()
+        rule.onAllNodesWithContentDescription("Like").assertCountEquals(0)
+        rule.onAllNodesWithText("Comment").assertCountEquals(0)
+    }
+
+    @Test fun commentsLoadOnDemandAreAddedAndRemoved() {
+        val b = FakeFeed()
+        val m = model(b)
+        val p1 = m.state.value.posts.first { it.id == "p1" }
+        m.toggleComments(p1)
+        assertEquals(listOf("Yum"), m.state.value.comments!!.map { it.text })
+        m.typeComment("Thanks!")
+        m.comment(p1)
+        assertEquals("comment p1 Thanks!", b.log.last())
+        assertEquals(1, m.state.value.posts.first { it.id == "p1" }.comments)
+        assertEquals("", m.state.value.commentText)
+        m.removeComment(p1, m.state.value.comments!!.first { it.id == "c1" })
+        assertEquals(listOf("Thanks!"), m.state.value.comments!!.map { it.text })
+        m.toggleComments(p1)
+        assertEquals(null, m.state.value.comments)
+    }
+
+    @Test fun reactionCountsFollowTheWeb() {
+        val k = org.famlogic.core.api.models.FeedReaction.Kind.like
+        val a = FeedWords.withReaction(emptyList(), k, true)
+        assertEquals(listOf(1 to true), a.map { it.count to it.mine })
+        assertEquals(emptyList<Any>(), FeedWords.withReaction(a, k, false))
+        assertEquals("Comment", FeedWords.commentsLabel(0))
+        assertEquals("1 comment", FeedWords.commentsLabel(1))
+        assertEquals("3 comments", FeedWords.commentsLabel(3))
     }
 }
