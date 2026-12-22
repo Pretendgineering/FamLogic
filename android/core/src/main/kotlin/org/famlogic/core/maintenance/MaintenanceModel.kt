@@ -13,7 +13,10 @@ import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.AddMaintenanceReadingRequest
 import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
 import org.famlogic.core.api.models.CreateMaintenanceRuleRequest
+import org.famlogic.core.api.models.FuelLog
+import org.famlogic.core.api.models.FuelInterval
 import org.famlogic.core.api.models.HomeFeature
+import org.famlogic.core.api.models.LogFillUpRequest
 import org.famlogic.core.api.models.SaveVehicleCardRequest
 import org.famlogic.core.api.models.VehicleCard
 import org.famlogic.core.api.models.VehicleCardField
@@ -36,6 +39,19 @@ import org.famlogic.core.tasks.newChangeId
 
 /** The same words as web/src/maintenance/Maintenance.svelte. */
 object MaintenanceWords {
+    /** "12 Dec to 20 Dec: 8.2 L/100 km over 540 km (2 fills)", with US mpg where the rate is per distance, as the web. */
+    fun fuelLine(iv: FuelInterval): String {
+        val mpg = if (iv.unit == FuelInterval.Unit.km && iv.rate > 0) String.format(java.util.Locale.US, "%.1f mpg (US), ", 235.215 / iv.rate) else ""
+        val per = if (iv.unit == FuelInterval.Unit.h) "h" else "100 km"
+        return "${iv.from} to ${iv.to}: $mpg${String.format(java.util.Locale.US, "%.1f", iv.rate)} L/$per over ${String.format(java.util.Locale.US, "%.0f", iv.distance)} ${iv.unit.value} (${iv.fills} fill${if (iv.fills == 1) "" else "s"})"
+    }
+
+    fun lastFill(log: FuelLog): String? {
+        val f = log.fills.lastOrNull() ?: return null
+        val unit = when (f.unit) { org.famlogic.core.api.models.FillUp.Unit.l -> "L"; org.famlogic.core.api.models.FillUp.Unit.gal_us -> "US gal"; else -> "UK gal" }
+        return "Last fill: ${f.date}, ${org.famlogic.core.recipes.RecipeWords.amount(f.quantity)} $unit" + if (f.full) "" else " (partial)"
+    }
+
     fun kind(k: MaintenanceAsset.Kind) = when (k) {
         MaintenanceAsset.Kind.home -> "Home"
         MaintenanceAsset.Kind.vehicle -> "Vehicle"
@@ -91,6 +107,9 @@ interface MaintenanceBackend {
     suspend fun documents(groupId: String, assetId: String, query: String): List<MaintenanceDocument> = emptyList()
     suspend fun addDocument(groupId: String, assetId: String, request: AddMaintenanceDocumentRequest): Unit = error("no server")
     /** The driver card of a vehicle, or null when this person has no access to cards (a separate permission). */
+    /** The fuel log of a vehicle, or null when this person has no access to fuel records (a separate permission). */
+    suspend fun fuel(groupId: String, assetId: String): FuelLog? = null
+    suspend fun logFill(groupId: String, assetId: String, request: LogFillUpRequest): Unit = error("no server")
     suspend fun card(groupId: String, assetId: String): VehicleCard? = null
     suspend fun saveCard(groupId: String, assetId: String, baseRevision: Int, fields: List<VehicleCardField>): VehicleCard = error("no server")
     suspend fun homeFeatures(groupId: String, assetId: String): List<HomeFeature> = emptyList()
@@ -113,6 +132,12 @@ class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest) { guarded { api.renewMaintenanceRenewal(groupId, assetId, renewalId, request) } }
     override suspend fun documents(groupId: String, assetId: String, query: String) = guarded { api.listMaintenanceDocuments(groupId, assetId, query.ifBlank { null }).documents }
     override suspend fun addDocument(groupId: String, assetId: String, request: AddMaintenanceDocumentRequest) { guarded { api.addMaintenanceDocument(groupId, assetId, request) } }
+    override suspend fun fuel(groupId: String, assetId: String): FuelLog? = try {
+        guarded { api.getFuelLog(groupId, assetId) }
+    } catch (e: ShellProblem) {
+        if (e.offline || e.signedOut) throw e else null
+    }
+    override suspend fun logFill(groupId: String, assetId: String, request: LogFillUpRequest) { guarded { api.logFillUp(groupId, assetId, request) } }
     override suspend fun card(groupId: String, assetId: String): VehicleCard? = try {
         guarded { api.getVehicleCard(groupId, assetId) }
     } catch (e: ShellProblem) {
@@ -150,6 +175,7 @@ sealed interface MaintenanceForm {
     data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "") : MaintenanceForm
     data class Renewal(val kind: AddMaintenanceRenewalRequest.Kind = AddMaintenanceRenewalRequest.Kind.registration, val title: String = "", val expires: String = "") : MaintenanceForm
     data class Renew(val renewal: MaintenanceRenewal, val expires: String = "") : MaintenanceForm
+    data class Fill(val quantity: String = "", val unit: LogFillUpRequest.Unit = LogFillUpRequest.Unit.l, val reading: String = "", val total: String = "", val full: Boolean = true) : MaintenanceForm
     data class Card(val revision: Int, val lines: List<VehicleCardField>) : MaintenanceForm
     data class Document(val category: AddMaintenanceDocumentRequest.Category = AddMaintenanceDocumentRequest.Category.manual, val title: String = "", val url: String = "") : MaintenanceForm
 }
@@ -166,6 +192,8 @@ data class MaintenanceState(
     val docQuery: String = "",
     /** A vehicle's driver card and glovebox sheet; null when there is none to show. [cardHeld] means it is the copy kept on this device because the server could not be reached. */
     val card: VehicleCard? = null,
+    /** A vehicle's fuel and mileage; null when there is none to show. */
+    val fuel: FuelLog? = null,
     val cardHeld: Boolean = false,
     val form: MaintenanceForm? = null,
     val busy: Boolean = false,
@@ -207,7 +235,8 @@ class MaintenanceModel(
             val rn = openId?.let { b.renewals(g, it) } ?: emptyList()
             val dc = openId?.let { b.documents(g, it, _state.value.docQuery.trim()) } ?: emptyList()
             val (cd, isHeld) = open?.let { loadCard(b, g, it.asset) } ?: (null to false)
-            _state.update { it.copy(loading = false, assets = list, detail = open, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
+            val fl = open?.let { loadFuel(b, g, it.asset) }
+            _state.update { it.copy(loading = false, assets = list, detail = open, fuel = fl, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loading = false) }
             problem(e, "Could not load maintenance.")
@@ -224,10 +253,15 @@ class MaintenanceModel(
                 val rn = b.renewals(g, a.id)
                 val dc = b.documents(g, a.id, "")
                 val (cd, isHeld) = loadCard(b, g, d.asset)
-                _state.update { it.copy(detail = d, features = f, renewals = rn, documents = dc, docQuery = "", card = cd, cardHeld = isHeld, error = "") }
+                val fl = loadFuel(b, g, d.asset)
+                _state.update { it.copy(detail = d, features = f, fuel = fl, renewals = rn, documents = dc, docQuery = "", card = cd, cardHeld = isHeld, error = "") }
             } catch (e: ShellProblem) { problem(e, "Could not open this.") }
         }
     }
+
+    /** Fuel has its own permission: no access, or no connection, simply shows no fuel section. */
+    private suspend fun loadFuel(b: MaintenanceBackend, g: String, a: MaintenanceAsset): FuelLog? =
+        if (a.kind != MaintenanceAsset.Kind.vehicle) null else try { b.fuel(g, a.id) } catch (e: ShellProblem) { null }
 
     /** The card has its own permission: no access simply shows no card. Offline, the on-card lines last seen on this device are shown. */
     private suspend fun loadCard(b: MaintenanceBackend, g: String, a: MaintenanceAsset): Pair<VehicleCard?, Boolean> {
@@ -243,7 +277,7 @@ class MaintenanceModel(
     }
 
     fun allAssets() {
-        _state.update { it.copy(detail = null, card = null, cardHeld = false, features = emptyList(), renewals = emptyList(), documents = emptyList(), docQuery = "") }
+        _state.update { it.copy(detail = null, card = null, fuel = null, cardHeld = false, features = emptyList(), renewals = emptyList(), documents = emptyList(), docQuery = "") }
         scope.launch { load() }
     }
 
@@ -270,6 +304,7 @@ class MaintenanceModel(
     fun startRenew(r: MaintenanceRenewal) = _state.update { it.copy(form = MaintenanceForm.Renew(r)) }
     fun startCard() { val c = _state.value.card ?: return; if (_state.value.cardHeld) return; _state.update { it.copy(form = MaintenanceForm.Card(c.revision, c.fields)) } }
     fun cardLines(f: (List<VehicleCardField>) -> List<VehicleCardField>) = _state.update { s -> val form = s.form; if (form is MaintenanceForm.Card) s.copy(form = form.copy(lines = f(form.lines))) else s }
+    fun startFill() = _state.update { it.copy(form = MaintenanceForm.Fill()) }
     fun startDocument() = _state.update { it.copy(form = MaintenanceForm.Document()) }
     fun typeDocQuery(q: String) = _state.update { it.copy(docQuery = q) }
 
@@ -295,6 +330,7 @@ class MaintenanceModel(
         is MaintenanceForm.Renewal -> f.title.isNotBlank() && f.expires.isNotBlank()
         is MaintenanceForm.Renew -> f.expires.isNotBlank()
         is MaintenanceForm.Card -> true
+        is MaintenanceForm.Fill -> (f.quantity.trim().toDoubleOrNull() ?: 0.0) > 0.0
         is MaintenanceForm.Document -> f.title.isNotBlank() && f.url.isNotBlank()
         is MaintenanceForm.Rule -> f.title.isNotBlank() && (f.everyDays.trim().toIntOrNull() != null || f.everyMeter.trim().toDoubleOrNull() != null)
         null -> false
@@ -328,6 +364,16 @@ class MaintenanceModel(
                     is MaintenanceForm.Reading -> b.addReading(g, assetId ?: return@launch, AddMaintenanceReadingRequest(f.meterId, f.value.trim().toDouble(), newChangeId(), if (f.baseline) true else null))
                     is MaintenanceForm.Renewal -> b.addRenewal(g, assetId ?: return@launch, AddMaintenanceRenewalRequest(f.kind, f.title.trim(), f.expires.trim(), newChangeId()))
                     is MaintenanceForm.Renew -> b.renew(g, assetId ?: return@launch, f.renewal.id, RenewMaintenanceRenewalRequest(f.renewal.revision, f.expires.trim(), newChangeId()))
+                    is MaintenanceForm.Fill -> {
+                        val meter = _state.value.detail?.asset?.meters?.firstOrNull()
+                        val reading = f.reading.trim().toDoubleOrNull()
+                        val total = Math.round((f.total.trim().toDoubleOrNull() ?: 0.0) * 100)
+                        b.logFill(g, assetId ?: return@launch, LogFillUpRequest(
+                            quantity = f.quantity.trim().toDouble(), unit = f.unit, full = f.full, changeId = newChangeId(),
+                            meter = if (meter != null && reading != null && reading > 0) meter.id else null, reading = if (meter != null && reading != null && reading > 0) reading else null,
+                            totalCents = if (total > 0) total else null, currency = if (total > 0) currency() else null,
+                        ))
+                    }
                     is MaintenanceForm.Card -> b.saveCard(g, assetId ?: return@launch, f.revision, f.lines.filter { it.label.isNotBlank() })
                     is MaintenanceForm.Document -> b.addDocument(g, assetId ?: return@launch, AddMaintenanceDocumentRequest(f.title.trim(), newChangeId(), f.category, url = f.url.trim()))
                     is MaintenanceForm.Rule -> b.addRule(g, assetId ?: return@launch, CreateMaintenanceRuleRequest(
