@@ -52,6 +52,9 @@ export type RoutineRun = components['schemas']['RoutineRun'];
 export type RoutineRunStep = components['schemas']['RoutineRunStep'];
 export type RoutineHelp = components['schemas']['RoutineHelp'];
 export type Tool = components['schemas']['Tool'];
+export type Timer = components['schemas']['Timer'];
+export type TimerPreset = components['schemas']['TimerPreset'];
+export type TimerResult = components['schemas']['TimerResult'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
@@ -305,5 +308,16 @@ export class Api {
   tools = (groupId: string) => this.call<{ tools: Tool[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tools`);
   setToolEnabled = (groupId: string, toolId: string, enabled: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}`, { enabled });
   setToolHidden = (groupId: string, toolId: string, hidden: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}/shortcut`, { hidden });
+  // Timers and stopwatches (S16).
+  private timerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timers`;
+  timers = (groupId: string) => this.call<{ timers: Timer[] }>('GET', this.timerPath(groupId));
+  createTimer = (groupId: string, body: { name: string; kind: 'timer' | 'stopwatch'; durationSecs?: number; shared?: boolean; nextId?: string }) => this.call<Timer>('POST', this.timerPath(groupId), body);
+  actOnTimer = (groupId: string, id: string, action: 'start' | 'pause' | 'resume' | 'reset' | 'cancel') => this.call<Timer>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/actions/${action}`);
+  lapTimer = (groupId: string, id: string) => this.call<Timer>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/laps`);
+  saveTimerResult = (groupId: string, id: string, note = '') => this.call<TimerResult>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/results`, { note });
+  shareTimer = (groupId: string, id: string, memberId: string, level: 'view' | 'manage' | 'none') => this.call<void>('PUT', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/shares/${encodeURIComponent(memberId)}`, { level });
+  timerPresets = (groupId: string) => this.call<{ presets: TimerPreset[] }>('GET', `${this.timerPath(groupId)}/presets`);
+  saveTimerPreset = (groupId: string, name: string, durationSecs: number) => this.call<TimerPreset>('POST', `${this.timerPath(groupId)}/presets`, { name, durationSecs });
+  deleteTimerPreset = (groupId: string, id: string) => this.call<void>('DELETE', `${this.timerPath(groupId)}/presets/${encodeURIComponent(id)}`);
   logout = () => this.call<void>('DELETE', '/v1/session');
 }
