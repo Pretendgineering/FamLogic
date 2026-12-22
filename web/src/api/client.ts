@@ -1,48 +1,52 @@
 // A thin client over the generated types in schema.gen.ts. Every call returns
 // the typed body, or throws an ApiError whose message is safe to show.
-import type { components } from './schema.gen';
+import type { components } from "./schema.gen";
 
-export type SetupStatus = components['schemas']['SetupStatus'];
-export type SetupRequest = components['schemas']['SetupRequest'];
-export type SetupResponse = components['schemas']['SetupResponse'];
-export type LoginRequest = components['schemas']['LoginRequest'];
-export type LoginResponse = components['schemas']['LoginResponse'];
-export type Me = components['schemas']['Me'];
-export type GroupMembership = components['schemas']['GroupMembership'];
-export type GroupList = components['schemas']['GroupList'];
-export type UnreadCounts = components['schemas']['UnreadCounts'];
-export type ChangeList = components['schemas']['ChangeList'];
-export type HomeLayout = components['schemas']['HomeLayout'];
-export type HomeItem = components['schemas']['HomeItem'];
-export type InvitationPreview = components['schemas']['InvitationPreview'];
-export type InvitationStatus = components['schemas']['InvitationStatus'];
-export type Invitation = components['schemas']['Invitation'];
-export type JoinResponse = components['schemas']['JoinWithInvitationResponse'];
-export type GroupPreset = components['schemas']['GroupPreset'];
-export type Member = components['schemas']['Member'];
-export type Task = components['schemas']['Task'];
-export type ChoreOccurrence = components['schemas']['ChoreOccurrence'];
-export type ChoreSettings = components['schemas']['ChoreSettings'];
-export type ChoreTrade = components['schemas']['ChoreTrade'];
-export type PendingChoreCredit = components['schemas']['PendingChoreCredit'];
-export type RewardItem = components['schemas']['RewardItem'];
-export type RewardEntry = components['schemas']['RewardEntry'];
-export type RewardRequest = components['schemas']['RewardRequest'];
-export type PermissionEntry = components['schemas']['PermissionEntry'];
-export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
-export type Calendar = components['schemas']['Calendar'];
-export type CalendarInvite = components['schemas']['CalendarInvite'];
-export type CalendarInvitation = components['schemas']['CalendarInvitation'];
-export type CalendarSource = components['schemas']['CalendarSource'];
-export type CalendarFeed = components['schemas']['CalendarFeed'];
-export type CalendarShareRule = components['schemas']['CalendarShareRule'];
-export type CalendarColor = Calendar['color'];
-export type CalendarEvent = components['schemas']['CalendarEvent'];
-export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
-export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
-export type CreateCalendarEventRequest = components['schemas']['CreateCalendarEventRequest'];
-export type EditCalendarEventRequest = components['schemas']['EditCalendarEventRequest'];
-export type HomeStarters = components['schemas']['HomeStarters'];
+export type SetupStatus = components["schemas"]["SetupStatus"];
+export type SetupRequest = components["schemas"]["SetupRequest"];
+export type SetupResponse = components["schemas"]["SetupResponse"];
+export type LoginRequest = components["schemas"]["LoginRequest"];
+export type LoginResponse = components["schemas"]["LoginResponse"];
+export type RecoveryKitStatus = components["schemas"]["RecoveryKitStatus"];
+export type Elevation = components["schemas"]["Elevation"];
+export type Me = components["schemas"]["Me"];
+export type GroupMembership = components["schemas"]["GroupMembership"];
+export type GroupList = components["schemas"]["GroupList"];
+export type UnreadCounts = components["schemas"]["UnreadCounts"];
+export type ChangeList = components["schemas"]["ChangeList"];
+export type HomeLayout = components["schemas"]["HomeLayout"];
+export type HomeItem = components["schemas"]["HomeItem"];
+export type InvitationPreview = components["schemas"]["InvitationPreview"];
+export type InvitationStatus = components["schemas"]["InvitationStatus"];
+export type Invitation = components["schemas"]["Invitation"];
+export type JoinResponse = components["schemas"]["JoinWithInvitationResponse"];
+export type GroupPreset = components["schemas"]["GroupPreset"];
+export type Member = components["schemas"]["Member"];
+export type Task = components["schemas"]["Task"];
+export type ChoreOccurrence = components["schemas"]["ChoreOccurrence"];
+export type ChoreSettings = components["schemas"]["ChoreSettings"];
+export type ChoreTrade = components["schemas"]["ChoreTrade"];
+export type PendingChoreCredit = components["schemas"]["PendingChoreCredit"];
+export type RewardItem = components["schemas"]["RewardItem"];
+export type RewardEntry = components["schemas"]["RewardEntry"];
+export type RewardRequest = components["schemas"]["RewardRequest"];
+export type PermissionEntry = components["schemas"]["PermissionEntry"];
+export type TaskTab = "tasks" | "checklists" | "chores" | "routines";
+export type Calendar = components["schemas"]["Calendar"];
+export type CalendarInvite = components["schemas"]["CalendarInvite"];
+export type CalendarInvitation = components["schemas"]["CalendarInvitation"];
+export type CalendarSource = components["schemas"]["CalendarSource"];
+export type CalendarFeed = components["schemas"]["CalendarFeed"];
+export type CalendarShareRule = components["schemas"]["CalendarShareRule"];
+export type CalendarColor = Calendar["color"];
+export type CalendarEvent = components["schemas"]["CalendarEvent"];
+export type CalendarOccurrence = components["schemas"]["CalendarOccurrence"];
+export type CalendarEventEdit = components["schemas"]["CalendarEventEdit"];
+export type CreateCalendarEventRequest =
+  components["schemas"]["CreateCalendarEventRequest"];
+export type EditCalendarEventRequest =
+  components["schemas"]["EditCalendarEventRequest"];
+export type HomeStarters = components["schemas"]["HomeStarters"];
 
 export class ApiError extends Error {
   constructor(
@@ -61,16 +65,27 @@ export class Api {
     private readonly token: () => string | null = () => null,
   ) {}
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+  private async call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
     const t = this.token();
-    if (t) headers['Authorization'] = `Bearer ${t}`;
+    if (t) headers["Authorization"] = `Bearer ${t}`;
     let res: Response;
     try {
-      res = await this.fetcher(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await this.fetcher(path, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
     } catch {
-      throw new ApiError('Cannot reach the server. Check the connection and try again.', 0);
+      throw new ApiError(
+        "Cannot reach the server. Check the connection and try again.",
+        0,
+      );
     }
     if (res.status === 204) return undefined as T;
     let data: unknown = null;
@@ -81,7 +96,7 @@ export class Api {
     }
     if (!res.ok) {
       const msg = (data as { error?: string } | null)?.error;
-      throw new ApiError(msg ?? 'Something went wrong.', res.status);
+      throw new ApiError(msg ?? "Something went wrong.", res.status);
     }
     return data as T;
   }
@@ -89,15 +104,18 @@ export class Api {
   private async fetchText(path: string): Promise<string> {
     const headers: Record<string, string> = {};
     const t = this.token();
-    if (t) headers['Authorization'] = `Bearer ${t}`;
+    if (t) headers["Authorization"] = `Bearer ${t}`;
     let res: Response;
     try {
-      res = await this.fetcher(path, { method: 'GET', headers });
+      res = await this.fetcher(path, { method: "GET", headers });
     } catch {
-      throw new ApiError('Cannot reach the server. Check the connection and try again.', 0);
+      throw new ApiError(
+        "Cannot reach the server. Check the connection and try again.",
+        0,
+      );
     }
     if (!res.ok) {
-      let msg = 'Something went wrong.';
+      let msg = "Something went wrong.";
       try {
         msg = ((await res.json()) as { error?: string }).error ?? msg;
       } catch {
@@ -108,125 +126,622 @@ export class Api {
     return res.text();
   }
 
-  setupStatus = () => this.call<SetupStatus>('GET', '/v1/setup');
-  setup = (r: SetupRequest) => this.call<SetupResponse>('POST', '/v1/setup', r);
-  login = (r: LoginRequest) => this.call<LoginResponse>('POST', '/v1/session', r);
-  me = () => this.call<Me>('GET', '/v1/me');
-  groups = () => this.call<GroupList>('GET', '/v1/groups');
-  createGroup = (name: string, displayName: string) => this.call<GroupMembership>('POST', '/v1/groups', { name, displayName });
-  unread = () => this.call<UnreadCounts>('GET', '/v1/unread');
-  openGroup = (groupId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/open`);
-  groupChanges = (groupId: string, after: number) => this.call<ChangeList>('GET', `/v1/groups/${encodeURIComponent(groupId)}/changes?after=${after}`);
+  setupStatus = () => this.call<SetupStatus>("GET", "/v1/setup");
+  setup = (r: SetupRequest) => this.call<SetupResponse>("POST", "/v1/setup", r);
+  elevate = (password: string, groupId: string) =>
+    this.call<Elevation>("POST", "/v1/session/elevate", { password, groupId });
+  recoveryKitStatus = () =>
+    this.call<RecoveryKitStatus>("GET", "/v1/recovery-kit");
+  exportRecoveryKit = (passphrase: string) =>
+    this.call<{ file: string }>("POST", "/v1/recovery-kit", { passphrase });
+  confirmRecoveryKit = (file: string, passphrase: string) =>
+    this.call<RecoveryKitStatus>("POST", "/v1/recovery-kit/confirm", {
+      file,
+      passphrase,
+    });
+  login = (r: LoginRequest) =>
+    this.call<LoginResponse>("POST", "/v1/session", r);
+  me = () => this.call<Me>("GET", "/v1/me");
+  groups = () => this.call<GroupList>("GET", "/v1/groups");
+  createGroup = (name: string, displayName: string) =>
+    this.call<GroupMembership>("POST", "/v1/groups", { name, displayName });
+  unread = () => this.call<UnreadCounts>("GET", "/v1/unread");
+  openGroup = (groupId: string) =>
+    this.call<void>("POST", `/v1/groups/${encodeURIComponent(groupId)}/open`);
+  groupChanges = (groupId: string, after: number) =>
+    this.call<ChangeList>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/changes?after=${after}`,
+    );
   /** My saved Home for one surface and mode, or null when none was ever saved. */
-  async getHome(groupId: string, surface: string, mode: string): Promise<HomeLayout | null> {
+  async getHome(
+    groupId: string,
+    surface: string,
+    mode: string,
+  ): Promise<HomeLayout | null> {
     try {
-      return await this.call<HomeLayout>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`);
+      return await this.call<HomeLayout>(
+        "GET",
+        `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`,
+      );
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;
     }
   }
-  homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
-  putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[] }) =>
-    this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
-  calendars = (groupId: string) => this.call<{ calendars: Calendar[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars`);
-  createCalendar = (groupId: string, body: components['schemas']['CreateCalendarRequest']) => this.call<Calendar>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars`, body);
+  homeStarters = (groupId: string) =>
+    this.call<HomeStarters>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/home/starters`,
+    );
+  putHome = (
+    groupId: string,
+    surface: string,
+    mode: string,
+    body: {
+      baseVersion: number;
+      columns: number;
+      pageRows: number;
+      items: HomeItem[];
+    },
+  ) =>
+    this.call<HomeLayout>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`,
+      body,
+    );
+  calendars = (groupId: string) =>
+    this.call<{ calendars: Calendar[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars`,
+    );
+  createCalendar = (
+    groupId: string,
+    body: components["schemas"]["CreateCalendarRequest"],
+  ) =>
+    this.call<Calendar>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars`,
+      body,
+    );
   calendarOccurrences = (groupId: string, from: string, to: string) =>
-    this.call<{ occurrences: CalendarOccurrence[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/occurrences?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-  calendarSharing = (groupId: string, calendarId: string) => this.call<{ rules: CalendarShareRule[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`);
-  setCalendarSharing = (groupId: string, calendarId: string, rules: CalendarShareRule[], changeId: string) =>
-    this.call<Calendar>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`, { rules, changeId });
-  eventInvites = (groupId: string, eventId: string) => this.call<{ invites: CalendarInvite[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`);
-  setEventInvites = (groupId: string, eventId: string, invites: { member: string; required: boolean }[]) =>
-    this.call<{ invites: CalendarInvite[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`, { invites });
-  answerInvite = (groupId: string, eventId: string, body: { response: CalendarInvite['response']; guests?: number; occurrence?: string }) =>
-    this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp`, body);
-  calendarInvitations = (groupId: string) => this.call<{ invitations: CalendarInvitation[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/invitations`);
-  eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
-  calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
-  deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
-  followCalendar = (groupId: string, body: { name: string; url: string; zone?: string; color?: string; changeId: string }) =>
-    this.call<{ calendar: Calendar; source: CalendarSource }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendar/sources`, body);
-  calendarSource = (groupId: string, calendarId: string) => this.call<CalendarSource>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`);
-  refreshCalendarSource = (groupId: string, calendarId: string) => this.call<CalendarSource>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`);
-  calendarFeeds = (groupId: string) => this.call<{ feeds: CalendarFeed[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`);
+    this.call<{ occurrences: CalendarOccurrence[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/occurrences?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    );
+  calendarSharing = (groupId: string, calendarId: string) =>
+    this.call<{ rules: CalendarShareRule[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`,
+    );
+  setCalendarSharing = (
+    groupId: string,
+    calendarId: string,
+    rules: CalendarShareRule[],
+    changeId: string,
+  ) =>
+    this.call<Calendar>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`,
+      { rules, changeId },
+    );
+  eventInvites = (groupId: string, eventId: string) =>
+    this.call<{ invites: CalendarInvite[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`,
+    );
+  setEventInvites = (
+    groupId: string,
+    eventId: string,
+    invites: { member: string; required: boolean }[],
+  ) =>
+    this.call<{ invites: CalendarInvite[] }>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`,
+      { invites },
+    );
+  answerInvite = (
+    groupId: string,
+    eventId: string,
+    body: {
+      response: CalendarInvite["response"];
+      guests?: number;
+      occurrence?: string;
+    },
+  ) =>
+    this.call<void>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp`,
+      body,
+    );
+  calendarInvitations = (groupId: string) =>
+    this.call<{ invitations: CalendarInvitation[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/invitations`,
+    );
+  eventIcs = (groupId: string, eventId: string) =>
+    this.fetchText(
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`,
+    );
+  calendarIcs = (groupId: string, calendarId: string) =>
+    this.fetchText(
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`,
+    );
+  deleteCalendar = (groupId: string, calendarId: string) =>
+    this.call<void>(
+      "DELETE",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`,
+    );
+  followCalendar = (
+    groupId: string,
+    body: {
+      name: string;
+      url: string;
+      zone?: string;
+      color?: string;
+      changeId: string;
+    },
+  ) =>
+    this.call<{ calendar: Calendar; source: CalendarSource }>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/sources`,
+      body,
+    );
+  calendarSource = (groupId: string, calendarId: string) =>
+    this.call<CalendarSource>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`,
+    );
+  refreshCalendarSource = (groupId: string, calendarId: string) =>
+    this.call<CalendarSource>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/source`,
+    );
+  calendarFeeds = (groupId: string) =>
+    this.call<{ feeds: CalendarFeed[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`,
+    );
   createCalendarFeed = (groupId: string, name: string, calendarId?: string) =>
-    this.call<{ feed: CalendarFeed; path: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`, { name, ...(calendarId ? { calendarId } : {}) });
-  revokeCalendarFeed = (groupId: string, feedId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds/${encodeURIComponent(feedId)}`);
-  calendarLayers = (groupId: string) => this.call<{ hidden: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`);
-  setCalendarLayers = (groupId: string, hidden: string[]) => this.call<{ hidden: string[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`, { hidden });
-  calendarEvent = (groupId: string, eventId: string) => this.call<CalendarEvent>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);
-  createCalendarEvent = (groupId: string, body: CreateCalendarEventRequest) => this.call<CalendarEvent>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events`, body);
-  editCalendarEvent = (groupId: string, eventId: string, body: EditCalendarEventRequest) => this.call<CalendarEventEdit>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`, body);
-  previewCalendarEventEdit = (groupId: string, eventId: string, body: EditCalendarEventRequest) => this.call<{ dropped: string[] }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/impact`, body);
-  deleteCalendarEvent = (groupId: string, eventId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`);
-  members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
-  async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
+    this.call<{ feed: CalendarFeed; path: string }>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds`,
+      { name, ...(calendarId ? { calendarId } : {}) },
+    );
+  revokeCalendarFeed = (groupId: string, feedId: string) =>
+    this.call<void>(
+      "DELETE",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/feeds/${encodeURIComponent(feedId)}`,
+    );
+  calendarLayers = (groupId: string) =>
+    this.call<{ hidden: string[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`,
+    );
+  setCalendarLayers = (groupId: string, hidden: string[]) =>
+    this.call<{ hidden: string[] }>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/calendar/layers`,
+      { hidden },
+    );
+  calendarEvent = (groupId: string, eventId: string) =>
+    this.call<CalendarEvent>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`,
+    );
+  createCalendarEvent = (groupId: string, body: CreateCalendarEventRequest) =>
+    this.call<CalendarEvent>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/events`,
+      body,
+    );
+  editCalendarEvent = (
+    groupId: string,
+    eventId: string,
+    body: EditCalendarEventRequest,
+  ) =>
+    this.call<CalendarEventEdit>(
+      "PATCH",
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`,
+      body,
+    );
+  previewCalendarEventEdit = (
+    groupId: string,
+    eventId: string,
+    body: EditCalendarEventRequest,
+  ) =>
+    this.call<{ dropped: string[] }>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/impact`,
+      body,
+    );
+  deleteCalendarEvent = (groupId: string, eventId: string) =>
+    this.call<void>(
+      "DELETE",
+      `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}`,
+    );
+  members = (groupId: string) =>
+    this.call<{ members: Member[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/members`,
+    );
+  async getMemberHome(
+    groupId: string,
+    membershipId: string,
+    surface: string,
+    mode: string,
+  ): Promise<HomeLayout | null> {
     try {
-      return await this.call<HomeLayout>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/home?surface=${surface}&mode=${mode}`);
+      return await this.call<HomeLayout>(
+        "GET",
+        `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/home?surface=${surface}&mode=${mode}`,
+      );
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;
     }
   }
-  putMemberHome = (groupId: string, membershipId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; locked: boolean }) =>
-    this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/home?surface=${surface}&mode=${mode}`, body);
-  tasks = (groupId: string, tab: TaskTab) => this.call<{ tasks: Task[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks?tab=${tab}`);
-  createTask = (groupId: string, body: components['schemas']['CreateTaskRequest']) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks`, body);
-  editTask = (groupId: string, taskId: string, body: components['schemas']['EditTaskRequest']) => this.call<Task>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`, body);
-  completeTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/complete`, { baseRevision, changeId });
-  reopenTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/reopen`, { baseRevision, changeId });
-  assignTask = (groupId: string, taskId: string, baseRevision: number, changeId: string, assignees: string[]) => this.call<Task>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/assignees`, { baseRevision, changeId, assignees });
-  setTaskPrerequisites = (groupId: string, taskId: string, baseRevision: number, changeId: string, prerequisites: string[]) => this.call<Task>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/prerequisites`, { baseRevision, changeId, prerequisites });
-  setTaskItem = (groupId: string, taskId: string, itemId: string, baseRevision: number, changeId: string, done: boolean) => this.call<Task>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/items/${encodeURIComponent(itemId)}`, { baseRevision, changeId, done });
-  uncheckAllTaskItems = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/uncheck-all`, { baseRevision, changeId });
-  convertTask = (groupId: string, taskId: string, body: components['schemas']['ConvertTaskRequest']) => this.call<components['schemas']['ConvertTaskResult']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/convert`, body);
-  taskVersions = (groupId: string, taskId: string) => this.call<components['schemas']['TaskVersionList']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/versions`);
-  restoreTaskVersion = (groupId: string, taskId: string, revision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/versions/${revision}/restore`, { changeId });
-  deleteTask = (groupId: string, taskId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`);
-  restoreTask = (groupId: string, taskId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/restore`);
-  previewInvitation = (token: string) => this.call<InvitationPreview>('POST', '/v1/invitations/preview', { token });
-  joinWithInvitation = (r: components['schemas']['JoinWithInvitationRequest']) => this.call<JoinResponse>('POST', '/v1/invitations/join', r);
-  acceptInvitation = (token: string, displayName: string) => this.call<GroupMembership>('POST', '/v1/invitations/accept', { token, displayName });
-  createInvitation = (groupId: string, opts: { preset?: string; needsApproval?: boolean } = {}) => this.call<Invitation>('POST', `/v1/groups/${encodeURIComponent(groupId)}/invitations`, opts);
-  approveMember = (groupId: string, membershipId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/suspension`, { suspended: false, confirmed: true });
-  removeMember = (groupId: string, membershipId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}`);
-  invitations = (groupId: string) => this.call<{ invitations: InvitationStatus[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/invitations`);
-  revokeInvitation = (invitationId: string) => this.call<void>('DELETE', `/v1/invitations/${encodeURIComponent(invitationId)}`);
-  presets = (groupId: string) => this.call<{ presets: GroupPreset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/presets`);
-  setMemberPreset = (groupId: string, membershipId: string, preset: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/preset`, { preset });
+  putMemberHome = (
+    groupId: string,
+    membershipId: string,
+    surface: string,
+    mode: string,
+    body: {
+      baseVersion: number;
+      columns: number;
+      pageRows: number;
+      items: HomeItem[];
+      locked: boolean;
+    },
+  ) =>
+    this.call<HomeLayout>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/home?surface=${surface}&mode=${mode}`,
+      body,
+    );
+  tasks = (groupId: string, tab: TaskTab) =>
+    this.call<{ tasks: Task[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks?tab=${tab}`,
+    );
+  createTask = (
+    groupId: string,
+    body: components["schemas"]["CreateTaskRequest"],
+  ) =>
+    this.call<Task>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks`,
+      body,
+    );
+  editTask = (
+    groupId: string,
+    taskId: string,
+    body: components["schemas"]["EditTaskRequest"],
+  ) =>
+    this.call<Task>(
+      "PATCH",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`,
+      body,
+    );
+  completeTask = (
+    groupId: string,
+    taskId: string,
+    baseRevision: number,
+    changeId: string,
+  ) =>
+    this.call<Task>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/complete`,
+      { baseRevision, changeId },
+    );
+  reopenTask = (
+    groupId: string,
+    taskId: string,
+    baseRevision: number,
+    changeId: string,
+  ) =>
+    this.call<Task>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/reopen`,
+      { baseRevision, changeId },
+    );
+  assignTask = (
+    groupId: string,
+    taskId: string,
+    baseRevision: number,
+    changeId: string,
+    assignees: string[],
+  ) =>
+    this.call<Task>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/assignees`,
+      { baseRevision, changeId, assignees },
+    );
+  setTaskPrerequisites = (
+    groupId: string,
+    taskId: string,
+    baseRevision: number,
+    changeId: string,
+    prerequisites: string[],
+  ) =>
+    this.call<Task>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/prerequisites`,
+      { baseRevision, changeId, prerequisites },
+    );
+  setTaskItem = (
+    groupId: string,
+    taskId: string,
+    itemId: string,
+    baseRevision: number,
+    changeId: string,
+    done: boolean,
+  ) =>
+    this.call<Task>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/items/${encodeURIComponent(itemId)}`,
+      { baseRevision, changeId, done },
+    );
+  uncheckAllTaskItems = (
+    groupId: string,
+    taskId: string,
+    baseRevision: number,
+    changeId: string,
+  ) =>
+    this.call<Task>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/uncheck-all`,
+      { baseRevision, changeId },
+    );
+  convertTask = (
+    groupId: string,
+    taskId: string,
+    body: components["schemas"]["ConvertTaskRequest"],
+  ) =>
+    this.call<components["schemas"]["ConvertTaskResult"]>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/convert`,
+      body,
+    );
+  taskVersions = (groupId: string, taskId: string) =>
+    this.call<components["schemas"]["TaskVersionList"]>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/versions`,
+    );
+  restoreTaskVersion = (
+    groupId: string,
+    taskId: string,
+    revision: number,
+    changeId: string,
+  ) =>
+    this.call<Task>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/versions/${revision}/restore`,
+      { changeId },
+    );
+  deleteTask = (groupId: string, taskId: string) =>
+    this.call<void>(
+      "DELETE",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`,
+    );
+  restoreTask = (groupId: string, taskId: string) =>
+    this.call<void>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/restore`,
+    );
+  previewInvitation = (token: string) =>
+    this.call<InvitationPreview>("POST", "/v1/invitations/preview", { token });
+  joinWithInvitation = (
+    r: components["schemas"]["JoinWithInvitationRequest"],
+  ) => this.call<JoinResponse>("POST", "/v1/invitations/join", r);
+  acceptInvitation = (token: string, displayName: string) =>
+    this.call<GroupMembership>("POST", "/v1/invitations/accept", {
+      token,
+      displayName,
+    });
+  createInvitation = (
+    groupId: string,
+    opts: { preset?: string; needsApproval?: boolean } = {},
+  ) =>
+    this.call<Invitation>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(groupId)}/invitations`,
+      opts,
+    );
+  approveMember = (groupId: string, membershipId: string) =>
+    this.call<void>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/suspension`,
+      { suspended: false, confirmed: true },
+    );
+  removeMember = (groupId: string, membershipId: string) =>
+    this.call<void>(
+      "DELETE",
+      `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}`,
+    );
+  invitations = (groupId: string) =>
+    this.call<{ invitations: InvitationStatus[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/invitations`,
+    );
+  revokeInvitation = (invitationId: string) =>
+    this.call<void>(
+      "DELETE",
+      `/v1/invitations/${encodeURIComponent(invitationId)}`,
+    );
+  presets = (groupId: string) =>
+    this.call<{ presets: GroupPreset[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/presets`,
+    );
+  setMemberPreset = (groupId: string, membershipId: string, preset: string) =>
+    this.call<void>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/preset`,
+      { preset },
+    );
   // Chores (S14): occurrences, settings, approvals and trades.
-  private chores = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/chores`;
-  choreOccurrences = (groupId: string, tab: 'open' | 'done', mine = false) =>
-    this.call<{ occurrences: ChoreOccurrence[] }>('GET', `${this.chores(groupId)}/occurrences?tab=${tab}${mine ? '&mine=true' : ''}`);
-  completeChore = (groupId: string, occId: string, changeId: string, note?: string) =>
-    this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/complete`, { changeId, note });
-  undoChore = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/undo`);
-  claimChore = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/claim`);
-  releaseChore = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/release`);
-  skipChore = (groupId: string, occId: string, reason: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/skip`, { reason });
-  choreSettings = (groupId: string, taskId: string) => this.call<ChoreSettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/chore`);
-  saveChoreSettings = (groupId: string, taskId: string, body: ChoreSettings) => this.call<ChoreSettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/chore`, body);
-  pendingChoreCredits = (groupId: string) => this.call<{ credits: PendingChoreCredit[] }>('GET', `${this.chores(groupId)}/pending`);
-  approveChoreCredit = (groupId: string, occId: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/approve`);
-  declineChoreCredit = (groupId: string, occId: string, reason: string) => this.call<ChoreOccurrence>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/decline`, { reason });
-  choreTrades = (groupId: string) => this.call<{ trades: ChoreTrade[] }>('GET', `${this.chores(groupId)}/trades`);
-  offerChoreTrade = (groupId: string, occId: string, body: { recipient: string; amount?: number; note?: string; changeId: string }) =>
-    this.call<ChoreTrade>('POST', `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/trade`, body);
-  answerChoreTrade = (groupId: string, tradeId: string, action: 'accept' | 'decline' | 'withdraw' | 'approve', ) =>
-    this.call<ChoreTrade>('POST', `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/${action}`);
-  rejectChoreTrade = (groupId: string, tradeId: string, reason: string) => this.call<ChoreTrade>('POST', `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/reject`, { reason });
+  private chores = (groupId: string) =>
+    `/v1/groups/${encodeURIComponent(groupId)}/chores`;
+  choreOccurrences = (groupId: string, tab: "open" | "done", mine = false) =>
+    this.call<{ occurrences: ChoreOccurrence[] }>(
+      "GET",
+      `${this.chores(groupId)}/occurrences?tab=${tab}${mine ? "&mine=true" : ""}`,
+    );
+  completeChore = (
+    groupId: string,
+    occId: string,
+    changeId: string,
+    note?: string,
+  ) =>
+    this.call<ChoreOccurrence>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/complete`,
+      { changeId, note },
+    );
+  undoChore = (groupId: string, occId: string) =>
+    this.call<ChoreOccurrence>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/undo`,
+    );
+  claimChore = (groupId: string, occId: string) =>
+    this.call<ChoreOccurrence>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/claim`,
+    );
+  releaseChore = (groupId: string, occId: string) =>
+    this.call<ChoreOccurrence>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/release`,
+    );
+  skipChore = (groupId: string, occId: string, reason: string) =>
+    this.call<ChoreOccurrence>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/skip`,
+      { reason },
+    );
+  choreSettings = (groupId: string, taskId: string) =>
+    this.call<ChoreSettings>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/chore`,
+    );
+  saveChoreSettings = (groupId: string, taskId: string, body: ChoreSettings) =>
+    this.call<ChoreSettings>(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/chore`,
+      body,
+    );
+  pendingChoreCredits = (groupId: string) =>
+    this.call<{ credits: PendingChoreCredit[] }>(
+      "GET",
+      `${this.chores(groupId)}/pending`,
+    );
+  approveChoreCredit = (groupId: string, occId: string) =>
+    this.call<ChoreOccurrence>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/approve`,
+    );
+  declineChoreCredit = (groupId: string, occId: string, reason: string) =>
+    this.call<ChoreOccurrence>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/decline`,
+      { reason },
+    );
+  choreTrades = (groupId: string) =>
+    this.call<{ trades: ChoreTrade[] }>(
+      "GET",
+      `${this.chores(groupId)}/trades`,
+    );
+  offerChoreTrade = (
+    groupId: string,
+    occId: string,
+    body: {
+      recipient: string;
+      amount?: number;
+      note?: string;
+      changeId: string;
+    },
+  ) =>
+    this.call<ChoreTrade>(
+      "POST",
+      `${this.chores(groupId)}/occurrences/${encodeURIComponent(occId)}/trade`,
+      body,
+    );
+  answerChoreTrade = (
+    groupId: string,
+    tradeId: string,
+    action: "accept" | "decline" | "withdraw" | "approve",
+  ) =>
+    this.call<ChoreTrade>(
+      "POST",
+      `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/${action}`,
+    );
+  rejectChoreTrade = (groupId: string, tradeId: string, reason: string) =>
+    this.call<ChoreTrade>(
+      "POST",
+      `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/reject`,
+      { reason },
+    );
   // Rewards and stars (S14).
-  private rewards = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/rewards`;
-  permissions = (groupId: string, membershipId: string) => this.call<{ entries: PermissionEntry[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/permissions`);
-  rewardCatalog = (groupId: string) => this.call<{ items: RewardItem[] }>('GET', `${this.rewards(groupId)}/catalog`);
-  addReward = (groupId: string, body: { title: string; cost: number; approval?: 'required' | 'none' }) => this.call<RewardItem>('POST', `${this.rewards(groupId)}/catalog`, body);
-  retireReward = (groupId: string, itemId: string) => this.call<void>('DELETE', `${this.rewards(groupId)}/catalog/${encodeURIComponent(itemId)}`);
-  starLedger = (groupId: string, member = '') => this.call<{ memberId: string; balance: number; entries: RewardEntry[] }>('GET', `${this.rewards(groupId)}/ledger${member ? `?member=${encodeURIComponent(member)}` : ''}`);
-  adjustStars = (groupId: string, body: { memberId: string; amount: number; reason: string; changeId: string }) => this.call<RewardEntry>('POST', `${this.rewards(groupId)}/adjust`, body);
-  rewardRequests = (groupId: string) => this.call<{ requests: RewardRequest[] }>('GET', `${this.rewards(groupId)}/requests`);
-  requestReward = (groupId: string, itemId: string, changeId: string) => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests`, { itemId, changeId });
-  answerRewardRequest = (groupId: string, id: string, action: 'approve' | 'cancel') => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/${action}`);
-  declineRewardRequest = (groupId: string, id: string, reason: string) => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/decline`, { reason });
-  logout = () => this.call<void>('DELETE', '/v1/session');
+  private rewards = (groupId: string) =>
+    `/v1/groups/${encodeURIComponent(groupId)}/rewards`;
+  permissions = (groupId: string, membershipId: string) =>
+    this.call<{ entries: PermissionEntry[] }>(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/permissions`,
+    );
+  rewardCatalog = (groupId: string) =>
+    this.call<{ items: RewardItem[] }>(
+      "GET",
+      `${this.rewards(groupId)}/catalog`,
+    );
+  addReward = (
+    groupId: string,
+    body: { title: string; cost: number; approval?: "required" | "none" },
+  ) => this.call<RewardItem>("POST", `${this.rewards(groupId)}/catalog`, body);
+  retireReward = (groupId: string, itemId: string) =>
+    this.call<void>(
+      "DELETE",
+      `${this.rewards(groupId)}/catalog/${encodeURIComponent(itemId)}`,
+    );
+  starLedger = (groupId: string, member = "") =>
+    this.call<{ memberId: string; balance: number; entries: RewardEntry[] }>(
+      "GET",
+      `${this.rewards(groupId)}/ledger${member ? `?member=${encodeURIComponent(member)}` : ""}`,
+    );
+  adjustStars = (
+    groupId: string,
+    body: {
+      memberId: string;
+      amount: number;
+      reason: string;
+      changeId: string;
+    },
+  ) => this.call<RewardEntry>("POST", `${this.rewards(groupId)}/adjust`, body);
+  rewardRequests = (groupId: string) =>
+    this.call<{ requests: RewardRequest[] }>(
+      "GET",
+      `${this.rewards(groupId)}/requests`,
+    );
+  requestReward = (groupId: string, itemId: string, changeId: string) =>
+    this.call<RewardRequest>("POST", `${this.rewards(groupId)}/requests`, {
+      itemId,
+      changeId,
+    });
+  answerRewardRequest = (
+    groupId: string,
+    id: string,
+    action: "approve" | "cancel",
+  ) =>
+    this.call<RewardRequest>(
+      "POST",
+      `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/${action}`,
+    );
+  declineRewardRequest = (groupId: string, id: string, reason: string) =>
+    this.call<RewardRequest>(
+      "POST",
+      `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/decline`,
+      { reason },
+    );
+  logout = () => this.call<void>("DELETE", "/v1/session");
 }
