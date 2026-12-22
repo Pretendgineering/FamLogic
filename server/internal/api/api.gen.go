@@ -2383,21 +2383,111 @@ func (e TimerState) Valid() bool {
 	}
 }
 
+// Defines values for TrackerAudience.
+const (
+	TrackerAudienceGroup   TrackerAudience = "group"
+	TrackerAudiencePrivate TrackerAudience = "private"
+)
+
+// Valid indicates whether the value is a known member of the TrackerAudience enum.
+func (e TrackerAudience) Valid() bool {
+	switch e {
+	case TrackerAudienceGroup:
+		return true
+	case TrackerAudiencePrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerDirection.
+const (
+	TrackerDirectionDown TrackerDirection = "down"
+	TrackerDirectionUp   TrackerDirection = "up"
+)
+
+// Valid indicates whether the value is a known member of the TrackerDirection enum.
+func (e TrackerDirection) Valid() bool {
+	switch e {
+	case TrackerDirectionDown:
+		return true
+	case TrackerDirectionUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerKind.
+const (
+	TrackerKindCount TrackerKind = "count"
+	TrackerKindLevel TrackerKind = "level"
+)
+
+// Valid indicates whether the value is a known member of the TrackerKind enum.
+func (e TrackerKind) Valid() bool {
+	switch e {
+	case TrackerKindCount:
+		return true
+	case TrackerKindLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerRequestDirection.
+const (
+	TrackerRequestDirectionDown TrackerRequestDirection = "down"
+	TrackerRequestDirectionUp   TrackerRequestDirection = "up"
+)
+
+// Valid indicates whether the value is a known member of the TrackerRequestDirection enum.
+func (e TrackerRequestDirection) Valid() bool {
+	switch e {
+	case TrackerRequestDirectionDown:
+		return true
+	case TrackerRequestDirectionUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerRequestKind.
+const (
+	TrackerRequestKindCount TrackerRequestKind = "count"
+	TrackerRequestKindLevel TrackerRequestKind = "level"
+)
+
+// Valid indicates whether the value is a known member of the TrackerRequestKind enum.
+func (e TrackerRequestKind) Valid() bool {
+	switch e {
+	case TrackerRequestKindCount:
+		return true
+	case TrackerRequestKindLevel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WakeStateState.
 const (
-	Nearly WakeStateState = "nearly"
-	Stay   WakeStateState = "stay"
-	Up     WakeStateState = "up"
+	WakeStateStateNearly WakeStateState = "nearly"
+	WakeStateStateStay   WakeStateState = "stay"
+	WakeStateStateUp     WakeStateState = "up"
 )
 
 // Valid indicates whether the value is a known member of the WakeStateState enum.
 func (e WakeStateState) Valid() bool {
 	switch e {
-	case Nearly:
+	case WakeStateStateNearly:
 		return true
-	case Stay:
+	case WakeStateStateStay:
 		return true
-	case Up:
+	case WakeStateStateUp:
 		return true
 	default:
 		return false
@@ -6117,6 +6207,77 @@ type TotpStatus struct {
 	Enabled   bool `json:"enabled"`
 }
 
+// Tracker defines model for Tracker.
+type Tracker struct {
+	Audience  TrackerAudience  `json:"audience"`
+	CanAdd    bool             `json:"canAdd"`
+	CanEdit   bool             `json:"canEdit"`
+	Current   float64          `json:"current"`
+	Deadline  *string          `json:"deadline,omitempty"`
+	Direction TrackerDirection `json:"direction"`
+	Entries   []TrackerEntry   `json:"entries"`
+
+	// Fraction From 0 to 1 when there is a target.
+	Fraction *float64    `json:"fraction,omitempty"`
+	Id       string      `json:"id"`
+	Kind     TrackerKind `json:"kind"`
+	Name     string      `json:"name"`
+	OwnerId  string      `json:"ownerId"`
+	Reached  bool        `json:"reached"`
+
+	// Streak Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss.
+	Streak int      `json:"streak"`
+	Target *float64 `json:"target,omitempty"`
+	Unit   string   `json:"unit"`
+}
+
+// TrackerAudience defines model for Tracker.Audience.
+type TrackerAudience string
+
+// TrackerDirection defines model for Tracker.Direction.
+type TrackerDirection string
+
+// TrackerKind defines model for Tracker.Kind.
+type TrackerKind string
+
+// TrackerEntry defines model for TrackerEntry.
+type TrackerEntry struct {
+	By    string  `json:"by"`
+	Day   string  `json:"day"`
+	Id    string  `json:"id"`
+	Note  *string `json:"note,omitempty"`
+	Value float64 `json:"value"`
+}
+
+// TrackerEntryRequest defines model for TrackerEntryRequest.
+type TrackerEntryRequest struct {
+	Day   *string `json:"day,omitempty"`
+	Note  *string `json:"note,omitempty"`
+	Value float64 `json:"value"`
+}
+
+// TrackerList defines model for TrackerList.
+type TrackerList struct {
+	Trackers []Tracker `json:"trackers"`
+}
+
+// TrackerRequest defines model for TrackerRequest.
+type TrackerRequest struct {
+	Deadline  *string                  `json:"deadline,omitempty"`
+	Direction *TrackerRequestDirection `json:"direction,omitempty"`
+	Kind      TrackerRequestKind       `json:"kind"`
+	Name      string                   `json:"name"`
+	Shared    *bool                    `json:"shared,omitempty"`
+	Target    *float64                 `json:"target,omitempty"`
+	Unit      *string                  `json:"unit,omitempty"`
+}
+
+// TrackerRequestDirection defines model for TrackerRequest.Direction.
+type TrackerRequestDirection string
+
+// TrackerRequestKind defines model for TrackerRequest.Kind.
+type TrackerRequestKind string
+
 // UnreadCounts defines model for UnreadCounts.
 type UnreadCounts struct {
 	// Counts Unread count by group id.
@@ -6672,6 +6833,15 @@ type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
+
+// CreateTrackerJSONRequestBody defines body for CreateTracker for application/json ContentType.
+type CreateTrackerJSONRequestBody = TrackerRequest
+
+// UpdateTrackerJSONRequestBody defines body for UpdateTracker for application/json ContentType.
+type UpdateTrackerJSONRequestBody = TrackerRequest
+
+// AddTrackerEntryJSONRequestBody defines body for AddTrackerEntry for application/json ContentType.
+type AddTrackerEntryJSONRequestBody = TrackerEntryRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest
