@@ -266,6 +266,9 @@ func Handler(d Deps) http.Handler {
 		if d.Launcher != nil && d.Groups != nil {
 			launcherRoutes(mux, d.Identity, d.Groups, d.Launcher)
 		}
+		if d.Displays != nil {
+			displayScreenRoutes(mux, d.Displays)
+		}
 		if d.Displays != nil && d.Groups != nil {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)
 		}

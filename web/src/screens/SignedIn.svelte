@@ -31,6 +31,7 @@
   import Vault from '../profiles/Vault.svelte';
   import Appearance from './Appearance.svelte';
   import Displays from '../displays/Displays.svelte';
+  import ScreenTime from '../launcher/ScreenTime.svelte';
   import { assetFromHash, featureFromHash, featureHash, features, visibleFeatures, type FeatureId } from '../shell/features';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
@@ -247,6 +248,7 @@
       {:else if openFeature === 'contacts'}<Contacts {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'maintenance'}<Maintenance {api} group={active} refresh={changesSeen} linkedAsset={linkedAsset(active.groupId)} />
       {:else if openFeature === 'displays'}<Displays {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'screentime'}<ScreenTime {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'vault'}<Vault {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'server'}<ServerConsole {api} group={active} />
       {:else}<Card title="Appearance"><Appearance /></Card>

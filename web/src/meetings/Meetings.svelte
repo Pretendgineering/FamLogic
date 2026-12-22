@@ -3,13 +3,14 @@
   // jobs, and finish with a summary to confirm. The server decides who may run a
   // meeting and who may take a job; the buttons below only reflect what it says.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Meeting, type MeetingItem, type MeetingItemInput, type MeetingPreview, type Member } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Meeting, type MeetingItem, type MeetingItemInput, type MeetingPreview, type MeetingSettings, type Member } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import Polls from '../polls/Polls.svelte';
   import { newChangeId } from '../lib/ids';
 
   let { api, group, members = [], refresh = 0 }: { api: Api; group: GroupMembership; members?: Member[]; refresh?: number } = $props();
@@ -20,7 +21,11 @@
   let loading = $state(true);
   let error = $state('');
   let busy = $state(false);
-  let dialog = $state<'plan' | 'finish' | null>(null);
+  let dialog = $state<'plan' | 'finish' | 'setup' | null>(null);
+  let settings = $state<MeetingSettings>({ revision: 0, chairChore: '', standing: [] });
+  let standingText = $state('');
+  let chairChore = $state('');
+  let choreChoices = $state<{ id: string; title: string }[]>([]);
   let title = $state('');
   let when = $state('');
   let topics = $state('');
@@ -55,6 +60,32 @@
       void load();
     }
   });
+
+  async function openSetup() {
+    await run(async () => {
+      settings = await api.meetingSettings(group.groupId);
+      standingText = settings.standing.map((x) => x.title).join('\n');
+      chairChore = settings.chairChore;
+      const seen = new Map<string, string>();
+      try {
+        for (const o of (await api.choreOccurrences(group.groupId, 'open')).occurrences) seen.set(o.choreId, o.title);
+      } catch {
+        // Chores may be off for this person; the chair then stays manual.
+      }
+      choreChoices = [...seen].map(([id, title]) => ({ id, title }));
+      dialog = 'setup';
+    }, 'Could not load the meeting setup.');
+  }
+  const saveSetup = () =>
+    run(async () => {
+      // Keep the id of an item whose title is unchanged, so a rename is not a new item.
+      const old = new Map(settings.standing.map((x) => [x.title, x]));
+      const standing = standingText.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => old.get(t) ?? { title: t });
+      settings = await api.saveMeetingSettings(group.groupId, { baseRevision: settings.revision, chairChore, standing, changeId: newChangeId() });
+      dialog = null;
+    }, 'Could not save the meeting setup.');
+  const setChair = (id: string) =>
+    run(async () => { current = await api.updateMeeting(group.groupId, current!.id, { baseRevision: current!.revision, chair: id, changeId: newChangeId() }); }, 'Could not change the chair.');
 
   async function run(fn: () => Promise<unknown>, fallback: string) {
     busy = true;
@@ -132,12 +163,22 @@
   {#if current}
     <h2 id="mt-h">{current.title}</h2>
     <p class="hint">{current.state === 'ended' ? 'Finished' : current.state === 'running' ? 'Under way' : current.scheduled ? `Planned for ${current.scheduled}` : 'Planned'}</p>
+    {#if current.chair}
+      <p class="hint">Chair: {nameOf(current.chair)}</p>
+      {#if canRun && current.state === 'planned'}
+        <label class="f" for="mt-chair">Change the chair</label>
+        <select id="mt-chair" value={current.chair} disabled={busy} onchange={(e) => setChair(e.currentTarget.value)}>
+          {#each members as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
+        </select>
+      {/if}
+    {/if}
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if current.items.length === 0}
       <EmptyState what="This meeting has no topics yet." />
     {:else if item}
       <p class="hint">Topic {step + 1} of {current.items.length}</p>
       <h3>{item.title}</h3>
+      {#if item.standing}<p class="hint">Every meeting</p>{:else if item.carried}<p class="hint">From the last meeting</p>{/if}
       {#if item.text}<p>{item.text}</p>{/if}
       {#if current.state === 'running' || current.state === 'ended'}
         <label class="f" for="mt-notes">Notes</label>
@@ -175,6 +216,8 @@
         <Button variant="secondary" disabled={step >= current.items.length - 1} onclick={() => go(step + 1)}>Next topic</Button>
       </div>
     {/if}
+    <h4>Votes</h4>
+    {#key current.id}<Polls {api} {group} hostId={current.id} {members} />{/key}
     {#if current.state === 'ended'}
       <h4>Minutes</h4>
       <p class="minutes">{current.minutes || 'No minutes were written.'}</p>
@@ -203,6 +246,7 @@
       </ul>
     {/if}
     <Button variant="secondary" onclick={() => (dialog = 'plan')}>Plan a meeting</Button>
+    <Button variant="secondary" disabled={busy} onclick={openSetup}>Set up</Button>
   {/if}
 </section>
 
@@ -215,6 +259,20 @@
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !title.trim()} onclick={plan}>Plan it</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'setup'}
+  <Dialog open title="Set up meetings" onclose={() => (dialog = null)}>
+    <label class="f" for="mt-standing">Topics for every meeting, one on each line</label>
+    <textarea id="mt-standing" rows="4" bind:value={standingText}></textarea>
+    <label class="f" for="mt-chore">Chair follows this chore's rotation</label>
+    <select id="mt-chore" bind:value={chairChore}>
+      <option value="">Whoever plans the meeting</option>
+      {#each choreChoices as c (c.id)}<option value={c.id}>{c.title}</option>{/each}
+    </select>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy} onclick={saveSetup}>Save</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'finish' && preview}

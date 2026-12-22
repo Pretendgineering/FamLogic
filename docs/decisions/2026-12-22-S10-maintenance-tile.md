@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 12 (Proposed engineering choices): the Maintenance due tile uses the single group-wide due read and sorts overdue, then soon, then by date across groups. | Spec 06D implementation notes; `contracts/tiles.yaml` |

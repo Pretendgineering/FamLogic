@@ -137,6 +137,18 @@ tiles:
     easy: true
     settings:
       - { key: list, label: Checklist, type: string, default: "" }
+  - id: maintenance
+    label: Maintenance due
+    module: maintenance
+    sizes: [2x1, 2x2]
+    minimum: 2x1
+    essential:
+      2x1: The most urgent job
+      2x2: Up to four jobs, overdue first
+    empty: Nothing due
+    denied: You cannot see maintenance in this group
+    easy: true
+    source: true
   - id: server.health
     label: This server
     module: server

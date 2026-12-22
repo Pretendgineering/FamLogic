@@ -238,3 +238,29 @@ func (s *Service) Loop(ctx context.Context, every time.Duration, report func(err
 		}
 	}
 }
+
+// Realign makes every live poll on a host follow the host's current owner,
+// class and audience. A host that changes who may see it (a calendar shared or
+// unshared, a board's audience edited) calls this so its polls never keep the
+// old audience: a person who lost access to the host loses the poll. It is for
+// server-side callers, which pass what the host holds now; no client supplies
+// the ids. It returns how many polls it re-aligned.
+func (s *Service) Realign(ctx context.Context, group, hostID string, info HostInfo) (int, error) {
+	recs, err := s.Records.ListUnfiltered(ctx, group, Family)
+	if err != nil {
+		return 0, err
+	}
+	var ids []string
+	for _, r := range recs {
+		if str(r.Payload, "kind") == "poll" && str(r.Payload, "host") == hostID {
+			ids = append(ids, r.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	if err := s.Records.AlignTo(ctx, group, info.Owner, info.Class, info.Audience, ids); err != nil {
+		return 0, err
+	}
+	return len(ids), nil
+}

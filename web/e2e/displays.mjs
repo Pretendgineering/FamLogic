@@ -61,6 +61,11 @@ await page.route('**/v1/**', (route) => {
     const hidden = pg.items.filter((i) => !keep.includes(i)).map((i) => ({ itemId: i.id, tile: i.tile, reason: `This screen is not set to show ${i.tile}.` }));
     return json({ displayId: 'ds1', viewer: screens[0].viewer, profile: p, pages: [{ ...pg, items: keep, hidden }] });
   }
+  if (u.pathname === '/v1/groups/g1/displays/ds1/pairing' && req.method() === 'POST') {
+    if (req.postDataJSON().code.replace(/\D/g, '') !== '12345678') return json({ error: 'that code does not work' }, 400);
+    screens[0].paired = true;
+    return route.fulfill({ status: 204 });
+  }
   return route.abort();
 });
 await page.goto(base + '#/groups/displays');
@@ -87,6 +92,14 @@ await page.locator('dialog label:has-text("Bulletin Board") input').check();
 if (shots) await page.screenshot({ path: path.join(shots, 'screen-editor-phone.png') });
 await page.click('dialog button:has-text("Save screen")');
 await page.waitForSelector('.displays .card >> text=Kitchen TV');
+await page.click('button:has-text("Pair a screen to Kitchen TV")');
+await page.fill('dialog input', '0000 0000');
+await page.click('dialog button:has-text("Pair screen")');
+await page.waitForSelector('dialog >> text=That code does not work');
+await page.fill('dialog input', '1234 5678');
+await page.click('dialog button:has-text("Pair screen")');
+await page.waitForSelector('.displays .card >> text=A screen is paired');
+check(await page.locator('button:has-text("Lock and unpair Kitchen TV")').count() === 1, 'a paired screen can be locked');
 await page.click('button:has-text("Preview Kitchen as someone not signed in")');
 await page.waitForSelector('dialog .stage');
 check(await page.locator('dialog .pv').count() === 2, 'clock and board show, feed does not');

@@ -1,0 +1,77 @@
+// Plain words for the Screen time screens. The server checks every save and
+// decides every answer; these only say things plainly and keep drafts tidy.
+import type { LauncherAppRule, LauncherPolicy } from '../api/client';
+
+/** What each level can really do, said without overselling it (spec 06AZ). */
+export const levels: { id: string; label: string; says: string }[] = [
+  { id: 'hide', label: 'Hide shortcuts', says: 'FamLogic hides closed apps. A child can still open one another way.' },
+  { id: 'launch', label: 'Block launches through FamLogic', says: 'Closed apps will not open from FamLogic. They can still open from elsewhere on the phone.' },
+  { id: 'device', label: 'Held by the phone', says: 'The phone itself stops closed apps. This needs the device set up for it.' },
+];
+export const levelSays = (id: string) => levels.find((l) => l.id === id)?.says ?? '';
+
+export const modes = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'easy', label: 'Easy Viewing' },
+  { id: 'car', label: 'Car' },
+];
+
+export const accessWords: Record<string, string> = {
+  allowed: 'Allowed',
+  blocked: 'Blocked',
+  approval: 'Needs a guardian to approve',
+};
+
+export function conditionWords(r: LauncherAppRule): string {
+  const items = r.conditions?.items ?? [];
+  if (items.length === 0) return '';
+  const part = (c: (typeof items)[number]) =>
+    c.kind === 'timeline_block' ? (c.label ? `it is the ${c.label} part of the day` : 'it is inside a block of the day') :
+    c.kind === 'wake' ? `the Wake Up Clock says ${c.state === 'up' ? 'time to get up' : c.state === 'nearly' ? 'nearly time' : 'stay in bed'}` :
+    `${c.respId ? 'that ' : 'every '}${c.respKind ?? 'job'} due today is done`;
+  return 'Opens when ' + items.map(part).join(r.conditions?.mode === 'any' ? ', or when ' : ', and when ');
+}
+
+export function ruleWords(r: LauncherAppRule): string {
+  const bits = [accessWords[r.access] ?? r.access];
+  if (r.dailyMinutes) bits.push(`${r.dailyMinutes} minutes a day`);
+  if ((r.windows?.length ?? 0) > 0) bits.push('only in set times');
+  const c = conditionWords(r);
+  if (c) bits.push(c);
+  return bits.join(', ');
+}
+
+export const emptyPolicy = (): LauncherPolicy => ({
+  default: 'allowed',
+  essentials: [],
+  apps: [],
+  bedtime: { enabled: false, start: 21 * 60, end: 7 * 60, windDownMinutes: 30 },
+  school: { enabled: false, days: [0, 1, 2, 3, 4], start: 8 * 60 + 30, end: 15 * 60, allowApps: [] },
+  dailyMinutes: 0,
+});
+
+/** A copy safe to edit, with every list present. */
+export function draftOf(p: LauncherPolicy): LauncherPolicy {
+  const c = JSON.parse(JSON.stringify(p)) as LauncherPolicy;
+  c.essentials ??= [];
+  c.apps ??= [];
+  c.school.allowApps ??= [];
+  c.dailyMinutes ??= 0;
+  return c;
+}
+
+/** Drop blank rows and numbers of zero before saving. */
+export function tidy(p: LauncherPolicy): LauncherPolicy {
+  const c = draftOf(p);
+  c.apps = c.apps.filter((a) => a.app.trim() !== '').map((a) => ({ ...a, app: a.app.trim(), label: a.label?.trim() || undefined, dailyMinutes: a.dailyMinutes || undefined, windows: a.windows?.length ? a.windows : undefined, conditions: a.conditions && a.conditions.items.length > 0 ? a.conditions : undefined }));
+  c.essentials = (c.essentials ?? []).map((x) => x.trim()).filter(Boolean);
+  c.school.allowApps = (c.school.allowApps ?? []).map((x) => x.trim()).filter(Boolean);
+  return c;
+}
+
+/** Split a comma or line separated list of app names. */
+export const listOf = (text: string): string[] => text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
+
+export function requestWords(r: { kind: string; label?: string; app?: string; minutes?: number }): string {
+  return r.kind === 'time' ? `more time${r.minutes ? `: ${r.minutes} minutes` : ''}` : `to open ${r.label || r.app || 'an app'}`;
+}

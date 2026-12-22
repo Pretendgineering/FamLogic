@@ -27,15 +27,19 @@ export type Invitation = components['schemas']['Invitation'];
 export type JoinResponse = components['schemas']['JoinWithInvitationResponse'];
 export type GroupPreset = components['schemas']['GroupPreset'];
 export type Member = components['schemas']['Member'];
+export type DietaryTag = components['schemas']['DietaryTag'];
 export type Meeting = components['schemas']['Meeting'];
 export type MeetingItem = components['schemas']['MeetingItem'];
 export type MeetingItemInput = components['schemas']['MeetingItemInput'];
 export type MeetingPreview = components['schemas']['MeetingPreview'];
+export type MeetingSettings = components['schemas']['MeetingSettings'];
+export type MeetingStanding = components['schemas']['MeetingStanding'];
 export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
+export type MaintenanceDueItem = components['schemas']['MaintenanceDueItem'];
 export type MaintenanceAssetDetail = components['schemas']['MaintenanceAssetDetail'];
 export type CreateMaintenanceAssetRequest = components['schemas']['CreateMaintenanceAssetRequest'];
 export type ChangeMaintenanceRuleRequest = components['schemas']['ChangeMaintenanceRuleRequest'];
@@ -86,6 +90,8 @@ export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type Tracker = components['schemas']['Tracker'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
+export type MealCookable = components['schemas']['MealCookable'];
+export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
 export type PantryAdjustment = components['schemas']['PantryAdjustment'];
@@ -100,6 +106,16 @@ export type DisplayRule = components['schemas']['DisplayRule'];
 export type DisplayPreview = components['schemas']['DisplayPreview'];
 export type SaveDisplayProfileRequest = components['schemas']['SaveDisplayProfileRequest'];
 export type SharedScreen = components['schemas']['Display'];
+export type DisplayPairing = components['schemas']['DisplayPairing'];
+export type DisplayClaim = components['schemas']['DisplayClaim'];
+export type DisplayScreen = components['schemas']['DisplayScreen'];
+export type LauncherDevice = components['schemas']['LauncherDevice'];
+export type SaveLauncherDeviceRequest = components['schemas']['SaveLauncherDeviceRequest'];
+export type LauncherPolicy = components['schemas']['LauncherPolicy'];
+export type LauncherPolicyView = components['schemas']['LauncherPolicyView'];
+export type LauncherAppRule = components['schemas']['LauncherAppRule'];
+export type LauncherRequest = components['schemas']['LauncherRequest'];
+export type LauncherGrantRequest = components['schemas']['LauncherGrantRequest'];
 export type SaveSharedScreenRequest = components['schemas']['SaveDisplayRequest'];
 export type Timeline = components['schemas']['Timeline'];
 export type TimelineBlock = components['schemas']['TimelineBlock'];
@@ -350,13 +366,19 @@ export class Api {
   careCardAccess = (groupId: string, cardId: string) => this.call<{ openings: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/access`);
   revokeCareCard = (groupId: string, cardId: string) => this.call<CareCard>('POST', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/revoke`);
   openCareCard = (secret: string) => this.call<CareCardView>('POST', '/v1/care-cards/open', { secret });
+  maintenanceDue = (groupId: string) => this.call<{ items: MaintenanceDueItem[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/due`);
   maintenanceAssets = (groupId: string) => this.call<{ assets: MaintenanceAsset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`);
   createMaintenanceAsset = (groupId: string, body: CreateMaintenanceAssetRequest) => this.call<MaintenanceAsset>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`, body);
   maintenanceAsset = (groupId: string, id: string) => this.call<MaintenanceAssetDetail>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(id)}`);
   changeMaintenanceRule = (groupId: string, assetId: string, ruleId: string, body: ChangeMaintenanceRuleRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/rules/${encodeURIComponent(ruleId)}/change`, body);
+  dietaryTags = (groupId: string, person: string) => this.call<{ tags: DietaryTag[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/dietary-tags?person=${encodeURIComponent(person)}`);
+  addDietaryTag = (groupId: string, body: { person: string; kind: DietaryTag['kind']; label: string; level: DietaryTag['level']; until?: string; source?: DietaryTag['source']; changeId: string }) => this.call<DietaryTag>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-tags`, body);
+  removeDietaryTag = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/dietary-tags/${encodeURIComponent(id)}`);
   meetings = (groupId: string) => this.call<{ meetings: Meeting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings`);
   createMeeting = (groupId: string, body: { title: string; scheduled?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings`, body);
-  updateMeeting = (groupId: string, id: string, body: { baseRevision: number; title?: string; scheduled?: string; minutes?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}`, body);
+  updateMeeting = (groupId: string, id: string, body: { baseRevision: number; title?: string; scheduled?: string; minutes?: string; chair?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}`, body);
+  meetingSettings = (groupId: string) => this.call<MeetingSettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings/settings`);
+  saveMeetingSettings = (groupId: string, body: { baseRevision: number; chairChore?: string; standing: MeetingStanding[]; changeId: string }) => this.call<MeetingSettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/settings`, body);
   startMeeting = (groupId: string, id: string, changeId: string) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/start`, { changeId });
   volunteerForJob = (groupId: string, id: string, jobId: string, take: boolean, changeId: string) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobId)}/volunteer`, { take, changeId });
   previewMeetingEnd = (groupId: string, id: string) => this.call<MeetingPreview>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/preview`);
@@ -513,11 +535,13 @@ export class Api {
     this.call<Tracker>('POST', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries`, body);
   removeTrackerEntry = (groupId: string, id: string, entryId: string) =>
     this.call<Tracker>('DELETE', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`);
+  dietaryCheck = (groupId: string, diners: string[], ingredients: string[]) => this.call<DietaryCheckResult>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-check`, { diners, ingredients });
   private pantryPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/pantry`;
   pantry = (groupId: string) => this.call<{ items: PantryItem[] }>('GET', this.pantryPath(groupId));
   addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);
   adjustPantry = (groupId: string, id: string, body: { delta: number; reason: PantryReason; note?: string }) => this.call<PantryItem>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`, body);
   pantryHistory = (groupId: string, id: string) => this.call<{ adjustments: PantryAdjustment[] }>('GET', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`);
+  whatCanIMake = (groupId: string, servings = 0) => this.call<{ recipes: MealCookable[] }>('GET', `${this.mealPath(groupId)}/what-can-i-make${servings > 0 ? `?servings=${servings}` : ''}`);
   retirePantryItem = (groupId: string, id: string) => this.call<void>('DELETE', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}`);
   confirmPurchase = (groupId: string, lines: PurchaseLine[]) => this.call<{ items: PantryItem[] }>('POST', `${this.pantryPath(groupId)}/purchases`, { lines });
   sendMealsToChecklist = (groupId: string, body: { taskId: string; from: string; days: number; onlyShort: boolean }) => this.call<{ added: number; skipped: number }>('POST', `${this.mealPath(groupId)}/send-to-checklist`, body);
@@ -547,6 +571,25 @@ export class Api {
   saveSharedScreen = (groupId: string, id: string | null, body: SaveSharedScreenRequest) =>
     id ? this.call<SharedScreen>('PUT', `${this.displayPath(groupId)}/displays/${encodeURIComponent(id)}`, body) : this.call<SharedScreen>('POST', `${this.displayPath(groupId)}/displays`, body);
   retireSharedScreen = (groupId: string, id: string) => this.call<void>('DELETE', `${this.displayPath(groupId)}/displays/${encodeURIComponent(id)}`);
+  pairDisplay = (groupId: string, id: string, code: string) => this.call<void>('POST', `${this.displayPath(groupId)}/displays/${encodeURIComponent(id)}/pairing`, { code });
+  unpairDisplay = (groupId: string, id: string) => this.call<void>('DELETE', `${this.displayPath(groupId)}/displays/${encodeURIComponent(id)}/pairing`);
+  // A screen's own calls. They carry the screen's token, never an account's.
+  startDisplayPairing = () => this.call<DisplayPairing>('POST', '/v1/display-pairing');
+  claimDisplayPairing = (id: string, secret: string) => this.call<DisplayClaim>('POST', `/v1/display-pairing/${encodeURIComponent(id)}/claim`, { secret });
+  displayScreen = () => this.call<DisplayScreen>('GET', '/v1/display/screen');
+  private launcherPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/launcher`;
+  launcherDevices = (groupId: string) => this.call<{ devices: LauncherDevice[] }>('GET', `${this.launcherPath(groupId)}/devices`);
+  saveLauncherDevice = (groupId: string, id: string | null, body: SaveLauncherDeviceRequest) =>
+    id ? this.call<LauncherDevice>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}`, body) : this.call<LauncherDevice>('POST', `${this.launcherPath(groupId)}/devices`, body);
+  retireLauncherDevice = (groupId: string, id: string) => this.call<void>('DELETE', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}`);
+  launcherPolicy = (groupId: string, id: string) => this.call<LauncherPolicyView>('GET', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`);
+  saveLauncherPolicy = (groupId: string, id: string, version: number, policy: LauncherPolicy) =>
+    this.call<LauncherPolicyView>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`, { version, policy });
+  grantLauncherAccess = (groupId: string, id: string, body: LauncherGrantRequest) => this.call<unknown>('POST', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants`, body);
+  revokeLauncherAccess = (groupId: string, id: string, app?: string) =>
+    this.call<void>('DELETE', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants${app ? `?app=${encodeURIComponent(app)}` : ''}`);
+  launcherRequests = (groupId: string) => this.call<{ requests: LauncherRequest[] }>('GET', `${this.launcherPath(groupId)}/requests`);
+  answerLauncherRequest = (groupId: string, id: string, approve: boolean) => this.call<void>('POST', `${this.launcherPath(groupId)}/requests/${encodeURIComponent(id)}/answer`, { approve });
   private timelinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timelines`;
   timelines = (groupId: string) => this.call<{ timelines: Timeline[] }>('GET', this.timelinePath(groupId));
   saveTimeline = (groupId: string, id: string | null, body: { name: string; zone: string; shared: boolean; applyNow: boolean; blocks: TimelineBlock[] }) =>

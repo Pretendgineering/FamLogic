@@ -255,6 +255,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Register()
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
+	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	calendarSvc.Notify = outbox
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	profileSvc.Register(jobEngine) // size reminders; before the loop starts

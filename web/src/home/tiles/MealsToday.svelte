@@ -3,6 +3,7 @@
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership, type Meal } from '../../api/client';
   import { iso } from '../../meals/weeks';
+  import { featureHash } from '../../shell/features';
 
   let { api, sources, h, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
   type Shown = Meal & { group: string };
@@ -34,7 +35,7 @@
   const shown = $derived(list.slice(0, h >= 2 ? 4 : 1));
 </script>
 
-<a class="tile-meals" href="#/groups" aria-label="Open the meal plan">
+<a class="tile-meals" href={featureHash('meals')} aria-label="Open the meal plan">
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
