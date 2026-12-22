@@ -27,6 +27,7 @@ export type Invitation = components['schemas']['Invitation'];
 export type JoinResponse = components['schemas']['JoinWithInvitationResponse'];
 export type GroupPreset = components['schemas']['GroupPreset'];
 export type Member = components['schemas']['Member'];
+export type DietaryTag = components['schemas']['DietaryTag'];
 export type Meeting = components['schemas']['Meeting'];
 export type MeetingItem = components['schemas']['MeetingItem'];
 export type MeetingItemInput = components['schemas']['MeetingItemInput'];
@@ -347,6 +348,9 @@ export class Api {
   createMaintenanceAsset = (groupId: string, body: CreateMaintenanceAssetRequest) => this.call<MaintenanceAsset>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`, body);
   maintenanceAsset = (groupId: string, id: string) => this.call<MaintenanceAssetDetail>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(id)}`);
   changeMaintenanceRule = (groupId: string, assetId: string, ruleId: string, body: ChangeMaintenanceRuleRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/rules/${encodeURIComponent(ruleId)}/change`, body);
+  dietaryTags = (groupId: string, person: string) => this.call<{ tags: DietaryTag[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/dietary-tags?person=${encodeURIComponent(person)}`);
+  addDietaryTag = (groupId: string, body: { person: string; kind: DietaryTag['kind']; label: string; level: DietaryTag['level']; until?: string; source?: DietaryTag['source']; changeId: string }) => this.call<DietaryTag>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-tags`, body);
+  removeDietaryTag = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/dietary-tags/${encodeURIComponent(id)}`);
   meetings = (groupId: string) => this.call<{ meetings: Meeting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings`);
   createMeeting = (groupId: string, body: { title: string; scheduled?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings`, body);
   updateMeeting = (groupId: string, id: string, body: { baseRevision: number; title?: string; scheduled?: string; minutes?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}`, body);
