@@ -9,6 +9,7 @@
   import { add, compact, move, remove, type Item, type Layout } from './grid';
   import { defaultLayout } from './defaults';
   import { placeStarter } from './starters';
+  import { pageLabel, withPageName, MAX_PAGE_NAME } from './pages';
   import { cellAt, describeMove, gridFor, keyStep, pageCount, placement, surfaceFor, type Surface } from './geometry';
   import Clock from './tiles/Clock.svelte';
   import GroupSummary from './tiles/GroupSummary.svelte';
@@ -69,7 +70,7 @@
     try {
       const saved = await api.getHome(group.groupId, surface, viewMode);
       if (saved) {
-        layout = { columns: saved.columns, pageRows: saved.pageRows, items: saved.items.map((i) => ({ ...i })) };
+        layout = { columns: saved.columns, pageRows: saved.pageRows, items: saved.items.map((i) => ({ ...i })), ...(saved.pageNames?.length ? { pageNames: [...saved.pageNames] } : {}) };
         version = saved.version;
         managed = saved.managed;
         hasSaved = true;
@@ -125,6 +126,7 @@
         columns: layout.columns,
         pageRows: layout.pageRows,
         items: layout.items,
+        pageNames: layout.pageNames ?? [],
       });
       version = r.version;
       if (notice?.kind === 'error') notice = null;
@@ -149,6 +151,14 @@
     layout = next;
     if (said) announce = said;
     scheduleSave();
+  }
+  function renamePage(p: number, name: string) {
+    const next = withPageName(layout, p, name);
+    if (next !== layout) commit(next, `${pageLabel(next.pageNames, p)} named.`);
+  }
+  // Jump to a page. The page tops are plain anchors in the grid, so this works the same by touch, mouse and keyboard.
+  function goPage(p: number) {
+    gridEl?.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ block: 'start' });
   }
   function useStarter() {
     const chosen = starterLayout;
@@ -374,6 +384,25 @@
     </div>
   {/if}
 
+  {#if arranging && !loading}
+    <fieldset class="pagenames">
+      <legend>Page names</legend>
+      {#each Array(Math.min(total, 20)) as _, p (p)}
+        <label>Page {p + 1}
+          <input maxlength={MAX_PAGE_NAME} aria-label={`Name for page ${p + 1}`} value={layout.pageNames?.[p] ?? ''} placeholder={`Page ${p + 1}`} onchange={(e) => renamePage(p, e.currentTarget.value)} />
+        </label>
+      {/each}
+    </fieldset>
+  {/if}
+
+  {#if !loading && !choosing && total > 1}
+    <nav class="pages" aria-label="Home pages">
+      {#each Array(total) as _, p (p)}
+        <button type="button" class="pagebtn" onclick={() => goPage(p)}>{pageLabel(shown.pageNames, p)}</button>
+      {/each}
+    </nav>
+  {/if}
+
   {#if loading}
     <Skeleton lines={4} />
   {:else if shown.items.length === 0 && !arranging && !choosing}
@@ -385,8 +414,11 @@
       style:grid-template-columns="repeat({shown.columns}, minmax(0, 1fr))"
       style:grid-template-rows="repeat({total * shown.pageRows}, {cellH}px)"
     >
+      {#each Array(total) as _, p (p)}
+        <div class="anchor" data-page={p} style:top="{p * shown.pageRows * cellH}px" aria-hidden="true"></div>
+      {/each}
       {#each Array(total - 1) as _, p (p)}
-        <div class="pagebreak" style:top="{(p + 1) * shown.pageRows * cellH}px" aria-hidden="true"><span>Page {p + 2}</span></div>
+        <div class="pagebreak" style:top="{(p + 1) * shown.pageRows * cellH}px" aria-hidden="true"><span>{pageLabel(shown.pageNames, p + 1)}</span></div>
       {/each}
       {#each shown.items as item (item.id)}
         <!-- A focusable group: in Arrange mode a tile takes focus so Alt plus an arrow key can move it. -->
@@ -545,6 +577,48 @@
   }
   .dragging .face {
     opacity: 0.35;
+  }
+  .anchor {
+    position: absolute;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+  .pages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+  }
+  .pagebtn {
+    font: inherit;
+    min-height: var(--control-min);
+    padding: 0 var(--s2);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-field);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .pagenames {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-field);
+    padding: var(--s2);
+  }
+  .pagenames label {
+    display: grid;
+    gap: var(--s1);
+    font-size: var(--font-hint);
+    color: var(--c-muted);
+  }
+  .pagenames input {
+    font: inherit;
+    min-height: var(--control-min);
+    padding: 0 var(--s2);
+    min-width: 0;
   }
   .pagebreak {
     position: absolute;

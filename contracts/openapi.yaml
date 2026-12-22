@@ -17793,6 +17793,13 @@ components:
           type: integer
           minimum: 2
           maximum: 12
+        pageNames:
+          type: array
+          maxItems: 20
+          description: "Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them."
+          items:
+            type: string
+            maxLength: 40
         items:
           type: array
           items:
@@ -17811,6 +17818,13 @@ components:
           type: integer
         locked:
           type: boolean
+        pageNames:
+          type: array
+          maxItems: 20
+          description: "Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them."
+          items:
+            type: string
+            maxLength: 40
         items:
           type: array
           items:
@@ -17857,6 +17871,13 @@ components:
           type: integer
         pageRows:
           type: integer
+        pageNames:
+          type: array
+          maxItems: 20
+          description: "Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them."
+          items:
+            type: string
+            maxLength: 40
         items:
           type: array
           items:
