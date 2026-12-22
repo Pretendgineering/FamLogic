@@ -5371,6 +5371,274 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/habits/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getHabitSettings
+      summary: Read the habit switches
+      description: Habits and deductions are both off until an adult turns them on.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HabitSettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setHabitSettings
+      summary: Turn habits and deductions on or off
+      description: Needs the manage_catalog grant. Deductions need habits on, and turning habits off turns deductions off. History stays.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HabitSettings'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HabitSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/habits:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHabits
+      summary: List habits
+      description: Habits to build are for everyone with the view grant. Deductions are listed only to those who may record them. Empty while habits are off.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HabitList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHabit
+      summary: Define a habit
+      description: Needs the manage_catalog grant and the matching switch on.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHabitRequest'
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Habit'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/habits/{habitId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: habitId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: retireHabit
+      summary: Retire a habit
+      description: Needs the manage_catalog grant. Entries it made stay in the ledger.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Retired.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/habits/{habitId}/record:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: habitId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: recordHabit
+      summary: Record a habit for a member
+      description: Needs the adjust grant. A build habit earns its stars. A deduction needs a reason, takes the habit's value or what the member has if less, and never goes below zero; the entry stores what was actually taken. The reason is seen by the member and by those who may view everyone's ledger, never elsewhere. A retry with the same change id is the same entry.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordHabitRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No stars left to take.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -7200,6 +7468,8 @@ components:
         actor: {type: string, description: The member who made it or system}
         reversesId: {type: string}
         reversedBy: {type: string}
+        habitId: {type: string, description: Set when the entry came from a habit.}
+        habitTitle: {type: string}
         at: {type: string}
     RewardLedger:
       type: object
@@ -7281,3 +7551,42 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PendingChoreCredit'
+    HabitSettings:
+      type: object
+      required: [enabled, deductions]
+      properties:
+        enabled: {type: boolean}
+        deductions: {type: boolean}
+    Habit:
+      type: object
+      required: [id, title, kind, points, retired]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        kind: {type: string, enum: [build, deduct]}
+        points: {type: integer, minimum: 1, maximum: 1000}
+        explanation: {type: string}
+        retired: {type: boolean}
+    HabitList:
+      type: object
+      required: [habits]
+      properties:
+        habits:
+          type: array
+          items:
+            $ref: '#/components/schemas/Habit'
+    AddHabitRequest:
+      type: object
+      required: [title, kind, points]
+      properties:
+        title: {type: string, maxLength: 100}
+        kind: {type: string, enum: [build, deduct]}
+        points: {type: integer, minimum: 1, maximum: 1000}
+        explanation: {type: string, maxLength: 300}
+    RecordHabitRequest:
+      type: object
+      required: [memberId, changeId]
+      properties:
+        memberId: {type: string}
+        reason: {type: string, maxLength: 300, description: Required for a deduction.}
+        changeId: {type: string}

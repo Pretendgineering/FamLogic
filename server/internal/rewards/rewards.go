@@ -91,6 +91,10 @@ type Entry struct {
 	Actor      string `json:"actor"`
 	ReversesID string `json:"reversesId,omitempty"`
 	ReversedBy string `json:"reversedBy,omitempty"`
+	// HabitID and HabitTitle say the entry came from a habit, so a manual
+	// deduction is told apart from everything else.
+	HabitID    string `json:"habitId,omitempty"`
+	HabitTitle string `json:"habitTitle,omitempty"`
 	At         string `json:"at"`
 }
 
@@ -101,6 +105,7 @@ type posting struct {
 	Actor         string
 	EventKey      string
 	Reverses      string
+	Habit         string
 	// Floor refuses a posting that would take the balance below zero.
 	Floor bool
 	At    time.Time
@@ -151,8 +156,8 @@ func post(ctx context.Context, db DB, p posting) (string, bool, error) {
 	if p.EventKey != "" {
 		key = p.EventKey
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO star_ledger (id, group_id, member_id, amount, kind, reason, actor_id, event_key, reverses_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, p.Group, p.Member, p.Amount, p.Kind, p.Reason, p.Actor, key, rev, ts(p.At)); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO star_ledger (id, group_id, member_id, amount, kind, reason, actor_id, event_key, reverses_id, habit_id, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, p.Group, p.Member, p.Amount, p.Kind, p.Reason, p.Actor, key, rev, nilIfEmpty(p.Habit), ts(p.At)); err != nil {
 		return "", false, err
 	}
 	return id, true, nil
@@ -275,8 +280,8 @@ func (s *Service) Ledger(ctx context.Context, a Actor, member string, limit int)
 	if limit < 1 || limit > 500 {
 		limit = 100
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT l.id, l.member_id, l.amount, l.kind, l.reason, l.actor_id, COALESCE(l.reverses_id, ''), COALESCE(r.id, ''), l.created_at
-		FROM star_ledger l LEFT JOIN star_ledger r ON r.reverses_id = l.id WHERE l.member_id = ? ORDER BY l.created_at DESC, l.id DESC LIMIT ?`, who, limit)
+	rows, err := s.DB.QueryContext(ctx, `SELECT l.id, l.member_id, l.amount, l.kind, l.reason, l.actor_id, COALESCE(l.reverses_id, ''), COALESCE(r.id, ''), COALESCE(l.habit_id, ''), COALESCE(h.title, ''), l.created_at
+		FROM star_ledger l LEFT JOIN star_ledger r ON r.reverses_id = l.id LEFT JOIN habits h ON h.id = l.habit_id WHERE l.member_id = ? ORDER BY l.created_at DESC, l.id DESC LIMIT ?`, who, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +289,7 @@ func (s *Service) Ledger(ctx context.Context, a Actor, member string, limit int)
 	out := []Entry{}
 	for rows.Next() {
 		var e Entry
-		if err := rows.Scan(&e.ID, &e.MemberID, &e.Amount, &e.Kind, &e.Reason, &e.Actor, &e.ReversesID, &e.ReversedBy, &e.At); err != nil {
+		if err := rows.Scan(&e.ID, &e.MemberID, &e.Amount, &e.Kind, &e.Reason, &e.Actor, &e.ReversesID, &e.ReversedBy, &e.HabitID, &e.HabitTitle, &e.At); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
@@ -383,8 +388,15 @@ func (s *Service) Reverse(ctx context.Context, a Actor, entryID, reason string) 
 
 func (s *Service) entry(ctx context.Context, id string) (Entry, error) {
 	var e Entry
-	err := s.DB.QueryRowContext(ctx, `SELECT l.id, l.member_id, l.amount, l.kind, l.reason, l.actor_id, COALESCE(l.reverses_id, ''), COALESCE(r.id, ''), l.created_at
-		FROM star_ledger l LEFT JOIN star_ledger r ON r.reverses_id = l.id WHERE l.id = ?`, id).
-		Scan(&e.ID, &e.MemberID, &e.Amount, &e.Kind, &e.Reason, &e.Actor, &e.ReversesID, &e.ReversedBy, &e.At)
+	err := s.DB.QueryRowContext(ctx, `SELECT l.id, l.member_id, l.amount, l.kind, l.reason, l.actor_id, COALESCE(l.reverses_id, ''), COALESCE(r.id, ''), COALESCE(l.habit_id, ''), COALESCE(h.title, ''), l.created_at
+		FROM star_ledger l LEFT JOIN star_ledger r ON r.reverses_id = l.id LEFT JOIN habits h ON h.id = l.habit_id WHERE l.id = ?`, id).
+		Scan(&e.ID, &e.MemberID, &e.Amount, &e.Kind, &e.Reason, &e.Actor, &e.ReversesID, &e.ReversedBy, &e.HabitID, &e.HabitTitle, &e.At)
 	return e, err
+}
+
+func nilIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }

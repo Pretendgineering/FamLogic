@@ -166,4 +166,42 @@ func TestRewardsAPI(t *testing.T) {
 	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/chores/pending", rt.Token, nil); rec.Code != 200 {
 		t.Fatalf("queue: %d", rec.Code)
 	}
+	// Habits: off by default, deductions a second switch, reasons private to the ledger.
+	var hs HabitSettings
+	read(do(h, "GET", g+"/habits/settings", ct.Token, nil).Body.Bytes(), &hs)
+	if hs.Enabled || hs.Deductions {
+		t.Fatalf("habits on by default: %+v", hs)
+	}
+	if rec := do(h, "PUT", g+"/habits/settings", ct.Token, map[string]any{"enabled": true, "deductions": true}); rec.Code != 403 {
+		t.Fatalf("a child switched habits on: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", g+"/habits/settings", jt.Token, map[string]any{"enabled": true, "deductions": true}); rec.Code != 200 {
+		t.Fatalf("switch on: %d %s", rec.Code, rec.Body.String())
+	}
+	var hab Habit
+	rec = do(h, "POST", g+"/habits", jt.Token, map[string]any{"title": "Toys left out", "kind": "deduct", "points": 5})
+	read(rec.Body.Bytes(), &hab)
+	if rec.Code != 201 {
+		t.Fatalf("add habit: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/habits/"+hab.Id+"/record", ct.Token, map[string]any{"memberId": mem["Robin"], "reason": "x", "changeId": "h0"}); rec.Code != 403 {
+		t.Fatalf("a child recorded a deduction: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/habits/"+hab.Id+"/record", rt.Token, map[string]any{"memberId": mem["Casey"], "changeId": "h1"}); rec.Code != 400 {
+		t.Fatalf("a deduction without a reason: %d", rec.Code)
+	}
+	var ent RewardEntry
+	rec = do(h, "POST", g+"/habits/"+hab.Id+"/record", rt.Token, map[string]any{"memberId": mem["Casey"], "reason": "left on the stairs", "changeId": "h2"})
+	read(rec.Body.Bytes(), &ent)
+	if rec.Code != 200 || ent.Amount != -3 {
+		t.Fatalf("record: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/habits/"+hab.Id+"/record", rt.Token, map[string]any{"memberId": mem["Casey"], "reason": "again", "changeId": "h3"}); rec.Code != 409 {
+		t.Fatalf("took from nothing: %d", rec.Code)
+	}
+	var list HabitList
+	read(do(h, "GET", g+"/habits", ct.Token, nil).Body.Bytes(), &list)
+	if len(list.Habits) != 0 {
+		t.Fatalf("a child sees the deduction list: %+v", list)
+	}
 }
