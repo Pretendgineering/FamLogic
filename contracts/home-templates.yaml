@@ -29,6 +29,9 @@ templates:
   - id: minimal
     label: Minimal
     tiles: [clock 2x1, weather 2x1, events 2x2]
+  - id: today
+    label: Today
+    tiles: [group.summary 2x1, calendar 2x2, tasks.mine 2x2, chores 2x2, routines 2x2, meals 2x1, board 2x2]
   - id: blank
     label: Blank
     tiles: []

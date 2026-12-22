@@ -68,7 +68,7 @@
       const s = await api.setupStatus();
       view = s.needsSetup ? (s.setupEnabled ? { kind: 'setup' } : { kind: 'setup-off' }) : { kind: 'login' };
     } catch (e) {
-      view = { kind: 'unreachable', message: e instanceof Error ? e.message : 'Cannot reach the server.' };
+      view = { kind: 'unreachable', message: e instanceof Error ? e.message : 'Cannot reach the server. Check the connection and try again.' };
     }
   }
 

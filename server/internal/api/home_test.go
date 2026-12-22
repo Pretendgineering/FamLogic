@@ -192,7 +192,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	var st HomeStarters
 	rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", jt.Token, nil)
 	json.Unmarshal(rec.Body.Bytes(), &st)
-	if rec.Code != 200 || st.Suggested != "family-overview" || len(st.Templates) != 9 {
+	if rec.Code != 200 || st.Suggested != "family-overview" || len(st.Templates) != 10 {
 		t.Fatalf("adult starters: %d %s", rec.Code, rec.Body.String())
 	}
 	// A new family's starter includes the Family Feed and the Bulletin Board, so nobody has to find Add tile.
@@ -280,5 +280,70 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	db.QueryRow(`SELECT COUNT(*) FROM home_layout_history WHERE membership_id = ? AND saved_by = ?`, rm.MembershipID, cedar.MembershipID).Scan(&n)
 	if n != 2 {
 		t.Fatalf("expected two admin saves in the history, found %d", n)
+	}
+}
+
+// Page names: set on save, kept when a later save leaves them out (so an older
+// app cannot wipe them), cleared by an empty list, and bounded.
+func TestHomePageNames(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	ctx := context.Background()
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := tiles.Load()
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Home: &homelayout.Service{DB: db, Tiles: cat}})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	u := "/v1/groups/" + cedar.GroupID + "/home?surface=phone&mode=standard"
+	items := []map[string]any{{"id": "c1", "tile": "clock", "w": 2, "h": 2, "col": 0, "row": 0}}
+	save := func(v int, extra map[string]any) int {
+		body := map[string]any{"baseVersion": v, "columns": 4, "pageRows": 4, "items": items}
+		for k, x := range extra {
+			body[k] = x
+		}
+		return do(h, "PUT", u, jt.Token, body).Code
+	}
+	names := func() []string {
+		var l HomeLayout
+		_ = json.Unmarshal(do(h, "GET", u, jt.Token, nil).Body.Bytes(), &l)
+		if l.PageNames == nil {
+			return nil
+		}
+		return *l.PageNames
+	}
+	if c := save(0, map[string]any{"pageNames": []string{" Today ", "", "Kitchen", " "}}); c != 200 {
+		t.Fatalf("save with names: %d", c)
+	}
+	if got := names(); len(got) != 3 || got[0] != "Today" || got[1] != "" || got[2] != "Kitchen" {
+		t.Fatalf("names (trimmed, trailing blanks dropped): %q", got)
+	}
+	if c := save(1, nil); c != 200 {
+		t.Fatalf("save without names: %d", c)
+	}
+	if got := names(); len(got) != 3 || got[2] != "Kitchen" {
+		t.Fatalf("an older app's save wiped the names: %q", got)
+	}
+	if c := save(2, map[string]any{"pageNames": []string{}}); c != 200 {
+		t.Fatalf("clear: %d", c)
+	}
+	if got := names(); got != nil {
+		t.Fatalf("an empty list should clear the names: %q", got)
+	}
+	long := make([]string, 21)
+	if c := save(3, map[string]any{"pageNames": long}); c != 400 {
+		t.Fatalf("21 names: %d", c)
+	}
+	if c := save(3, map[string]any{"pageNames": []string{strings.Repeat("x", 41)}}); c != 400 {
+		t.Fatalf("a 41-character name: %d", c)
 	}
 }

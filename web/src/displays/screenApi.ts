@@ -3,10 +3,17 @@
 // the screen routes, which send only what a wall may show (title and time for
 // the calendar, no cooks or recipe links for meals). The group id is ignored:
 // a screen belongs to one group, and the server knows which.
-import { Api, type CalendarOccurrence, type Meal } from '../api/client';
+import { Api, type Board, type BoardNotice, type CalendarOccurrence, type Meal, type Profile, type WakeSchedule, type WakeState } from '../api/client';
 
 export class ScreenApi extends Api {
   override calendarOccurrences = (_groupId: string, from: string, to: string) =>
     this.call<{ occurrences: CalendarOccurrence[] }>('GET', `/v1/display/calendar/occurrences?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   override meals = (_groupId: string, from: string, days: number) => this.call<{ meals: Meal[] }>('GET', `/v1/display/meals?from=${encodeURIComponent(from)}&days=${days}`);
+  override boards = (_groupId: string) =>
+    this.call<{ boards: Board[]; canMakeShared: boolean; canMakePrivate: boolean }>('GET', '/v1/display/boards');
+  override boardNotices = (_groupId: string, boardId: string) =>
+    this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/display/boards/${encodeURIComponent(boardId)}/notices`);
+  override profiles = (_groupId: string) => this.call<{ profiles: Profile[] }>('GET', '/v1/display/profiles');
+  override wakeSchedules = (_groupId: string) => this.call<{ schedules: WakeSchedule[] }>('GET', '/v1/display/wake-schedules');
+  override wakeNow = (_groupId: string, scheduleId: string) => this.call<WakeState>('GET', `/v1/display/wake-schedules/${encodeURIComponent(scheduleId)}/now`);
 }

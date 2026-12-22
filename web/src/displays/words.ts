@@ -26,6 +26,8 @@ export const viewerModules: { id: string; label: string }[] = [
   { id: 'board', label: 'Bulletin Board' },
   { id: 'feed', label: 'Family Feed' },
   { id: 'maintenance', label: 'Maintenance' },
+  { id: 'profiles', label: 'Family members' },
+  { id: 'wakeclock', label: 'Wake Up Clock' },
   { id: 'photos', label: 'Photos' },
 ];
 

@@ -172,3 +172,47 @@ func TestRequiredReadingNeedsADeliberateAcknowledgement(t *testing.T) {
 		t.Fatal("someone else's acknowledgement showed on another reader")
 	}
 }
+
+func TestAScreenSeesOnlySharedBoardsAndNoticesWithoutWhoWroteThem(t *testing.T) {
+	f, ctx := newFx(t)
+	fam, err := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "Kitchen", Audience: everyone(), ChangeID: "b1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, err := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "Private", ChangeID: "b2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := func(in NoticeInput) Notice {
+		t.Helper()
+		n, err := f.c.CreateNotice(ctx, f.robin, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	low := mk(NoticeInput{BoardID: fam.ID, Text: "Recycling is Thursday", Priority: PriorityLow, ChangeID: "n1"})
+	pin := mk(NoticeInput{BoardID: fam.ID, Text: "Wifi is on the fridge", Pinned: true, Required: true, ChangeID: "n2"})
+	mk(NoticeInput{BoardID: fam.ID, Text: "Pizza night", Expires: f.now.Add(time.Hour).Format(time.RFC3339), ChangeID: "n3"})
+	secret := mk(NoticeInput{BoardID: mine.ID, Text: "Gift list", ChangeID: "n4"})
+	*f.now = f.now.Add(2 * time.Hour)
+	bs, err := f.c.ScreenBoards(ctx, f.group)
+	if err != nil || len(bs) != 1 || bs[0].ID != fam.ID || bs[0].Owner != "" {
+		t.Fatalf("only the shared board, with no maker: %+v %v", bs, err)
+	}
+	ns, err := f.c.ScreenNotices(ctx, f.group, fam.ID)
+	if err != nil || len(ns) != 2 || ns[0].ID != pin.ID || ns[1].ID != low.ID {
+		t.Fatalf("pinned first, the expired one gone: %+v %v", ns, err)
+	}
+	for _, n := range ns {
+		if n.Author != "" || n.Required || n.CanRemove || len(n.AcknowledgedBy) != 0 {
+			t.Fatalf("authors and acknowledgements stay off the wall: %+v", n)
+		}
+	}
+	if _, err := f.c.ScreenNotices(ctx, f.group, mine.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a private board's notices are never shown (%s): %v", secret.ID, err)
+	}
+	if _, err := f.c.ScreenNotices(ctx, "grp_other", fam.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another group's board is never shown: %v", err)
+	}
+}

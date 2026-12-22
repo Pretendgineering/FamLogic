@@ -32,7 +32,7 @@ const sent = [];
 const items = (n) => [{ id: n + 'a', tile: 'clock', w: 2, h: 2, col: 0, row: 0 }, { id: n + 'b', tile: n === 'x' ? 'calendar' : 'meals', w: 2, h: 2, col: 2, row: 0 }];
 const profile = {
   id: 'dp1', version: 1, orientation: 'landscape', textScale: 100,
-  pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }],
+  pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }, { id: 'p3', name: 'Wall', columns: 4, pageRows: 2, items: [{ id: 'wa', tile: 'board', w: 2, h: 2, col: 0, row: 0 }, { id: 'wb', tile: 'family_members', w: 2, h: 1, col: 2, row: 0 }, { id: 'wc', tile: 'wake_up_clock', w: 2, h: 1, col: 2, row: 1 }] }],
   rotation: { enabled: false, seconds: 30 }, schedule: [],
   dimming: { dimAfterMinutes: 0, nightStart: -1, nightEnd: -1, nightMode: 'dim' },
   timeline: { enabled: true, edge: 'bottom', size: 'medium', ticks: true },
@@ -49,6 +49,11 @@ await page.route('**/v1/**', (route) => {
     return json({ occurrences: [{ eventId: 'e1', calendarId: 'c1', occurrenceKey: 'k', title: 'Pizza night', notes: '', location: '', zone: 'UTC', start, end: start, allDay: false, recurring: false, moved: false }] });
   }
   if (u.pathname === '/v1/display/meals') return json({ meals: [{ id: 'm1', day: new Date().toISOString().slice(0, 10), slot: 'Dinner', title: 'Lentil soup', servings: 4 }] });
+  if (u.pathname === '/v1/display/boards') return json({ boards: [{ id: 'b1', revision: 1, name: 'Kitchen', owner: '', private: false, audience: { kind: 'everyone' }, canPost: false, canRemove: false }], canMakeShared: false, canMakePrivate: false });
+  if (u.pathname === '/v1/display/boards/b1/notices') return json({ notices: [{ id: 'n1', revision: 1, boardId: 'b1', author: '', title: '', text: 'Recycling is Thursday', priority: 'normal', pinned: false, posted: new Date().toISOString(), canRemove: false, required: false, acknowledged: false, acknowledgedBy: [] }], canInteract: false });
+  if (u.pathname === '/v1/display/profiles') return json({ profiles: [{ id: 'p1', revision: 1, name: 'Pip', preferredName: '', pronouns: '', birthday: '', emoji: 'P', color: '#3366aa', member: '', species: '', memorial: false, mine: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] });
+  if (u.pathname === '/v1/display/wake-schedules') return json({ schedules: [{ id: 'w1', subjectId: '', label: 'Casey', icon: 'star', color: '#3366aa', homeZone: 'UTC', canEdit: false, days: {} }] });
+  if (u.pathname === '/v1/display/wake-schedules/w1/now') return json({ scheduleId: 'w1', label: 'Casey', icon: 'star', color: '#3366aa', state: 'asleep', symbol: 'moon', words: 'Still sleeping', zone: 'UTC', minute: 60, changeAt: new Date(Date.now() + 3600000).toISOString() });
   if (u.pathname === '/v1/display/screen') {
     if (locked) return json({ error: 'this screen is not paired' }, 401);
     return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals'], addGroceries: false, timers: false }, at: new Date().toISOString() });
@@ -74,6 +79,14 @@ await page.keyboard.press('ArrowRight');
 await page.waitForSelector('[aria-label="Evening"]');
 check(await page.locator('text=Evening, paused').count() === 1, 'the remote pauses on the page it chose');
 await page.waitForSelector('text=Lentil soup');
+await page.keyboard.press('ArrowRight');
+await page.waitForSelector('[aria-label="Wall"]');
+await page.waitForSelector('text=Recycling is Thursday');
+await page.waitForSelector('text=Pip');
+await page.waitForSelector('text=Still sleeping');
+check(sent.some((x) => x.includes('/v1/display/boards/b1/notices Bearer dsp_abc')), 'the board, family and wake clock read through screen routes');
+check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'still no account route');
+if (shots) await page.screenshot({ path: path.join(shots, 'screen-running-wall.png') });
 await page.keyboard.press('Enter');
 check(await page.locator('text=, paused').count() === 0, 'enter resumes');
 locked = true;

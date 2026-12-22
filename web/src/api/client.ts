@@ -247,7 +247,7 @@ export class Api {
     }
   }
   homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
-  putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[] }) =>
+  putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; pageNames?: string[] }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
   calendars = (groupId: string) => this.call<{ calendars: Calendar[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars`);
   createCalendar = (groupId: string, body: components['schemas']['CreateCalendarRequest']) => this.call<Calendar>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars`, body);

@@ -7,7 +7,7 @@
 // the person left are never closed except by Compact. Every operation returns the
 // previous layout, so undo is exact.
 export type Item = { id: string; tile: string; w: number; h: number; col: number; row: number; settings?: Record<string, unknown> };
-export type Layout = { columns: number; pageRows: number; items: Item[] };
+export type Layout = { columns: number; pageRows: number; items: Item[]; pageNames?: string[] };
 export type Policy = 'push' | 'shrink';
 export type Mode = 'open' | 'swap' | 'shrink' | 'push' | 'unchanged' | 'refused';
 export type Result = { layout: Layout; undo: Layout; mode: Mode; moved: string[] };

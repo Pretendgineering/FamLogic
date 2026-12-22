@@ -37,7 +37,12 @@ func homeLayout(l homelayout.Layout) HomeLayout {
 		}
 		items = append(items, it)
 	}
-	return HomeLayout{Version: l.Version, Columns: l.Columns, PageRows: l.PageRows, Items: items, Managed: l.Managed}
+	out := HomeLayout{Version: l.Version, Columns: l.Columns, PageRows: l.PageRows, Items: items, Managed: l.Managed}
+	if len(l.PageNames) > 0 {
+		names := l.PageNames
+		out.PageNames = &names
+	}
+	return out
 }
 
 func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
@@ -99,6 +104,9 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 			return
 		}
 		l := homelayout.Layout{Columns: in.Columns, PageRows: in.PageRows}
+		if in.PageNames != nil {
+			l.PageNames = *in.PageNames
+		}
 		for _, i := range in.Items {
 			l.Items = append(l.Items, homeItem(i))
 		}
@@ -219,6 +227,9 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 			return
 		}
 		l := homelayout.Layout{Columns: in.Columns, PageRows: in.PageRows}
+		if in.PageNames != nil {
+			l.PageNames = *in.PageNames
+		}
 		for _, i := range in.Items {
 			l.Items = append(l.Items, homeItem(i))
 		}

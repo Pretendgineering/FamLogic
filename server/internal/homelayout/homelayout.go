@@ -10,7 +10,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
 )
@@ -45,6 +47,9 @@ type Layout struct {
 	Columns  int    `json:"columns"`
 	PageRows int    `json:"pageRows"`
 	Items    []Item `json:"items"`
+	// PageNames are the names of the pages by page number. On save, nil keeps
+	// the names already stored; an empty list clears them.
+	PageNames []string `json:"pageNames,omitempty"`
 	// Managed is true while a Group Admin has locked this Home.
 	Managed bool `json:"managed"`
 }
@@ -81,6 +86,9 @@ func (s *Service) Validate(l Layout) error {
 	}
 	if l.PageRows < 2 || l.PageRows > 12 {
 		return invalid("pageRows must be from 2 to 12")
+	}
+	if _, err := cleanNames(l.PageNames); err != nil {
+		return err
 	}
 	if len(l.Items) > 200 {
 		return invalid("a layout holds at most 200 tiles")
@@ -125,13 +133,39 @@ func (s *Service) Validate(l Layout) error {
 	return nil
 }
 
+// MaxPageNames and MaxPageNameLen bound the page names a layout carries.
+const (
+	MaxPageNames   = 20
+	MaxPageNameLen = 40
+)
+
+// cleanNames trims each name and drops trailing blanks, so a list of blanks
+// is stored as no names at all.
+func cleanNames(in []string) ([]string, error) {
+	if len(in) > MaxPageNames {
+		return nil, invalid("a layout names at most %d pages", MaxPageNames)
+	}
+	out := make([]string, len(in))
+	for i, n := range in {
+		n = strings.TrimSpace(n)
+		if utf8.RuneCountInString(n) > MaxPageNameLen {
+			return nil, invalid("a page name is at most %d characters", MaxPageNameLen)
+		}
+		out[i] = n
+	}
+	for len(out) > 0 && out[len(out)-1] == "" {
+		out = out[:len(out)-1]
+	}
+	return out, nil
+}
+
 // Get returns the saved layout, or ErrNone.
 func (s *Service) Get(ctx context.Context, k Key) (Layout, error) {
 	var l Layout
-	var items string
+	var items, names string
 	err := s.DB.QueryRowContext(ctx,
-		`SELECT version, columns, page_rows, items FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
-		k.MembershipID, k.Surface, k.Mode).Scan(&l.Version, &l.Columns, &l.PageRows, &items)
+		`SELECT version, columns, page_rows, items, page_names FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
+		k.MembershipID, k.Surface, k.Mode).Scan(&l.Version, &l.Columns, &l.PageRows, &items, &names)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Layout{}, ErrNone
 	}
@@ -143,6 +177,12 @@ func (s *Service) Get(ctx context.Context, k Key) (Layout, error) {
 	}
 	if l.Items == nil {
 		l.Items = []Item{}
+	}
+	if err := json.Unmarshal([]byte(names), &l.PageNames); err != nil {
+		return Layout{}, err
+	}
+	if len(l.PageNames) == 0 {
+		l.PageNames = nil
 	}
 	l.Managed, err = s.Locked(ctx, k)
 	return l, err
@@ -194,10 +234,26 @@ func (s *Service) save(ctx context.Context, k Key, savedBy string, baseVersion i
 	}
 	defer tx.Rollback()
 	var cur int64
+	var oldNames string
 	err = tx.QueryRowContext(ctx,
-		`SELECT version FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
-		k.MembershipID, k.Surface, k.Mode).Scan(&cur)
+		`SELECT version, page_names FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
+		k.MembershipID, k.Surface, k.Mode).Scan(&cur, &oldNames)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Layout{}, err
+	}
+	// A save that leaves the names out keeps them, so an older app cannot wipe them.
+	names := in.PageNames
+	if names == nil && oldNames != "" {
+		if err := json.Unmarshal([]byte(oldNames), &names); err != nil {
+			return Layout{}, err
+		}
+	}
+	names, err = cleanNames(names)
+	if err != nil {
+		return Layout{}, err
+	}
+	namesRaw, err := json.Marshal(names)
+	if err != nil {
 		return Layout{}, err
 	}
 	if cur != baseVersion {
@@ -206,17 +262,17 @@ func (s *Service) save(ctx context.Context, k Key, savedBy string, baseVersion i
 	next := cur + 1
 	at := s.now().Format(time.RFC3339Nano)
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO home_layouts (membership_id, surface, mode, version, columns, page_rows, items, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO home_layouts (membership_id, surface, mode, version, columns, page_rows, items, page_names, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (membership_id, surface, mode) DO UPDATE SET version = excluded.version, columns = excluded.columns,
-		   page_rows = excluded.page_rows, items = excluded.items, updated_at = excluded.updated_at`,
-		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), at); err != nil {
+		   page_rows = excluded.page_rows, items = excluded.items, page_names = excluded.page_names, updated_at = excluded.updated_at`,
+		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), string(namesRaw), at); err != nil {
 		return Layout{}, err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO home_layout_history (membership_id, surface, mode, version, columns, page_rows, items, saved_at, saved_by)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), at, savedBy); err != nil {
+		`INSERT INTO home_layout_history (membership_id, surface, mode, version, columns, page_rows, items, page_names, saved_at, saved_by)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), string(namesRaw), at, savedBy); err != nil {
 		return Layout{}, err
 	}
 	if lock != nil {
@@ -236,6 +292,10 @@ func (s *Service) save(ctx context.Context, k Key, savedBy string, baseVersion i
 		return Layout{}, err
 	}
 	in.Version = next
+	in.PageNames = names
+	if len(names) == 0 {
+		in.PageNames = nil
+	}
 	if lock != nil {
 		in.Managed = *lock
 	}
