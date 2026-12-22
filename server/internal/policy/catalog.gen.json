@@ -236,6 +236,17 @@
       ]
     },
     {
+      "id": "recipes",
+      "label": "Recipes",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -294,6 +305,12 @@
           "view"
         ],
         "timers": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
+        ],
+        "recipes": [
           "view",
           "create_personal",
           "create_shared",
@@ -381,6 +398,10 @@
           "view",
           "create_personal"
         ],
+        "recipes": [
+          "view",
+          "create_personal"
+        ],
         "profiles": [
           "view",
           "create_personal",
@@ -439,6 +460,9 @@
           "view",
           "create_personal"
         ],
+        "recipes": [
+          "view"
+        ],
         "profiles": [
           "view",
           "create_personal",
@@ -487,6 +511,9 @@
           "view",
           "create_personal"
         ],
+        "recipes": [
+          "view"
+        ],
         "profiles": [
           "view"
         ],
@@ -528,6 +555,10 @@
           "view"
         ],
         "timers": [
+          "view",
+          "create_personal"
+        ],
+        "recipes": [
           "view",
           "create_personal"
         ],

@@ -106,6 +106,8 @@ type Deps struct {
 	Chores ChoreService
 	// Timers serves timers and stopwatches. Nil leaves them off.
 	Timers TimerService
+	// Recipes serves recipes. Nil leaves them off.
+	Recipes RecipeService
 	// Tools serves the tool catalog and shortcuts. Nil leaves them off.
 	Tools ToolService
 	// Routines serves the routine bank and runs. Nil leaves them off.
@@ -187,6 +189,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Timers != nil && d.Groups != nil {
 			timerRoutes(mux, d.Identity, d.Groups, d.Timers)
+		}
+		if d.Recipes != nil && d.Groups != nil {
+			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes)
 		}
 		if d.Tools != nil && d.Groups != nil {
 			toolRoutes(mux, d.Identity, d.Groups, d.Tools)
