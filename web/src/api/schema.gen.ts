@@ -6552,6 +6552,8 @@ export interface components {
             managed: boolean;
             columns: number;
             pageRows: number;
+            /** @description Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them. */
+            pageNames?: string[];
             items: components["schemas"]["HomeItem"][];
         };
         SaveMemberHomeRequest: {
@@ -6560,6 +6562,8 @@ export interface components {
             columns: number;
             pageRows: number;
             locked: boolean;
+            /** @description Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them. */
+            pageNames?: string[];
             items: components["schemas"]["HomeItem"][];
         };
         HomeStarterTile: {
@@ -6580,6 +6584,8 @@ export interface components {
             baseVersion: number;
             columns: number;
             pageRows: number;
+            /** @description Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them. */
+            pageNames?: string[];
             items: components["schemas"]["HomeItem"][];
         };
         ChangeList: {

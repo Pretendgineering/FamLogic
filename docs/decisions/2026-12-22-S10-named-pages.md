@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 14 (Proposed engineering choices): Home pages are named by an optional `pageNames` list on the layout, up to 20 names of 40 characters; a save that leaves it out keeps the stored names so an older app cannot wipe them. | Spec 06D implementation notes; `contracts/openapi.yaml` HomeLayout |

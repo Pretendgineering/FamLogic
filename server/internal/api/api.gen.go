@@ -5105,9 +5105,12 @@ type HomeLayout struct {
 	Items   []HomeItem `json:"items"`
 
 	// Managed True while a Group Admin has locked this Home. A locked Home cannot be changed by its owner.
-	Managed  bool  `json:"managed"`
-	PageRows int   `json:"pageRows"`
-	Version  int64 `json:"version"`
+	Managed bool `json:"managed"`
+
+	// PageNames Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them.
+	PageNames *[]string `json:"pageNames,omitempty"`
+	PageRows  int       `json:"pageRows"`
+	Version   int64     `json:"version"`
 }
 
 // HomeStarter defines model for HomeStarter.
@@ -6735,7 +6738,10 @@ type SaveHomeRequest struct {
 	BaseVersion int64      `json:"baseVersion"`
 	Columns     int        `json:"columns"`
 	Items       []HomeItem `json:"items"`
-	PageRows    int        `json:"pageRows"`
+
+	// PageNames Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them.
+	PageNames *[]string `json:"pageNames,omitempty"`
+	PageRows  int       `json:"pageRows"`
 }
 
 // SaveLauncherDeviceRequest defines model for SaveLauncherDeviceRequest.
@@ -6769,7 +6775,10 @@ type SaveMemberHomeRequest struct {
 	Columns     int        `json:"columns"`
 	Items       []HomeItem `json:"items"`
 	Locked      bool       `json:"locked"`
-	PageRows    int        `json:"pageRows"`
+
+	// PageNames Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them.
+	PageNames *[]string `json:"pageNames,omitempty"`
+	PageRows  int       `json:"pageRows"`
 }
 
 // SaveRecipeRequest defines model for SaveRecipeRequest.
