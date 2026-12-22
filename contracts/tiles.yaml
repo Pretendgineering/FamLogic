@@ -42,6 +42,7 @@ tiles:
     empty: Nothing to do right now
     denied: You cannot see tasks in this group
     easy: true
+    source: true
   - id: server.health
     label: This server
     module: server
@@ -63,6 +64,9 @@ tiles:
     empty: No notices right now
     denied: You cannot see the board in this group
     easy: true
+    source: true
+    settings:
+      - { key: board, label: Board, type: string, default: "" }
   - id: feed
     label: Family Feed
     module: feed
@@ -74,6 +78,7 @@ tiles:
     empty: No posts yet
     denied: You cannot see the feed in this group
     easy: true
+    source: true
   - id: note
     label: Note
     sizes: [2x1, 2x2, 4x2]

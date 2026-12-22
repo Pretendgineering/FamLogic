@@ -34,6 +34,9 @@ type Item struct {
 	H    int    `json:"h"`
 	Col  int    `json:"col"`
 	Row  int    `json:"row"`
+	// Settings are this tile instance's own settings, limited to what the
+	// catalog declares for the tile. Empty means the defaults.
+	Settings map[string]any `json:"settings,omitempty"`
 }
 
 // Layout is one saved Home.
@@ -94,6 +97,9 @@ func (s *Service) Validate(l Layout) error {
 		t, ok := s.Tiles.Get(it.Tile)
 		if !ok {
 			return invalid("%q is not a tile in the catalog", it.Tile)
+		}
+		if err := t.ValidateSettings(it.Settings); err != nil {
+			return invalid("%v", err)
 		}
 		if !t.Offers(fmt.Sprintf("%dx%d", it.W, it.H)) {
 			return invalid("%s does not come in %dx%d", it.Tile, it.W, it.H)

@@ -1,25 +1,28 @@
 <script lang="ts">
   // The newest posts in the Family Feed. Tapping it opens the feed.
   import { onMount, untrack } from 'svelte';
-  import { Api, type FeedPost, type Member } from '../../api/client';
+  import { Api, type FeedPost, type GroupMembership, type Member } from '../../api/client';
 
-  let { api, groupId, w, h, refresh, empty, title }: { api: Api; groupId: string; w: number; h: number; refresh: number; empty: string; title: string } = $props();
-  let list = $state<FeedPost[]>([]);
-  let members = $state<Member[]>([]);
+  let { api, sources, w, refresh, empty, title }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string } = $props();
+  type Shown = FeedPost & { group: string; names: Member[] };
+  let list = $state<Shown[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
 
+  const many = $derived(sources.length > 1);
+
+  // Each group is read through its own permissions; one that refuses drops out.
   async function load() {
-    try {
-      const [p, m] = await Promise.all([api.feedPosts(groupId, undefined, 2), api.members(groupId)]);
-      list = p.posts;
-      members = m.members;
-      failed = false;
-    } catch {
-      failed = true;
-    } finally {
-      loaded = true;
-    }
+    const results = await Promise.allSettled(
+      sources.map(async (g) => {
+        const [p, m] = await Promise.all([api.feedPosts(g.groupId, undefined, 2), api.members(g.groupId)]);
+        return p.posts.map((x): Shown => ({ ...x, group: g.groupName, names: m.members }));
+      }),
+    );
+    const ok = results.filter((r): r is PromiseFulfilledResult<Shown[]> => r.status === 'fulfilled');
+    failed = ok.length === 0;
+    list = ok.flatMap((r) => r.value).sort((a, b) => (a.posted < b.posted ? 1 : -1));
+    loaded = true;
   }
   onMount(() => void load());
   let seen = untrack(() => refresh);
@@ -29,7 +32,7 @@
       void load();
     }
   });
-  const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
+  const nameOf = (p: Shown) => p.names.find((m) => m.membershipId === p.author)?.displayName ?? 'Someone';
   const shown = $derived(list.slice(0, w >= 4 ? 2 : 1));
 </script>
 
@@ -43,7 +46,7 @@
     <p class="quiet">{empty}</p>
   {:else}
     {#each shown as p (p.id)}
-      <div class="post"><strong>{nameOf(p.author)}</strong><span class="text">{p.text}</span></div>
+      <div class="post"><strong>{nameOf(p)}</strong><span class="text">{p.text}</span>{#if many}<span class="from">{p.group}</span>{/if}</div>
     {/each}
   {/if}
 </a>
@@ -53,5 +56,6 @@
   .tile-feed { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .post { display: grid; gap: 2px; }
   .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .from { color: var(--c-muted); font-size: var(--font-hint); }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
 </style>
