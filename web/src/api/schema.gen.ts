@@ -2291,6 +2291,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/profiles/{profileId}/vet-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a vet visit for a pet
+         * @description Logs the visit once (a retry with the same changeId changes nothing) as an entry in the pet's care log. If a next appointment is given, one calendar entry is made once, as the person, so the calendar's own permission applies; without it no entry is made. No cost is recorded: a visit never needs the budget. If the calendar refuses, the visit is still kept and the answer is 403.
+         */
+        post: operations["recordVetVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/profiles/{profileId}/care-log": {
         parameters: {
             query?: never;
@@ -8219,6 +8242,28 @@ export interface components {
         };
         CareCardAccessList: {
             openings: string[];
+        };
+        NextVetVisit: {
+            /** @description 2027-01-12 */
+            date: string;
+            /** @description 09:30, or absent for an all-day entry */
+            time?: string;
+            /** @description A time zone name such as Europe/London. */
+            zone: string;
+            calendar: string;
+            remindMinutes?: number;
+        };
+        RecordVetVisitRequest: {
+            note?: string;
+            /** @description A contact the person can read, such as the vet. */
+            contact?: string;
+            next?: components["schemas"]["NextVetVisit"];
+            changeId: string;
+        };
+        VetVisitResult: {
+            entry: components["schemas"]["PetCareEntry"];
+            /** @description The calendar entry made, if any. */
+            event?: string;
         };
         PetCareEntry: {
             id: string;
@@ -17345,6 +17390,69 @@ export interface operations {
                 };
             };
             /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordVetVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVetVisitRequest"];
+            };
+        };
+        responses: {
+            /** @description The visit and the calendar entry made, if any. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetVisitResult"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or not allowed to add to that calendar; the visit itself is kept. */
             403: {
                 headers: {
                     [name: string]: unknown;

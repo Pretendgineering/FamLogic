@@ -218,6 +218,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	calendarSvc.Polls = pollSvc
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	maintSvc.Events = binEvents{calendarSvc}
+	profileSvc.Events = binEvents{calendarSvc} // a vet visit's next appointment
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
 	if err != nil {

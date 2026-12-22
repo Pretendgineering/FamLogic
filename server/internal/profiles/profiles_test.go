@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -777,5 +778,66 @@ func TestContactPhoto(t *testing.T) {
 	r, err := f.t.SetContactPhoto(ctx, f.jules, shared.ID, c.Revision, "", "cph6")
 	if err != nil || r.Photo != "" || r.PhotoRev != 2 {
 		t.Fatalf("remove: %+v %v", r, err)
+	}
+}
+
+type fakeVisitEvents struct {
+	made map[string]string
+	deny bool
+}
+
+func (f *fakeVisitEvents) MakeEvent(_ context.Context, _ Actor, cal, title, _, start, _, _ string, _ []int, changeID string) (string, error) {
+	if f.deny {
+		return "", ErrNotAllowed // the calendar's own permission
+	}
+	f.made[changeID] = cal + "|" + title + "|" + start
+	return "ev_" + changeID, nil
+}
+
+// QA-PETS: record a vet visit once; a proposed next appointment becomes one calendar
+// entry only when the person asks and may add to that calendar, and no cost is recorded.
+func TestVetVisitLogsOnceAndOffersACalendarEntry(t *testing.T) {
+	f, ctx := newFx(t)
+	ev := &fakeVisitEvents{made: map[string]string{}}
+	f.t.Events = ev
+	pet, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Biscuit", Species: "Dog"}, ChangeID: "v0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vet, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Dr Okafor", Shared: true, ChangeID: "v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A visit with no next appointment makes no calendar entry.
+	r, err := f.t.RecordVisit(ctx, f.robin, pet.ID, Visit{Note: "Booster given", Contact: vet.ID}, "vv1")
+	if err != nil || r.Event != "" || !strings.HasPrefix(r.Entry.Note, "Vet visit") || !strings.Contains(r.Entry.Note, "Vet: Dr Okafor") || len(ev.made) != 0 {
+		t.Fatalf("plain visit: %+v %v %v", r, err, ev.made)
+	}
+	next := &NextVisit{Date: "2027-01-12", Time: "09:30", Zone: "Europe/London", Calendar: "cal1", RemindMinutes: 1440}
+	for i := 0; i < 3; i++ { // sent again, a retry or a reconnect
+		r, err = f.t.RecordVisit(ctx, f.robin, pet.ID, Visit{Note: "Check-up", Next: next}, "vv2")
+		if err != nil || r.Event != "ev_vet:vv2" {
+			t.Fatalf("visit %d: %+v %v", i, r, err)
+		}
+	}
+	if len(ev.made) != 1 || ev.made["vet:vv2"] != "cal1|Vet: Biscuit|2027-01-12T09:30:00" {
+		t.Fatalf("calendar entries: %v", ev.made)
+	}
+	log, _ := f.t.CareLog(ctx, f.robin, pet.ID, 10)
+	if len(log) != 2 {
+		t.Fatalf("the log has %d entries, want 2 (one per visit)", len(log))
+	}
+	if _, err := f.t.RecordVisit(ctx, f.robin, pet.ID, Visit{Note: "x", Next: &NextVisit{Date: "soon", Zone: "Europe/London", Calendar: "cal1"}}, "vv3"); !errors.Is(err, ErrBad) {
+		t.Fatalf("a bad date: %v", err)
+	}
+	// Without the right to add to that calendar the visit is kept and no entry is made.
+	ev.deny = true
+	if r, err := f.t.RecordVisit(ctx, f.robin, pet.ID, Visit{Note: "Again", Next: next}, "vv4"); !errors.Is(err, ErrNotAllowed) || r.Entry.ID == "" || len(ev.made) != 1 {
+		t.Fatalf("no calendar right: %+v %v %v", r, err, ev.made)
+	}
+	// A person is not a pet.
+	person, _ := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip"}, ChangeID: "v9"})
+	if _, err := f.t.RecordVisit(ctx, f.robin, person.ID, Visit{Note: "x"}, "vv5"); !errors.Is(err, ErrBad) {
+		t.Fatalf("a visit for a person: %v", err)
 	}
 }

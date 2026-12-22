@@ -122,6 +122,8 @@ type Service struct {
 	Settings SettingsReader
 	// Files keeps card photos; nil leaves photos off.
 	Files PhotoFiles
+	// Events puts a vet visit's next appointment on a calendar; nil leaves that off.
+	Events EventMaker
 }
 
 // Actor is who is acting, in one group.

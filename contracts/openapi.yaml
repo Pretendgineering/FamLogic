@@ -5571,6 +5571,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/vet-visits:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: recordVetVisit
+      summary: Record a vet visit for a pet
+      description: "Logs the visit once (a retry with the same changeId changes nothing) as an entry in the pet's care log. If a next appointment is given, one calendar entry is made once, as the person, so the calendar's own permission applies; without it no entry is made. No cost is recorded: a visit never needs the budget. If the calendar refuses, the visit is still kept and the answer is 403."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordVetVisitRequest'
+      responses:
+        '201':
+          description: The visit and the calendar entry made, if any.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VetVisitResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or not allowed to add to that calendar; the visit itself is kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/profiles/{profileId}/care-log:
     parameters:
       - name: groupId
@@ -20536,6 +20592,31 @@ components:
           items:
             type: string
             format: date-time
+    NextVetVisit:
+      type: object
+      required: [date, zone, calendar]
+      properties:
+        date: {type: string, description: "2027-01-12"}
+        time: {type: string, description: "09:30, or absent for an all-day entry"}
+        zone: {type: string, description: "A time zone name such as Europe/London."}
+        calendar: {type: string}
+        remindMinutes: {type: integer, minimum: 0, maximum: 10080}
+    RecordVetVisitRequest:
+      type: object
+      required: [changeId]
+      properties:
+        note: {type: string, maxLength: 400}
+        contact: {type: string, description: "A contact the person can read, such as the vet."}
+        next:
+          $ref: '#/components/schemas/NextVetVisit'
+        changeId: {type: string}
+    VetVisitResult:
+      type: object
+      required: [entry]
+      properties:
+        entry:
+          $ref: '#/components/schemas/PetCareEntry'
+        event: {type: string, description: "The calendar entry made, if any."}
     PetCareEntry:
       type: object
       required: [id, kind, note, by, at]

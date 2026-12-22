@@ -36,6 +36,7 @@ type ProfileService interface {
 	SetMemorial(ctx context.Context, a records.Actor, id string, base int, memorial bool, changeID string) (profiles.Person, error)
 	LogCare(ctx context.Context, a records.Actor, profileID, kind, note string, confirm bool, changeID string) (profiles.CareEntry, *profiles.CareEntry, error)
 	CareLog(ctx context.Context, a records.Actor, profileID string, limit int) ([]profiles.CareEntry, error)
+	RecordVisit(ctx context.Context, a records.Actor, profileID string, in profiles.Visit, changeID string) (profiles.VisitResult, error)
 }
 
 func apiCareEntry(e profiles.CareEntry) PetCareEntry {
@@ -508,5 +509,43 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiCareEntry(e))
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/profiles/{profileId}/vet-visits", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in RecordVetVisitRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		v := profiles.Visit{}
+		if in.Note != nil {
+			v.Note = *in.Note
+		}
+		if in.Contact != nil {
+			v.Contact = *in.Contact
+		}
+		if n := in.Next; n != nil {
+			nv := &profiles.NextVisit{Date: n.Date, Zone: n.Zone, Calendar: n.Calendar}
+			if n.Time != nil {
+				nv.Time = *n.Time
+			}
+			if n.RemindMinutes != nil {
+				nv.RemindMinutes = *n.RemindMinutes
+			}
+			v.Next = nv
+		}
+		res, err := ps.RecordVisit(r.Context(), a, r.PathValue("profileId"), v, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := VetVisitResult{Entry: apiCareEntry(res.Entry)}
+		if res.Event != "" {
+			ev := res.Event
+			out.Event = &ev
+		}
+		writeJSON(w, http.StatusCreated, out)
 	}))
 }
