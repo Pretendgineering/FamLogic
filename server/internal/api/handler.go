@@ -113,6 +113,8 @@ type Deps struct {
 	CalDAV interface{ Register(*http.ServeMux) }
 	// Unread serves the group switcher's counters. Nil leaves them off.
 	Unread Unread
+	// RecoveryKit makes the recovery kit. Nil leaves it off.
+	RecoveryKit RecoveryKit
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
 	Web http.Handler
 	// Push serves Web Push registration. Nil leaves it off.
@@ -149,6 +151,9 @@ func Handler(d Deps) http.Handler {
 	})
 	if d.Identity != nil {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy)
+		if d.RecoveryKit != nil {
+			recoveryKitRoutes(mux, d.Identity, d.RecoveryKit)
+		}
 		if d.Changes != nil {
 			changeRoutes(mux, d.Identity, d.Changes)
 		}

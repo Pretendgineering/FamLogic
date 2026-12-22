@@ -777,6 +777,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recovery-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the recovery kit has been saved
+         * @description Any signed-in person may ask. It says nothing about the keys.
+         */
+        get: operations["recoveryKitStatus"];
+        put?: never;
+        /**
+         * Make the recovery kit file
+         * @description Needs Server Admin Mode. Returns the kit, sealed under the passphrase (at least 12 characters). The kit holds the keys that open backups, so it is shown only to the person who asked, never logged, and never stored on the server.
+         */
+        post: operations["exportRecoveryKit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recovery-kit/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove the saved kit is the right one
+         * @description Needs Server Admin Mode. The person gives back the saved file and its passphrase; the server opens it and checks it holds this server's keys before it records the kit as saved.
+         */
+        post: operations["confirmRecoveryKit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/session/elevate": {
         parameters: {
             query?: never;
@@ -3405,6 +3449,27 @@ export interface components {
         };
         ResetOverridesRequest: {
             grants: components["schemas"]["GrantRef"][];
+        };
+        RecoveryKitStatus: {
+            saved: boolean;
+            /** Format: date-time */
+            savedAt?: string;
+        };
+        ExportRecoveryKitRequest: {
+            /**
+             * Format: password
+             * @description At least 12 characters. Nobody can recover it for you.
+             */
+            passphrase: string;
+        };
+        RecoveryKitFile: {
+            /** @description The exact text of the kit file. */
+            file: string;
+        };
+        ConfirmRecoveryKitRequest: {
+            file: string;
+            /** Format: password */
+            passphrase: string;
         };
         ElevateRequest: {
             /** @description Authenticator-app or recovery code. Needed only if this account turned the authenticator app on. */
@@ -6688,6 +6753,128 @@ export interface operations {
             };
             /** @description No such member. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recoveryKitStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKitStatus"];
+                };
+            };
+        };
+    };
+    exportRecoveryKit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRecoveryKitRequest"];
+            };
+        };
+        responses: {
+            /** @description The kit file text. Save it exactly as it is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKitFile"];
+                };
+            };
+            /** @description The passphrase is too short. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server Admin Mode is not on. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    confirmRecoveryKit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRecoveryKitRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKitStatus"];
+                };
+            };
+            /** @description The file or passphrase does not open, or it is not this server's kit. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server Admin Mode is not on. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
