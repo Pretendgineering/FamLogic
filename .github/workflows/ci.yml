@@ -43,6 +43,10 @@ jobs:
         with:
           go-version-file: server/go.mod
       - run: go vet ./...
+      # Two pull requests that each add the next migration number merge cleanly and then break start-up.
+      - name: migration numbers are unique, counting main as it is now
+        working-directory: .
+        run: tools/docs/migration-numbers.sh
       - run: go test ./...
       - run: go test -race ./...
       # A Raspberry Pi or another ARM64 home server must be able to build and run the same server.
