@@ -76,3 +76,63 @@ func (s *Service) AlignAudience(ctx context.Context, group, parentID string, chi
 		return nil
 	})
 }
+
+// AddReaders lets the named members read a record, on top of whoever can
+// already. A record only its owner could read becomes shared with them. The
+// caller has already checked that the person may do this, as for AlignAudience.
+// Members who are not eligible are ignored.
+func (s *Service) AddReaders(ctx context.Context, group, id string, members []string) error {
+	return s.write(ctx, group, func(tx *sql.Tx) error {
+		c, err := s.loadRow(ctx, tx, id)
+		if err != nil || c.group != group {
+			return ErrNotFound
+		}
+		var cur policy.Audience
+		if err := json.Unmarshal([]byte(c.audience), &cur); err != nil {
+			return err
+		}
+		if cur.Kind == policy.AudienceEveryone {
+			return nil
+		}
+		el, err := s.eligible(ctx, tx, group)
+		if err != nil {
+			return err
+		}
+		known := map[string]bool{}
+		for _, e := range el {
+			known[e] = true
+		}
+		ids := cur.Resolve(c.owner, el)
+		if c.class == ClassPrivate {
+			ids = nil
+		}
+		for _, m := range members {
+			if known[m] && m != c.owner {
+				ids = append(ids, m)
+			}
+		}
+		sort.Strings(ids)
+		out := ids[:0]
+		for i, v := range ids {
+			if v != c.owner && (i == 0 || v != ids[i-1]) {
+				out = append(out, v)
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		class := c.class
+		if class == ClassPrivate {
+			class = ClassShared
+			if err := s.reclass(ctx, tx, c, class); err != nil {
+				return err
+			}
+		}
+		blob, _ := json.Marshal(policy.Audience{Kind: policy.AudienceSelected, IDs: out})
+		if _, err := tx.ExecContext(ctx, `UPDATE records SET class = ?, audience = ? WHERE id = ?`, class, string(blob), id); err != nil {
+			return err
+		}
+		_, err = journal.Append(ctx, tx, group, c.family+".shared", id, s.now())
+		return err
+	})
+}

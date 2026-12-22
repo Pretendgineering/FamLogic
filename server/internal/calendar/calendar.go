@@ -446,7 +446,7 @@ func (s *Service) RestoreEvent(ctx context.Context, a Actor, id string) error {
 	}
 	// Its calendar's sharing may have changed while it was in the bin.
 	if ev, err := s.GetEvent(ctx, a, id); err == nil && ev.Follows && ev.CalendarID != "" {
-		_ = s.Records.AlignAudience(ctx, a.GroupID, ev.CalendarID, []string{id})
+		_ = s.syncReaders(ctx, a.GroupID, ev)
 	}
 	return nil
 }

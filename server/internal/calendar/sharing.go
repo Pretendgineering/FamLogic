@@ -118,13 +118,14 @@ func (s *Service) SetSharing(ctx context.Context, a Actor, calendarID string, ru
 	if err != nil {
 		return err
 	}
-	var follow []string
 	for _, r := range all {
 		if str(r.Payload, "kind") == kindEvent && str(r.Payload, "calendar") == calendarID {
 			if f, _ := r.Payload["follows"].(bool); f {
-				follow = append(follow, r.ID)
+				if err := s.syncReaders(ctx, a.GroupID, eventOf(r)); err != nil {
+					return err
+				}
 			}
 		}
 	}
-	return s.Records.AlignAudience(ctx, a.GroupID, calendarID, follow)
+	return nil
 }

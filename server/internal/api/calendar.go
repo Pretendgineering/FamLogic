@@ -34,6 +34,10 @@ type CalendarService interface {
 	EditFuture(ctx context.Context, a records.Actor, id string, base int, key string, p calendar.Patch, changeID string) (calendar.Event, calendar.Event, error)
 	Sharing(ctx context.Context, a records.Actor, calendarID string) ([]records.ShareRule, error)
 	SetSharing(ctx context.Context, a records.Actor, calendarID string, rules []records.ShareRule, changeID string) error
+	Invite(ctx context.Context, a records.Actor, eventID string, in []calendar.InviteInput) error
+	Invites(ctx context.Context, a records.Actor, eventID string) ([]calendar.Invite, error)
+	Respond(ctx context.Context, a records.Actor, eventID, occurrence, response string, guests int) error
+	Invitations(ctx context.Context, a records.Actor) ([]calendar.Invitation, error)
 	HiddenLayers(ctx context.Context, a records.Actor) ([]string, error)
 	SetHiddenLayers(ctx context.Context, a records.Actor, hidden []string) error
 }
@@ -112,6 +116,22 @@ func apiEvent(e calendar.Event) CalendarEvent {
 	return CalendarEvent{Id: e.ID, Revision: e.Revision, Uid: e.UID, CalendarId: e.CalendarID, Title: e.Title, Notes: e.Notes, Location: e.Location, Start: e.Start, End: e.End,
 		Zone: e.Zone, AllDay: e.AllDay, Rule: e.Rule, ExDates: nonNil(e.ExDates), RDates: nonNil(e.RDates), Overrides: ov, SplitFrom: e.SplitFrom, Owner: e.Owner,
 		Private: e.Private, Audience: apiAudience(e.Audience)}
+}
+
+func apiInvites(in []calendar.Invite) CalendarInviteList {
+	out := CalendarInviteList{Invites: make([]CalendarInvite, 0, len(in))}
+	for _, i := range in {
+		o := CalendarInvite{Member: i.MemberID, Required: i.Required, Response: CalendarInviteResponse(i.Response), Guests: i.Guests, Dates: map[string]CalendarDateAnswer{}}
+		if !i.RespondedAt.IsZero() {
+			t := i.RespondedAt
+			o.RespondedAt = &t
+		}
+		for k, d := range i.Dates {
+			o.Dates[k] = CalendarDateAnswer{Response: CalendarDateAnswerResponse(d.Response), Guests: d.Guests}
+		}
+		out.Invites = append(out.Invites, o)
+	}
+	return out
 }
 
 func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarService) {
@@ -411,6 +431,65 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+g+"/events/{eventId}/invites", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.Invites(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiInvites(list))
+	})
+	route("PUT "+g+"/events/{eventId}/invites", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SetCalendarInvitesRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		var req []calendar.InviteInput
+		for _, i := range in.Invites {
+			req = append(req, calendar.InviteInput{MemberID: i.Member, Required: i.Required != nil && *i.Required})
+		}
+		id := r.PathValue("eventId")
+		if err := cs.Invite(r.Context(), a, id, req); err != nil {
+			fail(w, err)
+			return
+		}
+		list, err := cs.Invites(r.Context(), a, id)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiInvites(list))
+	})
+	route("PUT "+g+"/events/{eventId}/rsvp", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CalendarRsvpRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		guests, occ := 0, ""
+		if in.Guests != nil {
+			guests = *in.Guests
+		}
+		if in.Occurrence != nil {
+			occ = *in.Occurrence
+		}
+		if err := cs.Respond(r.Context(), a, r.PathValue("eventId"), occ, string(in.Response), guests); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+g+"/calendar/invitations", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.Invitations(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarInvitationList{Invitations: make([]CalendarInvitation, 0, len(list))}
+		for _, i := range list {
+			out.Invitations = append(out.Invitations, CalendarInvitation{EventId: i.EventID, Title: i.Title, Start: i.Start, Zone: i.Zone, AllDay: i.AllDay, Required: i.Required, Response: CalendarInvitationResponse(i.Response)})
+		}
+		writeJSON(w, http.StatusOK, out)
 	})
 	route("POST "+g+"/events/{eventId}/restore", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := cs.RestoreEvent(r.Context(), a, r.PathValue("eventId")); err != nil {

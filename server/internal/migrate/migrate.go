@@ -96,10 +96,29 @@ func Up(db *sql.DB, migrations []Migration, recoveryDir string, now func() time.
 	if cur > latest {
 		return cur, fmt.Errorf("%w: it is at schema %d and this version knows up to %d. Start the newer version, or restore a recovery point made before the upgrade", ErrNewerSchema, cur, latest)
 	}
+	applied := map[int]bool{}
+	rows, err := db.Query(`SELECT version FROM schema_migrations`)
+	if err != nil {
+		return cur, err
+	}
+	for rows.Next() {
+		var v int
+		if err := rows.Scan(&v); err != nil {
+			rows.Close()
+			return cur, err
+		}
+		applied[v] = true
+	}
+	rows.Close()
 	var pending []Migration
 	for _, m := range migrations {
-		if m.Version > cur {
+		switch {
+		case m.Version > cur:
 			pending = append(pending, m)
+		case !applied[m.Version]:
+			// A migration numbered below the database's highest that it never ran
+			// would be skipped for good, so refuse to start rather than lose it.
+			return cur, fmt.Errorf("migration %s was never applied to this database, which is already at schema %d: it was numbered out of order", m.Name, cur)
 		}
 	}
 	if len(pending) == 0 {

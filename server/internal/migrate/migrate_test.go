@@ -104,3 +104,21 @@ func TestBadFileNameIsRejected(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestAnOutOfOrderMigrationFailsLoudly(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "o.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := func() time.Time { return time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC) }
+	ms := []Migration{{Version: 1, Name: "0001_a.sql", SQL: "CREATE TABLE a (x INTEGER) STRICT"}, {Version: 3, Name: "0003_c.sql", SQL: "CREATE TABLE c (x INTEGER) STRICT"}}
+	if _, err := Up(db, ms, dir, now); err != nil {
+		t.Fatal(err)
+	}
+	late := []Migration{ms[0], {Version: 2, Name: "0002_b.sql", SQL: "CREATE TABLE b (x INTEGER) STRICT"}, ms[1]}
+	if _, err := Up(db, late, dir, now); err == nil {
+		t.Fatal("a migration numbered below the database's highest was accepted")
+	}
+}
