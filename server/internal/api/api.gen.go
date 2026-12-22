@@ -4346,6 +4346,9 @@ type HomeItem struct {
 	Id  string `json:"id"`
 	Row int    `json:"row"`
 
+	// Settings This tile instance's own settings, limited to what the tile catalog declares for it, such as hour24 for the clock. A tile that offers the Data source setting also takes `source`: an object with `mode` (active, groups or all) and, for groups, `groups` (group ids). Each group's data is still read through that group's own permissions.
+	Settings *map[string]any `json:"settings,omitempty"`
+
 	// Tile A tile id from the tile catalog.
 	Tile string `json:"tile"`
 	W    int    `json:"w"`

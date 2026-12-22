@@ -14645,6 +14645,10 @@ components:
         row:
           type: integer
           minimum: 0
+        settings:
+          type: object
+          additionalProperties: true
+          description: "This tile instance's own settings, limited to what the tile catalog declares for it, such as hour24 for the clock. A tile that offers the Data source setting also takes `source`: an object with `mode` (active, groups or all) and, for groups, `groups` (group ids). Each group's data is still read through that group's own permissions."
     HomeLayout:
       type: object
       required: [version, columns, pageRows, items, managed]

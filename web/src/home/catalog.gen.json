@@ -61,7 +61,8 @@
       },
       "empty": "Nothing to do right now",
       "denied": "You cannot see tasks in this group",
-      "easy": true
+      "easy": true,
+      "source": true
     },
     {
       "id": "server.health",
@@ -94,7 +95,16 @@
       },
       "empty": "No notices right now",
       "denied": "You cannot see the board in this group",
-      "easy": true
+      "easy": true,
+      "source": true,
+      "settings": [
+        {
+          "key": "board",
+          "label": "Board",
+          "type": "string",
+          "default": ""
+        }
+      ]
     },
     {
       "id": "feed",
@@ -111,7 +121,8 @@
       },
       "empty": "No posts yet",
       "denied": "You cannot see the feed in this group",
-      "easy": true
+      "easy": true,
+      "source": true
     },
     {
       "id": "note",
