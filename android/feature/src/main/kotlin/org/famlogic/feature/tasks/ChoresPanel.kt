@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -45,15 +46,21 @@ import org.famlogic.core.ui.FamTextStyle
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChoresPanel(model: ChoresModel) {
+fun ChoresPanel(model: ChoresModel, rewards: org.famlogic.core.chores.RewardsModel? = null) {
     val s by model.state.collectAsState()
+    var stars by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val c = Fam.colors
     val me = model.me
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (v in ChoreView.entries) {
-                FamButton(v.label, { model.view(v) }, kind = if (s.view == v) ButtonKind.Primary else ButtonKind.Secondary)
+                FamButton(v.label, { stars = false; model.view(v) }, kind = if (s.view == v && !stars) ButtonKind.Primary else ButtonKind.Secondary)
             }
+            if (rewards != null) FamButton("Stars", { stars = true }, kind = if (stars) ButtonKind.Primary else ButtonKind.Secondary)
+        }
+        if (stars && rewards != null) {
+            StarsPanel(rewards)
+            return@Column
         }
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         s.offering?.let { OfferCard(model, s) }

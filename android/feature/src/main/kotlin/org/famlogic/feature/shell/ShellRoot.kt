@@ -144,6 +144,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
         if (id != null && state.section == Section.Tasks) {
             model.tasks.open(id)
             model.chores.open(id, state.active?.membershipId.orEmpty())
+            model.rewards.open(id, state.active?.membershipId.orEmpty())
         }
     }
     LaunchedEffect(state.activeGroupId, state.section) {
@@ -161,7 +162,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
         Section.Tasks -> {
             if (active == null) NoGroupYet() else {
                 val tasks by model.tasks.state.collectAsState()
-                TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores) })
+                TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores, model.rewards) })
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username)
