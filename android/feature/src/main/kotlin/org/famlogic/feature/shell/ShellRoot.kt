@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import org.famlogic.core.api.models.GroupMembership
 import org.famlogic.core.home.HomeState
 import org.famlogic.core.home.Surface
+import org.famlogic.core.session.GroupFeature
 import org.famlogic.core.session.GroupRules
 import org.famlogic.core.session.Section
 import org.famlogic.core.session.Screen
@@ -86,13 +87,14 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 FamText("FamLogic", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-                FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
+                // Once signed in, Appearance is a part of Groups; before that it is here.
+                if (state.screen !is Screen.Main) FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Fam.space(4)),
                 verticalArrangement = Arrangement.spacedBy(Fam.space(4)),
             ) {
-                if (showAppearance) AppearanceCard(state.prefs, systemDark, model::setPrefs)
+                if (showAppearance && state.screen !is Screen.Main) AppearanceCard(state.prefs, systemDark, model::setPrefs)
                 when (val s = state.screen) {
                     Screen.Loading -> FamSkeleton(lines = 3)
                     Screen.NeedsServer -> {
@@ -114,7 +116,7 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                         s, state.busy, state.error, state.serverUrl,
                         InvitationActions(model::joinNew, model::joinExisting, model::joinSignedIn, model::invitationHaveAccount, model::leaveInvitation),
                     )
-                    is Screen.Main -> MainScreen(state, home, model, surface)
+                    is Screen.Main -> MainScreen(state, home, model, surface, systemDark)
                 }
             }
             if (state.screen is Screen.Main) {
@@ -132,7 +134,7 @@ private val sectionItems = listOf(
 )
 
 @Composable
-private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, surface: Surface) {
+private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, surface: Surface, systemDark: Boolean) {
     val me = (state.screen as Screen.Main).me
     val active = state.active
     val mode = state.prefs.mode
@@ -167,7 +169,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
                 TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores, model.rewards, model.fairness) }, routines = { org.famlogic.feature.tasks.RoutinesPanel(model.routines) })
             }
         }
-        Section.Groups -> GroupsSection(state, model, me.username)
+        Section.Groups -> GroupsSection(state, model, me.username, systemDark)
     }
 }
 
@@ -209,35 +211,30 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
 }
 
 @Composable
-private fun GroupsSection(state: ShellState, model: ShellModel, username: String) {
+private fun GroupsSection(state: ShellState, model: ShellModel, username: String, systemDark: Boolean) {
+    val active = state.active
+    // Groups is a short list of the parts of the group; each opens on its own screen with a way back (as on the web).
+    var part by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(active?.groupId, active?.membershipId) { model.loadViewable() }
+    val feature = part?.let { runCatching { GroupFeature.valueOf(it) }.getOrNull() }
+    if (feature != null && active != null && feature in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {
+        FamButton("Back to Groups", { part = null }, kind = ButtonKind.Secondary)
+        GroupPart(feature, active, state, model, systemDark)
+        return
+    }
     FamText("Groups", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
     if (state.groups.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
         }
     }
-    val active = state.active
     if (active != null) {
-        LaunchedEffect(active.groupId) { model.people.open(active) }
-        PeopleCard(active, model.people)
-        LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
-        LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
-        LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId) }
-        org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, active.membershipId)
-        LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
-        org.famlogic.feature.meals.MealsCard(model.meals)
-        LaunchedEffect(active.groupId) { model.pantry.open(active.groupId) }
-        org.famlogic.feature.pantry.PantryCard(model.pantry)
-        LaunchedEffect(active.groupId) { model.recipes.open(active.groupId) }
-        org.famlogic.feature.recipes.RecipesCard(model.recipes)
-        LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
-        org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
-        LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }
-        org.famlogic.feature.profiles.ContactsCard(model.contacts)
-        LaunchedEffect(active.groupId) { model.maintenance.open(active.groupId) }
-        org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
-        LaunchedEffect(active.groupId, active.isGroupAdmin) { model.vault.open(active.groupId, active.isGroupAdmin) }
-        if (active.isGroupAdmin) org.famlogic.feature.vault.VaultCard(model.vault)
+        Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            for (f in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {
+                FamButton(f.label, { part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
+                FamText(f.hint, style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
+        }
     }
     if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
@@ -289,4 +286,52 @@ private fun NewGroupCard(state: ShellState, model: ShellModel, username: String)
             FamButton("Cancel", onClick = { model.showCreateGroup(false) }, kind = ButtonKind.Secondary)
         }
     }
+}
+
+/** One part of the group, on its own screen. */
+@Composable
+private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: ShellState, model: ShellModel, systemDark: Boolean) {
+    when (feature) {
+        GroupFeature.People -> {
+            LaunchedEffect(active.groupId) { model.people.open(active) }
+            PeopleCard(active, model.people)
+        }
+        GroupFeature.Tools -> {
+            LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
+            LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
+            LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId) }
+            org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, active.membershipId)
+        }
+        GroupFeature.Meals -> {
+            LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
+            org.famlogic.feature.meals.MealsCard(model.meals)
+        }
+        GroupFeature.Pantry -> {
+            LaunchedEffect(active.groupId) { model.pantry.open(active.groupId) }
+            org.famlogic.feature.pantry.PantryCard(model.pantry)
+        }
+        GroupFeature.Recipes -> {
+            LaunchedEffect(active.groupId) { model.recipes.open(active.groupId) }
+            org.famlogic.feature.recipes.RecipesCard(model.recipes)
+        }
+        GroupFeature.Profiles -> {
+            LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
+            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
+        }
+        GroupFeature.Contacts -> {
+            LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }
+            org.famlogic.feature.profiles.ContactsCard(model.contacts)
+        }
+        GroupFeature.Maintenance -> {
+            LaunchedEffect(active.groupId) { model.maintenance.open(active.groupId) }
+            org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
+        }
+        GroupFeature.Vault -> {
+            LaunchedEffect(active.groupId, active.isGroupAdmin) { model.vault.open(active.groupId, active.isGroupAdmin) }
+            org.famlogic.feature.vault.VaultCard(model.vault)
+        }
+        GroupFeature.Appearance -> AppearanceCard(state.prefs, systemDark, model::setPrefs)
+    }
+    if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
+    if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
 }
