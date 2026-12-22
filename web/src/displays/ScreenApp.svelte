@@ -45,7 +45,7 @@
       message = '';
     } catch (e) {
       waiting = null;
-      message = e instanceof ApiError && e.status === 0 ? 'Cannot reach the server.' : 'Cannot get a code just now. Trying again.';
+      message = e instanceof ApiError && e.status === 0 ? 'Cannot reach the server. Check the connection and try again.' : 'Cannot get a code just now. Trying again.';
     }
   }
 
