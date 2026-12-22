@@ -28,7 +28,7 @@ func dueFromRecords(recs []records.Record, asset, today string) []Due {
 			continue
 		}
 		rule := ruleOf(rr)
-		if rule.Asset != asset || !rule.Enabled {
+		if rule.Asset != asset || !rule.Enabled || (rule.EffectiveUntil != "" && today > rule.EffectiveUntil) {
 			continue
 		}
 		last, lastTotal, haveTotal := "", 0.0, false
@@ -48,6 +48,9 @@ func dueFromRecords(recs []records.Record, asset, today string) []Due {
 			from := last
 			if from == "" {
 				from = rr.CreatedAt.Format("2006-01-02")
+				if rule.EffectiveFrom > from {
+					from = rule.EffectiveFrom // counts from the day the schedule starts
+				}
 			}
 			t, _ := day(from)
 			d.DueOn = t.AddDate(0, 0, rule.EveryDays).Format("2006-01-02")
@@ -73,6 +76,9 @@ func dueFromRecords(recs []records.Record, asset, today string) []Due {
 			if len(rds) > 0 {
 				if !haveTotal {
 					lastTotal = rds[0].Total
+					if bt := num(rr.Payload, "baseline_total"); bt > 0 {
+						lastTotal = bt
+					}
 				}
 				d.DueAtTotal = lastTotal + rule.EveryMeter
 				d.Remaining = d.DueAtTotal - rds[len(rds)-1].Total

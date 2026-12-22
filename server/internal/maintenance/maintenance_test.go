@@ -583,3 +583,53 @@ func TestBinDaysMakeAndRetireTheCalendarEntry(t *testing.T) {
 		t.Fatalf("after retiring: %+v", days)
 	}
 }
+
+// A schedule change is prospective: the reminder already made stays, the old rule
+// stops the day before, the new one counts from its own start date, and the past
+// is never rewritten.
+func TestScheduleChangeIsProspective(t *testing.T) {
+	f, ctx := newFx(t)
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	old, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Clean gutters", EveryDays: 30, LeadDays: 7, ChangeID: "r1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	day0 := *f.now
+	iso := func(n int) string { return day0.AddDate(0, 0, n).Format("2006-01-02") }
+	log := &taskLog{}
+	*f.now = day0.AddDate(0, 0, 24)
+	if n, err := f.t.SweepGroup(ctx, f.group, log); err != nil || n != 1 || len(log.keys) != 1 {
+		t.Fatalf("first sweep: %d %v %v", n, err, log.keys)
+	}
+	if _, err := f.t.ReplaceRule(ctx, f.robin, old.ID, old.Revision, RuleChange{EveryDays: 90, EffectiveFrom: iso(23), ChangeID: "c0"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a change in the past: %v", err)
+	}
+	nr, err := f.t.ReplaceRule(ctx, f.robin, old.ID, old.Revision, RuleChange{EveryDays: 90, EffectiveFrom: iso(26), ChangeID: "c1"})
+	if err != nil || nr.Replaces != old.ID || nr.EffectiveFrom != iso(26) || nr.EveryDays != 90 {
+		t.Fatalf("replace: %+v %v", nr, err)
+	}
+	// A retry with the same change id never makes a third rule.
+	_, _ = f.t.ReplaceRule(ctx, f.robin, old.ID, old.Revision, RuleChange{EveryDays: 90, EffectiveFrom: iso(26), ChangeID: "c1"})
+	if rules, _ := f.t.rows(ctx, f.robin, typeRule); len(rules) != 2 {
+		t.Fatalf("rules = %d", len(rules))
+	}
+	got, _ := f.t.Records.Get(ctx, f.robin, old.ID)
+	if r := ruleOf(got); r.EffectiveUntil != iso(25) || !r.Enabled {
+		t.Fatalf("old rule = %+v", r)
+	}
+	if _, err := f.t.ReplaceRule(ctx, f.robin, old.ID, got.Revision, RuleChange{EveryDays: 60, EffectiveFrom: iso(40), ChangeID: "c2"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changing an ended schedule: %v", err)
+	}
+	// Still before the start: the old rule counts and shows; after, only the new one.
+	if due, _ := f.t.DueFor(ctx, f.robin, home.ID); len(due) != 2 {
+		t.Fatalf("due before the start = %d", len(due))
+	}
+	*f.now = day0.AddDate(0, 0, 29)
+	due, _ := f.t.DueFor(ctx, f.robin, home.ID)
+	if len(due) != 1 || due[0].Rule.ID != nr.ID || due[0].DueOn != iso(26+90) {
+		t.Fatalf("due after the start = %+v", due)
+	}
+	if n, _ := f.t.SweepGroup(ctx, f.group, log); n != 0 || len(log.keys) != 1 {
+		t.Fatalf("sweep after the change made %d, tasks %v", n, log.keys)
+	}
+}

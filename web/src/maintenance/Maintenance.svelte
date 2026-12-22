@@ -45,7 +45,10 @@
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | 'binday' | 'qr' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | 'binday' | 'qr' | 'change' | null>(null);
+  type DueRule = MaintenanceAssetDetail['due'][number]['rule'];
+  let changing = $state<DueRule | null>(null);
+  const today = new Date().toLocaleDateString('en-CA');
   let qr = $state('');
   async function showQr() {
     if (!detail) return;
@@ -238,6 +241,15 @@
   }
   const addRenewal = () =>
     run(() => api.addMaintenanceRenewal(group.groupId, detail!.asset.id, { kind: renewKind, title: title.trim(), expires: on, changeId: newChangeId() }), 'Could not add this.');
+  const changeSchedule = () =>
+    run(() => {
+      const days = parseInt(String(everyDays), 10);
+      const use = parseFloat(String(everyMeter));
+      return api.changeMaintenanceRule(group.groupId, detail!.asset.id, changing!.id, {
+        baseRevision: changing!.revision, effectiveFrom: on, changeId: newChangeId(),
+        ...(days > 0 ? { everyDays: days } : {}), ...(use > 0 ? { everyMeter: use } : {}),
+      });
+    }, 'Could not change this schedule.');
   const renew = () =>
     run(() => api.renewMaintenanceRenewal(group.groupId, detail!.asset.id, renewing!.id, renewing!.revision, on, newChangeId()), 'Could not renew this.');
   const addDocument = () =>
@@ -285,6 +297,9 @@
             {d.rule.title}:
             {#if d.dueOn}{d.overdue ? 'was due' : 'due'} {d.dueOn}{/if}
             {#if d.remaining != null}{d.dueOn ? ', ' : ''}{d.remaining < 0 ? `${-d.remaining} ${unitOf(d.rule.meter)} over` : `${d.remaining} ${unitOf(d.rule.meter)} left`}{/if}
+            {#if d.rule.effectiveFrom && d.rule.effectiveFrom > today}<span class="hint">(starts {d.rule.effectiveFrom})</span>{/if}
+            {#if d.rule.effectiveUntil}<span class="hint">(until {d.rule.effectiveUntil})</span>{/if}
+            {#if !d.rule.effectiveUntil}<Button variant="secondary" onclick={() => { changing = d.rule; everyDays = d.rule.everyDays ? String(d.rule.everyDays) : ''; everyMeter = d.rule.everyMeter ? String(d.rule.everyMeter) : ''; on = today; dialog = 'change'; }}>Change schedule</Button>{/if}
           </li>
         {/each}
       </ul>
@@ -551,6 +566,19 @@
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !on} onclick={renew}>Renew</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'change'}
+  <Dialog open title={`Change ${changing?.title ?? 'schedule'}`} onclose={() => (dialog = null)}>
+    <p class="hint">The new schedule starts on the date you choose and counts from it. Reminders already made, and everything done so far, stay as they are.</p>
+    <Field label="Every how many days" bind:value={everyDays} type="number" />
+    {#if changing?.meter}
+      <Field label="Or every how much use" bind:value={everyMeter} type="number" />
+    {/if}
+    <Field label="Starts on" bind:value={on} type="date" required />
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !on || !(parseInt(String(everyDays), 10) > 0 || parseFloat(String(everyMeter)) > 0)} onclick={changeSchedule}>Change</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'rule'}

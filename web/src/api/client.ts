@@ -34,6 +34,7 @@ export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
 export type MaintenanceAssetDetail = components['schemas']['MaintenanceAssetDetail'];
 export type CreateMaintenanceAssetRequest = components['schemas']['CreateMaintenanceAssetRequest'];
+export type ChangeMaintenanceRuleRequest = components['schemas']['ChangeMaintenanceRuleRequest'];
 export type CreateMaintenanceRuleRequest = components['schemas']['CreateMaintenanceRuleRequest'];
 export type LogMaintenanceServiceRequest = components['schemas']['LogMaintenanceServiceRequest'];
 export type AddMaintenanceReadingRequest = components['schemas']['AddMaintenanceReadingRequest'];
@@ -339,6 +340,7 @@ export class Api {
   maintenanceAssets = (groupId: string) => this.call<{ assets: MaintenanceAsset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`);
   createMaintenanceAsset = (groupId: string, body: CreateMaintenanceAssetRequest) => this.call<MaintenanceAsset>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets`, body);
   maintenanceAsset = (groupId: string, id: string) => this.call<MaintenanceAssetDetail>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(id)}`);
+  changeMaintenanceRule = (groupId: string, assetId: string, ruleId: string, body: ChangeMaintenanceRuleRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/rules/${encodeURIComponent(ruleId)}/change`, body);
   createMaintenanceRule = (groupId: string, assetId: string, body: CreateMaintenanceRuleRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/rules`, body);
   addMaintenanceReading = (groupId: string, assetId: string, body: AddMaintenanceReadingRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/readings`, body);
   logMaintenanceService = (groupId: string, assetId: string, body: LogMaintenanceServiceRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/services`, body);
