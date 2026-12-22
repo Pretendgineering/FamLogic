@@ -31,6 +31,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** A meeting kept in memory the way the server keeps it: the same job is made into a task once. */
+private fun item(id: String, title: String, text: String = "", notes: String = "", jobs: List<MeetingJob> = emptyList()) =
+    MeetingItem(standing = "", carried = false, id = id, title = title, text = text, notes = notes, jobs = jobs)
+
+private fun meeting(title: String, state: Meeting.State, items: List<MeetingItem>, can: List<String>, scheduled: String = "", minutes: String = "") =
+    Meeting(id = "mt1", revision = 1, title = title, scheduled = scheduled, state = state, organizer = "m1", chair = "m1", items = items, minutes = minutes, endedAt = "", can = can)
+
 class FakeMeetings(var can: List<String> = listOf("run", "volunteer")) : MeetingsBackend by NoMeetingsBackend {
     val log = mutableListOf<String>()
     var meeting: Meeting? = null
@@ -38,7 +44,7 @@ class FakeMeetings(var can: List<String> = listOf("run", "volunteer")) : Meeting
     override suspend fun members(groupId: String) = mapOf("m1" to "Mira Cedar", "m2" to "Joss Cedar")
     override suspend fun create(groupId: String, title: String, scheduled: String, topics: List<String>): Meeting {
         log += "create $title $scheduled $topics"
-        return Meeting("mt1", 1, title, scheduled, Meeting.State.planned, "m1", topics.mapIndexed { i, t -> MeetingItem("i$i", t, "", "", emptyList()) }, "", "", can).also { meeting = it }
+        return meeting(title, Meeting.State.planned, topics.mapIndexed { i, t -> item("i$i", t) }, can, scheduled).also { meeting = it }
     }
     override suspend fun start(groupId: String, meetingId: String) = meeting!!.copy(state = Meeting.State.running).also { meeting = it; log += "start" }
     override suspend fun update(groupId: String, meeting: Meeting, items: List<MeetingItemInput>?, minutes: String?): Meeting {
@@ -46,7 +52,7 @@ class FakeMeetings(var can: List<String> = listOf("run", "volunteer")) : Meeting
         val next = meeting.copy(
             revision = meeting.revision + 1,
             minutes = minutes ?: meeting.minutes,
-            items = items?.map { i -> MeetingItem(i.id ?: "new", i.title, i.text ?: "", i.notes ?: "", (i.jobs ?: emptyList()).mapIndexed { n, j -> MeetingJob(j.id ?: "j$n", j.text, j.assignee ?: "", j.due ?: "", false) }) } ?: meeting.items,
+            items = items?.map { i -> item(i.id ?: "new", i.title, i.text ?: "", i.notes ?: "", (i.jobs ?: emptyList()).mapIndexed { n, j -> MeetingJob(j.id ?: "j$n", j.text, j.assignee ?: "", j.due ?: "", false) }) } ?: meeting.items,
         )
         this.meeting = next
         return next
@@ -106,7 +112,7 @@ class MeetingsTest {
 
     @Test fun someoneWhoCannotRunOnlySeesJobsAndTakesOne() {
         val fake = FakeMeetings(can = listOf("volunteer"))
-        fake.meeting = Meeting("mt1", 1, "Dinner chat", "", Meeting.State.running, "m1", listOf(MeetingItem("i0", "Menu", "", "", listOf(MeetingJob("j0", "Shop", "", "", false)))), "", "", fake.can)
+        fake.meeting = meeting("Dinner chat", Meeting.State.running, listOf(item("i0", "Menu", jobs = listOf(MeetingJob("j0", "Shop", "", "", false)))), fake.can)
         val model = MeetingsModel({ fake }, CoroutineScope(Dispatchers.Unconfined))
         model.open("g1")
         rule.setContent { FamTheme(UiPrefs(), systemDark = false) { androidx.compose.foundation.layout.Column { org.famlogic.feature.meetings.MeetingsPanel(model, "m2") } } }
@@ -138,9 +144,9 @@ class MeetingsTest {
 
     @Test fun aRunningMeetingPicture() {
         val fake = FakeMeetings()
-        fake.meeting = Meeting("mt1", 1, "Weekend plans", "", Meeting.State.running, "m1", listOf(
-            MeetingItem("i0", "Chores", "Who does what before Saturday", "Dishes rota agreed", listOf(MeetingJob("j0", "Wash the car", "m2", "", false), MeetingJob("j1", "Tidy the garage", "", "", false))),
-            MeetingItem("i1", "Holiday", "", "", emptyList())), "", "", fake.can)
+        fake.meeting = meeting("Weekend plans", Meeting.State.running, listOf(
+            item("i0", "Chores", "Who does what before Saturday", "Dishes rota agreed", listOf(MeetingJob("j0", "Wash the car", "m2", "", false), MeetingJob("j1", "Tidy the garage", "", "", false))),
+            item("i1", "Holiday")), fake.can)
         val model = MeetingsModel({ fake }, CoroutineScope(Dispatchers.Unconfined))
         model.open("g1")
         model.openMeeting(fake.meeting!!)
