@@ -216,6 +216,14 @@
       ]
     },
     {
+      "id": "tools",
+      "label": "Tools",
+      "actions": [
+        "view",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -269,6 +277,9 @@
           "assign",
           "delete_own",
           "restore"
+        ],
+        "tools": [
+          "view"
         ],
         "profiles": [
           "view",
@@ -344,6 +355,9 @@
           "delete_own",
           "restore"
         ],
+        "tools": [
+          "view"
+        ],
         "profiles": [
           "view",
           "edit_own"
@@ -393,6 +407,9 @@
           "view",
           "complete"
         ],
+        "tools": [
+          "view"
+        ],
         "profiles": [
           "view",
           "edit_own"
@@ -432,6 +449,9 @@
           "view",
           "complete"
         ],
+        "tools": [
+          "view"
+        ],
         "profiles": [
           "view"
         ],
@@ -468,6 +488,9 @@
           "edit_own",
           "delete_own",
           "restore"
+        ],
+        "tools": [
+          "view"
         ],
         "profiles": [
           "view",

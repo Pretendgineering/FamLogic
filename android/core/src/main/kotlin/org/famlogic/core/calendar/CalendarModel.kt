@@ -29,6 +29,7 @@ data class CalendarState(
     val error: String = "",
     val editing: EventTarget? = null,
     val addingCalendar: Boolean = false,
+    val sharing: Calendar? = null,
     val busy: Boolean = false,
 ) {
     val colorOf: Map<String, String> get() = calendars.associate { it.id to it.color.value }
@@ -102,6 +103,21 @@ class CalendarModel(
     fun move(dir: Int) { _state.update { it.copy(anchor = CalDates.move(it.view, it.anchor, dir)) }; reload() }
     fun goToday() { _state.update { it.copy(anchor = today()) }; reload() }
     fun openDay(day: LocalDate) { _state.update { it.copy(anchor = day, view = CalView.Day) }; onViewChosen(CalView.Day); reload() }
+
+    /** Who a calendar is shared with; null when none is being changed. */
+    var sharingModel: SharingModel? = null
+        private set
+
+    fun openSharing(c: Calendar) {
+        val g = groupId ?: return
+        sharingModel = SharingModel(backend, scope, g, c, { closeSharing(); reload() }, onSignedOut)
+        _state.update { it.copy(sharing = c) }
+    }
+
+    fun closeSharing() {
+        sharingModel = null
+        _state.update { it.copy(sharing = null) }
+    }
 
     fun toggleLayer(id: String) {
         val g = groupId ?: return
