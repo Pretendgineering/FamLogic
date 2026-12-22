@@ -128,6 +128,8 @@ type Deps struct {
 	WakeClock WakeClockService
 	// Displays serves display profiles and shared screens. Nil leaves them off.
 	Displays DisplayService
+	// Launcher serves Launcher devices, guardian rules and requests. Nil leaves them off.
+	Launcher LauncherService
 	// Recipes serves recipes. Nil leaves them off.
 	Recipes RecipeService
 	// Meals serves the meal plan. Nil leaves it off.
@@ -255,6 +257,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.WakeClock != nil && d.Groups != nil {
 			wakeRoutes(mux, d.Identity, d.Groups, d.WakeClock)
+		}
+		if d.Launcher != nil && d.Groups != nil {
+			launcherRoutes(mux, d.Identity, d.Groups, d.Launcher)
 		}
 		if d.Displays != nil && d.Groups != nil {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)

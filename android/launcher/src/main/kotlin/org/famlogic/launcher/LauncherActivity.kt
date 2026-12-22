@@ -1,0 +1,164 @@
+package org.famlogic.launcher
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.telecom.TelecomManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import java.time.Instant
+import kotlinx.coroutines.delay
+import org.famlogic.core.launcher.ApiLauncherBackend
+import org.famlogic.core.launcher.AppInfo
+import org.famlogic.core.launcher.Drawer
+import org.famlogic.core.launcher.DrawerPrefs
+import org.famlogic.core.launcher.LauncherModel
+import org.famlogic.core.session.ApiBackend
+import org.famlogic.core.session.Screen
+import org.famlogic.core.session.ShellModel
+import org.famlogic.core.ui.ButtonKind
+import org.famlogic.core.ui.FamButton
+import org.famlogic.core.ui.FamTheme
+import org.famlogic.feature.launcher.AppDrawer
+import org.famlogic.feature.launcher.CalmPage
+import org.famlogic.feature.launcher.ChooseDevice
+import org.famlogic.feature.shell.ShellRoot
+
+/** The apps on this device that have a launcher icon, with the system dialer known by one stable name. */
+private class InstalledApps(private val context: Context) {
+    private val dialer: String? = runCatching { (context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage }.getOrNull()
+
+    fun list(): List<AppInfo> {
+        val pm = context.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != context.packageName }
+            .distinctBy { it.first }
+            .map { (pkg, label) -> AppInfo(if (pkg == dialer) "dialer" else pkg, label) }
+    }
+
+    fun intentFor(id: String): Intent? = context.packageManager.getLaunchIntentForPackage(if (id == "dialer") dialer ?: id else id)
+}
+
+/** Holds the behaviour across rotation, the same way the app does. */
+class LauncherViewModel(app: Application) : AndroidViewModel(app) {
+    val settings = org.famlogic.launcher.SharedPrefsSettings(app)
+    val shell: ShellModel = run {
+        val sessions = KeystoreSessionStore(app)
+        ShellModel(settings, { url -> ApiBackend(url, sessions, deviceName = android.os.Build.MODEL ?: "Android device") }, viewModelScope)
+    }
+    val launcher = LauncherModel(
+        backend = { settings.serverUrl?.let { ApiLauncherBackend(it) } },
+        store = PrefsLauncherStore(app),
+        scope = viewModelScope,
+        onSignedOut = { shell.start() },
+    )
+    val drawerStore = PrefsDrawerStore(app)
+
+    init { shell.start() }
+
+    override fun onCleared() = shell.home.flushNow()
+}
+
+class LauncherActivity : ComponentActivity() {
+    private val vm: LauncherViewModel by viewModels()
+    private lateinit var installed: InstalledApps
+    private var launched: Pair<String, Instant>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        installed = InstalledApps(this)
+        setContent { LauncherRoot() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Pressing Home again returns to the home screen, not to whatever was open on top of it.
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.launcher.tick()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Count the time spent in the app just left. This is an estimate from when it was opened here; exact
+        // foreground time needs Android's usage access, which is a later, optional step (see the slice notes).
+        launched?.let { (app, since) ->
+            val minutes = ((Instant.now().epochSecond - since.epochSecond) / 60).toInt()
+            vm.launcher.used(app, minutes)
+        }
+        launched = null
+        vm.launcher.refresh(installed.list())
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.shell.home.flushNow()
+    }
+
+    /** Every way of opening an app ends here, after the same gate has said yes. */
+    private fun open(app: AppInfo) {
+        if (!vm.launcher.gate(app.id).allowed) return
+        val intent = installed.intentFor(app.id) ?: return
+        vm.drawerStore.save(Drawer.opened(vm.drawerStore.load(), app.id))
+        launched = app.id to Instant.now()
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    @Composable
+    private fun LauncherRoot() {
+        val shell by vm.shell.state.collectAsState()
+        val l by vm.launcher.state.collectAsState()
+        var apps by remember { mutableStateOf(false) }
+        var prefs by remember { mutableStateOf(vm.drawerStore.load()) }
+        var skipped by remember { mutableStateOf(false) }
+        val main = shell.screen as? Screen.Main
+        // Time moves rules: bedtime, a block ending, an allowance running out. Re-work them each minute from what is held.
+        LaunchedEffect(Unit) {
+            var n = 0
+            while (true) {
+                delay(60_000)
+                vm.launcher.tick()
+                if (++n % 5 == 0) vm.launcher.refresh(installed.list())
+            }
+        }
+        FamTheme(vm.settings.load()) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                when {
+                    apps && !l.global.bedtime -> {
+                        BackHandler { apps = false }
+                        AppDrawer(vm.launcher, prefs, ::open, { prefs = it; vm.drawerStore.save(it) })
+                    }
+                    l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
+                    main != null && !l.chosen && !skipped && shell.activeGroupId != null ->
+                        ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(), onSkip = { skipped = true })
+                    else -> ShellRoot(vm.shell)
+                }
+                if (main != null && !apps) {
+                    FamButton("Apps", { apps = true }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 88.dp), kind = ButtonKind.Primary)
+                }
+            }
+        }
+    }
+}

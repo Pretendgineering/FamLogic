@@ -36,6 +36,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
+	"github.com/pretendgineering/famlogic/server/internal/launcher"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
@@ -248,6 +249,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return nil
 	}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow}
+	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Register()
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	calendarSvc.Notify = outbox
@@ -317,6 +319,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Timelines:          timelineSvc,
 			WakeClock:          wakeSvc,
 			Displays:           displaySvc,
+			Launcher:           launcherSvc,
 			Routines:           routineSvc,
 			Tools:              toolSvc,
 			Calendar:           calendarSvc,

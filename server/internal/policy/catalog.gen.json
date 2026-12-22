@@ -421,6 +421,17 @@
       ]
     },
     {
+      "id": "launcher",
+      "label": "Launcher and screen time",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "approve",
+        "manage_area"
+      ]
+    },
+    {
       "id": "personal_spaces",
       "label": "Personal spaces",
       "actions": [
@@ -629,6 +640,12 @@
         "steward": [
           "interact"
         ],
+        "launcher": [
+          "view",
+          "create_shared",
+          "edit_shared",
+          "approve"
+        ],
         "personal_spaces": [
           "create_personal"
         ],
@@ -758,6 +775,9 @@
         "steward": [
           "interact"
         ],
+        "launcher": [
+          "view"
+        ],
         "personal_spaces": [
           "create_personal"
         ],
@@ -858,6 +878,9 @@
         "steward": [
           "interact"
         ],
+        "launcher": [
+          "view"
+        ],
         "personal_spaces": [
           "create_personal"
         ],
@@ -933,6 +956,9 @@
           "view"
         ],
         "pantry": [
+          "view"
+        ],
+        "launcher": [
           "view"
         ],
         "progress": [
@@ -1035,6 +1061,9 @@
           "view"
         ],
         "pantry": [
+          "view"
+        ],
+        "launcher": [
           "view"
         ],
         "progress": [

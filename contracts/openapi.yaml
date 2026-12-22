@@ -3272,6 +3272,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/due:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMaintenanceDue
+      summary: What is due or overdue across the assets I can see
+      description: "Overdue first, then by date, then by use. One read for a Home tile; the list for one asset is in its detail."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The due items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDueList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets:
     parameters:
       - name: groupId
@@ -15964,6 +16003,634 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLauncherDevices
+      summary: Launcher devices
+      description: A person sees their own; guardians see all. Needs view on launcher.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherDeviceList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLauncherDevice
+      summary: Register a Launcher device
+      description: Needs create_shared on launcher. A managed device belongs to a person, and nobody manages their own.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveLauncherDeviceRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherDevice'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The rules changed since the version sent, or Screen time is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices/{deviceId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLauncherDevice
+      summary: One Launcher device
+      description: Needs view on launcher.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherDevice'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateLauncherDevice
+      summary: Change a Launcher device
+      description: Needs edit_shared on launcher.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveLauncherDeviceRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherDevice'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The rules changed since the version sent, or Screen time is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireLauncherDevice
+      summary: Remove a Launcher device
+      description: Needs edit_shared on launcher.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices/{deviceId}/policy:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLauncherPolicy
+      summary: A device's guardian rules
+      description: The person the device belongs to and guardians may read them. Version 0 means no rules were saved yet.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherPolicyView'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: saveLauncherPolicy
+      summary: Set a device's guardian rules
+      description: Needs edit_shared on launcher and the version read (0 for the first save). Conditions only restrict; they never grant a right the person lacks. Allowances need the Screen time tool.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveLauncherPolicyRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherPolicyView'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The rules changed since the version sent, or Screen time is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices/{deviceId}/evaluate:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: evaluateLauncherDevice
+      summary: What may open now
+      description: Decides each named app from the rules and the person's real Timeline, Wake Up Clock and routines, and records the usage the device reports. Only the device's own person records usage; a guardian asking is previewing what the child sees. The answer carries the rules and facts so the device can keep deciding offline.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LauncherEvaluateRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherEvaluation'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The rules changed since the version sent, or Screen time is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices/{deviceId}/grants:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: grantLauncherAccess
+      summary: Approve, allow for a while, or give extra time
+      description: Needs approve on launcher. Another guardian answers for a person; nobody grants on their own device.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LauncherGrantRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherGrant'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The rules changed since the version sent, or Screen time is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: revokeLauncherAccess
+      summary: Take approvals and temporary access back
+      description: Needs approve on launcher. With app, only that app's; without, every approval and temporary access.
+      tags: [launcher]
+      parameters:
+        - name: app
+          in: query
+          required: false
+          schema:
+            type: string
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices/{deviceId}/requests:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: askLauncher
+      summary: Ask for an app or more time
+      description: Only the device's own person asks. New installations stay a manual guardian step.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskLauncherRequest'
+      responses:
+        '201':
+          description: Asked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRequest'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The rules changed since the version sent, or Screen time is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/requests:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLauncherRequests
+      summary: Requests
+      description: Guardians see all; everyone else only their own.
+      tags: [launcher]
+      parameters:
+        - name: open
+          in: query
+          required: false
+          schema:
+            type: boolean
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRequestList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/requests/{requestId}/answer:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: answerLauncherRequest
+      summary: Answer a request
+      description: Needs approve on launcher. Approving an app approves it; approving time gives those minutes for today.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerLauncherRequest'
+      responses:
+        '204':
+          description: Answered.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The rules changed since the version sent, or Screen time is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -17504,6 +18171,29 @@ components:
           allOf:
             - $ref: '#/components/schemas/MaintenanceCost'
           description: Absent when I may not see costs, whether or not one exists.
+    MaintenanceDueItem:
+      type: object
+      required: [assetId, assetName, ruleId, title, overdue, soon, unit]
+      properties:
+        assetId: {type: string}
+        assetName: {type: string}
+        ruleId: {type: string}
+        title: {type: string}
+        dueOn: {type: string}
+        remaining:
+          type: number
+          format: double
+        unit: {type: string, description: "The meter's unit for a job by use, else empty."}
+        overdue: {type: boolean}
+        soon: {type: boolean}
+    MaintenanceDueList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceDueItem'
     MaintenanceDue:
       type: object
       required: [rule, overdue, soon]
@@ -21240,3 +21930,219 @@ components:
         viewer: {$ref: '#/components/schemas/DisplayViewer'}
         profile: {$ref: '#/components/schemas/DisplayProfile'}
         pages: {type: array, items: {$ref: '#/components/schemas/DisplayPreviewPage'}}
+    LauncherDevice:
+      type: object
+      required: [id, name, mode, managed, zone, level, canEdit]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        subjectId: {type: string}
+        mode: {type: string, description: 'standard, easy or car.'}
+        managed: {type: boolean}
+        zone: {type: string, description: An IANA time zone.}
+        level: {type: string, description: 'What the device can enforce: hide a shortcut, launch (block a launch through FamLogic) or device (system-level).'}
+        canEdit: {type: boolean}
+    LauncherDeviceList:
+      type: object
+      required: [devices]
+      properties:
+        devices: {type: array, items: {$ref: '#/components/schemas/LauncherDevice'}}
+    SaveLauncherDeviceRequest:
+      type: object
+      required: [name, mode, managed, zone, level]
+      properties:
+        name: {type: string, maxLength: 60}
+        subjectId: {type: string}
+        mode: {type: string}
+        managed: {type: boolean}
+        zone: {type: string}
+        level: {type: string}
+    LauncherWindow:
+      type: object
+      required: [days, start, end]
+      properties:
+        days: {type: array, items: {type: integer, minimum: 0, maximum: 6}}
+        start: {type: integer, minimum: 0, maximum: 1439}
+        end: {type: integer, minimum: 0, maximum: 1439, description: 'Before start runs overnight.'}
+    LauncherCondition:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, description: 'timeline_block, wake or responsibility.'}
+        label: {type: string, description: 'timeline_block: the block the person must be in; empty means any block.'}
+        state: {type: string, description: 'wake: up, nearly or stay.'}
+        respKind: {type: string, description: 'responsibility: routine, task, chore or checklist.'}
+        respId: {type: string, description: 'Empty means every one of that kind due today.'}
+    LauncherConditions:
+      type: object
+      required: [mode, items]
+      properties:
+        mode: {type: string, description: 'all or any.'}
+        items: {type: array, items: {$ref: '#/components/schemas/LauncherCondition'}}
+    LauncherAppRule:
+      type: object
+      required: [app, access]
+      properties:
+        app: {type: string}
+        label: {type: string}
+        access: {type: string, description: 'allowed, blocked or approval.'}
+        windows: {type: array, items: {$ref: '#/components/schemas/LauncherWindow'}}
+        dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
+        conditions: {$ref: '#/components/schemas/LauncherConditions'}
+    LauncherBedtime:
+      type: object
+      required: [enabled, start, end, windDownMinutes]
+      properties:
+        enabled: {type: boolean}
+        start: {type: integer}
+        end: {type: integer}
+        windDownMinutes: {type: integer, minimum: 0, maximum: 180}
+    LauncherSchool:
+      type: object
+      required: [enabled, days, start, end]
+      properties:
+        enabled: {type: boolean}
+        days: {type: array, items: {type: integer}}
+        start: {type: integer}
+        end: {type: integer}
+        allowApps: {type: array, items: {type: string}}
+    LauncherPolicy:
+      type: object
+      required: [default, apps, bedtime, school]
+      properties:
+        default: {type: string, description: 'What an app with no rule gets: allowed or blocked.'}
+        essentials: {type: array, items: {type: string}, description: 'Always available. FamLogic, the dialer and emergency calls are always essential.'}
+        apps: {type: array, items: {$ref: '#/components/schemas/LauncherAppRule'}}
+        bedtime: {$ref: '#/components/schemas/LauncherBedtime'}
+        school: {$ref: '#/components/schemas/LauncherSchool'}
+        dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
+    LauncherPolicyView:
+      type: object
+      required: [deviceId, version, policy]
+      properties:
+        deviceId: {type: string}
+        version: {type: integer, format: int64}
+        policy: {$ref: '#/components/schemas/LauncherPolicy'}
+    SaveLauncherPolicyRequest:
+      type: object
+      required: [version, policy]
+      properties:
+        version: {type: integer, format: int64}
+        policy: {$ref: '#/components/schemas/LauncherPolicy'}
+    LauncherLink:
+      type: object
+      required: [kind, id, title]
+      properties:
+        kind: {type: string}
+        id: {type: string}
+        title: {type: string}
+    LauncherReason:
+      type: object
+      required: [code, words]
+      properties:
+        code: {type: string, description: 'blocked, needs_approval, bedtime, school_hours, outside_allowed_times, condition or allowance_used.'}
+        words: {type: string}
+        links: {type: array, items: {$ref: '#/components/schemas/LauncherLink'}, description: Unfinished responsibilities that would unlock the app.}
+    LauncherDecision:
+      type: object
+      required: [app, allowed]
+      properties:
+        app: {type: string}
+        allowed: {type: boolean}
+        essential: {type: boolean}
+        reasons: {type: array, items: {$ref: '#/components/schemas/LauncherReason'}}
+        remainingMinutes: {type: integer}
+    LauncherResp:
+      type: object
+      required: [kind, id, title, done]
+      properties:
+        kind: {type: string}
+        id: {type: string}
+        title: {type: string}
+        done: {type: boolean}
+    LauncherFacts:
+      type: object
+      required: [timelineKnown, respsKnown, resps]
+      properties:
+        blockLabel: {type: string, description: The Timeline block the person is in now; absent between blocks.}
+        timelineKnown: {type: boolean}
+        wake: {type: string}
+        resps: {type: array, items: {$ref: '#/components/schemas/LauncherResp'}}
+        respsKnown: {type: boolean}
+    LauncherGrant:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, description: 'approval, temporary or extra_time.'}
+        app: {type: string}
+        minutes: {type: integer}
+        until: {type: string}
+    LauncherGlobal:
+      type: object
+      required: [bedtime, windDown, school]
+      properties:
+        bedtime: {type: boolean}
+        windDown: {type: boolean}
+        school: {type: boolean}
+    LauncherEvaluateRequest:
+      type: object
+      required: [apps]
+      properties:
+        apps: {type: array, maxItems: 500, items: {type: string}}
+        usage: {type: object, additionalProperties: {type: integer}, description: Minutes used per app so far today.}
+    LauncherEvaluation:
+      type: object
+      required: [device, policy, facts, grants, global, decisions, usedTotal, used, at, level]
+      properties:
+        device: {$ref: '#/components/schemas/LauncherDevice'}
+        policy: {$ref: '#/components/schemas/LauncherPolicyView'}
+        facts: {$ref: '#/components/schemas/LauncherFacts'}
+        grants: {type: array, items: {$ref: '#/components/schemas/LauncherGrant'}}
+        global: {$ref: '#/components/schemas/LauncherGlobal'}
+        decisions: {type: array, items: {$ref: '#/components/schemas/LauncherDecision'}}
+        usedTotal: {type: integer}
+        used: {type: object, additionalProperties: {type: integer}, description: Minutes used today per app.}
+        at: {type: string, format: date-time}
+        level: {type: string, description: Repeats what the device can enforce so every screen says it plainly.}
+    LauncherGrantRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string}
+        app: {type: string}
+        minutes: {type: integer}
+        forMinutes: {type: integer}
+        reason: {type: string, maxLength: 200}
+    AskLauncherRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, description: 'app or time.'}
+        app: {type: string}
+        label: {type: string}
+        minutes: {type: integer}
+        note: {type: string, maxLength: 200}
+    LauncherRequest:
+      type: object
+      required: [id, deviceId, subjectId, kind, createdAt]
+      properties:
+        id: {type: string}
+        deviceId: {type: string}
+        subjectId: {type: string}
+        kind: {type: string}
+        app: {type: string}
+        label: {type: string}
+        minutes: {type: integer}
+        note: {type: string}
+        createdAt: {type: string}
+        decided: {type: string, description: 'Empty while it waits, then approved or declined.'}
+    LauncherRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests: {type: array, items: {$ref: '#/components/schemas/LauncherRequest'}}
+    AnswerLauncherRequest:
+      type: object
+      required: [approve]
+      properties:
+        approve: {type: boolean}
