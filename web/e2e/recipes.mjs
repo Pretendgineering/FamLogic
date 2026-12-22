@@ -31,6 +31,7 @@ await page.route('**/v1/**', (route) => {
   const u = new URL(req.url());
   const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
   if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: ['maintenance', 'recipes', 'meals', 'pantry', 'tools', 'profiles'].map((area) => ({ area, action: 'view', allowed: true, source: 'preset' })) });
   if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, archived: false, suspended: false, deletionState: '' }] });
   if (u.pathname === '/v1/unread') return json({ counts: {} });
   if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
@@ -47,7 +48,7 @@ await page.route('**/v1/**', (route) => {
   }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' });
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/recipes');
 await page.waitForSelector('text=No recipes yet');
 await page.click('button:has-text("New recipe")');
 await page.fill('dialog input[maxlength="120"]', 'Pasta');

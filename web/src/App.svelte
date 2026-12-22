@@ -125,7 +125,7 @@
 <main>
   <header>
     <h1>{appName}</h1>
-    <Appearance />
+    {#if view.kind !== 'signed-in'}<Appearance />{/if}
   </header>
 
   {#if demo}

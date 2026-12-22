@@ -125,7 +125,7 @@ async function start(width, scheme) {
     if (req.method() === 'PATCH') { for (const k of ['name', 'preferredName', 'pronouns', 'birthday', 'emoji', 'color']) if (k in body) p[k] = body[k]; p.revision++; return json(p); }
     return route.abort();
   });
-  await page.goto(base + '#/groups');
+  await page.goto(base + '#/groups/profiles');
   await page.waitForSelector('section.card:has(h2:text("Profiles")) .person');
   return { ctx, page, db, secs, calls, cc };
 }

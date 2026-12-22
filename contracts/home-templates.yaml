@@ -7,7 +7,7 @@ version: 1
 templates:
   - id: family-overview
     label: Family overview
-    tiles: [group.summary 2x1, calendar 2x2, weather 2x1, tasks.mine 2x2, map 2x2, meals 2x1, bulletin 2x2]
+    tiles: [group.summary 2x1, calendar 2x2, weather 2x1, tasks.mine 2x2, map 2x2, meals 2x1, feed 2x2, board 2x2]
   - id: productivity
     label: Productivity
     tiles: [group.summary 2x1, tasks.mine 2x2, checklists 2x2, calendar 2x2, routines 2x2, reminders 2x1]
@@ -25,7 +25,7 @@ templates:
     tiles: [group.summary 2x1, routines 2x2, wake_up_clock 2x1, family_members 2x2]
   - id: grandparent
     label: Grandparent
-    tiles: [group.summary 2x1, calendar 2x2, photos 2x2, chat 2x2, weather 2x1]
+    tiles: [group.summary 2x1, calendar 2x2, feed 2x2, photos 2x2, chat 2x2, weather 2x1]
   - id: minimal
     label: Minimal
     tiles: [clock 2x1, weather 2x1, events 2x2]
