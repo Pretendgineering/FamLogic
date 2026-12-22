@@ -2717,6 +2717,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getMeetingSettings
+      summary: Recurring agenda items and the chair rotation
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The setup (empty until saved).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingSettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: saveMeetingSettings
+      summary: Save recurring agenda items and the chair rotation
+      description: "Needs the right to edit shared meetings. Each recurring item is added to every new meeting once; the chair follows the chosen chore's rotation."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveMeetingSettingsRequest'
+      responses:
+        '200':
+          description: The setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meetings/{meetingId}:
     parameters:
       - name: groupId
@@ -17936,8 +18006,10 @@ components:
         task: {type: boolean, description: True once the task exists.}
     MeetingItem:
       type: object
-      required: [id, title, text, notes, jobs]
+      required: [id, title, text, notes, jobs, standing, carried]
       properties:
+        standing: {type: string, description: "The recurring item this topic came from, if any."}
+        carried: {type: boolean, description: "True for a topic moved over from a skipped meeting."}
         id: {type: string}
         title: {type: string}
         text: {type: string}
@@ -17948,7 +18020,7 @@ components:
             $ref: '#/components/schemas/MeetingJob'
     Meeting:
       type: object
-      required: [id, revision, title, scheduled, state, organizer, items, minutes, endedAt, can]
+      required: [id, revision, title, scheduled, state, organizer, chair, items, minutes, endedAt, can]
       properties:
         id: {type: string}
         revision: {type: integer}
@@ -17956,8 +18028,9 @@ components:
         scheduled: {type: string}
         state:
           type: string
-          enum: [planned, running, ended]
+          enum: [planned, running, ended, skipped]
         organizer: {type: string}
+        chair: {type: string, description: "Membership id of whoever chairs; runs the meeting with the organizer."}
         items:
           type: array
           items:
@@ -18014,10 +18087,40 @@ components:
         title: {type: string}
         scheduled: {type: string}
         minutes: {type: string}
+        chair: {type: string, description: "A manual override of who chairs."}
         items:
           type: array
           items:
             $ref: '#/components/schemas/MeetingItemInput'
+        changeId: {type: string}
+    MeetingStanding:
+      type: object
+      required: [title]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        text: {type: string}
+    MeetingSettings:
+      type: object
+      required: [revision, chairChore, standing]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        chairChore: {type: string, description: "A chore whose rotation says who chairs, or empty."}
+        standing:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingStanding'
+    SaveMeetingSettingsRequest:
+      type: object
+      required: [baseRevision, standing, changeId]
+      properties:
+        baseRevision: {type: integer, minimum: 0, description: "0 when none is saved yet."}
+        chairChore: {type: string}
+        standing:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingStanding'
         changeId: {type: string}
     MeetingChangeRequest:
       type: object

@@ -1767,6 +1767,7 @@ const (
 	MeetingStateEnded   MeetingState = "ended"
 	MeetingStatePlanned MeetingState = "planned"
 	MeetingStateRunning MeetingState = "running"
+	MeetingStateSkipped MeetingState = "skipped"
 )
 
 // Valid indicates whether the value is a known member of the MeetingState enum.
@@ -1777,6 +1778,8 @@ func (e MeetingState) Valid() bool {
 	case MeetingStatePlanned:
 		return true
 	case MeetingStateRunning:
+		return true
+	case MeetingStateSkipped:
 		return true
 	default:
 		return false
@@ -5585,7 +5588,10 @@ type MealSlots struct {
 
 // Meeting defines model for Meeting.
 type Meeting struct {
-	Can       []string      `json:"can"`
+	Can []string `json:"can"`
+
+	// Chair Membership id of whoever chairs; runs the meeting with the organizer.
+	Chair     string        `json:"chair"`
 	EndedAt   string        `json:"endedAt"`
 	Id        string        `json:"id"`
 	Items     []MeetingItem `json:"items"`
@@ -5607,11 +5613,16 @@ type MeetingChangeRequest struct {
 
 // MeetingItem defines model for MeetingItem.
 type MeetingItem struct {
-	Id    string       `json:"id"`
-	Jobs  []MeetingJob `json:"jobs"`
-	Notes string       `json:"notes"`
-	Text  string       `json:"text"`
-	Title string       `json:"title"`
+	// Carried True for a topic moved over from a skipped meeting.
+	Carried bool         `json:"carried"`
+	Id      string       `json:"id"`
+	Jobs    []MeetingJob `json:"jobs"`
+	Notes   string       `json:"notes"`
+
+	// Standing The recurring item this topic came from, if any.
+	Standing string `json:"standing"`
+	Text     string `json:"text"`
+	Title    string `json:"title"`
 }
 
 // MeetingItemInput defines model for MeetingItemInput.
@@ -5663,6 +5674,22 @@ type MeetingPreview struct {
 	Minutes    string           `json:"minutes"`
 	Planned    []MeetingPlanned `json:"planned"`
 	Unassigned []MeetingPlanned `json:"unassigned"`
+}
+
+// MeetingSettings defines model for MeetingSettings.
+type MeetingSettings struct {
+	// ChairChore A chore whose rotation says who chairs, or empty.
+	ChairChore string            `json:"chairChore"`
+	Id         *string           `json:"id,omitempty"`
+	Revision   int               `json:"revision"`
+	Standing   []MeetingStanding `json:"standing"`
+}
+
+// MeetingStanding defines model for MeetingStanding.
+type MeetingStanding struct {
+	Id    *string `json:"id,omitempty"`
+	Text  *string `json:"text,omitempty"`
+	Title string  `json:"title"`
 }
 
 // Member defines model for Member.
@@ -6445,6 +6472,15 @@ type SaveLauncherPolicyRequest struct {
 	Version int64          `json:"version"`
 }
 
+// SaveMeetingSettingsRequest defines model for SaveMeetingSettingsRequest.
+type SaveMeetingSettingsRequest struct {
+	// BaseRevision 0 when none is saved yet.
+	BaseRevision int               `json:"baseRevision"`
+	ChairChore   *string           `json:"chairChore,omitempty"`
+	ChangeId     string            `json:"changeId"`
+	Standing     []MeetingStanding `json:"standing"`
+}
+
 // SaveMemberHomeRequest defines model for SaveMemberHomeRequest.
 type SaveMemberHomeRequest struct {
 	BaseVersion int64      `json:"baseVersion"`
@@ -7147,12 +7183,15 @@ type UpdateDietaryTagRequestLevel string
 
 // UpdateMeetingRequest defines model for UpdateMeetingRequest.
 type UpdateMeetingRequest struct {
-	BaseRevision int                 `json:"baseRevision"`
-	ChangeId     string              `json:"changeId"`
-	Items        *[]MeetingItemInput `json:"items,omitempty"`
-	Minutes      *string             `json:"minutes,omitempty"`
-	Scheduled    *string             `json:"scheduled,omitempty"`
-	Title        *string             `json:"title,omitempty"`
+	BaseRevision int `json:"baseRevision"`
+
+	// Chair A manual override of who chairs.
+	Chair     *string             `json:"chair,omitempty"`
+	ChangeId  string              `json:"changeId"`
+	Items     *[]MeetingItemInput `json:"items,omitempty"`
+	Minutes   *string             `json:"minutes,omitempty"`
+	Scheduled *string             `json:"scheduled,omitempty"`
+	Title     *string             `json:"title,omitempty"`
 }
 
 // VaultEditorRequest defines model for VaultEditorRequest.
@@ -7700,6 +7739,9 @@ type ChangeMealJSONRequestBody = ChangeMealRequest
 
 // CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
 type CreateMeetingJSONRequestBody = CreateMeetingRequest
+
+// SaveMeetingSettingsJSONRequestBody defines body for SaveMeetingSettings for application/json ContentType.
+type SaveMeetingSettingsJSONRequestBody = SaveMeetingSettingsRequest
 
 // UpdateMeetingJSONRequestBody defines body for UpdateMeeting for application/json ContentType.
 type UpdateMeetingJSONRequestBody = UpdateMeetingRequest
