@@ -615,3 +615,19 @@ func TestSignificantDates(t *testing.T) {
 		t.Fatalf("a stranger sees %+v", none)
 	}
 }
+
+// The list carries the reader's own notes, and nobody else's.
+func TestContactListCarriesOnlyMyOwnNotes(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Dr Lee", Notes: "ask for Tuesdays", Shared: true, ChangeID: "n1"}); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := f.t.Contacts(ctx, f.robin)
+	if err != nil || len(mine) != 1 || mine[0].Notes != "ask for Tuesdays" || !mine[0].HasNotes {
+		t.Fatalf("owner list = %+v %v", mine, err)
+	}
+	theirs, err := f.t.Contacts(ctx, f.jules)
+	if err != nil || len(theirs) != 1 || theirs[0].Notes != "" || theirs[0].HasNotes {
+		t.Fatalf("other reader list = %+v %v", theirs, err)
+	}
+}
