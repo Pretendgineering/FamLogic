@@ -260,8 +260,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "calendar reminders: %s", err)
 	}
 	mealSvc.Rotation = choreSvc
+	pollSvc.Notify = outbox
+	pollSvc.Destinations = map[string]polls.Destination{"meal": mealDestination{mealSvc}, "calendar": calendarDestination{calendarSvc}}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
+	go pollSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "polls: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
 	destSvc := &backupdest.Service{DB: db, Layout: layout, KeyDir: cfg.KeyDir, Key: backupKey, Seal: keyring}
 	if cfg.BackupKeep > 0 {

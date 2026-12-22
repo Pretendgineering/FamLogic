@@ -2071,6 +2071,24 @@ func (e RoutineStepDurationKind) Valid() bool {
 	}
 }
 
+// Defines values for SendPollRequestDestination.
+const (
+	SendPollRequestDestinationCalendar SendPollRequestDestination = "calendar"
+	SendPollRequestDestinationMeal     SendPollRequestDestination = "meal"
+)
+
+// Valid indicates whether the value is a known member of the SendPollRequestDestination enum.
+func (e SendPollRequestDestination) Valid() bool {
+	switch e {
+	case SendPollRequestDestinationCalendar:
+		return true
+	case SendPollRequestDestinationMeal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServerHealthState.
 const (
 	Attention ServerHealthState = "attention"
@@ -4989,7 +5007,10 @@ type Poll struct {
 	Results        PollResults  `json:"results"`
 	ResultsVisible bool         `json:"resultsVisible"`
 	Revision       int          `json:"revision"`
-	Voted          bool         `json:"voted"`
+
+	// SentTo Where its result has been sent: meal, calendar.
+	SentTo []string `json:"sentTo"`
+	Voted  bool     `json:"voted"`
 
 	// VoterCount Present only when results are visible to me.
 	VoterCount *int `json:"voterCount,omitempty"`
@@ -5578,6 +5599,34 @@ type ScaledIngredients struct {
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Servings    int                `json:"servings"`
 }
+
+// SendPollRequest defines model for SendPollRequest.
+type SendPollRequest struct {
+	// CalendarId For a calendar: which calendar.
+	CalendarId *string `json:"calendarId,omitempty"`
+
+	// Day For a meal: the day, 2026-12-25.
+	Day         *string                    `json:"day,omitempty"`
+	Destination SendPollRequestDestination `json:"destination"`
+
+	// End For a calendar: local end.
+	End *string `json:"end,omitempty"`
+
+	// OptionId Leave out to send the winner.
+	OptionId *string `json:"optionId,omitempty"`
+
+	// Slot For a meal: the slot, such as dinner.
+	Slot *string `json:"slot,omitempty"`
+
+	// Start For a calendar: local start, 2026-12-25T18:00:00.
+	Start *string `json:"start,omitempty"`
+
+	// Zone For a calendar: the time zone, such as Europe/London.
+	Zone *string `json:"zone,omitempty"`
+}
+
+// SendPollRequestDestination defines model for SendPollRequest.Destination.
+type SendPollRequestDestination string
 
 // SendToChecklistRequest defines model for SendToChecklistRequest.
 type SendToChecklistRequest struct {
@@ -6605,6 +6654,9 @@ type ClosePollJSONRequestBody = ClosePollRequest
 
 // AddPollOptionJSONRequestBody defines body for AddPollOption for application/json ContentType.
 type AddPollOptionJSONRequestBody = AddPollOptionRequest
+
+// SendPollResultJSONRequestBody defines body for SendPollResult for application/json ContentType.
+type SendPollResultJSONRequestBody = SendPollRequest
 
 // VotePollJSONRequestBody defines body for VotePoll for application/json ContentType.
 type VotePollJSONRequestBody = PollVoteRequest

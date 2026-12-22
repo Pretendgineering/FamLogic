@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/polls"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 func TestPollsAPI(t *testing.T) {
@@ -67,5 +69,42 @@ func TestPollsAPI(t *testing.T) {
 	}
 	if rec := do(h, "DELETE", g+"/polls/"+p.Id, fx.rt.Token, nil); rec.Code != 204 {
 		t.Fatalf("%d", rec.Code)
+	}
+}
+
+type fakeDest struct{ calls int }
+
+func (d *fakeDest) Send(_ context.Context, _ records.Actor, _ polls.Poll, w polls.Option, p polls.SendParams) (string, error) {
+	d.calls++
+	return "ml_" + w.Text + p.Day, nil
+}
+
+func TestSendingAPollResultAPI(t *testing.T) {
+	fx := newCalFx(t)
+	d := &fakeDest{}
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now),
+		Board: &board.Service{Records: fx.cal.Records}, Polls: &polls.Service{Records: fx.cal.Records, DB: fx.cal.DB, Destinations: map[string]polls.Destination{"meal": d}}})
+	g := fx.g
+	var b Board
+	_ = json.Unmarshal(do(h, "POST", g+"/boards", fx.rt.Token, map[string]any{"name": "Kitchen", "audience": map[string]any{"kind": "everyone"}, "changeId": "b1"}).Body.Bytes(), &b)
+	var p Poll
+	rec := do(h, "POST", g+"/polls", fx.rt.Token, map[string]any{"hostId": b.Id, "question": "Dinner?", "options": []string{"Soup", "Stew"}, "changeId": "p1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &p)
+	if rec := do(h, "POST", g+"/polls/"+p.Id+"/send", fx.rt.Token, map[string]any{"destination": "meal", "day": "2026-12-25", "slot": "dinner"}); rec.Code != 400 {
+		t.Fatalf("sending before it closed: %d", rec.Code)
+	}
+	do(h, "PUT", g+"/polls/"+p.Id+"/vote", fx.ct.Token, map[string]any{"choices": []string{p.Options[1].Id}})
+	do(h, "POST", g+"/polls/"+p.Id+"/close", fx.rt.Token, map[string]any{"changeId": "c1"})
+	var sent Poll
+	rec = do(h, "POST", g+"/polls/"+p.Id+"/send", fx.rt.Token, map[string]any{"destination": "meal", "day": "2026-12-25", "slot": "dinner"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &sent)
+	if rec.Code != 200 || len(sent.SentTo) != 1 || sent.SentTo[0] != "meal" || d.calls != 1 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/polls/"+p.Id+"/send", fx.rt.Token, map[string]any{"destination": "meal"}); rec.Code != 409 {
+		t.Fatalf("sent twice: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/polls/"+p.Id+"/send", fx.rt.Token, map[string]any{"destination": "calendar"}); rec.Code != 400 {
+		t.Fatalf("a destination that is not set up: %d", rec.Code)
 	}
 }
