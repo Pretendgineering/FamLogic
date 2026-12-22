@@ -121,6 +121,7 @@
 <style>
   .feed { display: grid; gap: var(--s2); max-width: 40rem; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
+  .top a { color: var(--c-link); }
   h2, h3 { margin: 0; }
   h3 { font-size: var(--font-hint); color: var(--c-muted); }
   form { display: grid; gap: var(--s1); }

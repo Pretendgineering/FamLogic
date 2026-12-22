@@ -200,6 +200,7 @@
 <style>
   .board { display: grid; gap: var(--s2); max-width: 40rem; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
+  .top a { color: var(--c-link); }
   h2 { margin: 0; }
   form { display: grid; gap: var(--s1); }
   textarea, input:not([type='checkbox']), select { font: inherit; width: 100%; box-sizing: border-box; padding: var(--s1); }
