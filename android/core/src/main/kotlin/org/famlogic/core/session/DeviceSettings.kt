@@ -7,11 +7,16 @@ import org.famlogic.core.ui.UiPrefs
 interface DeviceSettings : PrefsStore {
     var serverUrl: String?
     var activeGroupId: String?
+    /** The calendar view last chosen on this device (month, week, day or agenda). */
+    var calendarView: String?
+        get() = null
+        set(_) {}
 }
 
 class InMemoryDeviceSettings(
     override var serverUrl: String? = null,
     override var activeGroupId: String? = null,
+    override var calendarView: String? = null,
     private var prefs: UiPrefs = UiPrefs(),
 ) : DeviceSettings {
     override fun load() = prefs

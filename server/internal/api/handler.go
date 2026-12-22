@@ -34,6 +34,7 @@ type Identity interface {
 	PrivateAccessLog(ctx context.Context, subjectAccountID string) ([]identity.PrivateAccess, error)
 	SetupNeeded(ctx context.Context) (bool, error)
 	Bootstrap(ctx context.Context, in identity.BootstrapInput) (identity.BootstrapResult, error)
+	JoinWithInvitation(ctx context.Context, in identity.JoinInput) (identity.JoinResult, error)
 }
 
 // Groups is the group workspace's server side.
@@ -432,7 +433,12 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			default:
 				out := make([]Member, 0, len(list))
 				for _, m := range list {
-					out = append(out, Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin, Suspended: m.Suspended})
+					mem := Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin, Suspended: m.Suspended}
+					if m.Preset != "" {
+						pr := m.Preset
+						mem.Preset = &pr
+					}
+					out = append(out, mem)
 				}
 				writeJSON(w, http.StatusOK, MemberList{Members: out})
 			}
@@ -539,7 +545,7 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 		closing("POST /v1/groups/{groupId}/deletion", g.RequestDeletion)
 		closing("POST /v1/groups/{groupId}/deletion/approve", g.ApproveDeletion)
 		closing("POST /v1/groups/{groupId}/deletion/cancel", g.CancelDeletion)
-		mux.HandleFunc("POST /v1/invitations/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		mux.HandleFunc("POST /v1/invitations/preview", func(w http.ResponseWriter, r *http.Request) {
 			var in InvitationToken
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Token == "" {
 				writeError(w, http.StatusBadRequest, "send the invitation token")
@@ -554,7 +560,40 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			default:
 				writeJSON(w, http.StatusOK, InvitationPreview{GroupName: pv.GroupName, ExpiresAt: pv.ExpiresAt})
 			}
-		}))
+		})
+		mux.HandleFunc("POST /v1/invitations/join", func(w http.ResponseWriter, r *http.Request) {
+			var in JoinWithInvitationRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Token == "" || in.Username == "" || in.Password == "" {
+				writeError(w, http.StatusBadRequest, "send the invitation token, a username and a password")
+				return
+			}
+			ji := identity.JoinInput{Token: in.Token, Username: in.Username, Password: in.Password}
+			if in.DisplayName != nil {
+				ji.DisplayName = *in.DisplayName
+			}
+			if in.DeviceName != nil {
+				ji.DeviceName = *in.DeviceName
+			}
+			if in.DeviceKind != nil {
+				ji.DeviceKind = string(*in.DeviceKind)
+			}
+			res, err := id.JoinWithInvitation(r.Context(), ji)
+			switch {
+			case errors.Is(err, groups.ErrInvalidInvitation):
+				writeError(w, http.StatusNotFound, "that invitation does not work")
+			case errors.Is(err, identity.ErrUsernameTaken):
+				writeError(w, http.StatusConflict, err.Error())
+			case errors.Is(err, identity.ErrInvalidUsername), errors.Is(err, identity.ErrWeakPassword):
+				writeError(w, http.StatusBadRequest, err.Error())
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				writeJSON(w, http.StatusCreated, JoinWithInvitationResponse{
+					Token: res.Session.Token, ExpiresAt: res.Session.ExpiresAt, AccountId: res.Account.ID,
+					DeviceId: res.Session.DeviceID, Membership: membership(res.Membership),
+				})
+			}
+		})
 		mux.HandleFunc("POST /v1/invitations/accept", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			var in AcceptInvitationRequest
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Token == "" || strings.TrimSpace(in.DisplayName) == "" {

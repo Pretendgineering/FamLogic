@@ -6,6 +6,8 @@
   import Setup from './screens/Setup.svelte';
   import Login from './screens/Login.svelte';
   import SignedIn from './screens/SignedIn.svelte';
+  import Join from './screens/Join.svelte';
+  import { parseJoinToken } from './lib/join';
   import Appearance from './screens/Appearance.svelte';
   import Card from './ui/Card.svelte';
   import Button from './ui/Button.svelte';
@@ -22,6 +24,8 @@
 
   let view = $state<View>({ kind: 'loading' });
   let token = $state<string | null>(null);
+  // An invitation link in the address takes over until it is used or set aside.
+  let joinToken = $state<string | null>(parseJoinToken(location.hash));
 
   const api = new Api(undefined, () => token);
   const device = deviceName(navigator.userAgent);
@@ -57,6 +61,18 @@
     view = { kind: 'signed-in', me: await api.me() };
   }
 
+  function leaveJoin() {
+    joinToken = null;
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  // After joining, the groups list is loaded afresh by SignedIn.
+  async function joined(r: { token: string; deviceId: string; accountId: string } | null) {
+    if (r) await signedIn(r);
+    leaveJoin();
+    if (!r) await start();
+  }
+
   async function signOut() {
     try {
       await api.logout();
@@ -84,6 +100,10 @@
       <Banner kind="error">{view.message}</Banner>
       <p><Button onclick={start}>Try again</Button></p>
     </Card>
+  {:else if joinToken && (view.kind === 'login' || view.kind === 'signed-in')}
+    {#key joinToken}
+      <Join {api} {device} token={joinToken} signedInAs={view.kind === 'signed-in' ? view.me.username : null} onJoined={joined} onSkip={leaveJoin} />
+    {/key}
   {:else if view.kind === 'setup-off'}
     <Card title="Setup is turned off">
       <p>

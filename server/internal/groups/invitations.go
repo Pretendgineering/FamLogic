@@ -21,6 +21,9 @@ const InvitationLifetime = 7 * 24 * time.Hour
 // alike, so a guesser learns nothing.
 var ErrInvalidInvitation = errors.New("that invitation does not work")
 
+// ErrNeedDisplayName is returned when a membership would have no name.
+var ErrNeedDisplayName = errors.New("a membership needs a display name")
+
 // ErrAlreadyMember is returned when the account is already in the group.
 var ErrAlreadyMember = errors.New("you are already in that group")
 
@@ -99,46 +102,52 @@ func (s *Service) Preview(ctx context.Context, token string) (InvitationPreview,
 // Accept joins the signed-in account to the invitation's group. The
 // invitation is used up in the same transaction, so a race has one winner.
 func (s *Service) Accept(ctx context.Context, accountID, token, displayName string) (Summary, error) {
+	var out Summary
+	err := within(ctx, s.DB, func(tx *sql.Tx) (err error) {
+		out, err = AcceptInTx(ctx, tx, accountID, token, displayName, s.Now())
+		return err
+	})
+	return out, err
+}
+
+// AcceptInTx is Accept inside a caller's transaction, so that creating an
+// account and joining a group by invitation can stand or fall together.
+func AcceptInTx(ctx context.Context, tx *sql.Tx, accountID, token, displayName string, now time.Time) (Summary, error) {
 	displayName = strings.TrimSpace(displayName)
 	if displayName == "" {
-		return Summary{}, errors.New("a membership needs a display name")
+		return Summary{}, ErrNeedDisplayName
 	}
-	now := s.Now()
 	var out Summary
-	err := within(ctx, s.DB, func(tx *sql.Tx) error {
-		var invID, groupID string
-		err := tx.QueryRowContext(ctx, `UPDATE invitations SET accepted_at = ?, accepted_account_id = ?
-			WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
-			  AND group_id IN (SELECT id FROM groups WHERE archived_at IS NULL AND deleted_at IS NULL)
-			RETURNING id, group_id`, stamp(now), accountID, tokenHash(strings.TrimSpace(token)), stamp(now)).Scan(&invID, &groupID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrInvalidInvitation
+	var invID, groupID string
+	err := tx.QueryRowContext(ctx, `UPDATE invitations SET accepted_at = ?, accepted_account_id = ?
+		WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+		  AND group_id IN (SELECT id FROM groups WHERE archived_at IS NULL AND deleted_at IS NULL)
+		RETURNING id, group_id`, stamp(now), accountID, tokenHash(strings.TrimSpace(token)), stamp(now)).Scan(&invID, &groupID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return out, ErrInvalidInvitation
+	}
+	if err != nil {
+		return out, err
+	}
+	var memID string
+	var removed sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT id, removed_at FROM memberships WHERE group_id = ? AND account_id = ?`, groupID, accountID).Scan(&memID, &removed)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		if _, err := AddMembership(ctx, tx, groupID, accountID, displayName, false, now); err != nil {
+			return out, err
 		}
-		if err != nil {
-			return err
+	case err != nil:
+		return out, err
+	case !removed.Valid:
+		return out, ErrAlreadyMember // rolls back, so the invitation stays unused
+	default:
+		if _, err := tx.ExecContext(ctx, `UPDATE memberships SET removed_at = NULL, display_name = ?, is_group_admin = 0 WHERE id = ?`, displayName, memID); err != nil {
+			return out, err
 		}
-		var memID string
-		var removed sql.NullString
-		err = tx.QueryRowContext(ctx, `SELECT id, removed_at FROM memberships WHERE group_id = ? AND account_id = ?`, groupID, accountID).Scan(&memID, &removed)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			m, err := AddMembership(ctx, tx, groupID, accountID, displayName, false, now)
-			if err != nil {
-				return err
-			}
-			memID = m.ID
-		case err != nil:
-			return err
-		case !removed.Valid:
-			return ErrAlreadyMember // rolls back, so the invitation stays unused
-		default:
-			if _, err := tx.ExecContext(ctx, `UPDATE memberships SET removed_at = NULL, display_name = ?, is_group_admin = 0 WHERE id = ?`, displayName, memID); err != nil {
-				return err
-			}
-		}
-		return tx.QueryRowContext(ctx, summarySQL+` AND g.id = ?`, stamp(now), accountID, groupID).
-			Scan(&out.GroupID, &out.GroupName, &out.MembershipID, &out.DisplayName, &out.IsGroupAdmin, &out.Archived, &out.DeletionState, &out.Suspended)
-	})
+	}
+	err = tx.QueryRowContext(ctx, summarySQL+` AND g.id = ?`, stamp(now), accountID, groupID).
+		Scan(&out.GroupID, &out.GroupName, &out.MembershipID, &out.DisplayName, &out.IsGroupAdmin, &out.Archived, &out.DeletionState, &out.Suspended)
 	return out, err
 }
 

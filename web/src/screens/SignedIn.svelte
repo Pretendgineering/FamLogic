@@ -17,6 +17,7 @@
   import Calendar from '../calendar/Calendar.svelte';
   import Nav from '../shell/Nav.svelte';
   import { fromHash, toHash, type Section } from '../shell/sections';
+  import People from '../people/People.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -175,6 +176,8 @@
     {#key active.groupId}<Calendar {api} group={active} refresh={changesSeen} />{/key}
   {:else if shown === 'tasks'}
     {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
+  {:else}
+    {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
   {/if}
 {/if}
 

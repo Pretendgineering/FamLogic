@@ -132,7 +132,7 @@ class TasksTest {
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Title").performTextInput("Plan the picnic")
         rule.onNodeWithText("More options").performClick()
-        rule.onNodeWithContentDescription("Due (year-month-day hour:minute)").performTextInput("tomorrow")
+        rule.onNodeWithContentDescription("Due").performTextInput("tomorrow")
         rule.onAllNodesWithText("Save").filterToClickable().performClick()
         rule.waitForIdle()
         assertTrue(backend.created.isEmpty())

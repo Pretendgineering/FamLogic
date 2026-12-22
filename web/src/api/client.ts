@@ -14,6 +14,11 @@ export type UnreadCounts = components['schemas']['UnreadCounts'];
 export type ChangeList = components['schemas']['ChangeList'];
 export type HomeLayout = components['schemas']['HomeLayout'];
 export type HomeItem = components['schemas']['HomeItem'];
+export type InvitationPreview = components['schemas']['InvitationPreview'];
+export type InvitationStatus = components['schemas']['InvitationStatus'];
+export type Invitation = components['schemas']['Invitation'];
+export type JoinResponse = components['schemas']['JoinWithInvitationResponse'];
+export type GroupPreset = components['schemas']['GroupPreset'];
 export type Member = components['schemas']['Member'];
 export type Task = components['schemas']['Task'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
@@ -137,5 +142,13 @@ export class Api {
   restoreTaskVersion = (groupId: string, taskId: string, revision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/versions/${revision}/restore`, { changeId });
   deleteTask = (groupId: string, taskId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`);
   restoreTask = (groupId: string, taskId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/restore`);
+  previewInvitation = (token: string) => this.call<InvitationPreview>('POST', '/v1/invitations/preview', { token });
+  joinWithInvitation = (r: components['schemas']['JoinWithInvitationRequest']) => this.call<JoinResponse>('POST', '/v1/invitations/join', r);
+  acceptInvitation = (token: string, displayName: string) => this.call<GroupMembership>('POST', '/v1/invitations/accept', { token, displayName });
+  createInvitation = (groupId: string) => this.call<Invitation>('POST', `/v1/groups/${encodeURIComponent(groupId)}/invitations`);
+  invitations = (groupId: string) => this.call<{ invitations: InvitationStatus[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/invitations`);
+  revokeInvitation = (invitationId: string) => this.call<void>('DELETE', `/v1/invitations/${encodeURIComponent(invitationId)}`);
+  presets = (groupId: string) => this.call<{ presets: GroupPreset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/presets`);
+  setMemberPreset = (groupId: string, membershipId: string, preset: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/preset`, { preset });
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

@@ -28,6 +28,7 @@ import org.famlogic.core.ui.FamBanner
 import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
+import org.famlogic.core.ui.FamDateTimeField
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
@@ -66,7 +67,7 @@ fun TaskEditor(state: TasksState, model: TasksModel, editing: Editing) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 for ((p, label) in priorities) FamButton(label, { priority = p.value }, kind = if (priority == p.value) ButtonKind.Primary else ButtonKind.Secondary)
             }
-            FamField("Due (year-month-day hour:minute)", due, { due = it; dueError = "" }, placeholder = "2026-12-24 18:00", error = dueError)
+            FamDateTimeField("Due", due, { due = it; dueError = "" }, error = dueError)
             FamText("Items", weight = FontWeight.SemiBold)
             Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 items.value.forEachIndexed { i, it ->
