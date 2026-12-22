@@ -70,7 +70,7 @@ Move that file to your other place. It is sealed with the backup key, so it is u
 
 A backup holds the database and the vault and attachment folders (the readable notes and uploaded files). Backups made before the vault existed hold the database only and still restore. The recovery kit is separate and is only needed once, unless you rotate keys.
 
-**Check your backups from the browser.** Sign in as the first admin, open Groups, and use the This server card (it asks for your password again). It shows the newest backup, whether the recovery kit is saved, disk space and anything that needs attention, and Check newest backup opens the newest backup and tests it. Do that after the first daily backup.
+**Check your backups from the browser.** Sign in as the first admin, open Groups, and use the This server card (it asks for your password again). It shows the newest backup, whether the recovery kit is saved, disk space and anything that needs attention, and Check newest backup opens the newest backup and tests it. Do that after the first daily backup. The server also does it by itself about once a month and warns on that card if a month goes by without a check.
 
 ## 7. Try a restore before you need one
 
