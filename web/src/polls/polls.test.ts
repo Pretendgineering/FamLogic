@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hiddenText, nextChoices, percent, votersText, whenText } from './polls';
+import { hiddenText, nextChoices, percent, sentText, votersText, whenText, winnerOf } from './polls';
 
 describe('poll helpers', () => {
   it('rounds the share of voters and never divides by zero', () => {
@@ -34,5 +34,17 @@ describe('poll helpers', () => {
     expect(votersText({ voterCount: 3, anonymous: true })).toBe('3 people have voted. Votes are anonymous.');
     expect(votersText({ anonymous: true })).toBe('Votes are anonymous.');
     expect(votersText({ anonymous: false })).toBe('');
+  });
+  it('names the winner only when there is one', () => {
+    const o = (id: string, votes: number) => ({ id, text: id, addedBy: 'm', votes });
+    expect(winnerOf({ resultsVisible: true, options: [o('a', 2), o('b', 1)] })).toBe('a');
+    expect(winnerOf({ resultsVisible: true, options: [o('a', 1), o('b', 1)] })).toBeNull();
+    expect(winnerOf({ resultsVisible: true, options: [o('a', 0), o('b', 0)] })).toBeNull();
+    expect(winnerOf({ resultsVisible: false, options: [o('a', 5)] })).toBeNull();
+  });
+  it('says where a result went', () => {
+    expect(sentText([])).toBe('');
+    expect(sentText(['meal'])).toBe('Sent to the meal plan.');
+    expect(sentText(['meal', 'calendar'])).toBe('Sent to the meal plan and the calendar.');
   });
 });

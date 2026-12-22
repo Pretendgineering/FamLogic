@@ -4,13 +4,13 @@
   // when the server says they may, and shows results only when the poll's
   // setting lets this person see them. Every permission is the server's.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type Poll } from '../api/client';
+  import { Api, ApiError, type Calendar, type GroupMembership, type Member, type Poll } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import Field from '../ui/Field.svelte';
-  import { hiddenText, nextChoices, percent, votersText, whenText } from './polls';
+  import { hiddenText, nextChoices, percent, sentText, votersText, whenText, winnerOf } from './polls';
 
   let { api, group, hostId, hostKind = '', members = [] }: { api: Api; group: GroupMembership; hostId: string; hostKind?: string; members?: Member[] } = $props();
 
@@ -20,6 +20,18 @@
   let error = $state('');
   let busy = $state('');
   let adding = $state<Record<string, string>>({});
+
+  // Sending a closed poll's result on to the meal plan or a calendar.
+  let sending = $state<Poll | null>(null);
+  let sendTo = $state<'meal' | 'calendar'>('meal');
+  let sendOption = $state('');
+  let sendDay = $state('');
+  let sendSlot = $state('Dinner');
+  let sendCalendar = $state('');
+  let sendStart = $state('');
+  let sendEnd = $state('');
+  let calendars = $state<Calendar[]>([]);
+  let sendError = $state('');
 
   let making = $state(false);
   let question = $state('');
@@ -71,6 +83,41 @@
       return r;
     }, 'Could not add that option.');
   };
+  async function openSend(p: Poll) {
+    sending = p;
+    sendTo = 'meal';
+    sendOption = winnerOf(p) ?? '';
+    sendDay = '';
+    sendStart = '';
+    sendEnd = '';
+    sendError = '';
+    try {
+      calendars = (await api.calendars(group.groupId)).calendars;
+      sendCalendar = calendars[0]?.id ?? '';
+    } catch {
+      calendars = [];
+    }
+  }
+
+  async function send() {
+    const p = sending;
+    if (!p) return;
+    sendError = '';
+    busy = p.id;
+    try {
+      const body = sendTo === 'meal'
+        ? { destination: 'meal' as const, day: sendDay, slot: sendSlot }
+        : { destination: 'calendar' as const, calendarId: sendCalendar, start: sendStart, end: sendEnd || sendStart, zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+      const updated = await api.sendPollResult(group.groupId, p.id, { ...body, ...(sendOption ? { optionId: sendOption } : {}) });
+      list = list.map((x) => (x.id === updated.id ? updated : x));
+      sending = null;
+    } catch (e) {
+      sendError = e instanceof ApiError ? e.message : 'Could not send the result.';
+    } finally {
+      busy = '';
+    }
+  }
+
   const close = (p: Poll) => run(p.id, () => api.closePoll(group.groupId, p.id), 'Could not close the poll.');
 
   function reset() {
@@ -135,12 +182,55 @@
             </div>
           </form>
         {/if}
-        {#if p.canClose}<div class="row"><Button variant="secondary" busy={busy === p.id} onclick={() => close(p)}>Close poll</Button></div>{/if}
+        {#if sentText(p.sentTo)}<p class="quiet">{sentText(p.sentTo)}</p>{/if}
+        {#if p.closed && p.resultsVisible && p.canClose}<div class="row"><Button variant="secondary" onclick={() => openSend(p)}>Send the result on</Button></div>{/if}
+        {#if p.canClose && !p.closed}<div class="row"><Button variant="secondary" busy={busy === p.id} onclick={() => close(p)}>Close poll</Button></div>{/if}
       </article>
     {/each}
     {#if canMake}<div class="row"><Button variant="secondary" onclick={() => (making = true)}>Make a poll</Button></div>{/if}
   {/if}
 </section>
+
+<Dialog open={sending !== null} title="Send the result on" onclose={() => { sending = null; }}>
+  {#if sending}
+    <form class="form" onsubmit={(e) => { e.preventDefault(); void send(); }}>
+      {#if sendError}<Banner kind="error">{sendError}</Banner>{/if}
+      <label for="send-option">Option to send</label>
+      <select id="send-option" bind:value={sendOption}>
+        {#if !winnerOf(sending)}<option value="">Choose one</option>{/if}
+        {#each sending.options as o (o.id)}<option value={o.id}>{o.text}</option>{/each}
+      </select>
+      <label for="send-to">Send it to</label>
+      <select id="send-to" bind:value={sendTo}>
+        <option value="meal">The meal plan</option>
+        <option value="calendar">A calendar</option>
+      </select>
+      {#if sendTo === 'meal'}
+        <label for="send-day">Day</label>
+        <input id="send-day" type="date" bind:value={sendDay} required />
+        <label for="send-slot">Meal</label>
+        <select id="send-slot" bind:value={sendSlot}>
+          <option>Breakfast</option>
+          <option>Lunch</option>
+          <option>Dinner</option>
+        </select>
+      {:else}
+        <label for="send-cal">Calendar</label>
+        <select id="send-cal" bind:value={sendCalendar}>
+          {#each calendars as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+        </select>
+        <label for="send-start">Starts</label>
+        <input id="send-start" type="datetime-local" bind:value={sendStart} required />
+        <label for="send-end">Ends (optional)</label>
+        <input id="send-end" type="datetime-local" bind:value={sendEnd} />
+      {/if}
+    </form>
+  {/if}
+  {#snippet actions()}
+    <Button variant="secondary" onclick={() => { sending = null; }}>Cancel</Button>
+    <Button busy={sending !== null && busy === sending.id} disabled={!sendOption || (sendTo === 'meal' ? !sendDay : !sendCalendar || !sendStart)} onclick={() => void send()}>Send</Button>
+  {/snippet}
+</Dialog>
 
 <Dialog open={making} title="Make a poll" onclose={() => { making = false; }}>
   <form id="poll-form" onsubmit={(e) => { e.preventDefault(); void make(); }}>

@@ -324,6 +324,8 @@ export class Api {
   addPollOption = (groupId: string, pollId: string, text: string) =>
     this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/options`, { text, changeId: newChangeId() });
   closePoll = (groupId: string, pollId: string) => this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/close`, { changeId: newChangeId() });
+  sendPollResult = (groupId: string, pollId: string, body: components['schemas']['SendPollRequest']) =>
+    this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/send`, body);
   deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
