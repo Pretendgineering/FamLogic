@@ -16555,6 +16555,378 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/albums:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listAlbums
+      summary: Photo albums I may see
+      description: >-
+        Albums, with how many photos each holds.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, album or photo, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createAlbum
+      summary: Create an album
+      description: >-
+        An album is private unless an audience is named. Its photos take its audience. A screen can show only albums shared with the whole group.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAlbumRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Album'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, album or photo, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/albums/{albumId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: albumId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteAlbum
+      summary: Remove an album
+      description: >-
+        Its photos go with it. Only its maker, or someone allowed to remove shared items.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, album or photo, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/albums/{albumId}/photos:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: albumId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listAlbumPhotos
+      summary: Photos in an album
+      description: >-
+        Newest first.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPhotoList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, album or photo, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addAlbumPhoto
+      summary: Add a photo to an album
+      description: >-
+        Upload the picture first with purpose album_photo, then add it here by its file id. The photo takes the album audience.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddAlbumPhotoRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPhoto'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, album or photo, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/album-photos/{photoId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteAlbumPhoto
+      summary: Remove a photo
+      description: >-
+        It goes to the recycle bin and stops showing at once, on screens too.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, album or photo, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/albums:
+    get:
+      operationId: getDisplayAlbums
+      summary: Albums on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show photos. Lists only the albums authorised for this screen that are shared with the whole group.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/photos:
+    get:
+      operationId: getDisplayPhotos
+      summary: Photos on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show photos. Lists pictures from the authorised albums, album by album, newest first, up to 500; who added each is left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPhotoList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/photos/{fileId}/file:
+    parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getDisplayPhotoFile
+      summary: A picture on a screen
+      description: >-
+        Called with the screen's own token. Answers only for a picture in an album authorised for this screen. Removing the album from the screen, or the photo from the album, stops it at once.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: The picture.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/displays/{displayId}/pairing:
     parameters:
       - name: groupId
@@ -22028,6 +22400,58 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Board'
+    Album:
+      type: object
+      required: [id, revision, name, owner, private, audience, photos, canAdd, canRemove]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        name: {type: string}
+        owner: {type: string, description: "The maker's membership id. Empty on a screen."}
+        private: {type: boolean}
+        audience: {$ref: '#/components/schemas/CalendarAudience'}
+        photos: {type: integer}
+        canAdd: {type: boolean, description: Whether I may add photos to this album.}
+        canRemove: {type: boolean, description: Whether I may remove this album.}
+    AlbumList:
+      type: object
+      required: [albums, canMakeShared, canMakePrivate]
+      properties:
+        canMakeShared: {type: boolean}
+        canMakePrivate: {type: boolean}
+        albums: {type: array, items: {$ref: '#/components/schemas/Album'}}
+    CreateAlbumRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        audience: {$ref: '#/components/schemas/CalendarAudience'}
+        changeId: {type: string}
+    AlbumPhoto:
+      type: object
+      required: [id, revision, albumId, fileId, caption, taken, added, canRemove]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        albumId: {type: string}
+        fileId: {type: string, description: "The stored picture; fetch it from the blobs endpoint, or from the screen route on a screen."}
+        caption: {type: string}
+        taken: {type: string, description: "A date such as 2026-12-25, or empty."}
+        added: {type: string, format: date-time}
+        canRemove: {type: boolean}
+    AlbumPhotoList:
+      type: object
+      required: [photos]
+      properties:
+        photos: {type: array, items: {$ref: '#/components/schemas/AlbumPhoto'}}
+    AddAlbumPhotoRequest:
+      type: object
+      required: [fileId, changeId]
+      properties:
+        fileId: {type: string}
+        caption: {type: string, maxLength: 200}
+        taken: {type: string, description: "A date such as 2026-12-25."}
+        changeId: {type: string}
     CreateBoardRequest:
       type: object
       required: [name, changeId]
@@ -23399,6 +23823,7 @@ components:
         modules: {type: array, items: {type: string}, description: 'Tile modules the screen may show, such as calendar, meals, board.'}
         addGroceries: {type: boolean}
         timers: {type: boolean}
+        albums: {type: array, items: {type: string}, description: 'Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.'}
     Display:
       type: object
       required: [id, name, room, viewer, canEdit, paired]

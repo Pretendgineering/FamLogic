@@ -1,0 +1,11 @@
+# Picture frame: FamLogic albums and what a screen may play (Proposed)
+
+Date: 22 December 2026. Status: **Proposed** (engineering choices under 06AY and 04A; the spec names the sources and the privacy rules, not the record layout or the permission area).
+
+- **Albums are records in a new `media` area** (Picture frame and albums), shaped like the Bulletin Board: an album has its own audience, a photo always takes its album's audience, and the picture file is a stored file attached to the photo record, so whoever may read the album may read the picture. Starting presets match the board: adults make albums and add photos, everyone else views.
+- **Pictures are uploaded first, then added.** The file is uploaded with purpose `album_photo` (the server decides it is an image from the bytes), then added to an album by its file id; only the uploader can add it, and only once.
+- **A screen plays only the albums its group admin listed for it.** The list is part of the screen's own permissions (`viewer.albums`, in play order, at most 20), so adding or taking away an album is a change to that screen alone. A screen sees an album only if it is listed and shared with the whole group; private albums and albums shared with some people never reach a wall, even if listed.
+- **Revoking is immediate.** Every request from a screen re-reads its list: removing an album from the list, removing a photo, or removing the album stops that picture at once, because the picture route opens a file only if it belongs to a photo in a listed album. Errors say only "not found". The screen's own cache is cleared on the next refresh (web part, next change).
+- **What a screen is told:** album name and photo count; per photo the file id, caption and date taken. Who added it, and who made the album, are left out. At most 500 photos at a time, album by album in the listed order, newest first within each.
+- **Removing a photo moves it to the recycle bin;** it stops showing everywhere at once and can be restored. The file is destroyed when the bin is emptied.
+- **Not built yet:** the albums screen on the web, the album picker in a screen's settings, the frame tile and slideshow, FamLogic albums from chat photos (IDEA-066), Immich, other sources (feeds, web pages, cameras), captions and overlays on the frame, video, and encrypted offline caching.

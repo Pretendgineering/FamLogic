@@ -3073,6 +3073,16 @@ type AcceptInvitationRequest struct {
 	Token       string `json:"token"`
 }
 
+// AddAlbumPhotoRequest defines model for AddAlbumPhotoRequest.
+type AddAlbumPhotoRequest struct {
+	Caption  *string `json:"caption,omitempty"`
+	ChangeId string  `json:"changeId"`
+	FileId   string  `json:"fileId"`
+
+	// Taken A date such as 2026-12-25.
+	Taken *string `json:"taken,omitempty"`
+}
+
 // AddBinDayRequest defines model for AddBinDayRequest.
 type AddBinDayRequest struct {
 	Calendar        string `json:"calendar"`
@@ -3188,6 +3198,53 @@ type AdjustStarsRequest struct {
 	ChangeId string `json:"changeId"`
 	MemberId string `json:"memberId"`
 	Reason   string `json:"reason"`
+}
+
+// Album defines model for Album.
+type Album struct {
+	Audience CalendarAudience `json:"audience"`
+
+	// CanAdd Whether I may add photos to this album.
+	CanAdd bool `json:"canAdd"`
+
+	// CanRemove Whether I may remove this album.
+	CanRemove bool   `json:"canRemove"`
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+
+	// Owner The maker's membership id. Empty on a screen.
+	Owner    string `json:"owner"`
+	Photos   int    `json:"photos"`
+	Private  bool   `json:"private"`
+	Revision int    `json:"revision"`
+}
+
+// AlbumList defines model for AlbumList.
+type AlbumList struct {
+	Albums         []Album `json:"albums"`
+	CanMakePrivate bool    `json:"canMakePrivate"`
+	CanMakeShared  bool    `json:"canMakeShared"`
+}
+
+// AlbumPhoto defines model for AlbumPhoto.
+type AlbumPhoto struct {
+	Added     time.Time `json:"added"`
+	AlbumId   string    `json:"albumId"`
+	CanRemove bool      `json:"canRemove"`
+	Caption   string    `json:"caption"`
+
+	// FileId The stored picture; fetch it from the blobs endpoint, or from the screen route on a screen.
+	FileId   string `json:"fileId"`
+	Id       string `json:"id"`
+	Revision int    `json:"revision"`
+
+	// Taken A date such as 2026-12-25, or empty.
+	Taken string `json:"taken"`
+}
+
+// AlbumPhotoList defines model for AlbumPhotoList.
+type AlbumPhotoList struct {
+	Photos []AlbumPhoto `json:"photos"`
 }
 
 // AnswerLauncherRequest defines model for AnswerLauncherRequest.
@@ -4227,6 +4284,13 @@ type ConvertTaskResult struct {
 	Task    *Task       `json:"task,omitempty"`
 }
 
+// CreateAlbumRequest defines model for CreateAlbumRequest.
+type CreateAlbumRequest struct {
+	Audience *CalendarAudience `json:"audience,omitempty"`
+	ChangeId string            `json:"changeId"`
+	Name     string            `json:"name"`
+}
+
 // CreateAppPasswordRequest defines model for CreateAppPasswordRequest.
 type CreateAppPasswordRequest struct {
 	// Name The app it is for, such as "Phone calendar".
@@ -4758,6 +4822,9 @@ type DisplayTimelineBar struct {
 // DisplayViewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
 type DisplayViewer struct {
 	AddGroceries bool `json:"addGroceries"`
+
+	// Albums Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.
+	Albums *[]string `json:"albums,omitempty"`
 
 	// Modules Tile modules the screen may show, such as calendar, meals, board.
 	Modules []string `json:"modules"`
@@ -8137,6 +8204,12 @@ type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
+
+// CreateAlbumJSONRequestBody defines body for CreateAlbum for application/json ContentType.
+type CreateAlbumJSONRequestBody = CreateAlbumRequest
+
+// AddAlbumPhotoJSONRequestBody defines body for AddAlbumPhoto for application/json ContentType.
+type AddAlbumPhotoJSONRequestBody = AddAlbumPhotoRequest
 
 // ArchiveGroupJSONRequestBody defines body for ArchiveGroup for application/json ContentType.
 type ArchiveGroupJSONRequestBody = ConfirmRequest

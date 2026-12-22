@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/albums"
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
@@ -168,7 +171,7 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	// A screen's reads answer only for modules it may show, with the plain fields.
 	mux := http.NewServeMux()
-	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}})
+	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}, Albums: fakeScreenAlbums{}})
 	if rec := do(mux, "GET", "/v1/display/calendar/occurrences?from=2026-12-24T00:00:00Z&to=2026-12-25T00:00:00Z", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Pizza night") || strings.Contains(rec.Body.String(), "good plates") {
 		t.Fatalf("the screen's calendar: %d %s", rec.Code, rec.Body.String())
 	}
@@ -185,12 +188,12 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(mux, "GET", "/v1/display/meals?from=2026-12-24&days=1", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Soup") {
 		t.Fatalf("the screen's meals: %d %s", rec.Code, rec.Body.String())
 	}
-	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due"} {
+	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due", "/v1/display/albums", "/v1/display/photos", "/v1/display/photos/blob_1/file"} {
 		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 404 {
 			t.Fatalf("%s is not shown by this screen: %d", p, rec.Code)
 		}
 	}
-	sc["viewer"] = map[string]any{"modules": []string{"board", "wakeclock", "profiles", "shopping", "maintenance"}, "addGroceries": false, "timers": false}
+	sc["viewer"] = map[string]any{"modules": []string{"board", "wakeclock", "profiles", "shopping", "maintenance", "photos"}, "albums": []string{"alb_1", "alb_2"}, "addGroceries": false, "timers": false}
 	if rec := do(h, "PUT", g+"/displays/"+disp.Id, jt.Token, sc); rec.Code != 200 {
 		t.Fatalf("allow board, wake clock and family: %d %s", rec.Code, rec.Body.String())
 	}
@@ -198,6 +201,14 @@ func TestDisplaysAPI(t *testing.T) {
 		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body.String())
 		}
+	}
+	for p, want := range map[string]string{"/v1/display/albums": "alb_2", "/v1/display/photos": "Beach", "/v1/display/photos/blob_1/file": "PICTURE"} {
+		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := do(mux, "GET", "/v1/display/photos/blob_other/file", *cl.Token, nil); rec.Code != 404 {
+		t.Fatalf("a picture outside the albums is not found: %d", rec.Code)
 	}
 	if rec := do(mux, "GET", "/v1/display/boards/b1/notices", jt.Token, nil); rec.Code != 401 {
 		t.Fatalf("an account token is no screen: %d", rec.Code)
@@ -262,4 +273,25 @@ type fakeScreenMaintenance struct{}
 
 func (fakeScreenMaintenance) ScreenDue(context.Context, string) ([]maintenance.DueItem, error) {
 	return []maintenance.DueItem{{AssetID: "a1", AssetName: "Wagon", Due: maintenance.Due{Rule: maintenance.Rule{ID: "r1", Title: "MOT"}, DueOn: "2026-12-24", Soon: true}}}, nil
+}
+
+// fakeScreenAlbums answers for exactly the albums the screen's own list names, so the
+// test shows the list reaches the service as saved.
+type fakeScreenAlbums struct{}
+
+func (fakeScreenAlbums) ScreenAlbums(_ context.Context, _ string, ids []string) ([]albums.Album, error) {
+	out := []albums.Album{}
+	for _, id := range ids {
+		out = append(out, albums.Album{ID: id, Name: id, Audience: policy.Audience{Kind: policy.AudienceEveryone}})
+	}
+	return out, nil
+}
+func (fakeScreenAlbums) ScreenPhotos(_ context.Context, _ string, ids []string) ([]albums.Photo, error) {
+	return []albums.Photo{{ID: "ph1", AlbumID: ids[0], BlobID: "blob_1", Caption: "Beach"}}, nil
+}
+func (fakeScreenAlbums) ScreenPhotoFile(_ context.Context, _ string, _ []string, blobID string) (blobs.Blob, io.ReadCloser, error) {
+	if blobID != "blob_1" {
+		return blobs.Blob{}, nil, albums.ErrNotFound
+	}
+	return blobs.Blob{ID: blobID, ContentType: "image/png", Size: 7}, io.NopCloser(strings.NewReader("PICTURE")), nil
 }

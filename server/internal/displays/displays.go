@@ -124,6 +124,9 @@ type Viewer struct {
 	AddGroceries bool `json:"addGroceries"`
 	// Timers lets someone start and stop timers.
 	Timers bool `json:"timers"`
+	// Albums are the photo albums this screen may show, in the order to play them.
+	// A screen sees no album that is not listed here.
+	Albums []string `json:"albums,omitempty"`
 }
 
 // Display is one registered screen.
@@ -474,6 +477,21 @@ func cleanViewer(v Viewer) (Viewer, error) {
 	}
 	sort.Strings(out)
 	v.Modules = out
+	if len(v.Albums) > 20 {
+		return v, bad("a screen can show up to 20 albums")
+	}
+	seenAlbum := map[string]bool{}
+	albums := []string{}
+	for _, id := range v.Albums {
+		if id == "" || len(id) > 100 {
+			return v, bad("an album is named by its id")
+		}
+		if !seenAlbum[id] {
+			seenAlbum[id] = true
+			albums = append(albums, id)
+		}
+	}
+	v.Albums = albums
 	return v, nil
 }
 
