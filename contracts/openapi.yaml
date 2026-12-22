@@ -3003,6 +3003,162 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/memorial:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setProfileMemorial
+      summary: Turn a pet into a memorial, or back
+      description: "History and details stay; no more care can be logged. Only pets."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileMemorialRequest'
+      responses:
+        '200':
+          description: The card after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/care-log:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPetCare
+      summary: A pet's recent care
+      description: "Anyone who can see the card sees the log."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PetCareList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: logPetCare
+      summary: Log care given to a pet
+      description: "A repeat of fed or medicine inside its window answers 409 with the earlier entry; send again with confirm to log it anyway. A retry with the same changeId is logged once."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogPetCareRequest'
+      responses:
+        '201':
+          description: The entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PetCareEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Logged a moment ago by someone else, or the group is archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PetCareConflict'
   /v1/groups/{groupId}/tasks:
     parameters:
       - name: groupId
@@ -9296,10 +9452,10 @@ components:
           description: The reason, for an override.
     ProfileKind:
       type: string
-      enum: [contact, family, health, school, likes, routines, sizes, gifts, custom]
+      enum: [contact, family, health, school, likes, routines, sizes, gifts, custom, identity, feeding, vet]
     Profile:
       type: object
-      required: [id, revision, name, preferredName, pronouns, birthday, emoji, color, member, mine, createdAt, updatedAt]
+      required: [id, revision, name, preferredName, pronouns, birthday, emoji, color, member, species, memorial, mine, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -9322,6 +9478,12 @@ components:
         member:
           type: string
           description: The linked membership id, or empty for a card with no account.
+        species:
+          type: string
+          description: Empty for a person; set for a pet (Dog, Cat, Hens).
+        memorial:
+          type: boolean
+          description: A pet remembered. History stays; care and reminders stop.
         mine:
           type: boolean
         createdAt:
@@ -9407,6 +9569,9 @@ components:
           type: string
         color:
           type: string
+        species:
+          type: string
+          description: Makes the card a pet. Empty for a person.
         member:
           type: string
           description: Link an account at once. Leave out for someone without one.
@@ -9433,6 +9598,9 @@ components:
           type: string
         color:
           type: string
+        species:
+          type: string
+          description: Makes the card a pet. Empty for a person.
     LinkProfileRequest:
       type: object
       required: [baseRevision, member, changeId]
@@ -9621,6 +9789,64 @@ components:
           items:
             type: string
             format: date-time
+    PetCareEntry:
+      type: object
+      required: [id, kind, note, by, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [fed, walked, medicine, groomed, other]
+        note:
+          type: string
+        by:
+          type: string
+          description: Membership id.
+        at:
+          type: string
+          format: date-time
+    PetCareList:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PetCareEntry'
+    PetCareConflict:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        recent:
+          $ref: '#/components/schemas/PetCareEntry'
+    LogPetCareRequest:
+      type: object
+      required: [kind, changeId]
+      properties:
+        kind:
+          type: string
+          enum: [fed, walked, medicine, groomed, other]
+        note:
+          type: string
+        confirm:
+          type: boolean
+          description: Log it even though the same care was logged a moment ago.
+        changeId:
+          type: string
+    ProfileMemorialRequest:
+      type: object
+      required: [baseRevision, memorial, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        memorial:
+          type: boolean
+        changeId:
+          type: string
     TaskAudience:
       type: object
       required: [kind]
