@@ -43,6 +43,51 @@ func (e AddRewardRequestApproval) Valid() bool {
 	}
 }
 
+// Defines values for BackupDestinationLastState.
+const (
+	BackupStateNever          BackupDestinationLastState = "never"
+	BackupStateOk             BackupDestinationLastState = "ok"
+	BackupStateTransferFailed BackupDestinationLastState = "transfer_failed"
+	BackupStateUnavailable    BackupDestinationLastState = "unavailable"
+	BackupStateVerifyFailed   BackupDestinationLastState = "verify_failed"
+	BackupStateWaiting        BackupDestinationLastState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the BackupDestinationLastState enum.
+func (e BackupDestinationLastState) Valid() bool {
+	switch e {
+	case BackupStateNever:
+		return true
+	case BackupStateOk:
+		return true
+	case BackupStateTransferFailed:
+		return true
+	case BackupStateUnavailable:
+		return true
+	case BackupStateVerifyFailed:
+		return true
+	case BackupStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupDestinationInputKind.
+const (
+	BackupDestinationKindDirectory BackupDestinationInputKind = "directory"
+)
+
+// Valid indicates whether the value is a known member of the BackupDestinationInputKind enum.
+func (e BackupDestinationInputKind) Valid() bool {
+	switch e {
+	case BackupDestinationKindDirectory:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarColor.
 const (
 	CalendarColorBlue   CalendarColor = "blue"
@@ -1859,6 +1904,58 @@ type AssignTaskRequest struct {
 	Assignees    []string `json:"assignees"`
 	BaseRevision int      `json:"baseRevision"`
 	ChangeId     string   `json:"changeId"`
+}
+
+// BackupDestination defines model for BackupDestination.
+type BackupDestination struct {
+	Enabled        bool                       `json:"enabled"`
+	EveryHours     int                        `json:"everyHours"`
+	Id             string                     `json:"id"`
+	Keep           int                        `json:"keep"`
+	Kind           string                     `json:"kind"`
+	LastAttemptAt  *time.Time                 `json:"lastAttemptAt,omitempty"`
+	LastError      string                     `json:"lastError"`
+	LastFile       string                     `json:"lastFile"`
+	LastGoodAt     *time.Time                 `json:"lastGoodAt,omitempty"`
+	LastState      BackupDestinationLastState `json:"lastState"`
+	LastTransferAt *time.Time                 `json:"lastTransferAt,omitempty"`
+	LastTransferOk *bool                      `json:"lastTransferOk,omitempty"`
+	LastVerifyAt   *time.Time                 `json:"lastVerifyAt,omitempty"`
+	LastVerifyOk   *bool                      `json:"lastVerifyOk,omitempty"`
+	Name           string                     `json:"name"`
+	Path           string                     `json:"path"`
+
+	// Problem A plain sentence when this needs attention, empty otherwise.
+	Problem string `json:"problem"`
+}
+
+// BackupDestinationLastState defines model for BackupDestination.LastState.
+type BackupDestinationLastState string
+
+// BackupDestinationInput defines model for BackupDestinationInput.
+type BackupDestinationInput struct {
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// EveryHours Copy every this many hours (1 to 720; 24 when left out).
+	EveryHours *int `json:"everyHours,omitempty"`
+
+	// Keep How many backups to keep there (1 to 365; 14 when left out).
+	Keep *int `json:"keep,omitempty"`
+
+	// Kind Only folders so far.
+	Kind *BackupDestinationInputKind `json:"kind,omitempty"`
+	Name string                      `json:"name"`
+
+	// Path A full path such as /mnt/backup.
+	Path string `json:"path"`
+}
+
+// BackupDestinationInputKind Only folders so far.
+type BackupDestinationInputKind string
+
+// BackupDestinationList defines model for BackupDestinationList.
+type BackupDestinationList struct {
+	Destinations []BackupDestination `json:"destinations"`
 }
 
 // Calendar defines model for Calendar.
@@ -4580,6 +4677,12 @@ type ExportRecoveryKitJSONRequestBody = ExportRecoveryKitRequest
 
 // ConfirmRecoveryKitJSONRequestBody defines body for ConfirmRecoveryKit for application/json ContentType.
 type ConfirmRecoveryKitJSONRequestBody = ConfirmRecoveryKitRequest
+
+// CreateBackupDestinationJSONRequestBody defines body for CreateBackupDestination for application/json ContentType.
+type CreateBackupDestinationJSONRequestBody = BackupDestinationInput
+
+// UpdateBackupDestinationJSONRequestBody defines body for UpdateBackupDestination for application/json ContentType.
+type UpdateBackupDestinationJSONRequestBody = BackupDestinationInput
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
