@@ -346,6 +346,11 @@ func (s *Service) Contacts(ctx context.Context, a Actor) ([]Contact, error) {
 		if str(r.Payload, "type") == typeContact {
 			c := contactOf(r)
 			c.Links = nil
+			if c.Owner == me && c.HasNotes { // the list carries my own notes, so no client has to ask twice
+				if n, err := s.Records.Get(ctx, a, str(r.Payload, "notes_id")); err == nil {
+					c.Notes = str(n.Payload, "text")
+				}
+			}
 			c.HasNotes = c.HasNotes && c.Owner == me
 			out = append(out, c)
 		}
