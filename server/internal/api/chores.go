@@ -11,6 +11,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/rewards"
 )
 
 // ChoreService is the chore service the routes use.
@@ -30,6 +31,9 @@ type ChoreService interface {
 	AddAbsence(ctx context.Context, a records.Actor, member, from, until, reason string) (chores.Absence, error)
 	RemoveAbsence(ctx context.Context, a records.Actor, id string) error
 	Absences(ctx context.Context, a records.Actor) ([]chores.Absence, error)
+	Pending(ctx context.Context, a records.Actor) ([]chores.PendingCredit, error)
+	ApproveCompletion(ctx context.Context, a records.Actor, id string) (chores.Occurrence, error)
+	DeclineCompletion(ctx context.Context, a records.Actor, id, reason string) (chores.Occurrence, error)
 }
 
 func optional(s string) *string {
@@ -48,6 +52,8 @@ func apiChoreSettings(s chores.Settings) ChoreSettings {
 		b := ChoreBonus{Base: &s.BonusBase, Step: &s.BonusStep, EveryMinutes: &s.BonusEveryMin, Max: &s.BonusMax}
 		out.Bonus = &b
 	}
+	st, ra := s.Stars, s.RequiresApproval
+	out.Stars, out.RequiresApproval = &st, &ra
 	fb := s.FallbackAfterMin
 	out.FallbackAfterMinutes = &fb
 	if len(s.Weights) > 0 {
@@ -55,6 +61,14 @@ func apiChoreSettings(s chores.Settings) ChoreSettings {
 		out.Weights = &w
 	}
 	return out
+}
+
+func stateOf[T ~string](v string) *T {
+	if v == "" {
+		return nil
+	}
+	t := T(v)
+	return &t
 }
 
 func bonusPtr(n int) *int {
@@ -77,7 +91,7 @@ func apiOccurrence(o chores.Occurrence) ChoreOccurrence {
 		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt}
 	if o.Completion != nil {
 		c := o.Completion
-		out.Completion = &ChoreCompletion{Id: c.ID, Performers: nonNil(c.Performers), RecordedBy: c.RecordedBy, OnBehalf: c.OnBehalf, Note: optional(c.Note), At: c.At, BonusStars: bonusPtr(c.BonusStars)}
+		out.Completion = &ChoreCompletion{Id: c.ID, Performers: nonNil(c.Performers), RecordedBy: c.RecordedBy, OnBehalf: c.OnBehalf, Note: optional(c.Note), At: c.At, BonusStars: bonusPtr(c.BonusStars), Stars: bonusPtr(c.Stars), StarsState: stateOf[ChoreCompletionStarsState](c.StarsState), BonusState: stateOf[ChoreCompletionBonusState](c.BonusState)}
 	}
 	if len(o.History) > 0 {
 		h := make([]ChoreEntry, 0, len(o.History))
@@ -98,7 +112,7 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			writeError(w, http.StatusNotFound, "no such chore")
 		case errors.Is(err, chores.ErrNotAllowed):
 			writeError(w, http.StatusForbidden, "you cannot do that here")
-		case errors.Is(err, chores.ErrTaken), errors.Is(err, chores.ErrClosed):
+		case errors.Is(err, chores.ErrTaken), errors.Is(err, chores.ErrClosed), errors.Is(err, rewards.ErrInsufficient):
 			writeError(w, http.StatusConflict, err.Error())
 		case errors.Is(err, chores.ErrNotYet):
 			writeError(w, http.StatusTooEarly, err.Error())
@@ -171,6 +185,10 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 				set.BonusMax = *b.Max
 			}
 		}
+		if in.Stars != nil {
+			set.Stars = *in.Stars
+		}
+		set.RequiresApproval = in.RequiresApproval != nil && *in.RequiresApproval
 		if in.FallbackAfterMinutes != nil {
 			set.FallbackAfterMin = *in.FallbackAfterMinutes
 		}
@@ -361,5 +379,42 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/chores/pending", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := cs.Pending(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := PendingChoreCreditList{Credits: make([]PendingChoreCredit, 0, len(list))}
+		for _, c := range list {
+			out.Credits = append(out.Credits, PendingChoreCredit{OccurrenceId: c.OccurrenceID, ChoreId: c.ChoreID, Title: c.Title, CompletionId: c.CompletionID, Performers: nonNil(c.Performers),
+				Stars: bonusPtr(c.Stars), StarsPending: c.StarsPending, Bonus: bonusPtr(c.Bonus), BonusPending: c.BonusPending, At: c.At})
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/approve", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		o, err := cs.ApproveCompletion(r.Context(), a, r.PathValue("occurrenceId"))
+		reply(w, o, err)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/decline", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in DeclineRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		o, err := cs.DeclineCompletion(r.Context(), a, r.PathValue("occurrenceId"), in.Reason)
+		reply(w, o, err)
 	}))
 }

@@ -47,6 +47,22 @@ actions:
   - id: operate_device
     meaning: "Use a device's own controls (Launcher, display)"
     presets: "O"
+  # Rewards (S14). The preset values for these are proposed; Taylor approves them.
+  - id: view_all
+    meaning: "See everyone's balance and history, not only one's own"
+    presets: "adults"
+  - id: request
+    meaning: "Ask for a reward from the catalog"
+    presets: "everyone with a balance"
+  - id: approve
+    meaning: "Approve or decline reward requests and chore stars, and pay bonuses"
+    presets: "adults"
+  - id: adjust
+    meaning: "Add, remove or reverse stars by hand, audited with a reason"
+    presets: "adults"
+  - id: manage_catalog
+    meaning: "Add and retire rewards in the catalog"
+    presets: "adults"
 
 # Areas are the places a grant applies. Each area lists the actions that make
 # sense for it. A module adds its own area when it ships (spec 12.4).
@@ -64,6 +80,9 @@ areas:
   - id: tasks
     label: "Tasks"
     actions: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, delete_shared, restore, manage_area]
+  - id: rewards
+    label: "Rewards and stars"
+    actions: [view, view_all, request, approve, adjust, manage_catalog, manage_area]
   - id: shopping
     label: "Shopping lists"
     actions: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, delete_shared, restore, export, manage_area]
@@ -86,6 +105,7 @@ presets:
       calendar: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, restore]
       board: [view, interact, create_shared, edit_own, edit_shared, delete_own, restore]
       tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
+      rewards: [view, view_all, request, approve, adjust, manage_catalog]
       chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       shopping: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, restore]
       steward: [interact]
@@ -97,6 +117,7 @@ presets:
       calendar: [view, interact, create_personal, edit_own, delete_own, restore]
       board: [view, interact, edit_own, delete_own, restore]
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
+      rewards: [view, request]
       chores: [view, complete, edit_own, delete_own, restore]
       shopping: [view, interact, edit_own, delete_own, restore]
       steward: [interact]
@@ -108,6 +129,7 @@ presets:
       calendar: [view, interact, create_personal, edit_own]
       board: [view, interact]
       tasks: [view, complete]
+      rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]
       steward: [interact]
@@ -119,6 +141,7 @@ presets:
       calendar: [view]
       board: [view]
       tasks: [view, complete]
+      rewards: [view, request]
       chores: [view, complete]
       shopping: [view]
   - id: grandparent
@@ -128,6 +151,7 @@ presets:
       calendar: [view, interact]
       board: [view, interact]
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
+      rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]
   - id: friend
