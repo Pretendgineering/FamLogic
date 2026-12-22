@@ -2977,6 +2977,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/polls/{pollId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a closed poll's result on
+         * @description Makes a meal in a slot or a calendar event from the winning option, or the option named. It happens once per destination, acts as me, and the destination's own permissions decide whether I may.
+         */
+        post: operations["sendPollResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/polls/{pollId}/close": {
         parameters: {
             query?: never;
@@ -8313,6 +8336,26 @@ export interface components {
             canVote: boolean;
             /** @description Whether I may close it now. */
             canClose: boolean;
+            /** @description Where its result has been sent: meal, calendar. */
+            sentTo: string[];
+        };
+        SendPollRequest: {
+            /** @enum {string} */
+            destination: "meal" | "calendar";
+            /** @description Leave out to send the winner. */
+            optionId?: string;
+            /** @description For a meal: the day, 2026-12-25. */
+            day?: string;
+            /** @description For a meal: the slot, such as dinner. */
+            slot?: string;
+            /** @description For a calendar: which calendar. */
+            calendarId?: string;
+            /** @description For a calendar: local start, 2026-12-25T18:00:00. */
+            start?: string;
+            /** @description For a calendar: local end. */
+            end?: string;
+            /** @description For a calendar: the time zone, such as Europe/London. */
+            zone?: string;
         };
         PollList: {
             /** @description Whether I may make a poll at all. */
@@ -19098,6 +19141,78 @@ export interface operations {
                 };
             };
             /** @description The poll has closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sendPollResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendPollRequest"];
+            };
+        };
+        responses: {
+            /** @description The poll, now listing where its result went. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Poll"];
+                };
+            };
+            /** @description Invalid input, or the poll has not closed or has no single winner. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed here or at the destination. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or poll, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Its result has already been sent there. */
             409: {
                 headers: {
                     [name: string]: unknown;
