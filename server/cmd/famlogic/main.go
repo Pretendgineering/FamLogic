@@ -29,6 +29,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
@@ -231,6 +232,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
+	displaySvc := &displays.Service{DB: db, Allow: taskSvc.Allow, Tiles: tileCatalog}
 	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
@@ -262,6 +264,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "calendar reminders: %s", err)
 	}
 	mealSvc.Rotation = choreSvc
+	pollSvc.Hosts = map[string]polls.HostResolver{"meal": mealSvc}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
@@ -307,6 +310,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,
 			WakeClock:          wakeSvc,
+			Displays:           displaySvc,
 			Routines:           routineSvc,
 			Tools:              toolSvc,
 			Calendar:           calendarSvc,

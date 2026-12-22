@@ -202,3 +202,22 @@ func TestCooksFollowTheLinkedRotationAndKeepHandChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestAPlannedMealCanHostAPollForTheGroupOnly(t *testing.T) {
+	f, ctx := newFx(t)
+	e, err := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-22", Slot: "Dinner", Title: "Soup", Servings: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.c.Host(ctx, f.casey, e.ID)
+	if err != nil || info.Class != records.ClassShared || info.Audience.Kind != "everyone" || info.Owner != f.caseyMem {
+		t.Fatalf("a member who can view the plan sees the host: %+v %v", info, err)
+	}
+	if _, err := f.c.Host(ctx, f.robin, "no-such-meal"); !errors.Is(err, records.ErrNotFound) {
+		t.Fatalf("an unknown meal: %v", err)
+	}
+	other := records.Actor{AccountID: "someone-else", GroupID: "some-other-group"}
+	if _, err := f.c.Host(ctx, other, e.ID); !errors.Is(err, records.ErrNotFound) {
+		t.Fatalf("a stranger must not find the meal: %v", err)
+	}
+}

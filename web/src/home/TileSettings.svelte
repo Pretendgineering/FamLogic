@@ -1,0 +1,126 @@
+<script lang="ts">
+  // The settings of one tile on Home: the tile's own options and, for tiles that
+  // offer it, which groups it reads (spec 03K). Choosing groups only names them;
+  // each group's data still comes through that group's own permissions.
+  import { untrack } from 'svelte';
+  import { Api, type Board, type GroupMembership } from '../api/client';
+  import { usable } from '../lib/groups';
+  import Button from '../ui/Button.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import { sourceOf, withSource, type SourceMode } from './source';
+
+  type Def = { key: string; label: string; type: string; default?: unknown; options?: { value: string; label: string }[] };
+  type Tile = { id: string; label: string; source?: boolean; settings?: Def[] };
+
+  let { api, tile, settings, group, groups, onsave, onclose }: {
+    api: Api;
+    tile: Tile;
+    settings: Record<string, unknown> | undefined;
+    group: GroupMembership;
+    groups: GroupMembership[];
+    onsave: (s: Record<string, unknown> | undefined) => void;
+    onclose: () => void;
+  } = $props();
+
+  // The dialog is opened fresh for one tile, so its starting values are read once.
+  const init = untrack(() => ({ tile, groups, settings, group }));
+  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board');
+  const hasBoard = (init.tile.settings ?? []).some((d) => d.key === 'board');
+  const live = init.groups.filter(usable);
+
+  const start = sourceOf(init.settings);
+  let mode = $state<SourceMode>(start.mode);
+  let chosen = $state<string[]>(start.groups ?? [init.group.groupId]);
+  let values = $state<Record<string, unknown>>({ ...(init.settings ?? {}) });
+  let boards = $state<Board[]>([]);
+
+  $effect(() => {
+    if (hasBoard && mode === 'active') void api.boards(group.groupId).then((r) => (boards = r.boards)).catch(() => (boards = []));
+  });
+
+  const valueOf = (d: Def) => (d.key in values ? values[d.key] : d.default);
+  function set(key: string, v: unknown) {
+    values = { ...values, [key]: v };
+  }
+  function toggle(id: string, on: boolean) {
+    chosen = on ? [...chosen, id] : chosen.filter((x) => x !== id);
+  }
+  const canSave = $derived(mode !== 'groups' || chosen.length > 0);
+
+  function save() {
+    let out: Record<string, unknown> | undefined = {};
+    for (const d of own) {
+      const v = valueOf(d);
+      if (v !== d.default && v !== undefined) out[d.key] = v;
+    }
+    const b = values.board;
+    if (hasBoard && mode === 'active' && typeof b === 'string' && b) out.board = b;
+    out = Object.keys(out).length ? out : undefined;
+    if (tile.source) out = withSource(out, mode === 'groups' ? { mode, groups: chosen } : { mode });
+    onsave(out);
+  }
+</script>
+
+<Dialog open={true} title={`${tile.label} settings`} {onclose}>
+  <form onsubmit={(e) => { e.preventDefault(); if (canSave) save(); }} id="tile-settings">
+    {#each own as d (d.key)}
+      {#if d.type === 'boolean'}
+        <label class="check"><input type="checkbox" checked={valueOf(d) === true} onchange={(e) => set(d.key, e.currentTarget.checked)} /> {d.label}</label>
+      {:else if d.type === 'choice'}
+        <label>{d.label}
+          <select value={String(valueOf(d))} onchange={(e) => set(d.key, e.currentTarget.value)}>
+            {#each d.options ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+          </select>
+        </label>
+      {:else if d.type === 'integer'}
+        <label>{d.label}
+          <input type="number" step="1" value={Number(valueOf(d) ?? 0)} onchange={(e) => set(d.key, Math.trunc(Number(e.currentTarget.value)))} />
+        </label>
+      {:else}
+        <label>{d.label}
+          <textarea rows="4" maxlength="2000" value={String(valueOf(d) ?? '')} oninput={(e) => set(d.key, e.currentTarget.value)}></textarea>
+        </label>
+      {/if}
+    {/each}
+
+    {#if tile.source && live.length > 1}
+      <fieldset>
+        <legend>Data source</legend>
+        <label class="check"><input type="radio" name="source" checked={mode === 'active'} onchange={() => (mode = 'active')} /> This group only ({group.groupName})</label>
+        <label class="check"><input type="radio" name="source" checked={mode === 'groups'} onchange={() => (mode = 'groups')} /> Chosen groups</label>
+        {#if mode === 'groups'}
+          <div class="groups">
+            {#each live as g (g.groupId)}
+              <label class="check"><input type="checkbox" checked={chosen.includes(g.groupId)} onchange={(e) => toggle(g.groupId, e.currentTarget.checked)} /> {g.groupName}</label>
+            {/each}
+          </div>
+        {/if}
+        <label class="check"><input type="radio" name="source" checked={mode === 'all'} onchange={() => (mode = 'all')} /> All my groups</label>
+        <p class="hint">Each item shows which group it comes from. A group you lose access to drops out at once.</p>
+      </fieldset>
+    {/if}
+
+    {#if hasBoard && mode === 'active' && boards.length > 1}
+      <label>Board
+        <select value={String(values.board ?? '')} onchange={(e) => set('board', e.currentTarget.value)}>
+          <option value="">All boards</option>
+          {#each boards as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
+  </form>
+  {#snippet actions()}
+    <Button variant="secondary" onclick={onclose}>Cancel</Button>
+    <Button onclick={save} disabled={!canSave}>Save</Button>
+  {/snippet}
+</Dialog>
+
+<style>
+  form { display: grid; gap: var(--s3); }
+  label { display: grid; gap: var(--s1); }
+  .check { display: flex; gap: var(--s2); align-items: center; font-weight: 400; }
+  fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); display: grid; gap: var(--s2); padding: var(--s3); }
+  .groups { display: grid; gap: var(--s1); padding-left: var(--s4); }
+  .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
+  select, input[type='number'], textarea { font: inherit; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s1) var(--s2); }
+</style>

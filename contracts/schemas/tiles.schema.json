@@ -93,14 +93,37 @@
                   "enum": [
                     "string",
                     "boolean",
-                    "integer"
+                    "integer",
+                    "choice"
                   ]
                 },
-                "default": {}
+                "default": {},
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
               }
             }
           },
           "easy": {
+            "type": "boolean"
+          },
+          "source": {
             "type": "boolean"
           }
         }
