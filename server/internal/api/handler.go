@@ -106,6 +106,8 @@ type Deps struct {
 	Profiles ProfileService
 	// Maintenance serves assets, service rules, history and meter readings. Nil leaves them off.
 	Maintenance MaintenanceService
+	// Dietary serves per-person dietary tags and the meal check. Nil leaves them off.
+	Dietary DietaryService
 	// Meetings serves Family Meetings. Nil leaves them off.
 	Meetings MeetingService
 	// Vault serves the vault folder's editor and review list. Nil leaves them off.
@@ -228,6 +230,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Maintenance != nil && d.Groups != nil {
 			maintenanceRoutes(mux, d.Identity, d.Groups, d.Maintenance)
+		}
+		if d.Dietary != nil && d.Groups != nil {
+			dietaryRoutes(mux, d.Identity, d.Groups, d.Dietary)
 		}
 		if d.Meetings != nil && d.Groups != nil {
 			meetingRoutes(mux, d.Identity, d.Groups, d.Meetings)

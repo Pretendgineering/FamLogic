@@ -357,13 +357,16 @@
       ]
     },
     {
-      "id": "launcher",
-      "label": "Launcher and screen time",
+      "id": "dietary",
+      "label": "Dietary tags",
       "actions": [
         "view",
         "create_shared",
+        "edit_own",
         "edit_shared",
-        "approve",
+        "delete_own",
+        "delete_shared",
+        "restore",
         "manage_area"
       ]
     },
@@ -592,11 +595,14 @@
           "create_shared",
           "edit_shared"
         ],
-        "launcher": [
+        "dietary": [
           "view",
           "create_shared",
+          "edit_own",
           "edit_shared",
-          "approve"
+          "delete_own",
+          "delete_shared",
+          "restore"
         ],
         "recipes": [
           "view",
@@ -730,8 +736,11 @@
         "wakeclock": [
           "view"
         ],
-        "launcher": [
-          "view"
+        "dietary": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
         ],
         "recipes": [
           "view",
@@ -828,8 +837,11 @@
         "wakeclock": [
           "view"
         ],
-        "launcher": [
-          "view"
+        "dietary": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
         ],
         "recipes": [
           "view"
@@ -909,9 +921,6 @@
           "interact"
         ],
         "wakeclock": [
-          "view"
-        ],
-        "launcher": [
           "view"
         ],
         "recipes": [
@@ -1009,8 +1018,11 @@
         "wakeclock": [
           "view"
         ],
-        "launcher": [
-          "view"
+        "dietary": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
         ],
         "recipes": [
           "view",

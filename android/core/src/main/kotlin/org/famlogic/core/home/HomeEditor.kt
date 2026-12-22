@@ -163,6 +163,15 @@ class HomeEditor(
         commit(HomeGridEngine.remove(r.grid, id).layout, "$label removed.")
     }
 
+    /** Set one of a tile's own settings; a null value goes back to the catalog's default. Other keys (including ones this client has no screen for) are kept. */
+    fun setSetting(id: String, key: String, value: Any?) {
+        val r = ready() ?: return
+        val item = r.grid.items.firstOrNull { it.id == id } ?: return
+        val next = if (value == null) item.settings - key else item.settings + (key to value)
+        if (next == item.settings) return
+        commit(r.grid.copy(items = r.grid.items.map { if (it.id == id) it.copy(settings = next) else it }), "${labelOf(item.tile)} changed.")
+    }
+
     fun compact() {
         val r = ready() ?: return
         val res = HomeGridEngine.compact(r.grid)
