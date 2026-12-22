@@ -184,6 +184,13 @@ func TestProfilesAPI(t *testing.T) {
 	if rec.Code != 409 || conflict.Recent == nil || conflict.Recent.Note != "one scoop" {
 		t.Fatalf("double feed: %d %s", rec.Code, rec.Body.String())
 	}
+	// A vet visit is logged once; a next appointment needs the calendar, which this test does not wire.
+	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/vet-visits", jt.Token, map[string]any{"note": "Booster", "changeId": "vv1"}); rec.Code != 201 || !strings.Contains(rec.Body.String(), "Vet visit") {
+		t.Fatalf("a vet visit: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/vet-visits", jt.Token, map[string]any{"note": "x", "next": map[string]any{"date": "2027-01-12", "zone": "Europe/London", "calendar": "c"}, "changeId": "vv2"}); rec.Code != 400 {
+		t.Fatalf("a next appointment with no calendar service: %d", rec.Code)
+	}
 	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/care-log", jt.Token, map[string]any{"kind": "fed", "confirm": true, "changeId": "f2"}); rec.Code != 201 {
 		t.Fatalf("confirmed: %d", rec.Code)
 	}
@@ -195,7 +202,7 @@ func TestProfilesAPI(t *testing.T) {
 	}
 	var plog PetCareList
 	read(do(h, "GET", base+"/profiles/"+pet.Id+"/care-log", ct.Token, nil).Body.Bytes(), &plog)
-	if len(plog.Entries) != 2 {
+	if len(plog.Entries) != 3 {
 		t.Fatalf("history: %+v", plog)
 	}
 	// Delete the section.

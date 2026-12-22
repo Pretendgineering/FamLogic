@@ -6291,6 +6291,21 @@ type NextMeeting struct {
 	Meeting *Meeting `json:"meeting,omitempty"`
 }
 
+// NextVetVisit defines model for NextVetVisit.
+type NextVetVisit struct {
+	Calendar string `json:"calendar"`
+
+	// Date 2027-01-12
+	Date          string `json:"date"`
+	RemindMinutes *int   `json:"remindMinutes,omitempty"`
+
+	// Time 09:30, or absent for an all-day entry
+	Time *string `json:"time,omitempty"`
+
+	// Zone A time zone name such as Europe/London.
+	Zone string `json:"zone"`
+}
+
 // NotReady defines model for NotReady.
 type NotReady struct {
 	Problems []string       `json:"problems"`
@@ -6783,6 +6798,16 @@ type RecordHabitRequest struct {
 
 	// Reason Required for a deduction.
 	Reason *string `json:"reason,omitempty"`
+}
+
+// RecordVetVisitRequest defines model for RecordVetVisitRequest.
+type RecordVetVisitRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// Contact A contact the person can read, such as the vet.
+	Contact *string       `json:"contact,omitempty"`
+	Next    *NextVetVisit `json:"next,omitempty"`
+	Note    *string       `json:"note,omitempty"`
 }
 
 // RecoveryCodes defines model for RecoveryCodes.
@@ -7895,6 +7920,14 @@ type VehicleCardField struct {
 	Value     string `json:"value"`
 }
 
+// VetVisitResult defines model for VetVisitResult.
+type VetVisitResult struct {
+	Entry PetCareEntry `json:"entry"`
+
+	// Event The calendar entry made, if any.
+	Event *string `json:"event,omitempty"`
+}
+
 // VolunteerRequest defines model for VolunteerRequest.
 type VolunteerRequest struct {
 	ChangeId string `json:"changeId"`
@@ -8549,6 +8582,9 @@ type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
+
+// RecordVetVisitJSONRequestBody defines body for RecordVetVisit for application/json ContentType.
+type RecordVetVisitJSONRequestBody = RecordVetVisitRequest
 
 // CreateTrackerJSONRequestBody defines body for CreateTracker for application/json ContentType.
 type CreateTrackerJSONRequestBody = TrackerRequest
