@@ -87,6 +87,7 @@ export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type Tracker = components['schemas']['Tracker'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
+export type MealCookable = components['schemas']['MealCookable'];
 export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
@@ -534,6 +535,7 @@ export class Api {
   addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);
   adjustPantry = (groupId: string, id: string, body: { delta: number; reason: PantryReason; note?: string }) => this.call<PantryItem>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`, body);
   pantryHistory = (groupId: string, id: string) => this.call<{ adjustments: PantryAdjustment[] }>('GET', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`);
+  whatCanIMake = (groupId: string, servings = 0) => this.call<{ recipes: MealCookable[] }>('GET', `${this.mealPath(groupId)}/what-can-i-make${servings > 0 ? `?servings=${servings}` : ''}`);
   retirePantryItem = (groupId: string, id: string) => this.call<void>('DELETE', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}`);
   confirmPurchase = (groupId: string, lines: PurchaseLine[]) => this.call<{ items: PantryItem[] }>('POST', `${this.pantryPath(groupId)}/purchases`, { lines });
   sendMealsToChecklist = (groupId: string, body: { taskId: string; from: string; days: number; onlyShort: boolean }) => this.call<{ added: number; skipped: number }>('POST', `${this.mealPath(groupId)}/send-to-checklist`, body);

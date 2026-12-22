@@ -221,3 +221,33 @@ func TestAPlannedMealCanHostAPollForTheGroupOnly(t *testing.T) {
 		t.Fatalf("a stranger must not find the meal: %v", err)
 	}
 }
+
+func TestWhatCanIMakeRanksRecipesByWhatThePantryCovers(t *testing.T) {
+	f, ctx := newFx(t)
+	stock := &pantry.Service{DB: f.db, Allow: f.c.Allow, Clock: func() time.Time { return *f.now }}
+	f.c.Stock = stock
+	r := newRecipe(t, f, "Bread", 2, 200)
+	got, err := f.c.CanMake(ctx, f.robin, 0)
+	if err != nil || len(got) != 1 || got[0].RecipeID != r.ID || len(got[0].Missing) != 2 || got[0].Total != 2 {
+		t.Fatalf("an empty pantry misses both lines: %+v %v", got, err)
+	}
+	if _, err := stock.ConfirmPurchase(ctx, f.robin, []pantry.Purchase{{Name: "Flour", Quantity: 500, Unit: "g"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = f.c.CanMake(ctx, f.robin, 0)
+	if len(got[0].Missing) != 1 || got[0].Missing[0].Name != "Salt" {
+		t.Fatalf("with flour only salt is missing: %+v", got[0].Missing)
+	}
+	// Doubling the servings doubles the flour: 400 g is still covered by 500 g, 1 kg would not be.
+	got, _ = f.c.CanMake(ctx, f.robin, 4)
+	if got[0].Servings != 4 || len(got[0].Missing) != 1 {
+		t.Fatalf("400 g of flour is covered: %+v", got[0])
+	}
+	got, _ = f.c.CanMake(ctx, f.robin, 10)
+	if len(got[0].Missing) != 2 {
+		t.Fatalf("1 kg of flour is not covered by 500 g: %+v", got[0].Missing)
+	}
+	if _, err := f.c.CanMake(ctx, f.robin, 999); !errors.Is(err, ErrBad) {
+		t.Fatalf("servings are checked: %v", err)
+	}
+}
