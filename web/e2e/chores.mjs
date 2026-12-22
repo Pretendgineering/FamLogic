@@ -28,6 +28,9 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 1600 } })
 const page = await ctx.newPage();
 const db = [occ('1', 'Take out the bins', { mode: 'open', stars: 2 }), occ('2', 'Do the dishes', { stars: 3 }), occ('3', 'Feed the cat', { mode: 'fixed', assignee: 'm3', status: 'completed', completion: { id: 'cc', performers: ['m3'], recordedBy: 'm3', onBehalf: false, at: '2026-12-22T10:00:00Z', stars: 3, starsState: 'pending' } })];
 const trades = [{ id: 't1', occurrenceId: '9', choreId: 'c9', title: 'Sweep the porch', offerer: 'm3', recipient: 'm1', amount: 1, status: 'offered', needsGuardian: false, createdAt: '2026-12-22T09:00:00Z', expiresAt: '2026-12-24T09:00:00Z', responsible: 'm3' }];
+let balance = 6;
+const catalog = [{ id: 'r1', title: 'Movie night pick', cost: 5, approval: 'required', retired: false }, { id: 'r2', title: 'Extra screen time', cost: 12, approval: 'none', retired: false }];
+let requests = [{ id: 'q1', memberId: 'm3', itemId: 'r1', title: 'Movie night pick', cost: 5, status: 'pending', at: '2026-12-22T09:00:00Z' }];
 let pending = [{ occurrenceId: '3', choreId: 'c3', title: 'Feed the cat', completionId: 'cc', performers: ['m3'], stars: 3, starsPending: true, bonusPending: false, at: '2026-12-22T10:00:00Z' }];
 const calls = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
@@ -43,6 +46,17 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm3', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
   if (u.pathname === '/v1/groups/g1/tasks') return json({ tasks: [] });
   if (u.pathname === '/v1/groups/g1/home' || u.pathname.endsWith('/home/starters')) return route.abort();
+  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: ['approve', 'adjust', 'manage_catalog', 'request'].map((action) => ({ area: 'rewards', action, allowed: true, source: 'preset' })) });
+  const rw = u.pathname.match(/^\/v1\/groups\/g1\/rewards\/(.*)$/);
+  if (rw) {
+    calls.push(`${req.method()} rewards/${rw[1]}`);
+    if (rw[1] === 'ledger') return json({ memberId: 'm1', balance, entries: [] });
+    if (rw[1] === 'catalog' && req.method() === 'GET') return json({ items: catalog });
+    if (rw[1] === 'catalog') { catalog.push({ id: 'r3', ...req.postDataJSON(), retired: false, approval: req.postDataJSON().approval ?? 'required' }); return json(catalog.at(-1), 201); }
+    if (rw[1] === 'requests') return json({ requests });
+    if (rw[1] === 'requests/q1/approve') { requests[0].status = 'approved'; return json(requests[0]); }
+    return route.abort();
+  }
   const m = u.pathname.match(/^\/v1\/groups\/g1\/chores\/(.*)$/);
   if (!m) return route.abort();
   const rest = m[1];
@@ -94,6 +108,24 @@ await chores.getByRole('button', { name: 'Accept' }).click();
 await page.waitForFunction(() => !document.querySelector('.chores')?.innerText.includes('Sweep the porch'));
 check(calls.includes('POST trades/t1/accept'), 'accept did not reach the server');
 
+await chores.getByRole('button', { name: 'Stars', exact: true }).click();
+await page.waitForSelector('.stars .balance');
+check((await page.locator('.balance').innerText()).includes('6'), 'the balance was not shown');
+const ask = page.locator('.stars li', { hasText: 'Movie night pick' }).filter({ hasText: 'Ask for it' });
+check(await ask.getByRole('button', { name: 'Ask for it' }).isEnabled(), 'an affordable reward could not be asked for');
+check(await page.locator('.stars li', { hasText: 'Extra screen time' }).getByRole('button', { name: 'Get it' }).isDisabled(), 'an unaffordable reward could be taken');
+check((await page.locator('.stars').innerText()).includes('6 stars to go'), 'the missing stars were not said');
+await page.locator('.stars li', { hasText: 'Movie night pick' }).filter({ hasText: 'Casey' }).getByRole('button', { name: 'Approve' }).click();
+await page.waitForFunction(() => document.querySelector('.stars')?.innerText.includes('Approved'));
+check(calls.includes('POST rewards/requests/q1/approve'), 'approving a request did not reach the server');
+await page.getByRole('button', { name: 'Add a reward' }).click();
+check(await page.locator('dialog[open] button:has-text("Add")').first().isDisabled(), 'a nameless reward could be added');
+await page.fill('dialog[open] input[maxlength="100"]', 'Pick the dinner');
+await page.locator('dialog[open] button:has-text("Add")').first().click();
+await page.waitForSelector('text=Pick the dinner');
+
+await chores.getByRole('button', { name: 'To do', exact: true }).click();
+await page.waitForSelector('.chores .card');
 await chores.getByRole('button', { name: 'New chore' }).click();
 check(await page.locator('dialog[open] button:has-text("Save chore")').isDisabled(), 'a nameless chore could be saved');
 await page.fill('dialog[open] input[maxlength="200"]', 'Water the plants');
@@ -106,4 +138,4 @@ if (failures.length) {
   console.error('Chores checks failed:\n' + failures.join('\n'));
   process.exit(1);
 }
-console.log('Chores checks passed: claim, give up, done and undo, approval queue, trade accept, New chore');
+console.log('Chores checks passed: claim, give up, done and undo, approval queue, trade accept, New chore, stars view, request approval, add a reward');

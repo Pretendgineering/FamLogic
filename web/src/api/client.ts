@@ -25,6 +25,10 @@ export type ChoreOccurrence = components['schemas']['ChoreOccurrence'];
 export type ChoreSettings = components['schemas']['ChoreSettings'];
 export type ChoreTrade = components['schemas']['ChoreTrade'];
 export type PendingChoreCredit = components['schemas']['PendingChoreCredit'];
+export type RewardItem = components['schemas']['RewardItem'];
+export type RewardEntry = components['schemas']['RewardEntry'];
+export type RewardRequest = components['schemas']['RewardRequest'];
+export type PermissionEntry = components['schemas']['PermissionEntry'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
@@ -212,5 +216,17 @@ export class Api {
   answerChoreTrade = (groupId: string, tradeId: string, action: 'accept' | 'decline' | 'withdraw' | 'approve', ) =>
     this.call<ChoreTrade>('POST', `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/${action}`);
   rejectChoreTrade = (groupId: string, tradeId: string, reason: string) => this.call<ChoreTrade>('POST', `${this.chores(groupId)}/trades/${encodeURIComponent(tradeId)}/reject`, { reason });
+  // Rewards and stars (S14).
+  private rewards = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/rewards`;
+  permissions = (groupId: string, membershipId: string) => this.call<{ entries: PermissionEntry[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/permissions`);
+  rewardCatalog = (groupId: string) => this.call<{ items: RewardItem[] }>('GET', `${this.rewards(groupId)}/catalog`);
+  addReward = (groupId: string, body: { title: string; cost: number; approval?: 'required' | 'none' }) => this.call<RewardItem>('POST', `${this.rewards(groupId)}/catalog`, body);
+  retireReward = (groupId: string, itemId: string) => this.call<void>('DELETE', `${this.rewards(groupId)}/catalog/${encodeURIComponent(itemId)}`);
+  starLedger = (groupId: string, member = '') => this.call<{ memberId: string; balance: number; entries: RewardEntry[] }>('GET', `${this.rewards(groupId)}/ledger${member ? `?member=${encodeURIComponent(member)}` : ''}`);
+  adjustStars = (groupId: string, body: { memberId: string; amount: number; reason: string; changeId: string }) => this.call<RewardEntry>('POST', `${this.rewards(groupId)}/adjust`, body);
+  rewardRequests = (groupId: string) => this.call<{ requests: RewardRequest[] }>('GET', `${this.rewards(groupId)}/requests`);
+  requestReward = (groupId: string, itemId: string, changeId: string) => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests`, { itemId, changeId });
+  answerRewardRequest = (groupId: string, id: string, action: 'approve' | 'cancel') => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/${action}`);
+  declineRewardRequest = (groupId: string, id: string, reason: string) => this.call<RewardRequest>('POST', `${this.rewards(groupId)}/requests/${encodeURIComponent(id)}/decline`, { reason });
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

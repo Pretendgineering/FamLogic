@@ -11,12 +11,13 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import ChoreSetup from './ChoreSetup.svelte';
+  import Rewards from './Rewards.svelte';
   import { canClaim, canOffer, canRelease, earned, tradeLine, tradeStatus, waitingNote, whoFor } from './labels';
   import { showTime } from '../tasks/kinds';
 
   let { api, group, members, refresh, onchanged }: { api: Api; group: GroupMembership; members: Member[]; refresh: number; onchanged?: () => void } = $props();
 
-  let view = $state<'open' | 'done'>('open');
+  let view = $state<'open' | 'done' | 'stars'>('open');
   let list = $state<ChoreOccurrence[]>([]);
   let trades = $state<ChoreTrade[]>([]);
   let pending = $state<PendingChoreCredit[]>([]);
@@ -38,7 +39,7 @@
 
   async function load() {
     try {
-      const [o, t] = await Promise.all([api.choreOccurrences(group.groupId, view), api.choreTrades(group.groupId)]);
+      const [o, t] = await Promise.all([api.choreOccurrences(group.groupId, view === 'done' ? 'done' : 'open'), api.choreTrades(group.groupId)]);
       list = o.occurrences;
       trades = t.trades;
       // Only a grown-up with the approve grant can read the queue; for anyone else it is simply empty.
@@ -109,9 +110,13 @@
     <div class="seg" role="group" aria-label="Show">
       <button type="button" aria-pressed={view === 'open'} onclick={() => switchView('open')}>To do</button>
       <button type="button" aria-pressed={view === 'done'} onclick={() => switchView('done')}>Done</button>
+      <button type="button" aria-pressed={view === 'stars'} onclick={() => (view = 'stars')}>Stars</button>
     </div>
-    <Button onclick={() => (setup = true)}>New chore</Button>
+    {#if view !== 'stars'}<Button onclick={() => (setup = true)}>New chore</Button>{/if}
   </div>
+  {#if view === 'stars'}
+    <Rewards {api} {group} {members} {refresh} />
+  {:else}
   {#if error}<Banner kind="error">{error}</Banner>{/if}
 
   {#if pending.length}
@@ -202,6 +207,7 @@
         </li>
       {/each}
     </ul>
+  {/if}
   {/if}
 </section>
 
