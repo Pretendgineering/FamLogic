@@ -7,6 +7,7 @@
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
+  import Polls from '../polls/Polls.svelte';
   import { audienceText, priorityLabel, untilText } from './boardscreen';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -218,6 +219,7 @@
           {/each}
         </ul>
       {/if}
+      {#key board.id}<Polls {api} {group} hostId={board.id} {members} />{/key}
     {/if}
 
     {#if canMakeShared || canMakePrivate}
