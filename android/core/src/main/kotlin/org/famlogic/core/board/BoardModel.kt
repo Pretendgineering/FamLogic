@@ -61,8 +61,11 @@ object BoardWords {
         runCatching { LocalDate.parse(date.trim()).atStartOfDay().atOffset(ZoneOffset.UTC) }.getOrNull()
 }
 
+/** The boards this person can read, and what they may make. */
+data class BoardsView(val boards: List<Board>, val canMakeShared: Boolean, val canMakePrivate: Boolean)
+
 interface BoardBackend {
-    suspend fun boards(groupId: String): List<Board>
+    suspend fun boards(groupId: String): BoardsView
     suspend fun notices(groupId: String, boardId: String): List<BoardNotice>
     suspend fun names(groupId: String): Map<String, String>
     suspend fun createBoard(groupId: String, name: String, shared: Boolean): Board
@@ -72,7 +75,7 @@ interface BoardBackend {
 }
 
 object NoBoardBackend : BoardBackend {
-    override suspend fun boards(groupId: String): List<Board> = emptyList()
+    override suspend fun boards(groupId: String): BoardsView = BoardsView(emptyList(), false, false)
     override suspend fun notices(groupId: String, boardId: String): List<BoardNotice> = emptyList()
     override suspend fun names(groupId: String): Map<String, String> = emptyMap()
     override suspend fun createBoard(groupId: String, name: String, shared: Boolean): Board = error("no server")
@@ -84,7 +87,7 @@ object NoBoardBackend : BoardBackend {
 class ApiBoardBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : BoardBackend {
     private val api = BoardApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
-    override suspend fun boards(groupId: String) = guarded { api.listBoards(groupId).boards }
+    override suspend fun boards(groupId: String) = guarded { api.listBoards(groupId).let { BoardsView(it.boards, it.canMakeShared, it.canMakePrivate) } }
     override suspend fun notices(groupId: String, boardId: String) = guarded { api.listBoardNotices(groupId, boardId).notices }
     override suspend fun names(groupId: String) = guarded { groups.listMembers(groupId).members.associate { it.membershipId to it.displayName } }
     override suspend fun createBoard(groupId: String, name: String, shared: Boolean) =
@@ -118,6 +121,8 @@ data class BoardState(
     val expires: String = "",
     val busy: Boolean = false,
     val failed: Boolean = false,
+    val canMakeShared: Boolean = false,
+    val canMakePrivate: Boolean = false,
     val error: String = "",
     /** The Home tile: the most important notices across the boards this person can read. */
     val top: List<BoardNotice> = emptyList(),
@@ -156,12 +161,13 @@ class BoardModel(
         val b = backend() ?: return
         val g = groupId ?: return
         try {
-            val boards = b.boards(g)
+            val view = b.boards(g)
+            val boards = view.boards
             val names = runCatching { b.names(g) }.getOrDefault(_state.value.names)
             val current = if (boards.any { it.id == _state.value.current }) _state.value.current else boards.firstOrNull()?.id.orEmpty()
             val notices = if (current.isEmpty()) emptyList() else b.notices(g, current)
             val top = boards.take(5).flatMap { b.notices(g, it.id) }.sortedWith(BoardWords.byImportance)
-            _state.update { it.copy(loaded = true, failed = false, boards = boards, names = names, current = current, notices = notices, top = top, topLoaded = true, topFailed = false, error = "") }
+            _state.update { it.copy(loaded = true, failed = false, canMakeShared = view.canMakeShared, canMakePrivate = view.canMakePrivate, boards = boards, names = names, current = current, notices = notices, top = top, topLoaded = true, topFailed = false, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loaded = true, failed = true, topLoaded = true, topFailed = true) }
             problem(e, "Could not load the boards.")
@@ -185,12 +191,12 @@ class BoardModel(
     fun makeBoard() {
         val g = groupId ?: return
         val s = _state.value
-        if (s.boardName.isBlank() || s.busy) return
+        if (s.boardName.isBlank() || s.busy || !(s.canMakeShared || s.canMakePrivate)) return
         _state.update { it.copy(busy = true, error = "") }
         scope.launch {
             val b = backend() ?: return@launch
             try {
-                val made = b.createBoard(g, s.boardName.trim(), s.shared)
+                val made = b.createBoard(g, s.boardName.trim(), if (s.canMakePrivate) s.shared else true)
                 _state.update { it.copy(boardName = "", current = made.id) }
                 load()
             } catch (e: ShellProblem) { problem(e, "Could not make that board.") }
