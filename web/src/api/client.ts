@@ -29,6 +29,8 @@ export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
+export type VaultStatus = components['schemas']['VaultStatus'];
+export type VaultReview = components['schemas']['VaultReview'];
 export type Contact = components['schemas']['Contact'];
 export type ContactRequest = components['schemas']['ContactRequest'];
 export type ContactImportItem = components['schemas']['ContactImportItem'];
@@ -58,11 +60,16 @@ export type RoutineRun = components['schemas']['RoutineRun'];
 export type RoutineRunStep = components['schemas']['RoutineRunStep'];
 export type RoutineHelp = components['schemas']['RoutineHelp'];
 export type Tool = components['schemas']['Tool'];
+export type Timer = components['schemas']['Timer'];
+export type TimerPreset = components['schemas']['TimerPreset'];
+export type TimerResult = components['schemas']['TimerResult'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
 export type AppPassword = components['schemas']['AppPassword'];
+export type GuestLink = components['schemas']['GuestLink'];
+export type GuestPage = components['schemas']['GuestPage'];
 export type CalendarSource = components['schemas']['CalendarSource'];
 export type CalendarFeed = components['schemas']['CalendarFeed'];
 export type CalendarShareRule = components['schemas']['CalendarShareRule'];
@@ -189,6 +196,13 @@ export class Api {
   eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
   calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
   deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
+  guestLinks = (groupId: string, eventId: string) => this.call<{ links: GuestLink[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`);
+  createGuestLink = (groupId: string, eventId: string, body: { label: string; days: number; showNotes?: boolean; showPlace?: boolean; extraMax?: number; ask?: string }) =>
+    this.call<{ link: GuestLink; path: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`, body);
+  revokeGuestLink = (groupId: string, eventId: string, linkId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(linkId)}`);
+  guestPage = (secret: string) => this.call<GuestPage>('GET', `/v1/guest/${encodeURIComponent(secret)}`);
+  answerGuest = (secret: string, body: { response: 'attending' | 'not_attending' | 'maybe'; extra?: number; answer?: string }) =>
+    this.call<GuestPage>('PUT', `/v1/guest/${encodeURIComponent(secret)}/rsvp`, body);
   appPasswords = () => this.call<{ appPasswords: AppPassword[] }>('GET', '/v1/app-passwords');
   createAppPassword = (name: string) => this.call<{ appPassword: AppPassword; secret: string; username: string; davPath: string }>('POST', '/v1/app-passwords', { name });
   revokeAppPassword = (id: string) => this.call<void>('DELETE', `/v1/app-passwords/${encodeURIComponent(id)}`);
@@ -248,6 +262,9 @@ export class Api {
   careCardAccess = (groupId: string, cardId: string) => this.call<{ openings: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/access`);
   revokeCareCard = (groupId: string, cardId: string) => this.call<CareCard>('POST', `/v1/groups/${encodeURIComponent(groupId)}/care-cards/${encodeURIComponent(cardId)}/revoke`);
   openCareCard = (secret: string) => this.call<CareCardView>('POST', '/v1/care-cards/open', { secret });
+  vault = (groupId: string) => this.call<VaultStatus>('GET', `/v1/groups/${encodeURIComponent(groupId)}/vault`);
+  setVaultEditor = (groupId: string, membershipId: string) => this.call<VaultStatus>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/vault/editor`, { membershipId });
+  resolveVaultReview = (groupId: string, id: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/vault/reviews/${encodeURIComponent(id)}/resolve`);
   contacts = (groupId: string) => this.call<{ contacts: Contact[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/contacts`);
   createContact = (groupId: string, body: ContactRequest) => this.call<Contact>('POST', `/v1/groups/${encodeURIComponent(groupId)}/contacts`, body);
   editContact = (groupId: string, id: string, baseRevision: number, contact: ContactRequest) => this.call<Contact>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/contacts/${encodeURIComponent(id)}`, { baseRevision, contact });
@@ -333,5 +350,16 @@ export class Api {
   tools = (groupId: string) => this.call<{ tools: Tool[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tools`);
   setToolEnabled = (groupId: string, toolId: string, enabled: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}`, { enabled });
   setToolHidden = (groupId: string, toolId: string, hidden: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}/shortcut`, { hidden });
+  // Timers and stopwatches (S16).
+  private timerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timers`;
+  timers = (groupId: string) => this.call<{ timers: Timer[] }>('GET', this.timerPath(groupId));
+  createTimer = (groupId: string, body: { name: string; kind: 'timer' | 'stopwatch'; durationSecs?: number; shared?: boolean; nextId?: string }) => this.call<Timer>('POST', this.timerPath(groupId), body);
+  actOnTimer = (groupId: string, id: string, action: 'start' | 'pause' | 'resume' | 'reset' | 'cancel') => this.call<Timer>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/actions/${action}`);
+  lapTimer = (groupId: string, id: string) => this.call<Timer>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/laps`);
+  saveTimerResult = (groupId: string, id: string, note = '') => this.call<TimerResult>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/results`, { note });
+  shareTimer = (groupId: string, id: string, memberId: string, level: 'view' | 'manage' | 'none') => this.call<void>('PUT', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/shares/${encodeURIComponent(memberId)}`, { level });
+  timerPresets = (groupId: string) => this.call<{ presets: TimerPreset[] }>('GET', `${this.timerPath(groupId)}/presets`);
+  saveTimerPreset = (groupId: string, name: string, durationSecs: number) => this.call<TimerPreset>('POST', `${this.timerPath(groupId)}/presets`, { name, durationSecs });
+  deleteTimerPreset = (groupId: string, id: string) => this.call<void>('DELETE', `${this.timerPath(groupId)}/presets/${encodeURIComponent(id)}`);
   logout = () => this.call<void>('DELETE', '/v1/session');
 }

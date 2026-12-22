@@ -1638,6 +1638,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The vault folder's editor and edits waiting for review
+         * @description Group Admins only. The vault is a folder of Markdown notes mirroring shared tasks. Edits made there run as the chosen editor, under that person's permissions.
+         */
+        get: operations["getVault"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/vault/editor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose who edits made in the vault run as
+         * @description An empty membershipId turns vault edits off; notes are then a read-only mirror and edits are only kept for review.
+         */
+        put: operations["setVaultEditor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/vault/reviews/{reviewId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a vault review item handled */
+        post: operations["resolveVaultReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks": {
         parameters: {
             query?: never;
@@ -2185,6 +2249,117 @@ export interface paths {
         post?: never;
         /** Stop an app password */
         delete: operations["revokeAppPassword"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/events/{eventId}/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Guest links on an event
+         * @description For someone who may change the event. Shows what each guest answered; the secrets are never shown again.
+         */
+        get: operations["listGuestLinks"];
+        put?: never;
+        /**
+         * Make a guest link
+         * @description A private page for one guest, who needs no account. It shows the title and time, and the notes and place only if chosen, never who else is coming. It stops when it expires, is stopped, the event is deleted, or the person who made it can no longer see the event. The secret is returned once.
+         */
+        post: operations["createGuestLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/events/{eventId}/guests/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop a guest link */
+        delete: operations["revokeGuestLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guest/{secret}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A guest's page
+         * @description Needs no sign-in; the secret in the address is the key. Every failure answers the same 404.
+         */
+        get: operations["getGuestPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guest/{secret}/rsvp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** A guest answers */
+        put: operations["answerGuestInvitation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guest/{secret}/ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Add the event to a calendar
+         * @description Only what the guest may see is written.
+         */
+        get: operations["downloadGuestIcs"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4277,12 +4452,38 @@ export interface components {
         BackupDestinationInput: {
             name: string;
             /**
-             * @description Only folders so far.
+             * @description A folder (a second disk, a mounted share or a USB drive), an SFTP server, or S3-compatible storage. A change cannot alter the kind.
              * @enum {string}
              */
-            kind?: "directory";
-            /** @description A full path such as /mnt/backup. */
+            kind?: "directory" | "sftp" | "s3";
+            /** @description A directory: the full folder, such as /mnt/backup. SFTP: the folder on the server. S3: an optional prefix inside the bucket. */
             path: string;
+            /** @description SFTP server name or address. */
+            host?: string;
+            /** @description SFTP port (22 when left out). */
+            port?: number;
+            /** @description SFTP user name. */
+            username?: string;
+            /**
+             * Format: password
+             * @description SFTP password. Stored sealed; never sent back. Left out on a change it is kept.
+             */
+            password?: string;
+            /**
+             * Format: password
+             * @description SFTP private key (unencrypted OpenSSH or PEM). Stored sealed; never sent back.
+             */
+            privateKey?: string;
+            /** @description S3 service address such as https://s3.example.test (plain http only for a server on your own network). */
+            endpoint?: string;
+            /** @description S3 region (us-east-1 when left out). */
+            region?: string;
+            /** @description S3 bucket name. */
+            bucket?: string;
+            /** Format: password */
+            accessKeyId?: string;
+            /** Format: password */
+            secretAccessKey?: string;
             /** @description How many backups to keep there (1 to 365; 14 when left out). */
             keep?: number;
             /** @description Copy every this many hours (1 to 720; 24 when left out). */
@@ -4311,6 +4512,16 @@ export interface components {
             /** Format: date-time */
             lastGoodAt?: string;
             lastFile: string;
+            host?: string;
+            port?: number;
+            username?: string;
+            /** @description The SFTP server's host key, recorded when the destination was added. Check it matches your server. */
+            hostKeyFingerprint?: string;
+            endpoint?: string;
+            region?: string;
+            bucket?: string;
+            /** @description Whether a password, key or access key is stored. The secret itself is never sent. */
+            hasSecret: boolean;
             /** @description A plain sentence when this needs attention, empty otherwise. */
             problem: string;
         };
@@ -4743,6 +4954,24 @@ export interface components {
             /** @description Names left out because a similar contact exists. */
             skipped: string[];
         };
+        VaultReview: {
+            id: string;
+            family: string;
+            /** @description The note, relative to the vault folder. */
+            path: string;
+            /** @description The kept copy of the edit, relative to the vault folder. */
+            copyPath: string;
+            reason: string;
+            createdAt: string;
+        };
+        VaultStatus: {
+            /** @description Empty when vault edits are off. */
+            editorMembershipId: string;
+            reviews: components["schemas"]["VaultReview"][];
+        };
+        VaultEditorRequest: {
+            membershipId: string;
+        };
         TaskAudience: {
             /** @enum {string} */
             kind: "private" | "everyone" | "selected" | "select_all";
@@ -5134,6 +5363,71 @@ export interface components {
             username: string;
             /** @description The calendar address on this server (put the server's own address in front of it). */
             davPath: string;
+        };
+        CreateGuestLinkRequest: {
+            /** @description Who it is for. Only the organiser sees it. */
+            label: string;
+            /** @description How many days the link works. */
+            days: number;
+            showNotes?: boolean;
+            showPlace?: boolean;
+            extraMax?: number;
+            /** @description An optional question for the guest, such as dietary needs. */
+            ask?: string;
+        };
+        GuestLink: {
+            id: string;
+            label: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            expired: boolean;
+            showNotes: boolean;
+            showPlace: boolean;
+            extraMax: number;
+            ask: string;
+            /** @description Empty until the guest answers, then attending, not_attending or maybe. */
+            response: string;
+            extra: number;
+            answer: string;
+            /** Format: date-time */
+            respondedAt?: string;
+            /** Format: date-time */
+            openedAt?: string;
+        };
+        GuestLinkList: {
+            links: components["schemas"]["GuestLink"][];
+        };
+        GuestLinkCreated: {
+            link: components["schemas"]["GuestLink"];
+            /** @description The guest's page on this server (for example /#/guest/gl_...). Shown once; put the server's own address in front of it. */
+            path: string;
+        };
+        GuestPage: {
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            zone: string;
+            allDay: boolean;
+            recurring: boolean;
+            notes?: string;
+            place?: string;
+            ask: string;
+            extraMax: number;
+            response: string;
+            extra: number;
+            answer: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        GuestRsvpRequest: {
+            /** @enum {string} */
+            response: "attending" | "not_attending" | "maybe";
+            extra?: number;
+            answer?: string;
         };
         CalendarShareRule: {
             /** @description A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule. */
@@ -10641,6 +10935,165 @@ export interface operations {
             };
         };
     };
+    getVault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The editor and the open review items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultStatus"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a Group Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setVaultEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaultEditorRequest"];
+            };
+        };
+        responses: {
+            /** @description The new status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultStatus"];
+                };
+            };
+            /** @description Not a member of this group. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a Group Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resolveVaultReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Handled. The kept copy stays in the vault's _Review folder until someone deletes it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a Group Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listTasks: {
         parameters: {
             query: {
@@ -12628,6 +13081,274 @@ export interface operations {
                 };
             };
             /** @description No such app password. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuestLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live guest links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestLinkList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createGuestLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGuestLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The link and its secret path. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestLinkCreated"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeGuestLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such link. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuestPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the guest may see. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestPage"];
+                };
+            };
+            /** @description No such invitation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    answerGuestInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestRsvpRequest"];
+            };
+        };
+        responses: {
+            /** @description The page with the new answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestPage"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such invitation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    downloadGuestIcs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An iCalendar file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            /** @description No such invitation. */
             404: {
                 headers: {
                     [name: string]: unknown;

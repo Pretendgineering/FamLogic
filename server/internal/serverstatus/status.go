@@ -20,6 +20,12 @@ import (
 )
 
 const (
+	// VerifyEvery is how often the newest backup is opened and checked by
+	// itself (the monthly restore test); VerifyStale is when the console
+	// starts to say that no check has happened.
+	VerifyEvery = 30 * 24 * time.Hour
+	VerifyStale = 40 * 24 * time.Hour
+
 	keyVerified = "backup_verified" // value "ok" or an error; changed_at is when
 	keyReleased = "outbound_released_by"
 )
@@ -161,7 +167,10 @@ func problems(st Status, now time.Time) []string {
 		p = append(p, "The last backup check failed: "+st.LastVerifiedNote)
 	}
 	if st.LastVerifiedAt == nil && st.NewestBackupAt != nil {
-		p = append(p, "No backup has been opened and checked yet. Use Check newest backup.")
+		p = append(p, "No backup has been opened and checked yet. It is checked automatically about once a month; use Check newest backup to do it now.")
+	}
+	if st.LastVerifiedAt != nil && now.Sub(*st.LastVerifiedAt) > VerifyStale {
+		p = append(p, fmt.Sprintf("No backup has been opened and checked for %d days.", int(now.Sub(*st.LastVerifiedAt).Hours()/24)))
 	}
 	if st.OutboundHeld {
 		p = append(p, "Reminders and notifications are on hold after a restore. Review the restored data, then release them.")
@@ -216,4 +225,45 @@ func (s *Service) ReleaseOutbound(ctx context.Context, accountID string) error {
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO instance_state (key, value, changed_at) VALUES (?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value, changed_at = excluded.changed_at`, keyReleased, accountID, s.now().UTC().Format(time.RFC3339Nano))
 	return err
+}
+
+// AutoVerify is the monthly restore test: when the newest backup has not been
+// opened and checked for VerifyEvery, it opens it with the backup key, reads
+// all of it into a scratch folder and runs the integrity check, then records
+// the result where the console shows it. Nothing but the scratch folder is
+// written and no family record is read. It checks every six hours whether it
+// is due, so a server that was off at the due time catches up.
+func (s *Service) AutoVerify(ctx context.Context, report func(error)) {
+	t := time.NewTicker(6 * time.Hour)
+	defer t.Stop()
+	for {
+		if err := s.verifyIfDue(ctx); err != nil && ctx.Err() == nil {
+			report(err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func (s *Service) verifyIfDue(ctx context.Context) error {
+	files, err := backup.List(s.Layout.Backups)
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	_, at, ok, err := s.state(ctx, keyVerified)
+	if err != nil {
+		return err
+	}
+	if ok && s.now().Sub(at) < VerifyEvery {
+		return nil
+	}
+	if _, note, err := s.VerifyNewest(ctx); err != nil {
+		return err
+	} else if note != "" {
+		return fmt.Errorf("monthly backup check failed: %s", note)
+	}
+	return nil
 }

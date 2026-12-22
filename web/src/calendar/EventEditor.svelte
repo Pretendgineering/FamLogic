@@ -8,6 +8,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
+  import EventGuests from './EventGuests.svelte';
   import EventInvites from './EventInvites.svelte';
   import { localZone } from './dates';
   import { fromInput, plusHour, reminderChoices, reminderLabel, repeatIdOf, repeats, ruleOf, toggleReminder, toInput } from './rules';
@@ -171,6 +172,10 @@
       busy = false;
     }
   }
+  let guestsOpen = $state(false);
+  // Only someone who may change the event can invite guests.
+  const canShare = $derived(!!loaded && (loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)));
+
   async function downloadEvent() {
     try {
       saveText(fileNameOf(loaded!.title, 'ics'), await api.eventIcs(groupId, loaded!.id));
@@ -264,10 +269,15 @@
     <Button {busy} onclick={() => save(warn !== '')}>{warn ? 'Save anyway' : init ? 'Save' : 'Add event'}</Button>
     {#if loaded && recurring && key}<Button variant="secondary" {busy} onclick={cancelDate}>Cancel this date</Button>{/if}
     {#if loaded}<Button variant="secondary" onclick={downloadEvent}>Download .ics</Button>{/if}
+    {#if loaded && canShare}<Button variant="secondary" onclick={() => (guestsOpen = true)}>Guests without an account</Button>{/if}
     {#if loaded}<Button variant="danger" {busy} onclick={remove}>{confirmDelete ? 'Delete all dates. Sure?' : recurring ? 'Delete all' : 'Delete'}</Button>{/if}
     <Button variant="secondary" onclick={onclose}>Close</Button>
   {/snippet}
 </Dialog>
+
+{#if guestsOpen && loaded}
+  <EventGuests {api} {groupId} eventId={loaded.id} onclose={() => (guestsOpen = false)} />
+{/if}
 
 <style>
   form {

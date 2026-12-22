@@ -26,6 +26,10 @@ interface ShellBackend {
     val chores: org.famlogic.core.chores.ChoresBackend get() = org.famlogic.core.chores.NoChoresBackend
     val rewards: org.famlogic.core.chores.RewardsBackend get() = org.famlogic.core.chores.NoRewardsBackend
     val routines: org.famlogic.core.routines.RoutinesBackend get() = org.famlogic.core.routines.NoRoutinesBackend
+    val profiles: org.famlogic.core.profiles.ProfilesBackend get() = org.famlogic.core.profiles.NoProfilesBackend
+    val timers: org.famlogic.core.timers.TimersBackend get() = org.famlogic.core.timers.NoTimersBackend
+    val tools: org.famlogic.core.tools.ToolsBackend get() = org.famlogic.core.tools.NoToolsBackend
+    val contacts: org.famlogic.core.profiles.ContactsBackend get() = org.famlogic.core.profiles.NoContactsBackend
 
     suspend fun start(): StartState
     /** Whether this server's recovery kit has been saved. True by default so a backend with no kit never holds anyone back. */
@@ -80,6 +84,10 @@ class ApiBackend(
     override val chores = org.famlogic.core.chores.ApiChoresBackend(baseUrl, client)
     override val rewards = org.famlogic.core.chores.ApiRewardsBackend(baseUrl, client)
     override val routines = org.famlogic.core.routines.ApiRoutinesBackend(baseUrl, client)
+    override val profiles = org.famlogic.core.profiles.ApiProfilesBackend(baseUrl, client)
+    override val contacts = org.famlogic.core.profiles.ApiContactsBackend(baseUrl, client)
+    override val tools = org.famlogic.core.tools.ApiToolsBackend(baseUrl, client)
+    override val timers = org.famlogic.core.timers.ApiTimersBackend(baseUrl, client)
 
     private val identityApi = org.famlogic.core.api.apis.IdentityApi(baseUrl, client)
     private val operationsApi = org.famlogic.core.api.apis.OperationsApi(baseUrl, client)

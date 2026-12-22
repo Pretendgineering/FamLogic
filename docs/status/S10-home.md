@@ -1,0 +1,1 @@
+| S10 Home | Approved by Taylor 21 December 2026, built (issue 119): task 1 tile catalog (PR 126) done; task 2 grid engine (PR 127) done; task 3 saved layouts on the server (PR 128) done; task 4 web Home (PR 129) done; task 5 starter templates and managed Home (PR 130) done; task 6 simulator and UI-02 checks (this PR) | S11 needs Taylor's go-ahead |
