@@ -43,6 +43,51 @@ func (e AddRewardRequestApproval) Valid() bool {
 	}
 }
 
+// Defines values for BackupDestinationLastState.
+const (
+	BackupStateNever          BackupDestinationLastState = "never"
+	BackupStateOk             BackupDestinationLastState = "ok"
+	BackupStateTransferFailed BackupDestinationLastState = "transfer_failed"
+	BackupStateUnavailable    BackupDestinationLastState = "unavailable"
+	BackupStateVerifyFailed   BackupDestinationLastState = "verify_failed"
+	BackupStateWaiting        BackupDestinationLastState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the BackupDestinationLastState enum.
+func (e BackupDestinationLastState) Valid() bool {
+	switch e {
+	case BackupStateNever:
+		return true
+	case BackupStateOk:
+		return true
+	case BackupStateTransferFailed:
+		return true
+	case BackupStateUnavailable:
+		return true
+	case BackupStateVerifyFailed:
+		return true
+	case BackupStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupDestinationInputKind.
+const (
+	BackupDestinationKindDirectory BackupDestinationInputKind = "directory"
+)
+
+// Valid indicates whether the value is a known member of the BackupDestinationInputKind enum.
+func (e BackupDestinationInputKind) Valid() bool {
+	switch e {
+	case BackupDestinationKindDirectory:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarColor.
 const (
 	CalendarColorBlue   CalendarColor = "blue"
@@ -571,6 +616,30 @@ func (e ChoreTradeStatus) Valid() bool {
 	}
 }
 
+// Defines values for ContactDetailKind.
+const (
+	ContactDetailKindAddress ContactDetailKind = "address"
+	ContactDetailKindEmail   ContactDetailKind = "email"
+	ContactDetailKindOther   ContactDetailKind = "other"
+	ContactDetailKindPhone   ContactDetailKind = "phone"
+)
+
+// Valid indicates whether the value is a known member of the ContactDetailKind enum.
+func (e ContactDetailKind) Valid() bool {
+	switch e {
+	case ContactDetailKindAddress:
+		return true
+	case ContactDetailKindEmail:
+		return true
+	case ContactDetailKindOther:
+		return true
+	case ContactDetailKindPhone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConvertTaskRequestTo.
 const (
 	ConvertTaskRequestToChecklist ConvertTaskRequestTo = "checklist"
@@ -856,6 +925,27 @@ func (e GroupMembershipDeletionState) Valid() bool {
 	case DeletionRecovering:
 		return true
 	case DeletionRequested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestRsvpRequestResponse.
+const (
+	GuestRsvpRequestResponseAttending    GuestRsvpRequestResponse = "attending"
+	GuestRsvpRequestResponseMaybe        GuestRsvpRequestResponse = "maybe"
+	GuestRsvpRequestResponseNotAttending GuestRsvpRequestResponse = "not_attending"
+)
+
+// Valid indicates whether the value is a known member of the GuestRsvpRequestResponse enum.
+func (e GuestRsvpRequestResponse) Valid() bool {
+	switch e {
+	case GuestRsvpRequestResponseAttending:
+		return true
+	case GuestRsvpRequestResponseMaybe:
+		return true
+	case GuestRsvpRequestResponseNotAttending:
 		return true
 	default:
 		return false
@@ -1837,6 +1927,58 @@ type AssignTaskRequest struct {
 	ChangeId     string   `json:"changeId"`
 }
 
+// BackupDestination defines model for BackupDestination.
+type BackupDestination struct {
+	Enabled        bool                       `json:"enabled"`
+	EveryHours     int                        `json:"everyHours"`
+	Id             string                     `json:"id"`
+	Keep           int                        `json:"keep"`
+	Kind           string                     `json:"kind"`
+	LastAttemptAt  *time.Time                 `json:"lastAttemptAt,omitempty"`
+	LastError      string                     `json:"lastError"`
+	LastFile       string                     `json:"lastFile"`
+	LastGoodAt     *time.Time                 `json:"lastGoodAt,omitempty"`
+	LastState      BackupDestinationLastState `json:"lastState"`
+	LastTransferAt *time.Time                 `json:"lastTransferAt,omitempty"`
+	LastTransferOk *bool                      `json:"lastTransferOk,omitempty"`
+	LastVerifyAt   *time.Time                 `json:"lastVerifyAt,omitempty"`
+	LastVerifyOk   *bool                      `json:"lastVerifyOk,omitempty"`
+	Name           string                     `json:"name"`
+	Path           string                     `json:"path"`
+
+	// Problem A plain sentence when this needs attention, empty otherwise.
+	Problem string `json:"problem"`
+}
+
+// BackupDestinationLastState defines model for BackupDestination.LastState.
+type BackupDestinationLastState string
+
+// BackupDestinationInput defines model for BackupDestinationInput.
+type BackupDestinationInput struct {
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// EveryHours Copy every this many hours (1 to 720; 24 when left out).
+	EveryHours *int `json:"everyHours,omitempty"`
+
+	// Keep How many backups to keep there (1 to 365; 14 when left out).
+	Keep *int `json:"keep,omitempty"`
+
+	// Kind Only folders so far.
+	Kind *BackupDestinationInputKind `json:"kind,omitempty"`
+	Name string                      `json:"name"`
+
+	// Path A full path such as /mnt/backup.
+	Path string `json:"path"`
+}
+
+// BackupDestinationInputKind Only folders so far.
+type BackupDestinationInputKind string
+
+// BackupDestinationList defines model for BackupDestinationList.
+type BackupDestinationList struct {
+	Destinations []BackupDestination `json:"destinations"`
+}
+
 // Calendar defines model for Calendar.
 type Calendar struct {
 	Audience CalendarAudience `json:"audience"`
@@ -2426,6 +2568,113 @@ type ConfirmRequest struct {
 	Confirmed bool `json:"confirmed"`
 }
 
+// Contact defines model for Contact.
+type Contact struct {
+	Audience  TaskAudience    `json:"audience"`
+	Birthday  string          `json:"birthday"`
+	Details   []ContactDetail `json:"details"`
+	Emergency bool            `json:"emergency"`
+	HasNotes  bool            `json:"hasNotes"`
+	Id        string          `json:"id"`
+
+	// Links Profile ids, such as the pet this vet looks after.
+	Links []string `json:"links"`
+
+	// Member A linked account (membership id), or empty.
+	Member   string `json:"member"`
+	Name     string `json:"name"`
+	Nickname string `json:"nickname"`
+
+	// Notes Private to whoever wrote them; never shown to other readers.
+	Notes        string `json:"notes"`
+	Organization string `json:"organization"`
+	Owner        string `json:"owner"`
+
+	// Preferred Call, text or email; empty for no preference.
+	Preferred string `json:"preferred"`
+
+	// Relationship Vet, Plumber, Neighbour.
+	Relationship string `json:"relationship"`
+	Revision     int    `json:"revision"`
+	Shared       bool   `json:"shared"`
+	Title        string `json:"title"`
+}
+
+// ContactDetail defines model for ContactDetail.
+type ContactDetail struct {
+	Id    *string           `json:"id,omitempty"`
+	Kind  ContactDetailKind `json:"kind"`
+	Label *string           `json:"label,omitempty"`
+	Value string            `json:"value"`
+}
+
+// ContactDetailKind defines model for ContactDetail.Kind.
+type ContactDetailKind string
+
+// ContactDuplicate defines model for ContactDuplicate.
+type ContactDuplicate struct {
+	Error   string    `json:"error"`
+	Similar []Contact `json:"similar"`
+}
+
+// ContactImportItem defines model for ContactImportItem.
+type ContactImportItem struct {
+	Contact ContactRequest `json:"contact"`
+	Similar []Contact      `json:"similar"`
+}
+
+// ContactImportPreview defines model for ContactImportPreview.
+type ContactImportPreview struct {
+	Items []ContactImportItem `json:"items"`
+}
+
+// ContactImportResult defines model for ContactImportResult.
+type ContactImportResult struct {
+	Added []Contact `json:"added"`
+
+	// Skipped Names left out because a similar contact exists.
+	Skipped []string `json:"skipped"`
+}
+
+// ContactList defines model for ContactList.
+type ContactList struct {
+	Contacts []Contact `json:"contacts"`
+}
+
+// ContactRequest defines model for ContactRequest.
+type ContactRequest struct {
+	Audience *TaskAudience `json:"audience,omitempty"`
+	Birthday *string       `json:"birthday,omitempty"`
+	ChangeId string        `json:"changeId"`
+
+	// Confirm Add it although a similar contact is visible.
+	Confirm   *bool            `json:"confirm,omitempty"`
+	Details   *[]ContactDetail `json:"details,omitempty"`
+	Emergency *bool            `json:"emergency,omitempty"`
+
+	// Links Profile ids, such as the pet this vet looks after.
+	Links *[]string `json:"links,omitempty"`
+
+	// Member A linked account (membership id), or empty.
+	Member   *string `json:"member,omitempty"`
+	Name     string  `json:"name"`
+	Nickname *string `json:"nickname,omitempty"`
+
+	// Notes Private to whoever wrote them; never shown to other readers.
+	Notes        *string `json:"notes,omitempty"`
+	Organization *string `json:"organization,omitempty"`
+
+	// Preferred Call, text or email; empty for no preference.
+	Preferred *string `json:"preferred,omitempty"`
+
+	// Relationship Vet, Plumber, Neighbour.
+	Relationship *string `json:"relationship,omitempty"`
+
+	// Shared Visible to everyone in the group. Leave off to keep it personal.
+	Shared *bool   `json:"shared,omitempty"`
+	Title  *string `json:"title,omitempty"`
+}
+
 // ConvertPlan defines model for ConvertPlan.
 type ConvertPlan struct {
 	Changes           []string `json:"changes"`
@@ -2519,6 +2768,21 @@ type CreateGroupRequest struct {
 	// DisplayName What this group calls me.
 	DisplayName string `json:"displayName"`
 	Name        string `json:"name"`
+}
+
+// CreateGuestLinkRequest defines model for CreateGuestLinkRequest.
+type CreateGuestLinkRequest struct {
+	// Ask An optional question for the guest, such as dietary needs.
+	Ask *string `json:"ask,omitempty"`
+
+	// Days How many days the link works.
+	Days     int  `json:"days"`
+	ExtraMax *int `json:"extraMax,omitempty"`
+
+	// Label Who it is for. Only the organiser sees it.
+	Label     string `json:"label"`
+	ShowNotes *bool  `json:"showNotes,omitempty"`
+	ShowPlace *bool  `json:"showPlace,omitempty"`
 }
 
 // CreateInvitationRequest defines model for CreateInvitationRequest.
@@ -2665,6 +2929,12 @@ type EditCalendarRequest struct {
 
 // EditCalendarRequestColor defines model for EditCalendarRequest.Color.
 type EditCalendarRequestColor string
+
+// EditContactRequest defines model for EditContactRequest.
+type EditContactRequest struct {
+	BaseRevision int            `json:"baseRevision"`
+	Contact      ContactRequest `json:"contact"`
+}
 
 // EditProfileRequest defines model for EditProfileRequest.
 type EditProfileRequest struct {
@@ -2828,6 +3098,67 @@ type GroupPresetList struct {
 	Presets []GroupPreset `json:"presets"`
 }
 
+// GuestLink defines model for GuestLink.
+type GuestLink struct {
+	Answer      string     `json:"answer"`
+	Ask         string     `json:"ask"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	Expired     bool       `json:"expired"`
+	ExpiresAt   time.Time  `json:"expiresAt"`
+	Extra       int        `json:"extra"`
+	ExtraMax    int        `json:"extraMax"`
+	Id          string     `json:"id"`
+	Label       string     `json:"label"`
+	OpenedAt    *time.Time `json:"openedAt,omitempty"`
+	RespondedAt *time.Time `json:"respondedAt,omitempty"`
+
+	// Response Empty until the guest answers, then attending, not_attending or maybe.
+	Response  string `json:"response"`
+	ShowNotes bool   `json:"showNotes"`
+	ShowPlace bool   `json:"showPlace"`
+}
+
+// GuestLinkCreated defines model for GuestLinkCreated.
+type GuestLinkCreated struct {
+	Link GuestLink `json:"link"`
+
+	// Path The guest's page on this server (for example /#/guest/gl_...). Shown once; put the server's own address in front of it.
+	Path string `json:"path"`
+}
+
+// GuestLinkList defines model for GuestLinkList.
+type GuestLinkList struct {
+	Links []GuestLink `json:"links"`
+}
+
+// GuestPage defines model for GuestPage.
+type GuestPage struct {
+	AllDay    bool      `json:"allDay"`
+	Answer    string    `json:"answer"`
+	Ask       string    `json:"ask"`
+	End       time.Time `json:"end"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Extra     int       `json:"extra"`
+	ExtraMax  int       `json:"extraMax"`
+	Notes     *string   `json:"notes,omitempty"`
+	Place     *string   `json:"place,omitempty"`
+	Recurring bool      `json:"recurring"`
+	Response  string    `json:"response"`
+	Start     time.Time `json:"start"`
+	Title     string    `json:"title"`
+	Zone      string    `json:"zone"`
+}
+
+// GuestRsvpRequest defines model for GuestRsvpRequest.
+type GuestRsvpRequest struct {
+	Answer   *string                  `json:"answer,omitempty"`
+	Extra    *int                     `json:"extra,omitempty"`
+	Response GuestRsvpRequestResponse `json:"response"`
+}
+
+// GuestRsvpRequestResponse defines model for GuestRsvpRequest.Response.
+type GuestRsvpRequestResponse string
+
 // Habit defines model for Habit.
 type Habit struct {
 	Explanation *string   `json:"explanation,omitempty"`
@@ -2902,6 +3233,17 @@ type HomeStarterTile struct {
 type HomeStarters struct {
 	Suggested string        `json:"suggested"`
 	Templates []HomeStarter `json:"templates"`
+}
+
+// ImportContactsRequest defines model for ImportContactsRequest.
+type ImportContactsRequest struct {
+	AddDuplicates *bool  `json:"addDuplicates,omitempty"`
+	ChangeId      string `json:"changeId"`
+
+	// Picks Positions in the file, from 0.
+	Picks  []int  `json:"picks"`
+	Shared *bool  `json:"shared,omitempty"`
+	Vcard  string `json:"vcard"`
 }
 
 // Invitation defines model for Invitation.
@@ -4028,6 +4370,12 @@ type UnreadCounts struct {
 	Counts map[string]int `json:"counts"`
 }
 
+// VcardRequest defines model for VcardRequest.
+type VcardRequest struct {
+	// Vcard The text of a .vcf file.
+	Vcard string `json:"vcard"`
+}
+
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
 type ListCalendarOccurrencesParams struct {
 	// From Start of the window, inclusive.
@@ -4063,6 +4411,11 @@ type ListChoreOccurrencesParams struct {
 
 // ListChoreOccurrencesParamsTab defines parameters for ListChoreOccurrences.
 type ListChoreOccurrencesParamsTab string
+
+// ExportContactVcardParams defines parameters for ExportContactVcard.
+type ExportContactVcardParams struct {
+	Notes *bool `form:"notes,omitempty" json:"notes,omitempty"`
+}
 
 // GetHomeParams defines parameters for GetHome.
 type GetHomeParams struct {
@@ -4194,6 +4547,21 @@ type RejectChoreTradeJSONRequestBody = ReasonRequest
 // ReverseChoreTradeJSONRequestBody defines body for ReverseChoreTrade for application/json ContentType.
 type ReverseChoreTradeJSONRequestBody = ReasonRequest
 
+// CreateContactJSONRequestBody defines body for CreateContact for application/json ContentType.
+type CreateContactJSONRequestBody = ContactRequest
+
+// ImportContactsJSONRequestBody defines body for ImportContacts for application/json ContentType.
+type ImportContactsJSONRequestBody = ImportContactsRequest
+
+// PreviewContactImportJSONRequestBody defines body for PreviewContactImport for application/json ContentType.
+type PreviewContactImportJSONRequestBody = VcardRequest
+
+// EditContactJSONRequestBody defines body for EditContact for application/json ContentType.
+type EditContactJSONRequestBody = EditContactRequest
+
+// SetContactAudienceJSONRequestBody defines body for SetContactAudience for application/json ContentType.
+type SetContactAudienceJSONRequestBody = ProfileAudienceRequest
+
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest
 
@@ -4208,6 +4576,9 @@ type CreateCalendarEventJSONRequestBody = CreateCalendarEventRequest
 
 // EditCalendarEventJSONRequestBody defines body for EditCalendarEvent for application/json ContentType.
 type EditCalendarEventJSONRequestBody = EditCalendarEventRequest
+
+// CreateGuestLinkJSONRequestBody defines body for CreateGuestLink for application/json ContentType.
+type CreateGuestLinkJSONRequestBody = CreateGuestLinkRequest
 
 // PreviewCalendarEventEditJSONRequestBody defines body for PreviewCalendarEventEdit for application/json ContentType.
 type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
@@ -4374,6 +4745,9 @@ type SetToolEnabledJSONRequestBody = SetToolEnabledRequest
 // SetToolShortcutHiddenJSONRequestBody defines body for SetToolShortcutHidden for application/json ContentType.
 type SetToolShortcutHiddenJSONRequestBody = SetToolShortcutRequest
 
+// AnswerGuestInvitationJSONRequestBody defines body for AnswerGuestInvitation for application/json ContentType.
+type AnswerGuestInvitationJSONRequestBody = GuestRsvpRequest
+
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
 
@@ -4406,6 +4780,12 @@ type ExportRecoveryKitJSONRequestBody = ExportRecoveryKitRequest
 
 // ConfirmRecoveryKitJSONRequestBody defines body for ConfirmRecoveryKit for application/json ContentType.
 type ConfirmRecoveryKitJSONRequestBody = ConfirmRecoveryKitRequest
+
+// CreateBackupDestinationJSONRequestBody defines body for CreateBackupDestination for application/json ContentType.
+type CreateBackupDestinationJSONRequestBody = BackupDestinationInput
+
+// UpdateBackupDestinationJSONRequestBody defines body for UpdateBackupDestination for application/json ContentType.
+type UpdateBackupDestinationJSONRequestBody = BackupDestinationInput
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

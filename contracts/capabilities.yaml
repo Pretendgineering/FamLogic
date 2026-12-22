@@ -85,7 +85,7 @@ areas:
   # their own; younger children view; friends none). Approved by Taylor, 22 December 2026.
   - id: profiles
     label: "Profiles"
-    actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share, manage_area]
+    actions: [view, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share, manage_area]
   - id: rewards
     label: "Rewards and stars"
     actions: [view, view_all, request, approve, adjust, manage_catalog, manage_area]
@@ -119,7 +119,7 @@ presets:
       tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       tools: [view]
       timers: [view, create_personal, create_shared, edit_shared]
-      profiles: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
+      profiles: [view, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
       rewards: [view, view_all, request, approve, adjust, manage_catalog]
       chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       shopping: [view, interact, create_shared, edit_own, edit_shared, share, delete_own, restore]
@@ -134,7 +134,7 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
-      profiles: [view, edit_own]
+      profiles: [view, create_personal, edit_own, delete_own]
       rewards: [view, request]
       chores: [view, complete, edit_own, delete_own, restore]
       shopping: [view, interact, edit_own, delete_own, restore]
@@ -149,7 +149,7 @@ presets:
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
-      profiles: [view, edit_own]
+      profiles: [view, create_personal, edit_own, delete_own]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]
@@ -177,7 +177,7 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
-      profiles: [view, edit_own]
+      profiles: [view, create_personal, edit_own, delete_own]
       rewards: [view, request]
       chores: [view, complete]
       shopping: [view, interact]

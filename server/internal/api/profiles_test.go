@@ -198,4 +198,63 @@ func TestProfilesAPI(t *testing.T) {
 	if rec := do(h, "DELETE", base+"/profile-sections/"+gifts.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("delete: %d", rec.Code)
 	}
+	// QA-CONTACTS over HTTP: personal by default, notes stay with their writer,
+	// a duplicate needs a deliberate confirm, and an import previews first.
+	var vet Contact
+	rec = do(h, "POST", base+"/contacts", jt.Token, map[string]any{"name": "Dr Okafor", "relationship": "Vet", "shared": true, "notes": "call after 9",
+		"details": []map[string]any{{"kind": "phone", "label": "Work", "value": "+1 555 010 0100"}}, "changeId": "k1"})
+	if rec.Code != 201 {
+		t.Fatalf("create contact: %d %s", rec.Code, rec.Body)
+	}
+	read(rec.Body.Bytes(), &vet)
+	if !vet.Shared || vet.Notes != "call after 9" {
+		t.Fatalf("writer sees %+v", vet)
+	}
+	var seen Contact
+	read(do(h, "GET", base+"/contacts/"+vet.Id, rt.Token, nil).Body.Bytes(), &seen)
+	if seen.Notes != "" || seen.HasNotes || len(seen.Details) != 1 {
+		t.Fatalf("reader sees %+v", seen)
+	}
+	if rec := do(h, "POST", base+"/contacts", ct.Token, map[string]any{"name": "Anyone", "changeId": "k2"}); rec.Code != 403 {
+		t.Fatalf("a child adds a contact: %d", rec.Code)
+	}
+	rec = do(h, "POST", base+"/contacts", rt.Token, map[string]any{"name": "dr okafor", "changeId": "k3"})
+	var dup ContactDuplicate
+	read(rec.Body.Bytes(), &dup)
+	if rec.Code != 409 || len(dup.Similar) != 1 || dup.Similar[0].Notes != "" {
+		t.Fatalf("duplicate: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", base+"/contacts", rt.Token, map[string]any{"name": "dr okafor", "confirm": true, "notes": "mine", "changeId": "k3"}); rec.Code != 201 {
+		t.Fatalf("confirm: %d %s", rec.Code, rec.Body)
+	}
+	var list ContactList
+	read(do(h, "GET", base+"/contacts", jt.Token, nil).Body.Bytes(), &list)
+	if len(list.Contacts) != 1 {
+		t.Fatalf("Jules lists %d contacts", len(list.Contacts))
+	}
+	if rec := do(h, "PATCH", base+"/contacts/"+vet.Id, ct.Token, map[string]any{"baseRevision": 1, "contact": map[string]any{"name": "x", "changeId": "k4"}}); rec.Code != 403 && rec.Code != 404 {
+		t.Fatalf("child edits: %d", rec.Code)
+	}
+	vcf := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Pat Lee\r\nTEL;TYPE=WORK:555 0142\r\nEND:VCARD\r\n"
+	var pre ContactImportPreview
+	rec = do(h, "POST", base+"/contacts-import/preview", rt.Token, map[string]any{"vcard": vcf})
+	read(rec.Body.Bytes(), &pre)
+	if rec.Code != 200 || len(pre.Items) != 1 || pre.Items[0].Contact.Name != "Pat Lee" {
+		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
+	}
+	var res ContactImportResult
+	rec = do(h, "POST", base+"/contacts-import", rt.Token, map[string]any{"vcard": vcf, "picks": []int{0}, "changeId": "i1"})
+	read(rec.Body.Bytes(), &res)
+	if rec.Code != 200 || len(res.Added) != 1 {
+		t.Fatalf("import: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", base+"/contacts/"+res.Added[0].Id+"/vcard", rt.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "FN:Pat Lee") || rec.Header().Get("Content-Type") != "text/vcard; charset=utf-8" {
+		t.Fatalf("export: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", base+"/contacts/"+res.Added[0].Id, jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("another reads a personal contact: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/contacts/"+vet.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("delete contact: %d", rec.Code)
+	}
 }
