@@ -1,0 +1,1 @@
+| 2026-12-22 | Proposed: a meeting note accepts outside edits to its minutes only; topics, jobs, date, chair and state stay read-only and are changed in the app | `docs/FamLogic-Rebuild.md` Vault bridge, S12 task 4 |
