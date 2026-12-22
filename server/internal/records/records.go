@@ -112,6 +112,12 @@ func (s *Service) member(ctx context.Context, q interface {
 	return m, err
 }
 
+// Allowed reports whether the actor's group permissions let them take an
+// action in a family (such as create_personal), before anything is stored.
+func (s *Service) Allowed(ctx context.Context, a Actor, family, action string) (bool, error) {
+	return s.allowed(ctx, a, family, action)
+}
+
 func (s *Service) allowed(ctx context.Context, a Actor, area, action string) (bool, error) {
 	if s.Allow == nil {
 		return false, nil

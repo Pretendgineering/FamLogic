@@ -42,6 +42,9 @@ type CalendarService interface {
 	CalendarICS(ctx context.Context, a records.Actor, calendarID string) (string, error)
 	CreateFeed(ctx context.Context, a records.Actor, name, calendarID string) (calendar.Feed, string, error)
 	Feeds(ctx context.Context, a records.Actor) ([]calendar.Feed, error)
+	Subscribe(ctx context.Context, a records.Actor, in calendar.SubscribeInput) (calendar.Calendar, calendar.SourceInfo, error)
+	SourceOf(ctx context.Context, a records.Actor, calendarID string) (calendar.SourceInfo, error)
+	RefreshSource(ctx context.Context, a records.Actor, calendarID string) (calendar.SourceInfo, error)
 	RevokeFeed(ctx context.Context, a records.Actor, id string) error
 	FeedICS(ctx context.Context, token string) (string, error)
 	HiddenLayers(ctx context.Context, a records.Actor) ([]string, error)
@@ -53,6 +56,15 @@ func apiAudience(a policy.Audience) CalendarAudience {
 	if len(a.IDs) > 0 {
 		ids := a.IDs
 		out.Ids = &ids
+	}
+	return out
+}
+
+func apiSource(i calendar.SourceInfo) CalendarSource {
+	out := CalendarSource{CalendarId: i.CalendarID, Host: i.Host, LastError: i.LastError, Events: i.Events, Skipped: i.Skipped, LastCheckedAt: i.LastCheckedAt, LastOkAt: i.LastOKAt}
+	if i.URL != "" {
+		u := i.URL
+		out.Url = &u
 	}
 	return out
 }
@@ -358,6 +370,38 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			return
 		}
 		writeICS(w, out, "calendar.ics", false)
+	})
+	route("POST "+g+"/calendar/sources", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in FollowCalendarRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		si := calendar.SubscribeInput{Name: in.Name, URL: in.Url, ChangeID: in.ChangeId}
+		if in.Color != nil {
+			si.Color = string(*in.Color)
+		}
+		c, info, err := cs.Subscribe(r.Context(), a, si)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, FollowedCalendar{Calendar: apiCalendar(c), Source: apiSource(info)})
+	})
+	route("GET "+g+"/calendars/{calendarId}/source", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		info, err := cs.SourceOf(r.Context(), a, r.PathValue("calendarId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSource(info))
+	})
+	route("POST "+g+"/calendars/{calendarId}/source", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		info, err := cs.RefreshSource(r.Context(), a, r.PathValue("calendarId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSource(info))
 	})
 	route("GET "+g+"/calendar/feeds", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := cs.Feeds(r.Context(), a)

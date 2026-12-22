@@ -55,6 +55,10 @@ func (s *Service) Register(e *jobs.Engine) {
 		_, err := s.SweepReminders(ctx, s.now())
 		return err
 	})
+	e.Register(SourceJobKind, func(ctx context.Context, r jobs.Run) error {
+		_, err := s.SyncDue(ctx, s.now())
+		return err
+	})
 }
 
 // EnsureReminderSource creates or refreshes the recurring sweep. Missed

@@ -14,6 +14,8 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import CalendarFeeds from './CalendarFeeds.svelte';
+  import CalendarSource from './CalendarSource.svelte';
+  import FollowCalendar from './FollowCalendar.svelte';
   import CalendarSharing from './CalendarSharing.svelte';
   import EventEditor from './EventEditor.svelte';
   import { addDays, byDay, dayLabel, localFirstDay, localMidnight, monthGrid, monthLabel, moveAnchor, range, timeLabel, todayKey, weekDays, type View } from './dates';
@@ -41,6 +43,8 @@
   let addingCalendar = $state(false);
   let sharing = $state<Calendar | null>(null);
   let feedsOpen = $state(false);
+  let following = $state(false);
+  let sourceOf = $state<Calendar | null>(null);
   let invitations = $state<CalendarInvitation[]>([]);
   let calShared = $state(false);
   let calName = $state('');
@@ -197,10 +201,11 @@
           <label>
             <input type="checkbox" checked={!hidden.includes(c.id)} onchange={() => toggleLayer(c.id)} />
             <span class="dot" style:background={`var(--ev-${c.color})`} aria-hidden="true"></span>
-            {c.name}{#if c.private}<span class="quiet"> (only me)</span>{/if}
+            {c.name}{#if c.private}<span class="quiet"> (only me)</span>{/if}{#if c.source === 'ics'}<span class="quiet"> (outside)</span>{/if}
           </label>
+          {#if c.source === 'ics'}<button class="link" type="button" onclick={() => (sourceOf = c)} aria-label={`Details for ${c.name}`}>Details</button>{/if}
           <button class="link" type="button" onclick={() => downloadCalendar(c)} aria-label={`Download ${c.name} as an .ics file`}>Download</button>
-          {#if c.can.includes('change_sharing') && !c.readOnly}<button class="link" type="button" onclick={() => (sharing = c)} aria-label={`Sharing for ${c.name}`}>Sharing</button>{/if}
+          {#if c.can.includes('change_sharing') && (!c.readOnly || c.source === 'ics')}<button class="link" type="button" onclick={() => (sharing = c)} aria-label={`Sharing for ${c.name}`}>Sharing</button>{/if}
         </li>
       {/each}
     </ul>
@@ -208,6 +213,7 @@
   <div class="row">
     {#if addable}<Button onclick={() => (editing = { occurrence: null, day: view === 'month' || view === 'agenda' ? todayKey() : anchor })}>Add event</Button>{/if}
     <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
+    <Button variant="secondary" onclick={() => (following = true)}>Follow a calendar</Button>
     <Button variant="secondary" onclick={() => (feedsOpen = true)}>Feeds</Button>
   </div>
   {#if addingCalendar}
@@ -284,6 +290,14 @@
     </ol>
   {/if}
 </Card>
+
+{#if following}
+  <FollowCalendar {api} groupId={group.groupId} onclose={() => (following = false)} onfollowed={() => { following = false; void load(); }} />
+{/if}
+
+{#if sourceOf}
+  <CalendarSource {api} groupId={group.groupId} calendar={sourceOf} onclose={() => (sourceOf = null)} onchanged={() => void load()} />
+{/if}
 
 {#if feedsOpen}
   <CalendarFeeds {api} groupId={group.groupId} {calendars} onclose={() => (feedsOpen = false)} />

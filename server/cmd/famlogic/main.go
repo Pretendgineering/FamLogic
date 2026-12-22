@@ -37,6 +37,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/retention"
 	"github.com/pretendgineering/famlogic/server/internal/rewards"
+	"github.com/pretendgineering/famlogic/server/internal/safefetch"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
@@ -156,7 +157,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return d.Allowed, err
 	}}
 	taskSvc := &tasks.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
-	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc} // Notify is set below, once the outbox exists
+	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: &safefetch.Fetcher{}} // Notify is set below, once the outbox exists
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
 	if err != nil {
@@ -175,6 +176,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	calendarSvc.Notify = outbox
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
+	if err := calendarSvc.EnsureSourceSweep(ctx, jobEngine); err != nil {
+		return fail(1, "calendar sources: %s", err)
+	}
 	if err := calendarSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
 		return fail(1, "calendar reminders: %s", err)
 	}

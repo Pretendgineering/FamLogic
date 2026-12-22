@@ -18,6 +18,8 @@
     onsaved: () => void;
     onclose: () => void;
   } = $props();
+  // An outside calendar can only be shown to people to look at.
+  const shownLevels = $derived(calendar.source === 'ics' ? levels.filter((l) => l.id === 'view') : levels);
 
   let members = $state<Member[]>([]);
   let draft = $state<Draft>({ everyone: 'none', people: {} });
@@ -68,7 +70,7 @@
       <label for="share-all">Everyone in the group</label>
       <select id="share-all" bind:value={draft.everyone}>
         <option value="none">Not shared</option>
-        {#each levels as l}<option value={l.id}>{l.label}</option>{/each}
+        {#each shownLevels as l}<option value={l.id}>{l.label}</option>{/each}
         {#if draft.everyone === 'custom'}<option value="custom">Custom</option>{/if}
       </select>
     </div>
@@ -79,14 +81,14 @@
           <select id={`share-${m.membershipId}`} value={personChoice(m.membershipId)} onchange={(e) => setPerson(m.membershipId, e.currentTarget.value as Choice)}>
             <option value="inherit">Same as everyone</option>
             <option value="none">No access</option>
-            {#each levels as l}<option value={l.id}>{l.label}</option>{/each}
+            {#each shownLevels as l}<option value={l.id}>{l.label}</option>{/each}
             {#if personChoice(m.membershipId) === 'custom'}<option value="custom">Custom (kept as it is)</option>{/if}
           </select>
         </li>
       {/each}
     </ul>
     <dl class="help">
-      {#each levels as l}
+      {#each shownLevels as l}
         <dt>{l.label}</dt>
         <dd>{l.help}</dd>
       {/each}
