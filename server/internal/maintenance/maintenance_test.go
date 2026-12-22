@@ -280,3 +280,41 @@ func TestHomeFeaturesPlanOnceAndUntickKeepsHistory(t *testing.T) {
 		t.Fatalf("a second series appeared: %d", len(rules))
 	}
 }
+
+// QA-VEH (IDEA-203): insurance with a renewal reminder, and renewing keeps the old date.
+func TestRenewalsRemindOnceAndKeepHistory(t *testing.T) {
+	f, ctx := newFx(t)
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "a1"})
+	if _, err := f.t.AddRenewal(ctx, f.robin, RenewalInput{Asset: car.ID, Kind: "insurance", Title: "Car insurance", Expires: "not a date", ChangeID: "n0"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad date: %v", err)
+	}
+	if _, err := f.t.AddRenewal(ctx, f.casey, RenewalInput{Asset: car.ID, Kind: "insurance", Title: "x", Expires: "2027-01-31", ChangeID: "n1"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("child adds: %v", err)
+	}
+	rn, err := f.t.AddRenewal(ctx, f.robin, RenewalInput{Asset: car.ID, Kind: "insurance", Title: "Car insurance", Expires: "2027-01-31", Responsible: f.moMem, ChangeID: "n2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tl := &taskLog{}
+	f.t.SweepGroup(ctx, f.group, tl)
+	if len(tl.keys) != 0 {
+		t.Fatalf("reminded 42 days ahead: %v", tl.keys)
+	}
+	*f.now = f.now.AddDate(0, 0, 20) // 2027-01-09: 22 days out, inside 30
+	f.t.SweepGroup(ctx, f.group, tl)
+	f.t.SweepGroup(ctx, f.group, tl)
+	if len(tl.keys) != 1 {
+		t.Fatalf("keys = %v", tl.keys)
+	}
+	if _, err := f.t.Renew(ctx, f.robin, rn.ID, 1, "2027-01-15", "n3"); !errors.Is(err, ErrBad) {
+		t.Fatalf("earlier expiry: %v", err)
+	}
+	got, err := f.t.Renew(ctx, f.robin, rn.ID, 1, "2028-01-31", "n4")
+	if err != nil || got.Expires != "2028-01-31" || len(got.History) != 1 || got.History[0] != "2027-01-31" {
+		t.Fatalf("renew: %+v %v", got, err)
+	}
+	f.t.SweepGroup(ctx, f.group, tl)
+	if len(tl.keys) != 1 {
+		t.Fatalf("reminded again after renewing: %v", tl.keys)
+	}
+}
