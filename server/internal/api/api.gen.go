@@ -1498,6 +1498,27 @@ func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for LocationHistoryPointPrecision.
+const (
+	LocationHistoryPointPrecisionApproximate LocationHistoryPointPrecision = "approximate"
+	LocationHistoryPointPrecisionCity        LocationHistoryPointPrecision = "city"
+	LocationHistoryPointPrecisionExact       LocationHistoryPointPrecision = "exact"
+)
+
+// Valid indicates whether the value is a known member of the LocationHistoryPointPrecision enum.
+func (e LocationHistoryPointPrecision) Valid() bool {
+	switch e {
+	case LocationHistoryPointPrecisionApproximate:
+		return true
+	case LocationHistoryPointPrecisionCity:
+		return true
+	case LocationHistoryPointPrecisionExact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LocationPersonState.
 const (
 	LocationPersonStateLive        LocationPersonState = "live"
@@ -5576,6 +5597,23 @@ type LinkProfileRequest struct {
 	Member string `json:"member"`
 }
 
+// LocationHistory defines model for LocationHistory.
+type LocationHistory struct {
+	Points []LocationHistoryPoint `json:"points"`
+}
+
+// LocationHistoryPoint defines model for LocationHistoryPoint.
+type LocationHistoryPoint struct {
+	AccuracyM float64                       `json:"accuracyM"`
+	At        string                        `json:"at"`
+	Lat       float64                       `json:"lat"`
+	Lng       float64                       `json:"lng"`
+	Precision LocationHistoryPointPrecision `json:"precision"`
+}
+
+// LocationHistoryPointPrecision defines model for LocationHistoryPoint.Precision.
+type LocationHistoryPointPrecision string
+
 // LocationPause defines model for LocationPause.
 type LocationPause struct {
 	Minutes int `json:"minutes"`
@@ -5611,12 +5649,15 @@ type LocationReportResult struct {
 
 // LocationSettings defines model for LocationSettings.
 type LocationSettings struct {
-	Audience    LocationSettingsAudience  `json:"audience"`
-	Enabled     bool                      `json:"enabled"`
-	History     bool                      `json:"history"`
-	Mode        LocationSettingsMode      `json:"mode"`
-	PausedUntil string                    `json:"pausedUntil"`
-	Precision   LocationSettingsPrecision `json:"precision"`
+	Audience LocationSettingsAudience `json:"audience"`
+	Enabled  bool                     `json:"enabled"`
+	History  bool                     `json:"history"`
+
+	// HistoryViewers Membership ids who may replay my past movements. A separate grant from seeing me now.
+	HistoryViewers *[]string                 `json:"historyViewers,omitempty"`
+	Mode           LocationSettingsMode      `json:"mode"`
+	PausedUntil    string                    `json:"pausedUntil"`
+	Precision      LocationSettingsPrecision `json:"precision"`
 
 	// Sharing True while a position is actually being kept and shown.
 	Sharing bool   `json:"sharing"`
@@ -7916,6 +7957,20 @@ type RevokeLauncherAccessParams struct {
 // ListLauncherRequestsParams defines parameters for ListLauncherRequests.
 type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
+// DeleteLocationHistoryParams defines parameters for DeleteLocationHistory.
+type DeleteLocationHistoryParams struct {
+	// From A day as 2026-12-22. Left out means all.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+}
+
+// GetLocationHistoryParams defines parameters for GetLocationHistory.
+type GetLocationHistoryParams struct {
+	Person string `form:"person" json:"person"`
+
+	// Day A day as 2026-12-22, in UTC.
+	Day string `form:"day" json:"day"`
 }
 
 // ListMaintenanceDocumentsParams defines parameters for ListMaintenanceDocuments.

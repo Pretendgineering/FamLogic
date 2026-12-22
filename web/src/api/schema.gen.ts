@@ -6692,6 +6692,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/location/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One person's points for one day
+         * @description Mine at full precision. Someone else's only with the history grant, and only while they still share with me, at the precision they chose. Anything else is not found, the same as no history.
+         */
+        get: operations["getLocationHistory"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete my history
+         * @description All of it, or from a day on when from is given.
+         */
+        delete: operations["deleteLocationHistory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10214,6 +10240,8 @@ export interface components {
             mode: "indefinite" | "until";
             until: string;
             history: boolean;
+            /** @description Membership ids who may replay my past movements. A separate grant from seeing me now. */
+            historyViewers?: string[];
             pausedUntil: string;
             /** @description True while a position is actually being kept and shown. */
             sharing: boolean;
@@ -10259,6 +10287,20 @@ export interface components {
         };
         LocationViewers: {
             viewers: components["schemas"]["LocationViewer"][];
+        };
+        LocationHistoryPoint: {
+            at: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: double */
+            accuracyM: number;
+            /** @enum {string} */
+            precision: "exact" | "approximate" | "city";
+        };
+        LocationHistory: {
+            points: components["schemas"]["LocationHistoryPoint"][];
         };
     };
     responses: never;
@@ -32332,6 +32374,127 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationViewers"];
                 };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLocationHistory: {
+        parameters: {
+            query: {
+                person: string;
+                /** @description A day as 2026-12-22, in UTC. */
+                day: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationHistory"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLocationHistory: {
+        parameters: {
+            query?: {
+                /** @description A day as 2026-12-22. Left out means all. */
+                from?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not valid. */
             400: {
