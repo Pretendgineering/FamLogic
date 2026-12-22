@@ -1891,6 +1891,120 @@ func (e PingStatus) Valid() bool {
 	}
 }
 
+// Defines values for PlaceColor.
+const (
+	PlaceColorBlue   PlaceColor = "blue"
+	PlaceColorGreen  PlaceColor = "green"
+	PlaceColorGrey   PlaceColor = "grey"
+	PlaceColorOrange PlaceColor = "orange"
+	PlaceColorPink   PlaceColor = "pink"
+	PlaceColorPurple PlaceColor = "purple"
+	PlaceColorRed    PlaceColor = "red"
+	PlaceColorTeal   PlaceColor = "teal"
+	PlaceColorYellow PlaceColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the PlaceColor enum.
+func (e PlaceColor) Valid() bool {
+	switch e {
+	case PlaceColorBlue:
+		return true
+	case PlaceColorGreen:
+		return true
+	case PlaceColorGrey:
+		return true
+	case PlaceColorOrange:
+		return true
+	case PlaceColorPink:
+		return true
+	case PlaceColorPurple:
+		return true
+	case PlaceColorRed:
+		return true
+	case PlaceColorTeal:
+		return true
+	case PlaceColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceShape.
+const (
+	PlaceShapeCircle  PlaceShape = "circle"
+	PlaceShapePolygon PlaceShape = "polygon"
+)
+
+// Valid indicates whether the value is a known member of the PlaceShape enum.
+func (e PlaceShape) Valid() bool {
+	switch e {
+	case PlaceShapeCircle:
+		return true
+	case PlaceShapePolygon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceRequestColor.
+const (
+	PlaceRequestColorBlue   PlaceRequestColor = "blue"
+	PlaceRequestColorGreen  PlaceRequestColor = "green"
+	PlaceRequestColorGrey   PlaceRequestColor = "grey"
+	PlaceRequestColorOrange PlaceRequestColor = "orange"
+	PlaceRequestColorPink   PlaceRequestColor = "pink"
+	PlaceRequestColorPurple PlaceRequestColor = "purple"
+	PlaceRequestColorRed    PlaceRequestColor = "red"
+	PlaceRequestColorTeal   PlaceRequestColor = "teal"
+	PlaceRequestColorYellow PlaceRequestColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the PlaceRequestColor enum.
+func (e PlaceRequestColor) Valid() bool {
+	switch e {
+	case PlaceRequestColorBlue:
+		return true
+	case PlaceRequestColorGreen:
+		return true
+	case PlaceRequestColorGrey:
+		return true
+	case PlaceRequestColorOrange:
+		return true
+	case PlaceRequestColorPink:
+		return true
+	case PlaceRequestColorPurple:
+		return true
+	case PlaceRequestColorRed:
+		return true
+	case PlaceRequestColorTeal:
+		return true
+	case PlaceRequestColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceRequestShape.
+const (
+	PlaceRequestShapeCircle  PlaceRequestShape = "circle"
+	PlaceRequestShapePolygon PlaceRequestShape = "polygon"
+)
+
+// Valid indicates whether the value is a known member of the PlaceRequestShape enum.
+func (e PlaceRequestShape) Valid() bool {
+	switch e {
+	case PlaceRequestShapeCircle:
+		return true
+	case PlaceRequestShapePolygon:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PollResults.
 const (
 	PollResultsAfterClose PollResults = "after_close"
@@ -5955,6 +6069,65 @@ type Ping struct {
 // PingStatus defines model for Ping.Status.
 type PingStatus string
 
+// Place defines model for Place.
+type Place struct {
+	Address string       `json:"address"`
+	CanEdit bool         `json:"canEdit"`
+	Centre  PlacePoint   `json:"centre"`
+	Color   PlaceColor   `json:"color"`
+	Corners []PlacePoint `json:"corners"`
+	Icon    string       `json:"icon"`
+	Id      string       `json:"id"`
+	Name    string       `json:"name"`
+	OwnerId string       `json:"ownerId"`
+
+	// RadiusM Metres for a circle; 0 for a polygon.
+	RadiusM   int        `json:"radiusM"`
+	Shape     PlaceShape `json:"shape"`
+	Shared    bool       `json:"shared"`
+	UpdatedAt string     `json:"updatedAt"`
+}
+
+// PlaceColor defines model for Place.Color.
+type PlaceColor string
+
+// PlaceShape defines model for Place.Shape.
+type PlaceShape string
+
+// PlaceList defines model for PlaceList.
+type PlaceList struct {
+	Places []Place `json:"places"`
+}
+
+// PlacePoint defines model for PlacePoint.
+type PlacePoint struct {
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
+// PlaceRequest defines model for PlaceRequest.
+type PlaceRequest struct {
+	Address *string            `json:"address,omitempty"`
+	Centre  *PlacePoint        `json:"centre,omitempty"`
+	Color   *PlaceRequestColor `json:"color,omitempty"`
+
+	// Corners 3 to 50 corners for a polygon.
+	Corners *[]PlacePoint `json:"corners,omitempty"`
+	Icon    *string       `json:"icon,omitempty"`
+	Name    string        `json:"name"`
+
+	// RadiusM 25 to 5000 metres. Left out means 150.
+	RadiusM *int              `json:"radiusM,omitempty"`
+	Shape   PlaceRequestShape `json:"shape"`
+	Shared  *bool             `json:"shared,omitempty"`
+}
+
+// PlaceRequestColor defines model for PlaceRequest.Color.
+type PlaceRequestColor string
+
+// PlaceRequestShape defines model for PlaceRequest.Shape.
+type PlaceRequestShape string
+
 // PlanMealRequest defines model for PlanMealRequest.
 type PlanMealRequest struct {
 	Day        string  `json:"day"`
@@ -7902,6 +8075,12 @@ type ConfirmPurchaseJSONRequestBody = ConfirmPurchaseRequest
 
 // AdjustPantryItemJSONRequestBody defines body for AdjustPantryItem for application/json ContentType.
 type AdjustPantryItemJSONRequestBody = AdjustPantryRequest
+
+// CreatePlaceJSONRequestBody defines body for CreatePlace for application/json ContentType.
+type CreatePlaceJSONRequestBody = PlaceRequest
+
+// UpdatePlaceJSONRequestBody defines body for UpdatePlace for application/json ContentType.
+type UpdatePlaceJSONRequestBody = PlaceRequest
 
 // CreatePollJSONRequestBody defines body for CreatePoll for application/json ContentType.
 type CreatePollJSONRequestBody = CreatePollRequest
