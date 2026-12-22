@@ -21,7 +21,9 @@
   import ServerConsole from '../server/ServerConsole.svelte';
   import Tools from '../tools/Tools.svelte';
   import Profiles from '../profiles/Profiles.svelte';
+  import Maintenance from '../maintenance/Maintenance.svelte';
   import Contacts from '../profiles/Contacts.svelte';
+  import Vault from '../profiles/Vault.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -185,6 +187,8 @@
     {#key active.groupId}<Tools {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
+    {#key active.groupId}<Maintenance {api} group={active} refresh={changesSeen} />{/key}
+    {#if active.isGroupAdmin}{#key active.groupId}<Vault {api} group={active} refresh={changesSeen} />{/key}{/if}
   {/if}
 {/if}
 

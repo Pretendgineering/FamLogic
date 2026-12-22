@@ -82,3 +82,13 @@ settings:
     storage: server
     sync: eligible clients
     reset: full (03J, 04C)
+  - key: profiles.size_reminders
+    label: Remind me when a size on a profile is out of date
+    type: boolean
+    default: true
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    storage: server
+    sync: eligible clients
+    reset: back to on (06AP)

@@ -25,6 +25,8 @@ type Instance struct {
 	AllDay        bool
 	Recurring     bool
 	Moved         bool // this occurrence was moved or edited on its own
+	Derived       bool // computed from another source (birthdays); not an event, so nothing can change it here
+	SubjectRef    string
 }
 
 // MaxWindow is the longest span Occurrences answers for.
@@ -102,6 +104,7 @@ func (s *Service) Occurrences(ctx context.Context, a Actor, from, to time.Time) 
 			return nil, fmt.Errorf("%w: too many events in that window; ask for a shorter one", ErrBad)
 		}
 	}
+	out = append(out, s.birthdayInstances(ctx, a, from, to)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if !out[i].Start.Equal(out[j].Start) {
 			return out[i].Start.Before(out[j].Start)
