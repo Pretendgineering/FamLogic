@@ -1471,6 +1471,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/bin-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A home's collection days
+         * @description Trash, recycling and similar days still running.
+         */
+        get: operations["listBinDays"];
+        put?: never;
+        /**
+         * Add a repeating collection day
+         * @description Makes a repeating all-day entry on the chosen calendar, every N weeks on the weekday of the start date, with an optional reminder. Needs the right to add to that calendar as well as maintenance.
+         */
+        post: operations["addBinDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/bin-days/{binDayId}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                binDayId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stop a collection day
+         * @description Takes its calendar entry off and keeps the record, marked retired.
+         */
+        put: operations["retireBinDay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/fuel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fill-ups and fuel economy for a vehicle
+         * @description Needs the fuel permission, separate from maintenance. Economy is worked out only between two full fills with meter readings, counting every fill between them once; with too little history the note says what is missing and no figure is given.
+         */
+        get: operations["getFuelLog"];
+        put?: never;
+        /**
+         * Log a fill-up
+         * @description A reading joins the vehicle's one meter history when the person may add readings. A reading lower than the last is refused. Quantity keeps the unit it was entered in.
+         */
+        post: operations["logFillUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets/{assetId}/card": {
         parameters: {
             query?: never;
@@ -5990,6 +6068,97 @@ export interface components {
             baseRevision: number;
             expires: string;
             changeId: string;
+        };
+        BinDay: {
+            id: string;
+            revision: number;
+            asset: string;
+            name: string;
+            /** @description The next collection date when it was added; its weekday is the collection day. */
+            start: string;
+            everyWeeks: number;
+            calendar: string;
+            /** @description The calendar entry this made. Change a holiday week there. */
+            event: string;
+            reminderMinutes: number;
+        };
+        BinDayList: {
+            binDays: components["schemas"]["BinDay"][];
+        };
+        AddBinDayRequest: {
+            name: string;
+            /** @description The next collection date, such as 2026-12-22. */
+            start: string;
+            everyWeeks?: number;
+            calendar: string;
+            /** @description A time zone name such as Europe/London. */
+            zone: string;
+            reminderMinutes?: number;
+            changeId: string;
+        };
+        RetireBinDayRequest: {
+            baseRevision: number;
+            changeId: string;
+        };
+        FillUp: {
+            id: string;
+            revision: number;
+            asset: string;
+            date: string;
+            meter: string;
+            /** Format: double */
+            reading: number;
+            /** Format: double */
+            quantity: number;
+            /** @enum {string} */
+            unit: "l" | "gal_us" | "gal_uk";
+            /** Format: int64 */
+            totalCents: number;
+            currency: string;
+            full: boolean;
+            notes: string;
+        };
+        LogFillUpRequest: {
+            date?: string;
+            meter?: string;
+            /** Format: double */
+            reading?: number;
+            /** Format: double */
+            quantity: number;
+            /** @enum {string} */
+            unit: "l" | "gal_us" | "gal_uk";
+            /** Format: int64 */
+            totalCents?: number;
+            currency?: string;
+            full: boolean;
+            notes?: string;
+            changeId: string;
+        };
+        FuelInterval: {
+            from: string;
+            to: string;
+            /**
+             * Format: double
+             * @description Kilometres, or hours when the meter counts hours.
+             */
+            distance: number;
+            /** @enum {string} */
+            unit: "km" | "h";
+            /** Format: double */
+            litres: number;
+            /** @description Fills counted, partial ones included. */
+            fills: number;
+            /**
+             * Format: double
+             * @description Litres per 100 km, or litres per hour when the unit is h.
+             */
+            rate: number;
+        };
+        FuelLog: {
+            fills: components["schemas"]["FillUp"][];
+            intervals: components["schemas"]["FuelInterval"][];
+            /** @description Why there is no figure yet, in plain words. Empty when there is one. */
+            note: string;
         };
         VehicleCardField: {
             /** @description Leave empty on a new line; the server numbers it. */
@@ -11750,6 +11919,312 @@ export interface operations {
                 };
             };
             /** @description No such group, asset or renewal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listBinDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The collection days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinDayList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, home or collection day, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addBinDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddBinDayRequest"];
+            };
+        };
+        responses: {
+            /** @description The collection day. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinDay"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, home or collection day, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireBinDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                binDayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireBinDayRequest"];
+            };
+        };
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, home or collection day, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFuelLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log and economy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelLog"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or vehicle, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    logFillUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogFillUpRequest"];
+            };
+        };
+        responses: {
+            /** @description The fill-up. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillUp"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or vehicle, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

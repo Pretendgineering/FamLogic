@@ -60,6 +60,17 @@ fun MaintenanceCard(model: MaintenanceModel) {
                         FamText(f.label, modifier = Modifier.weight(1f))
                     }
                 }
+                s.card?.let { card ->
+                    FamText("Driver card and glovebox sheet", weight = FontWeight.SemiBold)
+                    if (s.cardHeld) FamText("Held on this device. Shown as last saved.", style = FamTextStyle.Hint, color = c.muted)
+                    if (card.fields.isEmpty()) FamText("Nothing on the card yet. Choose what a driver sees offline and what prints for the glovebox.", style = FamTextStyle.Hint, color = c.muted)
+                    for (f in card.fields) {
+                        FamText("${f.label}: ${f.value}" + (if (f.sensitive) " (private)" else ""))
+                        val where = listOfNotNull(if (f.onCard) "on card" else null, if (f.onSheet) "on sheet" else null).joinToString(", ")
+                        if (where.isNotEmpty() && !s.cardHeld) FamText(where, style = FamTextStyle.Hint, color = c.muted)
+                    }
+                    if (!s.cardHeld) FamButton("Edit the card", { model.startCard() }, kind = ButtonKind.Secondary)
+                }
                 FamText("Expires", weight = FontWeight.SemiBold)
                 if (s.renewals.isEmpty()) FamText("Nothing recorded. Add registration, insurance or an inspection to be reminded before it runs out.", style = FamTextStyle.Hint, color = c.muted)
                 for (r in s.renewals) {
@@ -145,6 +156,20 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
             MeterChoice(meters, form.meterId) { model.edit(form.copy(meterId = it)) }
             FamField("Reading", form.value, { model.edit(form.copy(value = it)) }, keyboardType = KeyboardType.Decimal)
             FamChoice("The meter was replaced or corrected (adds no use)", selected = form.baseline, onSelect = { model.edit(form.copy(baseline = !form.baseline)) })
+            Buttons(model, "Save", ok, busy)
+        }
+        is MaintenanceForm.Card -> {
+            FamText("Driver card and glovebox sheet", style = FamTextStyle.Card)
+            FamText("A line shows on the card or the sheet only where you tick it. Mark a line private for things like the VIN.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            form.lines.forEachIndexed { i, f ->
+                FamField("Label ${i + 1}", f.label, { v -> model.cardLines { l -> l.mapIndexed { j, x -> if (j == i) x.copy(label = v.take(60)) else x } } })
+                FamField("Value ${i + 1}", f.value, { v -> model.cardLines { l -> l.mapIndexed { j, x -> if (j == i) x.copy(value = v.take(300)) else x } } })
+                FamChoice("Private", f.sensitive, { model.cardLines { l -> l.mapIndexed { j, x -> if (j == i) x.copy(sensitive = !x.sensitive) else x } } })
+                FamChoice("On the card", f.onCard, { model.cardLines { l -> l.mapIndexed { j, x -> if (j == i) x.copy(onCard = !x.onCard) else x } } })
+                FamChoice("On the sheet", f.onSheet, { model.cardLines { l -> l.mapIndexed { j, x -> if (j == i) x.copy(onSheet = !x.onSheet) else x } } })
+                FamButton("Remove line ${i + 1}", { model.cardLines { l -> l.filterIndexed { j, _ -> j != i } } }, kind = ButtonKind.Secondary)
+            }
+            FamButton("Add a line", { model.cardLines { it + org.famlogic.core.api.models.VehicleCardField("", "", "", false, false, false) } }, kind = ButtonKind.Secondary)
             Buttons(model, "Save", ok, busy)
         }
         is MaintenanceForm.Renewal -> {

@@ -51,6 +51,23 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
     )
     val renewals = mutableListOf(org.famlogic.core.api.models.MaintenanceRenewal("rn1", 1, "a1", org.famlogic.core.api.models.MaintenanceRenewal.Kind.insurance, "Car insurance", "2027-03-01", 30, "", "", emptyList()))
     val documents = mutableListOf(org.famlogic.core.api.models.MaintenanceDocument("d1", 1, listOf("a1"), "Owner manual", org.famlogic.core.api.models.MaintenanceDocument.Category.manual, emptyList(), "https://example.test/manual", "", "", false))
+    var cardOffline = false
+    var cardAllowed = true
+    var cardRevision = 3
+    var cardFields = mutableListOf(
+        org.famlogic.core.api.models.VehicleCardField("f1", "Insurer", "Cedar Mutual", false, true, true),
+        org.famlogic.core.api.models.VehicleCardField("f2", "VIN", "1HGCM82633A004352", true, true, true),
+        org.famlogic.core.api.models.VehicleCardField("f3", "Tyre pressure", "2.4 bar", false, false, true),
+    )
+    override suspend fun card(groupId: String, assetId: String): org.famlogic.core.api.models.VehicleCard? {
+        if (cardOffline) throw ShellProblem("Cannot reach the server.", offline = true)
+        return if (cardAllowed) org.famlogic.core.api.models.VehicleCard(cardRevision, assetId, cardFields.toList()) else null
+    }
+    override suspend fun saveCard(groupId: String, assetId: String, baseRevision: Int, fields: List<org.famlogic.core.api.models.VehicleCardField>): org.famlogic.core.api.models.VehicleCard {
+        log += "card rev=$baseRevision ${fields.map { it.label }}"
+        cardFields = fields.toMutableList(); cardRevision++
+        return org.famlogic.core.api.models.VehicleCard(cardRevision, assetId, fields)
+    }
     override suspend fun renewals(groupId: String, assetId: String) = renewals.toList()
     override suspend fun addRenewal(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddMaintenanceRenewalRequest) { log += "renewal ${request.kind.value} ${request.title} ${request.expires}" }
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: org.famlogic.core.api.models.RenewMaintenanceRenewalRequest) { log += "renew $renewalId rev=${request.baseRevision} ${request.expires}" }
@@ -151,6 +168,44 @@ class MaintenanceTest {
         m.typeDocQuery("manual")
         m.searchDocuments()
         assertEquals(listOf("Owner manual"), m.state.value.documents.map { it.title })
+    }
+
+    @Test fun theDriverCardShowsEditsAndKeepsOnCardLinesForOffline() {
+        val b = FakeMaintenance()
+        val held = org.famlogic.core.maintenance.InMemoryHeldCards()
+        val m = MaintenanceModel({ b }, CoroutineScope(Dispatchers.Unconfined), held = held).also { it.open("g1") }
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Insurer: Cedar Mutual").assertExists()
+        rule.onNodeWithText("VIN: 1HGCM82633A004352 (private)").assertExists()
+        // Only lines on the card and not private are kept on the device.
+        assertEquals(listOf(org.famlogic.core.maintenance.HeldLine("Insurer", "Cedar Mutual")), held.get("a1"))
+        m.startCard()
+        m.cardLines { it + org.famlogic.core.api.models.VehicleCardField("", "Spare key", "Hall drawer", false, true, true) }
+        m.save()
+        assertEquals(listOf("card rev=3 [Insurer, VIN, Tyre pressure, Spare key]"), b.log.filter { it.startsWith("card") })
+        assertEquals(4, m.state.value.card?.revision)
+    }
+
+    @Test fun offlineTheHeldCardIsShownAndCannotBeEdited() {
+        val b = FakeMaintenance()
+        val held = org.famlogic.core.maintenance.InMemoryHeldCards()
+        held.put("a1", listOf(org.famlogic.core.maintenance.HeldLine("Insurer", "Cedar Mutual")))
+        b.cardOffline = true
+        val m = MaintenanceModel({ b }, CoroutineScope(Dispatchers.Unconfined), held = held).also { it.open("g1") }
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Held on this device. Shown as last saved.").assertExists()
+        rule.onNodeWithText("Insurer: Cedar Mutual").assertExists()
+        rule.onNodeWithText("Edit the card").assertDoesNotExist()
+    }
+
+    @Test fun noCardPermissionShowsNoCard() {
+        val b = FakeMaintenance().also { it.cardAllowed = false }
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Driver card and glovebox sheet").assertDoesNotExist()
     }
 
     @Test fun aVehicleHasNoHomeList() {

@@ -3300,6 +3300,251 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/bin-days:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listBinDays
+      summary: A home's collection days
+      description: "Trash, recycling and similar days still running."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The collection days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BinDayList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, home or collection day, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addBinDay
+      summary: Add a repeating collection day
+      description: "Makes a repeating all-day entry on the chosen calendar, every N weeks on the weekday of the start date, with an optional reminder. Needs the right to add to that calendar as well as maintenance."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddBinDayRequest'
+      responses:
+        '201':
+          description: The collection day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BinDay'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, home or collection day, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/bin-days/{binDayId}/retire:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: binDayId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: retireBinDay
+      summary: Stop a collection day
+      description: "Takes its calendar entry off and keeps the record, marked retired."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetireBinDayRequest'
+      responses:
+        '204':
+          description: Stopped.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, home or collection day, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFuelLog
+      summary: Fill-ups and fuel economy for a vehicle
+      description: "Needs the fuel permission, separate from maintenance. Economy is worked out only between two full fills with meter readings, counting every fill between them once; with too little history the note says what is missing and no figure is given."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The log and economy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuelLog'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or vehicle, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: logFillUp
+      summary: Log a fill-up
+      description: "A reading joins the vehicle's one meter history when the person may add readings. A reading lower than the last is refused. Quantity keeps the unit it was entered in."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogFillUpRequest'
+      responses:
+        '201':
+          description: The fill-up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FillUp'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or vehicle, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/card:
     parameters:
       - name: groupId
@@ -14862,6 +15107,174 @@ components:
           type: string
         changeId:
           type: string
+    BinDay:
+      type: object
+      required: [id, revision, asset, name, start, everyWeeks, calendar, event, reminderMinutes]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        asset:
+          type: string
+        name:
+          type: string
+        start:
+          type: string
+          description: The next collection date when it was added; its weekday is the collection day.
+        everyWeeks:
+          type: integer
+          minimum: 1
+          maximum: 8
+        calendar:
+          type: string
+        event:
+          type: string
+          description: The calendar entry this made. Change a holiday week there.
+        reminderMinutes:
+          type: integer
+    BinDayList:
+      type: object
+      required: [binDays]
+      properties:
+        binDays:
+          type: array
+          items:
+            $ref: '#/components/schemas/BinDay'
+    AddBinDayRequest:
+      type: object
+      required: [name, start, calendar, zone, changeId]
+      properties:
+        name:
+          type: string
+          maxLength: 60
+        start:
+          type: string
+          description: The next collection date, such as 2026-12-22.
+        everyWeeks:
+          type: integer
+          minimum: 1
+          maximum: 8
+        calendar:
+          type: string
+        zone:
+          type: string
+          description: A time zone name such as Europe/London.
+        reminderMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+        changeId:
+          type: string
+    RetireBinDayRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+    FillUp:
+      type: object
+      required: [id, revision, asset, date, meter, reading, quantity, unit, totalCents, currency, full, notes]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        asset:
+          type: string
+        date:
+          type: string
+        meter:
+          type: string
+        reading:
+          type: number
+          format: double
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+          enum: [l, gal_us, gal_uk]
+        totalCents:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        full:
+          type: boolean
+        notes:
+          type: string
+    LogFillUpRequest:
+      type: object
+      required: [quantity, unit, full, changeId]
+      properties:
+        date:
+          type: string
+        meter:
+          type: string
+        reading:
+          type: number
+          format: double
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+          enum: [l, gal_us, gal_uk]
+        totalCents:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        full:
+          type: boolean
+        notes:
+          type: string
+        changeId:
+          type: string
+    FuelInterval:
+      type: object
+      required: [from, to, distance, unit, litres, fills, rate]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        distance:
+          type: number
+          format: double
+          description: Kilometres, or hours when the meter counts hours.
+        unit:
+          type: string
+          enum: [km, h]
+        litres:
+          type: number
+          format: double
+        fills:
+          type: integer
+          description: Fills counted, partial ones included.
+        rate:
+          type: number
+          format: double
+          description: Litres per 100 km, or litres per hour when the unit is h.
+    FuelLog:
+      type: object
+      required: [fills, intervals, note]
+      properties:
+        fills:
+          type: array
+          items:
+            $ref: '#/components/schemas/FillUp'
+        intervals:
+          type: array
+          items:
+            $ref: '#/components/schemas/FuelInterval'
+        note:
+          type: string
+          description: Why there is no figure yet, in plain words. Empty when there is one.
     VehicleCardField:
       type: object
       required: [id, label, value, sensitive, onCard, onSheet]

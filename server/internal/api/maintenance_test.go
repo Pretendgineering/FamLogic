@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -57,7 +58,8 @@ func TestMaintenanceAPI(t *testing.T) {
 		return d.Allowed, err
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Maintenance: &maintenance.Service{Records: rs, Allow: allow}})
+	calSvc := &calendar.Service{DB: db, Records: rs}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Calendar: calSvc, Maintenance: &maintenance.Service{Records: rs, Allow: allow, Events: testBinEvents{calSvc}}})
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	base := "/v1/groups/" + cedar.GroupID + "/maintenance/assets"
@@ -205,4 +207,75 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec := do(h, "PUT", base+"/"+car.Id+"/card", ct.Token, map[string]any{"baseRevision": 1, "changeId": "k3", "fields": []map[string]any{}}); rec.Code != 404 {
 		t.Fatalf("child saves card (cannot even see it): %d", rec.Code)
 	}
+	// Fuel over HTTP: log fills, see economy, the child sees nothing.
+	odo := car.Meters[0].Id
+	fill := func(tok, date string, reading, qty float64, full bool, cid string) int {
+		return do(h, "POST", base+"/"+car.Id+"/fuel", tok, map[string]any{"date": date, "meter": odo, "reading": reading, "quantity": qty, "unit": "l", "totalCents": 5000, "currency": "USD", "full": full, "changeId": cid}).Code
+	}
+	if c := fill(rt.Token, "2026-12-01", 50000, 40, true, "f1"); c != 201 {
+		t.Fatalf("first fill: %d", c)
+	}
+	if c := fill(rt.Token, "2026-12-10", 50500, 40, true, "f2"); c != 201 {
+		t.Fatalf("second fill: %d", c)
+	}
+	if c := fill(rt.Token, "2026-12-11", 40000, 10, true, "f3"); c != 400 {
+		t.Fatalf("lower reading: %d", c)
+	}
+	if c := fill(ct.Token, "2026-12-12", 50600, 10, false, "f4"); c != 403 {
+		t.Fatalf("child logs: %d", c)
+	}
+	var fuel FuelLog
+	rec = do(h, "GET", base+"/"+car.Id+"/fuel", rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &fuel)
+	if rec.Code != 200 || len(fuel.Fills) != 2 || len(fuel.Intervals) != 1 || fuel.Intervals[0].Rate < 7.99 || fuel.Intervals[0].Rate > 8.01 {
+		t.Fatalf("fuel log: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", base+"/"+car.Id+"/fuel", ct.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "5000") {
+		t.Fatalf("child sees fuel: %d %s", rec.Code, rec.Body.String())
+	}
+	// Collection days over HTTP: a repeating entry on a real calendar, then taken off.
+	rec = do(h, "POST", "/v1/groups/"+cedar.GroupID+"/calendars", rt.Token, map[string]any{"name": "Home", "changeId": "bc1"})
+	var cal Calendar
+	_ = json.Unmarshal(rec.Body.Bytes(), &cal)
+	if rec.Code != 201 {
+		t.Fatalf("calendar: %d %s", rec.Code, rec.Body.String())
+	}
+	var bd BinDay
+	rec = do(h, "POST", base+"/"+house.Id+"/bin-days", rt.Token, map[string]any{"name": "Trash", "start": "2026-12-22", "everyWeeks": 2, "calendar": cal.Id, "zone": "Europe/London", "reminderMinutes": 720, "changeId": "bd1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &bd)
+	if rec.Code != 201 || bd.Event == "" || bd.EveryWeeks != 2 {
+		t.Fatalf("bin day: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/events/"+bd.Event, rt.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "INTERVAL=2") || !strings.Contains(rec.Body.String(), "Trash collection") {
+		t.Fatalf("calendar entry: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/"+house.Id+"/bin-days", ct.Token, map[string]any{"name": "x", "start": "2026-12-22", "calendar": cal.Id, "zone": "Europe/London", "changeId": "bd2"}); rec.Code != 403 {
+		t.Fatalf("child adds a bin day: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/"+house.Id+"/bin-days", rt.Token, map[string]any{"name": "Trash", "start": "soon", "calendar": cal.Id, "zone": "Europe/London", "changeId": "bd3"}); rec.Code != 400 {
+		t.Fatalf("bad date: %d", rec.Code)
+	}
+	var bl BinDayList
+	_ = json.Unmarshal(do(h, "GET", base+"/"+house.Id+"/bin-days", ct.Token, nil).Body.Bytes(), &bl)
+	if len(bl.BinDays) != 1 {
+		t.Fatalf("child sees %d bin days", len(bl.BinDays))
+	}
+	if rec := do(h, "PUT", base+"/"+house.Id+"/bin-days/"+bd.Id+"/retire", rt.Token, map[string]any{"baseRevision": bd.Revision, "changeId": "bd4"}); rec.Code != 204 {
+		t.Fatalf("retire: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/events/"+bd.Event, rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("calendar entry kept: %d", rec.Code)
+	}
+}
+
+// testBinEvents is the same adapter the server uses, so this test goes through the real calendar.
+type testBinEvents struct{ c *calendar.Service }
+
+func (b testBinEvents) MakeEvent(ctx context.Context, a records.Actor, calendarID, title, notes, start, zone, rule string, reminders []int, changeID string) (string, error) {
+	ev, err := b.c.CreateEvent(ctx, a, calendar.EventInput{CalendarID: calendarID, Title: title, Notes: notes, Start: start, Zone: zone, Rule: rule, Reminders: reminders, ChangeID: changeID})
+	return ev.ID, err
+}
+
+func (b testBinEvents) RemoveEvent(ctx context.Context, a records.Actor, id string) error {
+	return b.c.DeleteEvent(ctx, a, id)
 }

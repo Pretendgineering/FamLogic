@@ -3,11 +3,14 @@ package maintenance
 import (
 	"context"
 	"errors"
-	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"fmt"
+	"strings"
 	"testing"
-
-	"github.com/pretendgineering/famlogic/server/internal/records"
 	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/jobs"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
 func fl(v float64) *float64 { return &v }
@@ -437,5 +440,126 @@ func TestVehicleCardIsSeparateSealedAndChosenFieldByField(t *testing.T) {
 	c2, err := f.t.SaveCard(ctx, f.robin, car.ID, lines[:2], c.Revision, "k4")
 	if err != nil || len(c2.Fields) != 2 || c2.Revision != c.Revision+1 {
 		t.Fatalf("replace: %+v %v", c2, err)
+	}
+}
+
+// QA-FUEL (06AI): a partial fill alone gives no figure; two full fills with a
+// partial between them count that partial once, in litres whatever unit it was
+// entered in, and the reading joins the one meter history.
+func TestFuelEconomyFullToFullWithPartialAndMixedUnits(t *testing.T) {
+	f, ctx := newFx(t)
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", Meters: []Meter{{Name: "Odometer", Unit: "km"}}, ChangeID: "fa"})
+	odo := car.Meters[0].ID
+	in := func(date string, reading, qty float64, unit string, full bool, id string) FillInput {
+		return FillInput{Asset: car.ID, Date: date, Meter: odo, Reading: reading, Quantity: qty, Unit: unit, TotalCents: 5600, Currency: "USD", Full: full, ChangeID: id}
+	}
+	if _, err := f.t.LogFill(ctx, f.robin, in("2026-12-01", 10000, 20, "l", false, "p1")); err != nil {
+		t.Fatal(err)
+	}
+	e, err := f.t.FuelEconomy(ctx, f.robin, car.ID)
+	if err != nil || len(e.Intervals) != 0 || e.Note == "" {
+		t.Fatalf("a partial alone: %+v %v", e, err)
+	}
+	for i, x := range []FillInput{in("2026-12-02", 10000, 40, "l", true, "p2"), in("2026-12-09", 10200, 10/3.785411784, "gal_us", false, "p3"), in("2026-12-16", 10500, 30, "l", true, "p4")} {
+		if _, err := f.t.LogFill(ctx, f.robin, x); err != nil {
+			t.Fatalf("fill %d: %v", i, err)
+		}
+	}
+	e, _ = f.t.FuelEconomy(ctx, f.robin, car.ID)
+	if len(e.Intervals) != 1 {
+		t.Fatalf("intervals: %+v", e)
+	}
+	iv := e.Intervals[0]
+	if iv.Distance != 500 || iv.Fills != 2 || iv.Litres < 39.99 || iv.Litres > 40.01 || iv.Rate < 7.99 || iv.Rate > 8.01 {
+		t.Fatalf("interval: %+v", iv)
+	}
+	// One meter history: the odometer already holds 10500, so a lower reading is refused there.
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: car.ID, Meter: odo, Value: 10400, ChangeID: "r1"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("lower reading after a fill-up: %v", err)
+	}
+	if _, err := f.t.LogFill(ctx, f.robin, in("2026-12-20", 10300, 20, "l", true, "p5")); !errors.Is(err, ErrBad) {
+		t.Fatalf("a fill with a lower reading: %v", err)
+	}
+	// A teen logs a fill (the reading stays in the fuel log); a younger child cannot.
+	if _, err := f.t.LogFill(ctx, f.mo, in("2026-12-21", 10600, 15, "l", false, "p6")); err != nil {
+		t.Fatalf("teen fill: %v", err)
+	}
+	if _, err := f.t.LogFill(ctx, f.casey, in("2026-12-22", 10700, 15, "l", false, "p7")); err == nil {
+		t.Fatal("a younger child logged a fill")
+	}
+	if fs, err := f.t.Fills(ctx, f.casey, car.ID); err != nil || len(fs) != 0 {
+		t.Fatalf("a younger child sees %d fills: %v", len(fs), err)
+	}
+	if _, err := f.t.LogFill(ctx, f.robin, FillInput{Asset: car.ID, Quantity: 5, Unit: "stone", ChangeID: "bad"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad unit: %v", err)
+	}
+}
+
+type fakeEvents struct {
+	made    map[string]string // event id -> rule
+	removed []string
+}
+
+func (f *fakeEvents) MakeEvent(_ context.Context, _ records.Actor, cal, title, notes, start, zone, rule string, reminders []int, changeID string) (string, error) {
+	if _, err := jobs.ParseRule(rule); err != nil {
+		return "", err
+	}
+	id := fmt.Sprintf("ev%d", len(f.made)+1)
+	f.made[id] = rule + "|" + start + "|" + title
+	return id, nil
+}
+
+func (f *fakeEvents) RemoveEvent(_ context.Context, _ records.Actor, id string) error {
+	f.removed = append(f.removed, id)
+	delete(f.made, id)
+	return nil
+}
+
+// QA-HOUSE: a fortnightly collection day is a repeating calendar entry on the
+// right fortnight; retiring it takes the entry off and keeps the record.
+func TestBinDaysMakeAndRetireTheCalendarEntry(t *testing.T) {
+	f, ctx := newFx(t)
+	ev := &fakeEvents{made: map[string]string{}}
+	f.t.Events = ev
+	house, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "b0"})
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "b1"})
+	add := func(asset, name, start string, every int, id string) (BinDay, error) {
+		return f.t.AddBinDay(ctx, f.robin, BinDayInput{Asset: asset, Name: name, Start: start, EveryWeeks: every, Calendar: "cal1", Zone: "Europe/London", ReminderMinutes: 720, ChangeID: id})
+	}
+	trash, err := add(house.ID, "Trash", "2026-12-22", 1, "b2")
+	if err != nil || ev.made[trash.Event] != "FREQ=WEEKLY;BYDAY=TU|2026-12-22|Trash collection" {
+		t.Fatalf("trash: %+v %v %v", trash, err, ev.made)
+	}
+	rec, err := add(house.ID, "Recycling", "2026-12-29", 2, "b3")
+	if err != nil || !strings.HasPrefix(ev.made[rec.Event], "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU|") {
+		t.Fatalf("recycling: %+v %v %v", rec, err, ev.made)
+	}
+	if _, err := add(car.ID, "Trash", "2026-12-22", 1, "b4"); !errors.Is(err, ErrBad) {
+		t.Fatalf("a car has no bin day: %v", err)
+	}
+	if _, err := add(house.ID, "Trash", "not a date", 1, "b5"); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad date: %v", err)
+	}
+	if _, err := f.t.AddBinDay(ctx, f.mo, BinDayInput{Asset: house.ID, Name: "x", Start: "2026-12-22", Calendar: "cal1", Zone: "Europe/London", ChangeID: "b6"}); err == nil {
+		t.Fatal("a teen added a bin day")
+	}
+	if len(ev.made) != 2 {
+		t.Fatalf("a refused request left a calendar entry: %v", ev.made)
+	}
+	days, _ := f.t.BinDays(ctx, f.casey, house.ID)
+	if len(days) != 2 {
+		t.Fatalf("a child sees %d bin days", len(days))
+	}
+	if err := f.t.RetireBinDay(ctx, f.casey, house.ID, trash.ID, trash.Revision, "b7"); err == nil {
+		t.Fatal("a child retired a bin day")
+	}
+	if err := f.t.RetireBinDay(ctx, f.robin, house.ID, trash.ID, trash.Revision, "b8"); err != nil {
+		t.Fatal(err)
+	}
+	if _, still := ev.made[trash.Event]; still || len(ev.removed) != 1 {
+		t.Fatalf("calendar entry kept: %v %v", ev.made, ev.removed)
+	}
+	if days, _ := f.t.BinDays(ctx, f.robin, house.ID); len(days) != 1 || days[0].Name != "Recycling" {
+		t.Fatalf("after retiring: %+v", days)
 	}
 }
