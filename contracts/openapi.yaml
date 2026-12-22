@@ -3300,6 +3300,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/card:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getVehicleCard
+      summary: A vehicle's card
+      description: "The lines of the offline driver card (onCard) and the printable glovebox sheet (onSheet). Needs the vehicle_card permission, which is separate from maintenance. A vehicle with no card returns revision 0 and no lines."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleCard'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or vehicle, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: saveVehicleCard
+      summary: Replace a vehicle's card lines
+      description: "Give baseRevision 0 for a new card, or the revision being replaced. A line is on neither the card nor the sheet until chosen."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveVehicleCardRequest'
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleCard'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or vehicle, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/documents:
     parameters:
       - name: groupId
@@ -14766,6 +14860,55 @@ components:
           minimum: 1
         expires:
           type: string
+        changeId:
+          type: string
+    VehicleCardField:
+      type: object
+      required: [id, label, value, sensitive, onCard, onSheet]
+      properties:
+        id:
+          type: string
+          description: Leave empty on a new line; the server numbers it.
+        label:
+          type: string
+          maxLength: 60
+        value:
+          type: string
+          maxLength: 300
+        sensitive:
+          type: boolean
+          description: Marks a line such as the VIN; shown only where chosen.
+        onCard:
+          type: boolean
+        onSheet:
+          type: boolean
+    VehicleCard:
+      type: object
+      required: [revision, asset, fields]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+          minimum: 0
+        asset:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleCardField'
+    SaveVehicleCardRequest:
+      type: object
+      required: [baseRevision, fields, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 0
+        fields:
+          type: array
+          maxItems: 40
+          items:
+            $ref: '#/components/schemas/VehicleCardField'
         changeId:
           type: string
     MaintenanceDocument:

@@ -5068,6 +5068,13 @@ type SaveTimerResultRequest struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// SaveVehicleCardRequest defines model for SaveVehicleCardRequest.
+type SaveVehicleCardRequest struct {
+	BaseRevision int                `json:"baseRevision"`
+	ChangeId     string             `json:"changeId"`
+	Fields       []VehicleCardField `json:"fields"`
+}
+
 // SaveWakeScheduleRequest defines model for SaveWakeScheduleRequest.
 type SaveWakeScheduleRequest struct {
 	Color     string             `json:"color"`
@@ -5631,6 +5638,27 @@ type VcardRequest struct {
 	Vcard string `json:"vcard"`
 }
 
+// VehicleCard defines model for VehicleCard.
+type VehicleCard struct {
+	Asset    string             `json:"asset"`
+	Fields   []VehicleCardField `json:"fields"`
+	Id       *string            `json:"id,omitempty"`
+	Revision int                `json:"revision"`
+}
+
+// VehicleCardField defines model for VehicleCardField.
+type VehicleCardField struct {
+	// Id Leave empty on a new line; the server numbers it.
+	Id      string `json:"id"`
+	Label   string `json:"label"`
+	OnCard  bool   `json:"onCard"`
+	OnSheet bool   `json:"onSheet"`
+
+	// Sensitive Marks a line such as the VIN; shown only where chosen.
+	Sensitive bool   `json:"sensitive"`
+	Value     string `json:"value"`
+}
+
 // WakeDay defines model for WakeDay.
 type WakeDay struct {
 	Bedtime int `json:"bedtime"`
@@ -5973,6 +6001,9 @@ type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
 
 // EditMaintenanceAssetJSONRequestBody defines body for EditMaintenanceAsset for application/json ContentType.
 type EditMaintenanceAssetJSONRequestBody = EditMaintenanceAssetRequest
+
+// SaveVehicleCardJSONRequestBody defines body for SaveVehicleCard for application/json ContentType.
+type SaveVehicleCardJSONRequestBody = SaveVehicleCardRequest
 
 // AddMaintenanceDocumentJSONRequestBody defines body for AddMaintenanceDocument for application/json ContentType.
 type AddMaintenanceDocumentJSONRequestBody = AddMaintenanceDocumentRequest

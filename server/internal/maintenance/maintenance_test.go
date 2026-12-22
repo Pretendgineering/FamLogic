@@ -388,3 +388,54 @@ func TestDocumentsLinkSearchAndReceiptsFollowCosts(t *testing.T) {
 		t.Fatalf("removing an asset as a document: %v", err)
 	}
 }
+
+// QA-VEH (IDEA-203): the card is sealed, a teen sees it but cannot change it, a
+// younger child sees nothing, lines are on neither card nor sheet until chosen,
+// and the card cannot be made for a non-vehicle.
+func TestVehicleCardIsSeparateSealedAndChosenFieldByField(t *testing.T) {
+	f, ctx := newFx(t)
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "v1"})
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "House", ChangeID: "v2"})
+	lines := []CardField{
+		{Label: "Plate", Value: "CDR 123", OnCard: true, OnSheet: true},
+		{Label: "VIN", Value: "1HGBH41JXMN109186", Sensitive: true},
+		{Label: "Roadside", Value: "555 0100", OnCard: true, OnSheet: true},
+		{Label: "Front tyres", Value: "36 psi", OnSheet: true},
+	}
+	if _, err := f.t.SaveCard(ctx, f.robin, home.ID, lines, 0, "k0"); !errors.Is(err, ErrBad) {
+		t.Fatalf("card for a house: %v", err)
+	}
+	c, err := f.t.SaveCard(ctx, f.robin, car.ID, lines, 0, "k1")
+	if err != nil || len(c.Fields) != 4 || c.Fields[0].ID != "f1" {
+		t.Fatalf("save: %+v %v", c, err)
+	}
+	if got := c.OfflineLines(); len(got) != 2 || got[0].Label != "Plate" {
+		t.Fatalf("offline lines: %+v", got)
+	}
+	if got := c.SheetLines(); len(got) != 3 {
+		t.Fatalf("sheet lines: %+v", got)
+	}
+	for _, l := range append(c.OfflineLines(), c.SheetLines()...) {
+		if l.Sensitive {
+			t.Fatalf("a sensitive line reached a card unchosen: %+v", l)
+		}
+	}
+	// The teen can read it but not change it; the younger child sees nothing at all.
+	if tc, err := f.t.Card(ctx, f.mo, car.ID); err != nil || len(tc.Fields) != 4 {
+		t.Fatalf("teen reads: %+v %v", tc, err)
+	}
+	if _, err := f.t.SaveCard(ctx, f.mo, car.ID, lines[:1], c.Revision, "k2"); err == nil {
+		t.Fatal("a teen changed the card")
+	}
+	if kc, err := f.t.Card(ctx, f.casey, car.ID); err != nil || len(kc.Fields) != 0 {
+		t.Fatalf("young child reads: %+v %v", kc, err)
+	}
+	// Replacing needs the right revision (sealing at rest is the records service's job and is tested there).
+	if _, err := f.t.SaveCard(ctx, f.robin, car.ID, lines[:2], 0, "k3"); err == nil {
+		t.Fatal("stale base accepted")
+	}
+	c2, err := f.t.SaveCard(ctx, f.robin, car.ID, lines[:2], c.Revision, "k4")
+	if err != nil || len(c2.Fields) != 2 || c2.Revision != c.Revision+1 {
+		t.Fatalf("replace: %+v %v", c2, err)
+	}
+}

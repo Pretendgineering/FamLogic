@@ -1,7 +1,7 @@
 <script lang="ts">
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -22,6 +22,8 @@
   let error = $state('');
   let busy = $state(false);
   let renewals = $state<MaintenanceRenewal[]>([]);
+  let card = $state<VehicleCard | null>(null);
+  let cardLines = $state<VehicleCardField[]>([]);
   let docs = $state<MaintenanceDocument[]>([]);
   let docQuery = $state('');
   let docKind = $state<MaintenanceDocument['category']>('manual');
@@ -30,7 +32,7 @@
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | null>(null);
 
   let name = $state('');
   let kind = $state<Kind>('home');
@@ -60,6 +62,7 @@
         detail = await api.maintenanceAsset(group.groupId, detail.asset.id);
         renewals = (await api.maintenanceRenewals(group.groupId, detail.asset.id)).renewals;
         docs = (await api.maintenanceDocuments(group.groupId, detail.asset.id, docQuery)).documents;
+        await loadCard(detail.asset);
       }
       error = '';
     } catch (e) {
@@ -77,6 +80,24 @@
     }
   });
 
+  // The card has its own permission: no access simply shows no card.
+  async function loadCard(a: MaintenanceAsset) {
+    card = null;
+    if (a.kind !== 'vehicle') return;
+    try {
+      card = await api.vehicleCard(group.groupId, a.id);
+    } catch {
+      card = null;
+    }
+  }
+  function editCard() {
+    cardLines = (card?.fields ?? []).map((f) => ({ ...f }));
+    dialog = 'card';
+  }
+  const saveCard = () =>
+    run(async () => {
+      await api.saveVehicleCard(group.groupId, detail!.asset.id, card?.revision ?? 0, cardLines.filter((f) => f.label.trim()), newChangeId());
+    }, 'Could not save the card.');
   async function openAsset(a: MaintenanceAsset) {
     try {
       detail = await api.maintenanceAsset(group.groupId, a.id);
@@ -84,6 +105,7 @@
       renewals = (await api.maintenanceRenewals(group.groupId, a.id)).renewals;
       docQuery = '';
       docs = (await api.maintenanceDocuments(group.groupId, a.id)).documents;
+      await loadCard(a);
       features = detail.asset.kind === 'home' ? (await api.homeFeatures(group.groupId, a.id)).features : [];
       error = '';
     } catch (e) {
@@ -217,6 +239,31 @@
       </ul>
     {/if}
     <Button variant="secondary" onclick={() => (dialog = 'renewal')}>Add something that expires</Button>
+    {#if detail.asset.kind === 'vehicle' && card}
+      <h4>Driver card and glovebox sheet</h4>
+      {#if card.fields.length === 0}
+        <p class="hint">Nothing on the card yet. Choose what a driver sees offline and what prints for the glovebox.</p>
+      {:else}
+        <ul>
+          {#each card.fields as f (f.id)}
+            <li>{f.label}: {f.value}{f.sensitive ? ' (private)' : ''} <span class="hint">{f.onCard ? 'on card' : ''}{f.onCard && f.onSheet ? ', ' : ''}{f.onSheet ? 'on sheet' : ''}</span></li>
+          {/each}
+        </ul>
+      {/if}
+      <Button variant="secondary" onclick={editCard}>Edit the card</Button>
+      {#if card.fields.some((f) => f.onSheet)}
+        <Button variant="secondary" onclick={() => window.print()}>Print the sheet</Button>
+        <section class="sheet" aria-label="Glovebox sheet">
+          <h3>{detail.asset.name}</h3>
+          <dl>
+            {#each card.fields.filter((f) => f.onSheet) as f (f.id)}
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            {/each}
+          </dl>
+        </section>
+      {/if}
+    {/if}
     <h4>Documents</h4>
     <Field label="Search documents" bind:value={docQuery} />
     <Button variant="secondary" onclick={searchDocuments}>Search</Button>
@@ -321,6 +368,25 @@
       <Button disabled={busy || !title.trim() || !on} onclick={addRenewal}>Add</Button>
     {/snippet}
   </Dialog>
+{:else if dialog === 'card'}
+  <Dialog open title="Driver card and glovebox sheet" onclose={() => (dialog = null)}>
+    <p class="hint">A line shows on the card or the sheet only where you tick it. Mark a line private for things like the VIN.</p>
+    {#each cardLines as f, i (i)}
+      <fieldset class="line">
+        <Field label="Label" bind:value={f.label} />
+        <Field label="Value" bind:value={f.value} />
+        <label><input type="checkbox" bind:checked={f.sensitive} /> Private</label>
+        <label><input type="checkbox" bind:checked={f.onCard} /> On the card</label>
+        <label><input type="checkbox" bind:checked={f.onSheet} /> On the sheet</label>
+        <Button variant="secondary" onclick={() => (cardLines = cardLines.filter((_, j) => j !== i))}>Remove line</Button>
+      </fieldset>
+    {/each}
+    <Button variant="secondary" onclick={() => (cardLines = [...cardLines, { id: '', label: '', value: '', sensitive: false, onCard: false, onSheet: false }])}>Add a line</Button>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy} onclick={saveCard}>Save</Button>
+    {/snippet}
+  </Dialog>
 {:else if dialog === 'document'}
   <Dialog open title="Add a document" onclose={() => (dialog = null)}>
     <label class="f">Kind
@@ -360,6 +426,15 @@
 {/if}
 
 <style>
+  .line { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2); margin: 0 0 var(--s2); display: grid; gap: var(--s1); }
+  .sheet { display: none; }
+  dt { font-weight: 700; }
+  dd { margin: 0 0 var(--s2); }
+  @media print {
+    :global(body *) { visibility: hidden; }
+    .sheet, .sheet :global(*) { visibility: visible; }
+    .sheet { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; }
+  }
   h3 { margin: 0; font-size: var(--font-card); }
   h4 { margin: var(--s3) 0 var(--s1); }
   .hint { margin: 0 0 var(--s2); color: var(--c-muted); font-size: var(--font-hint); }

@@ -34,6 +34,8 @@ const house = { id: 'a2', revision: 1, kind: 'home', name: 'Cedar house', locati
 let ticked = false;
 let renewals = [];
 let documents = [];
+let cardRev = 0;
+let cardFields = [];
 let assets = [];
 let history = [];
 const calls = [];
@@ -61,6 +63,10 @@ await page.route('**/v1/**', (route) => {
   if (p === base && req.method() === 'POST') { calls.push(`asset ${body.name}`); assets = [car]; return json(car, 201); }
   if (p === base + '/a1' && req.method() === 'GET') {
     return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
+  }
+  if (p === base + '/a1/card') {
+    if (req.method() === 'PUT') { calls.push(`card ${body.fields.map((f) => f.label + (f.onCard ? '+card' : '') + (f.onSheet ? '+sheet' : '')).join(',')}`); cardRev += 1; cardFields = body.fields.map((f, i) => ({ ...f, id: `f${i + 1}` })); }
+    return json({ id: cardRev ? 'c1' : undefined, revision: cardRev, asset: 'a1', fields: cardFields });
   }
   if (p === base + '/a1/documents' && req.method() === 'GET') return json({ documents });
   if (p === base + '/a1/documents' && req.method() === 'POST') { calls.push(`document ${body.title} ${body.category} ${body.url}`); documents = [{ id: 'd1', revision: 1, assets: ['a1'], title: body.title, category: body.category, tags: [], url: body.url ?? '', blob: '', notes: '', receipt: false }]; return json(documents[0], 201); }
@@ -101,6 +107,16 @@ await dlg.getByLabel('Expires').fill('2027-03-31');
 await dlg.locator('button:has-text("Add")').last().click();
 await box.locator('li:has-text("Car insurance: 2027-03-31")').waitFor();
 check(calls.includes('renewal Car insurance 2027-03-31'), `calls: ${calls}`);
+await box.locator('button:has-text("Edit the card")').click();
+await dlg.locator('button:has-text("Add a line")').click();
+await dlg.getByLabel('Label').fill('Plate');
+await dlg.getByLabel('Value').fill('CDR 123');
+await dlg.getByLabel('On the card').check();
+await dlg.getByLabel('On the sheet').check();
+await dlg.locator('button:has-text("Save")').click();
+await box.locator('li:has-text("Plate: CDR 123")').waitFor();
+check(calls.includes('card Plate+card+sheet'), `calls: ${calls}`);
+if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-vehicle-card-phone.png') });
 await box.locator('button:has-text("Add a document")').click();
 await dlg.getByLabel('Name', { exact: true }).fill('Owner manual');
 await dlg.getByLabel('Or a web address').fill('https://cars.example/manual');
