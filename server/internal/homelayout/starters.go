@@ -40,12 +40,13 @@ type rawTemplates struct {
 // automatically. suggested is the template for the member's role preset.
 func (s *Service) Starters(ctx context.Context, membershipID string) (suggested string, list []Starter, err error) {
 	var raw rawTemplates
-	var group, preset string
-	err = s.DB.QueryRowContext(ctx, `SELECT group_id, preset FROM memberships WHERE id = ?`, membershipID).Scan(&group, &preset)
+	var group, preset, account string
+	err = s.DB.QueryRowContext(ctx, `SELECT group_id, preset, account_id FROM memberships WHERE id = ?`, membershipID).Scan(&group, &preset, &account)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", nil, err
 	}
 	toolOn := map[string]bool{}
+	canView := map[string]bool{}
 	if err := json.Unmarshal(templatesJSON, &raw); err != nil {
 		return "", nil, fmt.Errorf("home templates: %w", err)
 	}
@@ -63,6 +64,18 @@ func (s *Service) Starters(ctx context.Context, membershipID string) (suggested 
 						toolOn[tile.Tool] = on
 					}
 					if !on {
+						continue
+					}
+				}
+				if area := viewArea(tile.Module); area != "" && s.CanView != nil {
+					ok, seen := canView[area]
+					if !seen {
+						if ok, err = s.CanView(ctx, account, group, area); err != nil {
+							return "", nil, err
+						}
+						canView[area] = ok
+					}
+					if !ok {
 						continue
 					}
 				}

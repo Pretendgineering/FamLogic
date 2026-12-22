@@ -69,6 +69,23 @@ type Service struct {
 	// ToolOn says whether a group has switched a tool on. Starters leave out
 	// tiles of a tool that is off. Nil leaves every tile in.
 	ToolOn func(ctx context.Context, groupID, toolID string) (bool, error)
+	// CanView says whether a person may view a capability area in a group.
+	// Starters leave out tiles of an area the person cannot view, so the first
+	// Home has no tile that cannot load. Nil leaves every tile in.
+	CanView func(ctx context.Context, accountID, groupID, area string) (bool, error)
+}
+
+// viewArea is the capability area a tile's module reads. Modules with no
+// area of their own (the group summary, the server tile) are never left out
+// here; routines are read through the tasks area.
+func viewArea(module string) string {
+	switch module {
+	case "groups", "server", "":
+		return ""
+	case "routines":
+		return "tasks"
+	}
+	return module
 }
 
 func (s *Service) now() time.Time {
