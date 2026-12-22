@@ -5,7 +5,7 @@
   import { Api, type BoardNotice, type GroupMembership } from '../../api/client';
   import { byImportance } from '../../boardscreen/boardscreen';
 
-  let { api, sources, boardId = '', w, refresh, empty, title }: { api: Api; sources: GroupMembership[]; boardId?: string; w: number; h: number; refresh: number; empty: string; title: string } = $props();
+  let { api, sources, boardId = '', w, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; boardId?: string; w: number; h: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   type Shown = BoardNotice & { group: string };
   let list = $state<Shown[]>([]);
   let loaded = $state(false);
@@ -40,7 +40,7 @@
   const shown = $derived(list.slice(0, w >= 4 ? 2 : 1));
 </script>
 
-<a class="tile-board" href="#/board" aria-label="Open the Bulletin Board">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-board" href={readOnly ? undefined : "#/board"} aria-label={readOnly ? undefined : "Open the Bulletin Board"}>
   <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -53,7 +53,7 @@
       <div class="notice"><strong>{n.title || 'Notice'}</strong><span class="text">{n.text}</span>{#if many}<span class="from">{n.group}</span>{/if}</div>
     {/each}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }

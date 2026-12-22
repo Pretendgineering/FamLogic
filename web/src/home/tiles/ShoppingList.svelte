@@ -5,7 +5,7 @@
   import { Api, type GroupMembership } from '../../api/client';
   import { shoppingList, type ListView } from '../checklists';
 
-  let { api, sources, w, h, refresh, empty, title, list = '' }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; list?: string } = $props();
+  let { api, sources, w, h, refresh, empty, title, list = '', readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title: string; list?: string; readOnly?: boolean } = $props();
   let view = $state<ListView | undefined>(undefined);
   let loaded = $state(false);
   let failed = $state(false);
@@ -37,7 +37,7 @@
   const shown = $derived(view?.lines.slice(0, room) ?? []);
 </script>
 
-<a class="tile-shop" href="#/tasks" aria-label="Open the shopping list">
+<svelte:element this={readOnly ? 'div' : 'a'} class="tile-shop" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open the shopping list"}>
   <strong class="tt">{view ? view.title : title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
@@ -51,7 +51,7 @@
     </ul>
     {#if view.open > shown.length}<div class="quiet">{view.open - shown.length} more</div>{/if}
   {/if}
-</a>
+</svelte:element>
 
 <style>
   .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }

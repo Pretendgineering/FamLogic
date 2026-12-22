@@ -311,12 +311,12 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Tools -> {
             LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
             LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
-            LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId) }
-            org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, active.membershipId)
+            LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId); model.meetings.open(active.groupId) }
+            org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, model.meetings, active.membershipId)
         }
         GroupFeature.Meals -> {
             LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
-            org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls)
+            org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls, model.dietary)
         }
         GroupFeature.Pantry -> {
             LaunchedEffect(active.groupId) { model.pantry.open(active.groupId) }
@@ -328,7 +328,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Profiles -> {
             LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
-            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
+            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary)
         }
         GroupFeature.Contacts -> {
             LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }
