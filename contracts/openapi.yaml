@@ -5653,6 +5653,256 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/boards:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listBoards
+      summary: Boards I may see
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The boards, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, board or notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createBoard
+      summary: Create a board
+      description: A board is private unless an audience is named. Its notices take its audience.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBoardRequest'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, board or notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/boards/{boardId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteBoard
+      summary: Remove a board
+      description: The board goes to the recycle bin and its notices go out of view with it.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, board or notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/boards/{boardId}/notices:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listBoardNotices
+      summary: Notices on a board
+      description: Pinned first, then urgent, normal and low, then newest first. Expired notices are left out.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The notices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardNoticeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, board or notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createBoardNotice
+      summary: Post a notice on a board
+      description: The notice takes the board's audience. Posting needs the create_shared permission on the board area for a shared board.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBoardNoticeRequest'
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardNotice'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, board or notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/notices/{noticeId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteBoardNotice
+      summary: Remove a notice
+      description: The author can remove their own notice; removing someone else's needs delete_shared on the board area.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, board or notice, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendars:
     parameters:
       - name: groupId
@@ -15435,6 +15685,100 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
+        pinned:
+          type: boolean
+        expires:
+          type: string
+          format: date-time
+        changeId:
+          type: string
+    Board:
+      type: object
+      required: [id, revision, name, owner, private, audience]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        owner:
+          type: string
+          description: The maker's membership id.
+        private:
+          type: boolean
+        audience:
+          $ref: '#/components/schemas/CalendarAudience'
+    BoardList:
+      type: object
+      required: [boards]
+      properties:
+        boards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Board'
+    CreateBoardRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        audience:
+          $ref: '#/components/schemas/CalendarAudience'
+        changeId:
+          type: string
+    BoardNotice:
+      type: object
+      required: [id, revision, boardId, author, title, text, priority, pinned, posted]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        boardId:
+          type: string
+        author:
+          type: string
+          description: The author's membership id.
+        title:
+          type: string
+        text:
+          type: string
+        priority:
+          type: string
+          enum: [urgent, normal, low]
+        pinned:
+          type: boolean
+        expires:
+          type: string
+          format: date-time
+        posted:
+          type: string
+          format: date-time
+    BoardNoticeList:
+      type: object
+      required: [notices]
+      properties:
+        notices:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardNotice'
+    CreateBoardNoticeRequest:
+      type: object
+      required: [text, changeId]
+      properties:
+        title:
+          type: string
+          maxLength: 120
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        priority:
+          type: string
+          enum: [urgent, normal, low]
         pinned:
           type: boolean
         expires:
