@@ -4217,6 +4217,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/blobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a file
+         * @description The shared way every module takes a photo, document or attachment. Send the raw file as the body. The server decides what kind of file it is from the bytes (JPEG, PNG, GIF, WebP, PDF or plain text; never HTML, SVG or anything with a script) and refuses the rest. The file starts pending: only the uploader can see it, and it is removed after a day unless a module attaches it to a record. Up to 25 MiB and 20 waiting uploads per person.
+         */
+        post: operations["uploadBlob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/blobs/{blobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                blobId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a file
+         * @description Whoever may read the record a file is attached to may read the file; a pending file is the uploader's alone. Anything else is "not found". Images and PDFs are sent for showing in the page, text is sent as a download, and the type is always the one the server decided, with sniffing turned off.
+         */
+        get: operations["downloadBlob"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete my pending upload
+         * @description Only the uploader, and only while the file has not been attached to a record. Its key is destroyed first, so it cannot be read again.
+         */
+        delete: operations["deleteBlob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/timelines": {
         parameters: {
             query?: never;
@@ -5054,6 +5103,23 @@ export interface components {
         };
         ResetOverridesRequest: {
             grants: components["schemas"]["GrantRef"][];
+        };
+        Blob: {
+            id: string;
+            purpose: string;
+            /** @description Decided by the server from the bytes. */
+            contentType: string;
+            name: string;
+            /** Format: int64 */
+            size: number;
+            /** @description Of the plain bytes. */
+            sha256: string;
+            /** @enum {string} */
+            state: "pending" | "attached";
+            /** @description The record it is attached to, once it is. */
+            recordId?: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         ServerHealth: {
             /** @enum {string} */
@@ -20328,6 +20394,171 @@ export interface operations {
             };
             /** @description The Wake Up Clock is switched off for this group. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadBlob: {
+        parameters: {
+            query: {
+                /** @description What the owning module calls the file, such as profile_photo or document (lower case letters, digits and underscores). */
+                purpose: string;
+                /** @description A display name for the file. Never used as a path. */
+                name?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Blob"];
+                };
+            };
+            /** @description Empty or invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That kind of file is not accepted. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many uploads are waiting to be used. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    downloadBlob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                blobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such file, or you may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteBlob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                blobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such upload of yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
