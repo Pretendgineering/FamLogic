@@ -23,6 +23,8 @@ object NoCalendar : CalendarBackend {
     override suspend fun invites(groupId: String, eventId: String): List<org.famlogic.core.api.models.CalendarInvite> = emptyList()
     override suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>): List<org.famlogic.core.api.models.CalendarInvite> = error("not used")
     override suspend fun rsvp(groupId: String, eventId: String, response: CalendarRsvpRequest.Response, guests: Int, occurrence: String?) = error("not used")
+    override suspend fun sharing(groupId: String, calendarId: String): List<org.famlogic.core.api.models.CalendarShareRule> = emptyList()
+    override suspend fun setSharing(groupId: String, calendarId: String, rules: List<org.famlogic.core.api.models.CalendarShareRule>, changeId: String): org.famlogic.core.api.models.Calendar = error("not used")
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent = error("not used")
     override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent = error("not used")
     override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest): List<String> = error("not used")
