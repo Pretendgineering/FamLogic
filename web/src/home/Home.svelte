@@ -389,7 +389,7 @@
       <legend>Page names</legend>
       {#each Array(Math.min(total, 20)) as _, p (p)}
         <label>Page {p + 1}
-          <input maxlength={MAX_PAGE_NAME} value={layout.pageNames?.[p] ?? ''} placeholder={`Page ${p + 1}`} onchange={(e) => renamePage(p, e.currentTarget.value)} />
+          <input maxlength={MAX_PAGE_NAME} aria-label={`Name for page ${p + 1}`} value={layout.pageNames?.[p] ?? ''} placeholder={`Page ${p + 1}`} onchange={(e) => renamePage(p, e.currentTarget.value)} />
         </label>
       {/each}
     </fieldset>
@@ -592,7 +592,8 @@
   }
   .pagebtn {
     font: inherit;
-    padding: var(--s1) var(--s2);
+    min-height: var(--control-min);
+    padding: 0 var(--s2);
     border: 1px solid var(--c-line);
     border-radius: var(--r-field);
     background: none;
@@ -615,7 +616,8 @@
   }
   .pagenames input {
     font: inherit;
-    padding: var(--s1);
+    min-height: var(--control-min);
+    padding: 0 var(--s2);
     min-width: 0;
   }
   .pagebreak {
