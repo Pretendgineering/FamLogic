@@ -64,7 +64,7 @@ class FileOutboxStorage(private val dir: File) : OutboxStorage {
 }
 
 /** Encrypts every stored command with AES-GCM, so pending changes are unreadable at rest. A row that cannot be opened is dropped, not trusted. */
-class SealedOutboxStorage(private val inner: OutboxStorage, private val key: SecretKey) : OutboxStorage {
+class SealedOutboxStorage(private val inner: OutboxStorage, private val secret: SecretKey) : OutboxStorage {
     private val rng = java.security.SecureRandom()
 
     override fun all(): List<Pair<String, String>> {
@@ -72,7 +72,7 @@ class SealedOutboxStorage(private val inner: OutboxStorage, private val key: Sec
         for ((k, v) in inner.all()) {
             try {
                 val raw = Base64.getDecoder().decode(v)
-                val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw.copyOfRange(0, 12))) }
+                val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128, raw.copyOfRange(0, 12))) }
                 out += k to String(c.doFinal(raw.copyOfRange(12, raw.size)))
             } catch (_: Exception) {
                 inner.remove(k)
@@ -83,7 +83,7 @@ class SealedOutboxStorage(private val inner: OutboxStorage, private val key: Sec
 
     override fun put(key: String, value: String) {
         val iv = ByteArray(12).also { rng.nextBytes(it) }
-        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, this@SealedOutboxStorage.key, GCMParameterSpec(128, iv)) }
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, secret, GCMParameterSpec(128, iv)) }
         inner.put(key, Base64.getEncoder().encodeToString(iv + c.doFinal(value.toByteArray())))
     }
 
