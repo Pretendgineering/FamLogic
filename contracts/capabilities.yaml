@@ -98,6 +98,9 @@ areas:
   - id: timers
     label: "Timers and stopwatches"
     actions: [view, create_personal, create_shared, edit_shared, manage_area]
+  - id: timelines
+    label: "Timelines"
+    actions: [view, create_personal, create_shared, assign, manage_area]
   - id: steward
     label: "Steward"
     actions: [interact, manage_area]
@@ -119,6 +122,7 @@ presets:
       tasks: [view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore]
       tools: [view]
       timers: [view, create_personal, create_shared, edit_shared]
+      timelines: [view, create_personal, create_shared, assign]
       profiles: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
       rewards: [view, view_all, request, approve, adjust, manage_catalog]
       chores: [view, complete, create_shared, edit_own, edit_shared, assign, delete_own, restore]
@@ -134,6 +138,7 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view, create_personal]
       profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete, edit_own, delete_own, restore]
@@ -149,6 +154,7 @@ presets:
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view]
       profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete]
@@ -164,6 +170,7 @@ presets:
       tasks: [view, complete]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view]
       profiles: [view]
       rewards: [view, request]
       chores: [view, complete]
@@ -177,6 +184,7 @@ presets:
       tasks: [view, complete, create_personal, edit_own, delete_own, restore]
       tools: [view]
       timers: [view, create_personal]
+      timelines: [view, create_personal]
       profiles: [view, edit_own]
       rewards: [view, request]
       chores: [view, complete]

@@ -1606,6 +1606,24 @@ func (e TaskEntryAction) Valid() bool {
 	}
 }
 
+// Defines values for TimelineAudience.
+const (
+	TimelineAudienceGroup   TimelineAudience = "group"
+	TimelineAudiencePrivate TimelineAudience = "private"
+)
+
+// Valid indicates whether the value is a known member of the TimelineAudience enum.
+func (e TimelineAudience) Valid() bool {
+	switch e {
+	case TimelineAudienceGroup:
+		return true
+	case TimelineAudiencePrivate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimerAudience.
 const (
 	TimerAudienceGroup   TimerAudience = "group"
@@ -3600,6 +3618,15 @@ type SaveMemberHomeRequest struct {
 	PageRows    int        `json:"pageRows"`
 }
 
+// SaveTimelineRequest defines model for SaveTimelineRequest.
+type SaveTimelineRequest struct {
+	ApplyNow *bool           `json:"applyNow,omitempty"`
+	Blocks   []TimelineBlock `json:"blocks"`
+	Name     string          `json:"name"`
+	Shared   *bool           `json:"shared,omitempty"`
+	Zone     string          `json:"zone"`
+}
+
 // SaveTimerPresetRequest defines model for SaveTimerPresetRequest.
 type SaveTimerPresetRequest struct {
 	DurationSecs int     `json:"durationSecs"`
@@ -3701,6 +3728,11 @@ type SetTaskItemRequest struct {
 	BaseRevision int    `json:"baseRevision"`
 	ChangeId     string `json:"changeId"`
 	Done         bool   `json:"done"`
+}
+
+// SetTimelineAssignmentRequest defines model for SetTimelineAssignmentRequest.
+type SetTimelineAssignmentRequest struct {
+	Weekdays []int `json:"weekdays"`
 }
 
 // SetToolEnabledRequest defines model for SetToolEnabledRequest.
@@ -3895,6 +3927,57 @@ type TaskWaiting struct {
 
 	// Hidden How many open prerequisites I may not see. They are counted and never named.
 	Hidden int `json:"hidden"`
+}
+
+// Timeline defines model for Timeline.
+type Timeline struct {
+	Audience   TimelineAudience `json:"audience"`
+	Blocks     []TimelineBlock  `json:"blocks"`
+	CanEdit    bool             `json:"canEdit"`
+	Id         string           `json:"id"`
+	Name       string           `json:"name"`
+	NextBlocks *[]TimelineBlock `json:"nextBlocks,omitempty"`
+	NextFrom   *time.Time       `json:"nextFrom,omitempty"`
+	OwnerId    string           `json:"ownerId"`
+	Rev        int              `json:"rev"`
+	Zone       string           `json:"zone"`
+}
+
+// TimelineAudience defines model for Timeline.Audience.
+type TimelineAudience string
+
+// TimelineAssignments defines model for TimelineAssignments.
+type TimelineAssignments struct {
+	Assignments map[string][]int `json:"assignments"`
+}
+
+// TimelineBlock defines model for TimelineBlock.
+type TimelineBlock struct {
+	Color *string `json:"color,omitempty"`
+	Emoji *string `json:"emoji,omitempty"`
+
+	// End Minutes after midnight; at or before start runs overnight
+	End       int     `json:"end"`
+	Label     string  `json:"label"`
+	RoutineId *string `json:"routineId,omitempty"`
+
+	// Start Minutes after midnight
+	Start int `json:"start"`
+}
+
+// TimelineList defines model for TimelineList.
+type TimelineList struct {
+	Timelines []Timeline `json:"timelines"`
+}
+
+// TimelineNow defines model for TimelineNow.
+type TimelineNow struct {
+	Current    *TimelineBlock `json:"current,omitempty"`
+	Minute     int            `json:"minute"`
+	Name       *string        `json:"name,omitempty"`
+	Next       *TimelineBlock `json:"next,omitempty"`
+	TimelineId *string        `json:"timelineId,omitempty"`
+	Zone       string         `json:"zone"`
 }
 
 // Timer defines model for Timer.
@@ -4140,6 +4223,12 @@ type PreviewChoreParams struct {
 	Count *int `form:"count,omitempty" json:"count,omitempty"`
 }
 
+// TimelineNowParams defines parameters for TimelineNow.
+type TimelineNowParams struct {
+	// Subject A member id or display and a name. Defaults to me.
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
+}
+
 // CreateAppPasswordJSONRequestBody defines body for CreateAppPassword for application/json ContentType.
 type CreateAppPasswordJSONRequestBody = CreateAppPasswordRequest
 
@@ -4355,6 +4444,15 @@ type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
 
 // RestoreTaskVersionJSONRequestBody defines body for RestoreTaskVersion for application/json ContentType.
 type RestoreTaskVersionJSONRequestBody = RestoreTaskVersionRequest
+
+// CreateTimelineJSONRequestBody defines body for CreateTimeline for application/json ContentType.
+type CreateTimelineJSONRequestBody = SaveTimelineRequest
+
+// SaveTimelineJSONRequestBody defines body for SaveTimeline for application/json ContentType.
+type SaveTimelineJSONRequestBody = SaveTimelineRequest
+
+// AssignTimelineJSONRequestBody defines body for AssignTimeline for application/json ContentType.
+type AssignTimelineJSONRequestBody = SetTimelineAssignmentRequest
 
 // CreateTimerJSONRequestBody defines body for CreateTimer for application/json ContentType.
 type CreateTimerJSONRequestBody = CreateTimerRequest

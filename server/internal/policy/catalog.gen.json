@@ -235,6 +235,17 @@
       ]
     },
     {
+      "id": "timelines",
+      "label": "Timelines",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "assign",
+        "manage_area"
+      ]
+    },
+    {
       "id": "steward",
       "label": "Steward",
       "actions": [
@@ -297,6 +308,12 @@
           "create_personal",
           "create_shared",
           "edit_shared"
+        ],
+        "timelines": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "assign"
         ],
         "profiles": [
           "view",
@@ -379,6 +396,10 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view",
+          "create_personal"
+        ],
         "profiles": [
           "view",
           "edit_own"
@@ -435,6 +456,9 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view"
+        ],
         "profiles": [
           "view",
           "edit_own"
@@ -481,6 +505,9 @@
           "view",
           "create_personal"
         ],
+        "timelines": [
+          "view"
+        ],
         "profiles": [
           "view"
         ],
@@ -522,6 +549,10 @@
           "view"
         ],
         "timers": [
+          "view",
+          "create_personal"
+        ],
+        "timelines": [
           "view",
           "create_personal"
         ],
