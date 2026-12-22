@@ -44,6 +44,16 @@ private val boiler = MaintenanceAsset("a2", 1, MaintenanceAsset.Kind.appliance, 
 
 class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = false) : MaintenanceBackend by NoMaintenanceBackend {
     val log = mutableListOf<String>()
+    val features = mutableListOf(
+        org.famlogic.core.api.models.HomeFeature("gutters", "Gutters", false, emptyList()),
+        org.famlogic.core.api.models.HomeFeature("smoke", "Smoke alarms", true, emptyList()),
+    )
+    override suspend fun homeFeatures(groupId: String, assetId: String) = features.toList()
+    override suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String): List<org.famlogic.core.api.models.HomeFeature> {
+        log += "tick $featureId $ticked"
+        features.replaceAll { if (it.id == featureId) it.copy(ticked = ticked) else it }
+        return features.toList()
+    }
     var assets = mutableListOf(car, boiler)
     override suspend fun assets(groupId: String): List<MaintenanceAsset> {
         if (offline) throw ShellProblem("Cannot reach the server.", offline = true)
@@ -95,6 +105,25 @@ class MaintenanceTest {
         rule.onNodeWithText("Record a reading").assertExists()
         rule.onNodeWithText("All assets").performClick()
         rule.onNodeWithText("Boiler").assertExists()
+    }
+
+    @Test fun tickingWhatTheHomeHasPlansItsUpkeep() {
+        val b = FakeMaintenance()
+        b.assets.add(MaintenanceAsset("a3", 1, MaintenanceAsset.Kind.home, "The house", "", "", emptyList(), emptyList(), false))
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("The house").performClick()
+        rule.onNodeWithText("What the home has").assertExists()
+        rule.onNodeWithContentDescription("Gutters").performClick()
+        assertEquals(listOf("tick gutters true"), b.log)
+        assertTrue(m.state.value.features.first { it.id == "gutters" }.ticked)
+    }
+
+    @Test fun aVehicleHasNoHomeList() {
+        val m = model(FakeMaintenance())
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("What the home has").assertDoesNotExist()
     }
 
     @Test fun anAssetWithoutAMeterOffersNoReading() {

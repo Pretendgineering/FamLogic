@@ -381,6 +381,7 @@ class ServerRoundTripTest {
         routineSetupRoundTrip(b, gid, mine)
         calendarConnectionsRoundTrip(b, gid)
         feedRoundTrip(b, gid, mine)
+        mealsRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -476,5 +477,22 @@ class ServerRoundTripTest {
         assertTrue(older.none { it.text == "Soup tonight" })
         f.delete(gid, posts.first { it.text == "Soup tonight" }.id)
         assertEquals(listOf("Pinned: bins out Tuesday"), f.posts(gid, null, 30).map { it.text })
+    }
+
+    private suspend fun mealsRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val m = b.meals
+        val monday = org.famlogic.core.meals.MealWords.weekStart(java.time.LocalDate.now())
+        assertTrue(m.slots(gid).isNotEmpty())
+        assertTrue(m.cooks(gid).any { it.id == mine })
+        assertTrue(m.meals(gid, monday, 7).isEmpty())
+        val slot = m.slots(gid).first()
+        val soup = m.plan(gid, org.famlogic.core.api.models.PlanMealRequest(monday.toString(), slot, title = "Soup", servings = 3))
+        assertEquals(3, m.meals(gid, monday, 7).single().servings)
+        val moved = m.change(gid, soup.id, org.famlogic.core.api.models.ChangeMealRequest(day = monday.plusDays(1).toString(), slot = slot, servings = 5, cookId = mine))
+        assertEquals(monday.plusDays(1).toString(), moved.day)
+        assertEquals(mine, m.meals(gid, monday, 7).single().cookId)
+        assertTrue(m.shopping(gid, monday, 7).isEmpty())
+        m.remove(gid, soup.id)
+        assertTrue(m.meals(gid, monday, 7).isEmpty())
     }
 }

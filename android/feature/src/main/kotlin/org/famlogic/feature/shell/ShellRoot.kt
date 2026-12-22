@@ -217,6 +217,8 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
         LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId) }
         org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, active.membershipId)
+        LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
+        org.famlogic.feature.meals.MealsCard(model.meals)
         LaunchedEffect(active.groupId) { model.recipes.open(active.groupId) }
         org.famlogic.feature.recipes.RecipesCard(model.recipes)
         LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
