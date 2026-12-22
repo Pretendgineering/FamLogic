@@ -5038,6 +5038,8 @@ export interface components {
             allDay: boolean;
             recurring: boolean;
             moved: boolean;
+            /** @description Computed from another source (birthdays), not a stored event. It has no event id and cannot be opened, edited, invited to or exported. */
+            derived?: boolean;
         };
         CalendarOccurrences: {
             occurrences: components["schemas"]["CalendarOccurrence"][];

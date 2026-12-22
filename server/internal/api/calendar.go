@@ -351,8 +351,13 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		}
 		out := CalendarOccurrences{Occurrences: make([]CalendarOccurrence, 0, len(list))}
 		for _, i := range list {
+			var derived *bool
+			if i.Derived {
+				t := true
+				derived = &t
+			}
 			out.Occurrences = append(out.Occurrences, CalendarOccurrence{EventId: i.EventID, CalendarId: i.CalendarID, OccurrenceKey: i.OccurrenceKey, Title: i.Title, Notes: i.Notes,
-				Location: i.Location, Zone: i.Zone, Start: i.Start, End: i.End, AllDay: i.AllDay, Recurring: i.Recurring, Moved: i.Moved})
+				Location: i.Location, Zone: i.Zone, Start: i.Start, End: i.End, AllDay: i.AllDay, Recurring: i.Recurring, Moved: i.Moved, Derived: derived})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
