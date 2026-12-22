@@ -10,6 +10,7 @@ object TileCatalog {
         TileInfo("group.summary", "This group", "You are not in a usable group yet", listOf("2x1", "2x2")),
         TileInfo("tasks.mine", "My tasks", "Nothing to do right now", listOf("2x1", "2x2", "4x2")),
         TileInfo("server.health", "This server", "The server's state is not available right now", listOf("2x1", "2x2")),
+        TileInfo("board", "Bulletin Board", "No notices right now", listOf("2x2", "4x2")),
         TileInfo("feed", "Family Feed", "No posts yet", listOf("2x2", "4x2")),
         TileInfo("note", "Note", "Tap to write a note", listOf("2x1", "2x2", "4x2"))
     )

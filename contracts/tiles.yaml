@@ -52,6 +52,17 @@ tiles:
       2x2: Whether the server is fine or how many things need attention, and when the newest backup was made
     empty: The server's state is not available right now
     denied: Only Server Admins see this
+  - id: board
+    label: Bulletin Board
+    module: board
+    sizes: [2x2, 4x2]
+    minimum: 2x2
+    essential:
+      2x2: The most important notice
+      4x2: The most important two notices
+    empty: No notices right now
+    denied: You cannot see the board in this group
+    easy: true
   - id: feed
     label: Family Feed
     module: feed
