@@ -101,7 +101,7 @@ func assignedVia(v string) *ChoreOccurrenceAssignedVia {
 }
 
 func apiOccurrence(o chores.Occurrence) ChoreOccurrence {
-	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), Bonus: bonusPtr(o.Bonus), AssignedVia: assignedVia(o.AssignedVia), SubstituteFor: optional(o.SubstituteFor), Status: ChoreOccurrenceStatus(o.Status),
+	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), Mode: modePtr(o.Mode), Stars: bonusPtr(o.Stars), Bonus: bonusPtr(o.Bonus), AssignedVia: assignedVia(o.AssignedVia), SubstituteFor: optional(o.SubstituteFor), Status: ChoreOccurrenceStatus(o.Status),
 		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt}
 	if o.Completion != nil {
 		c := o.Completion
@@ -553,4 +553,12 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 		}
 		writeJSON(w, http.StatusOK, FairnessMeasure{Measure: FairnessMeasureMeasure(m)})
 	}))
+}
+
+func modePtr(m string) *ChoreOccurrenceMode {
+	if m == "" {
+		return nil
+	}
+	v := ChoreOccurrenceMode(m)
+	return &v
 }
