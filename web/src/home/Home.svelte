@@ -9,6 +9,7 @@
   import { add, compact, move, remove, type Item, type Layout } from './grid';
   import { defaultLayout } from './defaults';
   import { placeStarter } from './starters';
+  import TileGallery from './TileGallery.svelte';
   import { pageLabel, withPageName, MAX_PAGE_NAME } from './pages';
   import { cellAt, describeMove, gridFor, keyStep, pageCount, placement, surfaceFor, type Surface } from './geometry';
   import Clock from './tiles/Clock.svelte';
@@ -307,18 +308,13 @@
     commit(r.layout, 'Tiles packed upward.');
   }
 
-  let addTile = $state('clock');
-  let addSize = $state('2x1');
-  const addSizes = $derived(catalog.find((t) => t.id === addTile)?.sizes ?? []);
-  $effect(() => {
-    if (!addSizes.includes(addSize)) addSize = addSizes[0] ?? '1x1';
-  });
-  function addIt() {
-    const [w, h] = addSize.split('x').map(Number);
-    const n = layout.items.filter((i) => i.tile === addTile).length + 1;
-    const r = add(layout, { id: `${addTile}-${Date.now().toString(36)}${n}`, tile: addTile, w, h });
+  let galleryOpen = $state(false);
+  function addIt(tile: string, size: string) {
+    const [w, h] = size.split('x').map(Number);
+    const n = layout.items.filter((i) => i.tile === tile).length + 1;
+    const r = add(layout, { id: `${tile}-${Date.now().toString(36)}${n}`, tile, w, h });
     if (r.mode === 'refused') { notice = { kind: 'error', text: 'There is no room for that tile.' }; return; }
-    commit(r.layout, `${label(addTile)} added.`);
+    commit(r.layout, `${label(tile)} added.`);
   }
 
   function onPrefs() {
@@ -374,14 +370,11 @@
 
   {#if arranging}
     <div class="adder">
-      <label>Tile
-        <select bind:value={addTile}>{#each addable as t (t.id)}<option value={t.id}>{t.label}</option>{/each}</select>
-      </label>
-      <label>Size
-        <select bind:value={addSize}>{#each addSizes as s (s)}<option value={s}>{s.replace('x', ' by ')}</option>{/each}</select>
-      </label>
-      <Button variant="secondary" onclick={addIt}>Add tile</Button>
+      <Button variant="secondary" onclick={() => (galleryOpen = true)}>Add a tile</Button>
     </div>
+    {#if galleryOpen}
+      <TileGallery tiles={addable} columns={layout.columns} onadd={(t, s) => { galleryOpen = false; addIt(t, s); }} onclose={() => (galleryOpen = false)} />
+    {/if}
   {/if}
 
   {#if arranging && !loading}
@@ -531,10 +524,6 @@
     gap: var(--s3);
     margin-bottom: var(--s3);
     font-size: var(--font-hint);
-  }
-  .adder label {
-    display: grid;
-    gap: var(--s1);
   }
   select {
     font: inherit;

@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 15 (Proposed engineering choices): the tile gallery previews each size from the catalog's descriptions, not live sample data; Today is an optional starter from ordinary tiles. | Spec 06D implementation notes; `contracts/home-templates.yaml` |

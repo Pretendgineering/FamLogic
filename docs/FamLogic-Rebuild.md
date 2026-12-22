@@ -1397,6 +1397,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Built in S10 task 14 (Proposed engineering choices):** named Home pages. A layout can carry `pageNames`, a list of up to 20 names of up to 40 characters by page number; a blank or missing entry reads "Page N". A save that leaves `pageNames` out keeps the stored names, and an empty list clears them. The web Home shows a page selector when there is more than one page, names the page breaks, and offers a Page names section while arranging. Pages are still `row / pageRows`, so every existing layout is unchanged.
 
+**Built in S10 task 15 (Proposed engineering choices):** the **Add a tile** gallery replaces the two drop-downs: every tile that can be added is listed by name with each size drawn to scale on this device's grid, with the catalog's own words for what it shows at that size, and choosing a size adds it. The previews show the catalog's descriptions rather than live sample data. The **Today** starter is an optional template built from ordinary tiles (summary, calendar, my tasks, chores, routines, meals, board); it is never a forced landing screen and leaves out tiles for modules that are off.
+
 
 
 [Decision finder](#decisions)
