@@ -23,6 +23,7 @@ const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHRO
 const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 const page = await (await browser.newContext({ viewport: { width: 390, height: 1600 } })).newPage();
 const recipes = [];
+const timerCalls = [];
 const lines = [];
 page.on('console', (m) => lines.push(m.text()));
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
@@ -32,6 +33,8 @@ await page.route('**/v1/**', (route) => {
   const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
   if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
   if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: ['maintenance', 'recipes', 'meals', 'pantry', 'tools', 'profiles'].map((area) => ({ area, action: 'view', allowed: true, source: 'preset' })) });
+  if (u.pathname === '/v1/groups/g1/timers' && req.method() === 'POST') { timerCalls.push(`CREATE ${req.postDataJSON().durationSecs}`); return json({ id: 'tm1' }, 201); }
+  if (u.pathname === '/v1/groups/g1/timers/tm1/actions/start') { timerCalls.push('START'); return json({ id: 'tm1' }); }
   if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, archived: false, suspended: false, deletionState: '' }] });
   if (u.pathname === '/v1/unread') return json({ counts: {} });
   if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
@@ -56,7 +59,7 @@ await page.fill('dialog input[type="number"]', '2');
 await page.fill('dialog fieldset input[maxlength="160"]', 'Pasta');
 await page.fill('dialog fieldset input[inputmode="decimal"]', '200');
 await page.fill('dialog fieldset input[maxlength="24"]', 'g');
-await page.fill('dialog textarea', 'Boil the water.\nCook the pasta.');
+await page.fill('dialog textarea', 'Boil the water.\nCook the pasta for 10 minutes.');
 await page.click('dialog button:has-text("Save recipe")');
 await page.waitForSelector('.recipes .card >> text=Pasta');
 await page.click('button:has-text("Open Pasta")');
@@ -65,6 +68,20 @@ await page.fill('.recipes .body input[type="number"]', '6');
 await page.dispatchEvent('.recipes .body input[type="number"]', 'change');
 await page.waitForSelector('text=600 g Pasta');
 check(await page.isVisible('text=The saved recipe still serves 2'), 'the preview says the saved recipe is unchanged');
+await page.click('button:has-text("Cook Pasta")');
+await page.waitForSelector('dialog[open] >> text=Step 1 of 2');
+check(await page.isVisible('dialog[open] >> text=Boil the water.'), 'the first step is shown');
+await page.click('dialog[open] button:has-text("Next step")');
+await page.waitForSelector('dialog[open] >> text=Step 2 of 2');
+await page.click('dialog[open] button:has-text("Start a 10 minutes timer")');
+await page.waitForSelector('dialog[open] [role=status] >> text=Started 10 minutes');
+check(timerCalls.join(',') === 'CREATE 600,START', 'the timer was made and started: ' + timerCalls.join(','));
+await page.click('dialog[open] .check input >> nth=0');
+check(await page.isVisible('dialog[open] summary >> text=1 of 1 ready'), 'ticking an ingredient counts it');
+await page.keyboard.press('Escape');
+await page.click('button:has-text("Cook Pasta")');
+await page.waitForSelector('dialog[open] >> text=Step 2 of 2');
+check(await page.isVisible('dialog[open] summary >> text=1 of 1 ready'), 'where you were is kept');
 await browser.close();
 server.close();
 if (failures.length) { console.error(failures.join('\n') + '\n' + lines.join('\n')); process.exit(1); }
