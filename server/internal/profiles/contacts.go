@@ -58,6 +58,8 @@ type Contact struct {
 	Owner        string
 	Notes        string // the reader's own notes; empty unless they wrote this contact
 	HasNotes     bool
+	Photo        string // stored file id of a cropped square photo, or empty
+	PhotoRev     int
 }
 
 // ContactInput is a new or changed contact. Edit uses it whole.
@@ -149,7 +151,7 @@ func contactOf(r records.Record) Contact {
 	return Contact{ID: r.ID, Revision: r.Revision, Name: str(p, "name"), Nickname: str(p, "nickname"), Organization: str(p, "organization"), Title: str(p, "title"),
 		Relationship: str(p, "relationship"), Emergency: p["emergency"] == true, Preferred: str(p, "preferred"), Birthday: str(p, "birthday"),
 		Details: detailsOf(p), Links: strList(p, "links"), Member: str(p, "member"), Audience: r.Audience, Owner: r.OwnerID,
-		Shared: r.Class != records.ClassPrivate && r.Audience.Kind != policy.AudiencePrivate, HasNotes: str(p, "notes_id") != ""}
+		Shared: r.Class != records.ClassPrivate && r.Audience.Kind != policy.AudiencePrivate, HasNotes: str(p, "notes_id") != "", Photo: str(p, "photo"), PhotoRev: int(num(p, "photo_rev"))}
 }
 
 func (s *Service) buildDetails(in []ContactDetail) []any {

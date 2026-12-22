@@ -2372,6 +2372,29 @@ export interface paths {
         patch: operations["editContact"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/contacts/{contactId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a contact a photo, replace it or take it off
+         * @description Crop the photo to a square on the device first, upload it with purpose profile_photo (an image of up to 2 MB), then give its id here. An empty blobId takes the photo off. The replaced file is deleted. Needs the same permission as editing the contact.
+         */
+        put: operations["setContactPhoto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/contacts/{contactId}/audience": {
         parameters: {
             query?: never;
@@ -8192,6 +8215,10 @@ export interface components {
             audience: components["schemas"]["TaskAudience"];
             owner: string;
             hasNotes: boolean;
+            /** @description The stored file id of the cropped square photo, or absent. Fetch it from the blobs endpoint; whoever reads the contact reads it. */
+            photo?: string;
+            /** @description Goes up with each new photo, so a client fetches it once and keeps it until this changes. */
+            photoRevision?: number;
         };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
@@ -17693,6 +17720,78 @@ export interface operations {
                 };
             };
             /** @description Changed since you read it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setContactPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProfilePhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description The contact after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or contact, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The contact changed meanwhile. */
             409: {
                 headers: {
                     [name: string]: unknown;
