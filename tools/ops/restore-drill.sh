@@ -38,6 +38,9 @@ token=$(curl -fs -X POST "localhost:$port/v1/setup" -H 'content-type: applicatio
   -d "{\"username\":\"drill-admin\",\"password\":\"a long drill password\",\"setupPassword\":\"$setup_pw\",\"groupName\":\"Cedar household\",\"deviceName\":\"drill\",\"deviceKind\":\"web\"}" | jq -r .token)
 curl -fs "localhost:$port/v1/groups" -H "authorization: Bearer $token" | grep -o 'Cedar household' | head -1
 
+mkdir -p "$FAMLOGIC_DATA_DIR/vault/Cedar household"
+echo "- milk" >"$FAMLOGIC_DATA_DIR/vault/Cedar household/Groceries.md"
+
 step "old host: backup and recovery kit"
 "$bin" backup --stdout >"$work/household.flbk"
 "$bin" kit export >"$work/kit.json"
@@ -60,4 +63,6 @@ token=$(curl -fs -X POST "localhost:$port/v1/session" -H 'content-type: applicat
 groups=$(curl -fs "localhost:$port/v1/groups" -H "authorization: Bearer $token")
 echo "$groups" | grep -q "Cedar household" || { echo "FAIL: group missing: $groups"; exit 1; }
 echo "found: Cedar household"
+grep -q milk "$work/new/data/vault/Cedar household/Groceries.md" || { echo "FAIL: the vault note did not come back"; exit 1; }
+echo "found: the vault note"
 printf '\nRESTORE DRILL PASSED\n'

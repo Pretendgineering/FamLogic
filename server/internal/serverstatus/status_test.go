@@ -64,7 +64,7 @@ func TestBackupCheckAndRestoreHold(t *testing.T) {
 	if ok, note, _ := s.VerifyNewest(ctx); ok || note == "" {
 		t.Fatal("checked a backup that does not exist")
 	}
-	p, err := backup.CreateInDir(ctx, s.DB, s.Backup, s.Layout.Backups, time.Now())
+	p, err := backup.CreateInDir(ctx, s.DB, s.Backup, s.Layout.Backups, time.Now(), backup.Sources{})
 	if err != nil {
 		t.Fatal(err)
 	}

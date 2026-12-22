@@ -196,7 +196,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
 	if cfg.BackupKeep > 0 {
-		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
+		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
