@@ -1,0 +1,13 @@
+# Map, places and fences (S19). Values are Proposed: adults make shared places and everyone but
+# friends keeps their own. Who may see whom is not here; location sharing is each person's own
+# setting per group (06F), never a role.
+id: map
+label: "Map and places"
+order: 130
+actions: [view, create_personal, create_shared, edit_shared, manage_area]
+grants:
+  adult: [view, create_personal, create_shared, edit_shared]
+  teenager: [view, create_personal]
+  older_child: [view, create_personal]
+  younger_child: [view, create_personal]
+  grandparent: [view, create_personal]

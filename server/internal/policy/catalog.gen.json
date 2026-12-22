@@ -438,6 +438,17 @@
         "edit_shared",
         "manage_area"
       ]
+    },
+    {
+      "id": "map",
+      "label": "Map and places",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "edit_shared",
+        "manage_area"
+      ]
     }
   ],
   "presets": [
@@ -637,6 +648,12 @@
           "create_personal",
           "create_shared",
           "edit_shared"
+        ],
+        "map": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_shared"
         ]
       }
     },
@@ -764,6 +781,10 @@
         "progress": [
           "view",
           "create_personal"
+        ],
+        "map": [
+          "view",
+          "create_personal"
         ]
       }
     },
@@ -864,6 +885,10 @@
         "progress": [
           "view",
           "create_personal"
+        ],
+        "map": [
+          "view",
+          "create_personal"
         ]
       }
     },
@@ -936,6 +961,10 @@
           "view"
         ],
         "progress": [
+          "view",
+          "create_personal"
+        ],
+        "map": [
           "view",
           "create_personal"
         ]
@@ -1038,6 +1067,10 @@
           "view"
         ],
         "progress": [
+          "view",
+          "create_personal"
+        ],
+        "map": [
           "view",
           "create_personal"
         ]
