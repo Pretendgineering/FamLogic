@@ -7347,6 +7347,18 @@ type WakeStateState string
 // WakeStateSymbol defines model for WakeState.Symbol.
 type WakeStateSymbol string
 
+// GetDisplayCalendarParams defines parameters for GetDisplayCalendar.
+type GetDisplayCalendarParams struct {
+	From time.Time `form:"from" json:"from"`
+	To   time.Time `form:"to" json:"to"`
+}
+
+// GetDisplayMealsParams defines parameters for GetDisplayMeals.
+type GetDisplayMealsParams struct {
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+	Days *int    `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // UploadBlobParams defines parameters for UploadBlob.
 type UploadBlobParams struct {
 	// Purpose What the owning module calls the file, such as profile_photo or document (lower case letters, digits and underscores).

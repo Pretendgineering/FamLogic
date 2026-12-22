@@ -16023,6 +16023,103 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/calendar/occurrences:
+    get:
+      operationId: getDisplayCalendar
+      summary: What the household calendar shows on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show
+        the calendar. Holds events shared with the whole group, with the title
+        and time only: notes and place are always empty, and private or
+        selected-people events never appear. At most 62 days.
+      tags: [display]
+      security:
+        - displayAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarOccurrences'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show the calendar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/meals:
+    get:
+      operationId: getDisplayMeals
+      summary: The meal plan on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show
+        the meal plan. Holds the day, slot, title and servings; recipe links and
+        who cooks are left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show the meal plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/displays/{displayId}/pairing:
     parameters:
       - name: groupId

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -105,6 +106,45 @@ func (s *Service) Occurrences(ctx context.Context, a Actor, from, to time.Time) 
 		}
 	}
 	out = append(out, s.birthdayInstances(ctx, a, from, to)...)
+	sort.SliceStable(out, func(i, j int) bool {
+		if !out[i].Start.Equal(out[j].Start) {
+			return out[i].Start.Before(out[j].Start)
+		}
+		return out[i].EventID < out[j].EventID
+	})
+	return out, nil
+}
+
+// ScreenInstances lists what a shared screen may show in [from, to): events on
+// the household's own shared calendar, never a private or selected-people
+// event, and with notes and place removed so only the title and time reach a
+// wall. It runs with no account, so the caller must already have checked that
+// the screen may show the calendar. A window is at most 62 days.
+func (s *Service) ScreenInstances(ctx context.Context, groupID string, from, to time.Time) ([]Instance, error) {
+	if !from.Before(to) || to.Sub(from) > 62*24*time.Hour {
+		return nil, fmt.Errorf("%w: ask for a window of up to 62 days", ErrBad)
+	}
+	recs, err := s.Records.ListUnfiltered(ctx, groupID, Family)
+	if err != nil {
+		return nil, err
+	}
+	var out []Instance
+	for _, r := range recs {
+		if str(r.Payload, "kind") != kindEvent || r.Class == records.ClassPrivate || r.Audience.Kind != policy.AudienceEveryone {
+			continue
+		}
+		inst, err := eventOf(r).instances(from, to)
+		if err != nil {
+			continue
+		}
+		out = append(out, inst...)
+		if len(out) > maxInstances {
+			return nil, fmt.Errorf("%w: too many events in that window", ErrBad)
+		}
+	}
+	for i := range out {
+		out[i].Notes, out[i].Location = "", ""
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if !out[i].Start.Equal(out[j].Start) {
 			return out[i].Start.Before(out[j].Start)
