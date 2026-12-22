@@ -717,7 +717,10 @@ class ServerRoundTripTest {
             TileItem("e", "calendar", 2, 2, 2, 0, mapOf("days" to "30", "source" to mapOf("mode" to "all"))),
             TileItem("n", "note", 2, 1, 0, 1, mapOf("text" to "Bins on Tuesday")),
         ))
-        b.saveHome(gid, Surface.Phone, UiMode.Standard, v2, withSettings)
+        val v3 = b.saveHome(gid, Surface.Phone, UiMode.Standard, v2, withSettings.withPageName(0, "Mornings").withPageName(1, "Evenings"))
+        assertEquals(listOf("Mornings", "Evenings"), b.home(gid, Surface.Phone, UiMode.Standard)!!.grid.pageNames)
+        b.saveHome(gid, Surface.Phone, UiMode.Standard, v3, withSettings)
+        assertEquals(emptyList<String>(), b.home(gid, Surface.Phone, UiMode.Standard)!!.grid.pageNames)
         val got = b.home(gid, Surface.Phone, UiMode.Standard)!!.grid.items.associateBy { it.id }
         assertEquals(mapOf<String, Any>("hour24" to true), got.getValue("c").settings)
         assertEquals("30", got.getValue("e").settings["days"])

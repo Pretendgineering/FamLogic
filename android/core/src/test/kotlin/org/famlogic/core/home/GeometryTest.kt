@@ -26,4 +26,16 @@ class GeometryTest {
     @Test fun everyTileInTheCatalogHasWordsForWhenItIsEmpty() {
         for (t in TileCatalog.tiles) assert(t.label.isNotBlank() && t.empty.isNotBlank())
     }
+
+    @Test fun `a page reads Page N until it is named, and a blank name unnames it`() {
+        val g = HomeGrid(4, 4, emptyList())
+        assertEquals("Page 2", g.pageLabel(1))
+        val named = g.withPageName(1, "  Evenings ")
+        assertEquals(listOf("", "Evenings"), named.pageNames)
+        assertEquals("Evenings", named.pageLabel(1))
+        assertEquals("Page 1", named.pageLabel(0))
+        assertEquals(emptyList<String>(), named.withPageName(1, " ").pageNames)
+        assertEquals("a".repeat(HomeGrid.MAX_PAGE_NAME), g.withPageName(0, "a".repeat(60)).pageNames.single())
+        assertEquals(g, g.withPageName(HomeGrid.MAX_PAGE_NAMES, "x"))
+    }
 }

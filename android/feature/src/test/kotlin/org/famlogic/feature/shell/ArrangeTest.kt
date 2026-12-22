@@ -10,9 +10,11 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
@@ -149,7 +151,8 @@ class ArrangeTest {
     @Test fun addingATileAndUndo() {
         val m = start(backend())
         arrange()
-        rule.onNodeWithText("Add").performScrollTo().performClick()
+        rule.onNodeWithText("Add a tile").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Add Clock, 1 by 1: The time").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(3, (m.homeState.value as org.famlogic.core.home.HomeState.Ready).grid.items.size)
         rule.onNodeWithText("Undo").performScrollTo().performClick()
@@ -173,5 +176,16 @@ class ArrangeTest {
         assertEquals(2, (m.homeState.value as org.famlogic.core.home.HomeState.Ready).grid.items.size)
         assertEquals(1, b.saves.size)
         rule.onNodeWithText("Start from").assertDoesNotExist()
+    }
+
+    @Test fun pagesCanBeNamedAndShowTheirNames() {
+        val m = start(backend())
+        arrange()
+        rule.onNodeWithContentDescription("Name for page 1").performScrollTo().performTextReplacement("Mornings")
+        rule.waitForIdle()
+        assertEquals(listOf("Mornings"), (m.homeState.value as org.famlogic.core.home.HomeState.Ready).grid.pageNames)
+        rule.onNodeWithContentDescription("Name for page 1").performTextReplacement("")
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), (m.homeState.value as org.famlogic.core.home.HomeState.Ready).grid.pageNames)
     }
 }

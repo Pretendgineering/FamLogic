@@ -157,7 +157,7 @@ class ApiBackend(
             HomeApi.SurfaceGetHome.entries.first { it.value == surface.id },
             HomeApi.ModeGetHome.entries.first { it.value == mode.id },
         )
-        SavedHome(r.version, r.managed, HomeGrid(r.columns, r.pageRows, r.items.map { TileItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.orEmpty()) }))
+        SavedHome(r.version, r.managed, HomeGrid(r.columns, r.pageRows, r.items.map { TileItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.orEmpty()) }, r.pageNames.orEmpty()))
     } catch (e: ClientException) {
         if (e.statusCode == 404) null else throw ShellProblem(ApiProblem.message(e))
     } catch (e: IOException) {
@@ -169,7 +169,7 @@ class ApiBackend(
             groupId,
             HomeApi.SurfacePutHome.entries.first { it.value == surface.id },
             HomeApi.ModePutHome.entries.first { it.value == mode.id },
-            SaveHomeRequest(baseVersion, grid.columns, grid.pageRows, grid.items.map { HomeItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.ifEmpty { null }) }),
+            SaveHomeRequest(baseVersion, grid.columns, grid.pageRows, grid.items.map { HomeItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.ifEmpty { null }) }, pageNames = grid.pageNames),
         ).version
     } catch (e: ClientException) {
         throw when (e.statusCode) {

@@ -49,6 +49,11 @@ import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamField
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,15 +139,25 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
     }
     state.notice?.let { FamBanner(if (it.error) BannerKind.Error else BannerKind.Info, it.text) }
     if (state.choosing) StarterPicker(state, editor)
+    val pages = state.shown.pages
+    val pageTops = remember(pages) { List(pages) { BringIntoViewRequester() } }
+    val toPage = rememberCoroutineScope()
+    if (!state.choosing && pages > 1) {
+        // Jump to a page by its name; the page tops are plain targets in the grid, so this works the same by touch and by screen reader.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.semantics { contentDescription = "Home pages" }) {
+            for (p in 0 until pages) FamButton(state.shown.pageLabel(p), { toPage.launch { pageTops[p].bringIntoView() } }, kind = ButtonKind.Secondary)
+        }
+    }
     if (state.arranging) {
         FamText(HOLD_HINT, style = FamTextStyle.Hint, color = Fam.colors.muted)
-        AddTile(editor)
+        TileGallery(state, editor)
+        PageNames(state, editor)
         TileSettings(state, editor)
     }
     if (state.shown.items.isEmpty() && !state.choosing) {
         FamText("Your Home is empty on purpose. Choose Arrange to add tiles.", color = Fam.colors.muted)
     } else {
-        TileGrid(state, editor, group, unread, mine, feed, onOpenFeed, board, onOpenBoard)
+        TileGrid(state, editor, group, unread, mine, feed, onOpenFeed, board, onOpenBoard, pageTops)
     }
     // Spoken, not shown: what just happened, for screen readers.
     if (state.announce.isNotEmpty()) {
@@ -196,24 +211,57 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
     }
 }
 
+/** The width of the mock Home each size is drawn on, so previews keep this device's proportions. */
+private val MOCK_WIDTH = 192.dp
+
+/** Every tile that can be added, each size drawn to scale on this device's grid with what it shows there. Choosing a size adds the tile. */
 @Composable
-private fun AddTile(editor: HomeEditor) {
-    var tile by rememberSaveable { mutableStateOf(addable.first().id) }
-    var size by rememberSaveable { mutableStateOf(addable.first().sizes.first()) }
-    val sizes = addable.first { it.id == tile }.sizes
-    if (size !in sizes) size = sizes.first()
+private fun TileGallery(state: HomeState.Ready, editor: HomeEditor) {
+    val columns = state.grid.columns
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (!open) {
+        FamButton("Add a tile", { open = true }, kind = ButtonKind.Secondary)
+        return
+    }
     FamCard(title = "Add a tile") {
-        for (t in addable) FamChoice(t.label, t.id == tile, { tile = t.id })
-        FamText("Size (columns by rows)", color = Fam.colors.muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            for (s in sizes) FamButton(s, { size = s }, kind = if (s == size) ButtonKind.Primary else ButtonKind.Secondary)
+        FamText("Each size is drawn to scale on this device's grid, $columns columns wide. Choose one to add it.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        for (t in addable.sortedBy { it.label.lowercase() }) {
+            FamText(t.label, weight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
+                for (size in t.sizes) {
+                    val (w, h) = size.split("x").map(String::toInt)
+                    val cell = MOCK_WIDTH / maxOf(columns, 1)
+                    val shows = t.essential[size] ?: t.label
+                    val words = size.replace("x", " by ")
+                    val shape = RoundedCornerShape(Fam.radius("tile"))
+                    Column(
+                        Modifier.clickable(role = Role.Button, onClickLabel = "Add") { open = false; editor.add(t.id, size) }.semantics(mergeDescendants = true) { contentDescription = "Add ${t.label}, $words: $shows" },
+                        verticalArrangement = Arrangement.spacedBy(Fam.space(1)),
+                    ) {
+                        Box(Modifier.width(cell * w).height(cell * h).background(Fam.colors.surface, shape).border(1.dp, Fam.colors.line, shape).padding(Fam.space(1))) {
+                            FamText(shows, style = FamTextStyle.Hint, color = Fam.colors.muted)
+                        }
+                        FamText(words, style = FamTextStyle.Hint, color = Fam.colors.muted)
+                    }
+                }
+            }
         }
-        FamButton("Add", { editor.add(tile, size) })
+        FamButton("Close", { open = false }, kind = ButtonKind.Secondary)
+    }
+}
+
+/** Optional names for the Home's pages; an empty name means "Page N". */
+@Composable
+private fun PageNames(state: HomeState.Ready, editor: HomeEditor) {
+    FamCard(title = "Page names") {
+        for (p in 0 until minOf(state.grid.pages, HomeGrid.MAX_PAGE_NAMES)) {
+            FamField("Name for page ${p + 1}", state.grid.pageNames.getOrNull(p).orEmpty(), { editor.renamePage(p, it) }, placeholder = "Page ${p + 1}")
+        }
     }
 }
 
 @Composable
-private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit) {
+private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit, pageTops: List<BringIntoViewRequester>) {
     val grid = state.shown
     val arranging = state.arranging
     val density = LocalDensity.current
@@ -229,7 +277,8 @@ private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMem
         val geoNow by rememberUpdatedState(geo)
 
         Box(Modifier.fillMaxWidth().height(total)) {
-            for (p in 1 until grid.pages) PageBreak(p + 1, Modifier.offset(y = (pageH + PAGE_BREAK) * p - PAGE_BREAK))
+            for (p in 0 until grid.pages) pageTops.getOrNull(p)?.let { Box(Modifier.offset(y = (pageH + PAGE_BREAK) * p).size(1.dp).bringIntoViewRequester(it)) }
+            for (p in 1 until grid.pages) PageBreak(grid.pageLabel(p), Modifier.offset(y = (pageH + PAGE_BREAK) * p - PAGE_BREAK))
             for (item in grid.items) key(item.id) {
                 val page = item.row / grid.pageRows
                 val isDragged = drag?.id == item.id
@@ -340,12 +389,12 @@ private fun Placeholder() {
     Box(Modifier.fillMaxSize().background(c.accentSoft, shape).border(2.dp, c.accent, shape))
 }
 
-/** A still line with the page number, so it is clear there is more past the edge without anything moving. */
+/** A still line with the page's name (or number), so it is clear there is more past the edge without anything moving. */
 @Composable
-private fun PageBreak(number: Int, modifier: Modifier) {
+private fun PageBreak(name: String, modifier: Modifier) {
     Box(modifier.fillMaxWidth().height(PAGE_BREAK), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxWidth().height(2.dp).background(Fam.colors.line))
-        FamText("Page $number", style = FamTextStyle.Hint, color = Fam.colors.muted, modifier = Modifier.background(Fam.colors.bg).padding(horizontal = Fam.space(2)))
+        FamText(name, style = FamTextStyle.Hint, color = Fam.colors.muted, modifier = Modifier.background(Fam.colors.bg).padding(horizontal = Fam.space(2)))
     }
 }
 
