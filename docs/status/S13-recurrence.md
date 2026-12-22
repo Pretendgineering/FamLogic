@@ -1,0 +1,1 @@
+| S13 Recurrence | Approved by Taylor 21 December 2026, done (issue 133): task 1 RRULE engine in named time zones (PR 142) done; task 2 job table, leases, catch-up and the scheduler loop (PR 145) done; task 3 TIME-01 simulations through the engine (this PR). Nothing uses the engine yet: chores (S14), routines (S15), tools (S16) and calendar (S17) register handlers | |
