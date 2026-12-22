@@ -355,6 +355,30 @@ func (e ChoreEntryAction) Valid() bool {
 	}
 }
 
+// Defines values for ChoreFairnessMeasure.
+const (
+	ChoreFairnessMeasureCount   ChoreFairnessMeasure = "count"
+	ChoreFairnessMeasureMinutes ChoreFairnessMeasure = "minutes"
+	ChoreFairnessMeasureStars   ChoreFairnessMeasure = "stars"
+	ChoreFairnessMeasureWeight  ChoreFairnessMeasure = "weight"
+)
+
+// Valid indicates whether the value is a known member of the ChoreFairnessMeasure enum.
+func (e ChoreFairnessMeasure) Valid() bool {
+	switch e {
+	case ChoreFairnessMeasureCount:
+		return true
+	case ChoreFairnessMeasureMinutes:
+		return true
+	case ChoreFairnessMeasureStars:
+		return true
+	case ChoreFairnessMeasureWeight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoreOccurrenceAssignedVia.
 const (
 	ChoreOccurrenceAssignedViaClaim    ChoreOccurrenceAssignedVia = "claim"
@@ -691,6 +715,30 @@ func (e EditTaskRequestPriority) Valid() bool {
 	case EditTaskRequestPriorityNormal:
 		return true
 	case EditTaskRequestPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FairnessMeasureMeasure.
+const (
+	FairnessMeasureMeasureCount   FairnessMeasureMeasure = "count"
+	FairnessMeasureMeasureMinutes FairnessMeasureMeasure = "minutes"
+	FairnessMeasureMeasureStars   FairnessMeasureMeasure = "stars"
+	FairnessMeasureMeasureWeight  FairnessMeasureMeasure = "weight"
+)
+
+// Valid indicates whether the value is a known member of the FairnessMeasureMeasure enum.
+func (e FairnessMeasureMeasure) Valid() bool {
+	switch e {
+	case FairnessMeasureMeasureCount:
+		return true
+	case FairnessMeasureMeasureMinutes:
+		return true
+	case FairnessMeasureMeasureStars:
+		return true
+	case FairnessMeasureMeasureWeight:
 		return true
 	default:
 		return false
@@ -1150,6 +1198,30 @@ func (e TaskEntryAction) Valid() bool {
 	}
 }
 
+// Defines values for GetChoreFairnessParamsMeasure.
+const (
+	GetChoreFairnessParamsMeasureCount   GetChoreFairnessParamsMeasure = "count"
+	GetChoreFairnessParamsMeasureMinutes GetChoreFairnessParamsMeasure = "minutes"
+	GetChoreFairnessParamsMeasureStars   GetChoreFairnessParamsMeasure = "stars"
+	GetChoreFairnessParamsMeasureWeight  GetChoreFairnessParamsMeasure = "weight"
+)
+
+// Valid indicates whether the value is a known member of the GetChoreFairnessParamsMeasure enum.
+func (e GetChoreFairnessParamsMeasure) Valid() bool {
+	switch e {
+	case GetChoreFairnessParamsMeasureCount:
+		return true
+	case GetChoreFairnessParamsMeasureMinutes:
+		return true
+	case GetChoreFairnessParamsMeasureStars:
+		return true
+	case GetChoreFairnessParamsMeasureWeight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListChoreOccurrencesParamsTab.
 const (
 	ListChoreOccurrencesParamsTabDone ListChoreOccurrencesParamsTab = "done"
@@ -1556,6 +1628,20 @@ type ChoreEntry struct {
 // ChoreEntryAction defines model for ChoreEntry.Action.
 type ChoreEntryAction string
 
+// ChoreFairness defines model for ChoreFairness.
+type ChoreFairness struct {
+	// From Monday of the week
+	From    string               `json:"from"`
+	Measure ChoreFairnessMeasure `json:"measure"`
+	Members []ChoreShare         `json:"members"`
+
+	// To The next Monday
+	To string `json:"to"`
+}
+
+// ChoreFairnessMeasure defines model for ChoreFairness.Measure.
+type ChoreFairnessMeasure string
+
 // ChoreOccurrence defines model for ChoreOccurrence.
 type ChoreOccurrence struct {
 	AssignedVia *ChoreOccurrenceAssignedVia `json:"assignedVia,omitempty"`
@@ -1615,8 +1701,17 @@ type ChoreSettings struct {
 	ChoreId         *string     `json:"choreId,omitempty"`
 	DueAfterMinutes *int        `json:"dueAfterMinutes,omitempty"`
 
+	// EffortMinutes Estimated minutes, used by the fairness view.
+	EffortMinutes *int `json:"effortMinutes,omitempty"`
+
+	// EffortWeight Weight for the fairness view. Default 1.
+	EffortWeight *int `json:"effortWeight,omitempty"`
+
 	// FallbackAfterMinutes Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never.
 	FallbackAfterMinutes *int `json:"fallbackAfterMinutes,omitempty"`
+
+	// InSeason Whether the chore is in season now.
+	InSeason *bool `json:"inSeason,omitempty"`
 
 	// Members Who may do it. Fixed takes exactly one; individual makes one copy for each.
 	Members            []string          `json:"members"`
@@ -1629,6 +1724,12 @@ type ChoreSettings struct {
 
 	// Rule RFC 5545 repeat rule.
 	Rule string `json:"rule"`
+
+	// SeasonFrom Start of a yearly active range as month-day such as 06-01, in the chore's time zone. Give both ends or neither. The range may wrap the new year. Out-of-season runs are not made and history stays.
+	SeasonFrom *string `json:"seasonFrom,omitempty"`
+
+	// SeasonTo End of the range, inclusive, as month-day such as 08-31.
+	SeasonTo *string `json:"seasonTo,omitempty"`
 
 	// SkipUnavailable Pass over a member who is away on the occurrence's date. Default true.
 	SkipUnavailable *bool `json:"skipUnavailable,omitempty"`
@@ -1652,6 +1753,22 @@ type ChoreSettingsAdvance string
 
 // ChoreSettingsMode defines model for ChoreSettings.Mode.
 type ChoreSettingsMode string
+
+// ChoreShare defines model for ChoreShare.
+type ChoreShare struct {
+	// Assigned Occurrences named to them that week with skipped ones left out
+	Assigned      int `json:"assigned"`
+	AvailableDays int `json:"availableDays"`
+	Completed     int `json:"completed"`
+
+	// ExcusedDays Days away that are not counted against them
+	ExcusedDays int    `json:"excusedDays"`
+	MemberId    string `json:"memberId"`
+	Missed      int    `json:"missed"`
+
+	// Value What they did in the chosen measure
+	Value int `json:"value"`
+}
 
 // ChoreSubstituteRequest defines model for ChoreSubstituteRequest.
 type ChoreSubstituteRequest struct {
@@ -1921,6 +2038,14 @@ type Error struct {
 	// Error A plain-words reason.
 	Error string `json:"error"`
 }
+
+// FairnessMeasure defines model for FairnessMeasure.
+type FairnessMeasure struct {
+	Measure FairnessMeasureMeasure `json:"measure"`
+}
+
+// FairnessMeasureMeasure defines model for FairnessMeasure.Measure.
+type FairnessMeasureMeasure string
 
 // GrantChange defines model for GrantChange.
 type GrantChange struct {
@@ -2670,6 +2795,18 @@ type GroupChangesParams struct {
 	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetChoreFairnessParams defines parameters for GetChoreFairness.
+type GetChoreFairnessParams struct {
+	// Week Any date in the week, as YYYY-MM-DD. Default this week.
+	Week *string `form:"week,omitempty" json:"week,omitempty"`
+
+	// Measure Default is the group's choice.
+	Measure *GetChoreFairnessParamsMeasure `form:"measure,omitempty" json:"measure,omitempty"`
+}
+
+// GetChoreFairnessParamsMeasure defines parameters for GetChoreFairness.
+type GetChoreFairnessParamsMeasure string
+
 // ListChoreOccurrencesParams defines parameters for ListChoreOccurrences.
 type ListChoreOccurrencesParams struct {
 	Tab  ListChoreOccurrencesParamsTab `form:"tab" json:"tab"`
@@ -2763,6 +2900,9 @@ type SetCalendarSharingJSONRequestBody = CalendarSharing
 
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
+
+// SetChoreFairnessMeasureJSONRequestBody defines body for SetChoreFairnessMeasure for application/json ContentType.
+type SetChoreFairnessMeasureJSONRequestBody = FairnessMeasure
 
 // CompleteChoreOccurrenceJSONRequestBody defines body for CompleteChoreOccurrence for application/json ContentType.
 type CompleteChoreOccurrenceJSONRequestBody = CompleteChoreRequest
