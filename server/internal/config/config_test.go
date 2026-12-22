@@ -76,3 +76,29 @@ func TestSetupPassword(t *testing.T) {
 		t.Fatal("the setup password reached JSON")
 	}
 }
+
+func TestBackupKeep(t *testing.T) {
+	base := map[string]string{EnvDataDir: "/d", EnvKeyDir: "/k"}
+	get := func(extra string) (Config, error) {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		if extra != "" {
+			m[EnvBackupKeep] = extra
+		}
+		return Load(func(k string) string { return m[k] })
+	}
+	if c, err := get(""); err != nil || c.BackupKeep != DefaultBackupKeep {
+		t.Fatalf("default: %v %v", c.BackupKeep, err)
+	}
+	if c, err := get("0"); err != nil || c.BackupKeep != 0 {
+		t.Fatalf("zero turns it off: %v %v", c.BackupKeep, err)
+	}
+	if _, err := get("-1"); err == nil {
+		t.Fatal("a negative number was accepted")
+	}
+	if _, err := get("lots"); err == nil {
+		t.Fatal("text was accepted")
+	}
+}

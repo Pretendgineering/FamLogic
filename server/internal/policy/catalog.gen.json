@@ -171,6 +171,21 @@
       ]
     },
     {
+      "id": "profiles",
+      "label": "Profiles",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "share",
+        "manage_area"
+      ]
+    },
+    {
       "id": "rewards",
       "label": "Rewards and stars",
       "actions": [
@@ -255,6 +270,16 @@
           "delete_own",
           "restore"
         ],
+        "profiles": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "delete_shared",
+          "restore",
+          "share"
+        ],
         "rewards": [
           "view",
           "view_all",
@@ -319,6 +344,10 @@
           "delete_own",
           "restore"
         ],
+        "profiles": [
+          "view",
+          "edit_own"
+        ],
         "rewards": [
           "view",
           "request"
@@ -364,6 +393,10 @@
           "view",
           "complete"
         ],
+        "profiles": [
+          "view",
+          "edit_own"
+        ],
         "rewards": [
           "view",
           "request"
@@ -399,6 +432,9 @@
           "view",
           "complete"
         ],
+        "profiles": [
+          "view"
+        ],
         "rewards": [
           "view",
           "request"
@@ -432,6 +468,10 @@
           "edit_own",
           "delete_own",
           "restore"
+        ],
+        "profiles": [
+          "view",
+          "edit_own"
         ],
         "rewards": [
           "view",
