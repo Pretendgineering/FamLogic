@@ -8,6 +8,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import { allowed } from '../chores/stars';
+  import Guided from './Guided.svelte';
   import RoutineSetup from './RoutineSetup.svelte';
   import { currentStep, helpLine, progress, runNote, stepTime, whenLine } from './labels';
 
@@ -21,6 +22,18 @@
   let error = $state('');
   let busy = $state('');
   let editing = $state<Routine | 'new' | null>(null);
+  let guidedId = $state<string | null>(null);
+  const guided = $derived(runs.find((r) => r.id === guidedId));
+
+  // "Done for today": an optional, still message when a routine of mine is finished. It is off until
+  // a person turns it on, kept on this device only, never covers anything and is dismissed in one tap.
+  const celebrateKey = 'famlogic.doneForToday';
+  let celebrate = $state(localStorage.getItem(celebrateKey) === 'on');
+  let finished = $state('');
+  const setCelebrate = (on: boolean) => {
+    celebrate = on;
+    localStorage.setItem(celebrateKey, on ? 'on' : 'off');
+  };
 
   const names = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
   const me = $derived(group.membershipId);
@@ -63,7 +76,11 @@
       await load();
     }
   }
-  const tick = (r: RoutineRun, pos: number, done: boolean) => act(r.id + pos, () => (done ? api.undoRoutineStep(group.groupId, r.id, pos) : api.completeRoutineStep(group.groupId, r.id, pos)));
+  const tick = async (r: RoutineRun, pos: number, done: boolean) => {
+    await act(r.id + pos, () => (done ? api.undoRoutineStep(group.groupId, r.id, pos) : api.completeRoutineStep(group.groupId, r.id, pos)));
+    const now = runs.find((x) => x.id === r.id);
+    if (!done && celebrate && r.memberId === me && now && progress(now).done === progress(now).total) finished = r.title;
+  };
   const asked = (r: RoutineRun, pos: number) => (r.help ?? []).filter((h) => h.position === pos).map((h) => h.kind);
 </script>
 
@@ -72,6 +89,12 @@
   {#if loading}
     <Skeleton lines={3} />
   {:else}
+    {#if finished}
+      <div class="done" role="status">
+        <span>Done for today: {finished}</span>
+        <Button variant="secondary" onclick={() => (finished = '')}>Dismiss</Button>
+      </div>
+    {/if}
     <h3>Going on now</h3>
     {#if runs.length === 0}
       <EmptyState what="Nothing is running. Start a routine below, or wait for its time." />
@@ -111,6 +134,9 @@
                 <Button variant="secondary" disabled={asked(r, currentStep(r)!.position).includes('more_time')} onclick={() => act('t' + r.id, () => api.askRoutineHelp(group.groupId, r.id, currentStep(r)!.position, 'more_time'))}>{asked(r, currentStep(r)!.position).includes('more_time') ? 'More time asked for' : 'Ask for more time'}</Button>
                 <Button variant="secondary" disabled={asked(r, currentStep(r)!.position).includes('help')} onclick={() => act('h' + r.id, () => api.askRoutineHelp(group.groupId, r.id, currentStep(r)!.position, 'help'))}>{asked(r, currentStep(r)!.position).includes('help') ? 'Help asked for' : 'Ask for help'}</Button>
               </div>
+            {/if}
+            {#if !r.closedAt && r.memberId === me && currentStep(r)}
+              <div class="acts"><Button variant="secondary" onclick={() => (guidedId = r.id)}>One step at a time</Button></div>
             {/if}
             {#if !r.closedAt}
               <div class="acts"><Button variant="secondary" busy={busy === 'e' + r.id} onclick={() => act('e' + r.id, () => api.endRoutineRun(group.groupId, r.id))}>End this routine</Button></div>
@@ -156,8 +182,20 @@
       </ul>
     {/if}
     {#if canManage}<div class="acts"><Button onclick={() => (editing = 'new')}>New routine</Button></div>{/if}
+    <label class="pref"><input type="checkbox" checked={celebrate} onchange={(e) => setCelebrate(e.currentTarget.checked)} /> Show a message on this device when I finish a routine</label>
   {/if}
 </section>
+
+{#if guided}
+  <Guided
+    run={guided}
+    busy={busy.startsWith(guided.id)}
+    asked={(pos, kind) => (asked(guided, pos) as string[]).includes(kind)}
+    ondone={(pos) => void tick(guided, pos, false)}
+    onask={(pos, kind) => void act('g' + guided.id, () => api.askRoutineHelp(group.groupId, guided.id, pos, kind))}
+    onclose={() => (guidedId = null)}
+  />
+{/if}
 
 {#if editing}
   <RoutineSetup {api} {group} {members} routine={editing === 'new' ? null : editing} ondone={() => { editing = null; void load(); }} onclose={() => (editing = null)} />
@@ -179,5 +217,8 @@
   .step.now { border-width: 2px; border-color: var(--c-text); }
   .step.done .text { text-decoration: line-through; }
   .pic { font-size: 2rem; width: 2.5rem; text-align: center; }
+  .done { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; border: 2px solid var(--c-text); border-radius: var(--r-tile); padding: var(--s2) var(--s3); font-weight: 600; }
+  .pref { display: flex; gap: var(--s2); align-items: center; min-height: var(--control-min); }
+  .pref input { width: var(--control-min); height: var(--control-min); }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
 </style>

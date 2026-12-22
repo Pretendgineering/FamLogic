@@ -66,6 +66,8 @@ await page.route('**/v1/**', (route) => {
   if (rest === 'rt1/start') return json({ ...run, id: 'rr2', source: 'manual' }, 201);
   return route.abort();
 });
+run.steps[1].durationKind = 'suggested';
+run.steps[1].durationSecs = 2;
 await page.goto(base + '#/tasks');
 await page.getByRole('tab', { name: 'Routines' }).click();
 await page.waitForSelector('.routines .run');
@@ -87,6 +89,18 @@ await routines.getByRole('button', { name: 'Give 2 more minutes' }).click();
 await page.waitForFunction(() => !document.querySelector('.routines')?.innerText.includes('Waiting for a grown-up'));
 check(calls.includes('POST help/h1/answer'), 'answering did not reach the server');
 
+// Guided: one step at a time with a clock. Time up finishes nothing; the person finishes the step.
+await routines.getByLabel('Show a message on this device when I finish a routine').check();
+await routines.getByRole('button', { name: 'One step at a time' }).click();
+await page.waitForSelector('dialog[open] .text >> text=Pajamas on');
+await page.waitForSelector('dialog[open] >> text=The time is up');
+check((await routines.innerText()).includes('1 of 2 done'), 'time up must not finish the step');
+await page.locator('dialog[open]').getByRole('button', { name: 'Done: Pajamas on' }).click();
+await page.waitForSelector('dialog[open] >> text=Every step is done');
+await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+await page.waitForSelector('.routines .done >> text=Done for today: Bedtime');
+await page.getByRole('button', { name: 'Dismiss' }).click();
+check(!(await routines.innerText()).includes('Done for today'), 'the message was not dismissed');
 await routines.getByRole('button', { name: 'Start Bedtime' }).click();
 await page.waitForFunction(() => true);
 check(calls.includes('POST rt1/start'), 'start did not reach the server');
