@@ -4648,7 +4648,9 @@ type SetupResponse struct {
 
 // SetupStatus defines model for SetupStatus.
 type SetupStatus struct {
-	NeedsSetup bool `json:"needsSetup"`
+	// Demo True on a demo server (made-up family, wiped at every start, nothing sent out). The web app shows a banner.
+	Demo       *bool `json:"demo,omitempty"`
+	NeedsSetup bool  `json:"needsSetup"`
 
 	// SetupEnabled False when the server has no setup password, so setup is turned off until its operator sets one. Clients show that instead of the setup form.
 	SetupEnabled bool `json:"setupEnabled"`
