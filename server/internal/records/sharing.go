@@ -183,7 +183,9 @@ func (s *Service) SetShares(ctx context.Context, a Actor, id string, rules []Sha
 		}
 		sort.Strings(viewers)
 		aud, class := policy.Audience{Kind: policy.AudiencePrivate}, r.class
-		if len(viewers) > 0 {
+		// A rule for everyone keeps the record shared with everyone even while the owner
+		// is the only member, so people who join later can read it.
+		if len(viewers) > 0 || hasAllViewRule(rules) {
 			if class == ClassPrivate {
 				class = ClassShared
 			}
@@ -232,6 +234,16 @@ func (s *Service) SetShares(ctx context.Context, a Actor, id string, rules []Sha
 // everyoneBut reports whether the viewers are exactly the eligible members
 // other than the owner, with an everyone rule behind it, so the audience can
 // stay "everyone" and reach people who join later (03C).
+// hasAllViewRule reports whether the rules let everyone view the record.
+func hasAllViewRule(rules []ShareRule) bool {
+	for _, r := range rules {
+		if r.MemberID == AllMembers && !r.NoAccess && actionsFor([]ShareRule{r}, "", false, []string{"view"})["view"] {
+			return true
+		}
+	}
+	return false
+}
+
 func everyoneBut(rules []ShareRule, eligible []string, owner string, viewers []string) bool {
 	has := false
 	for _, r := range rules {
