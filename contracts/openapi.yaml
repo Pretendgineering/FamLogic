@@ -2607,6 +2607,406 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMaintenanceAssets
+      summary: Everything the group looks after
+      description: "Homes, vehicles, appliances and other assets I may see."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The assets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceAssetList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createMaintenanceAsset
+      summary: Add an asset
+      description: "A kind is home, vehicle, appliance or other. A meter has a unit of km, mi or h."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMaintenanceAssetRequest'
+      responses:
+        '201':
+          description: The asset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceAsset'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getMaintenanceAsset
+      summary: One asset with its service history, what is due and what it cost
+      description: "Amounts appear only when I have the maintenance costs permission; without it the history stays and costs are absent."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The asset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceAssetDetail'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editMaintenanceAsset
+      summary: Change an asset
+      description: "Name only what changes. Renaming or moving never touches the history."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditMaintenanceAssetRequest'
+      responses:
+        '200':
+          description: The asset after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceAsset'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/rules:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: createMaintenanceRule
+      summary: Plan a recurring job
+      description: "By days, by distance or hours, or both. Whichever comes first makes it due."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMaintenanceRuleRequest'
+      responses:
+        '201':
+          description: The rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRule'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/rules/{ruleId}/enabled:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setMaintenanceRuleEnabled
+      summary: Switch a rule on or off
+      description: "Off stops new reminders and keeps every record."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMaintenanceRuleEnabledRequest'
+      responses:
+        '200':
+          description: The rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRule'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/readings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addMaintenanceReading
+      summary: Record a meter reading
+      description: "A lower value than the last is refused unless it is a baseline, which adds no use."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMaintenanceReadingRequest'
+      responses:
+        '201':
+          description: The reading.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceReading'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/services:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: logMaintenanceService
+      summary: Log a service
+      description: "Planned or done, with an optional meter reading and cost. A cost needs the maintenance costs permission."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogMaintenanceServiceRequest'
+      responses:
+        '201':
+          description: The history line.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or asset, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/profiles/{profileId}:
     parameters:
       - name: groupId
@@ -11903,6 +12303,355 @@ components:
         member:
           type: string
           description: Link an account at once. Leave out for someone without one.
+        changeId:
+          type: string
+    MaintenanceMeter:
+      type: object
+      required: [id, name, unit]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+          enum: [km, mi, h]
+    MaintenanceField:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+    MaintenanceAsset:
+      type: object
+      required: [id, revision, kind, name, location, parent, fields, meters, archived]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        kind:
+          type: string
+          enum: [home, vehicle, appliance, other]
+        name:
+          type: string
+        location:
+          type: string
+        parent:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceField'
+        meters:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceMeter'
+        archived:
+          type: boolean
+    MaintenanceAssetList:
+      type: object
+      required: [assets]
+      properties:
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceAsset'
+    MaintenanceRule:
+      type: object
+      required: [id, revision, asset, title, everyDays, meter, everyMeter, leadDays, leadMeter, enabled, assignees]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        asset:
+          type: string
+        title:
+          type: string
+        everyDays:
+          type: integer
+        meter:
+          type: string
+        everyMeter:
+          type: number
+          format: double
+        leadDays:
+          type: integer
+        leadMeter:
+          type: number
+          format: double
+        enabled:
+          type: boolean
+        assignees:
+          type: array
+          items:
+            type: string
+    MaintenanceCost:
+      type: object
+      required: [id, cents, currency, kind, note]
+      properties:
+        id:
+          type: string
+        cents:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        kind:
+          type: string
+          enum: [estimate, actual]
+        note:
+          type: string
+    MaintenanceEntry:
+      type: object
+      required: [id, asset, rule, state, title, date, notes]
+      properties:
+        id:
+          type: string
+        asset:
+          type: string
+        rule:
+          type: string
+        state:
+          type: string
+          enum: [planned, done]
+        title:
+          type: string
+        date:
+          type: string
+        meter:
+          type: string
+        reading:
+          type: number
+          format: double
+        notes:
+          type: string
+        cost:
+          allOf:
+            - $ref: '#/components/schemas/MaintenanceCost'
+          description: Absent when I may not see costs, whether or not one exists.
+    MaintenanceDue:
+      type: object
+      required: [rule, overdue, soon]
+      properties:
+        rule:
+          $ref: '#/components/schemas/MaintenanceRule'
+        lastOn:
+          type: string
+        dueOn:
+          type: string
+        dueAtTotal:
+          type: number
+          format: double
+        remaining:
+          type: number
+          format: double
+        overdue:
+          type: boolean
+        soon:
+          type: boolean
+    MaintenanceSpend:
+      type: object
+      required: [visible, byCurrency]
+      properties:
+        visible:
+          type: boolean
+        byCurrency:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+    MaintenanceAssetDetail:
+      type: object
+      required: [asset, rules, history, due, spend]
+      properties:
+        asset:
+          $ref: '#/components/schemas/MaintenanceAsset'
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceRule'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceEntry'
+        due:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceDue'
+        spend:
+          $ref: '#/components/schemas/MaintenanceSpend'
+    MaintenanceReading:
+      type: object
+      required: [id, asset, meter, value, total, baseline, date]
+      properties:
+        id:
+          type: string
+        asset:
+          type: string
+        meter:
+          type: string
+        value:
+          type: number
+          format: double
+        total:
+          type: number
+          format: double
+        baseline:
+          type: boolean
+        date:
+          type: string
+        note:
+          type: string
+    CreateMaintenanceAssetRequest:
+      type: object
+      required: [kind, name, changeId]
+      properties:
+        kind:
+          type: string
+          enum: [home, vehicle, appliance, other]
+        name:
+          type: string
+        location:
+          type: string
+        parent:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceField'
+        meters:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceMeterInput'
+        changeId:
+          type: string
+    MaintenanceMeterInput:
+      type: object
+      required: [name, unit]
+      properties:
+        name:
+          type: string
+        unit:
+          type: string
+          enum: [km, mi, h]
+    EditMaintenanceAssetRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        changeId:
+          type: string
+        name:
+          type: string
+        location:
+          type: string
+        parent:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceField'
+        addMeters:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceMeterInput'
+        archived:
+          type: boolean
+    CreateMaintenanceRuleRequest:
+      type: object
+      required: [title, changeId]
+      properties:
+        title:
+          type: string
+        everyDays:
+          type: integer
+        meter:
+          type: string
+        everyMeter:
+          type: number
+          format: double
+        leadDays:
+          type: integer
+        leadMeter:
+          type: number
+          format: double
+        assignees:
+          type: array
+          items:
+            type: string
+        changeId:
+          type: string
+    SetMaintenanceRuleEnabledRequest:
+      type: object
+      required: [baseRevision, enabled, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        enabled:
+          type: boolean
+        changeId:
+          type: string
+    AddMaintenanceReadingRequest:
+      type: object
+      required: [meter, value, changeId]
+      properties:
+        meter:
+          type: string
+        value:
+          type: number
+          format: double
+        baseline:
+          type: boolean
+        date:
+          type: string
+        note:
+          type: string
+        changeId:
+          type: string
+    MaintenanceCostInput:
+      type: object
+      required: [cents, currency, kind]
+      properties:
+        cents:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+        kind:
+          type: string
+          enum: [estimate, actual]
+        note:
+          type: string
+    LogMaintenanceServiceRequest:
+      type: object
+      required: [title, changeId]
+      properties:
+        title:
+          type: string
+        state:
+          type: string
+          enum: [planned, done]
+        rule:
+          type: string
+        date:
+          type: string
+        notes:
+          type: string
+        meter:
+          type: string
+        reading:
+          type: number
+          format: double
+        cost:
+          $ref: '#/components/schemas/MaintenanceCostInput'
         changeId:
           type: string
     EditProfileRequest:

@@ -102,6 +102,8 @@ type Deps struct {
 	Tasks TaskService
 	// Profiles serves profile cards and their sections. Nil leaves them off.
 	Profiles ProfileService
+	// Maintenance serves assets, service rules, history and meter readings. Nil leaves them off.
+	Maintenance MaintenanceService
 	// Vault serves the vault folder's editor and review list. Nil leaves them off.
 	Vault VaultService
 	// Chores serves chores and their occurrences. Nil leaves them off.
@@ -187,6 +189,9 @@ func Handler(d Deps) http.Handler {
 		if d.Profiles != nil && d.Groups != nil {
 			profileRoutes(mux, d.Identity, d.Groups, d.Profiles)
 			contactRoutes(mux, d.Identity, d.Groups, d.Profiles)
+		}
+		if d.Maintenance != nil && d.Groups != nil {
+			maintenanceRoutes(mux, d.Identity, d.Groups, d.Maintenance)
 		}
 		if d.Vault != nil && d.Groups != nil {
 			vaultRoutes(mux, d.Identity, d.Groups, d.Vault)

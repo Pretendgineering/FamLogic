@@ -1207,6 +1207,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Everything the group looks after
+         * @description Homes, vehicles, appliances and other assets I may see.
+         */
+        get: operations["listMaintenanceAssets"];
+        put?: never;
+        /**
+         * Add an asset
+         * @description A kind is home, vehicle, appliance or other. A meter has a unit of km, mi or h.
+         */
+        post: operations["createMaintenanceAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One asset with its service history, what is due and what it cost
+         * @description Amounts appear only when I have the maintenance costs permission; without it the history stays and costs are absent.
+         */
+        get: operations["getMaintenanceAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an asset
+         * @description Name only what changes. Renaming or moving never touches the history.
+         */
+        patch: operations["editMaintenanceAsset"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan a recurring job
+         * @description By days, by distance or hours, or both. Whichever comes first makes it due.
+         */
+        post: operations["createMaintenanceRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/rules/{ruleId}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a rule on or off
+         * @description Off stops new reminders and keeps every record.
+         */
+        put: operations["setMaintenanceRuleEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a meter reading
+         * @description A lower value than the last is refused unless it is a baseline, which adds no use.
+         */
+        post: operations["addMaintenanceReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a service
+         * @description Planned or done, with an optional meter reading and cost. A cost needs the maintenance costs permission.
+         */
+        post: operations["logMaintenanceService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/profiles/{profileId}": {
         parameters: {
             query?: never;
@@ -4881,6 +5027,178 @@ export interface components {
             species?: string;
             /** @description Link an account at once. Leave out for someone without one. */
             member?: string;
+            changeId: string;
+        };
+        MaintenanceMeter: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            unit: "km" | "mi" | "h";
+        };
+        MaintenanceField: {
+            label: string;
+            value: string;
+        };
+        MaintenanceAsset: {
+            id: string;
+            revision: number;
+            /** @enum {string} */
+            kind: "home" | "vehicle" | "appliance" | "other";
+            name: string;
+            location: string;
+            parent: string;
+            fields: components["schemas"]["MaintenanceField"][];
+            meters: components["schemas"]["MaintenanceMeter"][];
+            archived: boolean;
+        };
+        MaintenanceAssetList: {
+            assets: components["schemas"]["MaintenanceAsset"][];
+        };
+        MaintenanceRule: {
+            id: string;
+            revision: number;
+            asset: string;
+            title: string;
+            everyDays: number;
+            meter: string;
+            /** Format: double */
+            everyMeter: number;
+            leadDays: number;
+            /** Format: double */
+            leadMeter: number;
+            enabled: boolean;
+            assignees: string[];
+        };
+        MaintenanceCost: {
+            id: string;
+            /** Format: int64 */
+            cents: number;
+            currency: string;
+            /** @enum {string} */
+            kind: "estimate" | "actual";
+            note: string;
+        };
+        MaintenanceEntry: {
+            id: string;
+            asset: string;
+            rule: string;
+            /** @enum {string} */
+            state: "planned" | "done";
+            title: string;
+            date: string;
+            meter?: string;
+            /** Format: double */
+            reading?: number;
+            notes: string;
+            /** @description Absent when I may not see costs, whether or not one exists. */
+            cost?: components["schemas"]["MaintenanceCost"];
+        };
+        MaintenanceDue: {
+            rule: components["schemas"]["MaintenanceRule"];
+            lastOn?: string;
+            dueOn?: string;
+            /** Format: double */
+            dueAtTotal?: number;
+            /** Format: double */
+            remaining?: number;
+            overdue: boolean;
+            soon: boolean;
+        };
+        MaintenanceSpend: {
+            visible: boolean;
+            byCurrency: {
+                [key: string]: number;
+            };
+        };
+        MaintenanceAssetDetail: {
+            asset: components["schemas"]["MaintenanceAsset"];
+            rules: components["schemas"]["MaintenanceRule"][];
+            history: components["schemas"]["MaintenanceEntry"][];
+            due: components["schemas"]["MaintenanceDue"][];
+            spend: components["schemas"]["MaintenanceSpend"];
+        };
+        MaintenanceReading: {
+            id: string;
+            asset: string;
+            meter: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            total: number;
+            baseline: boolean;
+            date: string;
+            note?: string;
+        };
+        CreateMaintenanceAssetRequest: {
+            /** @enum {string} */
+            kind: "home" | "vehicle" | "appliance" | "other";
+            name: string;
+            location?: string;
+            parent?: string;
+            fields?: components["schemas"]["MaintenanceField"][];
+            meters?: components["schemas"]["MaintenanceMeterInput"][];
+            changeId: string;
+        };
+        MaintenanceMeterInput: {
+            name: string;
+            /** @enum {string} */
+            unit: "km" | "mi" | "h";
+        };
+        EditMaintenanceAssetRequest: {
+            baseRevision: number;
+            changeId: string;
+            name?: string;
+            location?: string;
+            parent?: string;
+            fields?: components["schemas"]["MaintenanceField"][];
+            addMeters?: components["schemas"]["MaintenanceMeterInput"][];
+            archived?: boolean;
+        };
+        CreateMaintenanceRuleRequest: {
+            title: string;
+            everyDays?: number;
+            meter?: string;
+            /** Format: double */
+            everyMeter?: number;
+            leadDays?: number;
+            /** Format: double */
+            leadMeter?: number;
+            assignees?: string[];
+            changeId: string;
+        };
+        SetMaintenanceRuleEnabledRequest: {
+            baseRevision: number;
+            enabled: boolean;
+            changeId: string;
+        };
+        AddMaintenanceReadingRequest: {
+            meter: string;
+            /** Format: double */
+            value: number;
+            baseline?: boolean;
+            date?: string;
+            note?: string;
+            changeId: string;
+        };
+        MaintenanceCostInput: {
+            /** Format: int64 */
+            cents: number;
+            currency: string;
+            /** @enum {string} */
+            kind: "estimate" | "actual";
+            note?: string;
+        };
+        LogMaintenanceServiceRequest: {
+            title: string;
+            /** @enum {string} */
+            state?: "planned" | "done";
+            rule?: string;
+            date?: string;
+            notes?: string;
+            meter?: string;
+            /** Format: double */
+            reading?: number;
+            cost?: components["schemas"]["MaintenanceCostInput"];
             changeId: string;
         };
         EditProfileRequest: {
@@ -9553,6 +9871,483 @@ export interface operations {
                 };
             };
             /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMaintenanceAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAssetList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createMaintenanceAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMaintenanceAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description The asset. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAsset"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMaintenanceAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The asset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAssetDetail"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editMaintenanceAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditMaintenanceAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description The asset after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAsset"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createMaintenanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMaintenanceRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRule"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMaintenanceRuleEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMaintenanceRuleEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRule"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addMaintenanceReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMaintenanceReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description The reading. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceReading"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    logMaintenanceService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogMaintenanceServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description The history line. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceEntry"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or asset, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
