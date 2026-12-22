@@ -23,7 +23,7 @@ export function chooseActive(groups: GroupMembership[], remembered: string | nul
 
 /** Plain words for why a group cannot be used, or null when it can. */
 export function whyUnavailable(g: GroupMembership): string | null {
-  if (g.suspended) return 'Your membership is suspended by a group admin.';
+  if (g.suspended) return 'Your membership is not active yet. It is suspended, or waiting for a group admin to approve you.';
   if (g.deletionState === 'requested') return 'Waiting for a second admin to approve deleting this group.';
   if (g.deletionState === 'recovering') return 'This group was deleted and can still be restored.';
   if (g.archived) return 'This group is archived. It is read-only until an admin reactivates it.';

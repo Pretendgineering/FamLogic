@@ -1990,6 +1990,15 @@ type CreateGroupRequest struct {
 	Name        string `json:"name"`
 }
 
+// CreateInvitationRequest defines model for CreateInvitationRequest.
+type CreateInvitationRequest struct {
+	// NeedsApproval When true the person joins but waits, with no access, until a Group Admin approves them (06B, IDEA-324).
+	NeedsApproval *bool `json:"needsApproval,omitempty"`
+
+	// Preset The id of the role the person starts on. Defaults to friend, the narrowest.
+	Preset *string `json:"preset,omitempty"`
+}
+
 // CreatePairingCodeRequest defines model for CreatePairingCodeRequest.
 type CreatePairingCodeRequest struct {
 	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
@@ -2301,9 +2310,11 @@ type InvitationPreview struct {
 
 // InvitationStatus defines model for InvitationStatus.
 type InvitationStatus struct {
-	ExpiresAt time.Time              `json:"expiresAt"`
-	Id        string                 `json:"id"`
-	Status    InvitationStatusStatus `json:"status"`
+	ExpiresAt     time.Time              `json:"expiresAt"`
+	Id            string                 `json:"id"`
+	NeedsApproval bool                   `json:"needsApproval"`
+	Preset        string                 `json:"preset"`
+	Status        InvitationStatusStatus `json:"status"`
 }
 
 // InvitationStatusStatus defines model for InvitationStatus.Status.
@@ -2373,9 +2384,11 @@ type Me struct {
 
 // Member defines model for Member.
 type Member struct {
-	DisplayName  string `json:"displayName"`
-	IsGroupAdmin bool   `json:"isGroupAdmin"`
-	MembershipId string `json:"membershipId"`
+	// AwaitingApproval True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
+	AwaitingApproval *bool  `json:"awaitingApproval,omitempty"`
+	DisplayName      string `json:"displayName"`
+	IsGroupAdmin     bool   `json:"isGroupAdmin"`
+	MembershipId     string `json:"membershipId"`
 
 	// Preset The id of the member's preset. Shown to Group Admins only.
 	Preset *string `json:"preset,omitempty"`
@@ -3087,6 +3100,9 @@ type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
+
+// CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
+type CreateInvitationJSONRequestBody = CreateInvitationRequest
 
 // SetGroupAdminJSONRequestBody defines body for SetGroupAdmin for application/json ContentType.
 type SetGroupAdminJSONRequestBody = SetGroupAdminRequest

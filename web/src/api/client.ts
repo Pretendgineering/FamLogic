@@ -180,7 +180,9 @@ export class Api {
   previewInvitation = (token: string) => this.call<InvitationPreview>('POST', '/v1/invitations/preview', { token });
   joinWithInvitation = (r: components['schemas']['JoinWithInvitationRequest']) => this.call<JoinResponse>('POST', '/v1/invitations/join', r);
   acceptInvitation = (token: string, displayName: string) => this.call<GroupMembership>('POST', '/v1/invitations/accept', { token, displayName });
-  createInvitation = (groupId: string) => this.call<Invitation>('POST', `/v1/groups/${encodeURIComponent(groupId)}/invitations`);
+  createInvitation = (groupId: string, opts: { preset?: string; needsApproval?: boolean } = {}) => this.call<Invitation>('POST', `/v1/groups/${encodeURIComponent(groupId)}/invitations`, opts);
+  approveMember = (groupId: string, membershipId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/suspension`, { suspended: false, confirmed: true });
+  removeMember = (groupId: string, membershipId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}`);
   invitations = (groupId: string) => this.call<{ invitations: InvitationStatus[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/invitations`);
   revokeInvitation = (invitationId: string) => this.call<void>('DELETE', `/v1/invitations/${encodeURIComponent(invitationId)}`);
   presets = (groupId: string) => this.call<{ presets: GroupPreset[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/presets`);
