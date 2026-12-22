@@ -260,6 +260,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "calendar reminders: %s", err)
 	}
 	mealSvc.Rotation = choreSvc
+	pollSvc.Hosts = map[string]polls.HostResolver{"meal": mealSvc}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })

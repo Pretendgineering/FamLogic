@@ -20,6 +20,7 @@ type MaintenanceService interface {
 	Detail(ctx context.Context, a records.Actor, id string) (maintenance.Detail, error)
 	SetRule(ctx context.Context, a records.Actor, in maintenance.RuleInput) (maintenance.Rule, error)
 	EnableRule(ctx context.Context, a records.Actor, id string, base int, on bool, changeID string) (maintenance.Rule, error)
+	ReplaceRule(ctx context.Context, a records.Actor, id string, base int, in maintenance.RuleChange) (maintenance.Rule, error)
 	AddReading(ctx context.Context, a records.Actor, in maintenance.ReadingInput) (maintenance.Reading, error)
 	LogService(ctx context.Context, a records.Actor, in maintenance.ServiceInput) (maintenance.Entry, error)
 	HomeFeatures(ctx context.Context, a records.Actor, assetID string) ([]maintenance.HomeFeatureState, error)
@@ -98,7 +99,8 @@ func apiMaintAsset(a maintenance.Asset) MaintenanceAsset {
 
 func apiMaintRule(r maintenance.Rule) MaintenanceRule {
 	return MaintenanceRule{Id: r.ID, Revision: r.Revision, Asset: r.Asset, Title: r.Title, EveryDays: r.EveryDays, Meter: r.Meter, EveryMeter: r.EveryMeter,
-		LeadDays: r.LeadDays, LeadMeter: r.LeadMeter, Enabled: r.Enabled, Assignees: nonNil(r.Assignees)}
+		LeadDays: r.LeadDays, LeadMeter: r.LeadMeter, Enabled: r.Enabled, Assignees: nonNil(r.Assignees),
+		EffectiveFrom: r.EffectiveFrom, EffectiveUntil: r.EffectiveUntil, Replaces: r.Replaces}
 }
 
 func apiMaintEntry(e maintenance.Entry) MaintenanceEntry {
@@ -155,6 +157,8 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			writeError(w, http.StatusForbidden, "you cannot do that here")
 		case errors.As(err, &res), errors.Is(err, maintenance.ErrBad), errors.Is(err, records.ErrBadInput), errors.Is(err, records.ErrReserved):
 			writeError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, maintenance.ErrConflict):
+			writeError(w, http.StatusConflict, err.Error())
 		default:
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 		}
@@ -307,6 +311,35 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		writeJSON(w, http.StatusOK, apiMaintRule(rule))
+	}))
+	mux.HandleFunc("POST "+base+"/{assetId}/rules/{ruleId}/change", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in ChangeMaintenanceRuleRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.RuleChange{EffectiveFrom: in.EffectiveFrom, ChangeID: in.ChangeId}
+		if in.EveryDays != nil {
+			c.EveryDays = *in.EveryDays
+		}
+		if in.EveryMeter != nil {
+			c.EveryMeter = *in.EveryMeter
+		}
+		if in.LeadDays != nil {
+			c.LeadDays = *in.LeadDays
+		}
+		if in.LeadMeter != nil {
+			c.LeadMeter = *in.LeadMeter
+		}
+		rule, err := ms.ReplaceRule(r.Context(), a, r.PathValue("ruleId"), in.BaseRevision, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiMaintRule(rule))
 	}))
 	mux.HandleFunc("POST "+base+"/{assetId}/readings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)

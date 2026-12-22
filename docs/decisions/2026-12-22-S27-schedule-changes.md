@@ -1,0 +1,1 @@
+| 2026-12-22 | Proposed: a schedule change starts today or later, ends the old rule the day before and starts a new one that counts from its start date (by use, from the meter's reading when the change is made); reminders already made are never cancelled by it | `docs/FamLogic-Rebuild.md` Maintenance, Schedule changes (S27 task 12) |

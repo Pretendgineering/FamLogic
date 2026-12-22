@@ -65,7 +65,7 @@ await page.route('**/v1/**', (route) => {
   if (p === base && req.method() === 'GET') return json({ assets });
   if (p === base && req.method() === 'POST') { calls.push(`asset ${body.name}`); assets = [car]; return json(car, 201); }
   if (p === base + '/a1' && req.method() === 'GET') {
-    return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
+    return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [], effectiveFrom: '', effectiveUntil: '', replaces: '' }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
   }
   if (p === base + '/a2/bin-days') {
     if (req.method() === 'POST') { calls.push(`binday ${body.name} ${body.start} ${body.everyWeeks} ${body.calendar}`); binDays = [{ id: 'bd1', revision: 1, asset: 'a2', name: body.name, start: body.start, everyWeeks: body.everyWeeks, calendar: body.calendar, event: 'ev1', reminderMinutes: body.reminderMinutes }]; return json(binDays[0], 201); }
@@ -91,6 +91,7 @@ await page.route('**/v1/**', (route) => {
     if (req.method() === 'PUT') { calls.push(`tick gutters ${body.ticked}`); ticked = body.ticked; }
     return json({ features: [{ id: 'gutters', label: 'Gutters', ticked, jobs: [{ title: 'Clean the gutters', everyDays: 180 }] }, { id: 'furnace', label: 'Furnace or heat pump', ticked: false, jobs: [] }] });
   }
+  if (p === base + '/a1/rules/r1/change') { calls.push(`change ${body.everyMeter} ${body.effectiveFrom}`); return json({ id: 'r2' }, 201); }
   if (p === base + '/a1/services') { calls.push(`service ${body.title} ${body.cost?.cents}`); history = [{ id: 'e1', asset: 'a1', rule: '', state: 'done', title: body.title, date: '2026-12-22', notes: '', cost: { id: 'c1', cents: body.cost.cents, currency: 'USD', kind: 'actual', note: '' } }]; return json(history[0], 201); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
@@ -114,6 +115,13 @@ await box.locator('li:has-text("New tyres")').waitFor();
 check(calls.includes('service New tyres 62000'), `calls: ${calls}`);
 check((await box.innerText()).includes('620.00 USD'), 'the cost was not shown');
 if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-asset-phone.png') });
+await box.locator('li:has-text("Oil change") button:has-text("Change schedule")').click();
+await dlg.getByLabel('Or every how much use').fill('15000');
+await dlg.getByLabel('Starts on').fill('2027-01-05');
+if (shots) await dlg.screenshot({ path: path.join(shots, 'maintenance-change-schedule-phone.png') });
+await dlg.locator('button:has-text("Change")').last().click();
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+check(calls.includes('change 15000 2027-01-05'), `calls: ${calls}`);
 await box.locator('button:has-text("Add something that expires")').click();
 await dlg.getByLabel('Name', { exact: true }).fill('Car insurance');
 await dlg.getByLabel('Expires').fill('2027-03-31');

@@ -1327,6 +1327,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/rules/{ruleId}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a rule's schedule from a date
+         * @description Prospective: the old rule keeps counting until the day before the date, a new rule takes over on it and counts from it. Past services stay with the old rule and reminder tasks already made are never touched.
+         */
+        post: operations["changeMaintenanceRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets/{assetId}/readings": {
         parameters: {
             query?: never;
@@ -6232,6 +6256,12 @@ export interface components {
             leadMeter: number;
             enabled: boolean;
             assignees: string[];
+            /** @description Date the schedule starts counting, empty if it always has. */
+            effectiveFrom: string;
+            /** @description Last date the schedule counts, empty while it is current. */
+            effectiveUntil: string;
+            /** @description The rule this one took over from, if any. */
+            replaces: string;
         };
         MaintenanceCost: {
             id: string;
@@ -6333,6 +6363,18 @@ export interface components {
         SetMaintenanceRuleEnabledRequest: {
             baseRevision: number;
             enabled: boolean;
+            changeId: string;
+        };
+        ChangeMaintenanceRuleRequest: {
+            baseRevision: number;
+            everyDays?: number;
+            /** Format: double */
+            everyMeter?: number;
+            leadDays?: number;
+            /** Format: double */
+            leadMeter?: number;
+            /** @description A date, today or later. */
+            effectiveFrom: string;
             changeId: string;
         };
         AddMaintenanceReadingRequest: {
@@ -11984,6 +12026,79 @@ export interface operations {
             };
             /** @description No such group or asset, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeMaintenanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeMaintenanceRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The new rule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRule"];
+                };
+            };
+            /** @description Not valid, or the date is in the past. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, asset or rule, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The schedule has already ended or is switched off. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3179,6 +3179,19 @@ type ChangeList struct {
 	Next    int64    `json:"next"`
 }
 
+// ChangeMaintenanceRuleRequest defines model for ChangeMaintenanceRuleRequest.
+type ChangeMaintenanceRuleRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+
+	// EffectiveFrom A date, today or later.
+	EffectiveFrom string   `json:"effectiveFrom"`
+	EveryDays     *int     `json:"everyDays,omitempty"`
+	EveryMeter    *float64 `json:"everyMeter,omitempty"`
+	LeadDays      *int     `json:"leadDays,omitempty"`
+	LeadMeter     *float64 `json:"leadMeter,omitempty"`
+}
+
 // ChangeMealRequest defines model for ChangeMealRequest.
 type ChangeMealRequest struct {
 	// CookId Empty clears the cook
@@ -4704,17 +4717,26 @@ type MaintenanceRenewalList struct {
 
 // MaintenanceRule defines model for MaintenanceRule.
 type MaintenanceRule struct {
-	Asset      string   `json:"asset"`
-	Assignees  []string `json:"assignees"`
-	Enabled    bool     `json:"enabled"`
-	EveryDays  int      `json:"everyDays"`
-	EveryMeter float64  `json:"everyMeter"`
-	Id         string   `json:"id"`
-	LeadDays   int      `json:"leadDays"`
-	LeadMeter  float64  `json:"leadMeter"`
-	Meter      string   `json:"meter"`
-	Revision   int      `json:"revision"`
-	Title      string   `json:"title"`
+	Asset     string   `json:"asset"`
+	Assignees []string `json:"assignees"`
+
+	// EffectiveFrom Date the schedule starts counting, empty if it always has.
+	EffectiveFrom string `json:"effectiveFrom"`
+
+	// EffectiveUntil Last date the schedule counts, empty while it is current.
+	EffectiveUntil string  `json:"effectiveUntil"`
+	Enabled        bool    `json:"enabled"`
+	EveryDays      int     `json:"everyDays"`
+	EveryMeter     float64 `json:"everyMeter"`
+	Id             string  `json:"id"`
+	LeadDays       int     `json:"leadDays"`
+	LeadMeter      float64 `json:"leadMeter"`
+	Meter          string  `json:"meter"`
+
+	// Replaces The rule this one took over from, if any.
+	Replaces string `json:"replaces"`
+	Revision int    `json:"revision"`
+	Title    string `json:"title"`
 }
 
 // MaintenanceSpend defines model for MaintenanceSpend.
@@ -6545,6 +6567,9 @@ type RenewMaintenanceRenewalJSONRequestBody = RenewMaintenanceRenewalRequest
 
 // CreateMaintenanceRuleJSONRequestBody defines body for CreateMaintenanceRule for application/json ContentType.
 type CreateMaintenanceRuleJSONRequestBody = CreateMaintenanceRuleRequest
+
+// ChangeMaintenanceRuleJSONRequestBody defines body for ChangeMaintenanceRule for application/json ContentType.
+type ChangeMaintenanceRuleJSONRequestBody = ChangeMaintenanceRuleRequest
 
 // SetMaintenanceRuleEnabledJSONRequestBody defines body for SetMaintenanceRuleEnabled for application/json ContentType.
 type SetMaintenanceRuleEnabledJSONRequestBody = SetMaintenanceRuleEnabledRequest
