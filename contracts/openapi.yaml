@@ -3451,6 +3451,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel/{fillId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: fillId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeFillUp
+      summary: Remove a fill-up
+      description: "Moves it to the recycle bin, where it can be restored. Economy is worked out again without it. The meter reading it added to the history stays, as readings are never taken back."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, vehicle or fill-up, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel:
     parameters:
       - name: groupId
@@ -15054,7 +15099,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [registration, insurance, inspection, license, permit, other]
+          enum: [registration, insurance, inspection, license, permit, warranty, service_contract, other]
         title:
           type: string
         expires:
@@ -15083,7 +15128,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [registration, insurance, inspection, license, permit, other]
+          enum: [registration, insurance, inspection, license, permit, warranty, service_contract, other]
         title:
           type: string
         expires:

@@ -493,6 +493,26 @@ func TestFuelEconomyFullToFullWithPartialAndMixedUnits(t *testing.T) {
 	if _, err := f.t.LogFill(ctx, f.robin, FillInput{Asset: car.ID, Quantity: 5, Unit: "stone", ChangeID: "bad"}); !errors.Is(err, ErrBad) {
 		t.Fatalf("bad unit: %v", err)
 	}
+	// Removing the second full fill leaves no interval; a wrong asset or a non-fill is not found.
+	fills, _ := f.t.Fills(ctx, f.robin, car.ID)
+	var last string
+	for _, x := range fills {
+		if x.Date == "2026-12-16" {
+			last = x.ID
+		}
+	}
+	if err := f.t.RemoveFill(ctx, f.robin, "other", last); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("wrong asset: %v", err)
+	}
+	if err := f.t.RemoveFill(ctx, f.robin, car.ID, car.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("not a fill: %v", err)
+	}
+	if err := f.t.RemoveFill(ctx, f.robin, car.ID, last); err != nil {
+		t.Fatal(err)
+	}
+	if e, _ := f.t.FuelEconomy(ctx, f.robin, car.ID); len(e.Intervals) != 0 {
+		t.Fatalf("economy kept a removed fill: %+v", e)
+	}
 }
 
 type fakeEvents struct {

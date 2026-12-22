@@ -144,6 +144,7 @@
       });
     }, 'Could not add this collection day.');
   const stopBinDay = (b: BinDay) => run(() => api.retireBinDay(group.groupId, detail!.asset.id, b.id, b.revision, newChangeId()), 'Could not stop this collection day.');
+  const removeFill = (id: string) => run(() => api.removeFillUp(group.groupId, detail!.asset.id, id), 'Could not remove this fill-up.');
   const saveCard = () =>
     run(async () => {
       await api.saveVehicleCard(group.groupId, detail!.asset.id, card?.revision ?? 0, cardLines.filter((f) => f.label.trim()), newChangeId());
@@ -294,7 +295,7 @@
     {/if}
     <h4>Expires</h4>
     {#if renewals.length === 0}
-      <p class="hint">Nothing recorded. Add registration, insurance or an inspection to be reminded before it runs out.</p>
+      <p class="hint">Nothing recorded. Add registration, insurance, a warranty or an inspection to be reminded before it runs out.</p>
     {:else}
       <ul>
         {#each renewals as r (r.id)}
@@ -315,7 +316,7 @@
         </ul>
       {/if}
       {#if fuel.fills.length > 0}
-        <p class="hint">Last fill: {fuel.fills[fuel.fills.length - 1].date}, {fuel.fills[fuel.fills.length - 1].quantity} {fuel.fills[fuel.fills.length - 1].unit === 'l' ? 'L' : fuel.fills[fuel.fills.length - 1].unit === 'gal_us' ? 'US gal' : 'UK gal'}{fuel.fills[fuel.fills.length - 1].full ? '' : ' (partial)'}</p>
+        <p class="hint">Last fill: {fuel.fills[fuel.fills.length - 1].date}, {fuel.fills[fuel.fills.length - 1].quantity} {fuel.fills[fuel.fills.length - 1].unit === 'l' ? 'L' : fuel.fills[fuel.fills.length - 1].unit === 'gal_us' ? 'US gal' : 'UK gal'}{fuel.fills[fuel.fills.length - 1].full ? '' : ' (partial)'} <Button variant="secondary" onclick={() => removeFill(fuel!.fills[fuel!.fills.length - 1].id)}>Remove</Button></p>
       {/if}
       <Button variant="secondary" onclick={() => (dialog = 'fill')}>Log a fill-up</Button>
     {/if}
@@ -439,7 +440,7 @@
 {:else if dialog === 'renewal'}
   <Dialog open title="Add something that expires" onclose={() => (dialog = null)}>
     <label class="f">Kind
-      <select bind:value={renewKind}>{#each ['registration', 'insurance', 'inspection', 'license', 'permit', 'other'] as k (k)}<option value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>{/each}</select>
+      <select bind:value={renewKind}>{#each ['registration', 'insurance', 'inspection', 'license', 'permit', 'warranty', 'service_contract', 'other'] as k (k)}<option value={k}>{(k.charAt(0).toUpperCase() + k.slice(1)).replace('_', ' ')}</option>{/each}</select>
     </label>
     <Field label="Name" bind:value={title} required />
     <Field label="Expires" bind:value={on} type="date" required />
