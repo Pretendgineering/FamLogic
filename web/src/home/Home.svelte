@@ -19,6 +19,9 @@
   import BoardTile from './tiles/BoardTile.svelte';
   import NoteTile from './tiles/NoteTile.svelte';
   import UpcomingEvents from './tiles/UpcomingEvents.svelte';
+  import ChoresMine from './tiles/ChoresMine.svelte';
+  import StarsMine from './tiles/StarsMine.svelte';
+  import MealsToday from './tiles/MealsToday.svelte';
   import TileSettings from './TileSettings.svelte';
   import { sourceGroups, sourceOf } from './source';
 
@@ -27,7 +30,7 @@
   type CatalogTile = { id: string; label: string; sizes: string[]; empty: string; denied: string; source?: boolean; settings?: { key: string; label: string; type: string; default?: unknown; options?: { value: string; label: string }[] }[] };
   const catalog = catalogFile.tiles as CatalogTile[];
   // The server health tile is offered to Server Admins only; the server refuses everyone else's request for it.
-  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
+  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'chores' || t.id === 'rewards' || t.id === 'meals' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -414,6 +417,12 @@
               <FeedTile {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} title={label('feed')} />
             {:else if item.tile === 'calendar'}
               <UpcomingEvents {api} sources={sourcesOf(item)} w={item.w} h={item.h} days={Number(item.settings?.days) || 14} {refresh} empty={catalog.find((t) => t.id === 'calendar')?.empty ?? ''} title={label('calendar')} />
+            {:else if item.tile === 'chores'}
+              <ChoresMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'chores')?.empty ?? ''} title={label('chores')} />
+            {:else if item.tile === 'rewards'}
+              <StarsMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'rewards')?.empty ?? ''} title={label('rewards')} />
+            {:else if item.tile === 'meals'}
+              <MealsToday {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'meals')?.empty ?? ''} title={label('meals')} />
             {:else if item.tile === 'note'}
               <NoteTile text={typeof item.settings?.text === 'string' ? item.settings.text : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} />
             {:else}

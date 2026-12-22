@@ -156,6 +156,10 @@ func TestHomeRefusesInvalidLayouts(t *testing.T) {
 }
 
 func TestHomeStartersAndManagedHome(t *testing.T) {
+	catalogTiles, err := tiles.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	db, err := store.Open(filepath.Join(dir, "m.db"))
 	if err != nil {
@@ -211,7 +215,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 	}
 	for _, tpl := range st.Templates {
 		for _, x := range tpl.Tiles {
-			if x.Tile != "clock" && x.Tile != "group.summary" && x.Tile != "tasks.mine" && x.Tile != "board" && x.Tile != "feed" && x.Tile != "calendar" {
+			if _, built := catalogTiles.Get(x.Tile); !built {
 				t.Fatalf("template %s kept %s, which is not built", tpl.Id, x.Tile)
 			}
 		}
