@@ -60,12 +60,14 @@ func (e AddMaintenanceDocumentRequestCategory) Valid() bool {
 
 // Defines values for AddMaintenanceRenewalRequestKind.
 const (
-	AddMaintenanceRenewalRequestKindInspection   AddMaintenanceRenewalRequestKind = "inspection"
-	AddMaintenanceRenewalRequestKindInsurance    AddMaintenanceRenewalRequestKind = "insurance"
-	AddMaintenanceRenewalRequestKindLicense      AddMaintenanceRenewalRequestKind = "license"
-	AddMaintenanceRenewalRequestKindOther        AddMaintenanceRenewalRequestKind = "other"
-	AddMaintenanceRenewalRequestKindPermit       AddMaintenanceRenewalRequestKind = "permit"
-	AddMaintenanceRenewalRequestKindRegistration AddMaintenanceRenewalRequestKind = "registration"
+	AddMaintenanceRenewalRequestKindInspection      AddMaintenanceRenewalRequestKind = "inspection"
+	AddMaintenanceRenewalRequestKindInsurance       AddMaintenanceRenewalRequestKind = "insurance"
+	AddMaintenanceRenewalRequestKindLicense         AddMaintenanceRenewalRequestKind = "license"
+	AddMaintenanceRenewalRequestKindOther           AddMaintenanceRenewalRequestKind = "other"
+	AddMaintenanceRenewalRequestKindPermit          AddMaintenanceRenewalRequestKind = "permit"
+	AddMaintenanceRenewalRequestKindRegistration    AddMaintenanceRenewalRequestKind = "registration"
+	AddMaintenanceRenewalRequestKindServiceContract AddMaintenanceRenewalRequestKind = "service_contract"
+	AddMaintenanceRenewalRequestKindWarranty        AddMaintenanceRenewalRequestKind = "warranty"
 )
 
 // Valid indicates whether the value is a known member of the AddMaintenanceRenewalRequestKind enum.
@@ -82,6 +84,10 @@ func (e AddMaintenanceRenewalRequestKind) Valid() bool {
 	case AddMaintenanceRenewalRequestKindPermit:
 		return true
 	case AddMaintenanceRenewalRequestKindRegistration:
+		return true
+	case AddMaintenanceRenewalRequestKindServiceContract:
+		return true
+	case AddMaintenanceRenewalRequestKindWarranty:
 		return true
 	default:
 		return false
@@ -1506,12 +1512,14 @@ func (e MaintenanceMeterInputUnit) Valid() bool {
 
 // Defines values for MaintenanceRenewalKind.
 const (
-	MaintenanceRenewalKindInspection   MaintenanceRenewalKind = "inspection"
-	MaintenanceRenewalKindInsurance    MaintenanceRenewalKind = "insurance"
-	MaintenanceRenewalKindLicense      MaintenanceRenewalKind = "license"
-	MaintenanceRenewalKindOther        MaintenanceRenewalKind = "other"
-	MaintenanceRenewalKindPermit       MaintenanceRenewalKind = "permit"
-	MaintenanceRenewalKindRegistration MaintenanceRenewalKind = "registration"
+	MaintenanceRenewalKindInspection      MaintenanceRenewalKind = "inspection"
+	MaintenanceRenewalKindInsurance       MaintenanceRenewalKind = "insurance"
+	MaintenanceRenewalKindLicense         MaintenanceRenewalKind = "license"
+	MaintenanceRenewalKindOther           MaintenanceRenewalKind = "other"
+	MaintenanceRenewalKindPermit          MaintenanceRenewalKind = "permit"
+	MaintenanceRenewalKindRegistration    MaintenanceRenewalKind = "registration"
+	MaintenanceRenewalKindServiceContract MaintenanceRenewalKind = "service_contract"
+	MaintenanceRenewalKindWarranty        MaintenanceRenewalKind = "warranty"
 )
 
 // Valid indicates whether the value is a known member of the MaintenanceRenewalKind enum.
@@ -1528,6 +1536,10 @@ func (e MaintenanceRenewalKind) Valid() bool {
 	case MaintenanceRenewalKindPermit:
 		return true
 	case MaintenanceRenewalKindRegistration:
+		return true
+	case MaintenanceRenewalKindServiceContract:
+		return true
+	case MaintenanceRenewalKindWarranty:
 		return true
 	default:
 		return false
