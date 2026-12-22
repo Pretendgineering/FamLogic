@@ -3,7 +3,7 @@
   import { onMount, untrack } from 'svelte';
   import { Api, type FeedPost, type Member } from '../../api/client';
 
-  let { api, groupId, w, h, refresh, empty }: { api: Api; groupId: string; w: number; h: number; refresh: number; empty: string } = $props();
+  let { api, groupId, w, h, refresh, empty, title }: { api: Api; groupId: string; w: number; h: number; refresh: number; empty: string; title: string } = $props();
   let list = $state<FeedPost[]>([]);
   let members = $state<Member[]>([]);
   let loaded = $state(false);
@@ -34,6 +34,7 @@
 </script>
 
 <a class="tile-feed" href="#/feed" aria-label="Open the Family Feed">
+  <strong class="tt">{title}</strong>
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -48,6 +49,7 @@
 </a>
 
 <style>
+  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-feed { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .post { display: grid; gap: 2px; }
   .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }

@@ -60,6 +60,13 @@ fun MaintenanceCard(model: MaintenanceModel) {
                         FamText(f.label, modifier = Modifier.weight(1f))
                     }
                 }
+                s.fuel?.let { fuel ->
+                    FamText("Fuel and mileage", weight = FontWeight.SemiBold)
+                    if (fuel.intervals.isEmpty()) FamText(fuel.note, style = FamTextStyle.Hint, color = c.muted)
+                    for (iv in fuel.intervals) FamText(MaintenanceWords.fuelLine(iv))
+                    MaintenanceWords.lastFill(fuel)?.let { FamText(it, style = FamTextStyle.Hint, color = c.muted) }
+                    FamButton("Log a fill-up", { model.startFill() }, kind = ButtonKind.Secondary)
+                }
                 s.card?.let { card ->
                     FamText("Driver card and glovebox sheet", weight = FontWeight.SemiBold)
                     if (s.cardHeld) FamText("Held on this device. Shown as last saved.", style = FamTextStyle.Hint, color = c.muted)
@@ -156,6 +163,18 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
             MeterChoice(meters, form.meterId) { model.edit(form.copy(meterId = it)) }
             FamField("Reading", form.value, { model.edit(form.copy(value = it)) }, keyboardType = KeyboardType.Decimal)
             FamChoice("The meter was replaced or corrected (adds no use)", selected = form.baseline, onSelect = { model.edit(form.copy(baseline = !form.baseline)) })
+            Buttons(model, "Save", ok, busy)
+        }
+        is MaintenanceForm.Fill -> {
+            FamText("Log a fill-up", style = FamTextStyle.Card)
+            FamField("Quantity", form.quantity, { model.edit(form.copy(quantity = it)) }, keyboardType = KeyboardType.Decimal)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for ((label, u) in listOf("Litres" to org.famlogic.core.api.models.LogFillUpRequest.Unit.l, "US gallons" to org.famlogic.core.api.models.LogFillUpRequest.Unit.gal_us, "UK gallons" to org.famlogic.core.api.models.LogFillUpRequest.Unit.gal_uk))
+                    FamButton(label, { model.edit(form.copy(unit = u)) }, kind = if (form.unit == u) ButtonKind.Primary else ButtonKind.Secondary)
+            }
+            if (meters.isNotEmpty()) FamField("Meter reading", form.reading, { model.edit(form.copy(reading = it)) }, keyboardType = KeyboardType.Decimal)
+            FamField("Price paid", form.total, { model.edit(form.copy(total = it)) }, keyboardType = KeyboardType.Decimal)
+            FamChoice("Filled the tank", form.full, { model.edit(form.copy(full = !form.full)) })
             Buttons(model, "Save", ok, busy)
         }
         is MaintenanceForm.Card -> {

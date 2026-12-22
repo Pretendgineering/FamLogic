@@ -56,7 +56,7 @@ await page.route('**/v1/**', (route) => {
   if (m) { calls.push(`resolve ${m[1]}`); state.reviews = state.reviews.filter((r) => r.id !== m[1]); return route.fulfill({ status: 204 }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/vault');
 const box = page.locator('section.card:has(h2:text("Vault"))');
 await box.waitFor();
 await box.locator('ul[aria-label="Edits waiting for review"]').waitFor();

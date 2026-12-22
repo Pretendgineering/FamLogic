@@ -37,6 +37,7 @@ type MaintenanceService interface {
 	RetireBinDay(ctx context.Context, a records.Actor, asset, id string, base int, changeID string) error
 	LogFill(ctx context.Context, a records.Actor, in maintenance.FillInput) (maintenance.Fill, error)
 	Fills(ctx context.Context, a records.Actor, asset string) ([]maintenance.Fill, error)
+	RemoveFill(ctx context.Context, a records.Actor, asset, id string) error
 	FuelEconomy(ctx context.Context, a records.Actor, asset string) (maintenance.Economy, error)
 	SaveCard(ctx context.Context, a records.Actor, asset string, fields []maintenance.CardField, base int, changeID string) (maintenance.Card, error)
 }
@@ -681,6 +682,17 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		if err := ms.RetireBinDay(r.Context(), a, r.PathValue("assetId"), r.PathValue("binDayId"), in.BaseRevision, in.ChangeId); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("DELETE "+base+"/{assetId}/fuel/{fillId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := ms.RemoveFill(r.Context(), a, r.PathValue("assetId"), r.PathValue("fillId")); err != nil {
 			fail(w, err)
 			return
 		}

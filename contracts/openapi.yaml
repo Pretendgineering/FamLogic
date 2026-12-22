@@ -3451,6 +3451,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel/{fillId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: fillId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeFillUp
+      summary: Remove a fill-up
+      description: "Moves it to the recycle bin, where it can be restored. Economy is worked out again without it. The meter reading it added to the history stays, as readings are never taken back."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, vehicle or fill-up, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel:
     parameters:
       - name: groupId
@@ -15442,7 +15487,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [registration, insurance, inspection, license, permit, other]
+          enum: [registration, insurance, inspection, license, permit, warranty, service_contract, other]
         title:
           type: string
         expires:
@@ -15471,7 +15516,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [registration, insurance, inspection, license, permit, other]
+          enum: [registration, insurance, inspection, license, permit, warranty, service_contract, other]
         title:
           type: string
         expires:
@@ -17203,7 +17248,7 @@ components:
           type: string
     FeedPost:
       type: object
-      required: [id, revision, author, text, pinned, posted]
+      required: [id, revision, author, text, pinned, posted, canRemove]
       properties:
         id:
           type: string
@@ -17222,10 +17267,16 @@ components:
         posted:
           type: string
           format: date-time
+        canRemove:
+          type: boolean
+          description: Whether I may remove this post. The server still checks every request.
     FeedPostList:
       type: object
-      required: [posts]
+      required: [posts, canPost]
       properties:
+        canPost:
+          type: boolean
+          description: Whether I may post to the feed.
         posts:
           type: array
           items:
@@ -17247,7 +17298,7 @@ components:
           type: string
     Board:
       type: object
-      required: [id, revision, name, owner, private, audience]
+      required: [id, revision, name, owner, private, audience, canPost, canRemove]
       properties:
         id:
           type: string
@@ -17262,6 +17313,12 @@ components:
           type: boolean
         audience:
           $ref: '#/components/schemas/CalendarAudience'
+        canPost:
+          type: boolean
+          description: Whether I may post notices on this board.
+        canRemove:
+          type: boolean
+          description: Whether I may remove this board.
     PollOption:
       type: object
       required: [id, text, addedBy]
@@ -17346,8 +17403,14 @@ components:
         changeId: {type: string}
     BoardList:
       type: object
-      required: [boards]
+      required: [boards, canMakeShared, canMakePrivate]
       properties:
+        canMakeShared:
+          type: boolean
+          description: Whether I may make a board shared with others.
+        canMakePrivate:
+          type: boolean
+          description: Whether I may make a board for myself.
         boards:
           type: array
           items:
@@ -17366,7 +17429,7 @@ components:
           type: string
     BoardNotice:
       type: object
-      required: [id, revision, boardId, author, title, text, priority, pinned, posted]
+      required: [id, revision, boardId, author, title, text, priority, pinned, posted, canRemove]
       properties:
         id:
           type: string
@@ -17392,6 +17455,9 @@ components:
         posted:
           type: string
           format: date-time
+        canRemove:
+          type: boolean
+          description: Whether I may remove this notice.
     BoardNoticeList:
       type: object
       required: [notices]

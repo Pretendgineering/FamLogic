@@ -76,7 +76,7 @@ await page.route('**/v1/**', (route) => {
   if (m && req.method() === 'DELETE') { db.splice(db.findIndex((c) => c.id === m[1]), 1); return route.fulfill({ status: 204 }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
-await page.goto(base + '#/groups');
+await page.goto(base + '#/groups/contacts');
 const box = page.locator('section.card:has(h2:text("Contacts"))');
 await box.waitFor();
 const shot = async (name) => { if (shots) await box.screenshot({ path: path.join(shots, name + '.png') }); };

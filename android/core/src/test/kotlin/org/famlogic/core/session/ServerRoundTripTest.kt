@@ -501,6 +501,10 @@ class ServerRoundTripTest {
     private suspend fun renewalsAndDocumentsRoundTrip(b: ApiBackend, gid: String) {
         val mt = b.maintenance
         val car = mt.addAsset(gid, org.famlogic.core.api.models.CreateMaintenanceAssetRequest.Kind.vehicle, "Cedar family car", "Driveway", null)
+        val noFuel = mt.fuel(gid, car.id)
+        assertTrue(noFuel != null && noFuel.fills.isEmpty())
+        mt.logFill(gid, car.id, org.famlogic.core.api.models.LogFillUpRequest(40.0, org.famlogic.core.api.models.LogFillUpRequest.Unit.l, true, "fill-cid-1"))
+        assertEquals(40.0, mt.fuel(gid, car.id)!!.fills.single().quantity, 0.001)
         val emptyCard = mt.card(gid, car.id)
         assertTrue(emptyCard != null && emptyCard.fields.isEmpty())
         val saved = mt.saveCard(gid, car.id, emptyCard!!.revision, listOf(org.famlogic.core.api.models.VehicleCardField("", "Insurer", "Cedar Mutual", false, true, true)))

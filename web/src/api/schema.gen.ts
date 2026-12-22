@@ -1522,6 +1522,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/fuel/{fillId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                fillId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a fill-up
+         * @description Moves it to the recycle bin, where it can be restored. Economy is worked out again without it. The meter reading it added to the history stays, as readings are never taken back.
+         */
+        delete: operations["removeFillUp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets/{assetId}/fuel": {
         parameters: {
             query?: never;
@@ -6162,7 +6186,7 @@ export interface components {
             revision: number;
             asset: string;
             /** @enum {string} */
-            kind: "registration" | "insurance" | "inspection" | "license" | "permit" | "other";
+            kind: "registration" | "insurance" | "inspection" | "license" | "permit" | "warranty" | "service_contract" | "other";
             title: string;
             expires: string;
             leadDays: number;
@@ -6175,7 +6199,7 @@ export interface components {
         };
         AddMaintenanceRenewalRequest: {
             /** @enum {string} */
-            kind: "registration" | "insurance" | "inspection" | "license" | "permit" | "other";
+            kind: "registration" | "insurance" | "inspection" | "license" | "permit" | "warranty" | "service_contract" | "other";
             title: string;
             expires: string;
             leadDays?: number;
@@ -7042,8 +7066,12 @@ export interface components {
             expires?: string;
             /** Format: date-time */
             posted: string;
+            /** @description Whether I may remove this post. The server still checks every request. */
+            canRemove: boolean;
         };
         FeedPostList: {
+            /** @description Whether I may post to the feed. */
+            canPost: boolean;
             posts: components["schemas"]["FeedPost"][];
         };
         CreateFeedPostRequest: {
@@ -7061,6 +7089,10 @@ export interface components {
             owner: string;
             private: boolean;
             audience: components["schemas"]["CalendarAudience"];
+            /** @description Whether I may post notices on this board. */
+            canPost: boolean;
+            /** @description Whether I may remove this board. */
+            canRemove: boolean;
         };
         PollOption: {
             id: string;
@@ -7124,6 +7156,10 @@ export interface components {
             changeId: string;
         };
         BoardList: {
+            /** @description Whether I may make a board shared with others. */
+            canMakeShared: boolean;
+            /** @description Whether I may make a board for myself. */
+            canMakePrivate: boolean;
             boards: components["schemas"]["Board"][];
         };
         CreateBoardRequest: {
@@ -7146,6 +7182,8 @@ export interface components {
             expires?: string;
             /** Format: date-time */
             posted: string;
+            /** @description Whether I may remove this notice. */
+            canRemove: boolean;
         };
         BoardNoticeList: {
             notices: components["schemas"]["BoardNotice"][];
@@ -12283,6 +12321,55 @@ export interface operations {
                 };
             };
             /** @description No such group, home or collection day, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeFillUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                fillId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, vehicle or fill-up, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

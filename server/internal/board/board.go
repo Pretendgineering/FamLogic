@@ -69,6 +69,9 @@ type Board struct {
 	Owner    string
 	Private  bool
 	Audience policy.Audience
+	// CanPost and CanRemove say what this member may do here; the server still checks every request.
+	CanPost   bool
+	CanRemove bool
 }
 
 // BoardInput is a new board. With no audience it is private to its maker.
@@ -90,6 +93,8 @@ type Notice struct {
 	Pinned   bool
 	Expires  string // RFC 3339, empty when it stays until removed
 	Posted   time.Time
+	// CanRemove says whether this member may remove the notice.
+	CanRemove bool
 }
 
 // NoticeInput is a new notice.
@@ -145,7 +150,33 @@ func (s *Service) CreateBoard(ctx context.Context, a Actor, in BoardInput) (Boar
 	if err != nil {
 		return Board{}, err
 	}
-	return boardOf(res.Record), nil
+	b2 := boardOf(res.Record)
+	b2.CanPost, b2.CanRemove = true, true // the maker of a board can post to it and remove it
+	return b2, nil
+}
+
+// can is what this member's permissions allow in the board area.
+type can struct{ shared, personal, own, others bool }
+
+func (s *Service) can(ctx context.Context, a Actor) (can, error) {
+	var c can
+	for _, x := range []struct {
+		p      *bool
+		action string
+	}{{&c.shared, "create_shared"}, {&c.personal, "create_personal"}, {&c.own, "delete_own"}, {&c.others, "delete_shared"}} {
+		ok, err := s.Records.Allowed(ctx, a, Family, x.action)
+		if err != nil {
+			return c, err
+		}
+		*x.p = ok
+	}
+	return c, nil
+}
+
+// CanMake reports whether this member may make a shared board and a private one.
+func (s *Service) CanMake(ctx context.Context, a Actor) (shared, private bool, err error) {
+	c, err := s.can(ctx, a)
+	return c.shared, c.personal, err
 }
 
 // Boards lists the boards this member may read, oldest first.
@@ -154,10 +185,21 @@ func (s *Service) Boards(ctx context.Context, a Actor) ([]Board, error) {
 	if err != nil {
 		return nil, err
 	}
+	c, err := s.can(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	me, err := s.Records.MembershipOf(ctx, a)
+	if err != nil {
+		return nil, err
+	}
 	var out []Board
 	for i := len(recs) - 1; i >= 0; i-- {
 		if str(recs[i].Payload, "kind") == kindBoard {
-			out = append(out, boardOf(recs[i]))
+			b := boardOf(recs[i])
+			b.CanPost = (b.Private && c.personal) || (!b.Private && c.shared)
+			b.CanRemove = (b.Owner == me && c.own) || c.others
+			out = append(out, b)
 		}
 	}
 	return out, nil
@@ -221,7 +263,9 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 	if err != nil {
 		return Notice{}, err
 	}
-	return noticeOf(res.Record), nil
+	n := noticeOf(res.Record)
+	n.CanRemove = true // the author may always remove their own notice
+	return n, nil
 }
 
 // Notices lists a board's notices this member may read: pinned first, then by
@@ -235,12 +279,21 @@ func (s *Service) Notices(ctx context.Context, a Actor, boardID string) ([]Notic
 		return nil, err
 	}
 	now := s.now()
+	c, err := s.can(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	me, err := s.Records.MembershipOf(ctx, a)
+	if err != nil {
+		return nil, err
+	}
 	var out []Notice
 	for _, r := range recs {
 		if str(r.Payload, "kind") != kindNotice || str(r.Payload, "board") != boardID {
 			continue
 		}
 		n := noticeOf(r)
+		n.CanRemove = (n.Author == me && c.own) || c.others
 		if n.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
 				continue

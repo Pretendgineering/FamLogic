@@ -17,6 +17,13 @@ func TestPostsReadWriteAndRemovalFollowPermissions(t *testing.T) {
 	if got, err := f.c.Posts(ctx, f.casey, time.Time{}, 0); err != nil || len(got) != 1 {
 		t.Fatalf("%+v %v", got, err)
 	}
+	// What each person may do is reported, so a screen can show only that.
+	if ok, _ := f.c.CanPost(ctx, f.casey); ok {
+		t.Fatal("a younger child can post")
+	}
+	if ok, _ := f.c.CanPost(ctx, f.robin); !ok {
+		t.Fatal("an adult cannot post")
+	}
 	// A younger child can read but not post.
 	if _, err := f.c.CreatePost(ctx, f.casey, PostInput{Text: "hi", ChangeID: "c2"}); !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("%v", err)
@@ -42,6 +49,15 @@ func TestPostsReadWriteAndRemovalFollowPermissions(t *testing.T) {
 	*f.now = f.now.Add(2 * time.Hour)
 	if got, _ = f.c.Posts(ctx, f.casey, time.Time{}, 0); len(got) != 2 {
 		t.Fatalf("expired post still listed: %+v", got)
+	}
+	// Only the author, or someone with delete_shared, may remove a post.
+	for _, p := range got {
+		if p.CanRemove {
+			t.Fatalf("a child may remove %q", p.Text)
+		}
+	}
+	if mine, _ := f.c.Posts(ctx, f.robin, time.Time{}, 0); len(mine) != 2 || !mine[0].CanRemove || mine[1].Author == mine[0].Author && !mine[1].CanRemove {
+		t.Fatalf("author flags: %+v", mine)
 	}
 	// Paging by time.
 	if got, _ = f.c.Posts(ctx, f.casey, got[1].Posted, 0); len(got) != 0 {

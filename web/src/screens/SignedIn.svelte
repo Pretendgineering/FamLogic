@@ -29,6 +29,8 @@
   import Maintenance from '../maintenance/Maintenance.svelte';
   import Contacts from '../profiles/Contacts.svelte';
   import Vault from '../profiles/Vault.svelte';
+  import Appearance from './Appearance.svelte';
+  import { featureFromHash, featureHash, features, visibleFeatures, type FeatureId } from '../shell/features';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -61,8 +63,11 @@
   const isBoard = (h: string) => /^#\/board(\/|\?|$)/.test(h);
   let feedOpen = $state(isFeed(location.hash));
   let boardOpen = $state(isBoard(location.hash));
+  let feature = $state<FeatureId | null>(featureFromHash(location.hash));
+  let viewable = $state<Set<string>>(new Set());
   const onHash = () => {
     section = fromHash(location.hash);
+    feature = featureFromHash(location.hash);
     feedOpen = isFeed(location.hash);
     boardOpen = isBoard(location.hash);
   };
@@ -73,6 +78,19 @@
   const active = $derived(groups.find((g) => g.groupId === activeId) ?? null);
 
   const shown = $derived<Section>(active ? section : 'groups');
+
+  // What this person may view here decides which Groups features are listed.
+  $effect(() => {
+    const g = active;
+    if (!g) return;
+    api
+      .permissions(g.groupId, g.membershipId)
+      .then((r) => (viewable = new Set(r.entries.filter((e) => e.action === 'view' && e.allowed).map((e) => e.area))))
+      .catch(() => (viewable = new Set()));
+  });
+  const listed = $derived(active ? visibleFeatures({ isGroupAdmin: active.isGroupAdmin, serverAdmin: me.serverAdmin === true, viewable }) : []);
+  const openFeature = $derived(feature && listed.some((f) => f.id === feature) ? feature : null);
+  const featureLabel = $derived(features.find((f) => f.id === openFeature)?.label ?? '');
 
   function startLive() {
     feed = new Feed(api, localStorage, (_g, c) => (changesSeen += c.length));
@@ -166,12 +184,12 @@
 
 {#if offline}<OfflineBanner {pending} />{/if}
 
+{#if shown === 'home' || !active}
 <Card title="Hello, {me.username}">
   {#if loading}
     <Skeleton lines={3} />
   {:else if active}
     <p class="current">Viewing <strong>{active.groupName}</strong></p>
-    <p class="quiet">Chat, budget and the rest of this group arrive in later updates.</p>
     {#if !offline}
     <p class="status" aria-live="polite">
       Live updates: {liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting'}
@@ -179,9 +197,16 @@
     </p>
     {/if}
   {:else}
-    <p class="quiet">You are not in a usable group yet. Create one below, or ask a group admin for an invitation.</p>
+    {#if groups.length > 0}
+      {#each groups as g (g.groupId)}
+        {#if whyUnavailable(g)}<p><strong>{g.groupName}</strong>: {whyUnavailable(g)}</p>{/if}
+      {/each}
+    {:else}
+      <p class="quiet">You are not in a group yet. Create one below, or ask a group admin for an invitation.</p>
+    {/if}
   {/if}
 </Card>
+{/if}
 
 {#if !loading}<Nav current={shown} onselect={go} />{/if}
 
@@ -200,24 +225,34 @@
     {#key active.groupId}<Calendar {api} group={active} refresh={changesSeen} />{/key}
   {:else if shown === 'tasks'}
     {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
+  {:else if openFeature}
+    <p><a class="back" href="#/groups">Back to Groups</a></p>
+    {#key active.groupId}
+      {#if openFeature === 'people'}<People {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'tools'}<Tools {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'meals'}<Meals {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'pantry'}<Pantry {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'recipes'}<Recipes {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'profiles'}<Profiles {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'contacts'}<Contacts {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'maintenance'}<Maintenance {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'vault'}<Vault {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'server'}<ServerConsole {api} group={active} />
+      {:else}<Card title="Appearance"><Appearance /></Card>
+      {/if}
+    {/key}
   {:else}
-    {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
-    {#key active.groupId}<Tools {api} group={active} refresh={changesSeen} />{/key}
-    {#key active.groupId}<Meals {api} group={active} refresh={changesSeen} />{/key}
-    {#key active.groupId}<Pantry {api} group={active} refresh={changesSeen} />{/key}
-    {#key active.groupId}<Recipes {api} group={active} refresh={changesSeen} />{/key}
-    {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
-    {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
-    {#key active.groupId}<Maintenance {api} group={active} refresh={changesSeen} />{/key}
-    {#if active.isGroupAdmin}{#key active.groupId}<Vault {api} group={active} refresh={changesSeen} />{/key}{/if}
+    <Card title="Open a part of {active.groupName}">
+      <ul class="features">
+        {#each listed as f (f.id)}
+          <li><a class="feature" href={featureHash(f.id)}><span class="fname">{f.label}</span><span class="fhint">{f.hint}</span></a></li>
+        {/each}
+      </ul>
+    </Card>
   {/if}
 {/if}
 
-{#if !loading && active && shown === 'groups' && me.serverAdmin}
-  {#key active.groupId}<ServerConsole {api} group={active} />{/key}
-{/if}
-
-{#if !loading && shown === 'groups' && groups.length > 0}
+{#if !loading && shown === 'groups' && !openFeature && groups.length > 0}
   <h3>Your groups</h3>
   <ul class="groups">
     {#each groups as g (g.groupId)}
@@ -239,7 +274,7 @@
 
 {#if error}<Banner kind="error">{error}</Banner>{/if}
 
-{#if !loading && shown === 'groups'}
+{#if !loading && shown === 'groups' && !openFeature}
   {#if creating}
     <Card title="New group">
       <form onsubmit={create}>
@@ -260,6 +295,11 @@
 {/if}
 
 <style>
+  .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
+  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s2) var(--s3); border: 1px solid var(--c-line); border-radius: var(--r-tile); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
+  .fname { font-weight: 600; }
+  .fhint { color: var(--c-muted); font-size: var(--font-hint); }
   .status {
     margin: var(--s2) 0 0;
     font-size: var(--font-hint);

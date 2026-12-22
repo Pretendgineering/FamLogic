@@ -10,7 +10,7 @@ import (
 )
 
 // Renewal kinds (06AG, IDEA-203): the papers a vehicle needs and when they run out.
-var renewalKinds = map[string]bool{"registration": true, "insurance": true, "inspection": true, "license": true, "permit": true, "other": true}
+var renewalKinds = map[string]bool{"registration": true, "insurance": true, "inspection": true, "license": true, "permit": true, "warranty": true, "service_contract": true, "other": true}
 
 const typeRenewal = "renewal"
 
@@ -51,7 +51,7 @@ func (s *Service) AddRenewal(ctx context.Context, a Actor, in RenewalInput) (Ren
 	in.Title = strings.TrimSpace(in.Title)
 	if _, ok := day(in.Expires); !ok || in.Title == "" || !validText(in.Title, 120) || !validText(in.Notes, 1000) || !renewalKinds[in.Kind] ||
 		in.LeadDays < 0 || in.LeadDays > 365 {
-		return Renewal{}, fmt.Errorf("%w: give a title, a kind (registration, insurance, inspection, license, permit or other) and an expiry such as 2027-03-31", ErrBad)
+		return Renewal{}, fmt.Errorf("%w: give a title, a kind (registration, insurance, inspection, license, permit, warranty, service_contract or other) and an expiry such as 2027-03-31", ErrBad)
 	}
 	if in.LeadDays == 0 {
 		in.LeadDays = 30 // Proposed

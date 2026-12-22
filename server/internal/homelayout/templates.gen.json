@@ -11,7 +11,8 @@
         "tasks.mine 2x2",
         "map 2x2",
         "meals 2x1",
-        "bulletin 2x2"
+        "feed 2x2",
+        "board 2x2"
       ]
     },
     {
@@ -77,6 +78,7 @@
       "tiles": [
         "group.summary 2x1",
         "calendar 2x2",
+        "feed 2x2",
         "photos 2x2",
         "chat 2x2",
         "weather 2x1"

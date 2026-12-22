@@ -12,6 +12,8 @@
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
   let boards = $state<Board[]>([]);
+  let canMakeShared = $state(false);
+  let canMakePrivate = $state(false);
   let notices = $state<BoardNotice[]>([]);
   let members = $state<Member[]>([]);
   let current = $state('');
@@ -46,6 +48,8 @@
     try {
       const [b, m] = await Promise.all([api.boards(group.groupId), api.members(group.groupId)]);
       boards = b.boards;
+      canMakeShared = b.canMakeShared;
+      canMakePrivate = b.canMakePrivate;
       members = m.members;
       if (!boards.some((x) => x.id === current)) current = boards[0]?.id ?? '';
       error = '';
@@ -62,7 +66,7 @@
     busy = true;
     error = '';
     try {
-      const b = await api.createBoard(group.groupId, { name: boardName.trim(), audience: shared ? { kind: 'everyone' } : undefined, changeId: newChangeId() });
+      const b = await api.createBoard(group.groupId, { name: boardName.trim(), audience: (canMakePrivate ? shared : true) ? { kind: 'everyone' } : undefined, changeId: newChangeId() });
       boardName = '';
       current = b.id;
       await load();
@@ -142,14 +146,14 @@
         <select id="board-pick" bind:value={current} onchange={loadNotices}>
           {#each boards as b (b.id)}<option value={b.id}>{b.name} ({audienceText(b)})</option>{/each}
         </select>
-        <button class="link" type="button" onclick={removeBoard}>Remove this board</button>
+        {#if board?.canRemove}<button class="link" type="button" onclick={removeBoard}>Remove this board</button>{/if}
       </div>
     {:else}
-      <p class="quiet">No boards yet. Make one below.</p>
+      <p class="quiet">{canMakeShared || canMakePrivate ? 'No boards yet. Make one below.' : 'No boards yet'}</p>
     {/if}
 
     {#if board}
-      <form onsubmit={post}>
+      {#if board.canPost}<form onsubmit={post}>
         <label for="notice-title">Title (optional)</label>
         <input id="notice-title" maxlength="120" bind:value={title} />
         <label for="notice-text">Notice</label>
@@ -166,7 +170,7 @@
         <label for="notice-expires">Take it down on (optional)</label>
         <input id="notice-expires" type="date" bind:value={expires} />
         <Button type="submit" disabled={busy || !text.trim()}>Post notice</Button>
-      </form>
+      </form>{/if}
 
       {#if notices.length === 0}
         <p class="quiet">No notices right now</p>
@@ -181,19 +185,25 @@
               </div>
               <p class="body">{n.text}</p>
               <div class="meta quiet">{nameOf(n.author)}{#if untilText(n.expires)} · {untilText(n.expires)}{/if}</div>
-              <button class="link" type="button" onclick={() => removeNotice(n)} aria-label={`Remove notice ${n.title || n.text.slice(0, 30)}`}>Remove</button>
+              {#if n.canRemove}<button class="link" type="button" onclick={() => removeNotice(n)} aria-label={`Remove notice ${n.title || n.text.slice(0, 30)}`}>Remove</button>{/if}
             </li>
           {/each}
         </ul>
       {/if}
     {/if}
 
-    <form onsubmit={addBoard} class="newboard">
-      <label for="board-name">New board name</label>
-      <input id="board-name" maxlength="80" bind:value={boardName} />
-      <label class="check"><input type="checkbox" bind:checked={shared} /> Share with everyone in the group</label>
-      <Button type="submit" variant="secondary" disabled={busy || !boardName.trim()}>Make board</Button>
-    </form>
+    {#if canMakeShared || canMakePrivate}
+      <form onsubmit={addBoard} class="newboard">
+        <label for="board-name">New board name</label>
+        <input id="board-name" maxlength="80" bind:value={boardName} />
+        {#if canMakeShared && canMakePrivate}
+          <label class="check"><input type="checkbox" bind:checked={shared} /> Share with everyone in the group</label>
+        {:else if canMakeShared}
+          <p class="quiet">Shared with everyone in the group</p>
+        {/if}
+        <Button type="submit" variant="secondary" disabled={busy || !boardName.trim()}>Make board</Button>
+      </form>
+    {/if}
   {/if}
 </section>
 
