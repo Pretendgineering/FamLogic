@@ -107,6 +107,11 @@
     margin: 0 auto;
     padding: var(--s5) var(--s4) 3rem;
   }
+  @media (max-width: 720px) {
+    main {
+      padding-bottom: 6rem; /* room for the bottom bar */
+    }
+  }
   @media (min-width: 960px) {
     main {
       max-width: 40rem;
