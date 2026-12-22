@@ -168,4 +168,10 @@ class GalleryTest {
         val m = TimersModel({ b }, scope).also { it.open("g1", "m-g1") }
         gallery("timers") { TimersPanel(m, { java.time.Instant.parse("2026-12-22T07:00:00Z") }, ticking = false) }
     }
+
+    @Test fun meetings() {
+        val fake = org.famlogic.feature.meetings.FakeMeetings()
+        val m = org.famlogic.core.meetings.MeetingsModel({ fake }, scope).also { it.open("g1") }
+        gallery("meetings") { org.famlogic.feature.meetings.MeetingsPanel(m, "m1", names.toList()) }
+    }
 }

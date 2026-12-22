@@ -195,6 +195,13 @@ class HomeEditor(
         commit(res.layout, "${labelOf(tile)} added.")
     }
 
+    /** Names a page; an empty name makes it "Page N" again. */
+    fun renamePage(page: Int, name: String) {
+        val r = ready() ?: return
+        val next = r.grid.withPageName(page, name)
+        if (next != r.grid) commit(next, "${next.pageLabel(page)} named.")
+    }
+
     private fun commit(next: HomeGrid, said: String) {
         edit { it.copy(undo = it.undo + it.grid, grid = next, preview = null, announce = said) }
         scheduleSave()

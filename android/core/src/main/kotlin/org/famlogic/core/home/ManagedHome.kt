@@ -56,7 +56,7 @@ class ApiManagedHomeBackend(baseUrl: String, client: Call.Factory = ApiClient.de
             HomeApi.SurfaceGetMemberHome.entries.first { it.value == surface.id },
             HomeApi.ModeGetMemberHome.entries.first { it.value == mode.id },
         )
-        MemberHome(r.version, r.managed, HomeGrid(r.columns, r.pageRows, r.items.map { TileItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.orEmpty()) }))
+        MemberHome(r.version, r.managed, HomeGrid(r.columns, r.pageRows, r.items.map { TileItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.orEmpty()) }, r.pageNames.orEmpty()))
     } catch (e: ClientException) {
         if (e.statusCode == 404) null else guarded { throw e }
     } catch (e: IOException) {
@@ -68,7 +68,7 @@ class ApiManagedHomeBackend(baseUrl: String, client: Call.Factory = ApiClient.de
             groupId, membershipId,
             HomeApi.SurfacePutMemberHome.entries.first { it.value == surface.id },
             HomeApi.ModePutMemberHome.entries.first { it.value == mode.id },
-            SaveMemberHomeRequest(baseVersion, grid.columns, grid.pageRows, locked, grid.items.map { HomeItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.ifEmpty { null }) }),
+            SaveMemberHomeRequest(baseVersion, grid.columns, grid.pageRows, locked, grid.items.map { HomeItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.ifEmpty { null }) }, pageNames = grid.pageNames),
         ).version
     }
 }
