@@ -19,6 +19,10 @@
   const kindLabel: Record<Kind, string> = { home: 'Home', vehicle: 'Vehicle', appliance: 'Appliance', other: 'Other' };
 
   let assets = $state<MaintenanceAsset[]>([]);
+  // Where an asset lives: one of the group's homes (a family can keep several places).
+  let parent = $state('');
+  const homes = $derived(assets.filter((a) => a.kind === 'home'));
+  const homeName = (id: string) => homes.find((h) => h.id === id)?.name ?? '';
   let detail = $state<MaintenanceAssetDetail | null>(null);
   let loading = $state(true);
   let error = $state('');
@@ -189,6 +193,7 @@
     name = location = meterName = title = on = notes = reading = amount = everyDays = everyMeter = '';
     baseline = false;
     kind = 'home';
+    parent = '';
   }
   async function run(fn: () => Promise<unknown>, fallback: string) {
     busy = true;
@@ -207,7 +212,7 @@
   const addAsset = () =>
     run(async () => {
       const a = await api.createMaintenanceAsset(group.groupId, {
-        kind, name: name.trim(), location: location.trim() || undefined,
+        kind, name: name.trim(), location: location.trim() || undefined, parent: kind !== 'home' && parent ? parent : undefined,
         meters: meterName.trim() ? [{ name: meterName.trim(), unit: meterUnit }] : undefined, changeId: newChangeId(),
       });
       await openAsset(a);
@@ -285,7 +290,7 @@
     <Skeleton lines={3} />
   {:else if detail}
     <h3>{detail.asset.name}</h3>
-    <p class="hint">{kindLabel[detail.asset.kind]}{detail.asset.location ? ` · ${detail.asset.location}` : ''}</p>
+    <p class="hint">{kindLabel[detail.asset.kind]}{detail.asset.parent && homeName(detail.asset.parent) ? ` · at ${homeName(detail.asset.parent)}` : ''}{detail.asset.location ? ` · ${detail.asset.location}` : ''}</p>
     <Button variant="secondary" onclick={() => void showQr()}>QR code</Button>
     <h4>Due</h4>
     {#if detail.due.length === 0}
@@ -417,7 +422,7 @@
   {:else}
     <ul class="assets">
       {#each assets as a (a.id)}
-        <li><button type="button" class="asset" onclick={() => void openAsset(a)}><strong>{a.name}</strong> <span class="hint">{kindLabel[a.kind]}{a.location ? ` · ${a.location}` : ''}</span></button></li>
+        <li><button type="button" class="asset" onclick={() => void openAsset(a)}><strong>{a.name}</strong> <span class="hint">{kindLabel[a.kind]}{a.parent && homeName(a.parent) ? ` · at ${homeName(a.parent)}` : ''}{a.location ? ` · ${a.location}` : ''}</span></button></li>
       {/each}
     </ul>
     <Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>
@@ -430,6 +435,14 @@
       <select bind:value={kind}>{#each Object.entries(kindLabel) as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
     </label>
     <Field label="Name" bind:value={name} required />
+    {#if kind !== 'home' && homes.length > 0}
+      <label class="f">Which home
+        <select bind:value={parent}>
+          <option value="">Not tied to a home</option>
+          {#each homes as h (h.id)}<option value={h.id}>{h.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <Field label="Where it is" bind:value={location} />
     <Field label="Meter, if it has one (odometer, engine hours)" bind:value={meterName} />
     {#if meterName.trim()}
