@@ -205,7 +205,10 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
         LaunchedEffect(active.groupId, active.membershipId) { model.tasks.refreshMine(active.groupId, active.membershipId) }
-        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true })
+        val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
+        LaunchedEffect(active.groupId, active.membershipId, lookAhead) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead) }
+        val tiles by model.tileData.state.collectAsState()
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
             var managing by rememberSaveable { mutableStateOf(false) }
