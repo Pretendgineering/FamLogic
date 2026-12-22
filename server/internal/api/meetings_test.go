@@ -122,6 +122,18 @@ func TestMeetingsAPI(t *testing.T) {
 	if len(m2.Items) != 1 || m2.Items[0].Standing == "" || m2.Chair == "" {
 		t.Fatalf("the next meeting: %+v", m2)
 	}
+	var nx NextMeeting
+	if rec := do(h, "GET", base+"/next", ct.Token, nil); rec.Code != 200 {
+		t.Fatalf("next: %d %s", rec.Code, rec.Body.String())
+	} else {
+		_ = json.Unmarshal(rec.Body.Bytes(), &nx)
+	}
+	if nx.Meeting == nil {
+		t.Fatal("a child sees no next meeting")
+	}
+	if rec := do(h, "POST", base+"/"+m2.Id+"/stars", rt.Token, map[string]any{"member": "x", "amount": 1, "reason": "r", "changeId": "k1"}); rec.Code != 409 {
+		t.Fatalf("stars with no rewards service: %d", rec.Code)
+	}
 }
 
 type httpTasks struct{ made map[string]bool }

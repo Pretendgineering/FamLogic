@@ -659,3 +659,26 @@ func TestDueAcrossAssets(t *testing.T) {
 		t.Fatalf("due across assets = %+v %v", got, err)
 	}
 }
+
+func TestAScreenSeesDueJobsOnSharedAssetsWithoutWhoMadeThem(t *testing.T) {
+	f, ctx := newFx(t)
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "a2"})
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: car.ID, Title: "MOT", EveryDays: 24, LeadDays: 7, Assignees: []string{f.robinMem}, ChangeID: "r1"}); err != nil {
+		t.Fatal(err)
+	}
+	*f.now = f.now.AddDate(0, 0, 26)
+	got, err := f.t.ScreenDue(ctx, f.group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staff, _ := f.t.DueAll(ctx, f.robin)
+	if len(staff) != 1 {
+		t.Fatalf("setup: the job should be due: %+v", staff)
+	}
+	if len(got) != 1 || got[0].Due.Rule.Title != "MOT" || got[0].Due.Creator != "" || len(got[0].Due.Rule.Assignees) != 0 {
+		t.Fatalf("who made a rule and who is reminded stay off the wall: %+v", got)
+	}
+	if other, _ := f.t.ScreenDue(ctx, "grp_other"); len(other) != 0 {
+		t.Fatalf("another group's jobs are never shown: %+v", other)
+	}
+}

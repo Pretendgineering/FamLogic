@@ -165,6 +165,7 @@ tiles:
   - id: wake_up_clock
     label: Wake Up Clock
     module: wakeclock
+    tool: wake
     sizes: [2x1, 2x2]
     minimum: 2x1
     essential:

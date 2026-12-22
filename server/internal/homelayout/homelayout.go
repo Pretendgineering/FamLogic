@@ -66,6 +66,9 @@ type Service struct {
 	DB    *sql.DB
 	Tiles *tiles.Catalog
 	Now   func() time.Time
+	// ToolOn says whether a group has switched a tool on. Starters leave out
+	// tiles of a tool that is off. Nil leaves every tile in.
+	ToolOn func(ctx context.Context, groupID, toolID string) (bool, error)
 }
 
 func (s *Service) now() time.Time {

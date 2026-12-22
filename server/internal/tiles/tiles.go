@@ -32,9 +32,12 @@ type Option struct {
 
 // Tile is one catalog entry.
 type Tile struct {
-	ID        string            `json:"id"`
-	Label     string            `json:"label"`
-	Module    string            `json:"module"`
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Module string `json:"module"`
+	// Tool is the group tool this tile belongs to, if any; starters leave the
+	// tile out where the group has switched that tool off.
+	Tool      string            `json:"tool,omitempty"`
 	Sizes     []string          `json:"sizes"`
 	Minimum   string            `json:"minimum"`
 	Essential map[string]string `json:"essential"`

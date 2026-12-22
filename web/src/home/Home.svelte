@@ -548,6 +548,8 @@
     height: 100%;
     box-sizing: border-box;
     overflow: hidden;
+    /* A long name or an unbroken web address wraps inside the tile instead of running out of it. */
+    overflow-wrap: anywhere;
     background: var(--c-surface);
     border: 1px solid var(--c-line);
     border-radius: var(--r-tile);

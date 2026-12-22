@@ -177,3 +177,40 @@ func (s *Service) compose(ctx context.Context, a records.Actor, mem string, in I
 	}
 	return items, skipped, chair, nil
 }
+
+// Next is the meeting a Home tile points at: one under way, else the soonest planned
+// meeting dated today or later, else a planned one with no date. Meetings the actor
+// cannot see, finished and skipped ones never count. today is "2026-12-22".
+func (s *Service) Next(ctx context.Context, a records.Actor, today string) (*Meeting, error) {
+	list, err := s.List(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	var best *Meeting
+	rank := func(m Meeting) (int, string) {
+		switch {
+		case m.State == StateRunning:
+			return 0, ""
+		case m.State == StatePlanned && m.Scheduled != "" && m.Scheduled >= today:
+			return 1, m.Scheduled
+		case m.State == StatePlanned && m.Scheduled == "":
+			return 2, ""
+		}
+		return 9, ""
+	}
+	for i := range list {
+		r, d := rank(list[i])
+		if r == 9 {
+			continue
+		}
+		if best == nil {
+			best = &list[i]
+			continue
+		}
+		br, bd := rank(*best)
+		if r < br || (r == br && d < bd) {
+			best = &list[i]
+		}
+	}
+	return best, nil
+}

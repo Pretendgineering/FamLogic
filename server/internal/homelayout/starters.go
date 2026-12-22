@@ -40,6 +40,12 @@ type rawTemplates struct {
 // automatically. suggested is the template for the member's role preset.
 func (s *Service) Starters(ctx context.Context, membershipID string) (suggested string, list []Starter, err error) {
 	var raw rawTemplates
+	var group, preset string
+	err = s.DB.QueryRowContext(ctx, `SELECT group_id, preset FROM memberships WHERE id = ?`, membershipID).Scan(&group, &preset)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", nil, err
+	}
+	toolOn := map[string]bool{}
 	if err := json.Unmarshal(templatesJSON, &raw); err != nil {
 		return "", nil, fmt.Errorf("home templates: %w", err)
 	}
@@ -48,15 +54,22 @@ func (s *Service) Starters(ctx context.Context, membershipID string) (suggested 
 		for _, entry := range t.Tiles {
 			id, size, _ := strings.Cut(entry, " ")
 			if tile, ok := s.Tiles.Get(id); ok && tile.Offers(size) {
+				if tile.Tool != "" && s.ToolOn != nil {
+					on, seen := toolOn[tile.Tool]
+					if !seen {
+						if on, err = s.ToolOn(ctx, group, tile.Tool); err != nil {
+							return "", nil, err
+						}
+						toolOn[tile.Tool] = on
+					}
+					if !on {
+						continue
+					}
+				}
 				st.Tiles = append(st.Tiles, StarterTile{Tile: id, Size: size})
 			}
 		}
 		list = append(list, st)
-	}
-	var preset string
-	err = s.DB.QueryRowContext(ctx, `SELECT preset FROM memberships WHERE id = ?`, membershipID).Scan(&preset)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", nil, err
 	}
 	suggested = raw.Suggest[preset]
 	if suggested == "" {
