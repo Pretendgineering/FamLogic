@@ -278,6 +278,82 @@
       "easy": true
     },
     {
+      "id": "picture_frame",
+      "label": "Picture frame",
+      "module": "photos",
+      "sizes": [
+        "2x2",
+        "4x2",
+        "4x4"
+      ],
+      "minimum": "2x2",
+      "essential": {
+        "2x2": "One picture from the albums this screen may show",
+        "4x2": "One picture, filling the tile",
+        "4x4": "One picture, filling the tile"
+      },
+      "empty": "No pictures to show",
+      "denied": "This screen may not show photos",
+      "settings": [
+        {
+          "key": "seconds",
+          "label": "Show each picture for",
+          "type": "choice",
+          "default": "15",
+          "options": [
+            {
+              "value": "8",
+              "label": "8 seconds"
+            },
+            {
+              "value": "15",
+              "label": "15 seconds"
+            },
+            {
+              "value": "30",
+              "label": "30 seconds"
+            },
+            {
+              "value": "60",
+              "label": "A minute"
+            }
+          ]
+        },
+        {
+          "key": "fit",
+          "label": "Fit",
+          "type": "choice",
+          "default": "cover",
+          "options": [
+            {
+              "value": "cover",
+              "label": "Fill the tile"
+            },
+            {
+              "value": "contain",
+              "label": "Show the whole picture"
+            }
+          ]
+        },
+        {
+          "key": "order",
+          "label": "Order",
+          "type": "choice",
+          "default": "sequential",
+          "options": [
+            {
+              "value": "sequential",
+              "label": "In order"
+            },
+            {
+              "value": "shuffle",
+              "label": "Shuffled"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "server.health",
       "label": "This server",
       "module": "server",

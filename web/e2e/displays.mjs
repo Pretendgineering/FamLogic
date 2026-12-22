@@ -30,6 +30,8 @@ let profiles = [];
 let screens = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 const canned = (id) => ({ id, canEdit: true });
+const albums = [];
+const albumPhotos = [];
 await page.route('**/v1/**', (route) => {
   const req = route.request();
   const u = new URL(req.url());
@@ -66,6 +68,19 @@ await page.route('**/v1/**', (route) => {
     screens[0].paired = true;
     return route.fulfill({ status: 204 });
   }
+  if (u.pathname === '/v1/groups/g1/albums' && req.method() === 'GET') return json({ albums, canMakeShared: true, canMakePrivate: true });
+  if (u.pathname === '/v1/groups/g1/albums' && req.method() === 'POST') {
+    albums.push({ id: 'al1', revision: 1, name: req.postDataJSON().name, owner: 'm1', private: false, audience: { kind: 'everyone' }, photos: 0, canAdd: true, canRemove: true });
+    return json(albums[0], 201);
+  }
+  if (u.pathname === '/v1/groups/g1/albums/al1/photos' && req.method() === 'GET') return json({ photos: albumPhotos });
+  if (u.pathname === '/v1/groups/g1/albums/al1/photos' && req.method() === 'POST') {
+    albumPhotos.push({ id: 'ph1', revision: 1, albumId: 'al1', fileId: req.postDataJSON().fileId, caption: '', taken: '', added: new Date().toISOString(), canRemove: true });
+    albums[0].photos = 1;
+    return json(albumPhotos[0], 201);
+  }
+  if (u.pathname === '/v1/groups/g1/blobs' && req.method() === 'POST') return json({ id: 'blob_up1' }, 201);
+  if (u.pathname === '/v1/groups/g1/blobs/blob_up1') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   return route.abort();
 });
 await page.goto(base + '#/groups/displays');
@@ -84,14 +99,29 @@ check(!offeredTiles.some((t) => /This server|My tasks|This group/.test(t)), 'per
 if (shots) await page.screenshot({ path: path.join(shots, 'profile-editor-phone.png') });
 await page.click('dialog button:has-text("Save profile")');
 await page.waitForSelector('.displays .card >> text=Kitchen');
+await page.waitForSelector('text=No albums yet');
+await page.fill('input[maxlength="80"]', 'Holiday');
+await page.click('button:has-text("Make an album")');
+await page.waitForSelector('.albums .card >> text=Holiday');
+await page.click('button:has-text("Pictures in Holiday")');
+await page.setInputFiles('dialog input[type="file"]', { name: 'beach.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+await page.click('dialog button:has-text("Add pictures")');
+await page.waitForSelector('dialog img');
+check(await page.locator('dialog button:has-text("Remove this picture")').count() === 1, 'a picture can be removed');
+if (shots) await page.screenshot({ path: path.join(shots, 'albums-phone.png') });
+await page.click('dialog button:has-text("Done")');
+await page.waitForSelector('.albums .card >> text=1 picture');
 await page.click('button:has-text("Add a screen")');
 await page.fill('dialog input[maxlength="60"] >> nth=0', 'Kitchen TV');
 await page.fill('dialog input[maxlength="60"] >> nth=1', 'Kitchen');
 await page.locator('dialog label:has-text("Calendar") input').uncheck();
 await page.locator('dialog label:has-text("Bulletin Board") input').check();
+await page.locator('dialog label:has-text("Photos") input').check();
+await page.locator('dialog label:has-text("Holiday") input').check();
 if (shots) await page.screenshot({ path: path.join(shots, 'screen-editor-phone.png') });
 await page.click('dialog button:has-text("Save screen")');
 await page.waitForSelector('.displays .card >> text=Kitchen TV');
+check(JSON.stringify(screens[0].viewer.albums) === '["al1"]', 'the screen is given the album it was ticked for: ' + JSON.stringify(screens[0].viewer));
 await page.click('button:has-text("Pair a screen to Kitchen TV")');
 await page.fill('dialog input', '0000 0000');
 await page.click('dialog button:has-text("Pair screen")');

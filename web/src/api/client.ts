@@ -104,6 +104,8 @@ export type Recipe = components['schemas']['Recipe'];
 export type RecipeIngredient = components['schemas']['RecipeIngredient'];
 export type TimerPreset = components['schemas']['TimerPreset'];
 export type DisplayProfile = components['schemas']['DisplayProfile'];
+export type Album = components['schemas']['Album'];
+export type AlbumPhoto = components['schemas']['AlbumPhoto'];
 export type DisplayPage = components['schemas']['DisplayPage'];
 export type DisplayRule = components['schemas']['DisplayRule'];
 export type DisplayPreview = components['schemas']['DisplayPreview'];
@@ -165,8 +167,8 @@ export type Fetch = typeof fetch;
 
 export class Api {
   constructor(
-    private readonly fetcher: Fetch = (...a) => fetch(...a),
-    private readonly token: () => string | null = () => null,
+    protected readonly fetcher: Fetch = (...a) => fetch(...a),
+    protected readonly token: () => string | null = () => null,
   ) {}
 
   protected async call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -432,6 +434,12 @@ export class Api {
     if (!res.ok) throw new ApiError('Could not open the file.', res.status);
     return res.blob();
   }
+  albums = (groupId: string) => this.call<{ albums: Album[]; canMakeShared: boolean; canMakePrivate: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/albums`);
+  createAlbum = (groupId: string, name: string, shared: boolean, changeId: string) => this.call<Album>('POST', `/v1/groups/${encodeURIComponent(groupId)}/albums`, { name, changeId, ...(shared ? { audience: { kind: 'everyone' } } : {}) });
+  deleteAlbum = (groupId: string, albumId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}`);
+  albumPhotos = (groupId: string, albumId: string) => this.call<{ photos: AlbumPhoto[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`);
+  addAlbumPhoto = (groupId: string, albumId: string, fileId: string, caption: string, changeId: string) => this.call<AlbumPhoto>('POST', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`, { fileId, caption, changeId });
+  deleteAlbumPhoto = (groupId: string, photoId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/album-photos/${encodeURIComponent(photoId)}`);
   maintenanceRenewals = (groupId: string, assetId: string) => this.call<{ renewals: MaintenanceRenewal[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals`);
   addMaintenanceRenewal = (groupId: string, assetId: string, body: { kind: MaintenanceRenewal['kind']; title: string; expires: string; changeId: string }) => this.call<MaintenanceRenewal>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals`, body);
   renewMaintenanceRenewal = (groupId: string, assetId: string, id: string, baseRevision: number, expires: string, changeId: string) => this.call<MaintenanceRenewal>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals/${encodeURIComponent(id)}/renew`, { baseRevision, expires, changeId });

@@ -3,7 +3,7 @@
 // the screen routes, which send only what a wall may show (title and time for
 // the calendar, no cooks or recipe links for meals). The group id is ignored:
 // a screen belongs to one group, and the server knows which.
-import { Api, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Profile, type WakeSchedule, type WakeState } from '../api/client';
+import { Api, ApiError, type Album, type AlbumPhoto, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Profile, type WakeSchedule, type WakeState } from '../api/client';
 
 export class ScreenApi extends Api {
   override calendarOccurrences = (_groupId: string, from: string, to: string) =>
@@ -19,4 +19,14 @@ export class ScreenApi extends Api {
   // Only checklists exist on a wall; a screen never reads other kinds of task.
   override tasks = (_groupId: string, _tab: TaskTab) => this.call<{ tasks: Task[] }>('GET', '/v1/display/checklists');
   override maintenanceDue = (_groupId: string) => this.call<{ items: MaintenanceDueItem[] }>('GET', '/v1/display/maintenance/due');
+  // The albums this screen was given, and their pictures. A picture is fetched with the
+  // screen's own token; if it was taken off the screen the server answers not found.
+  displayAlbums = () => this.call<{ albums: Album[] }>('GET', '/v1/display/albums');
+  displayPhotos = () => this.call<{ photos: AlbumPhoto[] }>('GET', '/v1/display/photos');
+  async pictureFile(fileId: string): Promise<Blob> {
+    const t = this.token();
+    const res = await this.fetcher(`/v1/display/photos/${encodeURIComponent(fileId)}/file`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+    if (!res.ok) throw new ApiError('Could not open the picture.', res.status);
+    return res.blob();
+  }
 }
