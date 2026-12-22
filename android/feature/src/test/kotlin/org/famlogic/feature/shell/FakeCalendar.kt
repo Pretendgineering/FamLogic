@@ -76,6 +76,20 @@ class FakeCalendar(
         invitations = invitations.filter { it.eventId != eventId }
     }
     override suspend fun event(groupId: String, eventId: String) = event.also { check() }
+    var inviteList: List<org.famlogic.core.api.models.CalendarInvite> = emptyList()
+    val rsvps = mutableListOf<List<Any?>>()
+    val savedInvites = mutableListOf<List<Pair<String, Boolean>>>()
+    override suspend fun members(groupId: String) = cedarMembers.also { check() }
+    override suspend fun invites(groupId: String, eventId: String) = inviteList.also { check() }
+    override suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>): List<org.famlogic.core.api.models.CalendarInvite> {
+        check(); savedInvites += invites
+        inviteList = invites.map { (m, r) -> invite(m, r) }
+        return inviteList
+    }
+    override suspend fun rsvp(groupId: String, eventId: String, response: CalendarRsvpRequest.Response, guests: Int, occurrence: String?) {
+        check(); rsvps += listOf(response, guests, occurrence)
+        inviteList = inviteList.map { if (it.member == "m-g1") it.copy(response = org.famlogic.core.api.models.CalendarInvite.Response.valueOf(response.name), guests = guests) else it }
+    }
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent { check(); created += request; return event }
     override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent { check(); edits += request; return event }
     override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest) = droppedDates
@@ -85,3 +99,6 @@ class FakeCalendar(
         return cedarCalendars[0].copy(id = "cal-new", name = name)
     }
 }
+
+fun invite(member: String, required: Boolean = false, response: org.famlogic.core.api.models.CalendarInvite.Response = org.famlogic.core.api.models.CalendarInvite.Response.awaiting, guests: Int = 0) =
+    org.famlogic.core.api.models.CalendarInvite(member, required, response, guests, emptyMap())

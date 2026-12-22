@@ -109,7 +109,7 @@ func TestCreateInDir(t *testing.T) {
 	db, _ := fresh(t)
 	key, _ := crypto.NewKey()
 	p, err := CreateInDir(context.Background(), db, key, filepath.Join(t.TempDir(), "backups"), time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
-	if err != nil || filepath.Base(p) != "famlogic-20261220T120000Z.flbk" {
+	if err != nil || filepath.Base(p) != "famlogic-20261220T120000.000Z.flbk" {
 		t.Fatalf("%q %v", p, err)
 	}
 }
