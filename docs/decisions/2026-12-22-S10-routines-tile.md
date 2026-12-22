@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 10 (Proposed engineering choices): Home tile `routines` shows the viewer's own routines in start order, reading each chosen group through its own permissions. | Spec 06D implementation notes; `contracts/tiles.yaml` |
