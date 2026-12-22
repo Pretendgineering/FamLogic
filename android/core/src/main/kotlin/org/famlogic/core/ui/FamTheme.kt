@@ -48,12 +48,21 @@ class FamSizes(private val values: Map<String, Int>) {
 }
 
 private val LocalColors = staticCompositionLocalOf { FamColors(Tokens.themes.getValue(UiPrefs.DEFAULT_THEME).getValue("light")) }
+private val LocalDark = staticCompositionLocalOf { false }
 private val LocalSizes = staticCompositionLocalOf { FamSizes(Tokens.modes.getValue("standard")) }
 
 /** Read the current look. Screens use these and never hard-code a colour, size or gap. */
 object Fam {
     val colors: FamColors @Composable @ReadOnlyComposable get() = LocalColors.current
     val sizes: FamSizes @Composable @ReadOnlyComposable get() = LocalSizes.current
+
+    /** A calendar's colour by its palette name, for the scheme showing now. Unknown names are gray. */
+    @Composable
+    fun eventColor(name: String): Color {
+        val scheme = if (LocalDark.current) "dark" else "light"
+        val set = Tokens.eventColors[name] ?: Tokens.eventColors.getValue("gray")
+        return Color(set.getValue(scheme))
+    }
 
     /** Spacing steps 1 to 5 (4, 8, 12, 16, 24 dp). */
     fun space(step: Int): Dp = Tokens.space.getValue(step).dp
@@ -79,7 +88,7 @@ fun FamTheme(prefs: UiPrefs, systemDark: Boolean = isSystemInDarkTheme(), conten
     val scheme = if (prefs.scheme.isDark(systemDark)) "dark" else "light"
     val colors = FamColors(Tokens.themes.getValue(prefs.theme).getValue(scheme))
     val sizes = FamSizes(Tokens.modes.getValue(prefs.mode.id))
-    CompositionLocalProvider(LocalColors provides colors, LocalSizes provides sizes) { content() }
+    CompositionLocalProvider(LocalColors provides colors, LocalSizes provides sizes, LocalDark provides (scheme == "dark")) { content() }
 }
 
 /** Text in the design system's own styles. */
@@ -91,12 +100,13 @@ fun FamText(
     color: Color = Fam.colors.text,
     weight: FontWeight? = null,
     maxLines: Int = Int.MAX_VALUE,
+    textAlign: androidx.compose.ui.text.style.TextAlign? = null,
 ) {
     BasicText(
         text = text,
         modifier = modifier,
         maxLines = maxLines,
-        style = style.resolve(color, weight),
+        style = style.resolve(color, weight).let { if (textAlign != null) it.copy(textAlign = textAlign) else it },
     )
 }
 
