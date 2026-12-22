@@ -55,6 +55,11 @@ val taskTabs = listOf(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TasksScreen(state: TasksState, model: TasksModel, groupName: String) {
+    val converting = state.converting
+    if (converting != null) {
+        ConvertCard(converting, model)
+        return
+    }
     val editing = state.editing
     if (editing != null) {
         TaskEditor(state, model, editing)

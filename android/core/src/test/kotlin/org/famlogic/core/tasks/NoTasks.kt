@@ -11,5 +11,6 @@ object NoTasks : TasksBackend {
     override suspend fun edit(groupId: String, current: Task, draft: TaskDraft): Task = error("not used")
     override suspend fun setDone(groupId: String, task: Task, done: Boolean): Task = error("not used")
     override suspend fun setItem(groupId: String, task: Task, itemId: String, done: Boolean): Task = error("not used")
+    override suspend fun convert(groupId: String, task: Task, to: Task.Kind, rule: String, addItems: List<String>, preview: Boolean, confirmed: Boolean): org.famlogic.core.api.models.ConvertTaskResult = error("not used")
     override suspend fun delete(groupId: String, taskId: String) = error("not used")
 }

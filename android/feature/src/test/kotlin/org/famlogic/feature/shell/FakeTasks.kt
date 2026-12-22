@@ -79,5 +79,16 @@ class FakeTasks(var tasks: List<Task> = cedarTasks) : TasksBackend {
         tasks = tasks.map { if (it.id == t.id) t else it }
         return t
     }
+    val converted = mutableListOf<List<Any>>()
+    var plan = org.famlogic.core.api.models.ConvertPlan("single", "checklist", listOf("It becomes a checklist."), emptyList(), false)
+    override suspend fun convert(groupId: String, task: Task, to: Task.Kind, rule: String, addItems: List<String>, preview: Boolean, confirmed: Boolean): org.famlogic.core.api.models.ConvertTaskResult {
+        check()
+        if (preview) return org.famlogic.core.api.models.ConvertTaskResult(false, plan)
+        if (plan.needsConfirmation && !confirmed) return org.famlogic.core.api.models.ConvertTaskResult(false, plan)
+        converted += listOf(task.id, to, rule, addItems)
+        val t = task.copy(kind = to)
+        tasks = tasks.map { if (it.id == t.id) t else it }
+        return org.famlogic.core.api.models.ConvertTaskResult(true, plan, t)
+    }
     override suspend fun delete(groupId: String, taskId: String) { check(); deleted += taskId; tasks = tasks.filter { it.id != taskId } }
 }

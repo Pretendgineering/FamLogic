@@ -148,6 +148,62 @@ class TasksTest {
     @Test fun targetsAreBigEnoughStandard() = targets(UiMode.Standard, 48.dp)
     @Test fun targetsAreBigEnoughEasy() = targets(UiMode.Easy, 56.dp)
 
+    @Test fun convertShowsThePlanFirstAndThenConverts() {
+        val backend = FakeTasks()
+        val m = model(backend)
+        show(m)
+        rule.waitForIdle()
+        m.startConvert(backend.tasks.first { it.id == "t1" })
+        rule.waitForIdle()
+        rule.onNodeWithText("Convert Book the dentist", substring = true).assertExists()
+        rule.onAllNodesWithText("Show what would change").filterToClickable().performClick()
+        rule.waitForIdle()
+        assertShown("It becomes a checklist.", 0) // bullet-prefixed
+        rule.onNodeWithText("It becomes a checklist.", substring = true).assertExists()
+        assertTrue(backend.converted.isEmpty())
+        rule.onAllNodesWithText("Convert").filterToClickable().performClick()
+        rule.waitForIdle()
+        assertEquals("t1", backend.converted.single()[0])
+        assertEquals(org.famlogic.core.api.models.Task.Kind.checklist, backend.converted.single()[1])
+        assertTrue(m.state.value.converting == null)
+    }
+
+    @Test fun convertWaitsForConfirmationWhenSomethingWouldBeRemoved() {
+        val backend = FakeTasks().also { it.plan = it.plan.copy(loses = listOf("Its repeat."), needsConfirmation = true) }
+        val m = model(backend)
+        show(m)
+        rule.waitForIdle()
+        m.startConvert(backend.tasks.first { it.id == "t1" })
+        m.showPlan()
+        rule.waitForIdle()
+        rule.onNodeWithText("Its repeat.", substring = true).assertExists()
+        m.applyConvert()
+        rule.waitForIdle()
+        assertTrue(backend.converted.isEmpty())
+        rule.onNodeWithContentDescription("I understand this will be removed").performClick()
+        rule.waitForIdle()
+        m.applyConvert()
+        rule.waitForIdle()
+        assertEquals(1, backend.converted.size)
+    }
+
+    @Test fun editingANeededValueClearsAStalePlan() {
+        val backend = FakeTasks()
+        val m = model(backend)
+        m.startConvert(backend.tasks.first { it.id == "t1" })
+        m.showPlan()
+        assertTrue(m.state.value.converting?.plan != null)
+        m.convertTo(org.famlogic.core.api.models.Task.Kind.chore)
+        assertTrue(m.state.value.converting?.plan == null)
+    }
+
+    @Test fun myTasksAreLoadedForTheHomeTile() {
+        val m = model(FakeTasks())
+        m.refreshMine("g1", "m-g1")
+        assertEquals(listOf("t1"), m.mine.value.tasks.map { it.id })
+        assertTrue(m.mine.value.loaded)
+    }
+
     // Screenshots
 
     private fun state(tab: TaskTab = TaskTab.Tasks) = TasksState(tab = tab, all = cedarTasks, members = cedarMembers, loading = false)
@@ -168,6 +224,10 @@ class TasksTest {
     @Test fun shotEmpty() = still("tasks-empty-phone", state(TaskTab.Routines).copy(all = emptyList()))
     @Test fun shotEditor() = still("task-editor-phone", state().copy(editing = Editing.Existing(cedarTasks[0])))
     @Test fun shotDelete() = still("task-delete-phone", state().copy(confirmDelete = cedarTasks[0]))
+    @Test fun shotConvert() = still(
+        "task-convert-phone",
+        state().copy(converting = org.famlogic.core.tasks.ConvertState(cedarTasks[0], org.famlogic.core.api.models.Task.Kind.checklist, plan = org.famlogic.core.api.models.ConvertPlan("single", "checklist", listOf("It becomes a checklist.", "Its due time stays."), listOf("Its priority."), true))),
+    )
     @Test fun shotError() = still("tasks-error-phone", state().copy(error = "Cannot reach the server. Check the connection and try again."))
 }
 

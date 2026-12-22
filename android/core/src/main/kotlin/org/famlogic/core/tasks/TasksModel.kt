@@ -15,6 +15,35 @@ sealed interface Editing {
     data class Existing(val task: Task) : Editing
 }
 
+/** The open tasks that are mine, for the My tasks tile on Home. */
+data class MineState(val loaded: Boolean = false, val failed: Boolean = false, val tasks: List<Task> = emptyList())
+
+/** The My tasks tile's rule, the same as the web's: open, assigned to me or private to me, and not waiting on something. */
+object MineRules {
+    fun mine(all: List<Task>, membershipId: String): List<Task> =
+        all.filter { it.status == Task.Status.open && (membershipId in it.assignees || (it.`private` && it.owner == membershipId)) && !it.waiting.blocked }
+
+    /** How many titles the tile shows: four on a tile two rows or taller, else only a count. */
+    fun rows(h: Int) = if (h >= 2) 4 else 1
+}
+
+/** Changing what kind of task this is, after seeing exactly what would change. */
+data class ConvertState(
+    val task: Task,
+    val to: Task.Kind,
+    val rule: String = "",
+    val lines: String = "",
+    val plan: org.famlogic.core.api.models.ConvertPlan? = null,
+    val confirmed: Boolean = false,
+    val busy: Boolean = false,
+    val error: String = "",
+) {
+    val kinds: List<Task.Kind> get() = Task.Kind.entries.filter { it != task.kind }
+    val needsRepeat: Boolean get() = (to == Task.Kind.chore || to == Task.Kind.routine) && task.repeat == null
+    val needsItems: Boolean get() = (to == Task.Kind.checklist || to == Task.Kind.routine) && task.items.isEmpty()
+    val ready: Boolean get() = plan != null && (!plan.needsConfirmation || confirmed)
+}
+
 data class TasksState(
     val tab: TaskTab = TaskTab.Tasks,
     val all: List<Task> = emptyList(),
@@ -26,6 +55,7 @@ data class TasksState(
     val saving: Boolean = false,
     val editorError: String = "",
     val confirmDelete: Task? = null,
+    val converting: ConvertState? = null,
 ) {
     val shown: List<Task> get() = all.filter { TaskTab.of(it.kind) == tab }
     val who: Map<String, String> get() = members.associate { it.membershipId to it.displayName }
@@ -46,6 +76,23 @@ class TasksModel(
 
     private var groupId: String? = null
 
+    private val _mine = MutableStateFlow(MineState())
+    val mine: StateFlow<MineState> = _mine
+
+    /** Load the tasks for the My tasks tile. Failing here only means the tile says so; it never blocks Home. */
+    fun refreshMine(groupId: String, membershipId: String) {
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val all = b.list(groupId, TaskTab.Tasks)
+                _mine.value = MineState(loaded = true, tasks = MineRules.mine(all, membershipId))
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                _mine.value = MineState(loaded = true, failed = true)
+            }
+        }
+    }
+
     /** Show the tasks of this group. Calling again for the same group just reloads. */
     fun open(groupId: String) {
         if (this.groupId != groupId) _state.value = TasksState(tab = _state.value.tab)
@@ -58,7 +105,7 @@ class TasksModel(
     }
 
     /** Forget everything shown (signed out, or another server). */
-    fun clear() { groupId = null; _state.value = TasksState() }
+    fun clear() { groupId = null; _state.value = TasksState(); _mine.value = MineState() }
 
     fun selectTab(tab: TaskTab) = _state.update { it.copy(tab = tab, error = "") }
 
@@ -139,6 +186,62 @@ class TasksModel(
             }
             _state.update { it.copy(adding = false) }
             load()
+        }
+    }
+
+    // Convert
+
+    fun startConvert(task: Task) = _state.update {
+        it.copy(editing = null, confirmDelete = null, converting = ConvertState(task, Task.Kind.entries.first { k -> k != task.kind }))
+    }
+
+    private fun convert(f: (ConvertState) -> ConvertState) = _state.update { st -> st.converting?.let { st.copy(converting = f(it)) } ?: st }
+
+    fun convertTo(kind: Task.Kind) = convert { it.copy(to = kind, plan = null, confirmed = false, error = "") }
+    fun convertRule(v: String) = convert { it.copy(rule = v, plan = null, confirmed = false) }
+    fun convertLines(v: String) = convert { it.copy(lines = v, plan = null, confirmed = false) }
+    fun convertConfirm(on: Boolean) = convert { it.copy(confirmed = on) }
+    fun cancelConvert() = _state.update { it.copy(converting = null) }
+
+    private fun items(c: ConvertState) = c.lines.lines()
+
+    /** Ask the server what converting would do. */
+    fun showPlan() {
+        val c = _state.value.converting ?: return
+        val g = groupId ?: return
+        convert { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val r = b.convert(g, c.task, c.to, c.rule, items(c), preview = true, confirmed = false)
+                convert { it.copy(busy = false, plan = r.plan, confirmed = false) }
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                convert { it.copy(busy = false, plan = null, error = p.message ?: "Could not work that out.") }
+            }
+        }
+    }
+
+    /** Do the conversion the plan showed. Closes when it is applied. */
+    fun applyConvert() {
+        val c = _state.value.converting ?: return
+        val g = groupId ?: return
+        if (!c.ready) return
+        convert { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val r = b.convert(g, c.task, c.to, c.rule, items(c), preview = false, confirmed = c.confirmed)
+                if (r.applied) {
+                    _state.update { it.copy(converting = null) }
+                    load()
+                } else {
+                    convert { it.copy(busy = false, plan = r.plan) }
+                }
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                convert { it.copy(busy = false, error = p.message ?: "Could not convert it.") }
+            }
         }
     }
 }

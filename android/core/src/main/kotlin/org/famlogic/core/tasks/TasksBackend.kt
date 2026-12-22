@@ -8,7 +8,10 @@ import org.famlogic.core.api.apis.TasksApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.AssignTaskRequest
+import org.famlogic.core.api.models.ConvertTaskRequest
+import org.famlogic.core.api.models.ConvertTaskResult
 import org.famlogic.core.api.models.CreateTaskRequest
+import org.famlogic.core.api.models.TaskRepeat
 import org.famlogic.core.api.models.EditTaskRequest
 import org.famlogic.core.api.models.Member
 import org.famlogic.core.api.models.SetPrerequisitesRequest
@@ -57,6 +60,8 @@ interface TasksBackend {
     suspend fun setDone(groupId: String, task: Task, done: Boolean): Task
     suspend fun setItem(groupId: String, task: Task, itemId: String, done: Boolean): Task
     suspend fun delete(groupId: String, taskId: String)
+    /** Show what converting would do ([preview]), or do it. Nothing is removed until [confirmed] when the plan removes something. */
+    suspend fun convert(groupId: String, task: Task, to: Task.Kind, rule: String, addItems: List<String>, preview: Boolean, confirmed: Boolean): ConvertTaskResult
 }
 
 fun newChangeId(): String = UUID.randomUUID().toString()
@@ -122,6 +127,18 @@ class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
         guarded { api.setTaskItem(groupId, task.id, itemId, SetTaskItemRequest(task.revision, newChangeId(), done)) }
 
     override suspend fun delete(groupId: String, taskId: String) = guarded { api.deleteTask(groupId, taskId) }
+
+    override suspend fun convert(groupId: String, task: Task, to: Task.Kind, rule: String, addItems: List<String>, preview: Boolean, confirmed: Boolean) = guarded {
+        api.convertTask(
+            groupId, task.id,
+            ConvertTaskRequest(
+                baseRevision = task.revision, changeId = newChangeId(), to = ConvertTaskRequest.To.entries.first { it.value == to.value },
+                repeat = rule.trim().takeIf { it.isNotEmpty() }?.let { TaskRepeat(it) },
+                addItems = addItems.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { null },
+                confirmed = if (preview) null else confirmed, preview = if (preview) true else null,
+            ),
+        )
+    }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
