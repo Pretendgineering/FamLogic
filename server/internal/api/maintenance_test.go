@@ -176,4 +176,14 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("link again: %d %s", rec.Code, rec.Body.String())
 	}
+	if rec := do(h, "DELETE", base+"/"+car.Id+"/documents/"+doc.Id, ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("child removes: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/"+car.Id+"/documents/"+doc.Id, rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("remove: %d", rec.Code)
+	}
+	_ = json.Unmarshal(do(h, "GET", base+"/"+car.Id+"/documents", rt.Token, nil).Body.Bytes(), &dl)
+	if len(dl.Documents) != 1 {
+		t.Fatalf("after removing: %d", len(dl.Documents))
+	}
 }

@@ -439,7 +439,8 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 	n := 0
 	cutoff := stamp(s.now().Add(-PendingFor))
 	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM blobs WHERE state = 'pending' AND created_at < ?
-		UNION SELECT b.id FROM blobs b WHERE b.state <> 'deleted' AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.id = b.group_id)`, cutoff)
+		UNION SELECT b.id FROM blobs b WHERE b.state <> 'deleted' AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.id = b.group_id)
+		UNION SELECT b.id FROM blobs b WHERE b.state = 'attached' AND b.record_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM records r WHERE r.id = b.record_id)`, cutoff)
 	if err != nil {
 		return 0, err
 	}
