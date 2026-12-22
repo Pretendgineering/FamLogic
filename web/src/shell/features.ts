@@ -51,3 +51,16 @@ export function featureFromHash(hash: string): FeatureId | null {
 }
 
 export const featureHash = (id: FeatureId) => `#/groups/${id}`;
+
+/** An asset's link, as printed in its QR code: it opens Maintenance on that asset for a signed-in person. */
+export const assetLink = (origin: string, groupId: string, assetId: string) =>
+  `${origin}/#/groups/maintenance?group=${encodeURIComponent(groupId)}&asset=${encodeURIComponent(assetId)}`;
+
+/** The group and asset an asset link names, or null. The link carries no access: the server decides who sees what. */
+export function assetFromHash(hash: string): { groupId: string; assetId: string } | null {
+  if (featureFromHash(hash) !== 'maintenance') return null;
+  const q = new URLSearchParams(hash.split('?')[1] ?? '');
+  const groupId = q.get('group');
+  const assetId = q.get('asset');
+  return groupId && assetId ? { groupId, assetId } : null;
+}

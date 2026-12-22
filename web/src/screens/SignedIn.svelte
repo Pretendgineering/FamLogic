@@ -30,7 +30,7 @@
   import Contacts from '../profiles/Contacts.svelte';
   import Vault from '../profiles/Vault.svelte';
   import Appearance from './Appearance.svelte';
-  import { featureFromHash, featureHash, features, visibleFeatures, type FeatureId } from '../shell/features';
+  import { assetFromHash, featureFromHash, featureHash, features, visibleFeatures, type FeatureId } from '../shell/features';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -111,7 +111,10 @@
       const [gs, un] = await Promise.all([api.groups(), api.unread()]);
       groups = gs.groups;
       unread = un.counts;
-      activeId = chooseActive(groups, loadActive(localStorage))?.groupId ?? null;
+      // An asset link names its group; use it when this person belongs to it.
+      const link = assetFromHash(location.hash);
+      const linked = link ? groups.find((g) => g.groupId === link.groupId) : undefined;
+      activeId = (linked ?? chooseActive(groups, loadActive(localStorage)))?.groupId ?? null;
       if (activeId) await open(activeId, false);
       error = '';
     } catch (e) {
@@ -120,6 +123,12 @@
       loading = false;
     }
   }
+
+  // The asset an asset link names, for the group it names only.
+  const linkedAsset = (groupId: string) => {
+    const l = assetFromHash(location.hash);
+    return l && l.groupId === groupId ? l.assetId : null;
+  };
 
   async function open(groupId: string, remember = true) {
     activeId = groupId;
@@ -235,7 +244,7 @@
       {:else if openFeature === 'recipes'}<Recipes {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'profiles'}<Profiles {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'contacts'}<Contacts {api} group={active} refresh={changesSeen} />
-      {:else if openFeature === 'maintenance'}<Maintenance {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'maintenance'}<Maintenance {api} group={active} refresh={changesSeen} linkedAsset={linkedAsset(active.groupId)} />
       {:else if openFeature === 'vault'}<Vault {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'server'}<ServerConsole {api} group={active} />
       {:else}<Card title="Appearance"><Appearance /></Card>

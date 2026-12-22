@@ -165,6 +165,16 @@ await box.locator('li:has-text("Recycling: every 2 weeks")').waitFor();
 check(calls.includes('binday Recycling 2026-12-29 2 cal1'), `calls: ${calls}`);
 if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-home-phone.png') });
 
+// The QR code names the asset by link, and that link opens the asset after sign-in.
+await box.locator('button:has-text("QR code")').click();
+await dlg.locator('.code svg').waitFor();
+check((await dlg.locator('h3').innerText()) === 'Cedar house', 'the label did not name the asset');
+if (shots) await dlg.screenshot({ path: path.join(shots, 'maintenance-qr-phone.png') });
+await dlg.locator('button:has-text("Close")').click();
+await page.goto(base + '#/groups/maintenance?group=g1&asset=a2');
+await page.reload();
+await box.locator('h3:text("Cedar house")').waitFor();
+
 await browser.close();
 server.close();
 if (failures.length) {
