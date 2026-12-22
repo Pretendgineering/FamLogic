@@ -110,6 +110,10 @@ type Deps struct {
 	Chores ChoreService
 	// Timers serves timers and stopwatches. Nil leaves them off.
 	Timers TimerService
+	// Blobs serves file uploads and downloads. Nil leaves them off.
+	Blobs BlobService
+	// BlobMaxBytes is the largest upload; 0 means the default.
+	BlobMaxBytes int64
 	// Timelines serves timelines. Nil leaves them off.
 	Timelines TimelineService
 	// WakeClock serves the Wake Up Clock. Nil leaves it off.
@@ -211,6 +215,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Timers != nil && d.Groups != nil {
 			timerRoutes(mux, d.Identity, d.Groups, d.Timers)
+		}
+		if d.Blobs != nil && d.Groups != nil {
+			blobRoutes(mux, d.Identity, d.Groups, d.Blobs, d.BlobMaxBytes)
 		}
 		if d.Timelines != nil && d.Groups != nil {
 			timelineRoutes(mux, d.Identity, d.Groups, d.Timelines)

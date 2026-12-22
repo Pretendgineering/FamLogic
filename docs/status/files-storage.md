@@ -1,0 +1,1 @@
+| Stored files (blob store, spec §12.2) | Started 22 December 2026 at the profiles thread's request, as the foundation for photos, the document library and vehicle documents: task 1 sealed per-file storage, upload and download API, attach and forget for modules, sweep, migration 0059 (PR 248). Modules attach files to their own records next | |
