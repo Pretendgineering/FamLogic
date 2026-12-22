@@ -33,13 +33,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private fun notice(id: String, board: String, title: String, text: String, p: BoardNotice.Priority = BoardNotice.Priority.normal, pinned: Boolean = false, at: String = "2026-12-22T10:00:00Z") =
-    BoardNotice(id, 1, board, "m-g1", title, text, p, pinned, OffsetDateTime.parse(at))
+    BoardNotice(id, 1, board, "m-g1", title, text, p, pinned, OffsetDateTime.parse(at), canRemove = true)
 
 class FakeBoard(var offline: Boolean = false) : BoardBackend by NoBoardBackend {
     val log = mutableListOf<String>()
     val boards = mutableListOf(
-        Board("b1", 1, "Family", "m-g1", false, CalendarAudience(CalendarAudience.Kind.everyone)),
-        Board("b2", 1, "My list", "m-g1", true, CalendarAudience(CalendarAudience.Kind.selected)),
+        Board("b1", 1, "Family", "m-g1", false, CalendarAudience(CalendarAudience.Kind.everyone), canPost = true, canRemove = true),
+        Board("b2", 1, "My list", "m-g1", true, CalendarAudience(CalendarAudience.Kind.selected), canPost = true, canRemove = true),
     )
     val all = mutableListOf(
         notice("n1", "b1", "Bins", "Out on Tuesday", at = "2026-12-20T10:00:00Z"),
@@ -54,7 +54,7 @@ class FakeBoard(var offline: Boolean = false) : BoardBackend by NoBoardBackend {
     override suspend fun names(groupId: String) = mapOf("m-g1" to "Mira Cedar")
     override suspend fun createBoard(groupId: String, name: String, shared: Boolean): Board {
         log += "board $name shared=$shared"
-        return Board("b9", 1, name, "m-g1", false, CalendarAudience(CalendarAudience.Kind.everyone)).also { boards += it }
+        return Board("b9", 1, name, "m-g1", false, CalendarAudience(CalendarAudience.Kind.everyone), canPost = true, canRemove = true).also { boards += it }
     }
     override suspend fun deleteBoard(groupId: String, boardId: String) { log += "delete board $boardId"; boards.removeAll { it.id == boardId } }
     override suspend fun post(groupId: String, boardId: String, request: CreateBoardNoticeRequest): BoardNotice {

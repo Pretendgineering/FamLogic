@@ -31,7 +31,7 @@ class FeedTileTest {
     @get:Rule val rule = createComposeRule()
     private var opened = 0
 
-    private fun post(id: String, text: String) = FeedPost(id = id, revision = 1, author = "m1", text = text, pinned = false, posted = OffsetDateTime.parse("2026-12-22T10:00:00Z"))
+    private fun post(id: String, text: String) = FeedPost(id = id, revision = 1, author = "m1", text = text, pinned = false, posted = OffsetDateTime.parse("2026-12-22T10:00:00Z"), canRemove = true)
     private fun home(feed: FeedState, w: Int = 4) {
         val grid = HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, listOf(TileItem("a", "feed", w, 2, 0, 0)))
         val editor = HomeEditor({ null }, CoroutineScope(Dispatchers.Unconfined))
@@ -58,7 +58,7 @@ class FeedTileTest {
         var boardOpened = 0
         val grid = HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, listOf(TileItem("a", "board", 4, 2, 0, 0)))
         val editor = HomeEditor({ null }, CoroutineScope(Dispatchers.Unconfined))
-        val n = org.famlogic.core.api.models.BoardNotice("n1", 1, "b1", "m1", "Power cut", "Friday 9 to 11", org.famlogic.core.api.models.BoardNotice.Priority.urgent, false, OffsetDateTime.parse("2026-12-22T10:00:00Z"))
+        val n = org.famlogic.core.api.models.BoardNotice("n1", 1, "b1", "m1", "Power cut", "Friday 9 to 11", org.famlogic.core.api.models.BoardNotice.Priority.urgent, false, OffsetDateTime.parse("2026-12-22T10:00:00Z"), canRemove = true)
         val board = org.famlogic.core.board.BoardState(topLoaded = true, top = listOf(n))
         rule.setContent { FamTheme(UiPrefs(), systemDark = false) { HomeView(HomeState.Ready(grid, managed = false, saved = true), editor, group("g1", "Cedar family"), 0, board = board, onOpenBoard = { boardOpened++ }) } }
         rule.onNodeWithText("Power cut").performClick()
