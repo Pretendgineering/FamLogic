@@ -395,3 +395,44 @@ func (s *Service) Now(ctx context.Context, a records.Actor, id string) (State, e
 	}
 	return Compute(sc, s.now())
 }
+
+// ScreenSchedules lists the wake clocks a shared screen shows. A wake clock is
+// made to be seen on a wall, so every schedule of the group is listed, but the
+// person it belongs to, its exceptions and its edit rights are left out. It runs
+// with no account, so the caller must already have checked that the screen may
+// show the Wake Up Clock.
+func (s *Service) ScreenSchedules(ctx context.Context, groupID string) ([]Schedule, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM wake_schedules WHERE group_id = ? AND retired_at IS NULL ORDER BY created_at, id`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	var idl []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		idl = append(idl, id)
+	}
+	rows.Close()
+	out := []Schedule{}
+	for _, id := range idl {
+		sc, err := s.load(ctx, groupID, id)
+		if err != nil {
+			return nil, err
+		}
+		sc.SubjectID, sc.Exceptions, sc.CanEdit = "", map[string]Day{}, false
+		out = append(out, sc)
+	}
+	return out, nil
+}
+
+// ScreenNow is what one wake clock says now, for a shared screen.
+func (s *Service) ScreenNow(ctx context.Context, groupID, id string) (State, error) {
+	sc, err := s.load(ctx, groupID, id)
+	if err != nil {
+		return State{}, err
+	}
+	return Compute(sc, s.now())
+}

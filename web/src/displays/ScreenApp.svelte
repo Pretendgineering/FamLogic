@@ -7,6 +7,9 @@
   import Clock from '../home/tiles/Clock.svelte';
   import UpcomingEvents from '../home/tiles/UpcomingEvents.svelte';
   import MealsToday from '../home/tiles/MealsToday.svelte';
+  import BoardTile from '../home/tiles/BoardTile.svelte';
+  import FamilyMembers from '../home/tiles/FamilyMembers.svelte';
+  import WakeClock from '../home/tiles/WakeClock.svelte';
   import catalogFile from '../home/catalog.gen.json';
 
   // A shared screen: TV, wall tablet or counter display. It signs in as itself,
@@ -174,6 +177,12 @@
               <UpcomingEvents readOnly {api} {sources} w={it.w} h={it.h} days={Number(it.settings?.days) || 14} refresh={refreshNo} empty={tileEmpty('calendar')} title={tileLabel('calendar')} />
             {:else if it.tile === 'meals'}
               <MealsToday readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('meals')} title={tileLabel('meals')} />
+            {:else if it.tile === 'board'}
+              <BoardTile readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('board')} title={tileLabel('board')} />
+            {:else if it.tile === 'family_members'}
+              <FamilyMembers readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('family_members')} title={tileLabel('family_members')} />
+            {:else if it.tile === 'wake_up_clock'}
+              <WakeClock {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('wake_up_clock')} title={tileLabel('wake_up_clock')} />
             {:else}
               <h2>{tileLabel(it.tile)}</h2>
               <p>Still being built for screens.</p>
