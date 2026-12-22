@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import kotlinx.coroutines.CoroutineScope
@@ -86,5 +88,15 @@ class ScreenTimeCardTest {
         rule.waitForIdle()
         rule.onNodeWithText("Enter times like 21:00.").assertExists()
         assertEquals(emptyList<String>(), fake.log)
+    }
+
+    @Test fun pictures() {
+        val out = java.io.File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots").also { it.mkdirs() }
+        show(Fake())
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(java.io.File(out, "screentime-standard-phone.png").path)
+        rule.onNodeWithText("Rules for Mia's phone").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(java.io.File(out, "screentime-rules-standard-phone.png").path)
     }
 }
