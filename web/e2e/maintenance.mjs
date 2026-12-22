@@ -1,0 +1,91 @@
+// Browser checks for the Maintenance card (under Groups): adding an asset, a
+// service with a cost, and a reading. The API is mocked in memory.
+// Set SHOTS to save pictures.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
+  if (!existsSync(f) || !path.extname(f)) f = path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+const failures = [];
+const check = (ok, msg) => { if (!ok) failures.push(msg); };
+const shots = process.env.SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
+const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
+
+
+const ctx = await browser.newContext({ viewport: { width: 390, height: 1300 }, deviceScaleFactor: 2 });
+const page = await ctx.newPage();
+const car = { id: 'a1', revision: 1, kind: 'vehicle', name: 'Cedar wagon', location: 'Driveway', parent: '', fields: [], meters: [{ id: 'mt1', name: 'Odometer', unit: 'km' }], archived: false };
+let assets = [];
+let history = [];
+const calls = [];
+await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
+await page.route('**/v1/**', (route) => {
+  const req = route.request();
+  const u = new URL(req.url());
+  const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+  const body = req.method() === 'GET' || req.method() === 'DELETE' ? {} : req.postDataJSON?.() ?? {};
+  const p = u.pathname;
+  if (p === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+  if (p === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, archived: false, suspended: false, deletionState: '' }] });
+  if (p === '/v1/unread') return json({ counts: {} });
+  if (p.endsWith('/open')) return route.fulfill({ status: 204 });
+  if (p.endsWith('/changes')) return json({ changes: [], next: 0 });
+  if (p === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, managed: false, items: [] });
+  if (p === '/v1/groups/g1/home/starters') return route.abort();
+  if (p === '/v1/groups/g1/members') return json({ members: [] });
+  if (p === '/v1/groups/g1/presets') return json({ presets: [] });
+  if (p === '/v1/groups/g1/invitations') return json({ invitations: [] });
+  if (p === '/v1/groups/g1/profiles') return json({ profiles: [] });
+  if (p === '/v1/groups/g1/contacts') return json({ contacts: [] });
+  const base = '/v1/groups/g1/maintenance/assets';
+  if (p === base && req.method() === 'GET') return json({ assets });
+  if (p === base && req.method() === 'POST') { calls.push(`asset ${body.name}`); assets = [car]; return json(car, 201); }
+  if (p === base + '/a1' && req.method() === 'GET') {
+    return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
+  }
+  if (p === base + '/a1/services') { calls.push(`service ${body.title} ${body.cost?.cents}`); history = [{ id: 'e1', asset: 'a1', rule: '', state: 'done', title: body.title, on: '2026-12-22', notes: '', cost: { id: 'c1', cents: body.cost.cents, currency: 'USD', kind: 'actual', note: '' } }]; return json(history[0], 201); }
+  return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
+});
+await page.goto(base + '#/groups');
+const box = page.locator('section.card:has(h2:text("Maintenance"))');
+await box.waitFor();
+await box.locator('text=Nothing here yet').waitFor();
+await box.locator('button:has-text("Add an asset")').click();
+const dlg = page.locator('dialog[open]');
+await dlg.getByLabel('Name', { exact: true }).fill('Cedar wagon');
+await dlg.getByLabel('Meter, if it has one', { exact: false }).fill('Odometer');
+await dlg.locator('button:has-text("Add")').last().click();
+await box.locator('h3:text("Cedar wagon")').waitFor();
+check(calls.includes('asset Cedar wagon'), `calls: ${calls}`);
+check((await box.innerText()).includes('400 km left'), 'what is due was not shown');
+await box.locator('button:has-text("Log a service")').click();
+await dlg.getByLabel('What was done').fill('New tyres');
+await dlg.getByLabel('Cost', { exact: true }).fill('620');
+await dlg.locator('button:has-text("Save")').click();
+await box.locator('li:has-text("New tyres")').waitFor();
+check(calls.includes('service New tyres 62000'), `calls: ${calls}`);
+check((await box.innerText()).includes('620.00 USD'), 'the cost was not shown');
+if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-asset-phone.png') });
+
+await browser.close();
+server.close();
+if (failures.length) {
+  console.error(`${failures.length} Maintenance problems:\n` + failures.join('\n'));
+  process.exit(1);
+}
+console.log('Maintenance browser checks passed');

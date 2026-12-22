@@ -1,0 +1,316 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/maintenance"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// MaintenanceService is the maintenance service the routes use.
+type MaintenanceService interface {
+	CreateAsset(ctx context.Context, a records.Actor, in maintenance.AssetInput) (maintenance.Asset, error)
+	EditAsset(ctx context.Context, a records.Actor, id string, base int, in maintenance.AssetEdit, changeID string) (maintenance.Asset, error)
+	Assets(ctx context.Context, a records.Actor) ([]maintenance.Asset, error)
+	Detail(ctx context.Context, a records.Actor, id string) (maintenance.Detail, error)
+	SetRule(ctx context.Context, a records.Actor, in maintenance.RuleInput) (maintenance.Rule, error)
+	EnableRule(ctx context.Context, a records.Actor, id string, base int, on bool, changeID string) (maintenance.Rule, error)
+	AddReading(ctx context.Context, a records.Actor, in maintenance.ReadingInput) (maintenance.Reading, error)
+	LogService(ctx context.Context, a records.Actor, in maintenance.ServiceInput) (maintenance.Entry, error)
+}
+
+func apiMaintAsset(a maintenance.Asset) MaintenanceAsset {
+	out := MaintenanceAsset{Id: a.ID, Revision: a.Revision, Kind: MaintenanceAssetKind(a.Kind), Name: a.Name, Location: a.Location, Parent: a.Parent,
+		Archived: a.Archived, Fields: make([]MaintenanceField, 0, len(a.Fields)), Meters: make([]MaintenanceMeter, 0, len(a.Meters))}
+	for _, f := range a.Fields {
+		out.Fields = append(out.Fields, MaintenanceField{Label: f.Label, Value: f.Value})
+	}
+	for _, m := range a.Meters {
+		out.Meters = append(out.Meters, MaintenanceMeter{Id: m.ID, Name: m.Name, Unit: MaintenanceMeterUnit(m.Unit)})
+	}
+	return out
+}
+
+func apiMaintRule(r maintenance.Rule) MaintenanceRule {
+	return MaintenanceRule{Id: r.ID, Revision: r.Revision, Asset: r.Asset, Title: r.Title, EveryDays: r.EveryDays, Meter: r.Meter, EveryMeter: r.EveryMeter,
+		LeadDays: r.LeadDays, LeadMeter: r.LeadMeter, Enabled: r.Enabled, Assignees: nonNil(r.Assignees)}
+}
+
+func apiMaintEntry(e maintenance.Entry) MaintenanceEntry {
+	out := MaintenanceEntry{Id: e.ID, Asset: e.Asset, Rule: e.Rule, State: MaintenanceEntryState(e.State), Title: e.Title, On: e.On, Notes: e.Notes}
+	if e.HasMeter {
+		m, rd := e.Meter, e.Reading
+		out.Meter, out.Reading = &m, &rd
+	}
+	if e.Cost != nil {
+		out.Cost = &MaintenanceCost{Id: e.Cost.ID, Cents: e.Cost.Cents, Currency: e.Cost.Currency, Kind: MaintenanceCostKind(e.Cost.Kind), Note: e.Cost.Note}
+	}
+	return out
+}
+
+func apiMaintDetail(d maintenance.Detail) MaintenanceAssetDetail {
+	out := MaintenanceAssetDetail{Asset: apiMaintAsset(d.Asset), Rules: []MaintenanceRule{}, History: []MaintenanceEntry{}, Due: []MaintenanceDue{},
+		Spend: MaintenanceSpend{Visible: d.Spend.Visible, ByCurrency: d.Spend.ByCurrency}}
+	if out.Spend.ByCurrency == nil {
+		out.Spend.ByCurrency = map[string]int64{}
+	}
+	for _, x := range d.Rules {
+		out.Rules = append(out.Rules, apiMaintRule(x))
+	}
+	for _, x := range d.History {
+		out.History = append(out.History, apiMaintEntry(x))
+	}
+	for _, x := range d.Due {
+		md := MaintenanceDue{Rule: apiMaintRule(x.Rule), Overdue: x.Overdue, Soon: x.Soon}
+		if x.LastOn != "" {
+			v := x.LastOn
+			md.LastOn = &v
+		}
+		if x.DueOn != "" {
+			v := x.DueOn
+			md.DueOn = &v
+		}
+		if x.DueAtTotal > 0 {
+			t, rem := x.DueAtTotal, x.Remaining
+			md.DueAtTotal, md.Remaining = &t, &rem
+		}
+		out.Due = append(out.Due, md)
+	}
+	return out
+}
+
+func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MaintenanceService) {
+	resolve := groupActor(gs)
+	fail := func(w http.ResponseWriter, err error) {
+		var res *policy.ResolutionError
+		switch {
+		case errors.Is(err, maintenance.ErrNotFound):
+			writeError(w, http.StatusNotFound, "no such asset")
+		case errors.Is(err, maintenance.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.As(err, &res), errors.Is(err, maintenance.ErrBad), errors.Is(err, records.ErrBadInput), errors.Is(err, records.ErrReserved):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return false
+		}
+		return true
+	}
+	const base = "/v1/groups/{groupId}/maintenance/assets"
+	mux.HandleFunc("GET "+base, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := ms.Assets(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := MaintenanceAssetList{Assets: make([]MaintenanceAsset, 0, len(list))}
+		for _, x := range list {
+			out.Assets = append(out.Assets, apiMaintAsset(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST "+base, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in CreateMaintenanceAssetRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.AssetInput{Kind: string(in.Kind), Name: in.Name, ChangeID: in.ChangeId}
+		if in.Location != nil {
+			c.Location = *in.Location
+		}
+		if in.Parent != nil {
+			c.Parent = *in.Parent
+		}
+		if in.Fields != nil {
+			for _, f := range *in.Fields {
+				c.Fields = append(c.Fields, maintenance.Field{Label: f.Label, Value: f.Value})
+			}
+		}
+		if in.Meters != nil {
+			for _, m := range *in.Meters {
+				c.Meters = append(c.Meters, maintenance.Meter{Name: m.Name, Unit: string(m.Unit)})
+			}
+		}
+		as, err := ms.CreateAsset(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiMaintAsset(as))
+	}))
+	mux.HandleFunc("GET "+base+"/{assetId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		d, err := ms.Detail(r.Context(), a, r.PathValue("assetId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMaintDetail(d))
+	}))
+	mux.HandleFunc("PATCH "+base+"/{assetId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in EditMaintenanceAssetRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		e := maintenance.AssetEdit{Name: in.Name, Location: in.Location, Parent: in.Parent, Archived: in.Archived}
+		if in.Fields != nil {
+			fs := []maintenance.Field{}
+			for _, f := range *in.Fields {
+				fs = append(fs, maintenance.Field{Label: f.Label, Value: f.Value})
+			}
+			e.Fields = &fs
+		}
+		if in.AddMeters != nil {
+			for _, m := range *in.AddMeters {
+				e.AddMeters = append(e.AddMeters, maintenance.Meter{Name: m.Name, Unit: string(m.Unit)})
+			}
+		}
+		as, err := ms.EditAsset(r.Context(), a, r.PathValue("assetId"), in.BaseRevision, e, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMaintAsset(as))
+	}))
+	mux.HandleFunc("POST "+base+"/{assetId}/rules", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in CreateMaintenanceRuleRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.RuleInput{Asset: r.PathValue("assetId"), Title: in.Title, ChangeID: in.ChangeId}
+		if in.EveryDays != nil {
+			c.EveryDays = *in.EveryDays
+		}
+		if in.Meter != nil {
+			c.Meter = *in.Meter
+		}
+		if in.EveryMeter != nil {
+			c.EveryMeter = *in.EveryMeter
+		}
+		if in.LeadDays != nil {
+			c.LeadDays = *in.LeadDays
+		}
+		if in.LeadMeter != nil {
+			c.LeadMeter = *in.LeadMeter
+		}
+		if in.Assignees != nil {
+			c.Assignees = *in.Assignees
+		}
+		rule, err := ms.SetRule(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiMaintRule(rule))
+	}))
+	mux.HandleFunc("PUT "+base+"/{assetId}/rules/{ruleId}/enabled", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SetMaintenanceRuleEnabledRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		rule, err := ms.EnableRule(r.Context(), a, r.PathValue("ruleId"), in.BaseRevision, in.Enabled, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMaintRule(rule))
+	}))
+	mux.HandleFunc("POST "+base+"/{assetId}/readings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in AddMaintenanceReadingRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.ReadingInput{Asset: r.PathValue("assetId"), Meter: in.Meter, Value: in.Value, ChangeID: in.ChangeId}
+		if in.Baseline != nil {
+			c.Baseline = *in.Baseline
+		}
+		if in.On != nil {
+			c.On = *in.On
+		}
+		if in.Note != nil {
+			c.Note = *in.Note
+		}
+		rd, err := ms.AddReading(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, MaintenanceReading{Id: rd.ID, Asset: rd.Asset, Meter: rd.Meter, Value: rd.Value, Total: rd.Total, Baseline: rd.Baseline, On: rd.On, Note: &rd.Note})
+	}))
+	mux.HandleFunc("POST "+base+"/{assetId}/services", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in LogMaintenanceServiceRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.ServiceInput{Asset: r.PathValue("assetId"), Title: in.Title, ChangeID: in.ChangeId, Reading: in.Reading}
+		if in.State != nil {
+			c.State = string(*in.State)
+		}
+		if in.Rule != nil {
+			c.Rule = *in.Rule
+		}
+		if in.On != nil {
+			c.On = *in.On
+		}
+		if in.Notes != nil {
+			c.Notes = *in.Notes
+		}
+		if in.Meter != nil {
+			c.Meter = *in.Meter
+		}
+		if in.Cost != nil {
+			n := ""
+			if in.Cost.Note != nil {
+				n = *in.Cost.Note
+			}
+			c.Cost = &maintenance.CostInput{Cents: in.Cost.Cents, Currency: in.Cost.Currency, Kind: string(in.Cost.Kind), Note: n}
+		}
+		e, err := ms.LogService(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiMaintEntry(e))
+	}))
+}
