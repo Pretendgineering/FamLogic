@@ -668,3 +668,13 @@ func (s *Service) Delete(ctx context.Context, a records.Actor, id string) error 
 	}
 	return s.Records.Delete(ctx, a, id)
 }
+
+// ForNote is a meeting as the vault bridge needs it: what the record says, without
+// anyone's rights. A settings record is not a meeting and reports false.
+func ForNote(r records.Record) (Meeting, bool) {
+	if str(r.Payload, "type") == typeSettings {
+		return Meeting{}, false
+	}
+	return Meeting{ID: r.ID, Revision: r.Revision, Title: str(r.Payload, "title"), Scheduled: str(r.Payload, "scheduled"), State: str(r.Payload, "state"),
+		Organizer: str(r.Payload, "organizer"), Chair: str(r.Payload, "chair"), Items: itemsOf(r.Payload["items"]), Minutes: str(r.Payload, "minutes"), EndedAt: str(r.Payload, "ended_at"), Can: []string{}}, true
+}
