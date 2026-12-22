@@ -1,0 +1,24 @@
+# Starting presets (spec section 4). Approved by Taylor, 20 December 2026 (see
+# docs/Decisions.md); each group can still edit its own copies (03H). A preset
+# never grants manage_area or operate_device, and never confers Group Admin
+# authority (03I). What each preset grants lives in the area files, under areas/.
+version: 1
+presets:
+  - id: adult
+    label: "Adult"
+    proposed: false
+  - id: teenager
+    label: "Teenager"
+    proposed: false
+  - id: older_child
+    label: "Older Child"
+    proposed: false
+  - id: younger_child
+    label: "Younger Child"
+    proposed: false
+  - id: grandparent
+    label: "Grandparent"
+    proposed: false
+  - id: friend
+    label: "Friend"
+    proposed: false
