@@ -1105,6 +1105,24 @@ func (e DietaryTagSource) Valid() bool {
 	}
 }
 
+// Defines values for DisplayClaimStatus.
+const (
+	Paired  DisplayClaimStatus = "paired"
+	Waiting DisplayClaimStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DisplayClaimStatus enum.
+func (e DisplayClaimStatus) Valid() bool {
+	switch e {
+	case Paired:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EditCalendarEventRequestScope.
 const (
 	Following  EditCalendarEventRequestScope = "following"
@@ -3755,6 +3773,11 @@ type ChoreTradeList struct {
 	Trades []ChoreTrade `json:"trades"`
 }
 
+// ClaimDisplayPairingRequest defines model for ClaimDisplayPairingRequest.
+type ClaimDisplayPairingRequest struct {
+	Secret string `json:"secret"`
+}
+
 // ClosePollRequest defines model for ClosePollRequest.
 type ClosePollRequest struct {
 	ChangeId string `json:"changeId"`
@@ -4269,15 +4292,28 @@ type DietaryTagList struct {
 
 // Display defines model for Display.
 type Display struct {
-	CanEdit   bool    `json:"canEdit"`
-	Id        string  `json:"id"`
-	Name      string  `json:"name"`
-	ProfileId *string `json:"profileId,omitempty"`
-	Room      string  `json:"room"`
+	CanEdit    bool       `json:"canEdit"`
+	Id         string     `json:"id"`
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
+	Name       string     `json:"name"`
+	Paired     bool       `json:"paired"`
+	ProfileId  *string    `json:"profileId,omitempty"`
+	Room       string     `json:"room"`
 
 	// Viewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
 	Viewer DisplayViewer `json:"viewer"`
 }
+
+// DisplayClaim defines model for DisplayClaim.
+type DisplayClaim struct {
+	Status DisplayClaimStatus `json:"status"`
+
+	// Token Present once, when status is paired.
+	Token *string `json:"token,omitempty"`
+}
+
+// DisplayClaimStatus defines model for DisplayClaim.Status.
+type DisplayClaimStatus string
 
 // DisplayDimming defines model for DisplayDimming.
 type DisplayDimming struct {
@@ -4311,6 +4347,17 @@ type DisplayPage struct {
 	Items    []HomeItem `json:"items"`
 	Name     string     `json:"name"`
 	PageRows int        `json:"pageRows"`
+}
+
+// DisplayPairing defines model for DisplayPairing.
+type DisplayPairing struct {
+	// Code Eight digits, shown as two groups of four.
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+
+	// Secret Kept by the screen; never shown or sent anywhere but the claim.
+	Secret string `json:"secret"`
 }
 
 // DisplayPreview defines model for DisplayPreview.
@@ -4373,6 +4420,38 @@ type DisplayRule struct {
 
 	// Start Minutes after midnight.
 	Start int `json:"start"`
+}
+
+// DisplayScreen defines model for DisplayScreen.
+type DisplayScreen struct {
+	At      time.Time             `json:"at"`
+	Display DisplayScreened       `json:"display"`
+	Profile *DisplayScreenProfile `json:"profile,omitempty"`
+
+	// Viewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
+	Viewer DisplayViewer `json:"viewer"`
+}
+
+// DisplayScreenProfile defines model for DisplayScreenProfile.
+type DisplayScreenProfile struct {
+	Dimming     DisplayDimming  `json:"dimming"`
+	Id          string          `json:"id"`
+	Orientation string          `json:"orientation"`
+	Pages       []DisplayPage   `json:"pages"`
+	Rotation    DisplayRotation `json:"rotation"`
+	Schedule    []DisplayRule   `json:"schedule"`
+	TextScale   int             `json:"textScale"`
+
+	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
+	Timeline DisplayTimelineBar `json:"timeline"`
+	Version  int64              `json:"version"`
+}
+
+// DisplayScreened defines model for DisplayScreened.
+type DisplayScreened struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	Room string `json:"room"`
 }
 
 // DisplayTimelineBar The persistent daily bar. A clock showing time passing, never a measure of tasks done.
@@ -5705,6 +5784,11 @@ type OfferChoreTradeRequest struct {
 // OpenCareCardRequest defines model for OpenCareCardRequest.
 type OpenCareCardRequest struct {
 	Secret string `json:"secret"`
+}
+
+// PairDisplayRequest defines model for PairDisplayRequest.
+type PairDisplayRequest struct {
+	Code string `json:"code"`
 }
 
 // PairingCode defines model for PairingCode.
@@ -7479,6 +7563,9 @@ type CreateAppPasswordJSONRequestBody = CreateAppPasswordRequest
 // OpenCareCardJSONRequestBody defines body for OpenCareCard for application/json ContentType.
 type OpenCareCardJSONRequestBody = OpenCareCardRequest
 
+// ClaimDisplayPairingJSONRequestBody defines body for ClaimDisplayPairing for application/json ContentType.
+type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -7580,6 +7667,9 @@ type CreateDisplayJSONRequestBody = SaveDisplayRequest
 
 // UpdateDisplayJSONRequestBody defines body for UpdateDisplay for application/json ContentType.
 type UpdateDisplayJSONRequestBody = SaveDisplayRequest
+
+// PairDisplayJSONRequestBody defines body for PairDisplay for application/json ContentType.
+type PairDisplayJSONRequestBody = PairDisplayRequest
 
 // CreateCalendarEventJSONRequestBody defines body for CreateCalendarEvent for application/json ContentType.
 type CreateCalendarEventJSONRequestBody = CreateCalendarEventRequest

@@ -1,0 +1,77 @@
+// Browser checks for a shared screen at #/screen: it shows a code until a group admin enters it, then runs its
+// own profile with no account, follows the remote, and returns to a code when it is locked. API mocked in memory.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist');
+const shots = process.env.SHOTS_DIR;
+if (shots) mkdirSync(shots, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
+  if (!existsSync(f) || !path.extname(f)) f = path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+const failures = [];
+const check = (ok, msg) => { if (!ok) failures.push(msg); };
+const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
+const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })).newPage();
+const lines = [];
+page.on('console', (m) => lines.push(m.text()));
+let approved = false;
+let locked = false;
+const sent = [];
+const items = (n) => [{ id: n + 'a', tile: 'clock', w: 2, h: 2, col: 0, row: 0 }, { id: n + 'b', tile: 'meals.today', w: 2, h: 2, col: 2, row: 0 }];
+const profile = {
+  id: 'dp1', version: 1, orientation: 'landscape', textScale: 100,
+  pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }],
+  rotation: { enabled: false, seconds: 30 }, schedule: [],
+  dimming: { dimAfterMinutes: 0, nightStart: -1, nightEnd: -1, nightMode: 'dim' },
+  timeline: { enabled: true, edge: 'bottom', size: 'medium', ticks: true },
+};
+await page.route('**/v1/**', (route) => {
+  const req = route.request();
+  const u = new URL(req.url());
+  sent.push(req.method() + ' ' + u.pathname + ' ' + (req.headers()['authorization'] ?? ''));
+  const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+  if (u.pathname === '/v1/display-pairing') return json({ id: 'dpr1', code: '1234 5678', secret: 'sec_x', expiresAt: new Date(Date.now() + 900000).toISOString() }, 201);
+  if (u.pathname === '/v1/display-pairing/dpr1/claim') return json(approved ? { status: 'paired', token: 'dsp_abc' } : { status: 'waiting' });
+  if (u.pathname === '/v1/display/screen') {
+    if (locked) return json({ error: 'this screen is not paired' }, 401);
+    return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals'], addGroceries: false, timers: false }, at: new Date().toISOString() });
+  }
+  return route.abort();
+});
+await page.goto(base + '#/screen');
+await page.waitForSelector('text=Pair this screen');
+check((await page.locator('.code').textContent()).trim() === '1234 5678', 'the code is shown large');
+check(!sent.some((s) => /\/v1\/(me|groups)\b/.test(s)), 'an unpaired screen asks for nothing but a code');
+if (shots) await page.screenshot({ path: path.join(shots, 'screen-pairing.png') });
+approved = true;
+await page.waitForSelector('[aria-label="Today"]', { timeout: 15000 });
+check(sent.some((s) => s.includes('/v1/display/screen Bearer dsp_abc')), 'the screen asks with its own token');
+check(await page.locator('.tile').count() === 2, 'the clock and one more tile show');
+check(await page.locator('.bar').count() === 1, 'the day bar shows');
+check((await page.evaluate(() => localStorage.getItem('famlogic.session'))) === null, 'no account is ever stored');
+if (shots) await page.screenshot({ path: path.join(shots, 'screen-running.png') });
+await page.keyboard.press('ArrowRight');
+await page.waitForSelector('[aria-label="Evening"]');
+check(await page.locator('text=Evening, paused').count() === 1, 'the remote pauses on the page it chose');
+await page.keyboard.press('Enter');
+check(await page.locator('text=, paused').count() === 0, 'enter resumes');
+locked = true;
+await page.reload();
+await page.waitForSelector('text=Pair this screen', { timeout: 15000 });
+check((await page.evaluate(() => localStorage.getItem('famlogic.screen.token'))) === null, 'a locked screen forgets its token');
+await browser.close();
+server.close();
+if (failures.length) { console.error(failures.join('\n') + '\n' + lines.join('\n')); process.exit(1); }
+console.log('screen browser checks passed');

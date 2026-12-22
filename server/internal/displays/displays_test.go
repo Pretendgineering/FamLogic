@@ -1,7 +1,9 @@
 package displays
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -205,5 +207,45 @@ func TestSchedulePicksPagesAndOvernightSpansWrap(t *testing.T) {
 	d.NightStart, d.NightEnd = -1, -1
 	if IsNight(d, time.Date(2026, 12, 21, 23, 0, 0, 0, utc), utc) {
 		t.Fatal("night mode off never applies")
+	}
+}
+
+func TestSharedScheduleCases(t *testing.T) {
+	raw, err := os.ReadFile("../../../contracts/fixtures/display-schedule.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx struct {
+		Pages    []string `json:"pages"`
+		Schedule []Rule   `json:"schedule"`
+		Night    struct{ Start, End int }
+		Cases    []struct {
+			About, Zone, At, Page string
+			Night, NoNight       bool
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatal(err)
+	}
+	b := Body{Schedule: fx.Schedule}
+	for _, id := range fx.Pages {
+		b.Pages = append(b.Pages, Page{ID: id})
+	}
+	for _, c := range fx.Cases {
+		loc, err := time.LoadLocation(c.Zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at, _ := time.Parse(time.RFC3339, c.At)
+		d := Dimming{NightStart: fx.Night.Start, NightEnd: fx.Night.End}
+		if c.NoNight {
+			d.NightStart, d.NightEnd = -1, -1
+		}
+		if got := PageAt(b, at, loc).ID; got != c.Page {
+			t.Errorf("%s: page %s, want %s", c.About, got, c.Page)
+		}
+		if got := IsNight(d, at, loc); got != c.Night {
+			t.Errorf("%s: night %v, want %v", c.About, got, c.Night)
+		}
 	}
 }

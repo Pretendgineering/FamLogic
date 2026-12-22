@@ -118,6 +118,51 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(h, "PUT", g+"/displays/"+disp.Id, jt.Token, sc); rec.Code != 400 {
 		t.Fatalf("server can never be shown: %d", rec.Code)
 	}
+	// A screen pairs with a code, with no account anywhere.
+	var pr DisplayPairing
+	rec = do(h, "POST", "/v1/display-pairing", "", nil)
+	read(rec.Body.Bytes(), &pr)
+	if rec.Code != 201 || len(pr.Code) != 9 || pr.Secret == "" {
+		t.Fatalf("start pairing: %d %s", rec.Code, rec.Body.String())
+	}
+	var cl DisplayClaim
+	rec = do(h, "POST", "/v1/display-pairing/"+pr.Id+"/claim", "", map[string]any{"secret": pr.Secret})
+	read(rec.Body.Bytes(), &cl)
+	if rec.Code != 200 || cl.Status != "waiting" || cl.Token != nil {
+		t.Fatalf("before approval: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/displays/"+disp.Id+"/pairing", rt.Token, map[string]any{"code": pr.Code}); rec.Code != 403 {
+		t.Fatalf("an adult preset cannot pair a screen: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/displays/"+disp.Id+"/pairing", jt.Token, map[string]any{"code": "0000 0000"}); rec.Code != 400 {
+		t.Fatalf("a wrong code: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/displays/"+disp.Id+"/pairing", jt.Token, map[string]any{"code": pr.Code}); rec.Code != 204 {
+		t.Fatalf("approve: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", "/v1/display-pairing/"+pr.Id+"/claim", "", map[string]any{"secret": pr.Secret})
+	read(rec.Body.Bytes(), &cl)
+	if rec.Code != 200 || cl.Status != "paired" || cl.Token == nil {
+		t.Fatalf("claim: %d %s", rec.Code, rec.Body.String())
+	}
+	var scr DisplayScreen
+	rec = do(h, "GET", "/v1/display/screen", *cl.Token, nil)
+	read(rec.Body.Bytes(), &scr)
+	if rec.Code != 200 || scr.Profile == nil || len(scr.Profile.Pages[0].Items) != 1 || scr.Display.Name != "Kitchen TV" {
+		t.Fatalf("screen: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", "/v1/groups", *cl.Token, nil); rec.Code != 401 {
+		t.Fatalf("a screen's token is never an account: %d", rec.Code)
+	}
+	if rec := do(h, "GET", "/v1/display/screen", jt.Token, nil); rec.Code != 401 {
+		t.Fatalf("an account's token is never a screen: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/displays/"+disp.Id+"/pairing", jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("unpair: %d", rec.Code)
+	}
+	if rec := do(h, "GET", "/v1/display/screen", *cl.Token, nil); rec.Code != 401 {
+		t.Fatalf("a locked screen: %d", rec.Code)
+	}
 	if rec := do(h, "DELETE", g+"/display-profiles/"+made.Id, rt.Token, nil); rec.Code != 204 {
 		t.Fatalf("retire: %d", rec.Code)
 	}
