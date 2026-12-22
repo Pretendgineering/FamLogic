@@ -31,6 +31,13 @@ type ProfileService interface {
 	CareCardAccess(ctx context.Context, a records.Actor, id string) ([]time.Time, error)
 	PreviewCareCard(ctx context.Context, a records.Actor, id string) (profiles.CareView, error)
 	OpenCareCard(ctx context.Context, secret string) (profiles.CareView, error)
+	SetMemorial(ctx context.Context, a records.Actor, id string, base int, memorial bool, changeID string) (profiles.Person, error)
+	LogCare(ctx context.Context, a records.Actor, profileID, kind, note string, confirm bool, changeID string) (profiles.CareEntry, *profiles.CareEntry, error)
+	CareLog(ctx context.Context, a records.Actor, profileID string, limit int) ([]profiles.CareEntry, error)
+}
+
+func apiCareEntry(e profiles.CareEntry) PetCareEntry {
+	return PetCareEntry{Id: e.ID, Kind: PetCareEntryKind(e.Kind), Note: e.Note, By: e.By, At: e.At}
 }
 
 func apiCareCard(c profiles.CareCard, now time.Time) CareCard {
@@ -80,7 +87,7 @@ func apiCareView(v profiles.CareView) CareCardView {
 
 func apiProfile(p profiles.Person) Profile {
 	return Profile{Id: p.ID, Revision: p.Revision, Name: p.Name, PreferredName: p.PreferredName, Pronouns: p.Pronouns, Birthday: p.Birthday,
-		Emoji: p.Emoji, Color: p.Color, Member: p.Member, Mine: p.Mine, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		Emoji: p.Emoji, Color: p.Color, Member: p.Member, Species: p.Species, Memorial: p.Memorial, Mine: p.Mine, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 }
 
 func apiProfileSection(s profiles.Section) ProfileSection {
@@ -189,6 +196,9 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 		if in.Member != nil {
 			c.Member = *in.Member
 		}
+		if in.Species != nil {
+			c.Species = *in.Species
+		}
 		pr, err := ps.Create(r.Context(), a, c)
 		if err != nil {
 			fail(w, err)
@@ -221,7 +231,7 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 		if !decode(w, r, &in) {
 			return
 		}
-		e := profiles.EditInput{Name: in.Name, PreferredName: in.PreferredName, Pronouns: in.Pronouns, Birthday: in.Birthday, Emoji: in.Emoji, Color: in.Color}
+		e := profiles.EditInput{Name: in.Name, PreferredName: in.PreferredName, Pronouns: in.Pronouns, Birthday: in.Birthday, Emoji: in.Emoji, Color: in.Color, Species: in.Species}
 		pr, err := ps.Edit(r.Context(), a, r.PathValue("profileId"), in.BaseRevision, e, in.ChangeId)
 		if err != nil {
 			fail(w, err)
@@ -421,4 +431,64 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, apiCareView(v))
 	})
+	mux.HandleFunc("PUT /v1/groups/{groupId}/profiles/{profileId}/memorial", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in ProfileMemorialRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		pr, err := ps.SetMemorial(r.Context(), a, r.PathValue("profileId"), in.BaseRevision, in.Memorial, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiProfile(pr))
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/profiles/{profileId}/care-log", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := ps.CareLog(r.Context(), a, r.PathValue("profileId"), 50)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := PetCareList{Entries: make([]PetCareEntry, 0, len(list))}
+		for _, e := range list {
+			out.Entries = append(out.Entries, apiCareEntry(e))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/profiles/{profileId}/care-log", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in LogPetCareRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		note, confirm := "", false
+		if in.Note != nil {
+			note = *in.Note
+		}
+		if in.Confirm != nil {
+			confirm = *in.Confirm
+		}
+		e, recent, err := ps.LogCare(r.Context(), a, r.PathValue("profileId"), string(in.Kind), note, confirm, in.ChangeId)
+		if errors.Is(err, profiles.ErrRecent) && recent != nil {
+			re := apiCareEntry(*recent)
+			writeJSON(w, http.StatusConflict, PetCareConflict{Error: "this was already logged a moment ago", Recent: &re})
+			return
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiCareEntry(e))
+	}))
 }
