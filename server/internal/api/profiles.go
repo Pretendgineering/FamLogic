@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
@@ -24,6 +25,57 @@ type ProfileService interface {
 	EditSection(ctx context.Context, a records.Actor, id string, base int, in profiles.SectionEdit, changeID string) (profiles.Section, error)
 	SetAudience(ctx context.Context, a records.Actor, id string, aud policy.Audience) (profiles.Section, error)
 	DeleteSection(ctx context.Context, a records.Actor, id string) error
+	CreateCareCard(ctx context.Context, a records.Actor, profileID string, in profiles.CareInput) (profiles.CareCard, string, error)
+	CareCards(ctx context.Context, a records.Actor, profileID string) ([]profiles.CareCard, error)
+	RevokeCareCard(ctx context.Context, a records.Actor, id string) (profiles.CareCard, error)
+	CareCardAccess(ctx context.Context, a records.Actor, id string) ([]time.Time, error)
+	PreviewCareCard(ctx context.Context, a records.Actor, id string) (profiles.CareView, error)
+	OpenCareCard(ctx context.Context, secret string) (profiles.CareView, error)
+}
+
+func apiCareCard(c profiles.CareCard, now time.Time) CareCard {
+	out := CareCard{Id: c.ID, ProfileId: c.ProfileID, Recipient: c.Recipient, Template: c.Template, AllowPrint: c.AllowPrint, CreatedBy: c.CreatedBy,
+		CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, Live: c.Live(now), Opened: c.Opened, Picks: make([]CareCardPick, 0, len(c.Picks))}
+	if !c.RevokedAt.IsZero() {
+		out.RevokedAt = c.RevokedAt.Format(time.RFC3339)
+	}
+	if !c.LastOpened.IsZero() {
+		out.LastOpened = c.LastOpened.Format(time.RFC3339)
+	}
+	for _, p := range c.Picks {
+		out.Picks = append(out.Picks, CareCardPick{Section: p.Section, Fields: nonNil(p.Fields)})
+	}
+	return out
+}
+
+func apiCareView(v profiles.CareView) CareCardView {
+	out := CareCardView{Name: v.Name, Recipient: v.Recipient, ExpiresAt: v.ExpiresAt, AllowPrint: v.AllowPrint}
+	out.Sections = make([]struct {
+		Fields []struct {
+			Label string `json:"label"`
+			Value string `json:"value"`
+		} `json:"fields"`
+		Kind  ProfileKind `json:"kind"`
+		Title string      `json:"title"`
+	}, 0, len(v.Sections))
+	for _, s := range v.Sections {
+		sec := struct {
+			Fields []struct {
+				Label string `json:"label"`
+				Value string `json:"value"`
+			} `json:"fields"`
+			Kind  ProfileKind `json:"kind"`
+			Title string      `json:"title"`
+		}{Kind: ProfileKind(s.Kind), Title: s.Title}
+		for _, f := range s.Fields {
+			sec.Fields = append(sec.Fields, struct {
+				Label string `json:"label"`
+				Value string `json:"value"`
+			}{Label: f.Label, Value: f.Value})
+		}
+		out.Sections = append(out.Sections, sec)
+	}
+	return out
 }
 
 func apiProfile(p profiles.Person) Profile {
@@ -74,6 +126,8 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 	fail := func(w http.ResponseWriter, err error) {
 		var res *policy.ResolutionError
 		switch {
+		case errors.Is(err, profiles.ErrGone):
+			writeError(w, http.StatusNotFound, "this care card is not available")
 		case errors.Is(err, profiles.ErrNotFound):
 			writeError(w, http.StatusNotFound, "no such profile")
 		case errors.Is(err, profiles.ErrNotAllowed):
@@ -274,4 +328,97 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 		}
 		writeJSON(w, http.StatusOK, apiProfileSection(sec))
 	}))
+	now := func() time.Time { return time.Now() }
+	mux.HandleFunc("GET /v1/groups/{groupId}/profiles/{profileId}/care-cards", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := ps.CareCards(r.Context(), a, r.PathValue("profileId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CareCardList{Cards: make([]CareCard, 0, len(list))}
+		for _, c := range list {
+			out.Cards = append(out.Cards, apiCareCard(c, now()))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/profiles/{profileId}/care-cards", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in CreateCareCardRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := profiles.CareInput{Recipient: in.Recipient, ExpiresAt: in.ExpiresAt}
+		if in.Template != nil {
+			c.Template = *in.Template
+		}
+		if in.AllowPrint != nil {
+			c.AllowPrint = *in.AllowPrint
+		}
+		for _, pk := range in.Picks {
+			c.Picks = append(c.Picks, profiles.Pick{Section: pk.Section, Fields: pk.Fields})
+		}
+		card, secret, err := ps.CreateCareCard(r.Context(), a, r.PathValue("profileId"), c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, CreatedCareCard{Card: apiCareCard(card, now()), Secret: secret})
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/care-cards/{cardId}/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		v, err := ps.PreviewCareCard(r.Context(), a, r.PathValue("cardId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCareView(v))
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/care-cards/{cardId}/access", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := ps.CareCardAccess(r.Context(), a, r.PathValue("cardId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, CareCardAccessList{Openings: list})
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/care-cards/{cardId}/revoke", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		c, err := ps.RevokeCareCard(r.Context(), a, r.PathValue("cardId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCareCard(c, now()))
+	}))
+	mux.HandleFunc("POST /v1/care-cards/open", func(w http.ResponseWriter, r *http.Request) {
+		var in OpenCareCardRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil || in.Secret == "" {
+			writeError(w, http.StatusBadRequest, "send the card's secret")
+			return
+		}
+		v, err := ps.OpenCareCard(r.Context(), in.Secret)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, apiCareView(v))
+	})
 }

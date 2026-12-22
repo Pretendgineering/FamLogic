@@ -9,6 +9,8 @@
   import SignedIn from './screens/SignedIn.svelte';
   import Join from './screens/Join.svelte';
   import { parseJoinToken } from './lib/join';
+  import { parseCareSecret } from './lib/care';
+  import CareCardPage from './screens/CareCardPage.svelte';
   import Appearance from './screens/Appearance.svelte';
   import Card from './ui/Card.svelte';
   import Button from './ui/Button.svelte';
@@ -27,6 +29,8 @@
   let view = $state<View>({ kind: 'loading' });
   let token = $state<string | null>(null);
   // An invitation link in the address takes over until it is used or set aside.
+  // A Care Card link needs no account and shows only that card.
+  const careSecret = parseCareSecret(location.hash);
   let joinToken = $state<string | null>(parseJoinToken(location.hash));
 
   const api = new Api(undefined, () => token);
@@ -98,7 +102,9 @@
     await start();
   }
 
-  onMount(start);
+  onMount(() => {
+    if (!careSecret) void start();
+  });
 </script>
 
 <main>
@@ -107,7 +113,9 @@
     <Appearance />
   </header>
 
-  {#if view.kind === 'loading'}
+  {#if careSecret}
+    <CareCardPage {api} secret={careSecret} />
+  {:else if view.kind === 'loading'}
     <Skeleton lines={3} />
   {:else if view.kind === 'unreachable'}
     <Card title="Cannot reach the server">

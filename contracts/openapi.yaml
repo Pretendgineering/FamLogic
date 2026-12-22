@@ -2728,6 +2728,281 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/care-cards:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCareCards
+      summary: Care Cards made for a profile
+      description: "Needs the share grant on profiles."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The cards, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareCardList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, profile or card, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createCareCard
+      summary: Make a Care Card for a named recipient
+      description: "Choose exactly which details to include. The secret is in the response once and never again. Gift ideas cannot be included. A card always expires, within 90 days."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCareCardRequest'
+      responses:
+        '201':
+          description: The card and its secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedCareCard'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, profile or card, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/care-cards/{cardId}/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: previewCareCard
+      summary: See a card exactly as its recipient does
+      description: "Not counted as an opening."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The recipient view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareCardView'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, profile or card, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/care-cards/{cardId}/access:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCareCardAccess
+      summary: When a card was opened
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Openings, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareCardAccessList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, profile or card, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/care-cards/{cardId}/revoke:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: revokeCareCard
+      summary: Stop a card working at once
+      description: "Revoking twice is fine."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The card after revoking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareCard'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, profile or card, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/care-cards/open:
+    post:
+      operationId: openCareCard
+      summary: Open a Care Card with its secret
+      description: "Needs no sign-in. Each opening is logged. Unknown, expired and revoked cards all answer 404, so nothing is learned about the profile."
+      tags: [profiles]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenCareCardRequest'
+      responses:
+        '200':
+          description: What the recipient may see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareCardView'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown, expired and revoked cards all answer 404.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks:
     parameters:
       - name: groupId
@@ -8997,6 +9272,134 @@ components:
       properties:
         audience:
           $ref: '#/components/schemas/TaskAudience'
+    CareCardPick:
+      type: object
+      required: [section, fields]
+      properties:
+        section:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+    CareCard:
+      type: object
+      required: [id, profileId, recipient, template, picks, allowPrint, createdBy, createdAt, expiresAt, revokedAt, live, opened, lastOpened]
+      properties:
+        id:
+          type: string
+        profileId:
+          type: string
+        recipient:
+          type: string
+        template:
+          type: string
+        picks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareCardPick'
+        allowPrint:
+          type: boolean
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          description: Empty while the card is not revoked.
+        live:
+          type: boolean
+        opened:
+          type: integer
+        lastOpened:
+          type: string
+          description: Empty if never opened.
+    CareCardList:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareCard'
+    CreatedCareCard:
+      type: object
+      required: [card, secret]
+      properties:
+        card:
+          $ref: '#/components/schemas/CareCard'
+        secret:
+          type: string
+          description: Shown once. The link is the web address with #/care/ and this secret.
+    CreateCareCardRequest:
+      type: object
+      required: [recipient, picks, expiresAt]
+      properties:
+        recipient:
+          type: string
+        template:
+          type: string
+        picks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareCardPick'
+        expiresAt:
+          type: string
+          format: date-time
+        allowPrint:
+          type: boolean
+    OpenCareCardRequest:
+      type: object
+      required: [secret]
+      properties:
+        secret:
+          type: string
+    CareCardView:
+      type: object
+      required: [name, recipient, expiresAt, allowPrint, sections]
+      properties:
+        name:
+          type: string
+        recipient:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        allowPrint:
+          type: boolean
+        sections:
+          type: array
+          items:
+            type: object
+            required: [kind, title, fields]
+            properties:
+              kind:
+                $ref: '#/components/schemas/ProfileKind'
+              title:
+                type: string
+              fields:
+                type: array
+                items:
+                  type: object
+                  required: [label, value]
+                  properties:
+                    label:
+                      type: string
+                    value:
+                      type: string
+    CareCardAccessList:
+      type: object
+      required: [openings]
+      properties:
+        openings:
+          type: array
+          items:
+            type: string
+            format: date-time
     TaskAudience:
       type: object
       required: [kind]
