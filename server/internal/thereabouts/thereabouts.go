@@ -1,0 +1,457 @@
+// Package thereabouts is location sharing (spec 06F): who shares where they are, with whom, at
+// what precision and for how long. Sharing is off until a person turns it on, in each group
+// separately. A position is only kept while its owner is actively sharing, sealed at rest, and
+// every reader sees it blurred to the precision its owner chose for that group.
+package thereabouts
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"math"
+	"sort"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/places"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// Area is the permission area (the Map area: view is needed to see anyone).
+const Area = "map"
+
+// Precision and audience values.
+const (
+	Exact       = "exact"
+	Approximate = "approximate"
+	City        = "city"
+	Everyone    = "everyone"
+	Selected    = "selected"
+	Indefinite  = "indefinite"
+	Until       = "until"
+)
+
+// Freshness states shown with every person, so an old spot is never read as where someone is now.
+const (
+	Live        = "live"
+	Recent      = "recent"
+	Stale       = "stale"
+	Paused      = "paused"
+	Unavailable = "unavailable"
+)
+
+// Freshness limits.
+const (
+	LiveFor   = 5 * time.Minute
+	RecentFor = time.Hour
+	MaxPause  = 24 * time.Hour
+)
+
+// Errors, safe to show.
+var (
+	ErrBad        = errors.New("that setting is not valid")
+	ErrNotAllowed = records.ErrNotAllowed
+	ErrNotFound   = records.ErrNotFound
+)
+
+// Settings are one person's sharing choices in one group.
+type Settings struct {
+	Enabled     bool     `json:"enabled"`
+	Audience    string   `json:"audience"`
+	Viewers     []string `json:"viewers"`
+	Precision   string   `json:"precision"`
+	Mode        string   `json:"mode"`
+	Until       string   `json:"until"`
+	History     bool     `json:"history"`
+	PausedUntil string   `json:"pausedUntil"`
+	// Sharing is true while a position is actually being kept and shown.
+	Sharing bool `json:"sharing"`
+}
+
+// Position is a reading from a phone.
+type Position struct {
+	Lat       float64 `json:"lat"`
+	Lng       float64 `json:"lng"`
+	AccuracyM float64 `json:"accuracyM"`
+}
+
+// Shown is a position as a reader may see it: already blurred to the owner's precision.
+type Shown struct {
+	Lat       float64 `json:"lat"`
+	Lng       float64 `json:"lng"`
+	AccuracyM float64 `json:"accuracyM"`
+	Precision string  `json:"precision"`
+}
+
+// Person is one member as the reader sees them on the map.
+type Person struct {
+	MembershipID string `json:"membershipId"`
+	State        string `json:"state"`
+	At           string `json:"at"`
+	Position     *Shown `json:"position,omitempty"`
+}
+
+// Viewer is someone who can see me, and how closely.
+type Viewer struct {
+	MembershipID string `json:"membershipId"`
+	Precision    string `json:"precision"`
+}
+
+// Service runs location sharing.
+type Service struct {
+	DB    *sql.DB
+	Allow records.Authorize
+	Seal  records.Sealer
+	Clock func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Clock != nil {
+		return s.Clock()
+	}
+	return time.Now()
+}
+
+func (s *Service) member(ctx context.Context, a records.Actor) (string, error) {
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT id FROM memberships WHERE group_id = ? AND account_id = ? AND removed_at IS NULL`, a.GroupID, a.AccountID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
+func parse(v string) time.Time {
+	t, _ := time.Parse(time.RFC3339Nano, v)
+	return t
+}
+
+func (s *Service) active(set Settings) bool {
+	if !set.Enabled {
+		return false
+	}
+	now := s.now()
+	if set.Mode == Until && !now.Before(parse(set.Until)) {
+		return false
+	}
+	return set.PausedUntil == "" || !now.Before(parse(set.PausedUntil))
+}
+
+func (s *Service) load(ctx context.Context, me string) (Settings, error) {
+	set := Settings{Audience: Selected, Precision: Approximate, Mode: Indefinite, Viewers: []string{}}
+	var enabled, history int
+	err := s.DB.QueryRowContext(ctx, `SELECT enabled, audience, precision, mode, until_at, history, paused_until FROM location_sharing WHERE membership_id = ?`, me).
+		Scan(&enabled, &set.Audience, &set.Precision, &set.Mode, &set.Until, &history, &set.PausedUntil)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return set, err
+	}
+	set.Enabled, set.History = enabled == 1, history == 1
+	rows, err := s.DB.QueryContext(ctx, `SELECT viewer_id FROM location_viewers WHERE membership_id = ? ORDER BY viewer_id`, me)
+	if err != nil {
+		return set, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return set, err
+		}
+		set.Viewers = append(set.Viewers, v)
+	}
+	set.Sharing = s.active(set)
+	return set, rows.Err()
+}
+
+// Settings returns my own choices.
+func (s *Service) Settings(ctx context.Context, a records.Actor) (Settings, error) {
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return Settings{}, err
+	}
+	return s.load(ctx, me)
+}
+
+// SetSettings replaces my choices. Turning sharing off, or choosing a window that has ended,
+// deletes the position kept. Viewers must be other current members of this group.
+func (s *Service) SetSettings(ctx context.Context, a records.Actor, in Settings) (Settings, error) {
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return Settings{}, err
+	}
+	if in.Audience != Everyone && in.Audience != Selected {
+		return Settings{}, ErrBad
+	}
+	if in.Precision != Exact && in.Precision != Approximate && in.Precision != City {
+		return Settings{}, ErrBad
+	}
+	switch in.Mode {
+	case Indefinite:
+		in.Until = ""
+	case Until:
+		t := parse(in.Until)
+		if t.IsZero() || !t.After(s.now()) || t.After(s.now().AddDate(0, 0, 366)) {
+			return Settings{}, ErrBad
+		}
+		in.Until = t.UTC().Format(time.RFC3339Nano)
+	default:
+		return Settings{}, ErrBad
+	}
+	seen := map[string]bool{}
+	viewers := []string{}
+	for _, v := range in.Viewers {
+		if v == me || seen[v] {
+			continue
+		}
+		seen[v] = true
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, v, a.GroupID).Scan(&n); err != nil {
+			return Settings{}, err
+		}
+		if n != 1 {
+			return Settings{}, ErrBad
+		}
+		viewers = append(viewers, v)
+	}
+	sort.Strings(viewers)
+	cur, err := s.load(ctx, me)
+	if err != nil {
+		return Settings{}, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Settings{}, err
+	}
+	defer tx.Rollback()
+	b2i := func(b bool) int {
+		if b {
+			return 1
+		}
+		return 0
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO location_sharing (membership_id, group_id, enabled, audience, precision, mode, until_at, history, paused_until, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (membership_id) DO UPDATE SET enabled = excluded.enabled, audience = excluded.audience, precision = excluded.precision, mode = excluded.mode,
+		  until_at = excluded.until_at, history = excluded.history, paused_until = excluded.paused_until, updated_at = excluded.updated_at`,
+		me, a.GroupID, b2i(in.Enabled), in.Audience, in.Precision, in.Mode, in.Until, b2i(in.History), cur.PausedUntil, s.now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return Settings{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM location_viewers WHERE membership_id = ?`, me); err != nil {
+		return Settings{}, err
+	}
+	for _, v := range viewers {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO location_viewers (membership_id, viewer_id) VALUES (?, ?)`, me, v); err != nil {
+			return Settings{}, err
+		}
+	}
+	if !in.Enabled {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM location_positions WHERE membership_id = ?`, me); err != nil {
+			return Settings{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return Settings{}, err
+	}
+	return s.load(ctx, me)
+}
+
+// Pause stops sharing for a while without changing anything else. Minutes of 0 resumes.
+func (s *Service) Pause(ctx context.Context, a records.Actor, minutes int) (Settings, error) {
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return Settings{}, err
+	}
+	if minutes < 0 || time.Duration(minutes)*time.Minute > MaxPause {
+		return Settings{}, ErrBad
+	}
+	until := ""
+	if minutes > 0 {
+		until = s.now().Add(time.Duration(minutes) * time.Minute).UTC().Format(time.RFC3339Nano)
+	}
+	cur, err := s.load(ctx, me)
+	if err != nil {
+		return Settings{}, err
+	}
+	if !cur.Enabled && minutes > 0 {
+		return Settings{}, ErrBad
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE location_sharing SET paused_until = ?, updated_at = ? WHERE membership_id = ?`, until, s.now().UTC().Format(time.RFC3339Nano), me); err != nil {
+		return Settings{}, err
+	}
+	if minutes > 0 {
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM location_positions WHERE membership_id = ?`, me); err != nil {
+			return Settings{}, err
+		}
+	}
+	return s.load(ctx, me)
+}
+
+func validPosition(p Position) bool {
+	return !math.IsNaN(p.Lat) && !math.IsNaN(p.Lng) && p.Lat >= -90 && p.Lat <= 90 && p.Lng >= -180 && p.Lng <= 180 && p.AccuracyM >= 0 && p.AccuracyM < 1e6
+}
+
+// Report keeps a reading when, and only when, the person is actively sharing. It says whether it
+// was kept so the phone can stop collecting when it is not wanted.
+func (s *Service) Report(ctx context.Context, a records.Actor, p Position) (bool, error) {
+	if !validPosition(p) {
+		return false, ErrBad
+	}
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return false, err
+	}
+	set, err := s.load(ctx, me)
+	if err != nil {
+		return false, err
+	}
+	if !set.Sharing {
+		_, err := s.DB.ExecContext(ctx, `DELETE FROM location_positions WHERE membership_id = ?`, me)
+		return false, err
+	}
+	if err := s.Seal.EnsureGroup(ctx, a.GroupID); err != nil {
+		return false, err
+	}
+	raw, _ := json.Marshal(p)
+	sealed, err := s.Seal.Seal(ctx, a.GroupID, crypto.ClassSensitive, raw, []byte("loc:"+me))
+	if err != nil {
+		return false, err
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO location_positions (membership_id, group_id, sealed, at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (membership_id) DO UPDATE SET sealed = excluded.sealed, at = excluded.at`, me, a.GroupID, sealed, s.now().UTC().Format(time.RFC3339Nano))
+	return err == nil, err
+}
+
+// Blur snaps a position to the grid of the chosen precision, so the reader never receives the
+// exact point. City-only is a coarse area (about 11 km) until a place-name source is chosen.
+func Blur(p Position, precision string) Shown {
+	snap := func(v, step float64) float64 { return math.Round((math.Floor(v/step)+0.5)*step*1e6) / 1e6 }
+	switch precision {
+	case Approximate:
+		return Shown{Lat: snap(p.Lat, 0.01), Lng: snap(p.Lng, 0.01), AccuracyM: 1000, Precision: Approximate}
+	case City:
+		return Shown{Lat: snap(p.Lat, 0.1), Lng: snap(p.Lng, 0.1), AccuracyM: 10000, Precision: City}
+	}
+	return Shown{Lat: p.Lat, Lng: p.Lng, AccuracyM: p.AccuracyM, Precision: Exact}
+}
+
+// People returns everyone sharing with me, the freshness of what they shared and, unless paused or
+// not yet reported, where, blurred to what each of them chose. Someone not sharing with me is absent.
+func (s *Service) People(ctx context.Context, a records.Actor) ([]Person, error) {
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	if ok, err := s.Allow(ctx, a.AccountID, a.GroupID, Area, "view"); err != nil || !ok {
+		if err != nil {
+			return nil, err
+		}
+		return nil, ErrNotAllowed
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT l.membership_id FROM location_sharing l
+		JOIN memberships m ON m.id = l.membership_id AND m.removed_at IS NULL
+		WHERE l.group_id = ? AND l.enabled = 1 AND l.membership_id <> ?
+		  AND (l.audience = 'everyone' OR EXISTS (SELECT 1 FROM location_viewers v WHERE v.membership_id = l.membership_id AND v.viewer_id = ?))
+		ORDER BY l.membership_id`, a.GroupID, me, me)
+	if err != nil {
+		return nil, err
+	}
+	var owners []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		owners = append(owners, id)
+	}
+	rows.Close()
+	out := []Person{}
+	for _, id := range owners {
+		set, err := s.load(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		now := s.now()
+		if set.Mode == Until && !now.Before(parse(set.Until)) {
+			continue // the window ended; nothing to show
+		}
+		p := Person{MembershipID: id, State: Unavailable}
+		if set.PausedUntil != "" && now.Before(parse(set.PausedUntil)) {
+			p.State = Paused
+			out = append(out, p)
+			continue
+		}
+		var sealed []byte
+		var at string
+		err = s.DB.QueryRowContext(ctx, `SELECT sealed, at FROM location_positions WHERE membership_id = ?`, id).Scan(&sealed, &at)
+		if errors.Is(err, sql.ErrNoRows) {
+			out = append(out, p)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		raw, err := s.Seal.Open(ctx, a.GroupID, crypto.ClassSensitive, sealed, []byte("loc:"+id))
+		if err != nil {
+			return nil, err
+		}
+		var pos Position
+		if err := json.Unmarshal(raw, &pos); err != nil {
+			return nil, err
+		}
+		shown := Blur(pos, set.Precision)
+		p.Position, p.At = &shown, at
+		switch age := now.Sub(parse(at)); {
+		case age <= LiveFor:
+			p.State = Live
+		case age <= RecentFor:
+			p.State = Recent
+		default:
+			p.State = Stale
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// Viewers lists who can see me right now and how closely, so nobody has to guess.
+func (s *Service) Viewers(ctx context.Context, a records.Actor) ([]Viewer, error) {
+	me, err := s.member(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	set, err := s.load(ctx, me)
+	if err != nil {
+		return nil, err
+	}
+	out := []Viewer{}
+	if !set.Sharing {
+		return out, nil
+	}
+	ids := set.Viewers
+	if set.Audience == Everyone {
+		ids = nil
+		rows, err := s.DB.QueryContext(ctx, `SELECT id FROM memberships WHERE group_id = ? AND removed_at IS NULL AND id <> ? ORDER BY id`, a.GroupID, me)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return nil, err
+			}
+			ids = append(ids, id)
+		}
+	}
+	for _, id := range ids {
+		out = append(out, Viewer{MembershipID: id, Precision: set.Precision})
+	}
+	return out, nil
+}
+
+// InPlace reports whether a shown position is inside a place. It only ever sees the blurred
+// position, so a place alert can never be more precise than the owner agreed to.
+func InPlace(p Shown, pl places.Place) bool {
+	return pl.Contains(places.Point{Lat: p.Lat, Lng: p.Lng})
+}
