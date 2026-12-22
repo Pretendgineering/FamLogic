@@ -51,6 +51,14 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
     )
     val renewals = mutableListOf(org.famlogic.core.api.models.MaintenanceRenewal("rn1", 1, "a1", org.famlogic.core.api.models.MaintenanceRenewal.Kind.insurance, "Car insurance", "2027-03-01", 30, "", "", emptyList()))
     val documents = mutableListOf(org.famlogic.core.api.models.MaintenanceDocument("d1", 1, listOf("a1"), "Owner manual", org.famlogic.core.api.models.MaintenanceDocument.Category.manual, emptyList(), "https://example.test/manual", "", "", false))
+    var fuelAllowed = true
+    var fuelLog = org.famlogic.core.api.models.FuelLog(
+        listOf(org.famlogic.core.api.models.FillUp("f1", 1, "a1", "2026-12-20", "mt1", 41500.0, 42.0, org.famlogic.core.api.models.FillUp.Unit.l, 6500, "USD", true, "")),
+        listOf(org.famlogic.core.api.models.FuelInterval("2026-12-01", "2026-12-20", 540.0, org.famlogic.core.api.models.FuelInterval.Unit.km, 44.3, 2, 8.2)),
+        "",
+    )
+    override suspend fun fuel(groupId: String, assetId: String) = if (fuelAllowed && assetId == "a1") fuelLog else null
+    override suspend fun logFill(groupId: String, assetId: String, request: org.famlogic.core.api.models.LogFillUpRequest) { log += "fill ${request.quantity} ${request.unit.value} reading=${request.reading} meter=${request.meter} cents=${request.totalCents} full=${request.full}" }
     var cardOffline = false
     var cardAllowed = true
     var cardRevision = 3
@@ -198,6 +206,28 @@ class MaintenanceTest {
         rule.onNodeWithText("Held on this device. Shown as last saved.").assertExists()
         rule.onNodeWithText("Insurer: Cedar Mutual").assertExists()
         rule.onNodeWithText("Edit the card").assertDoesNotExist()
+    }
+
+    @Test fun fuelAndMileageShowsEconomyAndLogsAFill() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("2026-12-01 to 2026-12-20: 28.7 mpg (US), 8.2 L/100 km over 540 km (2 fills)").assertExists()
+        rule.onNodeWithText("Last fill: 2026-12-20, 42 L").assertExists()
+        m.startFill()
+        assertFalse(m.canSave(m.state.value.form))
+        m.edit(MaintenanceForm.Fill(quantity = "38.5", reading = "41900", total = "61.20", full = false))
+        assertTrue(m.canSave(m.state.value.form))
+        m.save()
+        assertTrue(b.log.contains("fill 38.5 l reading=41900.0 meter=mt1 cents=6120 full=false"))
+    }
+
+    @Test fun noFuelPermissionShowsNoFuelSection() {
+        val m = model(FakeMaintenance().also { it.fuelAllowed = false })
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Fuel and mileage").assertDoesNotExist()
     }
 
     @Test fun noCardPermissionShowsNoCard() {
