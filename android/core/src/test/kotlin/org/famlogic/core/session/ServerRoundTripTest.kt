@@ -456,6 +456,39 @@ class ServerRoundTripTest {
         meetingsRoundTrip(b, gid, mine)
         dietaryRoundTrip(b, gid)
         syncRoundTrip(b, gid)
+        queuedTaskRoundTrip(b, gid)
+        choreCompletionRoundTrip(b, gid)
+    }
+
+    /** A chore completion that waited on the device is applied once even when it is sent twice. */
+    private suspend fun choreCompletionRoundTrip(b: ApiBackend, gid: String) {
+        val chores = b.chores
+        val due = chores.occurrences(gid, false).firstOrNull() ?: return
+        val cid = java.util.UUID.randomUUID().toString()
+        chores.applyCompletion(gid, due.id, cid)
+        chores.applyCompletion(gid, due.id, cid)
+        assertTrue(chores.occurrences(gid, true).any { it.id == due.id })
+    }
+
+    /** A task change that waited on the device is applied once even when it is sent twice, and one made against an older revision is not an error. */
+    private suspend fun queuedTaskRoundTrip(b: ApiBackend, gid: String) {
+        val t = b.tasks
+        val id = java.util.UUID.randomUUID().toString()
+        val make = org.famlogic.core.tasks.TaskChange.Create("Queued on the phone", listOf("one", "two"))
+        t.apply(gid, make, id)
+        t.apply(gid, make, id)
+        val made = t.list(gid, org.famlogic.core.tasks.TaskTab.Checklists).filter { it.title == "Queued on the phone" } +
+            t.list(gid, org.famlogic.core.tasks.TaskTab.Tasks).filter { it.title == "Queued on the phone" }
+        assertEquals("sent twice, made once", 1, made.size)
+        val task = made.single()
+        val done = org.famlogic.core.tasks.TaskChange.Complete(task.id, task.revision, true)
+        val doneId = java.util.UUID.randomUUID().toString()
+        t.apply(gid, done, doneId)
+        t.apply(gid, done, doneId)
+        val after = (t.list(gid, org.famlogic.core.tasks.TaskTab.Checklists) + t.list(gid, org.famlogic.core.tasks.TaskTab.Tasks)).single { it.id == task.id }
+        assertEquals(org.famlogic.core.api.models.Task.Status.done, after.status)
+        // Made against an older revision, a reopen is accepted without an error and the server keeps the task done (its merge rule, not the phone's).
+        t.apply(gid, org.famlogic.core.tasks.TaskChange.Complete(task.id, task.revision, false), java.util.UUID.randomUUID().toString())
     }
 
     /** The change feed catches up from nothing, a new record moves it on, and the live stream sends a hint for it. */

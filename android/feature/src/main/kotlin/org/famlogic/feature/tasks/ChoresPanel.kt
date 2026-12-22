@@ -139,14 +139,17 @@ private fun ChoreCard(o: ChoreOccurrence, me: String, s: ChoresState, model: Cho
         horizontalArrangement = Arrangement.spacedBy(Fam.space(2)),
     ) {
         when (o.status) {
-            ChoreOccurrence.Status.`open` -> FamCheckbox(false, { model.done(o) }, label = "Done: ${o.title}", enabled = s.busy != o.id)
+            ChoreOccurrence.Status.`open` ->
+                if (o.id in s.waiting) FamCheckbox(true, {}, label = "Waiting to send: ${o.title}", enabled = false)
+                else FamCheckbox(false, { model.done(o) }, label = "Done: ${o.title}", enabled = s.busy != o.id)
             ChoreOccurrence.Status.completed -> FamCheckbox(true, { model.undo(o) }, label = "Undo: ${o.title}", enabled = s.busy != o.id)
             else -> Row(Modifier.padding(Fam.space(3))) {}
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
             FamText(o.title, weight = FontWeight.SemiBold, color = if (open) c.text else c.muted)
             Meta(ChoreLabels.whoFor(o, me, s.names))
-            if (open) Meta("Due ${TaskTime.show(o.dueAt)}")
+            if (open && o.id in s.waiting) Meta("Waiting to send")
+            else if (open) Meta("Due ${TaskTime.show(o.dueAt)}")
             if (o.status == ChoreOccurrence.Status.missed) Meta("Missed")
             if (o.status == ChoreOccurrence.Status.skipped) Meta("Skipped")
             val stars = o.stars ?: 0

@@ -56,6 +56,8 @@ data class TasksState(
     val editorError: String = "",
     val confirmDelete: Task? = null,
     val converting: ConvertState? = null,
+    /** Titles of new tasks kept on this device until the connection returns. */
+    val waitingNew: List<String> = emptyList(),
 ) {
     val shown: List<Task> get() = all.filter { TaskTab.of(it.kind) == tab }
     val who: Map<String, String> get() = members.associate { it.membershipId to it.displayName }
@@ -70,6 +72,8 @@ class TasksModel(
     private val backend: () -> TasksBackend?,
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit = {},
+    /** Where a change waits when there is no connection; null when nothing can wait. */
+    private val queue: TaskQueue? = null,
 ) {
     private val _state = MutableStateFlow(TasksState())
     val state: StateFlow<TasksState> = _state
@@ -116,10 +120,13 @@ class TasksModel(
         val g = groupId ?: return
         try {
             val all = TaskTab.entries.flatMap { b.list(g, it) }
-            _state.update { it.copy(all = all, loading = false, error = "") }
+            val waiting = queue?.waiting(g)?.map { it.second } ?: emptyList()
+            _state.update { it.copy(all = TaskOverlay.apply(all, waiting), waitingNew = TaskOverlay.newTitles(waiting), loading = false, error = "") }
         } catch (e: ShellProblem) {
             if (e.signedOut) onSignedOut()
-            _state.update { it.copy(loading = false, error = e.message ?: "Could not load tasks.") }
+            // With no connection the Offline banner already says so, and the list on screen stays.
+            val quiet = e.offline && queue != null && _state.value.all.isNotEmpty()
+            _state.update { it.copy(loading = false, error = if (quiet) "" else e.message ?: "Could not load tasks.") }
         }
     }
 
@@ -130,14 +137,19 @@ class TasksModel(
         val tab = _state.value.tab
         if (tab == TaskTab.Chores || tab == TaskTab.Routines) return
         if (tab == TaskTab.Checklists && firstItem.isBlank()) return
-        change(adding = true) { b, g ->
-            b.create(g, TaskDraft(title = t, items = if (tab == TaskTab.Checklists) listOf(DraftItem(null, firstItem.trim(), false)) else emptyList()))
+        val items = if (tab == TaskTab.Checklists) listOf(firstItem.trim()) else emptyList()
+        change(adding = true, waits = TaskChange.Create(t, items)) { b, g ->
+            b.create(g, TaskDraft(title = t, items = items.map { DraftItem(null, it, false) }))
         }
     }
 
-    fun toggle(task: Task) = change { b, g -> b.setDone(g, task, task.status != Task.Status.done) }
+    fun toggle(task: Task) {
+        val done = task.status != Task.Status.done
+        change(waits = TaskChange.Complete(task.id, task.revision, done)) { b, g -> b.setDone(g, task, done) }
+    }
 
-    fun tick(task: Task, itemId: String, done: Boolean) = change { b, g -> b.setItem(g, task, itemId, done) }
+    fun tick(task: Task, itemId: String, done: Boolean) =
+        change(waits = TaskChange.Item(task.id, task.revision, itemId, done)) { b, g -> b.setItem(g, task, itemId, done) }
 
     fun askDelete(task: Task?) = _state.update { it.copy(confirmDelete = task) }
 
@@ -173,20 +185,28 @@ class TasksModel(
         }
     }
 
-    private fun change(adding: Boolean = false, block: suspend (TasksBackend, String) -> Unit) {
+    /** Runs one change. With no connection a change that may wait ([waits]) is kept on this device and shown as done; the rest say so. */
+    private fun change(adding: Boolean = false, waits: TaskChange? = null, block: suspend (TasksBackend, String) -> Unit) {
         val g = groupId ?: return
         _state.update { it.copy(error = "", adding = adding) }
         scope.launch {
             val b = backend() ?: return@launch
+            val q = queue
             try {
-                block(b, g)
+                if (waits != null && q != null && q.offline) keep(q, g, waits) else block(b, g)
             } catch (p: ShellProblem) {
                 if (p.signedOut) onSignedOut()
-                _state.update { it.copy(error = p.message ?: "Could not change that.") }
+                if (p.offline && waits != null && q != null) keep(q, g, waits)
+                else _state.update { it.copy(error = p.message ?: "Could not change that.") }
             }
             _state.update { it.copy(adding = false) }
             load()
         }
+    }
+
+    private fun keep(q: TaskQueue, g: String, change: TaskChange) {
+        q.add(g, change)
+        _state.update { it.copy(all = TaskOverlay.apply(it.all, listOf(change)), waitingNew = it.waitingNew + TaskOverlay.newTitles(listOf(change))) }
     }
 
     // Convert

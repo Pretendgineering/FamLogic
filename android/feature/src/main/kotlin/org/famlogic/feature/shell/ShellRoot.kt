@@ -98,6 +98,7 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
             if (state.screen is Screen.Main) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
                     if (sync.offline) OfflineBanner(sync.pending) else LiveLine(sync)
+                    if (sync.rejected > 0) RejectedChanges(model.sync.rejectedChanges(), model.sync::dismiss)
                 }
             }
             Column(
