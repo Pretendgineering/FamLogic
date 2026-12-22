@@ -1,20 +1,23 @@
 <script lang="ts">
   // Reactions and comments under one post. Only what the person may do is
   // offered; the server still checks every request.
-  import { Api, ApiError, type FeedComment, type FeedPost, type GroupMembership } from '../api/client';
+  import { Api, ApiError, type FeedComment, type FeedPost, type GroupMembership, type Member } from '../api/client';
+  import Polls from '../polls/Polls.svelte';
   import { newChangeId } from '../lib/ids';
   import { REACTIONS, withReaction } from './feedscreen';
 
-  let { api, group, post, canInteract, nameOf, onchange }: {
+  let { api, group, post, canInteract, nameOf, members = [], onchange }: {
     api: Api;
     group: GroupMembership;
     post: FeedPost;
     canInteract: boolean;
     nameOf: (membershipId: string) => string;
+    members?: Member[];
     onchange: (p: FeedPost) => void;
   } = $props();
 
   let open = $state(false);
+  let polling = $state(false);
   let comments = $state<FeedComment[]>([]);
   let loaded = $state(false);
   let text = $state('');
@@ -93,7 +96,9 @@
         {post.comments === 0 ? 'Comment' : post.comments === 1 ? '1 comment' : `${post.comments} comments`}
       </button>
     {/if}
+    <button type="button" class="link" aria-expanded={polling} onclick={() => (polling = !polling)}>Polls</button>
   </div>
+  {#if polling}<Polls {api} {group} hostId={post.id} {members} />{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
   {#if open}
     {#if loaded}
