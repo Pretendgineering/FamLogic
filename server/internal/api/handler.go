@@ -151,6 +151,8 @@ type Deps struct {
 	Feed FeedService
 	// Board serves the Bulletin Board. Nil leaves it off.
 	Board BoardService
+	// Albums serves photo albums and the pictures a paired screen shows. Nil leaves them off.
+	Albums AlbumService
 	// Polls serves shared polls. Nil leaves them off.
 	Polls PollService
 	// Calendar serves calendars and events. Nil leaves them off.
@@ -272,7 +274,7 @@ func Handler(d Deps) http.Handler {
 			launcherRoutes(mux, d.Identity, d.Groups, d.Launcher)
 		}
 		if d.Displays != nil {
-			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance})
+			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: d.Albums})
 		}
 		if d.Displays != nil && d.Groups != nil {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)
@@ -297,6 +299,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Board != nil && d.Groups != nil {
 			boardRoutes(mux, d.Identity, d.Groups, d.Board)
+		}
+		if d.Albums != nil && d.Groups != nil {
+			albumRoutes(mux, d.Identity, d.Groups, d.Albums)
 		}
 		if d.Polls != nil && d.Groups != nil {
 			pollRoutes(mux, d.Identity, d.Groups, d.Polls)

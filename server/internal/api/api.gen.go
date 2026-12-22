@@ -3073,6 +3073,16 @@ type AcceptInvitationRequest struct {
 	Token       string `json:"token"`
 }
 
+// AddAlbumPhotoRequest defines model for AddAlbumPhotoRequest.
+type AddAlbumPhotoRequest struct {
+	Caption  *string `json:"caption,omitempty"`
+	ChangeId string  `json:"changeId"`
+	FileId   string  `json:"fileId"`
+
+	// Taken A date such as 2026-12-25.
+	Taken *string `json:"taken,omitempty"`
+}
+
 // AddBinDayRequest defines model for AddBinDayRequest.
 type AddBinDayRequest struct {
 	Calendar        string `json:"calendar"`
@@ -3188,6 +3198,53 @@ type AdjustStarsRequest struct {
 	ChangeId string `json:"changeId"`
 	MemberId string `json:"memberId"`
 	Reason   string `json:"reason"`
+}
+
+// Album defines model for Album.
+type Album struct {
+	Audience CalendarAudience `json:"audience"`
+
+	// CanAdd Whether I may add photos to this album.
+	CanAdd bool `json:"canAdd"`
+
+	// CanRemove Whether I may remove this album.
+	CanRemove bool   `json:"canRemove"`
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+
+	// Owner The maker's membership id. Empty on a screen.
+	Owner    string `json:"owner"`
+	Photos   int    `json:"photos"`
+	Private  bool   `json:"private"`
+	Revision int    `json:"revision"`
+}
+
+// AlbumList defines model for AlbumList.
+type AlbumList struct {
+	Albums         []Album `json:"albums"`
+	CanMakePrivate bool    `json:"canMakePrivate"`
+	CanMakeShared  bool    `json:"canMakeShared"`
+}
+
+// AlbumPhoto defines model for AlbumPhoto.
+type AlbumPhoto struct {
+	Added     time.Time `json:"added"`
+	AlbumId   string    `json:"albumId"`
+	CanRemove bool      `json:"canRemove"`
+	Caption   string    `json:"caption"`
+
+	// FileId The stored picture; fetch it from the blobs endpoint, or from the screen route on a screen.
+	FileId   string `json:"fileId"`
+	Id       string `json:"id"`
+	Revision int    `json:"revision"`
+
+	// Taken A date such as 2026-12-25, or empty.
+	Taken string `json:"taken"`
+}
+
+// AlbumPhotoList defines model for AlbumPhotoList.
+type AlbumPhotoList struct {
+	Photos []AlbumPhoto `json:"photos"`
 }
 
 // AnswerLauncherRequest defines model for AnswerLauncherRequest.
@@ -4227,6 +4284,13 @@ type ConvertTaskResult struct {
 	Task    *Task       `json:"task,omitempty"`
 }
 
+// CreateAlbumRequest defines model for CreateAlbumRequest.
+type CreateAlbumRequest struct {
+	Audience *CalendarAudience `json:"audience,omitempty"`
+	ChangeId string            `json:"changeId"`
+	Name     string            `json:"name"`
+}
+
 // CreateAppPasswordRequest defines model for CreateAppPasswordRequest.
 type CreateAppPasswordRequest struct {
 	// Name The app it is for, such as "Phone calendar".
@@ -4758,6 +4822,9 @@ type DisplayTimelineBar struct {
 // DisplayViewer What an unidentified person at one screen may see and do. Server, group, vault, budget and health can never be shown.
 type DisplayViewer struct {
 	AddGroceries bool `json:"addGroceries"`
+
+	// Albums Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.
+	Albums *[]string `json:"albums,omitempty"`
 
 	// Modules Tile modules the screen may show, such as calendar, meals, board.
 	Modules []string `json:"modules"`
@@ -6224,6 +6291,21 @@ type NextMeeting struct {
 	Meeting *Meeting `json:"meeting,omitempty"`
 }
 
+// NextVetVisit defines model for NextVetVisit.
+type NextVetVisit struct {
+	Calendar string `json:"calendar"`
+
+	// Date 2027-01-12
+	Date          string `json:"date"`
+	RemindMinutes *int   `json:"remindMinutes,omitempty"`
+
+	// Time 09:30, or absent for an all-day entry
+	Time *string `json:"time,omitempty"`
+
+	// Zone A time zone name such as Europe/London.
+	Zone string `json:"zone"`
+}
+
 // NotReady defines model for NotReady.
 type NotReady struct {
 	Problems []string       `json:"problems"`
@@ -6716,6 +6798,16 @@ type RecordHabitRequest struct {
 
 	// Reason Required for a deduction.
 	Reason *string `json:"reason,omitempty"`
+}
+
+// RecordVetVisitRequest defines model for RecordVetVisitRequest.
+type RecordVetVisitRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// Contact A contact the person can read, such as the vet.
+	Contact *string       `json:"contact,omitempty"`
+	Next    *NextVetVisit `json:"next,omitempty"`
+	Note    *string       `json:"note,omitempty"`
 }
 
 // RecoveryCodes defines model for RecoveryCodes.
@@ -7828,6 +7920,14 @@ type VehicleCardField struct {
 	Value     string `json:"value"`
 }
 
+// VetVisitResult defines model for VetVisitResult.
+type VetVisitResult struct {
+	Entry PetCareEntry `json:"entry"`
+
+	// Event The calendar entry made, if any.
+	Event *string `json:"event,omitempty"`
+}
+
 // VolunteerRequest defines model for VolunteerRequest.
 type VolunteerRequest struct {
 	ChangeId string `json:"changeId"`
@@ -8137,6 +8237,12 @@ type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
+
+// CreateAlbumJSONRequestBody defines body for CreateAlbum for application/json ContentType.
+type CreateAlbumJSONRequestBody = CreateAlbumRequest
+
+// AddAlbumPhotoJSONRequestBody defines body for AddAlbumPhoto for application/json ContentType.
+type AddAlbumPhotoJSONRequestBody = AddAlbumPhotoRequest
 
 // ArchiveGroupJSONRequestBody defines body for ArchiveGroup for application/json ContentType.
 type ArchiveGroupJSONRequestBody = ConfirmRequest
@@ -8476,6 +8582,9 @@ type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
+
+// RecordVetVisitJSONRequestBody defines body for RecordVetVisit for application/json ContentType.
+type RecordVetVisitJSONRequestBody = RecordVetVisitRequest
 
 // CreateTrackerJSONRequestBody defines body for CreateTracker for application/json ContentType.
 type CreateTrackerJSONRequestBody = TrackerRequest

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/albums"
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
@@ -80,7 +82,12 @@ func apiDisplayViewer(v displays.Viewer) DisplayViewer {
 	if m == nil {
 		m = []string{}
 	}
-	return DisplayViewer{Modules: m, AddGroceries: v.AddGroceries, Timers: v.Timers}
+	out := DisplayViewer{Modules: m, AddGroceries: v.AddGroceries, Timers: v.Timers}
+	if len(v.Albums) > 0 {
+		al := append([]string{}, v.Albums...)
+		out.Albums = &al
+	}
+	return out
 }
 
 func apiDisplay(d displays.Display) Display {
@@ -153,6 +160,9 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 			return displays.DisplayInput{}, false
 		}
 		x := displays.DisplayInput{Name: in.Name, Viewer: displays.Viewer{Modules: in.Viewer.Modules, AddGroceries: in.Viewer.AddGroceries, Timers: in.Viewer.Timers}}
+		if in.Viewer.Albums != nil {
+			x.Viewer.Albums = *in.Viewer.Albums
+		}
 		if in.Room != nil {
 			x.Room = *in.Room
 		}
@@ -347,7 +357,7 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 // ScreenReaders are the services a screen may read from. Each is held as `any`,
 // and a route exists only for a service that has its Screen methods.
 type ScreenReaders struct {
-	Calendar, Meals, Board, Wake, People, Tasks, Maintenance any
+	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums any
 }
 
 // displayScreenRoutes serves the screens themselves. They sign in with no
@@ -462,7 +472,7 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 		}
 	}
 	fail := func(w http.ResponseWriter, err error) {
-		if errors.Is(err, board.ErrNotFound) || errors.Is(err, wakeclock.ErrNotFound) {
+		if errors.Is(err, board.ErrNotFound) || errors.Is(err, albums.ErrNotFound) || errors.Is(err, wakeclock.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "not found")
 			return
 		}
@@ -571,6 +581,46 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 				out = append(out, x)
 			}
 			writeJSON(w, http.StatusOK, MaintenanceDueList{Items: out})
+		}))
+	}
+	if al, ok := rd.Albums.(screenAlbums); ok {
+		// A screen sees only the albums authorised for it in its own settings, and only
+		// ones shared with the whole group; taking one off the list stops it at once.
+		mux.HandleFunc("GET /v1/display/albums", guard("photos", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := al.ScreenAlbums(r.Context(), sc.GroupID, sc.Viewer.Albums)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := AlbumList{Albums: make([]Album, 0, len(list))}
+			for _, x := range list {
+				out.Albums = append(out.Albums, apiAlbum(x))
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
+		mux.HandleFunc("GET /v1/display/photos", guard("photos", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := al.ScreenPhotos(r.Context(), sc.GroupID, sc.Viewer.Albums)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := AlbumPhotoList{Photos: make([]AlbumPhoto, 0, len(list))}
+			for _, p := range list {
+				out.Photos = append(out.Photos, apiAlbumPhoto(p))
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
+		mux.HandleFunc("GET /v1/display/photos/{fileId}/file", guard("photos", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			b, rc, err := al.ScreenPhotoFile(r.Context(), sc.GroupID, sc.Viewer.Albums, r.PathValue("fileId"))
+			if err != nil {
+				if errors.Is(err, albums.ErrNotFound) || errors.Is(err, blobs.ErrNotFound) {
+					writeError(w, http.StatusNotFound, "not found")
+					return
+				}
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+				return
+			}
+			serveScreenPicture(w, b, rc)
 		}))
 	}
 	if pp, ok := rd.People.(interface {

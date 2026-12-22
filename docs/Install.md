@@ -18,7 +18,7 @@ It needs Docker with the Compose plugin. It makes `~/famlogic`, makes a random s
 
 ## What you need
 
-- A computer or home server that stays on, with Docker Engine 24 or newer and the Docker Compose plugin (`docker compose version` works). x86-64 and ARM64 (a Raspberry Pi 4 or newer, or an ARM NAS) are both supported: the server is plain Go with no C code, CI builds it for ARM64 on every change, and the image builds on the machine it will run on. It has not been run on a real ARM64 machine yet.
+- A computer or home server that stays on, with Docker Engine 24 or newer and the Docker Compose plugin (`docker compose version` works). x86-64 and ARM64 (a Raspberry Pi 4 or newer, or an ARM NAS) are both supported: the server is plain Go with no C code, CI builds it for ARM64 on every change, runs its tests and the restore drill on a real ARM64 machine, and the published image has an ARM64 build. It has not been run on a Raspberry Pi or NAS of your own yet.
 - Git, to fetch the code and later to update it.
 - About 2 GB of free disk for the build, and room for your data.
 - A place away from that computer to keep backups and the recovery kit (another computer, a USB drive, a cloud drive you trust).
@@ -80,7 +80,7 @@ docker compose exec -T server /famlogic backup --stdout > famlogic-$(date +%F).f
 
 Move that file to your other place. It is sealed with the backup key, so it is useless without the kit. To take one at any time into the data volume instead: `docker compose exec server /famlogic backup`.
 
-A backup holds the database and the vault and attachment folders (the readable notes and uploaded files). Backups made before the vault existed hold the database only and still restore. The recovery kit is separate and is only needed once, unless you rotate keys.
+A backup holds the database and the vault and attachment folders (the readable notes, uploaded files and profile photos). It does not hold the encryption keys (the recovery kit has those) or the settings in `.env` (keep a copy of that file with the kit). Backups made before the vault existed hold the database only and still restore. The restore drill and the installer drill in CI upload a photo, back up, restore onto an empty host and check it comes back byte for byte. The recovery kit is separate and is only needed once, unless you rotate keys.
 
 **Check your backups from the browser.** Sign in as the first admin, open Groups, and use the This server card (it asks for your password again). It shows the newest backup, whether the recovery kit is saved, disk space and anything that needs attention, and Check newest backup opens the newest backup and tests it. Do that after the first daily backup. The server also does it by itself about once a month and warns on that card if a month goes by without a check.
 

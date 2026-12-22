@@ -1,24 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  let { tabs, selected = $bindable(''), onselect }: {
+    let { tabs, selected = $bindable(''), onselect }: {
     tabs: { id: string; label: string; icon?: string }[];
     selected?: string;
     onselect?: (id: string) => void;
   } = $props();
-  // A still cue, never an animation: when the strip runs past the screen, its far
-  // edge fades so the person can tell there is more to scroll to.
-  let strip: HTMLDivElement | undefined = $state();
-  let moreRight = $state(false);
-  function measure() {
-    if (!strip) return;
-    moreRight = strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 2;
-  }
-  onMount(() => {
-    measure();
-    const ro = new ResizeObserver(measure);
-    if (strip) ro.observe(strip);
-    return () => ro.disconnect();
-  });
+  // Tabs wrap onto a second row on a narrow screen, as on Android, so none is hidden
+  // off the edge and nothing needs a cue to say there is more.
   function key(e: KeyboardEvent, i: number) {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
@@ -30,7 +17,7 @@
   }
 </script>
 
-<div role="tablist" class={['tabs', moreRight && 'fade']} bind:this={strip} onscroll={measure}>
+<div role="tablist" class="tabs">
   {#each tabs as t, i (t.id)}
     <button
       role="tab"
@@ -49,10 +36,7 @@
   .tabs {
     display: flex;
     gap: var(--s2);
-    overflow-x: auto;
-  }
-  .fade {
-    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    flex-wrap: wrap;
   }
   button {
     flex: 1 0 auto;

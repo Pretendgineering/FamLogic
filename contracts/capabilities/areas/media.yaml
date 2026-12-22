@@ -1,0 +1,15 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Photo albums (S24, Proposed): same shape as the Bulletin Board and Family Feed. Adults make albums and add photos;
+# everyone else views, as with the board and feed.
+id: media
+label: "Picture frame and albums"
+order: 102
+actions: [view, create_personal, create_shared, edit_own, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, create_personal, create_shared, edit_own, delete_own, restore]
+  teenager: [view]
+  older_child: [view]
+  younger_child: [view]
+  grandparent: [view]

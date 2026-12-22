@@ -93,6 +93,11 @@ export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type Tracker = components['schemas']['Tracker'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
+export type Place = components['schemas']['Place'];
+export type PlaceRequest = components['schemas']['PlaceRequest'];
+export type LocationSettings = components['schemas']['LocationSettings'];
+export type LocationPerson = components['schemas']['LocationPerson'];
+export type LocationViewer = components['schemas']['LocationViewer'];
 export type MealCookable = components['schemas']['MealCookable'];
 export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
@@ -455,6 +460,7 @@ export class Api {
     return res.text();
   }
   petCare = (groupId: string, profileId: string) => this.call<{ entries: PetCareEntry[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`);
+  recordVetVisit = (groupId: string, profileId: string, body: components['schemas']['RecordVetVisitRequest']) => this.call<components['schemas']['VetVisitResult']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/vet-visits`, body);
   logPetCare = (groupId: string, profileId: string, body: components['schemas']['LogPetCareRequest']) => this.call<PetCareEntry>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`, body);
   setProfileMemorial = (groupId: string, profileId: string, baseRevision: number, memorial: boolean, changeId: string) => this.call<Profile>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/memorial`, { baseRevision, memorial, changeId });
   previewInvitation = (token: string) => this.call<InvitationPreview>('POST', '/v1/invitations/preview', { token });
@@ -552,6 +558,16 @@ export class Api {
   addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);
   adjustPantry = (groupId: string, id: string, body: { delta: number; reason: PantryReason; note?: string }) => this.call<PantryItem>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`, body);
   pantryHistory = (groupId: string, id: string) => this.call<{ adjustments: PantryAdjustment[] }>('GET', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`);
+  private locationPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/location`;
+  places = (groupId: string) => this.call<{ places: Place[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/places`);
+  savePlace = (groupId: string, body: PlaceRequest) => this.call<Place>('POST', `/v1/groups/${encodeURIComponent(groupId)}/places`, body);
+  removePlace = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/places/${encodeURIComponent(id)}`);
+  locationSettings = (groupId: string) => this.call<LocationSettings>('GET', `${this.locationPath(groupId)}/settings`);
+  saveLocationSettings = (groupId: string, body: LocationSettings) => this.call<LocationSettings>('PUT', `${this.locationPath(groupId)}/settings`, body);
+  pauseLocation = (groupId: string, minutes: number) => this.call<LocationSettings>(minutes > 0 ? 'POST' : 'DELETE', `${this.locationPath(groupId)}/pause`, minutes > 0 ? { minutes } : undefined);
+  reportLocation = (groupId: string, lat: number, lng: number, accuracyM: number) => this.call<{ kept: boolean }>('POST', `${this.locationPath(groupId)}/report`, { lat, lng, accuracyM });
+  locationPeople = (groupId: string) => this.call<{ people: LocationPerson[] }>('GET', `${this.locationPath(groupId)}/people`);
+  locationViewers = (groupId: string) => this.call<{ viewers: LocationViewer[] }>('GET', `${this.locationPath(groupId)}/viewers`);
   whatCanIMake = (groupId: string, servings = 0) => this.call<{ recipes: MealCookable[] }>('GET', `${this.mealPath(groupId)}/what-can-i-make${servings > 0 ? `?servings=${servings}` : ''}`);
   retirePantryItem = (groupId: string, id: string) => this.call<void>('DELETE', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}`);
   confirmPurchase = (groupId: string, lines: PurchaseLine[]) => this.call<{ items: PantryItem[] }>('POST', `${this.pantryPath(groupId)}/purchases`, { lines });

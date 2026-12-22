@@ -432,6 +432,20 @@
       ]
     },
     {
+      "id": "media",
+      "label": "Picture frame and albums",
+      "actions": [
+        "view",
+        "create_personal",
+        "create_shared",
+        "edit_own",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "personal_spaces",
       "label": "Personal spaces",
       "actions": [
@@ -657,6 +671,14 @@
           "edit_shared",
           "approve"
         ],
+        "media": [
+          "view",
+          "create_personal",
+          "create_shared",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "personal_spaces": [
           "create_personal"
         ],
@@ -795,6 +817,9 @@
         "launcher": [
           "view"
         ],
+        "media": [
+          "view"
+        ],
         "personal_spaces": [
           "create_personal"
         ],
@@ -902,6 +927,9 @@
         "launcher": [
           "view"
         ],
+        "media": [
+          "view"
+        ],
         "personal_spaces": [
           "create_personal"
         ],
@@ -984,6 +1012,9 @@
           "view"
         ],
         "launcher": [
+          "view"
+        ],
+        "media": [
           "view"
         ],
         "progress": [
@@ -1093,6 +1124,9 @@
           "view"
         ],
         "launcher": [
+          "view"
+        ],
+        "media": [
           "view"
         ],
         "progress": [

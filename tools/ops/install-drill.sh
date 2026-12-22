@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the real installer, deploy/install.sh, the way a household runs it
 # (`curl ... | sh` from the repository), on a throwaway folder and port with made-up
-# data: install, set up, make data, run it again as an update and check nothing was
+# data: install, set up, make data (a group and an uploaded photo), run it again as an update and check nothing was
 # lost, then back up, lose the volumes and restore. It pulls the published image
 # (ghcr.io/pretendgineering/famlogic-v1), so it also proves that image starts.
 # Needs Docker with the Compose plugin, curl and jq. Used by CI; safe to run by hand.
@@ -38,6 +38,18 @@ curl -fs -X POST "localhost:$port/v1/setup" -H 'content-type: application/json' 
 curl -fs -X POST "localhost:$port/v1/groups" -H "authorization: Bearer $(login)" -H 'content-type: application/json' \
   -d '{"name":"Lake cousins","displayName":"Jules"}' >/dev/null
 [ "$(groups)" = "Cedar household,Lake cousins" ] || fail "groups after setup: $(groups)"
+# A profile photo: an uploaded file, sealed on disk with a key the recovery kit also carries. It has to come back byte for byte.
+pic="$work/pixel.png"
+echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg== | base64 -d >"$pic"
+tok="$(login)"; auth="authorization: Bearer $tok"
+gid="$(curl -fs "localhost:$port/v1/groups" -H "$auth" | jq -r '.groups[] | select(.groupName=="Cedar household") | .groupId')"
+prof="$(curl -fs -X POST "localhost:$port/v1/groups/$gid/profiles" -H "$auth" -H 'content-type: application/json' -d '{"name":"Drill Pet","changeId":"drill-1"}')"
+blob="$(curl -fs -X POST "localhost:$port/v1/groups/$gid/blobs?purpose=profile_photo&name=pixel.png" -H "$auth" -H 'content-type: application/octet-stream' --data-binary @"$pic" | jq -r .id)"
+curl -fs -X PUT "localhost:$port/v1/groups/$gid/profiles/$(jq -r .id <<<"$prof")/photo" -H "$auth" -H 'content-type: application/json' \
+  -d "{\"baseRevision\":$(jq -r .revision <<<"$prof"),\"blobId\":\"$blob\",\"changeId\":\"drill-2\"}" >/dev/null
+photo() { curl -fs "localhost:$port/v1/groups/$gid/blobs/$blob" -H "authorization: Bearer $(login)" | cksum; }
+photo_before="$(photo)"
+[ -n "$photo_before" ] && [ "${photo_before%% *}" != 4294967295 ] || fail "the photo could not be read back before the backup"
 before="$(cksum <"$FAMLOGIC_DIR/.env")"
 
 step "update: run the installer again"
@@ -47,6 +59,7 @@ grep -q "First-run setup password" "$work/second.txt" && fail "an update printed
 [ "$(cksum <"$FAMLOGIC_DIR/.env")" = "$before" ] || fail "an update changed .env"
 ready
 [ "$(groups)" = "Cedar household,Lake cousins" ] || fail "data after the update: $(groups)"
+[ "$(photo)" = "$photo_before" ] || fail "the photo changed in the update"
 
 step "back up, lose the computer, restore"
 c exec -T server /famlogic backup --stdout >"$work/household.flbk"
@@ -58,5 +71,6 @@ c run --rm -T server restore - <"$work/household.flbk"
 c up -d
 ready
 [ "$(groups)" = "Cedar household,Lake cousins" ] || fail "data after the restore: $(groups)"
+[ "$(photo)" = "$photo_before" ] || fail "the uploaded photo did not come back byte for byte after the restore"
 c exec -T server /famlogic release-outbound | grep -q released || fail "release-outbound"
 printf '\nINSTALL DRILL PASSED\n'
