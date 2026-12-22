@@ -34,7 +34,7 @@ type Preset struct {
 	Grants   map[string][]string `json:"grants"`
 }
 
-// Catalog is the loaded contracts/capabilities.yaml.
+// Catalog is the loaded capability catalog (contracts/capabilities/).
 type Catalog struct {
 	Version int      `json:"version"`
 	Actions []Action `json:"actions"`

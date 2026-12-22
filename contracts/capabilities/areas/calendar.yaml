@@ -1,0 +1,14 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+id: calendar
+label: "Calendar"
+order: 10
+actions: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, delete_shared, restore, export, manage_area]
+grants:
+  adult: [view, interact, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, restore]
+  teenager: [view, interact, create_personal, edit_own, delete_own, restore]
+  older_child: [view, interact, create_personal, edit_own]
+  younger_child: [view]
+  grandparent: [view, interact]
+  friend: [view]
