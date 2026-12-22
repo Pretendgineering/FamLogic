@@ -2423,6 +2423,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/feed/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What other parts of FamLogic did, as far as I may see
+         * @description New calendar events, new Bulletin Board notices and tasks marked done, newest first, one entry per item. Nothing is stored; entries are built when asked, from the source, so each one shows only what I may open now and disappears when I lose access. Pass next from the last page as before to go further back.
+         */
+        get: operations["listFeedActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/feed/posts": {
         parameters: {
             query?: never;
@@ -6925,6 +6947,27 @@ export interface components {
             posted: string;
             /** @description Whether I may remove this post. The server still checks every request. */
             canRemove: boolean;
+        };
+        FeedActivity: {
+            /** Format: int64 */
+            seq: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            kind: "event" | "notice" | "task";
+            /** @description The source record, to open it in its own screen. */
+            recordId: string;
+            title: string;
+            /** @description The member who made the source record. */
+            actor: string;
+        };
+        FeedActivityList: {
+            items: components["schemas"]["FeedActivity"][];
+            /**
+             * Format: int64
+             * @description Pass as before for the next page. Absent when there is no more.
+             */
+            next?: number;
         };
         FeedPostList: {
             /** @description Whether I may post to the feed. */
@@ -15343,6 +15386,67 @@ export interface operations {
             };
             /** @description The group is archived, or the task changed in a way that could not be merged. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFeedActivity: {
+        parameters: {
+            query?: {
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedActivityList"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

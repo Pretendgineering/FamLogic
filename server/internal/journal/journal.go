@@ -87,3 +87,29 @@ func After(ctx context.Context, q Querier, group string, after int64, limit int)
 	}
 	return out, rows.Err()
 }
+
+// Before returns up to limit entries of group with a sequence below before
+// (the newest entries when before is 0), newest first.
+func Before(ctx context.Context, q Querier, group string, before int64, limit int) ([]Entry, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := q.QueryContext(ctx,
+		`SELECT group_id, seq, kind, record_ref, created_at FROM journal
+		 WHERE group_id = ? AND (? = 0 OR seq < ?) ORDER BY seq DESC LIMIT ?`, group, before, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Entry
+	for rows.Next() {
+		var e Entry
+		var at string
+		if err := rows.Scan(&e.Group, &e.Seq, &e.Kind, &e.RecordRef, &at); err != nil {
+			return nil, err
+		}
+		e.At, _ = time.Parse(time.RFC3339Nano, at)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
