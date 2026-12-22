@@ -221,6 +221,17 @@ jobs:
       # Local compose project with synthetic data; nothing is pushed anywhere.
       - run: tools/ops/compose-drill.sh
 
+  installer:
+    name: installer script installs, updates and restores (published image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The real deploy/install.sh from this commit, piped from GitHub the way a household runs it, against
+      # the published test image. Throwaway folder and port, made-up data; nothing is pushed anywhere.
+      - run: tools/ops/install-drill.sh
+        env:
+          FAMLOGIC_REPO_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
   fixtures:
     name: fixtures and real-data guard
     runs-on: ubuntu-latest
