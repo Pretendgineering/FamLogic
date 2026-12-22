@@ -46,6 +46,11 @@
   let docKind = $state<MaintenanceDocument['category']>('manual');
   let docUrl = $state('');
   let docFile = $state<File | null>(null);
+  let docTags = $state('');
+  let docNotes = $state('');
+  let docAlso = $state<string[]>([]);
+  // A photo or scan opens inside the app; anything else opens in its own tab.
+  let preview = $state<{ title: string; url: string } | null>(null);
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
@@ -260,15 +265,22 @@
   const addDocument = () =>
     run(async () => {
       const blobId = docFile ? (await api.uploadBlob(group.groupId, 'document', docFile)).id : undefined;
-      await api.addMaintenanceDocument(group.groupId, detail!.asset.id, { title: title.trim(), category: docKind, ...(blobId ? { blobId } : { url: docUrl.trim() }), changeId: newChangeId() });
+      await api.addMaintenanceDocument(group.groupId, detail!.asset.id, {
+        title: title.trim(), category: docKind, ...(blobId ? { blobId } : { url: docUrl.trim() }),
+        tags: docTags.split(',').map((t) => t.trim()).filter(Boolean), notes: docNotes.trim() || undefined, alsoFor: docAlso.length ? docAlso : undefined, changeId: newChangeId(),
+      });
       docFile = null;
       docUrl = '';
+      docTags = docNotes = '';
+      docAlso = [];
     }, 'Could not keep this document.');
   async function openDocument(d: MaintenanceDocument) {
     try {
       if (d.url) return void window.open(d.url, '_blank', 'noopener,noreferrer');
-      const url = URL.createObjectURL(await api.downloadBlob(group.groupId, d.blob));
-      window.open(url, '_blank', 'noopener');
+      const blob = await api.downloadBlob(group.groupId, d.blob);
+      const url = URL.createObjectURL(blob);
+      if (blob.type.startsWith('image/')) preview = { title: d.title, url };
+      else window.open(url, '_blank', 'noopener');
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not open this document.';
     }
@@ -391,7 +403,12 @@
     {:else}
       <ul>
         {#each docs as d (d.id)}
-          <li>{d.title} ({d.category}) <Button variant="secondary" onclick={() => openDocument(d)}>Open</Button> <Button variant="secondary" onclick={() => removeDocument(d)}>Remove</Button></li>
+          <li>
+            {d.title} ({d.category}){#if d.assets.length > 1} <span class="hint">· kept for {d.assets.length} assets</span>{/if}
+            {#if d.tags.length}<span class="hint">· {d.tags.join(', ')}</span>{/if}
+            {#if d.notes}<br /><span class="hint">{d.notes}</span>{/if}
+            <Button variant="secondary" onclick={() => openDocument(d)}>{d.blob ? 'Preview' : 'Open'}</Button> <Button variant="secondary" onclick={() => removeDocument(d)}>Remove</Button>
+          </li>
         {/each}
       </ul>
     {/if}
@@ -568,6 +585,17 @@
       <input type="file" onchange={(e) => (docFile = e.currentTarget.files?.[0] ?? null)} />
     </label>
     <Field label="Or a web address" bind:value={docUrl} type="url" />
+    <Field label="Tags, separated by commas" bind:value={docTags} />
+    <Field label="Note" bind:value={docNotes} />
+    {#if assets.filter((x) => x.id !== detail?.asset.id).length > 0}
+      <fieldset>
+        <legend>Also keep it with</legend>
+        {#each assets.filter((x) => x.id !== detail?.asset.id) as o (o.id)}
+          <label class="check"><input type="checkbox" checked={docAlso.includes(o.id)} onchange={() => (docAlso = docAlso.includes(o.id) ? docAlso.filter((x) => x !== o.id) : [...docAlso, o.id])} /> {o.name}</label>
+        {/each}
+      </fieldset>
+      <p class="hint">One file is kept once, however many assets it serves.</p>
+    {/if}
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !title.trim() || (!docFile && !docUrl.trim())} onclick={addDocument}>Keep</Button>
@@ -609,7 +637,17 @@
   </Dialog>
 {/if}
 
+{#if preview}
+  <Dialog open title={preview.title} onclose={() => { URL.revokeObjectURL(preview!.url); preview = null; }}>
+    <img class="preview" src={preview.url} alt={preview.title} />
+    {#snippet actions()}
+      <Button onclick={() => { URL.revokeObjectURL(preview!.url); preview = null; }}>Close</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
 <style>
+  .preview { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; border-radius: var(--r-tile); }
   .line { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2); margin: 0 0 var(--s2); display: grid; gap: var(--s1); }
   .sheet { display: none; }
   dt { font-weight: 700; }
