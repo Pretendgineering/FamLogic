@@ -298,6 +298,12 @@ class ServerRoundTripTest {
         assertTrue(ct.save(gid, null, true, form, org.famlogic.core.tasks.newChangeId(), false) is org.famlogic.core.profiles.ContactSaved.Similar)
         ct.setShared(gid, saved, true)
         assertTrue(ct.list(gid).single { it.id == saved.id }.shared)
+        // A square photo is kept on the contact, comes back byte for byte, and can be taken off again.
+        val jpeg = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+        val withPhoto = ct.setPhoto(gid, ct.list(gid).single { it.id == saved.id }, jpeg)
+        assertTrue(!withPhoto.photo.isNullOrEmpty())
+        assertTrue(ct.photo(gid, withPhoto.photo!!)!!.contentEquals(jpeg))
+        assertEquals("", ct.setPhoto(gid, withPhoto, null).photo.orEmpty())
         val card = ct.vcard(gid, saved.id, false)
         assertTrue(card.contains("Dr Lake") && !card.contains("Ask for Pat"))
         val items = ct.previewImport(gid, "BEGIN:VCARD\nVERSION:3.0\nFN:Pat Cedar\nTEL:07700 900789\nEND:VCARD\n")

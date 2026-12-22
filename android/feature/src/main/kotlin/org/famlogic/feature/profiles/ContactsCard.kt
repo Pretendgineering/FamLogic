@@ -65,6 +65,7 @@ fun ContactsCard(model: ContactsModel) {
         create.launch(name)
         model.exported()
     }
+    LaunchedEffect(s.list, s.open) { s.list.forEach(model::loadPhoto); s.open?.let(model::loadPhoto) }
     s.editing?.let { ContactEditor(it, s, model); return }
     s.importing?.let { ImportCard(it, s, model) { pick.launch(arrayOf("text/vcard", "text/x-vcard", "text/*", "*/*")) }; return }
     FamCard(title = "Contacts") {
@@ -83,7 +84,8 @@ fun ContactsCard(model: ContactsModel) {
             else -> {
                 FamField("Find a contact", s.query, model::query)
                 for (x in s.shown) {
-                    Row(Modifier.clickable { model.show(x) }.semantics { contentDescription = "Open ${x.name}" }, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    Row(Modifier.clickable { model.show(x) }.semantics { contentDescription = "Open ${x.name}" }, horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalAlignment = Alignment.CenterVertically) {
+                        ContactAvatar(x, s.photos)
                         FamText(x.name, weight = FontWeight.SemiBold)
                         FamText(listOfNotNull(x.relationship.takeIf { it.isNotEmpty() }, "Emergency".takeIf { x.emergency }, "Only you".takeIf { !x.shared }).joinToString(" \u00B7 "), style = FamTextStyle.Hint, color = c.muted)
                     }
@@ -102,6 +104,7 @@ fun ContactsCard(model: ContactsModel) {
 private fun Detail(x: Contact, s: ContactsState, model: ContactsModel) {
     val c = Fam.colors
     val links = LocalUriHandler.current
+    ContactAvatar(x, s.photos, size = 64)
     FamText(x.name + listOfNotNull("Emergency".takeIf { x.emergency }, "Only you".takeIf { !x.shared }).joinToString("") { " ($it)" }, style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
     val line = listOf(x.relationship, x.organization).filter { it.isNotEmpty() }.joinToString(" \u00B7 ")
     if (line.isNotEmpty()) FamText(line, style = FamTextStyle.Hint, color = c.muted)
@@ -136,6 +139,7 @@ private fun ContactEditor(e: ContactEditing, s: ContactsState, model: ContactsMo
     val f = e.form
     FamCard(title = if (e.contact == null) "New contact" else "Change contact") {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+        e.contact?.let { c -> PhotoPicker({ ContactAvatar(c, s.photos, size = 72) }, !c.photo.isNullOrEmpty(), s.busy) { model.keepPhoto(c, it) } }
         if (e.similar.isNotEmpty()) {
             FamBanner(BannerKind.Info, "This looks like ${if (e.similar.size == 1) "a contact" else "contacts"} you can already see: ${e.similar.joinToString(", ") { it.name }}. Add it anyway only if it is a different person. Notes are never combined.")
             Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
@@ -210,3 +214,8 @@ private fun Tick(label: String, on: Boolean, change: (Boolean) -> Unit) {
         FamText(label)
     }
 }
+
+/** A contact's picture: their photo in a ring, or the first letter of their name. */
+@Composable
+private fun ContactAvatar(x: Contact, photos: Map<String, ByteArray>, size: Int = 40) =
+    Avatar(x.photo.orEmpty(), "", x.name.take(1).uppercase(), photos, size)
