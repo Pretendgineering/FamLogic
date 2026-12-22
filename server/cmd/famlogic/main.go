@@ -41,6 +41,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/pantry"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/push"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
@@ -205,6 +206,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	feedSvc := &feed.Service{Records: recordsSvc}
 	boardSvc := &board.Service{Records: recordsSvc}
+	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
@@ -305,6 +307,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Calendar:           calendarSvc,
 			Feed:               feedSvc,
 			Board:              boardSvc,
+			Polls:              pollSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
 			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},
 			BackupDestinations: destSvc,

@@ -153,6 +153,22 @@
       ]
     },
     {
+      "id": "polls",
+      "label": "Polls",
+      "actions": [
+        "view",
+        "interact",
+        "create_personal",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "chores",
       "label": "Chores",
       "actions": [
@@ -410,6 +426,16 @@
           "delete_own",
           "restore"
         ],
+        "polls": [
+          "view",
+          "interact",
+          "create_personal",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
         "chores": [
           "view",
           "complete",
@@ -562,6 +588,15 @@
           "delete_own",
           "restore"
         ],
+        "polls": [
+          "view",
+          "interact",
+          "create_personal",
+          "create_shared",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "chores": [
           "view",
           "complete",
@@ -657,6 +692,10 @@
           "view",
           "interact"
         ],
+        "polls": [
+          "view",
+          "interact"
+        ],
         "chores": [
           "view",
           "complete"
@@ -729,6 +768,10 @@
         "board": [
           "view"
         ],
+        "polls": [
+          "view",
+          "interact"
+        ],
         "chores": [
           "view",
           "complete"
@@ -788,6 +831,10 @@
           "interact"
         ],
         "board": [
+          "view",
+          "interact"
+        ],
+        "polls": [
           "view",
           "interact"
         ],

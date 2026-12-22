@@ -892,6 +892,27 @@ func (e CreateMaintenanceAssetRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for CreatePollRequestResults.
+const (
+	CreatePollRequestResultsAfterClose CreatePollRequestResults = "after_close"
+	CreatePollRequestResultsAfterVote  CreatePollRequestResults = "after_vote"
+	CreatePollRequestResultsAlways     CreatePollRequestResults = "always"
+)
+
+// Valid indicates whether the value is a known member of the CreatePollRequestResults enum.
+func (e CreatePollRequestResults) Valid() bool {
+	switch e {
+	case CreatePollRequestResultsAfterClose:
+		return true
+	case CreatePollRequestResultsAfterVote:
+		return true
+	case CreatePollRequestResultsAlways:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateTaskRequestPriority.
 const (
 	CreateTaskRequestPriorityHigh   CreateTaskRequestPriority = "high"
@@ -1615,6 +1636,27 @@ const (
 func (e PingStatus) Valid() bool {
 	switch e {
 	case PingStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PollResults.
+const (
+	PollResultsAfterClose PollResults = "after_close"
+	PollResultsAfterVote  PollResults = "after_vote"
+	PollResultsAlways     PollResults = "always"
+)
+
+// Valid indicates whether the value is a known member of the PollResults enum.
+func (e PollResults) Valid() bool {
+	switch e {
+	case PollResultsAfterClose:
+		return true
+	case PollResultsAfterVote:
+		return true
+	case PollResultsAlways:
 		return true
 	default:
 		return false
@@ -2459,6 +2501,12 @@ type AddPantryItemRequest struct {
 	Unit     *string `json:"unit,omitempty"`
 }
 
+// AddPollOptionRequest defines model for AddPollOptionRequest.
+type AddPollOptionRequest struct {
+	ChangeId string `json:"changeId"`
+	Text     string `json:"text"`
+}
+
 // AddRewardRequest defines model for AddRewardRequest.
 type AddRewardRequest struct {
 	// Approval Default required.
@@ -3258,6 +3306,11 @@ type ChoreTradeList struct {
 	Trades []ChoreTrade `json:"trades"`
 }
 
+// ClosePollRequest defines model for ClosePollRequest.
+type ClosePollRequest struct {
+	ChangeId string `json:"changeId"`
+}
+
 // CompleteChoreRequest defines model for CompleteChoreRequest.
 type CompleteChoreRequest struct {
 	ChangeId string  `json:"changeId"`
@@ -3568,6 +3621,22 @@ type CreatePairingCodeRequest struct {
 	// AccountId Pair a device for this account instead of your own. Needs group-admin authority over a member.
 	AccountId *string `json:"accountId,omitempty"`
 }
+
+// CreatePollRequest defines model for CreatePollRequest.
+type CreatePollRequest struct {
+	AllowAdd  *bool                     `json:"allowAdd,omitempty"`
+	Anonymous *bool                     `json:"anonymous,omitempty"`
+	ChangeId  string                    `json:"changeId"`
+	Closes    *time.Time                `json:"closes,omitempty"`
+	HostId    string                    `json:"hostId"`
+	Multiple  *bool                     `json:"multiple,omitempty"`
+	Options   []string                  `json:"options"`
+	Question  string                    `json:"question"`
+	Results   *CreatePollRequestResults `json:"results,omitempty"`
+}
+
+// CreatePollRequestResults defines model for CreatePollRequest.Results.
+type CreatePollRequestResults string
 
 // CreatePresetRequest defines model for CreatePresetRequest.
 type CreatePresetRequest struct {
@@ -4673,6 +4742,57 @@ type PolicyCatalog struct {
 		Proposed bool                `json:"proposed"`
 	} `json:"presets"`
 	Version int `json:"version"`
+}
+
+// Poll defines model for Poll.
+type Poll struct {
+	AllowAdd       bool         `json:"allowAdd"`
+	Anonymous      bool         `json:"anonymous"`
+	Closed         bool         `json:"closed"`
+	ClosedAt       *time.Time   `json:"closedAt,omitempty"`
+	Closes         *time.Time   `json:"closes,omitempty"`
+	Created        time.Time    `json:"created"`
+	HostId         string       `json:"hostId"`
+	Id             string       `json:"id"`
+	Multiple       bool         `json:"multiple"`
+	MyChoices      []string     `json:"myChoices"`
+	Options        []PollOption `json:"options"`
+	Owner          string       `json:"owner"`
+	Question       string       `json:"question"`
+	Results        PollResults  `json:"results"`
+	ResultsVisible bool         `json:"resultsVisible"`
+	Revision       int          `json:"revision"`
+	Voted          bool         `json:"voted"`
+
+	// VoterCount Present only when results are visible to me.
+	VoterCount *int `json:"voterCount,omitempty"`
+}
+
+// PollResults defines model for Poll.Results.
+type PollResults string
+
+// PollList defines model for PollList.
+type PollList struct {
+	Polls []Poll `json:"polls"`
+}
+
+// PollOption defines model for PollOption.
+type PollOption struct {
+	// AddedBy The membership id of whoever added it.
+	AddedBy string `json:"addedBy"`
+	Id      string `json:"id"`
+	Text    string `json:"text"`
+
+	// Voters Membership ids. Present only when results are visible to me and the poll is not anonymous.
+	Voters *[]string `json:"voters,omitempty"`
+
+	// Votes Present only when results are visible to me.
+	Votes *int `json:"votes,omitempty"`
+}
+
+// PollVoteRequest defines model for PollVoteRequest.
+type PollVoteRequest struct {
+	Choices []string `json:"choices"`
 }
 
 // PresetChangesRequest defines model for PresetChangesRequest.
@@ -5936,6 +6056,11 @@ type PutMemberHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// ListPollsParams defines parameters for ListPolls.
+type ListPollsParams struct {
+	HostId string `form:"hostId" json:"hostId"`
+}
+
 // GetRecipeParams defines parameters for GetRecipe.
 type GetRecipeParams struct {
 	// Rev A revision number. Omit for the latest.
@@ -6197,6 +6322,18 @@ type ConfirmPurchaseJSONRequestBody = ConfirmPurchaseRequest
 
 // AdjustPantryItemJSONRequestBody defines body for AdjustPantryItem for application/json ContentType.
 type AdjustPantryItemJSONRequestBody = AdjustPantryRequest
+
+// CreatePollJSONRequestBody defines body for CreatePoll for application/json ContentType.
+type CreatePollJSONRequestBody = CreatePollRequest
+
+// ClosePollJSONRequestBody defines body for ClosePoll for application/json ContentType.
+type ClosePollJSONRequestBody = ClosePollRequest
+
+// AddPollOptionJSONRequestBody defines body for AddPollOption for application/json ContentType.
+type AddPollOptionJSONRequestBody = AddPollOptionRequest
+
+// VotePollJSONRequestBody defines body for VotePoll for application/json ContentType.
+type VotePollJSONRequestBody = PollVoteRequest
 
 // CreateGroupPresetJSONRequestBody defines body for CreateGroupPreset for application/json ContentType.
 type CreateGroupPresetJSONRequestBody = CreatePresetRequest
