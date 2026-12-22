@@ -211,6 +211,8 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
         LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
         org.famlogic.feature.tools.ToolsCard(model.tools, model.timers)
+        LaunchedEffect(active.groupId, active.isGroupAdmin) { model.vault.open(active.groupId, active.isGroupAdmin) }
+        if (active.isGroupAdmin) org.famlogic.feature.vault.VaultCard(model.vault)
     }
     if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)

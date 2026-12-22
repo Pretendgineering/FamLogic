@@ -97,6 +97,7 @@ fun ChoresPanel(model: ChoresModel, rewards: org.famlogic.core.chores.RewardsMod
         }
         when {
             s.loading -> FamSkeleton(lines = 3)
+            s.occurrences.isEmpty() && s.error.isNotEmpty() -> Unit
             s.occurrences.isEmpty() -> FamText(
                 if (s.view == ChoreView.Open) "Nothing to do right now. Turn a task into a chore with Convert." else "Nothing finished yet.",
                 color = c.muted,
