@@ -41,6 +41,7 @@
   {#if !status}
     <form onsubmit={unlock}>
       <p class="quiet">Backups, health and the recovery state of this server. It needs Server Admin Mode, which asks for your password again.</p>
+      <p class="quiet">A backup holds the database, the notes folder and every uploaded file and photo. It does not hold the encryption keys, which are in your recovery kit, or the settings you gave the server when you installed it.</p>
       <Field label="Your password" type="password" bind:value={password} autocomplete="current-password" required />
       {#if error}<Banner kind="error">{error}</Banner>{/if}
       <Button type="submit" busy={busy}>Open server administration</Button>
