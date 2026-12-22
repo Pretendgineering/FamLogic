@@ -32,7 +32,7 @@ const sent = [];
 const items = (n) => [{ id: n + 'a', tile: 'clock', w: 2, h: 2, col: 0, row: 0 }, { id: n + 'b', tile: n === 'x' ? 'calendar' : 'meals', w: 2, h: 2, col: 2, row: 0 }];
 const profile = {
   id: 'dp1', version: 1, orientation: 'landscape', textScale: 100,
-  pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }, { id: 'p3', name: 'Wall', columns: 4, pageRows: 2, items: [{ id: 'wa', tile: 'board', w: 2, h: 2, col: 0, row: 0 }, { id: 'wb', tile: 'family_members', w: 2, h: 1, col: 2, row: 0 }, { id: 'wc', tile: 'wake_up_clock', w: 2, h: 1, col: 2, row: 1 }] }],
+  pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }, { id: 'p3', name: 'Wall', columns: 4, pageRows: 3, items: [{ id: 'wa', tile: 'board', w: 2, h: 2, col: 0, row: 0 }, { id: 'wb', tile: 'family_members', w: 2, h: 1, col: 2, row: 0 }, { id: 'wc', tile: 'wake_up_clock', w: 2, h: 1, col: 2, row: 1 }, { id: 'wd', tile: 'shopping', w: 2, h: 1, col: 0, row: 2 }, { id: 'we', tile: 'maintenance', w: 2, h: 1, col: 2, row: 2 }] }],
   rotation: { enabled: false, seconds: 30 }, schedule: [],
   dimming: { dimAfterMinutes: 0, nightStart: -1, nightEnd: -1, nightMode: 'dim' },
   timeline: { enabled: true, edge: 'bottom', size: 'medium', ticks: true },
@@ -54,6 +54,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/display/profiles') return json({ profiles: [{ id: 'p1', revision: 1, name: 'Pip', preferredName: '', pronouns: '', birthday: '', emoji: 'P', color: '#3366aa', member: '', species: '', memorial: false, mine: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] });
   if (u.pathname === '/v1/display/wake-schedules') return json({ schedules: [{ id: 'w1', subjectId: '', label: 'Casey', icon: 'star', color: '#3366aa', homeZone: 'UTC', canEdit: false, days: {} }] });
   if (u.pathname === '/v1/display/wake-schedules/w1/now') return json({ scheduleId: 'w1', label: 'Casey', icon: 'star', color: '#3366aa', state: 'asleep', symbol: 'moon', words: 'Still sleeping', zone: 'UTC', minute: 60, changeAt: new Date(Date.now() + 3600000).toISOString() });
+  if (u.pathname === '/v1/display/checklists') return json({ tasks: [{ id: 't1', revision: 1, kind: 'checklist', title: 'Groceries', notes: '', priority: 'normal', status: 'open', start: '', due: '', assignees: [], prerequisites: [], owner: '', waiting: { blocked: false, hidden: 0, blockers: [] }, private: false, audience: { kind: 'everyone' }, completedAt: '', completedBy: '', items: [{ id: 'i1', text: 'Oat milk', done: false }], history: [] }] });
+  if (u.pathname === '/v1/display/maintenance/due') return json({ items: [{ assetId: 'a1', assetName: 'Wagon', ruleId: 'r1', title: 'Annual test', overdue: false, soon: true, unit: '', dueOn: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }] });
   if (u.pathname === '/v1/display/screen') {
     if (locked) return json({ error: 'this screen is not paired' }, 401);
     return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals'], addGroceries: false, timers: false }, at: new Date().toISOString() });
@@ -84,6 +86,8 @@ await page.waitForSelector('[aria-label="Wall"]');
 await page.waitForSelector('text=Recycling is Thursday');
 await page.waitForSelector('text=Pip');
 await page.waitForSelector('text=Still sleeping');
+await page.waitForSelector('text=Oat milk');
+await page.waitForSelector('text=Annual test');
 check(sent.some((x) => x.includes('/v1/display/boards/b1/notices Bearer dsp_abc')), 'the board, family and wake clock read through screen routes');
 check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'still no account route');
 if (shots) await page.screenshot({ path: path.join(shots, 'screen-running-wall.png') });

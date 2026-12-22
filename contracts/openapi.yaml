@@ -16342,6 +16342,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/checklists:
+    get:
+      operationId: getDisplayChecklists
+      summary: Checklists and shopping lists on a screen
+      description: >-
+        Called with the screen's own token. Answers if the screen may show shared tasks or shopping lists. Lists only checklists shared with the whole group, as a title, a due date and items with their ticks; owners, assignees, notes, history and who ticked what are left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/maintenance/due:
+    get:
+      operationId: getDisplayMaintenanceDue
+      summary: Maintenance due on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show maintenance. Lists jobs due soon or overdue on assets shared with the whole group; who made a rule and who is reminded are left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDueList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/displays/{displayId}/pairing:
     parameters:
       - name: groupId
