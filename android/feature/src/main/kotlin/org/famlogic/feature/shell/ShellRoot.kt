@@ -208,6 +208,8 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
         LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }
         org.famlogic.feature.profiles.ContactsCard(model.contacts)
+        LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
+        org.famlogic.feature.tools.ToolsCard(model.tools)
     }
     if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)

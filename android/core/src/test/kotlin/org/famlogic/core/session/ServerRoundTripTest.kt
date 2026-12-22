@@ -231,6 +231,7 @@ class ServerRoundTripTest {
         pr.delete(gid, pet.id)
         careCardRoundTrip(b, gid)
         contactsRoundTrip(b, gid, mineId)
+        toolsRoundTrip(b, gid)
         assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
@@ -299,5 +300,17 @@ class ServerRoundTripTest {
         ct.delete(gid, saved.id)
         ct.delete(gid, r.added.single().id)
         assertTrue(ct.list(gid).isEmpty())
+    }
+
+    // Tools: the catalog reads, a Group Admin switches one on and off, and hiding a shortcut is personal.
+    private suspend fun toolsRoundTrip(b: ApiBackend, gid: String) {
+        val tl = b.tools
+        val first = tl.list(gid).first { it.available }
+        tl.setEnabled(gid, first.id, !first.enabled)
+        assertEquals(!first.enabled, tl.list(gid).first { it.id == first.id }.enabled)
+        tl.setEnabled(gid, first.id, first.enabled)
+        tl.setHidden(gid, first.id, true)
+        assertTrue(tl.list(gid).first { it.id == first.id }.hidden)
+        tl.setHidden(gid, first.id, false)
     }
 }
