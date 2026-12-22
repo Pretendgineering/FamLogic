@@ -1,0 +1,279 @@
+<script lang="ts">
+  // The meal plan: a week of slots. A meal moves by pressing, holding and
+  // dragging it to another day or slot, or with Alt and the arrow keys.
+  import { onMount } from 'svelte';
+  import { Api, ApiError, type GroupMembership, type Meal, type MealPreviewLine, type Member, type Recipe } from '../api/client';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Card from '../ui/Card.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import { amount } from '../recipes/words';
+  import { dayLabel, iso, nudge, weekDays, weekStart } from './weeks';
+
+  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+  let members = $state<Member[]>([]);
+
+  let start = $state(weekStart(new Date()));
+  let slots = $state<string[]>(['Breakfast', 'Lunch', 'Dinner']);
+  let list = $state<Meal[]>([]);
+  let preview = $state<MealPreviewLine[]>([]);
+  let recipes = $state<Recipe[]>([]);
+  let error = $state('');
+  let busy = $state('');
+  const days = $derived(weekDays(start));
+
+  // planning and details
+  let planning = $state<{ day: string; slot: string } | null>(null);
+  let recipeId = $state('');
+  let text = $state('');
+  let servings = $state('4');
+  let detail = $state<Meal | null>(null);
+  let detailServings = $state('');
+  let detailCook = $state('');
+
+  async function load() {
+    try {
+      const [m, s, p] = await Promise.all([api.meals(group.groupId, days[0], 7), api.mealSlots(group.groupId), api.mealShopping(group.groupId, days[0], 7)]);
+      list = m.meals;
+      slots = s.slots;
+      preview = p.lines;
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not load the meal plan.';
+    }
+  }
+  onMount(() => {
+    void load();
+    api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
+    api.recipes(group.groupId).then((r) => (recipes = r.recipes)).catch(() => {});
+  });
+  $effect(() => {
+    void refresh;
+    void days;
+    void load();
+  });
+
+  async function act(key: string, fn: () => Promise<unknown>) {
+    busy = key;
+    try {
+      await fn();
+      error = '';
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'That did not work.';
+    } finally {
+      busy = '';
+    }
+  }
+
+  const mealsIn = (day: string, slot: string) => list.filter((m) => m.day === day && m.slot === slot);
+
+  function startPlan(day: string, slot: string) {
+    planning = { day, slot };
+    recipeId = '';
+    text = '';
+    servings = '4';
+  }
+  async function savePlan() {
+    const p = planning;
+    planning = null;
+    if (!p) return;
+    const body: { day: string; slot: string; title?: string; recipeId?: string; servings?: number } = { day: p.day, slot: p.slot };
+    if (recipeId) body.recipeId = recipeId;
+    else body.title = text.trim();
+    if (Number(servings) >= 1) body.servings = Number(servings);
+    await act('plan', () => api.planMeal(group.groupId, body));
+  }
+
+  function open(m: Meal) {
+    detail = m;
+    detailServings = String(m.servings);
+    detailCook = m.cookId ?? '';
+  }
+  async function saveDetail() {
+    const m = detail;
+    detail = null;
+    if (!m) return;
+    const body: { servings?: number; cookId?: string } = {};
+    if (Number(detailServings) >= 1 && Number(detailServings) !== m.servings) body.servings = Number(detailServings);
+    if (detailCook !== (m.cookId ?? '')) body.cookId = detailCook;
+    if (Object.keys(body).length) await act('detail', () => api.changeMeal(group.groupId, m.id, body));
+  }
+
+  // Press, hold and drag. A mouse starts after a few pixels; a finger after a short hold, so a quick swipe still scrolls.
+  let dragging = $state<string>('');
+  let over = $state('');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let origin: { id: string; x: number; y: number; touch: boolean; el: HTMLElement; pid: number } | null = null;
+  let moved = false;
+
+  function cellAt(x: number, y: number): HTMLElement | null {
+    return (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-cell]') ?? null;
+  }
+  function begin(el: HTMLElement) {
+    if (!origin) return;
+    dragging = origin.id;
+    el.setPointerCapture(origin.pid);
+  }
+  function down(e: PointerEvent, m: Meal) {
+    if (e.button > 0) return;
+    const el = e.currentTarget as HTMLElement;
+    origin = { id: m.id, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', el, pid: e.pointerId };
+    moved = false;
+    if (origin.touch) timer = setTimeout(() => begin(el), 280);
+  }
+  function move(e: PointerEvent) {
+    if (!origin) return;
+    if (!dragging) {
+      const far = Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 6;
+      if (origin.touch && far) {
+        clearTimeout(timer);
+        origin = null;
+        return;
+      }
+      if (!origin.touch && far) begin(origin.el);
+      return;
+    }
+    moved = true;
+    e.preventDefault();
+    const c = cellAt(e.clientX, e.clientY);
+    over = c ? `${c.dataset.day}|${c.dataset.slot}` : '';
+  }
+  async function up(e: PointerEvent) {
+    clearTimeout(timer);
+    const id = dragging;
+    const target = over;
+    dragging = '';
+    over = '';
+    origin = null;
+    if (!id || !target) return;
+    const [day, slot] = target.split('|');
+    const m = list.find((x) => x.id === id);
+    if (m && (m.day !== day || m.slot !== slot)) await act('move', () => api.changeMeal(group.groupId, id, { day, slot }));
+    e.stopPropagation();
+  }
+  function keys(e: KeyboardEvent, m: Meal) {
+    if (e.altKey && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const to = nudge(days, slots, m.day, m.slot, e.key);
+      if (to) void act('move', () => api.changeMeal(group.groupId, m.id, to));
+    }
+  }
+  function click(m: Meal) {
+    if (moved) {
+      moved = false;
+      return;
+    }
+    open(m);
+  }
+  const shift = (n: number) => (start = new Date(start.getFullYear(), start.getMonth(), start.getDate() + n));
+</script>
+
+<Card title="Meal plan">
+  <section class="meals" aria-label="Meal plan">
+    {#if error}<Banner kind="error">{error}</Banner>{/if}
+    <div class="nav">
+      <Button variant="secondary" onclick={() => shift(-7)}>Earlier week</Button>
+      <strong>{dayLabel(days[0])} to {dayLabel(days[6])}</strong>
+      <Button variant="secondary" onclick={() => shift(7)}>Later week</Button>
+    </div>
+    {#each days as day (day)}
+      <div class="day">
+        <h3 class="dayname">{dayLabel(day)}</h3>
+        {#each slots as slot (slot)}
+          <div class={over === `${day}|${slot}` ? 'cell hot' : 'cell'} data-cell data-day={day} data-slot={slot}>
+            <span class="slot">{slot}</span>
+            <div class="chips">
+              {#each mealsIn(day, slot) as m (m.id)}
+                <button
+                  class={dragging === m.id ? 'chip lifted' : 'chip'}
+                  onpointerdown={(e) => down(e, m)}
+                  onpointermove={move}
+                  onpointerup={(e) => void up(e)}
+                  onpointercancel={() => { clearTimeout(timer); dragging = ''; over = ''; origin = null; }}
+                  onclick={() => click(m)}
+                  onkeydown={(e) => keys(e, m)}
+                >{m.title}{m.leftoverOf ? ' (leftovers)' : ''}</button>
+              {/each}
+              <Button variant="secondary" onclick={() => startPlan(day, slot)}>Plan {slot} on {dayLabel(day)}</Button>
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/each}
+    <h3 class="dayname">Shopping preview for the week</h3>
+    {#if preview.length === 0}
+      <p class="quiet">Nothing to buy yet. Plan a meal with a recipe to see what it needs.</p>
+    {:else}
+      <ul class="plain">
+        {#each preview as l, i (i)}
+          <li>{l.toTaste ? `${l.name}, to taste` : [l.quantity !== undefined ? amount(l.quantity) : '', l.unit ?? '', l.name].filter(Boolean).join(' ')}<span class="quiet"> for {l.meals.join(', ')}</span></li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+</Card>
+
+{#if planning}
+  <Dialog open={true} title="Plan {planning.slot} on {dayLabel(planning.day)}" onclose={() => (planning = null)}>
+    <label class="f">Recipe
+      <select bind:value={recipeId}>
+        <option value="">No recipe, just a description</option>
+        {#each recipes as r (r.id)}<option value={r.id}>{r.title}</option>{/each}
+      </select>
+    </label>
+    {#if !recipeId}
+      <label class="f">What is it
+        <input bind:value={text} maxlength="160" />
+      </label>
+    {/if}
+    <label class="f">Servings
+      <input type="number" min="1" max="200" bind:value={servings} />
+    </label>
+    {#snippet actions()}
+      <Button disabled={!recipeId && !text.trim()} onclick={() => void savePlan()}>Plan it</Button>
+      <Button variant="secondary" onclick={() => (planning = null)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if detail}
+  <Dialog open={true} title={detail.title} onclose={() => (detail = null)}>
+    <p class="quiet">{detail.slot} on {dayLabel(detail.day)}{detail.recipeRev ? `, recipe version ${detail.recipeRev}` : ''}</p>
+    {#if detail.newerRev}<p>The recipe has a newer version ({detail.newerRev}). This meal keeps version {detail.recipeRev} until you update it.</p>{/if}
+    <label class="f">Servings
+      <input type="number" min="1" max="200" bind:value={detailServings} />
+    </label>
+    <label class="f">Cook
+      <select bind:value={detailCook}>
+        <option value="">Nobody yet</option>
+        {#each members.filter((m) => !m.suspended) as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
+      </select>
+    </label>
+    {#snippet actions()}
+      <Button onclick={() => void saveDetail()}>Save</Button>
+      {#if detail?.newerRev}
+        <Button variant="secondary" onclick={() => { const m = detail; detail = null; if (m) void act('latest', () => api.changeMeal(group.groupId, m.id, { useLatestRecipe: true })); }}>Use the newest recipe version</Button>
+      {/if}
+      <Button variant="secondary" onclick={() => { const m = detail; detail = null; if (m) void act('rm', () => api.removeMeal(group.groupId, m.id)); }}>Take it off the plan</Button>
+      <Button variant="secondary" onclick={() => (detail = null)}>Close</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<style>
+  .meals { display: grid; gap: var(--s3); min-width: 0; }
+  .nav { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
+  .day { display: grid; gap: var(--s1); min-width: 0; }
+  .dayname { margin: 0; font-size: 1rem; }
+  .cell { display: grid; gap: var(--s1); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2); min-width: 0; }
+  .cell.hot { border-color: var(--c-text); border-width: 3px; }
+  .slot { color: var(--c-muted); font-size: var(--font-hint); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; min-width: 0; }
+  .chip { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-text); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); touch-action: pan-y; user-select: none; cursor: grab; max-width: 100%; overflow-wrap: anywhere; }
+  .chip.lifted { opacity: 0.7; cursor: grabbing; }
+  .plain { margin: 0; padding-left: var(--s4); overflow-wrap: anywhere; }
+  .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
+  .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
+  input, select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+</style>

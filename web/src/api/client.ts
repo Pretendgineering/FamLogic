@@ -68,6 +68,8 @@ export type RoutineRunStep = components['schemas']['RoutineRunStep'];
 export type RoutineHelp = components['schemas']['RoutineHelp'];
 export type Tool = components['schemas']['Tool'];
 export type Timer = components['schemas']['Timer'];
+export type Meal = components['schemas']['Meal'];
+export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type Recipe = components['schemas']['Recipe'];
 export type RecipeIngredient = components['schemas']['RecipeIngredient'];
 export type TimerPreset = components['schemas']['TimerPreset'];
@@ -370,6 +372,14 @@ export class Api {
   setToolEnabled = (groupId: string, toolId: string, enabled: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}`, { enabled });
   setToolHidden = (groupId: string, toolId: string, hidden: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}/shortcut`, { hidden });
   // Timers and stopwatches (S16).
+  private mealPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/meals`;
+  meals = (groupId: string, from: string, days: number) => this.call<{ meals: Meal[] }>('GET', `${this.mealPath(groupId)}?from=${from}&days=${days}`);
+  mealSlots = (groupId: string) => this.call<{ slots: string[] }>('GET', `${this.mealPath(groupId)}/slots`);
+  planMeal = (groupId: string, body: { day: string; slot: string; title?: string; recipeId?: string; servings?: number; leftoverOf?: string }) => this.call<Meal>('POST', this.mealPath(groupId), body);
+  changeMeal = (groupId: string, id: string, body: { day?: string; slot?: string; servings?: number; useLatestRecipe?: boolean; cookId?: string }) =>
+    this.call<Meal>('PATCH', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`, body);
+  removeMeal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`);
+  mealShopping = (groupId: string, from: string, days: number) => this.call<{ lines: MealPreviewLine[] }>('GET', `${this.mealPath(groupId)}/shopping-preview?from=${from}&days=${days}`);
   private recipePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/recipes`;
   recipes = (groupId: string) => this.call<{ recipes: Recipe[] }>('GET', this.recipePath(groupId));
   saveRecipe = (groupId: string, id: string | null, body: { title: string; servings: number; shared: boolean; ingredients: RecipeIngredient[]; steps: string[]; source?: string; notes?: string }) =>

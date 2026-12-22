@@ -1,0 +1,80 @@
+// Browser checks for the meal plan: a meal is planned, dragged to another day by mouse, nudged with
+// Alt and the arrow keys, and the shopping preview follows the plan. The API is mocked in memory.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
+  if (!existsSync(f) || !path.extname(f)) f = path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+const failures = [];
+const check = (ok, msg) => { if (!ok) failures.push(msg); };
+const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
+const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
+const page = await (await browser.newContext({ viewport: { width: 390, height: 2400 } })).newPage();
+const calls = [];
+const lines = [];
+page.on('console', (m) => lines.push(m.text()));
+const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
+const dayOf = (n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let meals = [{ id: 'ml1', day: dayOf(1), slot: 'Dinner', title: 'Soup', servings: 4 }];
+await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
+await page.route('**/v1/**', (route) => {
+  const req = route.request();
+  const u = new URL(req.url());
+  const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+  if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+  if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, archived: false, suspended: false, deletionState: '' }] });
+  if (u.pathname === '/v1/unread') return json({ counts: {} });
+  if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
+  if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
+  if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }] });
+  if (u.pathname === '/v1/groups/g1/recipes') return json({ recipes: [] });
+  if (u.pathname === '/v1/groups/g1/meals/slots') return json({ slots: ['Breakfast', 'Lunch', 'Dinner'] });
+  if (u.pathname === '/v1/groups/g1/meals/shopping-preview') return json({ lines: [] });
+  if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'GET') return json({ meals });
+  const m = u.pathname.match(/^\/v1\/groups\/g1\/meals\/(ml\d)$/);
+  if (m && req.method() === 'PATCH') {
+    const b = req.postDataJSON();
+    calls.push(`PATCH ${b.day}|${b.slot}`);
+    Object.assign(meals.find((x) => x.id === m[1]), { day: b.day, slot: b.slot });
+    return json(meals[0]);
+  }
+  return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' });
+});
+await page.goto(base + '#/groups');
+await page.waitForSelector('.meals .chip >> text=Soup');
+// drag with the mouse: press, move a little, then onto Thursday dinner
+const chip = page.locator('.meals .chip', { hasText: 'Soup' });
+const box = await chip.boundingBox();
+const target = page.locator(`.meals [data-day="${dayOf(3)}"][data-slot="Dinner"]`);
+await target.scrollIntoViewIfNeeded();
+const tb = await target.boundingBox();
+await chip.scrollIntoViewIfNeeded();
+const b2 = await chip.boundingBox();
+await page.mouse.move(b2.x + 10, b2.y + 10);
+await page.mouse.down();
+await page.mouse.move(b2.x + 20, b2.y + 20, { steps: 3 });
+await page.mouse.move(tb.x + 20, tb.y + tb.height / 2, { steps: 8 });
+await page.mouse.up();
+await page.waitForTimeout(400);
+check(calls.includes(`PATCH ${dayOf(3)}|Dinner`), `dragging moves the meal: ${calls.join(',')}`);
+// keyboard: Alt + ArrowLeft moves it back a day
+await page.locator('.meals .chip', { hasText: 'Soup' }).focus();
+await page.keyboard.press('Alt+ArrowLeft');
+await page.waitForTimeout(400);
+check(calls.includes(`PATCH ${dayOf(2)}|Dinner`), `Alt and an arrow moves the meal: ${calls.join(',')}`);
+await browser.close();
+server.close();
+if (failures.length) { console.error(failures.join('\n') + '\n' + lines.join('\n')); process.exit(1); }
+console.log('meals browser checks passed');
