@@ -128,7 +128,7 @@
     <Guest api={guestApi} secret={guestToken} />
   </main>
 {:else}
-<main>
+<main class={view.kind === 'signed-in' && !joinToken && !careSecret ? 'wide' : undefined}>
   <header>
     <h1>{appName}</h1>
     {#if view.kind !== 'signed-in'}<Appearance />{/if}
@@ -188,9 +188,18 @@
       padding-bottom: 6rem; /* room for the bottom bar */
     }
   }
+  /* Signed in, the page uses a tablet's or a desktop's width, as Android does; setup and sign-in stay narrow. */
+  @media (min-width: 600px) {
+    main.wide {
+      max-width: 56rem;
+    }
+  }
   @media (min-width: 960px) {
     main {
       max-width: 40rem;
+    }
+    main.wide {
+      max-width: 72rem;
     }
   }
   header {

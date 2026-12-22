@@ -1,0 +1,1 @@
+| 2026-12-22 | S10 task 16 (Proposed engineering choices): a catalog tile can name its tool, and starters leave the tile out where the group has the tool off. | Spec 06D implementation notes; `contracts/tiles.yaml` |

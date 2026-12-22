@@ -2717,6 +2717,101 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/{meetingId}/stars:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: awardMeetingStars
+      summary: Give a member stars for something done in the meeting
+      description: "Needs the right to run the meeting and the rewards right to give stars; a vote or a volunteered job never gives stars by itself. One award per member per meeting; repeating a change id changes nothing."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AwardMeetingStarsRequest'
+      responses:
+        '200':
+          description: The meeting with its awards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not started yet, or the member already has stars from this meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meetings/next:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getNextMeeting
+      summary: The meeting a Home tile points at
+      description: "One under way, else the soonest planned meeting dated today or later (UTC date), else a planned meeting with no date. Only meetings the person may see. The meeting is absent when there is none."
+      tags: [meetings]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The next meeting, if any.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextMeeting'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or the tool is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meetings/settings:
     parameters:
       - name: groupId
@@ -16342,6 +16437,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/checklists:
+    get:
+      operationId: getDisplayChecklists
+      summary: Checklists and shopping lists on a screen
+      description: >-
+        Called with the screen's own token. Answers if the screen may show shared tasks or shopping lists. Lists only checklists shared with the whole group, as a title, a due date and items with their ticks; owners, assignees, notes, history and who ticked what are left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/maintenance/due:
+    get:
+      operationId: getDisplayMaintenanceDue
+      summary: Maintenance due on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show maintenance. Lists jobs due soon or overdue on assets shared with the whole group; who made a rule and who is reminded are left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDueList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/displays/{displayId}/pairing:
     parameters:
       - name: groupId
@@ -17727,6 +17878,105 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/location/history:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLocationHistory
+      summary: One person's points for one day
+      description: Mine at full precision. Someone else's only with the history grant, and only while they still share with me, at the precision they chose. Anything else is not found, the same as no history.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: person
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: day
+          in: query
+          required: true
+          description: A day as 2026-12-22, in UTC.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationHistory'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLocationHistory
+      summary: Delete my history
+      description: All of it, or from a day on when from is given.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: A day as 2026-12-22. Left out means all.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -19020,6 +19270,11 @@ components:
           enum: [planned, running, ended, skipped]
         organizer: {type: string}
         chair: {type: string, description: "Membership id of whoever chairs; runs the meeting with the organizer."}
+        stars:
+          type: array
+          description: Stars given in this meeting, one per member at most.
+          items:
+            $ref: '#/components/schemas/MeetingStarAward'
         items:
           type: array
           items:
@@ -19082,6 +19337,26 @@ components:
           items:
             $ref: '#/components/schemas/MeetingItemInput'
         changeId: {type: string}
+    MeetingStarAward:
+      type: object
+      required: [member, amount, reason]
+      properties:
+        member: {type: string, description: "Membership id."}
+        amount: {type: integer}
+        reason: {type: string}
+    AwardMeetingStarsRequest:
+      type: object
+      required: [member, amount, reason, changeId]
+      properties:
+        member: {type: string}
+        amount: {type: integer, minimum: 1, maximum: 10}
+        reason: {type: string}
+        changeId: {type: string}
+    NextMeeting:
+      type: object
+      properties:
+        meeting:
+          $ref: '#/components/schemas/Meeting'
     MeetingStanding:
       type: object
       required: [title]
@@ -23451,6 +23726,7 @@ components:
         mode: {type: string, enum: [indefinite, until]}
         until: {type: string}
         history: {type: boolean}
+        historyViewers: {type: array, items: {type: string}, description: "Membership ids who may replay my past movements. A separate grant from seeing me now."}
         pausedUntil: {type: string}
         sharing: {type: boolean, description: "True while a position is actually being kept and shown."}
     LocationPause:
@@ -23502,3 +23778,17 @@ components:
       required: [viewers]
       properties:
         viewers: {type: array, items: {$ref: '#/components/schemas/LocationViewer'}}
+    LocationHistoryPoint:
+      type: object
+      required: [at, lat, lng, accuracyM, precision]
+      properties:
+        at: {type: string}
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        accuracyM: {type: number, format: double}
+        precision: {type: string, enum: [exact, approximate, city]}
+    LocationHistory:
+      type: object
+      required: [points]
+      properties:
+        points: {type: array, items: {$ref: '#/components/schemas/LocationHistoryPoint'}}

@@ -347,3 +347,50 @@ func TestHomePageNames(t *testing.T) {
 		t.Fatalf("a 41-character name: %d", c)
 	}
 }
+
+// A starter leaves out a tile whose tool the group has switched off, and puts
+// it back once the tool is on.
+func TestHomeStartersLeaveOutToolsThatAreOff(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	ctx := context.Background()
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := tiles.Load()
+	wakeOn := false
+	home := &homelayout.Service{DB: db, Tiles: cat, ToolOn: func(_ context.Context, group, tool string) (bool, error) {
+		return tool == "wake" && wakeOn && group == cedar.GroupID, nil
+	}}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Home: home})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	has := func() bool {
+		var st HomeStarters
+		rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/starters", jt.Token, nil)
+		_ = json.Unmarshal(rec.Body.Bytes(), &st)
+		for _, tpl := range st.Templates {
+			for _, x := range tpl.Tiles {
+				if x.Tile == "wake_up_clock" {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if has() {
+		t.Fatal("a starter placed the Wake Up Clock while the tool is off")
+	}
+	wakeOn = true
+	if !has() {
+		t.Fatal("a starter left the Wake Up Clock out while the tool is on")
+	}
+}

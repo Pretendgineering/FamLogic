@@ -236,6 +236,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
+	homeSvc.ToolOn = toolSvc.Enabled
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
@@ -259,6 +260,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	routineSvc.Register()
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
+	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	profileSvc.Register(jobEngine) // size reminders; before the loop starts
@@ -477,4 +479,13 @@ func (b birthdayDates) SignificantDates(ctx context.Context, groupID, viewer str
 		out = append(out, calendar.SignificantDate{Key: d.Key, Title: d.Title, Kind: d.Kind, Month: d.Month, Day: d.Day, Year: d.Year, SubjectRef: d.SubjectRef})
 	}
 	return out, nil
+}
+
+// meetingStars lets a meeting give stars through the rewards service's own manual
+// adjustment, so the right to give stars and the audit entry stay with rewards.
+type meetingStars struct{ r *rewards.Service }
+
+func (m meetingStars) Award(ctx context.Context, a records.Actor, member string, amount int, reason, changeID string) (string, error) {
+	e, err := m.r.Adjust(ctx, a, member, amount, reason, changeID)
+	return e.ID, err
 }

@@ -91,7 +91,7 @@ fun MaintenanceCard(model: MaintenanceModel) {
                     if (!s.cardHeld) FamButton("Edit the card", { model.startCard() }, kind = ButtonKind.Secondary)
                 }
                 FamText("Expires", weight = FontWeight.SemiBold)
-                if (s.renewals.isEmpty()) FamText("Nothing recorded. Add registration, insurance or an inspection to be reminded before it runs out.", style = FamTextStyle.Hint, color = c.muted)
+                if (s.renewals.isEmpty()) FamText("Nothing recorded. Add registration, insurance, a warranty or an inspection to be reminded before it runs out.", style = FamTextStyle.Hint, color = c.muted)
                 for (r in s.renewals) {
                     FamText("${r.title}: ${r.expires}")
                     FamButton("Renew", { model.startRenew(r) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Renew ${r.title}" })

@@ -32,6 +32,7 @@ export type Meeting = components['schemas']['Meeting'];
 export type MeetingItem = components['schemas']['MeetingItem'];
 export type MeetingItemInput = components['schemas']['MeetingItemInput'];
 export type MeetingPreview = components['schemas']['MeetingPreview'];
+export type NextMeeting = components['schemas']['NextMeeting'];
 export type MeetingSettings = components['schemas']['MeetingSettings'];
 export type MeetingStanding = components['schemas']['MeetingStanding'];
 export type Task = components['schemas']['Task'];
@@ -390,6 +391,8 @@ export class Api {
   updateMeeting = (groupId: string, id: string, body: { baseRevision: number; title?: string; scheduled?: string; minutes?: string; chair?: string; items?: MeetingItemInput[]; changeId: string }) => this.call<Meeting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}`, body);
   meetingSettings = (groupId: string) => this.call<MeetingSettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings/settings`);
   saveMeetingSettings = (groupId: string, body: { baseRevision: number; chairChore?: string; standing: MeetingStanding[]; changeId: string }) => this.call<MeetingSettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/meetings/settings`, body);
+  nextMeeting = (groupId: string) => this.call<NextMeeting>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings/next`);
+  awardMeetingStars = (groupId: string, id: string, body: { member: string; amount: number; reason: string; changeId: string }) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/stars`, body);
   startMeeting = (groupId: string, id: string, changeId: string) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/start`, { changeId });
   volunteerForJob = (groupId: string, id: string, jobId: string, take: boolean, changeId: string) => this.call<Meeting>('POST', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobId)}/volunteer`, { take, changeId });
   previewMeetingEnd = (groupId: string, id: string) => this.call<MeetingPreview>('GET', `/v1/groups/${encodeURIComponent(groupId)}/meetings/${encodeURIComponent(id)}/preview`);

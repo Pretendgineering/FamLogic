@@ -223,6 +223,8 @@
 {#if !loading}<Nav current={shown} onselect={go} />{/if}
 
 {#if !loading && active}
+  <!-- Home and the calendar use the full width; lists and forms stay a readable width. -->
+  <div class={shown === 'home' || shown === 'calendar' ? undefined : 'measure'}>
   {#if shown === 'home' && boardOpen}
     {#key active.groupId}<BulletinBoard {api} group={active} refresh={changesSeen} />{/key}
   {:else if shown === 'home' && feedOpen}
@@ -265,6 +267,7 @@
       </ul>
     </Card>
   {/if}
+  </div>
 {/if}
 
 {#if !loading && shown === 'groups' && !openFeature && groups.length > 0}
@@ -310,6 +313,7 @@
 {/if}
 
 <style>
+  .measure { max-width: 40rem; }
   .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
   .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
   .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s2) var(--s3); border: 1px solid var(--c-line); border-radius: var(--r-tile); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }

@@ -114,3 +114,27 @@ func TestRestoreKeepsCompletionAndDoesNotAwardTwice(t *testing.T) {
 	}
 	_ = e
 }
+
+func TestAScreenSeesSharedChecklistsWithoutWhoTickedOrOwnsThem(t *testing.T) {
+	f, ctx := newFx(t)
+	shared, _ := f.t.Create(ctx, f.robin, CreateInput{Title: "Groceries", Notes: "the good brand", Items: []string{"Milk", "Eggs"}, Audience: everyone(), ChangeID: "c1"})
+	if _, err := f.t.SetItem(ctx, f.casey, shared.ID, shared.Revision, shared.Items[0].ID, true, "c2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.Create(ctx, f.robin, CreateInput{Title: "Gift list", Items: []string{"Bike"}, ChangeID: "c3"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.Create(ctx, f.robin, CreateInput{Title: "Bins", Assignees: []string{f.caseyMem}, ChangeID: "c4"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.t.ScreenChecklists(ctx, f.group)
+	if err != nil || len(got) != 1 || got[0].Title != "Groceries" || len(got[0].Items) != 2 || !got[0].Items[0].Done {
+		t.Fatalf("only the shared checklist, with its ticks: %+v %v", got, err)
+	}
+	if g := got[0]; g.Owner != "" || g.Notes != "" || len(g.Assignees) != 0 || len(g.History) != 0 || g.Items[0].By != "" || g.CompletedBy != "" {
+		t.Fatalf("owner, notes, history and who ticked stay off the wall: %+v", g)
+	}
+	if other, _ := f.t.ScreenChecklists(ctx, "grp_other"); len(other) != 0 {
+		t.Fatalf("another group's lists are never shown: %+v", other)
+	}
+}

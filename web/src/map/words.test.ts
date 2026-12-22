@@ -3,7 +3,8 @@ import type { Place } from '../api/client';
 import { parseCoord, placeLine, stateLine, whereLine } from './words';
 
 const now = new Date('2026-12-22T12:00:00Z');
-const school: Place = { id: 'p', ownerId: 'm', shared: true, name: 'School', icon: '', color: 'blue', shape: 'circle', centre: { lat: 51.5, lng: -0.12 }, radiusM: 300, corners: [], address: '', canEdit: true, updatedAt: '' };
+const HOME = { lat: 51.5, lng: -0.12 };
+const school: Place = { id: 'p', ownerId: 'm', shared: true, name: 'School', icon: '', color: 'blue', shape: 'circle', centre: HOME, radiusM: 300, corners: [], address: '', canEdit: true, updatedAt: '' };
 
 describe('map words', () => {
   it('never words an old position as now', () => {
@@ -15,8 +16,8 @@ describe('map words', () => {
   });
   it('names the place a shown position is inside, else the rounded point and how closely', () => {
     const at = (lat: number, lng: number, precision: 'exact' | 'approximate' | 'city') => ({ membershipId: 'm', state: 'live' as const, at: '', position: { lat, lng, accuracyM: 1, precision } });
-    expect(whereLine(at(51.5005, -0.1201, 'exact'), [school])).toBe('At School');
-    expect(whereLine(at(51.6, -0.12, 'approximate'), [school])).toBe('Near 51.600, -0.120, to about 1 km');
+    expect(whereLine(at(HOME.lat + 0.0005, HOME.lng, 'exact'), [school])).toBe('At School');
+    expect(whereLine(at(HOME.lat + 0.1, HOME.lng, 'approximate'), [school])).toBe(`Near ${(HOME.lat + 0.1).toFixed(3)}, ${HOME.lng.toFixed(3)}, to about 1 km`);
     expect(whereLine({ membershipId: 'm', state: 'paused', at: '' }, [school])).toBe('');
   });
   it('describes places and reads typed coordinates', () => {

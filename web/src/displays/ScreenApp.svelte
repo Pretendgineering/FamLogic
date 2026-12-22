@@ -10,6 +10,9 @@
   import BoardTile from '../home/tiles/BoardTile.svelte';
   import FamilyMembers from '../home/tiles/FamilyMembers.svelte';
   import WakeClock from '../home/tiles/WakeClock.svelte';
+  import ChecklistsOpen from '../home/tiles/ChecklistsOpen.svelte';
+  import ShoppingList from '../home/tiles/ShoppingList.svelte';
+  import MaintenanceDue from '../home/tiles/MaintenanceDue.svelte';
   import catalogFile from '../home/catalog.gen.json';
 
   // A shared screen: TV, wall tablet or counter display. It signs in as itself,
@@ -183,6 +186,12 @@
               <FamilyMembers readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('family_members')} title={tileLabel('family_members')} />
             {:else if it.tile === 'wake_up_clock'}
               <WakeClock {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('wake_up_clock')} title={tileLabel('wake_up_clock')} />
+            {:else if it.tile === 'checklists'}
+              <ChecklistsOpen readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('checklists')} title={tileLabel('checklists')} />
+            {:else if it.tile === 'shopping'}
+              <ShoppingList readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('shopping')} title={tileLabel('shopping')} list={typeof it.settings?.list === 'string' ? it.settings.list : ''} />
+            {:else if it.tile === 'maintenance'}
+              <MaintenanceDue readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('maintenance')} title={tileLabel('maintenance')} />
             {:else}
               <h2>{tileLabel(it.tile)}</h2>
               <p>Still being built for screens.</p>

@@ -63,6 +63,8 @@ data class ChoresState(
     val offering: Offering? = null,
     val declining: Declining? = null,
     val newChore: NewChore? = null,
+    /** Chores marked done on this device that are waiting to be sent. */
+    val waiting: Set<String> = emptySet(),
 ) {
     val names: Map<String, String> get() = members.associate { it.membershipId to it.displayName }
     val live: List<ChoreTrade> get() = trades.filter { it.status == ChoreTrade.Status.offered || it.status == ChoreTrade.Status.accepted }
@@ -76,6 +78,7 @@ class ChoresModel(
     private val backend: () -> ChoresBackend?,
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit = {},
+    private val queue: ChoreQueue? = null,
 ) {
     private val _state = MutableStateFlow(ChoresState())
     val state: StateFlow<ChoresState> = _state
@@ -110,32 +113,44 @@ class ChoresModel(
             val o = b.occurrences(g, _state.value.view == ChoreView.Done)
             val t = b.trades(g)
             val p = b.pending(g)
-            _state.update { it.copy(occurrences = o, trades = t, pending = p, loading = false, error = if (keepError) it.error else "") }
+            _state.update { it.copy(occurrences = o, trades = t, pending = p, waiting = queue?.waiting(g) ?: emptySet(), loading = false, error = if (keepError) it.error else "") }
         } catch (e: ShellProblem) {
             if (e.signedOut) onSignedOut()
-            _state.update { it.copy(loading = false, error = e.message ?: "Could not load chores.") }
+            // With no connection the Offline banner already says so, and what is on screen stays.
+            val quiet = e.offline && queue != null && _state.value.occurrences.isNotEmpty()
+            _state.update { it.copy(loading = false, error = if (quiet) "" else e.message ?: "Could not load chores.") }
         }
     }
 
-    private fun act(key: String, block: suspend (ChoresBackend, String) -> Unit) {
+    private fun act(key: String, waits: Boolean = false, block: suspend (ChoresBackend, String) -> Unit) {
         val g = groupId ?: return
         _state.update { it.copy(busy = key, error = "") }
         scope.launch {
             val b = backend() ?: return@launch
             var failed = false
+            val q = queue
             try {
-                block(b, g)
+                if (waits && q != null && q.offline) keep(q, g, key) else block(b, g)
             } catch (e: ShellProblem) {
-                failed = true
-                if (e.signedOut) onSignedOut()
-                _state.update { it.copy(error = e.message ?: "Could not do that.") }
+                if (e.offline && waits && q != null) keep(q, g, key)
+                else {
+                    failed = true
+                    if (e.signedOut) onSignedOut()
+                    _state.update { it.copy(error = e.message ?: "Could not do that.") }
+                }
             }
             _state.update { it.copy(busy = "") }
             load(keepError = failed)
         }
     }
 
-    fun done(o: ChoreOccurrence) = act(o.id) { b, g -> b.complete(g, o.id) }
+    private fun keep(q: ChoreQueue, g: String, occurrenceId: String) {
+        q.add(g, occurrenceId)
+        _state.update { it.copy(waiting = it.waiting + occurrenceId) }
+    }
+
+    /** Marking a chore done may wait on this device when there is no connection. */
+    fun done(o: ChoreOccurrence) = act(o.id, waits = true) { b, g -> b.complete(g, o.id) }
     fun undo(o: ChoreOccurrence) = act(o.id) { b, g -> b.undo(g, o.id) }
     fun claim(o: ChoreOccurrence) = act(o.id) { b, g -> b.claim(g, o.id) }
     fun release(o: ChoreOccurrence) = act(o.id) { b, g -> b.release(g, o.id) }

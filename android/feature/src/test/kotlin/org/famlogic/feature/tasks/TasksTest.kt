@@ -229,6 +229,24 @@ class TasksTest {
         state().copy(converting = org.famlogic.core.tasks.ConvertState(cedarTasks[0], org.famlogic.core.api.models.Task.Kind.checklist, plan = org.famlogic.core.api.models.ConvertPlan("single", "checklist", listOf("It becomes a checklist.", "Its due time stays."), listOf("Its priority."), true))),
     )
     @Test fun shotError() = still("tasks-error-phone", state().copy(error = "Cannot reach the server. Check the connection and try again."))
+
+    @Test fun aTaskAddedWithNoConnectionIsShownAsWaitingToSend() {
+        val kept = mutableListOf<org.famlogic.core.tasks.TaskChange>()
+        val queue = object : org.famlogic.core.tasks.TaskQueue {
+            override val offline = true
+            override fun add(groupId: String, change: org.famlogic.core.tasks.TaskChange): String { kept += change; return "r1" }
+            override fun waiting(groupId: String) = kept.map { "r1" to it }
+        }
+        val m = TasksModel({ FakeTasks() }, CoroutineScope(Dispatchers.Unconfined), queue = queue).also { it.open("g1") }
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Add a task").performTextInput("Buy stamps")
+        rule.onAllNodesWithText("Add").filterToClickable().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<org.famlogic.core.tasks.TaskChange>(org.famlogic.core.tasks.TaskChange.Create("Buy stamps", emptyList())), kept)
+        assertShown("Buy stamps", 1)
+        assertShown("Waiting to send", 1)
+    }
 }
 
 private fun androidx.compose.ui.test.SemanticsNodeInteractionCollection.filterToClickable() = this.filter(hasClickAction()).onFirst()

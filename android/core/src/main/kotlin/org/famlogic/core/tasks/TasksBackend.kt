@@ -62,6 +62,15 @@ interface TasksBackend {
     suspend fun delete(groupId: String, taskId: String)
     /** Show what converting would do ([preview]), or do it. Nothing is removed until [confirmed] when the plan removes something. */
     suspend fun convert(groupId: String, task: Task, to: Task.Kind, rule: String, addItems: List<String>, preview: Boolean, confirmed: Boolean): ConvertTaskResult
+    /** Sends one change that waited on the device. [changeId] is the id it was queued with, so a repeat is applied once. */
+    suspend fun apply(groupId: String, change: TaskChange, changeId: String) { throw ShellProblem("This cannot be sent yet.") }
+}
+
+/** The task changes that may wait on the device when there is no connection. */
+sealed interface TaskChange {
+    data class Create(val title: String, val items: List<String> = emptyList()) : TaskChange
+    data class Complete(val taskId: String, val revision: Int, val done: Boolean) : TaskChange
+    data class Item(val taskId: String, val revision: Int, val itemId: String, val done: Boolean) : TaskChange
 }
 
 fun newChangeId(): String = UUID.randomUUID().toString()
@@ -127,6 +136,19 @@ class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
         guarded { api.setTaskItem(groupId, task.id, itemId, SetTaskItemRequest(task.revision, newChangeId(), done)) }
 
     override suspend fun delete(groupId: String, taskId: String) = guarded { api.deleteTask(groupId, taskId) }
+
+    override suspend fun apply(groupId: String, change: TaskChange, changeId: String) {
+        guarded {
+            when (change) {
+                is TaskChange.Create -> api.createTask(groupId, CreateTaskRequest(title = change.title, changeId = changeId, items = change.items.ifEmpty { null }))
+                is TaskChange.Complete -> {
+                    val req = TaskChangeRequest(change.revision, changeId)
+                    if (change.done) api.completeTask(groupId, change.taskId, req) else api.reopenTask(groupId, change.taskId, req)
+                }
+                is TaskChange.Item -> api.setTaskItem(groupId, change.taskId, change.itemId, SetTaskItemRequest(change.revision, changeId, change.done))
+            }
+        }
+    }
 
     override suspend fun convert(groupId: String, task: Task, to: Task.Kind, rule: String, addItems: List<String>, preview: Boolean, confirmed: Boolean) = guarded {
         api.convertTask(

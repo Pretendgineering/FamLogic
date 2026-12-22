@@ -14,9 +14,11 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/maintenance"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/wakeclock"
 )
 
@@ -345,7 +347,7 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 // ScreenReaders are the services a screen may read from. Each is held as `any`,
 // and a route exists only for a service that has its Screen methods.
 type ScreenReaders struct {
-	Calendar, Meals, Board, Wake, People any
+	Calendar, Meals, Board, Wake, People, Tasks, Maintenance any
 }
 
 // displayScreenRoutes serves the screens themselves. They sign in with no
@@ -519,6 +521,56 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 			}
 			at, _ := time.Parse(time.RFC3339, st.ChangeAt)
 			writeJSON(w, http.StatusOK, WakeState{ScheduleId: st.ScheduleID, Label: st.Label, Icon: st.Icon, Color: st.Color, State: WakeStateState(st.State), Symbol: WakeStateSymbol(st.Symbol), Words: st.Words, Zone: st.Zone, Minute: st.Minute, ChangeAt: at})
+		}))
+	}
+	if tk, ok := rd.Tasks.(interface {
+		ScreenChecklists(ctx context.Context, groupID string) ([]tasks.Task, error)
+	}); ok {
+		// Checklists and shopping lists are the same records, so either module opens this route.
+		mux.HandleFunc("GET /v1/display/checklists", func(w http.ResponseWriter, r *http.Request) {
+			sc, ok := screenOf(w, r)
+			if !ok {
+				return
+			}
+			if !sc.Shows("tasks") && !sc.Shows("shopping") {
+				writeError(w, http.StatusNotFound, "this screen does not show that")
+				return
+			}
+			list, err := tk.ScreenChecklists(r.Context(), sc.GroupID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := TaskList{Tasks: make([]Task, 0, len(list))}
+			for _, t := range list {
+				out.Tasks = append(out.Tasks, apiTask(t, tasks.Waiting{}))
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+	}
+	if mt, ok := rd.Maintenance.(interface {
+		ScreenDue(ctx context.Context, groupID string) ([]maintenance.DueItem, error)
+	}); ok {
+		mux.HandleFunc("GET /v1/display/maintenance/due", guard("maintenance", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := mt.ScreenDue(r.Context(), sc.GroupID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := make([]MaintenanceDueItem, 0, len(list))
+			for _, it := range list {
+				x := MaintenanceDueItem{AssetId: it.AssetID, AssetName: it.AssetName, RuleId: it.Due.Rule.ID, Title: it.Due.Rule.Title, Overdue: it.Due.Overdue, Soon: it.Due.Soon, Unit: it.Unit}
+				if it.Due.DueOn != "" {
+					d := it.Due.DueOn
+					x.DueOn = &d
+				}
+				if it.Due.DueAtTotal > 0 {
+					rem := it.Due.Remaining
+					x.Remaining = &rem
+				}
+				out = append(out, x)
+			}
+			writeJSON(w, http.StatusOK, MaintenanceDueList{Items: out})
 		}))
 	}
 	if pp, ok := rd.People.(interface {

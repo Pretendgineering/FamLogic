@@ -72,7 +72,7 @@ const map = page.locator('section[aria-label=Map]');
 const text = async () => await map.innerText();
 let t = await text();
 check(t.includes('Casey') && t.includes('Sharing now') && t.includes('At School'), 'a live person inside a saved place is named by it');
-check(t.includes('Sam') && t.includes('Last seen 4 hours ago') && t.includes('Near 51.600, -0.300, to about 1 km'), 'an old position is worded as last seen, with how closely it is shown');
+check(t.includes('Sam') && t.includes('Last seen 4 hours ago') && t.includes(`Near ${(51.6).toFixed(3)}, ${(-0.3).toFixed(3)}, to about 1 km`), 'an old position is worded as last seen, with how closely it is shown');
 check(t.includes('Pat') && t.includes('Paused sharing'), 'a pause shows as paused with no position');
 check(t.includes('You are not sharing your position'), 'sharing starts off');
 await map.getByLabel('Share my position with this group').check();

@@ -80,6 +80,12 @@ await page.route('**/v1/**', (route) => {
     return json(out());
   }
   if (p === base + '/mt1/jobs/j0/volunteer') { calls.push(`volunteer ${body.take}`); meeting.items[0].jobs[0].assignee = body.take ? 'm1' : ''; rev++; return json(out()); }
+  if (p === base + '/mt1/stars') {
+    calls.push(`stars ${body.member} ${body.amount} ${body.reason}`);
+    meeting.stars = [...(meeting.stars ?? []), { member: body.member, amount: body.amount, reason: body.reason }];
+    rev++;
+    return json(out());
+  }
   if (p === base + '/mt1/preview') return json({ planned: meeting.items.flatMap((i) => i.jobs.filter((j) => j.assignee).map((j) => ({ item: i.id, job: j.id, text: j.text, assignee: j.assignee, due: '', done: false }))), unassigned: [], minutes: meeting.minutes });
   if (p === base + '/mt1/end') { calls.push(`end ${body.accept}`); meeting.state = 'ended'; rev++; return json(out()); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
@@ -103,6 +109,13 @@ await box.locator('li:has-text("Wash the car")').waitFor();
 await box.locator('li:has-text("Wash the car") button:has-text("I\'ll do it")').click();
 await box.locator('li:has-text("Wash the car"):has-text("Robin")').waitFor();
 check(calls.includes('volunteer true'), `calls: ${calls}`);
+await box.locator('text=Voting or taking a job never gives stars').waitFor();
+await box.getByLabel('Who', { exact: true }).last().selectOption({ label: 'Robin' });
+await box.getByLabel('Stars', { exact: true }).selectOption('2');
+await box.getByLabel('What for').fill('Ran the chores talk');
+await box.locator('button:has-text("Give stars")').click();
+await box.locator('li:has-text("Robin: 2 stars for Ran the chores talk")').waitFor();
+check(calls.includes('stars m1 2 Ran the chores talk'), `calls: ${calls}`);
 await box.locator('button:has-text("Make a poll")').waitFor();
 if (shots) await box.screenshot({ path: path.join(shots, 'meetings-run-phone.png') });
 await box.locator('button:has-text("Next topic")').click();

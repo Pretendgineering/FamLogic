@@ -58,12 +58,12 @@ func TestOnlyTheChosenViewersSeeAndOnlyAtTheChosenPrecision(t *testing.T) {
 	}
 	var sealed []byte
 	f.db.QueryRow(`SELECT sealed FROM location_positions`).Scan(&sealed)
-	if len(sealed) == 0 || contains(sealed, "51.500") {
+	if len(sealed) == 0 || bytesContain(sealed, "51.500") {
 		t.Fatalf("the stored position is sealed")
 	}
 }
 
-func contains(b []byte, s string) bool {
+func bytesContain(b []byte, s string) bool {
 	for i := 0; i+len(s) <= len(b); i++ {
 		if string(b[i:i+len(s)]) == s {
 			return true
@@ -179,5 +179,84 @@ func TestSettingsAreChecked(t *testing.T) {
 	f.db.QueryRow(`SELECT COUNT(*) FROM location_positions`).Scan(&n)
 	if n != 0 {
 		t.Fatalf("turning sharing off deletes the position: %d", n)
+	}
+}
+
+func TestHistoryIsOffUntilTurnedOnAndNeedsItsOwnGrant(t *testing.T) {
+	f, ctx := newFx(t)
+	set := on(f, f.robinMem, f.julesMem)
+	f.c.SetSettings(ctx, f.casey, set)
+	f.c.Report(ctx, f.casey, spot)
+	day := f.now.Format("2006-01-02")
+	if _, err := f.c.History(ctx, f.casey, f.caseyMem, day); err != nil {
+		t.Fatal(err)
+	} else if pts, _ := f.c.History(ctx, f.casey, f.caseyMem, day); len(pts) != 0 {
+		t.Fatalf("history is off: nothing is kept: %d", len(pts))
+	}
+	set.History, set.HistoryViewers = true, []string{f.robinMem}
+	if _, err := f.c.SetSettings(ctx, f.casey, set); err != nil {
+		t.Fatal(err)
+	}
+	f.c.Report(ctx, f.casey, spot)
+	*f.now = f.now.Add(time.Minute)
+	f.c.Report(ctx, f.casey, Position{Lat: 51.51, Lng: -0.13, AccuracyM: 8})
+	mine, _ := f.c.History(ctx, f.casey, f.caseyMem, day)
+	if len(mine) != 2 || mine[0].Precision != Exact || mine[0].Lat != spot.Lat {
+		t.Fatalf("the owner replays their own exactly: %+v", mine)
+	}
+	got, err := f.c.History(ctx, f.robin, f.caseyMem, day)
+	if err != nil || len(got) != 2 || got[0].Precision != Approximate || got[0].Lat == spot.Lat {
+		t.Fatalf("a granted viewer replays at the owner's precision: %+v %v", got, err)
+	}
+	// Jules sees Casey now but has no history grant: the same answer as no history at all.
+	if _, err := f.c.History(ctx, f.jules, f.caseyMem, day); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("live-only access cannot replay: %v", err)
+	}
+	if _, err := f.c.History(ctx, f.jules, "mem_nobody", day); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown person is the same answer: %v", err)
+	}
+	// A grant does not outlive the audience: if Robin is no longer someone Casey shares with, nothing replays.
+	set.Viewers = []string{f.julesMem}
+	f.c.SetSettings(ctx, f.casey, set)
+	if _, err := f.c.History(ctx, f.robin, f.caseyMem, day); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a viewer who no longer sees Casey replays nothing: %v", err)
+	}
+	if _, err := f.c.History(ctx, f.robin, f.caseyMem, "yesterday"); !errors.Is(err, ErrBad) {
+		t.Fatalf("the day is checked: %v", err)
+	}
+}
+
+func TestHistoryIsThinnedPurgedAndDeletedOnRequest(t *testing.T) {
+	f, ctx := newFx(t)
+	set := on(f, f.robinMem)
+	set.History = true
+	f.c.SetSettings(ctx, f.casey, set)
+	day := f.now.Format("2006-01-02")
+	f.c.Report(ctx, f.casey, spot)
+	*f.now = f.now.Add(5 * time.Second)
+	f.c.Report(ctx, f.casey, spot) // within 20 seconds: not kept again
+	if pts, _ := f.c.History(ctx, f.casey, f.caseyMem, day); len(pts) != 1 {
+		t.Fatalf("a reading within 20 seconds adds nothing: %d", len(pts))
+	}
+	*f.now = f.now.AddDate(0, 0, HistoryDays+1)
+	f.c.Report(ctx, f.casey, spot)
+	var n int
+	f.db.QueryRow(`SELECT COUNT(*) FROM location_history`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("points older than 30 days are dropped when a new one is kept: %d", n)
+	}
+	if err := f.c.DeleteHistory(ctx, f.casey, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.db.QueryRow(`SELECT COUNT(*) FROM location_history`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("deleting removes it all: %d", n)
+	}
+	f.c.Report(ctx, f.casey, spot)
+	set.History = false
+	f.c.SetSettings(ctx, f.casey, set)
+	f.db.QueryRow(`SELECT COUNT(*) FROM location_history`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("turning history off deletes it: %d", n)
 	}
 }

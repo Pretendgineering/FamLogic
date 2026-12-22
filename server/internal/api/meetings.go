@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/meetings"
@@ -23,6 +24,8 @@ type MeetingService interface {
 	Preview(ctx context.Context, a records.Actor, id string) (meetings.Preview, error)
 	End(ctx context.Context, a records.Actor, id string, accept []string, changeID string) (meetings.Meeting, error)
 	Delete(ctx context.Context, a records.Actor, id string) error
+	AwardStars(ctx context.Context, a records.Actor, id, member string, amount int, reason, changeID string) (meetings.Meeting, error)
+	Next(ctx context.Context, a records.Actor, today string) (*meetings.Meeting, error)
 	Settings(ctx context.Context, a records.Actor) (meetings.Settings, error)
 	SaveSettings(ctx context.Context, a records.Actor, base int, in meetings.SettingsInput, changeID string) (meetings.Settings, error)
 }
@@ -37,7 +40,7 @@ func apiMeeting(m meetings.Meeting) Meeting {
 		items = append(items, MeetingItem{Id: it.ID, Title: it.Title, Text: it.Text, Notes: it.Notes, Jobs: jobs, Standing: it.Standing, Carried: it.Carried})
 	}
 	return Meeting{Id: m.ID, Revision: m.Revision, Title: m.Title, Scheduled: m.Scheduled, State: MeetingState(m.State), Organizer: m.Organizer, Chair: m.Chair,
-		Items: items, Minutes: m.Minutes, EndedAt: m.EndedAt, Can: nonNil(m.Can)}
+		Items: items, Minutes: m.Minutes, EndedAt: m.EndedAt, Stars: apiStars(m.Stars), Can: nonNil(m.Can)}
 }
 
 func meetingItemsIn(in *[]MeetingItemInput) []meetings.ItemInput {
@@ -144,6 +147,39 @@ func meetingRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MeetingService
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiMeeting(m))
+	}))
+	mux.HandleFunc("POST "+base+"/{meetingId}/stars", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in AwardMeetingStarsRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		m, err := ms.AwardStars(r.Context(), a, r.PathValue("meetingId"), in.Member, in.Amount, in.Reason, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMeeting(m))
+	}))
+	mux.HandleFunc("GET "+base+"/next", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		m, err := ms.Next(r.Context(), a, time.Now().UTC().Format("2006-01-02"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := NextMeeting{}
+		if m != nil {
+			am := apiMeeting(*m)
+			out.Meeting = &am
+		}
+		writeJSON(w, http.StatusOK, out)
 	}))
 	mux.HandleFunc("GET "+base+"/settings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
@@ -305,4 +341,12 @@ func apiMeetingSettings(s meetings.Settings) MeetingSettings {
 		out.Id = &id
 	}
 	return out
+}
+
+func apiStars(in []meetings.StarAward) *[]MeetingStarAward {
+	out := make([]MeetingStarAward, 0, len(in))
+	for _, g := range in {
+		out = append(out, MeetingStarAward{Member: g.Member, Amount: g.Amount, Reason: g.Reason})
+	}
+	return &out
 }

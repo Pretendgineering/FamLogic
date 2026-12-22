@@ -1498,6 +1498,27 @@ func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for LocationHistoryPointPrecision.
+const (
+	LocationHistoryPointPrecisionApproximate LocationHistoryPointPrecision = "approximate"
+	LocationHistoryPointPrecisionCity        LocationHistoryPointPrecision = "city"
+	LocationHistoryPointPrecisionExact       LocationHistoryPointPrecision = "exact"
+)
+
+// Valid indicates whether the value is a known member of the LocationHistoryPointPrecision enum.
+func (e LocationHistoryPointPrecision) Valid() bool {
+	switch e {
+	case LocationHistoryPointPrecisionApproximate:
+		return true
+	case LocationHistoryPointPrecisionCity:
+		return true
+	case LocationHistoryPointPrecisionExact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LocationPersonState.
 const (
 	LocationPersonStateLive        LocationPersonState = "live"
@@ -3220,6 +3241,14 @@ type AssignTaskRequest struct {
 	Assignees    []string `json:"assignees"`
 	BaseRevision int      `json:"baseRevision"`
 	ChangeId     string   `json:"changeId"`
+}
+
+// AwardMeetingStarsRequest defines model for AwardMeetingStarsRequest.
+type AwardMeetingStarsRequest struct {
+	Amount   int    `json:"amount"`
+	ChangeId string `json:"changeId"`
+	Member   string `json:"member"`
+	Reason   string `json:"reason"`
 }
 
 // BackupDestination defines model for BackupDestination.
@@ -5576,6 +5605,23 @@ type LinkProfileRequest struct {
 	Member string `json:"member"`
 }
 
+// LocationHistory defines model for LocationHistory.
+type LocationHistory struct {
+	Points []LocationHistoryPoint `json:"points"`
+}
+
+// LocationHistoryPoint defines model for LocationHistoryPoint.
+type LocationHistoryPoint struct {
+	AccuracyM float64                       `json:"accuracyM"`
+	At        string                        `json:"at"`
+	Lat       float64                       `json:"lat"`
+	Lng       float64                       `json:"lng"`
+	Precision LocationHistoryPointPrecision `json:"precision"`
+}
+
+// LocationHistoryPointPrecision defines model for LocationHistoryPoint.Precision.
+type LocationHistoryPointPrecision string
+
 // LocationPause defines model for LocationPause.
 type LocationPause struct {
 	Minutes int `json:"minutes"`
@@ -5611,12 +5657,15 @@ type LocationReportResult struct {
 
 // LocationSettings defines model for LocationSettings.
 type LocationSettings struct {
-	Audience    LocationSettingsAudience  `json:"audience"`
-	Enabled     bool                      `json:"enabled"`
-	History     bool                      `json:"history"`
-	Mode        LocationSettingsMode      `json:"mode"`
-	PausedUntil string                    `json:"pausedUntil"`
-	Precision   LocationSettingsPrecision `json:"precision"`
+	Audience LocationSettingsAudience `json:"audience"`
+	Enabled  bool                     `json:"enabled"`
+	History  bool                     `json:"history"`
+
+	// HistoryViewers Membership ids who may replay my past movements. A separate grant from seeing me now.
+	HistoryViewers *[]string                 `json:"historyViewers,omitempty"`
+	Mode           LocationSettingsMode      `json:"mode"`
+	PausedUntil    string                    `json:"pausedUntil"`
+	Precision      LocationSettingsPrecision `json:"precision"`
 
 	// Sharing True while a position is actually being kept and shown.
 	Sharing bool   `json:"sharing"`
@@ -6039,8 +6088,11 @@ type Meeting struct {
 	Organizer string        `json:"organizer"`
 	Revision  int           `json:"revision"`
 	Scheduled string        `json:"scheduled"`
-	State     MeetingState  `json:"state"`
-	Title     string        `json:"title"`
+
+	// Stars Stars given in this meeting, one per member at most.
+	Stars *[]MeetingStarAward `json:"stars,omitempty"`
+	State MeetingState        `json:"state"`
+	Title string              `json:"title"`
 }
 
 // MeetingState defines model for Meeting.State.
@@ -6132,6 +6184,15 @@ type MeetingStanding struct {
 	Title string  `json:"title"`
 }
 
+// MeetingStarAward defines model for MeetingStarAward.
+type MeetingStarAward struct {
+	Amount int `json:"amount"`
+
+	// Member Membership id.
+	Member string `json:"member"`
+	Reason string `json:"reason"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// AwaitingApproval True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
@@ -6150,6 +6211,11 @@ type Member struct {
 // MemberList defines model for MemberList.
 type MemberList struct {
 	Members []Member `json:"members"`
+}
+
+// NextMeeting defines model for NextMeeting.
+type NextMeeting struct {
+	Meeting *Meeting `json:"meeting,omitempty"`
 }
 
 // NotReady defines model for NotReady.
@@ -7918,6 +7984,20 @@ type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
 }
 
+// DeleteLocationHistoryParams defines parameters for DeleteLocationHistory.
+type DeleteLocationHistoryParams struct {
+	// From A day as 2026-12-22. Left out means all.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+}
+
+// GetLocationHistoryParams defines parameters for GetLocationHistory.
+type GetLocationHistoryParams struct {
+	Person string `form:"person" json:"person"`
+
+	// Day A day as 2026-12-22, in UTC.
+	Day string `form:"day" json:"day"`
+}
+
 // ListMaintenanceDocumentsParams defines parameters for ListMaintenanceDocuments.
 type ListMaintenanceDocumentsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -8294,6 +8374,9 @@ type EndMeetingJSONRequestBody = EndMeetingRequest
 
 // VolunteerForMeetingJobJSONRequestBody defines body for VolunteerForMeetingJob for application/json ContentType.
 type VolunteerForMeetingJobJSONRequestBody = VolunteerRequest
+
+// AwardMeetingStarsJSONRequestBody defines body for AwardMeetingStars for application/json ContentType.
+type AwardMeetingStarsJSONRequestBody = AwardMeetingStarsRequest
 
 // StartMeetingJSONRequestBody defines body for StartMeeting for application/json ContentType.
 type StartMeetingJSONRequestBody = MeetingChangeRequest

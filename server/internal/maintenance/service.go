@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -310,6 +311,25 @@ type DueItem struct {
 	Unit      string // the meter's unit, for a job by use
 }
 
+// sortDue puts overdue jobs first, then by date, then by use left.
+func sortDue(out []DueItem) {
+	sort.SliceStable(out, func(i, j int) bool {
+		x, y := out[i].Due, out[j].Due
+		if x.Overdue != y.Overdue {
+			return x.Overdue
+		}
+		switch {
+		case x.DueOn != "" && y.DueOn != "":
+			return x.DueOn < y.DueOn
+		case x.DueOn != "":
+			return true // a dated job before one by use only
+		case y.DueOn != "":
+			return false
+		}
+		return x.Remaining < y.Remaining
+	})
+}
+
 // DueAll lists what is due soon or overdue across every asset the actor can read,
 // overdue first, then by date, then by use. It reads the same records as an
 // asset's own detail, so nobody sees a job on an asset they cannot see.
@@ -341,20 +361,44 @@ func (s *Service) DueAll(ctx context.Context, a Actor) ([]DueItem, error) {
 			out = append(out, it)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		x, y := out[i].Due, out[j].Due
-		if x.Overdue != y.Overdue {
-			return x.Overdue
+	sortDue(out)
+	return out, nil
+}
+
+// ScreenDue lists the jobs due soon or overdue on assets shared with the whole
+// group, as a shared screen may show them: the asset, the job and when. Who made
+// a rule, who is reminded and anything about cost stay off the wall. It runs with
+// no account, so the caller must already have checked that the screen may show
+// maintenance.
+func (s *Service) ScreenDue(ctx context.Context, groupID string) ([]DueItem, error) {
+	recs, err := s.Records.ListUnfiltered(ctx, groupID, Family)
+	if err != nil {
+		return nil, err
+	}
+	today := s.now().Format("2006-01-02")
+	out := []DueItem{}
+	for _, r := range recs {
+		if str(r.Payload, "type") != typeAsset || r.Class == records.ClassPrivate || r.Audience.Kind != policy.AudienceEveryone {
+			continue
 		}
-		switch {
-		case x.DueOn != "" && y.DueOn != "":
-			return x.DueOn < y.DueOn
-		case x.DueOn != "":
-			return true // a dated job before one by use only
-		case y.DueOn != "":
-			return false
+		as := assetOf(r)
+		if as.Archived {
+			continue
 		}
-		return x.Remaining < y.Remaining
-	})
+		for _, d := range dueFromRecords(recs, as.ID, today) {
+			if !d.Overdue && !d.Soon {
+				continue
+			}
+			d.Creator, d.Rule.Assignees = "", nil
+			it := DueItem{AssetID: as.ID, AssetName: as.Name, Due: d}
+			for _, m := range as.Meters {
+				if m.ID == d.Rule.Meter {
+					it.Unit = m.Unit
+				}
+			}
+			out = append(out, it)
+		}
+	}
+	sortDue(out)
 	return out, nil
 }
