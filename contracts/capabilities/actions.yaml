@@ -1,0 +1,65 @@
+# The actions a grant can name (spec section 12.4). A grant is always area x action.
+# Areas, presets and their grants live beside this file; see areas/ and presets.yaml.
+version: 1
+actions:
+  - id: view
+    meaning: "Read records shared with this membership"
+    presets: "V X O P S B"
+  - id: interact
+    meaning: "Reply, react, volunteer, acknowledge"
+    presets: "X P S B"
+  - id: complete
+    meaning: "Mark one's own assignment or occurrence done, with note and evidence"
+    presets: "X P S B"
+  - id: create_personal
+    meaning: "Create in one's personal space"
+    presets: "P B"
+  - id: create_shared
+    meaning: "Create in a shared destination of this group"
+    presets: "S B"
+  - id: edit_own
+    meaning: "Edit records one created"
+    presets: "P S B"
+  - id: edit_shared
+    meaning: "Edit others' shared records in this area"
+    presets: "granted explicitly"
+  - id: assign
+    meaning: "Give someone responsibility (03E)"
+    presets: "granted explicitly"
+  - id: share
+    meaning: "Change an item's audience within one's 03F level"
+    presets: "owner, or Manage level"
+  - id: delete_own
+    meaning: "Move one's own records to the recycle bin (02N)"
+    presets: "P S B"
+  - id: delete_shared
+    meaning: "Move shared records to the recycle bin (02N)"
+    presets: "granted explicitly"
+  - id: restore
+    meaning: "Restore from recycle bin or history"
+    presets: "own records; Group Admin for shared"
+  - id: export
+    meaning: "Export records one may read"
+    presets: "granted explicitly; never implied"
+  - id: manage_area
+    meaning: "Area settings, templates, categories for the group"
+    presets: "Group Admin, or granted"
+  - id: operate_device
+    meaning: "Use a device's own controls (Launcher, display)"
+    presets: "O"
+  # Rewards (S14). Taylor approved the preset values on 22 December 2026 (see docs/decisions and docs/Decisions.md).
+  - id: view_all
+    meaning: "See everyone's balance and history, not only one's own"
+    presets: "adults"
+  - id: request
+    meaning: "Ask for a reward from the catalog"
+    presets: "everyone with a balance"
+  - id: approve
+    meaning: "Approve or decline reward requests and chore stars, and pay bonuses"
+    presets: "adults"
+  - id: adjust
+    meaning: "Add, remove or reverse stars by hand, audited with a reason"
+    presets: "adults"
+  - id: manage_catalog
+    meaning: "Add and retire rewards in the catalog"
+    presets: "adults"

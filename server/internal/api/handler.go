@@ -141,6 +141,8 @@ type Deps struct {
 	// SetupPassword guards first-run setup (spec 06B). Empty turns setup off:
 	// nobody who can reach the server can claim it.
 	SetupPassword string
+	// Demo marks a demo server; the web app shows a banner.
+	Demo bool
 }
 
 // Handler serves the routes defined in contracts/openapi.yaml, using the
@@ -167,7 +169,7 @@ func Handler(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, Ping{Status: PingStatusOk, Version: d.Version})
 	})
 	if d.Identity != nil {
-		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy)
+		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy, d.Demo)
 		if d.BackupDestinations != nil {
 			backupDestinationRoutes(mux, d.Identity, d.BackupDestinations)
 		}
@@ -244,14 +246,14 @@ func Handler(d Deps) http.Handler {
 
 const maxBody = 64 << 10
 
-func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy) {
+func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy, demo bool) {
 	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		need, err := id.SetupNeeded(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}
-		writeJSON(w, http.StatusOK, SetupStatus{NeedsSetup: need, SetupEnabled: guard.enabled()})
+		writeJSON(w, http.StatusOK, SetupStatus{NeedsSetup: need, SetupEnabled: guard.enabled(), Demo: &demo})
 	})
 	mux.HandleFunc("POST /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		var req SetupRequest

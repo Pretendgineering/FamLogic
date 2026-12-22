@@ -1,0 +1,1 @@
+| 2026-12-22 | S35 task 11 (Proposed engineering choice for Taylor to veto): the capability catalog is split into one file per area (with each preset's grants for that area), plus `actions.yaml` and `presets.yaml`, so separate slices stop conflicting on one long file. The built catalog is unchanged. | Coordinator relay: the profiles thread's report of conflicts |
