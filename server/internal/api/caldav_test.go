@@ -21,7 +21,7 @@ func dav(h http.Handler, method, path, user, secret, body string, hdr map[string
 	return rec
 }
 
-const davBody = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:w1@phone\r\nSUMMARY:Swim\r\nDTSTART;TZID=Europe/London:20261230T170000\r\nDTEND;TZID=Europe/London:20261230T180000\r\nCATEGORIES:Sport\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+const davBody = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:w1-phone\r\nSUMMARY:Swim\r\nDTSTART;TZID=Europe/London:20261230T170000\r\nDTEND;TZID=Europe/London:20261230T180000\r\nCATEGORIES:Sport\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 
 func TestAppPasswordsAPI(t *testing.T) {
 	fx := newCalFx(t)
@@ -97,15 +97,15 @@ func TestCalDAVEndToEnd(t *testing.T) {
 	if strings.Contains(rec.Body.String(), cal.Id) {
 		t.Fatalf("a private calendar was listed: %s", rec.Body)
 	}
-	if rec := dav(h, "GET", "/dav/Jules/calendars/"+cal.Id+"/w1@phone.ics", "Jules", other.Secret, "", nil); rec.Code != 404 {
+	if rec := dav(h, "GET", "/dav/Jules/calendars/"+cal.Id+"/w1-phone.ics", "Jules", other.Secret, "", nil); rec.Code != 404 {
 		t.Fatalf("%d", rec.Code)
 	}
-	if rec := dav(h, "PUT", "/dav/Jules/calendars/"+cal.Id+"/w1@phone.ics", "Jules", other.Secret, davBody, nil); rec.Code != 404 {
+	if rec := dav(h, "PUT", "/dav/Jules/calendars/"+cal.Id+"/w1-phone.ics", "Jules", other.Secret, davBody, nil); rec.Code != 404 {
 		t.Fatalf("wrote into someone else's calendar: %d", rec.Code)
 	}
 
 	// Write, read back, list, change, delete.
-	ev := "/dav/Robin/calendars/" + cal.Id + "/w1@phone.ics"
+	ev := "/dav/Robin/calendars/" + cal.Id + "/w1-phone.ics"
 	rec = dav(h, "PUT", ev, "Robin", made.Secret, davBody, map[string]string{"If-None-Match": "*"})
 	etag := rec.Header().Get("ETag")
 	if rec.Code != 201 || etag == "" {
@@ -128,7 +128,7 @@ func TestCalDAVEndToEnd(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	rec = dav(h, "PROPFIND", "/dav/Robin/calendars/"+cal.Id+"/", "Robin", made.Secret, `<propfind xmlns="DAV:"><prop><getetag/></prop></propfind>`, map[string]string{"Depth": "1"})
-	if !strings.Contains(rec.Body.String(), "w1@phone.ics") || !strings.Contains(rec.Body.String(), "getetag") {
+	if !strings.Contains(rec.Body.String(), "w1-phone.ics") || !strings.Contains(rec.Body.String(), "getetag") {
 		t.Fatalf("%s", rec.Body)
 	}
 	if rec := dav(h, "PUT", ev, "Robin", made.Secret, strings.Replace(davBody, "Swim", "Swim club", 1), map[string]string{"If-Match": `"stale"`}); rec.Code != 412 {
